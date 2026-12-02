@@ -1,0 +1,219 @@
+package com.humam.sade
+
+import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
+
+/**
+ * Odak servisi — uygulamanın kalbi. Erişilebilirlik ayarından açılır.
+ * Yalnızca hangi uygulamanın önde olduğuna bakar, ekran içeriğini okumaz.
+ *
+ *  - Engelli / limiti dolmuş uygulama öne gelirse ana ekrana döner, engel ekranını gösterir.
+ *  - Bekletmeli uygulama oturumsuz açılırsa (bildirimden, son uygulamalardan) bekleme ekranı.
+ *  - Oturum süresi dolunca çıkarır.
+ *  - İzlenen uygulamalarda üstte ince ilerleme çubuğu ve periyodik hatırlatma.
+ *  - Mod değişince Rahatsız Etmeyin ve gri tonu uygular.
+ *  - Ana ekranda çift dokunuşla kilit, aşağı kaydırmayla bildirim paneli.
+ */
+class FocusService : AccessibilityService() {
+
+    companion object {
+        @Volatile
+        var instance: FocusService? = null
+            private set
+
+        fun lock(): Boolean {
+            val s = instance ?: return false
+            return Build.VERSION.SDK_INT >= 28 && s.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+        }
+
+        fun notifications(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) ?: false
+
+        /** Ayar değişince hemen yeniden değerlendir. */
+        fun poke() { instance?.let { s -> s.handler.post { s.check() } } }
+    }
+
+    val handler = Handler(Looper.getMainLooper())
+    private var current: String? = null
+    private var fgSince = 0L
+    private var lastReminder = 0L
+    private var bar: BarView? = null
+
+    private val tick = object : Runnable {
+        override fun run() {
+            check()
+            handler.postDelayed(this, 5000)
+        }
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            if (i?.action == Intent.ACTION_SCREEN_OFF) {
+                current = null
+                hideBar()
+            }
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        Db.init(this)
+        instance = this
+        registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        handler.removeCallbacks(tick)
+        handler.post(tick)
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val pkg = event.packageName?.toString() ?: return
+        if (pkg == "com.android.systemui" || pkg == "android" || pkg == imePackage()) return
+        if (pkg != current) {
+            current = pkg
+            fgSince = System.currentTimeMillis()
+            lastReminder = fgSince
+        }
+        check()
+    }
+
+    private fun imePackage(): String? =
+        Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
+
+    fun check() {
+        val active = Policy.current()
+        applyMode(active.mode)
+
+        val pkg = current
+        if (pkg == null || pkg == packageName) {
+            hideBar()
+            applyGray(active.mode, null)
+            return
+        }
+        applyGray(active.mode, pkg)
+
+        when (val d = Policy.decide(this, pkg)) {
+            is Policy.Decision.Block -> kick(GateActivity.block(this, pkg, d.reason))
+            is Policy.Decision.Friction -> kick(GateActivity.friction(this, pkg, null, d.expired))
+            is Policy.Decision.Allow -> {
+                updateBar(pkg)
+                remind(pkg)
+            }
+        }
+    }
+
+    private fun kick(gate: Intent) {
+        current = null
+        hideBar()
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        gate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        handler.postDelayed({ try { startActivity(gate) } catch (_: Exception) { } }, 350)
+    }
+
+    // ---------------------------------------------------------------- mod / gri / DND
+
+    private fun applyMode(mode: Mode) {
+        if (Db.appliedMode == mode.id) return
+        Db.appliedMode = mode.id
+        SystemCtl.applyDnd(this, mode.dnd)
+    }
+
+    private fun applyGray(mode: Mode, pkg: String?) {
+        if (!SystemCtl.canGray(this)) return
+        val want = Db.grayAlways || mode.gray || (pkg != null && Db.cfg(pkg).gray)
+        SystemCtl.setGray(this, want)
+    }
+
+    // ---------------------------------------------------------------- ilerleme çubuğu
+
+    /** 0..1 arası doluluk; null = çubuk yok */
+    private fun progressFor(pkg: String): Float? {
+        val now = System.currentTimeMillis()
+        val end = Db.sessionEnd(pkg)
+        val start = Db.sessionStart(pkg)
+        if (end > now && start in 1 until end) {
+            return ((now - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+        }
+        val limit = Db.cfg(pkg).limit
+        if (limit > 0 && Usage.granted(this)) {
+            return (Usage.todayMs(this, pkg).toFloat() / (limit * 60_000f)).coerceIn(0f, 1f)
+        }
+        return null
+    }
+
+    private fun updateBar(pkg: String) {
+        val p = if (Policy.watched(pkg)) progressFor(pkg) else null
+        if (p == null) { hideBar(); return }
+        val b = bar ?: try {
+            val v = BarView(this)
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                dp(3),
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.TOP or Gravity.START }
+            (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
+            bar = v
+            v
+        } catch (_: Exception) {
+            return
+        }
+        b.frac = p
+        b.invalidate()
+    }
+
+    private fun hideBar() {
+        val b = bar ?: return
+        bar = null
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(b) } catch (_: Exception) { }
+    }
+
+    private class BarView(ctx: Context) : View(ctx) {
+        var frac = 0f
+        private val paint = Paint().apply { color = 0xCCFFFFFF.toInt() }
+        private val back = Paint().apply { color = 0x33FFFFFF }
+        override fun onDraw(canvas: Canvas) {
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), back)
+            canvas.drawRect(0f, 0f, width * frac, height.toFloat(), paint)
+        }
+    }
+
+    // ---------------------------------------------------------------- hatırlatma
+
+    private fun remind(pkg: String) {
+        val every = Db.reminderEvery
+        if (every <= 0 || !Policy.watched(pkg)) return
+        val now = System.currentTimeMillis()
+        if (now - lastReminder < every * 60_000L) return
+        lastReminder = now
+        val session = Usage.fmt(now - fgSince)
+        val today = if (Usage.granted(this)) " · bugün ${Usage.fmt(Usage.todayMs(this, pkg))}" else ""
+        Toast.makeText(this, "${Apps.labelOf(this, pkg)}: bu oturum $session$today", Toast.LENGTH_LONG).show()
+    }
+
+    override fun onInterrupt() {}
+
+    override fun onDestroy() {
+        instance = null
+        hideBar()
+        try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+}

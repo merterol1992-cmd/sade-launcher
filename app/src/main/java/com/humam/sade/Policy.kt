@@ -1,0 +1,99 @@
+package com.humam.sade
+
+import android.content.Context
+import android.provider.Telephony
+import android.telecom.TelecomManager
+import java.util.Calendar
+
+/** Şu an hangi mod geçerli ve bir uygulama açılabilir mi? */
+object Policy {
+
+    class Active(val mode: Mode, val until: Long?, val manual: Boolean)
+
+    sealed class Decision {
+        object Allow : Decision()
+        class Friction(val expired: Boolean) : Decision()
+        class Block(val reason: String, val until: Long?) : Decision()
+    }
+
+    /** Pazartesi = 0 ... Pazar = 6 */
+    fun dayIndex(cal: Calendar): Int = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7
+
+    private fun at(base: Calendar, addDays: Int, minute: Int): Long =
+        (base.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_MONTH, addDays)
+            set(Calendar.HOUR_OF_DAY, minute / 60)
+            set(Calendar.MINUTE, minute % 60)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+    fun current(now: Long = System.currentTimeMillis()): Active {
+        if (Db.overrideMode >= 0 && now < Db.overrideUntil) {
+            Db.mode(Db.overrideMode)?.let { return Active(it, Db.overrideUntil, true) }
+        }
+        val cal = Calendar.getInstance().apply { timeInMillis = now }
+        val m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val d = dayIndex(cal)
+        for (s in Db.schedule) {
+            val mode = Db.mode(s.mode) ?: continue
+            if (s.start < s.end) {
+                if (s.has(d) && m >= s.start && m < s.end) return Active(mode, at(cal, 0, s.end), false)
+            } else if (s.start > s.end) { // gece yarısını geçen dilim
+                if (s.has(d) && m >= s.start) return Active(mode, at(cal, 1, s.end), false)
+                if (s.has((d + 6) % 7) && m < s.end) return Active(mode, at(cal, 0, s.end), false)
+            }
+        }
+        return Active(Db.freeMode, null, false)
+    }
+
+    fun untilText(until: Long?): String {
+        if (until == null) return ""
+        val c = Calendar.getInstance().apply { timeInMillis = until }
+        return PrayerTimes.hhmm(c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)) + "'e kadar"
+    }
+
+    fun decide(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Decision {
+        if (pkg == ctx.packageName) return Decision.Allow
+        val c = Db.cfg(pkg)
+        val a = current(now)
+        if (c.block) return Decision.Block("Bu uygulama her zaman engelli.", null)
+        if (pkg in a.mode.block) {
+            return Decision.Block("${a.mode.name} modu. ${untilText(a.until)}".trim(), a.until)
+        }
+        if (c.limit > 0 && Usage.granted(ctx)) {
+            val used = Usage.todayMs(ctx, pkg) / 60_000
+            if (used >= c.limit) return Decision.Block("Günlük limit doldu (${c.limit} dk). Yarın açılır.", null)
+        }
+        if (c.friction || pkg in a.mode.friction) {
+            val end = Db.sessionEnd(pkg)
+            if (now >= end) return Decision.Friction(expired = end > 0 && now - end < 30 * 60_000)
+        }
+        return Decision.Allow
+    }
+
+    /** Uygulama içinde süre takibi yapılacak mı (ilerleme çubuğu, hatırlatma)? */
+    fun watched(pkg: String): Boolean {
+        val c = Db.cfg(pkg)
+        return c.friction || c.limit > 0 || pkg in current().mode.friction
+    }
+
+    /** Bildirim dinleyicisi için: bu bildirim bekletilsin mi? */
+    fun shouldHold(ctx: Context, pkg: String): Boolean {
+        val c = Db.cfg(pkg)
+        if (c.notif == 1) return false
+        if (c.notif == 2) return true
+        if (pkg in essential(ctx)) return false
+        return current().mode.mute
+    }
+
+    /** Varsayılan telefon ve SMS uygulaması, kullanıcı aksini seçmedikçe asla susturulmaz. */
+    private fun essential(ctx: Context): Set<String> {
+        val s = HashSet<String>()
+        runCatching { Telephony.Sms.getDefaultSmsPackage(ctx)?.let { s += it } }
+        runCatching {
+            (ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).defaultDialerPackage?.let { s += it }
+        }
+        return s
+    }
+}

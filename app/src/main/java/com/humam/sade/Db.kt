@@ -1,0 +1,291 @@
+package com.humam.sade
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** Uygulama başına ayarlar (paket adına göre). */
+class AppCfg {
+    var name = ""          // kullanıcının verdiği isim (boşsa sistem adı)
+    var hidden = false
+    var friction = false   // her zaman bekleme ekranı
+    var block = false      // her zaman engelli
+    var limit = 0          // günlük limit (dk), 0 = yok
+    var gray = false       // bu uygulamada gri ton
+    var notif = 0          // 0 normal, 1 öncelikli (hiç susturulmaz), 2 her zaman sustur
+
+    fun isDefault() = name.isEmpty() && !hidden && !friction && !block && limit == 0 && !gray && notif == 0
+
+    fun toJson() = JSONObject().apply {
+        put("n", name); put("h", hidden); put("f", friction); put("b", block)
+        put("l", limit); put("g", gray); put("no", notif)
+    }
+
+    companion object {
+        fun from(o: JSONObject) = AppCfg().apply {
+            name = o.optString("n", ""); hidden = o.optBoolean("h"); friction = o.optBoolean("f")
+            block = o.optBoolean("b"); limit = o.optInt("l"); gray = o.optBoolean("g"); notif = o.optInt("no")
+        }
+    }
+}
+
+/** Mod: o sırada hangi uygulamaların engelli / bekletmeli olduğu ve bildirim davranışı. */
+class Mode(var id: Int, var name: String) {
+    val block = mutableSetOf<String>()
+    val friction = mutableSetOf<String>()
+    var mute = false   // öncelikliler dışındaki bildirimleri beklet
+    var dnd = false    // sistem Rahatsız Etmeyin'i aç
+    var gray = false   // ekranı gri tona al
+
+    fun summary(): String {
+        val parts = mutableListOf<String>()
+        if (block.isNotEmpty()) parts += "${block.size} engelli"
+        if (friction.isNotEmpty()) parts += "${friction.size} bekletmeli"
+        if (mute) parts += "bildirim beklet"
+        if (dnd) parts += "rahatsız etme"
+        if (gray) parts += "gri"
+        return if (parts.isEmpty()) "kısıt yok" else parts.joinToString(" · ")
+    }
+
+    fun toJson() = JSONObject().apply {
+        put("id", id); put("name", name); put("mute", mute); put("dnd", dnd); put("gray", gray)
+        put("block", JSONArray(block.toList())); put("friction", JSONArray(friction.toList()))
+    }
+
+    companion object {
+        fun from(o: JSONObject) = Mode(o.getInt("id"), o.getString("name")).apply {
+            mute = o.optBoolean("mute"); dnd = o.optBoolean("dnd"); gray = o.optBoolean("gray")
+            o.optJSONArray("block")?.let { a -> for (i in 0 until a.length()) block += a.getString(i) }
+            o.optJSONArray("friction")?.let { a -> for (i in 0 until a.length()) friction += a.getString(i) }
+        }
+    }
+}
+
+/** Takvim dilimi. days: bit0 = Pazartesi ... bit6 = Pazar. Dakikalar gece yarısından. */
+class Slot(var days: Int, var start: Int, var end: Int, var mode: Int) {
+    fun has(day: Int): Boolean = ((days shr day) and 1) == 1
+
+    fun toJson() = JSONObject().apply { put("d", days); put("s", start); put("e", end); put("m", mode) }
+
+    companion object {
+        val DAY_NAMES = arrayOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
+        fun from(o: JSONObject) = Slot(o.getInt("d"), o.getInt("s"), o.getInt("e"), o.getInt("m"))
+    }
+
+    fun daysText(): String = when (days) {
+        0x7F -> "Her gün"
+        0x1F -> "Hafta içi"
+        0x60 -> "Hafta sonu"
+        else -> DAY_NAMES.indices.filter { has(it) }.joinToString(" ") { DAY_NAMES[it] }
+    }
+}
+
+/**
+ * Tüm kalıcı veri. Tek süreç olduğu için bellekte önbelleklenir,
+ * her yazışta SharedPreferences'a kaydedilir.
+ */
+object Db {
+    private lateinit var sp: SharedPreferences
+
+    val apps = HashMap<String, AppCfg>()
+    val modes = mutableListOf<Mode>()
+    val schedule = mutableListOf<Slot>()
+    val folders = LinkedHashMap<String, MutableList<String>>() // klasör adı -> uygulama anahtarları
+
+    const val DEFAULT_OFFSETS = "0,-7,5,4,7,0"
+
+    fun init(ctx: Context) {
+        if (::sp.isInitialized) return
+        sp = ctx.applicationContext.getSharedPreferences("sade", Context.MODE_PRIVATE)
+        load()
+    }
+
+    private fun load() {
+        apps.clear()
+        runCatching {
+            val o = JSONObject(sp.getString("apps", "{}") ?: "{}")
+            for (k in o.keys()) apps[k] = AppCfg.from(o.getJSONObject(k))
+        }
+        modes.clear()
+        runCatching {
+            val a = JSONArray(sp.getString("modes", "[]") ?: "[]")
+            for (i in 0 until a.length()) modes += Mode.from(a.getJSONObject(i))
+        }
+        if (modes.none { it.id == 0 }) {
+            modes.clear()
+            modes += Mode(0, "Serbest")
+            modes += Mode(1, "Sosyal medya engelli")
+            modes += Mode(2, "Odak").apply { mute = true }
+            modes += Mode(3, "Sınırlı kullanım")
+            modes += Mode(4, "Uyku").apply { mute = true; dnd = true; gray = true }
+            saveModes()
+        }
+        schedule.clear()
+        val sched = sp.getString("schedule", null)
+        if (sched == null) {
+            // Örnek program (Ayarlar › Takvim'den değiştirilebilir)
+            schedule += Slot(0x7F, 8 * 60, 12 * 60, 1)
+            schedule += Slot(0x7F, 13 * 60, 17 * 60, 2)
+            schedule += Slot(0x7F, 17 * 60, 20 * 60, 3)
+            schedule += Slot(0x7F, 22 * 60, 7 * 60, 4)
+            saveSchedule()
+        } else runCatching {
+            val a = JSONArray(sched)
+            for (i in 0 until a.length()) schedule += Slot.from(a.getJSONObject(i))
+        }
+        folders.clear()
+        runCatching {
+            val o = JSONObject(sp.getString("folders", "{}") ?: "{}")
+            for (k in o.keys()) {
+                val a = o.getJSONArray(k)
+                folders[k] = MutableList(a.length()) { a.getString(it) }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- karmaşık veri
+
+    fun cfg(pkg: String): AppCfg = apps[pkg] ?: AppCfg()
+
+    fun edit(pkg: String, block: (AppCfg) -> Unit) {
+        val c = apps.getOrPut(pkg) { AppCfg() }
+        block(c)
+        if (c.isDefault()) apps.remove(pkg)
+        saveApps()
+    }
+
+    fun saveApps() {
+        val o = JSONObject()
+        for ((k, v) in apps) o.put(k, v.toJson())
+        sp.edit().putString("apps", o.toString()).apply()
+    }
+
+    fun mode(id: Int): Mode? = modes.firstOrNull { it.id == id }
+    val freeMode: Mode get() = mode(0) ?: modes.first()
+
+    fun saveModes() {
+        val a = JSONArray()
+        modes.forEach { a.put(it.toJson()) }
+        sp.edit().putString("modes", a.toString()).apply()
+    }
+
+    fun saveSchedule() {
+        val a = JSONArray()
+        schedule.forEach { a.put(it.toJson()) }
+        sp.edit().putString("schedule", a.toString()).apply()
+    }
+
+    fun saveFolders() {
+        val o = JSONObject()
+        for ((k, v) in folders) o.put(k, JSONArray(v))
+        sp.edit().putString("folders", o.toString()).apply()
+    }
+
+    // ---------------------------------------------------------------- basit değerler
+
+    private fun str(k: String, d: String = "") = sp.getString(k, d) ?: d
+    private fun putStr(k: String, v: String) = sp.edit().putString(k, v).apply()
+    private fun int(k: String, d: Int) = sp.getInt(k, d)
+    private fun putInt(k: String, v: Int) = sp.edit().putInt(k, v).apply()
+    private fun bool(k: String, d: Boolean) = sp.getBoolean(k, d)
+    private fun putBool(k: String, v: Boolean) = sp.edit().putBoolean(k, v).apply()
+
+    /** Ana ekran: uygulama anahtarları veya "folder:Ad". */
+    var favorites: List<String>
+        get() = str("fav").split("\n").filter { it.isNotBlank() }
+        set(v) = putStr("fav", v.joinToString("\n"))
+
+    var lat: Double
+        get() = str("lat").toDoubleOrNull() ?: Double.NaN
+        set(v) = putStr("lat", if (v.isNaN()) "" else v.toString())
+    var lon: Double
+        get() = str("lon").toDoubleOrNull() ?: Double.NaN
+        set(v) = putStr("lon", if (v.isNaN()) "" else v.toString())
+    val hasLocation get() = !lat.isNaN() && !lon.isNaN()
+
+    var offsetsText: String
+        get() = str("offsets", DEFAULT_OFFSETS)
+        set(v) = putStr("offsets", v)
+    val offsets: IntArray
+        get() {
+            val p = offsetsText.split(",").map { it.trim().toIntOrNull() ?: 0 }
+            return IntArray(6) { p.getOrElse(it) { 0 } }
+        }
+
+    var waitSeconds: Int
+        get() = int("wait", 15)
+        set(v) = putInt("wait", v.coerceIn(0, 120))
+    var reminderEvery: Int  // dk, 0 = kapalı
+        get() = int("remind", 10)
+        set(v) = putInt("remind", v.coerceIn(0, 120))
+    var autoOpen: Boolean
+        get() = bool("autoOpen", true)
+        set(v) = putBool("autoOpen", v)
+    var customContent: String
+        get() = str("content")
+        set(v) = putStr("content", v)
+    var contentShift: Int
+        get() = int("contentShift", 0)
+        set(v) = putInt("contentShift", v)
+
+    // görünüm
+    var theme: Int  // 0 siyah, 1 beyaz
+        get() = int("theme", 0)
+        set(v) = putInt("theme", v)
+    var font: Int
+        get() = int("font", 0)
+        set(v) = putInt("font", v)
+    var textSize: Int // 0 küçük, 1 normal, 2 büyük
+        get() = int("textSize", 1)
+        set(v) = putInt("textSize", v)
+    var grayAlways: Boolean
+        get() = bool("grayAlways", false)
+        set(v) = putBool("grayAlways", v)
+
+    // elle mod seçimi
+    var overrideMode: Int
+        get() = int("ovMode", -1)
+        set(v) = putInt("ovMode", v)
+    var overrideUntil: Long
+        get() = sp.getLong("ovUntil", 0L)
+        set(v) = sp.edit().putLong("ovUntil", v).apply()
+
+    // servisin uyguladığı durum
+    var appliedMode: Int
+        get() = int("appliedMode", -1)
+        set(v) = putInt("appliedMode", v)
+    var dndByUs: Boolean
+        get() = bool("dndByUs", false)
+        set(v) = putBool("dndByUs", v)
+
+    // ---------------------------------------------------------------- oturumlar
+
+    fun sessionEnd(pkg: String): Long = sp.getLong("sess_$pkg", 0L)
+    fun sessionStart(pkg: String): Long = sp.getLong("sessS_$pkg", 0L)
+    fun setSession(pkg: String, start: Long, end: Long) =
+        sp.edit().putLong("sessS_$pkg", start).putLong("sess_$pkg", end).apply()
+
+    // ---------------------------------------------------------------- günlük açılış sayacı
+
+    private fun today(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+
+    fun openCount(pkg: String): Int =
+        if (str("cnt_day") != today()) 0 else sp.getInt("cnt_$pkg", 0)
+
+    fun incOpen(pkg: String) {
+        val t = today()
+        val e = sp.edit()
+        if (str("cnt_day") != t) {
+            sp.all.keys.filter { it.startsWith("cnt_") }.forEach { e.remove(it) }
+            e.putString("cnt_day", t)
+            e.putInt("cnt_$pkg", 1)
+        } else {
+            e.putInt("cnt_$pkg", sp.getInt("cnt_$pkg", 0) + 1)
+        }
+        e.apply()
+    }
+}

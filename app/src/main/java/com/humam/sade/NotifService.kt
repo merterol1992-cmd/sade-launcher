@@ -1,0 +1,73 @@
+package com.humam.sade
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+
+/**
+ * Bildirim filtresi. Bekletilmesi gereken bildirimi sistemden kaldırır ve
+ * Sade içindeki "Bekleyen bildirimler" listesine koyar; sen bakmak istediğinde görürsün.
+ *
+ * Kural sırası: uygulama "öncelikli" ise geçer → "her zaman sustur" ise bekler →
+ * varsayılan telefon/SMS uygulaması geçer → aktif mod "bildirim beklet" ise bekler.
+ * Not: Bildirimin sesi/titreşimi, dinleyici onu kaldırmadan önce çalabilir;
+ * tam sessizlik için modda "Rahatsız Etmeyin" de açık olmalı.
+ */
+class NotifService : NotificationListenerService() {
+
+    class Held(
+        val key: String,
+        val pkg: String,
+        val title: String,
+        val text: String,
+        val time: Long,
+        val intent: PendingIntent?
+    )
+
+    companion object {
+        val held = ArrayList<Held>()
+        @Volatile var connected = false
+            private set
+        var onChange: (() -> Unit)? = null
+
+        fun count(): Int = synchronized(held) { held.size }
+        fun snapshot(): List<Held> = synchronized(held) { held.toList() }
+        fun remove(h: Held) { synchronized(held) { held.remove(h) } }
+        fun clear() { synchronized(held) { held.clear() } }
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        Db.init(this)
+        connected = true
+    }
+
+    override fun onListenerDisconnected() {
+        connected = false
+        super.onListenerDisconnected()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        val s = sbn ?: return
+        if (s.packageName == packageName) return
+        if (s.isOngoing || !s.isClearable) return
+        Db.init(this)
+        if (!Policy.shouldHold(this, s.packageName)) return
+
+        val n = s.notification
+        val isSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+        if (!isSummary) {
+            val ex = n.extras
+            val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+            val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+            synchronized(held) {
+                held.removeAll { it.key == s.key }
+                held.add(0, Held(s.key, s.packageName, title, text, s.postTime, n.contentIntent))
+                while (held.size > 200) held.removeAt(held.size - 1)
+            }
+        }
+        try { cancelNotification(s.key) } catch (_: Exception) { }
+        onChange?.invoke()
+    }
+}

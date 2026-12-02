@@ -1,0 +1,85 @@
+package com.humam.sade
+
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.os.Build
+import android.os.PowerManager
+import android.os.Process
+import java.util.Calendar
+
+/** Android'in kendi kullanım kayıtlarından bugünkü süreleri hesaplar (Kullanım erişimi izni gerekir). */
+object Usage {
+
+    class Today(val perApp: Map<String, Long>, val unlocks: Int, val at: Long) {
+        val total: Long get() = perApp.values.sum()
+    }
+
+    @Volatile private var cache: Today? = null
+
+    fun granted(ctx: Context): Boolean {
+        val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = if (Build.VERSION.SDK_INT >= 29) {
+            ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        } else {
+            @Suppress("DEPRECATION")
+            ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        }
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    fun startOfDay(): Long = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    /** maxAgeMs: önbellek ne kadar eski olabilir */
+    fun today(ctx: Context, maxAgeMs: Long = 15_000): Today {
+        val now = System.currentTimeMillis()
+        cache?.let { if (now - it.at < maxAgeMs && it.at >= startOfDay()) return it }
+        val t = compute(ctx, now)
+        cache = t
+        return t
+    }
+
+    fun todayMs(ctx: Context, pkg: String): Long = today(ctx).perApp[pkg] ?: 0L
+
+    private fun compute(ctx: Context, now: Long): Today {
+        if (!granted(ctx)) return Today(emptyMap(), 0, now)
+        val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val events = usm.queryEvents(startOfDay(), now) ?: return Today(emptyMap(), 0, now)
+        val e = UsageEvents.Event()
+        val open = HashMap<String, Long>()   // "paket/sınıf" -> başlangıç
+        val total = HashMap<String, Long>()
+        var unlocks = 0
+
+        fun close(key: String, ts: Long) {
+            val start = open.remove(key) ?: return
+            val pkg = key.substringBefore('/')
+            total[pkg] = (total[pkg] ?: 0L) + (ts - start).coerceAtLeast(0)
+        }
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            val pkg = e.packageName ?: continue
+            val key = pkg + "/" + (e.className ?: "")
+            when (e.eventType) {
+                1 -> open[key] = e.timeStamp                 // ACTIVITY_RESUMED
+                2, 23 -> close(key, e.timeStamp)              // ACTIVITY_PAUSED, ACTIVITY_STOPPED
+                16, 26 -> open.keys.toList().forEach { close(it, e.timeStamp) } // ekran kapandı / kapatma
+                18 -> unlocks++                               // KEYGUARD_HIDDEN
+            }
+        }
+        val interactive = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
+        if (interactive) open.keys.toList().forEach { close(it, now) }
+
+        total.remove(ctx.packageName)
+        return Today(total, unlocks, now)
+    }
+
+    fun fmt(ms: Long): String {
+        val m = (ms / 60_000).toInt()
+        return if (m >= 60) "${m / 60} sa ${m % 60} dk" else "$m dk"
+    }
+}

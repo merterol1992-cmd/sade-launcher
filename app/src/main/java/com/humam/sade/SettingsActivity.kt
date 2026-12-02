@@ -1,0 +1,233 @@
+package com.humam.sade
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.view.Gravity
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.util.Calendar
+import java.util.Locale
+
+class SettingsActivity : PageActivity() {
+
+    private lateinit var latEt: EditText
+    private lateinit var lonEt: EditText
+    private lateinit var offEt: EditText
+    private lateinit var waitEt: EditText
+    private lateinit var remindEt: EditText
+    private lateinit var contentEt: EditText
+    private lateinit var previewTv: TextView
+    private lateinit var permBox: LinearLayout
+    private lateinit var hiddenBox: LinearLayout
+    private lateinit var lookTv: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        title("Ayarlar")
+
+        section("İzinler")
+        permBox = box()
+        note("Android 13+ için Erişilebilirlik ve Bildirim erişimi gri görünürse: Uygulama bilgisi › sağ üst ⋮ › \"Kısıtlanmış ayarlara izin ver\", sonra tekrar dene.")
+        action("Uygulama bilgisi (kısıtlanmış ayarlar için)", 15f, Look.gray) {
+            safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+        }
+
+        section("Kısıtlar")
+        action("Modlar  ›") { startActivity(Intent(this, ModesActivity::class.java)) }
+        note("Her modda hangi uygulamaların engelli ya da bekletmeli olacağını, bildirimlerin bekletilip bekletilmeyeceğini seçersin.")
+        action("Haftalık takvim  ›") { startActivity(Intent(this, ScheduleActivity::class.java)) }
+        action("Kullanım istatistiği  ›") { startActivity(Intent(this, UsageActivity::class.java)) }
+        waitEt = field("Bekleme süresi (sn) — gün içinde her açılışta +5 sn", Db.waitSeconds.toString(), InputType.TYPE_CLASS_NUMBER)
+        remindEt = field("Uygulama içi hatırlatma (dk, 0 = kapalı)", Db.reminderEvery.toString(), InputType.TYPE_CLASS_NUMBER)
+        toggle("Aramada tek sonuç kalınca otomatik aç", Db.autoOpen) { Db.autoOpen = it }
+        note("Uygulama başına limit, engel, gri ton ve bildirim ayarı: uygulama listesinde uygulamaya uzun bas.")
+
+        section("Görünüm")
+        lookTv = action("") { lookMenu() }
+        toggle("Ekran her zaman gri ton", Db.grayAlways) {
+            Db.grayAlways = it
+            if (!SystemCtl.canGray(this)) toast("Gri ton izni yok, aşağıdaki adımı yap")
+            FocusService.poke()
+        }
+        note("Gri ton için tek seferlik izin (bilgisayardan, USB hata ayıklama açıkken):\nadb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS\nİzin yoksa: Ayarlar › Erişilebilirlik › Renk düzeltme › Gri tonlama kısayolunu kullan.")
+        section("Gizli uygulamalar (dokun: geri getir)")
+        hiddenBox = box()
+
+        section("Gezinme")
+        action("Gezinme tuşlarını kaldır") { safeStart(Intent(Settings.ACTION_SETTINGS)) }
+        note("Ayarlar › Sistem › Hareketler › Sistem gezinmesi › Hareketle gezinme (Samsung: Ekran › Gezinme çubuğu › Kaydırma hareketleri).\nKenardan içe kaydır = geri · alttan yukarı = ana ekran · alttan yukarı kaydırıp bekle = son uygulamalar.")
+
+        section("Namaz vakti")
+        latEt = field("Enlem (ör. 41.0082)", fmt(Db.lat), DECIMAL)
+        lonEt = field("Boylam (ör. 28.9784)", fmt(Db.lon), DECIMAL)
+        action("Konumumu al") { fetchLocation() }
+        offEt = field("Temkin dk: İmsak,Güneş,Öğle,İkindi,Akşam,Yatsı", Db.offsetsText)
+        note("Varsayılan ${Db.DEFAULT_OFFSETS}. Birkaç gün Diyanet takvimiyle karşılaştır; fark varsa buradan düzelt.")
+        previewTv = label("", 14f, Look.gray).apply { setPadding(0, dp(8), 0, 0) }
+        col.addView(previewTv)
+        action("Bugünkü vakitleri hesapla") { save(); updatePreview() }
+
+        section("Ayet / hadis")
+        contentEt = EditText(this).apply {
+            hint = "Boş = varsayılan liste. Her öğeyi bir boş satırla ayır."
+            setHintTextColor(Look.dim)
+            setTextColor(Look.fg)
+            textSize = 14f
+            minLines = 4
+            gravity = Gravity.TOP or Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setText(Db.customContent)
+        }
+        col.addView(contentEt)
+        action("Varsayılan listeyi buraya kopyala") { contentEt.setText(Content.DEFAULT.joinToString("\n\n")) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshPerms()
+        refreshHidden()
+        updatePreview()
+        lookTv.text = "Tema: ${Look.THEMES[Db.theme]} · Yazı: ${Look.FONTS[Db.font].first} · Boyut: ${Look.SIZES[Db.textSize]}"
+    }
+
+    override fun onPause() {
+        save()
+        super.onPause()
+    }
+
+    private fun save() {
+        Db.lat = latEt.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN
+        Db.lon = lonEt.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN
+        Db.offsetsText = offEt.text.toString().trim().ifEmpty { Db.DEFAULT_OFFSETS }
+        Db.waitSeconds = waitEt.text.toString().toIntOrNull() ?: 15
+        Db.reminderEvery = remindEt.text.toString().toIntOrNull() ?: 10
+        Db.customContent = contentEt.text.toString()
+    }
+
+    // ------------------------------------------------------------ izinler
+
+    private fun refreshPerms() {
+        permBox.removeAllViews()
+        fun row(ok: Boolean, name: String, why: String, go: () -> Unit) {
+            permBox.addView(label((if (ok) "✓  " else "○  ") + name, 17f, if (ok) Look.gray else Look.fg).apply {
+                setPadding(0, dp(10), 0, 0)
+                setOnClickListener { go() }
+            })
+            permBox.addView(label(why, 12f, Look.dim))
+        }
+        row(isDefaultHome(), "Varsayılan ana ekran", "Sade'yi ana ekran yapar") {
+            safeStart(Intent(Settings.ACTION_HOME_SETTINGS))
+        }
+        row(FocusService.instance != null, "Odak servisi (Erişilebilirlik)",
+            "Engelleme, süre, ilerleme çubuğu, gri ton, kilit. Ekran içeriğini okumaz.") {
+            safeStart(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        row(Usage.granted(this), "Kullanım erişimi", "Ekran süresi, günlük limitler") {
+            safeStart(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        }
+        row(notifAccess(), "Bildirim erişimi", "Bildirim filtreleme") {
+            safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        row(SystemCtl.canDnd(this), "Rahatsız Etmeyin erişimi", "Modlarda sessize alma (isteğe bağlı)") {
+            safeStart(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        }
+        row(SystemCtl.canGray(this), "Gri ton izni", "Sadece adb ile verilir (aşağıda)") {
+            toast("Görünüm bölümündeki adb komutunu kullan")
+        }
+    }
+
+    private fun isDefaultHome(): Boolean {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val rm = getSystemService(RoleManager::class.java)
+            if (rm != null) return rm.isRoleHeld(RoleManager.ROLE_HOME)
+        }
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(i, 0)?.activityInfo?.packageName == packageName
+    }
+
+    private fun notifAccess(): Boolean {
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
+        val me = ComponentName(this, NotifService::class.java).flattenToString()
+        return flat.split(":").any { it == me }
+    }
+
+    // ------------------------------------------------------------ görünüm
+
+    private fun lookMenu() {
+        choose("Görünüm", listOf("Tema", "Yazı tipi", "Yazı boyutu")) { w ->
+            when (w) {
+                0 -> choose("Tema", Look.THEMES.toList()) { Db.theme = it; recreate() }
+                1 -> choose("Yazı tipi", Look.FONTS.map { it.first }) { Db.font = it; recreate() }
+                2 -> choose("Yazı boyutu", Look.SIZES.toList()) { Db.textSize = it; recreate() }
+            }
+        }
+    }
+
+    private fun refreshHidden() {
+        hiddenBox.removeAllViews()
+        val hidden = Db.apps.filterValues { it.hidden }.keys
+        if (hidden.isEmpty()) hiddenBox.addView(label("—", 15f, Look.dim))
+        for (pkg in hidden) {
+            hiddenBox.addView(label(Apps.labelOf(this, pkg), 16f, Look.gray).apply {
+                setPadding(0, dp(7), 0, dp(7))
+                setOnClickListener { Db.edit(pkg) { it.hidden = false }; refreshHidden() }
+            })
+        }
+    }
+
+    // ------------------------------------------------------------ konum
+
+    private fun updatePreview() {
+        if (!Db.hasLocation) { previewTv.text = "Konum girilmedi."; return }
+        val t = PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets)
+        previewTv.text = PrayerTimes.NAMES.indices.joinToString("   ") { "${PrayerTimes.NAMES[it]} ${PrayerTimes.hhmm(t[it])}" }
+    }
+
+    private fun fetchLocation() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 7)
+            return
+        }
+        val lm = getSystemService(LOCATION_SERVICE) as LocationManager
+        var best: Location? = null
+        for (p in lm.getProviders(true)) {
+            try {
+                val l = lm.getLastKnownLocation(p) ?: continue
+                val b = best
+                if (b == null || l.time > b.time) best = l
+            } catch (_: SecurityException) {
+            }
+        }
+        val b = best
+        if (b == null) {
+            toast("Konum bulunamadı. Haritalar'ı bir kez açıp tekrar dene ya da elle gir.")
+            return
+        }
+        latEt.setText(String.format(Locale.US, "%.4f", b.latitude))
+        lonEt.setText(String.format(Locale.US, "%.4f", b.longitude))
+        save()
+        updatePreview()
+        toast("Konum alındı")
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) fetchLocation()
+    }
+
+    private fun fmt(d: Double): String = if (d.isNaN()) "" else String.format(Locale.US, "%.4f", d)
+
+    companion object {
+        const val DECIMAL = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sade</string>
+    <string name="focus_label">Sade Odak</string>
+    <string name="focus_desc">Engellediğin veya süre koyduğun uygulamalar öne geldiğinde seni ana ekrana döndürür, bekleme ekranını gösterir, kullanım süresini üstte ince bir çubukla gösterir, mod değişince gri ton ve Rahatsız Etmeyin\'i uygular, ana ekrana çift dokununca telefonu kilitler. Ekran içeriğini okumaz; yalnızca hangi uygulamanın önde olduğuna bakar. Hiçbir veri telefondan çıkmaz.</string>
+</resources>

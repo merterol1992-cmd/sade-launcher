@@ -1,0 +1,156 @@
+package com.humam.sade
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.view.View
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+
+/** Tema, yazı tipi ve boyut. */
+object Look {
+    val FONTS = arrayOf(
+        "Hafif" to "sans-serif-light",
+        "İnce" to "sans-serif-thin",
+        "Normal" to "sans-serif",
+        "Dar" to "sans-serif-condensed",
+        "Serif" to "serif",
+        "Daktilo" to "monospace"
+    )
+    val SIZES = arrayOf("Küçük", "Normal", "Büyük")
+    val THEMES = arrayOf("Siyah", "Beyaz")
+
+    var bg = Color.BLACK
+    var fg = Color.WHITE
+    var gray = Color.rgb(138, 138, 138)
+    var dim = Color.rgb(70, 70, 70)
+    var font: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+    var thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
+    var scale = 1f
+    var dialogTheme = android.R.style.Theme_DeviceDefault_Dialog_Alert
+
+    fun load() {
+        if (Db.theme == 1) {
+            bg = Color.WHITE; fg = Color.BLACK
+            gray = Color.rgb(105, 105, 105); dim = Color.rgb(180, 180, 180)
+            dialogTheme = android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+        } else {
+            bg = Color.BLACK; fg = Color.WHITE
+            gray = Color.rgb(138, 138, 138); dim = Color.rgb(70, 70, 70)
+            dialogTheme = android.R.style.Theme_DeviceDefault_Dialog_Alert
+        }
+        font = Typeface.create(FONTS[Db.font.coerceIn(0, FONTS.size - 1)].second, Typeface.NORMAL)
+        scale = floatArrayOf(0.88f, 1f, 1.15f)[Db.textSize.coerceIn(0, 2)]
+    }
+
+    @Suppress("DEPRECATION")
+    fun applyWindow(a: Activity) {
+        val w = a.window
+        w.decorView.setBackgroundColor(bg)
+        w.statusBarColor = bg
+        w.navigationBarColor = bg
+        w.decorView.systemUiVisibility = if (Db.theme == 1)
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        else 0
+    }
+}
+
+/** Tüm ekranların tabanı: veriyi ve temayı yükler. */
+abstract class BaseActivity : Activity() {
+    protected val handler = Handler(Looper.getMainLooper())
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Db.init(this)
+        Look.load()
+        Look.applyWindow(this)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+}
+
+fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+fun Context.label(s: String, size: Float, color: Int = Look.fg): TextView =
+    TextView(this).apply {
+        text = s
+        textSize = size * Look.scale
+        setTextColor(color)
+        typeface = Look.font
+    }
+
+fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+fun Context.goHome() {
+    val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try { startActivity(i) } catch (_: Exception) { }
+}
+
+fun Context.safeStart(i: Intent) {
+    try {
+        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+        toast("Açılamadı")
+    }
+}
+
+fun Activity.choose(title: String, items: List<String>, onPick: (Int) -> Unit) {
+    AlertDialog.Builder(this, Look.dialogTheme)
+        .setTitle(title)
+        .setItems(items.toTypedArray()) { _, which -> onPick(which) }
+        .show()
+}
+
+fun Activity.ask(title: String, initial: String, onOk: (String) -> Unit) {
+    val et = EditText(this).apply {
+        setText(initial)
+        setSelection(initial.length)
+        isSingleLine = true
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    }
+    AlertDialog.Builder(this, Look.dialogTheme)
+        .setTitle(title)
+        .setView(et)
+        .setNegativeButton("Vazgeç", null)
+        .setPositiveButton("Tamam") { _, _ -> onOk(et.text.toString().trim()) }
+        .show()
+}
+
+/**
+ * Kısıtı gevşeten her işlem bu onaydan geçer: düğme belirli bir süre sonra açılır.
+ * Amaç yasaklamak değil, anlık isteği kararla değiştirmek.
+ */
+fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, onOk: () -> Unit) {
+    val d = AlertDialog.Builder(this, Look.dialogTheme)
+        .setTitle(title)
+        .setMessage(msg)
+        .setNegativeButton("Vazgeç", null)
+        .setPositiveButton("Onayla") { _, _ -> onOk() }
+        .create()
+    d.show()
+    val btn = d.getButton(AlertDialog.BUTTON_POSITIVE) ?: return
+    btn.isEnabled = false
+    val h = Handler(Looper.getMainLooper())
+    var left = seconds
+    val r = object : Runnable {
+        override fun run() {
+            if (!d.isShowing) return
+            if (left <= 0) { btn.text = "Onayla"; btn.isEnabled = true; return }
+            btn.text = "Onayla ($left)"
+            left--
+            h.postDelayed(this, 1000)
+        }
+    }
+    h.post(r)
+}

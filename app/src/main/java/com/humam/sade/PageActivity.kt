@@ -1,0 +1,89 @@
+package com.humam.sade
+
+import android.os.Bundle
+import android.text.InputType
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import java.util.Locale
+
+/** Kaydırılabilir, metin tabanlı ayar sayfaları için ortak iskelet. */
+abstract class PageActivity : BaseActivity() {
+    protected lateinit var col: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(40), dp(24), dp(64))
+        }
+        setContentView(ScrollView(this).apply { addView(col) })
+    }
+
+    protected fun title(t: String) {
+        col.addView(label(t, 30f).apply { typeface = Look.thin; setPadding(0, 0, 0, dp(8)) })
+    }
+
+    protected fun section(t: String) {
+        col.addView(label(t.uppercase(Locale("tr")), 12f, Look.gray).apply {
+            letterSpacing = 0.15f
+            setPadding(0, dp(32), 0, dp(6))
+        })
+    }
+
+    protected fun action(text: String, size: Float = 18f, color: Int = Look.fg, onClick: () -> Unit): TextView {
+        val tv = label(text, size, color).apply {
+            setPadding(0, dp(11), 0, dp(11))
+            setOnClickListener { onClick() }
+        }
+        col.addView(tv)
+        return tv
+    }
+
+    protected fun note(text: String): TextView {
+        val tv = label(text, 13f, Look.dim).apply {
+            setLineSpacing(0f, 1.2f)
+            setPadding(0, 0, 0, dp(6))
+        }
+        col.addView(tv)
+        return tv
+    }
+
+    protected fun field(hint: String, value: String, kind: Int = InputType.TYPE_CLASS_TEXT): EditText {
+        col.addView(label(hint, 13f, Look.gray).apply { setPadding(0, dp(10), 0, 0) })
+        val et = EditText(this).apply {
+            setText(value)
+            setTextColor(Look.fg)
+            textSize = 17f * Look.scale
+            isSingleLine = true
+            inputType = kind
+        }
+        col.addView(et)
+        return et
+    }
+
+    protected fun toggle(text: String, value: Boolean, onChange: (Boolean) -> Unit): Switch {
+        val s = Switch(this).apply {
+            this.text = text
+            textSize = 16f * Look.scale
+            setTextColor(Look.fg)
+            typeface = Look.font
+            isChecked = value
+            setPadding(0, dp(10), 0, dp(10))
+            setOnCheckedChangeListener { _, c -> onChange(c) }
+        }
+        col.addView(s)
+        return s
+    }
+
+    protected fun box(): LinearLayout {
+        val b = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(b)
+        return b
+    }
+
+    protected fun space(h: Int = 16) = col.addView(View(this), LinearLayout.LayoutParams(1, dp(h)))
+}
