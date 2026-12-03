@@ -332,6 +332,9 @@ class SettingsActivity : PageActivity() {
         action("Favoriler: ${Look.FAV_STYLES[Look.favStyle]}  ›") {
             choose("Ana ekranda favoriler", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; recreate() }
         }
+        action("Aşağı kaydırınca: ${if (Db.swipeDown == 1) "Arama" else "Bildirim paneli"}  ›") {
+            choose("Ana ekranda aşağı kaydırınca", listOf("Bildirim paneli", "Arama (Google)")) { Db.swipeDown = it; recreate() }
+        }
         action("Yazı tipi: ${Look.FONTS[Db.font].first}  ›") {
             choose("Yazı tipi", Look.FONTS.map { it.first }) { Db.font = it; recreate() }
         }

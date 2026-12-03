@@ -382,6 +382,13 @@ object Db {
         get() = str("weeklySeen")
         set(v) = putStr("weeklySeen", v)
 
+    var panoJson: String
+        get() = str("pano")
+        set(v) = putStr("pano", v)
+    /** Aşağı kaydırınca: 0 bildirim paneli, 1 arama */
+    var swipeDown: Int
+        get() = int("swipeDown", 0)
+        set(v) = putInt("swipeDown", v)
     var goalsJson: String
         get() = str("goals")
         set(v) = putStr("goals", v)

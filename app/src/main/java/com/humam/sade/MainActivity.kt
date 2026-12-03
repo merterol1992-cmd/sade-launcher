@@ -47,6 +47,8 @@ class MainActivity : BaseActivity() {
     private lateinit var pager: Pager
     private lateinit var tasksPage: TasksPage
     private lateinit var todayPage: TodayPage
+    private lateinit var panoPage: PanoPage
+    private var webMode = false
     private lateinit var contentCard: LinearLayout
     private lateinit var contentText: TextView
     private lateinit var contentSrc: TextView
@@ -95,7 +97,7 @@ class MainActivity : BaseActivity() {
                     if (dy > 0 && !listView.canScrollVertically(-1)) { closeDrawer(); return true }
                     return false
                 }
-                if (dy < 0) openDrawer() else expandNotifications()
+                if (dy < 0) openDrawer() else if (Db.swipeDown == 1) openDrawer(web = true) else expandNotifications()
                 return true
             }
 
@@ -119,10 +121,12 @@ class MainActivity : BaseActivity() {
         home = buildHome()
         tasksPage = TasksPage(this)
         todayPage = TodayPage(this)
+        panoPage = PanoPage(this)
         pager = Pager(this).apply {
             addPage(tasksPage.view)
             addPage(home)
             addPage(todayPage.view)
+            addPage(panoPage.view)
             onPage = { p -> onPageShown(p) }
         }
         drawer = buildDrawer().apply { visibility = View.GONE }
@@ -143,7 +147,7 @@ class MainActivity : BaseActivity() {
         NotifService.ensureBound(this)
         reloadApps()
         refreshHome()
-        when (pager.page) { 0 -> tasksPage.refresh(); 2 -> todayPage.refresh() }
+        when (pager.page) { 0 -> tasksPage.refresh(); 2 -> todayPage.refresh(); 3 -> panoPage.refresh() }
         if (intent?.getIntExtra(EXTRA_PAGE, -1) == 0) { intent.removeExtra(EXTRA_PAGE); goPage(0) }
         handler.removeCallbacks(ticker)
         handler.post(ticker)
@@ -167,6 +171,19 @@ class MainActivity : BaseActivity() {
         if (::pager.isInitialized) goPage(p)
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == Pano.PICK && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            Thread {
+                val ok = Pano.addImage(applicationContext, uri)
+                runOnUiThread { if (ok) panoPage.refresh() else toast("Resim eklenemedi") }
+            }.start()
+        }
+    }
+
     private fun goPage(p: Int) {
         if (p == 0 && !Db.featTasks) return
         pager.go(p)
@@ -177,6 +194,7 @@ class MainActivity : BaseActivity() {
         when (p) {
             0 -> tasksPage.refresh()
             2 -> todayPage.refresh()
+            3 -> panoPage.refresh()
         }
     }
 
@@ -210,6 +228,7 @@ class MainActivity : BaseActivity() {
             setOnClickListener { openCalendar() }
         }
         top.addView(date, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(icon(R.drawable.ic_search, Look.gray) { openDrawer(web = true) })
         top.addView(icon(R.drawable.ic_tune, Look.gray) { openSettings() })
 
         // saat + yanında küçük durum yazıları
@@ -298,7 +317,7 @@ class MainActivity : BaseActivity() {
 
     private fun updateDots() {
         val p = if (::pager.isInitialized) pager.page else 1
-        dots.text = (0..2).joinToString(" ") { if (it == p) "●" else "·" }
+        dots.text = (0..3).joinToString(" ") { if (it == p) "●" else "·" }
     }
 
     /** Tek renk çizgi simge, 52dp dokunma alanı. */
@@ -547,7 +566,8 @@ class MainActivity : BaseActivity() {
             setOnEditorActionListener { _, _, _ ->
                 val first = adapter.items.firstOrNull { it is AppEntry } as? AppEntry
                 val q = search.text.toString().trim()
-                if (first != null) open(first) else if (q.isNotEmpty()) webSearch(q)
+                if (webMode && q.isNotEmpty()) webSearch(q)
+                else if (first != null) open(first) else if (q.isNotEmpty()) webSearch(q)
                 true
             }
         }
@@ -634,9 +654,11 @@ class MainActivity : BaseActivity() {
         }
         adapter.items = rows
         adapter.notifyDataSetChanged()
-        if (q.isNotBlank()) rows.add(WebSearch(q.trim()))
+        if (webMode && q.isBlank()) rows.clear()
+        if (q.isNotBlank()) { if (webMode) rows.add(0, WebSearch(q.trim())) else rows.add(WebSearch(q.trim())) }
+        search.hint = if (webMode) "Google'da ara" else if (f != null) "$f ›" else "ara"
         val appRows = rows.filterIsInstance<AppEntry>()
-        if (typed && n.isNotEmpty() && Db.autoOpen && appRows.size == 1) open(appRows[0])
+        if (typed && !webMode && n.isNotEmpty() && Db.autoOpen && appRows.size == 1) open(appRows[0])
     }
 
     private fun open(e: AppEntry) {
@@ -644,8 +666,9 @@ class MainActivity : BaseActivity() {
         handler.postDelayed({ closeDrawer() }, 250)
     }
 
-    private fun openDrawer(inFolder: String? = null) {
+    private fun openDrawer(inFolder: String? = null, web: Boolean = false) {
         folder = inFolder
+        webMode = web
         filter("", false)
         pager.visibility = View.GONE
         drawer.visibility = View.VISIBLE
@@ -664,6 +687,7 @@ class MainActivity : BaseActivity() {
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(search.windowToken, 0)
         folder = null
+        webMode = false
         if (search.text.isNotEmpty()) search.setText("")
         drawer.visibility = View.GONE
         pager.visibility = View.VISIBLE
