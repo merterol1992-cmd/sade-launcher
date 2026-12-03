@@ -1,0 +1,444 @@
+package com.humam.sade
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.drawable.GradientDrawable
+import android.text.InputType
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.util.Calendar
+
+private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+/** Ana ekranın en solundaki "Yol" sayfası: dava adamının günlük takibi. */
+class YolPage(private val a: Activity) {
+    private val list = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(a.dp(24), a.dp(16), a.dp(24), a.dp(48))
+    }
+    val view: View = ScrollView(a).apply {
+        isVerticalScrollBarEnabled = false
+        addView(list)
+    }
+
+    private val VAKIT = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")
+    private val VAKIT_IDX = intArrayOf(0, 2, 3, 4, 5)
+
+    fun refresh() {
+        Yol.init(a)
+        list.removeAllViews()
+        val o = Yol.day()
+
+        // başlık
+        val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(a.label("Yol", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.label("On Tavsiye", 14f, Look.gray).apply {
+            setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
+            setOnClickListener { showBenna() }
+        })
+        head.addView(a.label("  ⚙", 16f, Look.gray).apply {
+            setPadding(a.dp(8), a.dp(12), 0, a.dp(12))
+            setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "yol")) }
+        })
+        list.addView(head)
+
+        // günün tavsiyesi
+        val di = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % 10
+        list.addView(card().apply {
+            addView(a.label(Yol.BENNA[di], 16f).apply { setLineSpacing(0f, 1.3f) })
+            addView(a.label("— ${Yol.BENNA_SRC}, ${di + 1}", 12f, Look.gray).apply { setPadding(0, a.dp(8), 0, 0) })
+            setOnClickListener { showBenna() }
+        }, lp(12))
+
+        silenceBlock()
+
+        if (Yol.muhasebeOpen() && !Yol.muhasebeDone(o)) muhasebeBlock(o)
+
+        if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("nafile")) namazBlock(o)
+        if (Yol.on("kuran")) kuranBlock(o)
+        if (Yol.on("zikir")) zikirBlock(o)
+        if (Yol.on("hadis")) hadisBlock(o)
+        if (Yol.on("arapca")) arapcaBlock(o)
+        if (Yol.on("kitap")) kitapBlock(o)
+        if (Yol.on("spor")) sporBlock(o)
+        if (Yol.on("ilgi")) ilgiBlock()
+        if (Yol.muhasebeDone(o)) {
+            section("Muhasebe")
+            list.addView(card().apply {
+                addView(a.label("Bugün ${Yol.muhasebeYes(o)} / 10 evet", 17f))
+                addView(a.label("Dokun: cevapları düzelt", 12f, Look.gray))
+                setOnClickListener { Yol.edit { for (i in 0 until 10) it.remove("m$i") }; refresh() }
+            }, lp(0))
+        }
+        streakBlock()
+    }
+
+    // ---------------------------------------------------------------- parçalar
+
+    private fun silenceBlock() {
+        if (Db.silenceActive) {
+            val m = Policy.silenceMode()
+            list.addView(card().apply {
+                addView(a.label("${m.name} açık", 18f, Look.accent))
+                addView(a.label("${Policy.untilText(Db.silenceUntil)} · takvim askıda, dikkat dağıtıcılar kapalı, bildirimler bekletiliyor.", 13f, Look.gray).apply {
+                    setPadding(0, a.dp(4), 0, 0)
+                })
+                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(10), 0, 0) }
+                if (Db.silenceSohbet) row.addView(chip("Kürsü ekranı", false) { a.startActivity(Intent(a, SohbetActivity::class.java)) }, chipLp())
+                row.addView(chip("Erken bitir", false) {
+                    a.slowConfirm("${m.name} bitsin mi?", "Takvimdeki moda dönülecek.", 30, force = true) { Policy.endSilence(); refresh() }
+                }, chipLp())
+                addView(row)
+            }, lp(12))
+            return
+        }
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(12), 0, 0) }
+        row.addView(bigChip("Sessizlik", "Takvimi askıya al, en ağır kısıt") { startSilence(false) }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = a.dp(5) })
+        row.addView(bigChip("Sohbet", "Sessizlik + kürsü ekranı") { startSilence(true) }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = a.dp(5) })
+        list.addView(row)
+    }
+
+    private fun startSilence(sohbet: Boolean) {
+        val durs = intArrayOf(30, 60, 90, 120, 180)
+        a.choose(if (sohbet) "Sohbet ne kadar sürecek?" else "Sessizlik ne kadar?", durs.map { if (it < 60) "$it dk" else if (it % 60 == 0) "${it / 60} saat" else "${it / 60} sa ${it % 60} dk" }) { i ->
+            Policy.startSilence(durs[i], sohbet)
+            if (sohbet) a.startActivity(Intent(a, SohbetActivity::class.java))
+            refresh()
+        }
+    }
+
+    private fun namazBlock(o: org.json.JSONObject) {
+        section("Namaz")
+        val c = card()
+        val times = if (Db.hasLocation) runCatching { PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets) }.getOrNull() else null
+        if (Yol.on("namaz") || Yol.on("sunnet")) for (i in 0..4) {
+            val row = LinearLayout(a).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, a.dp(4), 0, a.dp(4))
+            }
+            val t = times?.let { " " + PrayerTimes.hhmm(it[VAKIT_IDX[i]]) } ?: ""
+            row.addView(a.label(VAKIT[i], 16f).apply {
+                append(android.text.SpannableString(t).apply {
+                    setSpan(android.text.style.ForegroundColorSpan(Look.gray), 0, length, 0)
+                    setSpan(android.text.style.RelativeSizeSpan(0.8f), 0, length, 0)
+                })
+            }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            if (Yol.on("sunnet")) row.addView(chip("Sünnet", o.optBoolean("s$i")) { Yol.toggle("s$i"); refresh() }, chipLp())
+            if (Yol.on("namaz")) row.addView(chip("Farz", o.optBoolean("f$i")) { Yol.toggle("f$i"); refresh() }, chipLp())
+            c.addView(row)
+        }
+        if (Yol.on("nafile")) {
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(8), 0, a.dp(2)) }
+            for ((k, n) in listOf("vitir" to "Vitir", "teheccud" to "Teheccüd", "kusluk" to "Kuşluk")) {
+                row.addView(chip(n, o.optBoolean(k)) { Yol.toggle(k); refresh() }, chipLp())
+            }
+            c.addView(row)
+        }
+        list.addView(c, lp(0))
+    }
+
+    private fun kuranBlock(o: org.json.JSONObject) {
+        section("Kur'an")
+        val n = o.optInt("kuran")
+        val c = card()
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(a.label("$n / ${Yol.kuranGoal} sayfa", 20f, if (n >= Yol.kuranGoal) Look.accent else Look.fg).apply {
+            setOnClickListener { askNum("Bugün okunan sayfa", n) { v -> Yol.addKuran(v - n); refresh() } }
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(chip("+1", false) { Yol.addKuran(1); refresh() }, chipLp())
+        row.addView(chip("+5", false) { Yol.addKuran(5); refresh() }, chipLp())
+        c.addView(row)
+        val hp = Yol.num("hatimPage", 0); val hc = Yol.num("hatimCount", 0)
+        c.addView(a.label("Hatim: sayfa $hp / 604" + (if (hc > 0) " · $hc hatim tamam" else ""), 13f, Look.gray).apply {
+            setPadding(0, a.dp(8), 0, 0)
+            setOnClickListener { askNum("Hatimde kaldığın sayfa", hp) { v -> Yol.setNum("hatimPage", v.coerceIn(0, 603)); refresh() } }
+        })
+        c.addView(progress(hp / 604f))
+        list.addView(c, lp(0))
+    }
+
+    private fun zikirBlock(o: org.json.JSONObject) {
+        section("Zikir")
+        val c = card()
+        Yol.zikirItems().forEachIndexed { i, (name, target) ->
+            val n = o.optInt("z$i")
+            val row = LinearLayout(a).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, a.dp(10), 0, a.dp(10))
+            }
+            row.addView(a.label(name, 16f), LinearLayout.LayoutParams(0, WRAP, 1f))
+            val cnt = a.label("$n / $target", 16f, if (n >= target) Look.accent else Look.gray)
+            row.addView(cnt)
+            row.setOnClickListener {
+                Yol.addZikir(i, 1)
+                it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                val v = Yol.day().optInt("z$i")
+                cnt.text = "$v / $target"
+                cnt.setTextColor(if (v >= target) Look.accent else Look.gray)
+            }
+            row.setOnLongClickListener {
+                a.choose(name, listOf("+33", "+100", "Sayıyı yaz", "Sıfırla")) { w ->
+                    when (w) {
+                        0 -> Yol.addZikir(i, 33)
+                        1 -> Yol.addZikir(i, 100)
+                        2 -> { askNum(name, n) { v -> Yol.addZikir(i, v - n); refresh() }; return@choose }
+                        3 -> Yol.addZikir(i, -n)
+                    }
+                    refresh()
+                }
+                true
+            }
+            c.addView(row)
+        }
+        c.addView(a.label("Satıra dokun: +1 · uzun bas: toplu ekle", 12f, Look.dim))
+        list.addView(c, lp(0))
+    }
+
+    private fun hadisBlock(o: org.json.JSONObject) {
+        val h = Yol.hadisToday() ?: return
+        section("Günün hadisi")
+        list.addView(card().apply {
+            addView(a.label(h.first, 16f).apply { setLineSpacing(0f, 1.3f) })
+            addView(a.label("— ${h.second}", 12f, Look.gray).apply { setPadding(0, a.dp(8), 0, a.dp(8)) })
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(chip(if (o.optBoolean("hadis")) "Okudum ✓" else "Okudum", o.optBoolean("hadis")) { Yol.toggle("hadis"); refresh() }, chipLp())
+            addView(row)
+        }, lp(0))
+    }
+
+    private fun arapcaBlock(o: org.json.JSONObject) {
+        val (ar, tr) = Yol.arabicToday()
+        section("Günün Arapçası")
+        list.addView(card().apply {
+            addView(a.label(ar, 26f).apply {
+                gravity = Gravity.END
+                textDirection = View.TEXT_DIRECTION_RTL
+                typeface = android.graphics.Typeface.DEFAULT
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(a.label(tr, 15f, Look.gray).apply { setPadding(0, a.dp(6), 0, a.dp(8)) })
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(chip(if (o.optBoolean("arapca")) "Kullandım ✓" else "Kullandım", o.optBoolean("arapca")) { Yol.toggle("arapca"); refresh() }, chipLp())
+            addView(row)
+        }, lp(0))
+    }
+
+    private fun kitapBlock(o: org.json.JSONObject) {
+        section("Kitap")
+        val n = o.optInt("kitap")
+        val c = card()
+        val title = Yol.text("kitapAd")
+        c.addView(a.label(title.ifEmpty { "Okuduğun kitabı yaz  ›" }, 15f, if (title.isEmpty()) Look.dim else Look.gray).apply {
+            setPadding(0, 0, 0, a.dp(6))
+            setOnClickListener { a.ask("Okuduğun kitap", title) { Yol.setText("kitapAd", it.trim()); refresh() } }
+        })
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(a.label("$n / ${Yol.kitapGoal} sayfa", 20f, if (n >= Yol.kitapGoal) Look.accent else Look.fg).apply {
+            setOnClickListener { askNum("Bugün okunan sayfa", n) { v -> Yol.addKitap(v - n); refresh() } }
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(chip("+5", false) { Yol.addKitap(5); refresh() }, chipLp())
+        row.addView(chip("+10", false) { Yol.addKitap(10); refresh() }, chipLp())
+        c.addView(row)
+        list.addView(c, lp(0))
+    }
+
+    private fun sporBlock(o: org.json.JSONObject) {
+        section("Spor")
+        val w = Yol.sporThisWeek()
+        list.addView(card().apply {
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(a.label("Bu hafta $w / ${Yol.sporGoal} gün", 17f, if (w >= Yol.sporGoal) Look.accent else Look.fg), LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(chip(if (o.optBoolean("spor")) "Bugün ✓" else "Bugün yaptım", o.optBoolean("spor")) { Yol.toggle("spor"); refresh() }, chipLp())
+            addView(row)
+            addView(a.label("Güçlü mümin, zayıf müminden daha hayırlıdır. — Müslim, Kader", 12f, Look.gray).apply { setPadding(0, a.dp(8), 0, 0) })
+        }, lp(0))
+    }
+
+    private fun ilgiBlock() {
+        val people = Yol.people()
+        val th = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(26), 0, a.dp(6))
+        }
+        th.addView(a.label("HAL HATIR", 12f, Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        th.addView(a.label("+", 22f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { editPerson(null) } })
+        list.addView(th)
+        val c = card()
+        if (people.isEmpty()) {
+            c.addView(a.label("Halini sormak istediğin kardeşlerini ekle; kaç günde bir aranacağını yaz. Vakti gelenler burada ve ana ekranda görünür.", 14f, Look.dim).apply {
+                setOnClickListener { editPerson(null) }
+            })
+        } else {
+            val sorted = people.sortedWith(compareByDescending<Yol.Person> { Yol.due(it) }.thenByDescending { Yol.daysSince(it) })
+            for (p in sorted) {
+                val ds = Yol.daysSince(p)
+                val due = Yol.due(p)
+                val row = LinearLayout(a).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, a.dp(8), 0, a.dp(8))
+                    setOnClickListener { personMenu(p) }
+                    setOnLongClickListener { editPerson(p); true }
+                }
+                row.addView(a.label(p.name, 16f, if (due) Look.fg else Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
+                row.addView(a.label(when { ds < 0 -> "hiç"; ds == 0 -> "bugün"; else -> "$ds gün" }, 14f, if (due) Look.accent else Look.dim))
+                c.addView(row)
+            }
+            c.addView(a.label("Dokun: aradım / ara · uzun bas: düzenle", 12f, Look.dim).apply { setPadding(0, a.dp(4), 0, 0) })
+        }
+        list.addView(c, lp(0))
+    }
+
+    private fun personMenu(p: Yol.Person) {
+        val items = mutableListOf("Görüştüm (bugün)")
+        if (p.phone.isNotBlank()) items += "Ara"
+        a.choose(p.name, items) { w ->
+            if (w == 0) {
+                val all = Yol.people()
+                all.firstOrNull { it.name == p.name }?.last = Yol.dayKey()
+                Yol.savePeople(all)
+                refresh()
+            } else Yol.dial(a, p.phone)
+        }
+    }
+
+    private fun editPerson(p: Yol.Person?) {
+        val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(20), a.dp(8), a.dp(20), 0) }
+        fun et(hint: String, v: String, type: Int) = EditText(a).apply {
+            this.hint = hint; setText(v); inputType = type; setTextColor(Look.fg); setHintTextColor(Look.dim)
+            box.addView(this)
+        }
+        val name = et("İsim", p?.name ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        val phone = et("Telefon (isteğe bağlı)", p?.phone ?: "", InputType.TYPE_CLASS_PHONE)
+        val every = et("Kaç günde bir", (p?.every ?: 14).toString(), InputType.TYPE_CLASS_NUMBER)
+        val b = AlertDialog.Builder(a, Look.dialogTheme)
+            .setTitle(if (p == null) "Kişi ekle" else "Düzenle")
+            .setView(box)
+            .setPositiveButton("Kaydet") { _, _ ->
+                val n = name.text.toString().trim()
+                if (n.isEmpty()) return@setPositiveButton
+                val all = Yol.people()
+                val e = (every.text.toString().toIntOrNull() ?: 14).coerceIn(1, 365)
+                val cur = p?.let { old -> all.firstOrNull { it.name == old.name } }
+                if (cur != null) { cur.name = n; cur.phone = phone.text.toString().trim(); cur.every = e }
+                else all += Yol.Person(n, phone.text.toString().trim(), e, "")
+                Yol.savePeople(all)
+                refresh()
+            }
+            .setNegativeButton("İptal", null)
+        if (p != null) b.setNeutralButton("Sil") { _, _ ->
+            Yol.savePeople(Yol.people().filter { it.name != p.name })
+            refresh()
+        }
+        b.show()
+    }
+
+    private fun muhasebeBlock(o: org.json.JSONObject) {
+        section("Gün sonu muhasebesi")
+        val c = card()
+        c.addView(a.label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 12f, Look.gray).apply { setPadding(0, 0, 0, a.dp(6)) })
+        Yol.QUESTIONS.forEachIndexed { i, q ->
+            c.addView(a.label("${i + 1}. $q", 15f).apply { setPadding(0, a.dp(10), 0, a.dp(6)) })
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+            val v = if (o.has("m$i")) o.optInt("m$i") else -1
+            row.addView(chip("Evet", v == 1) { Yol.edit { it.put("m$i", 1) }; refresh() }, chipLp())
+            row.addView(chip("Hayır", v == 0) { Yol.edit { it.put("m$i", 0) }; refresh() }, chipLp())
+            c.addView(row)
+        }
+        c.addView(a.label("Cevaplar yalnızca bu telefonda kalır.", 12f, Look.dim).apply { setPadding(0, a.dp(10), 0, 0) })
+        list.addView(c, lp(0))
+    }
+
+    private fun streakBlock() {
+        val parts = Yol.STREAK_KEYS.filter { Yol.on(it) }.mapNotNull { k ->
+            val s = Yol.streak(k)
+            if (s <= 0) null else "${Yol.PILLARS.first { it.first == k }.second}: $s gün"
+        }
+        if (parts.isEmpty()) return
+        section("Seriler")
+        list.addView(a.label(parts.joinToString("\n"), 14f, Look.gray).apply { setLineSpacing(0f, 1.3f) })
+    }
+
+    private fun showBenna() {
+        val msg = Yol.BENNA.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n\n")
+        AlertDialog.Builder(a, Look.dialogTheme)
+            .setTitle("On Tavsiye — Hasan el-Bennâ")
+            .setMessage(msg + "\n\n(Anlam olarak aktarılmıştır.)")
+            .setPositiveButton("Tamam", null)
+            .show()
+    }
+
+    // ---------------------------------------------------------------- yardımcılar
+
+    private fun askNum(title: String, cur: Int, onOk: (Int) -> Unit) {
+        val et = EditText(a).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(cur.toString()); setSelection(text.length)
+            setTextColor(Look.fg)
+        }
+        val box = LinearLayout(a).apply { setPadding(a.dp(20), a.dp(8), a.dp(20), 0); addView(et, LinearLayout.LayoutParams(MATCH, WRAP)) }
+        AlertDialog.Builder(a, Look.dialogTheme).setTitle(title).setView(box)
+            .setPositiveButton("Tamam") { _, _ -> et.text.toString().toIntOrNull()?.let { onOk(it.coerceIn(0, 100000)) } }
+            .setNegativeButton("İptal", null).show()
+    }
+
+    private fun section(t: String) {
+        list.addView(a.label(t.uppercase(java.util.Locale("tr")), 12f, Look.gray).apply {
+            letterSpacing = 0.15f
+            setPadding(0, a.dp(26), 0, a.dp(6))
+        })
+    }
+
+    private fun card(): LinearLayout = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        background = a.cardBg()
+        setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))
+    }
+
+    private fun lp(top: Int) = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(top) }
+    private fun chipLp() = LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = a.dp(6) }
+
+    private fun chip(text: String, on: Boolean, click: () -> Unit): TextView = a.label(text, 14f, if (on) Look.bg else Look.fg).apply {
+        gravity = Gravity.CENTER
+        minWidth = a.dp(56)
+        setPadding(a.dp(12), a.dp(7), a.dp(12), a.dp(7))
+        background = GradientDrawable().apply {
+            cornerRadius = a.dp(16).toFloat()
+            if (on) setColor(Look.accent) else { setColor(0); setStroke(a.dp(1), Look.dim) }
+        }
+        setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            click()
+        }
+    }
+
+    private fun bigChip(t: String, sub: String, click: () -> Unit): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        background = a.cardBg(16)
+        setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12))
+        addView(a.label(t, 17f))
+        addView(a.label(sub, 12f, Look.gray))
+        setOnClickListener { click() }
+    }
+
+    private fun progress(f: Float): View = object : View(a) {
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(c: android.graphics.Canvas) {
+            val h = height.toFloat(); val r = h / 2
+            p.color = Look.dim
+            c.drawRoundRect(0f, 0f, width.toFloat(), h, r, r, p)
+            p.color = Look.accent
+            c.drawRoundRect(0f, 0f, (width * f.coerceIn(0f, 1f)).coerceAtLeast(h), h, r, r, p)
+        }
+    }.apply { layoutParams = LinearLayout.LayoutParams(MATCH, a.dp(4)).apply { topMargin = a.dp(6) } }
+}

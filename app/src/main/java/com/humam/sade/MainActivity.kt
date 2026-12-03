@@ -42,12 +42,14 @@ class MainActivity : BaseActivity() {
     private lateinit var favBox: LinearLayout
     private lateinit var prayerTv: TextView
     private lateinit var modeTv: TextView
+    private lateinit var yolTv: TextView
     private lateinit var notifTv: TextView
     private lateinit var dots: TextView
     private lateinit var pager: Pager
     private lateinit var tasksPage: TasksPage
     private lateinit var todayPage: TodayPage
     private lateinit var panoPage: PanoPage
+    private lateinit var yolPage: YolPage
     private var webMode = false
     private lateinit var contentCard: LinearLayout
     private lateinit var contentText: TextView
@@ -92,7 +94,7 @@ class MainActivity : BaseActivity() {
                 }
                 if (abs(dy) < abs(dx) || abs(dy) < dp(70)) return false
                 // dikey hareketler yalnızca ana sayfada (yan sayfalar kaydırılabilir listeler)
-                if (drawer.visibility != View.VISIBLE && pager.page != 1) return false
+                if (drawer.visibility != View.VISIBLE && pager.page != P_HOME) return false
                 if (drawer.visibility == View.VISIBLE) {
                     if (dy > 0 && !listView.canScrollVertically(-1)) { closeDrawer(); return true }
                     return false
@@ -102,7 +104,7 @@ class MainActivity : BaseActivity() {
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                if (drawer.visibility == View.VISIBLE || pager.page != 1) return false
+                if (drawer.visibility == View.VISIBLE || pager.page != P_HOME) return false
                 if (!FocusService.lock()) toast("Çift dokunup kilitlemek için Odak servisini aç")
                 return true
             }
@@ -117,12 +119,14 @@ class MainActivity : BaseActivity() {
         themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}"
         root.removeAllViews()
         root.setBackgroundColor(Look.bg)
-        val keepPage = if (::pager.isInitialized) pager.page else 1
+        val keepPage = if (::pager.isInitialized) pager.page else P_HOME
         home = buildHome()
         tasksPage = TasksPage(this)
         todayPage = TodayPage(this)
         panoPage = PanoPage(this)
+        yolPage = YolPage(this)
         pager = Pager(this).apply {
+            addPage(yolPage.view)
             addPage(tasksPage.view)
             addPage(home)
             addPage(todayPage.view)
@@ -132,7 +136,7 @@ class MainActivity : BaseActivity() {
         drawer = buildDrawer().apply { visibility = View.GONE }
         root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
-        pager.post { pager.go(if (keepPage == 0 && !Db.featTasks) 1 else keepPage, false) }
+        pager.post { pager.go(if (!pageAllowed(keepPage)) P_HOME else keepPage, false) }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -147,8 +151,9 @@ class MainActivity : BaseActivity() {
         NotifService.ensureBound(this)
         reloadApps()
         refreshHome()
-        when (pager.page) { 0 -> tasksPage.refresh(); 2 -> todayPage.refresh(); 3 -> panoPage.refresh() }
-        if (intent?.getIntExtra(EXTRA_PAGE, -1) == 0) { intent.removeExtra(EXTRA_PAGE); goPage(0) }
+        refreshPage(pager.page)
+        Yol.scheduleEzan(this)
+        intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goPage(p) }
         handler.removeCallbacks(ticker)
         handler.post(ticker)
     }
@@ -167,7 +172,7 @@ class MainActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         closeDrawer()
-        val p = intent?.getIntExtra(EXTRA_PAGE, 1) ?: 1
+        val p = intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
         if (::pager.isInitialized) goPage(p)
     }
 
@@ -184,22 +189,39 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun pageAllowed(p: Int): Boolean = when (p) {
+        P_YOL -> Db.featYol
+        P_TASKS -> Db.featTasks
+        else -> true
+    }
+
     private fun goPage(p: Int) {
-        if (p == 0 && !Db.featTasks) return
-        pager.go(p)
+        var t = p.coerceIn(0, P_PANO)
+        val step = if (t < pager.page) -1 else 1
+        // kapalı sayfaların üstünden atla
+        while (!pageAllowed(t)) {
+            t += step
+            if (t < 0 || t > P_PANO) return
+        }
+        pager.go(t)
+    }
+
+    private fun refreshPage(p: Int) {
+        when (p) {
+            P_YOL -> yolPage.refresh()
+            P_TASKS -> tasksPage.refresh()
+            P_TODAY -> todayPage.refresh()
+            P_PANO -> panoPage.refresh()
+        }
     }
 
     private fun onPageShown(p: Int) {
         updateDots()
-        when (p) {
-            0 -> tasksPage.refresh()
-            2 -> todayPage.refresh()
-            3 -> panoPage.refresh()
-        }
+        refreshPage(p)
     }
 
     override fun onBack() {
-        if (drawer.visibility != View.VISIBLE && pager.page != 1) { pager.go(1); return }
+        if (drawer.visibility != View.VISIBLE && pager.page != P_HOME) { pager.go(P_HOME); return }
         if (drawer.visibility != View.VISIBLE) return
         if (folder != null) { folder = null; filter(search.text.toString(), false) } else closeDrawer()
     }
@@ -252,7 +274,8 @@ class MainActivity : BaseActivity() {
         }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
         modeTv = small(status, 13f, Look.gray) { modeMenu() }
-        notifTv = small(status, 13f, Look.gray) { pager.go(2) }
+        notifTv = small(status, 13f, Look.gray) { pager.go(P_TODAY) }
+        yolTv = small(status, 13f, Look.gray) { goPage(P_YOL) }
         clockRow.addView(status, LinearLayout.LayoutParams(0, WRAP, 1f))
 
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -316,8 +339,8 @@ class MainActivity : BaseActivity() {
     }
 
     private fun updateDots() {
-        val p = if (::pager.isInitialized) pager.page else 1
-        dots.text = (0..3).joinToString(" ") { if (it == p) "●" else "·" }
+        val p = if (::pager.isInitialized) pager.page else P_HOME
+        dots.text = (0..P_PANO).filter { pageAllowed(it) }.joinToString(" ") { if (it == p) "●" else "·" }
     }
 
     /** Tek renk çizgi simge, 52dp dokunma alanı. */
@@ -380,8 +403,19 @@ class MainActivity : BaseActivity() {
         notifTv.visibility = if (c > 0) View.VISIBLE else View.GONE
         notifTv.text = "$c bildirim  ›"
         if (WeekActivity.due()) { notifTv.visibility = View.VISIBLE; notifTv.text = (if (c > 0) "$c bildirim · " else "") + "muhasebe hazır  ›" }
+        // Yol: tek satır özet (yalnızca açıksa)
+        if (Db.featYol) {
+            val (done, total) = Yol.todayScore()
+            val due = Yol.dueCount()
+            val parts = mutableListOf<String>()
+            if (total > 0) parts += "yol $done/$total"
+            if (due > 0) parts += "$due hal hatır"
+            if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "muhasebe"
+            yolTv.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+            yolTv.text = parts.joinToString(" · ") + "  ›"
+        } else yolTv.visibility = View.GONE
         updateDots()
-        if (::pager.isInitialized && pager.page == 2) todayPage.refresh()
+        if (::pager.isInitialized && pager.page == P_TODAY) todayPage.refresh()
     }
 
     private fun showContent() {
@@ -894,9 +928,32 @@ class MainActivity : BaseActivity() {
     private fun modeMenu() {
         val modes = Db.modes.toList()
         val now = Policy.current()
+        if (Db.silenceActive) {
+            val name = now.mode.name
+            val opts = mutableListOf("$name bitsin")
+            if (Db.silenceSohbet) opts.add(0, "Kürsü ekranı")
+            choose("$name · ${Policy.untilText(Db.silenceUntil)}", opts) { w ->
+                if (opts[w] == "Kürsü ekranı") startActivity(Intent(this, SohbetActivity::class.java))
+                else slowConfirm("$name bitsin mi?", "Takvimdeki moda dönülecek.", 30, force = true) {
+                    Policy.endSilence(); refreshStatus()
+                }
+            }
+            return
+        }
         val items = modes.map { if (it.id == now.mode.id) "● ${it.name}" else it.name } +
-            (if (now.manual) listOf("Takvime dön") else emptyList())
+            (if (now.manual) listOf("Takvime dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…")
         choose("Mod", items) { w ->
+            val extra = w - modes.size - (if (now.manual) 1 else 0)
+            if (extra >= 0) {
+                val sohbet = extra == 1
+                val durs = intArrayOf(30, 60, 90, 120, 180)
+                choose(if (sohbet) "Sohbet ne kadar?" else "Sessizlik ne kadar?", durs.map { if (it < 60) "$it dk" else if (it % 60 == 0) "${it / 60} saat" else "${it / 60} sa ${it % 60} dk" }) { d ->
+                    Policy.startSilence(durs[d], sohbet)
+                    refreshStatus()
+                    if (sohbet) startActivity(Intent(this, SohbetActivity::class.java))
+                }
+                return@choose
+            }
             if (w == modes.size) {
                 val target = Policy.scheduled()
                 val doIt = { Db.overrideMode = -1; FocusService.poke(); refreshStatus() }
@@ -968,6 +1025,11 @@ class MainActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_PAGE = "page"
+        const val P_YOL = 0
+        const val P_TASKS = 1
+        const val P_HOME = 2
+        const val P_TODAY = 3
+        const val P_PANO = 4
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }

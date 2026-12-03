@@ -49,6 +49,7 @@ class GateActivity : BaseActivity() {
     private var choice: Int = -1
     private val intentBtns = mutableListOf<TextView>()
     private var countdownDone = false
+    private var bosHint: TextView? = null
 
     private var zikr = 0
     private var zikrTv: TextView? = null
@@ -129,7 +130,7 @@ class GateActivity : BaseActivity() {
                     setPadding(0, dp(12), 0, dp(12))
                     setOnClickListener {
                         startActivity(Intent(this@GateActivity, MainActivity::class.java)
-                            .putExtra(MainActivity.EXTRA_PAGE, 0).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            .putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TASKS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         finish()
                     }
                 })
@@ -159,8 +160,8 @@ class GateActivity : BaseActivity() {
         }
         col.addView(label(info, 16f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
         Stats.gateLine(this, pkg)?.let { col.addView(label(it, 14f, Look.accent).apply { setPadding(0, dp(4), 0, 0) }) }
-        col.addView(label(Content.randomTool(), 16f, Look.fg)
-            .apply { setPadding(0, dp(8), 0, dp(28)) })
+        col.addView(label(Yol.gateAdvice(kind) ?: Content.randomTool(), 16f, Look.fg)
+            .apply { setPadding(0, dp(8), 0, dp(28)); setLineSpacing(0f, 1.2f) })
 
         // zikir: her dokunuşta bir; tamamlanmadan devam edilemez
         if (Db.featZikr) {
@@ -171,6 +172,7 @@ class GateActivity : BaseActivity() {
                 setOnClickListener {
                     if (zikr < Db.zikrCount) {
                         zikr++
+                        Yol.gateZikr(this@GateActivity, Db.zikrText)
                         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                         paintZikr()
                         if (zikrDone() && countdownDone) countTv.text = if (Db.featIntent && choice < 0) "Niyetini seç." else "Ne kadar?"
@@ -199,6 +201,7 @@ class GateActivity : BaseActivity() {
                         setOnClickListener {
                             choice = idx
                             if (countdownDone) countTv.text = "Ne kadar?"
+                            bosHint?.visibility = if (idx == 3) android.view.View.VISIBLE else android.view.View.GONE
                             updateButtons()
                         }
                     }
@@ -210,6 +213,19 @@ class GateActivity : BaseActivity() {
                 grid.addView(row)
             }
             col.addView(grid)
+            if (Db.featYol && Yol.flag("gateBenna", true)) {
+                bosHint = label("Vaktinin hiçbir parçasını faydasız şeylere harcama. Önce bir sayfa Kur'an ya da biraz zikir?  ›", 15f, Look.accent).apply {
+                    setPadding(0, dp(12), 0, 0)
+                    visibility = android.view.View.GONE
+                    setOnClickListener {
+                        if (!cancelled) { Db.logInc("cancel"); cancelled = true }
+                        startActivity(Intent(this@GateActivity, MainActivity::class.java)
+                            .putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        finish()
+                    }
+                }
+                col.addView(bosHint)
+            }
         }
 
         val row = LinearLayout(this).apply {

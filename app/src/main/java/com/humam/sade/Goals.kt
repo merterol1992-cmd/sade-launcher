@@ -165,7 +165,7 @@ object Reminders {
         val group = Goals.find(id)?.let { Goals.groupOf(it)?.name } ?: "Sadece Telefon"
         val open = PendingIntent.getActivity(
             ctx, 1,
-            Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, 0)
+            Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TASKS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -193,6 +193,8 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == "android.intent.action.MY_PACKAGE_REPLACED") {
             Reminders.rescheduleAll(ctx)
+            Db.init(ctx)
+            Yol.scheduleEzan(ctx)
         }
     }
 }

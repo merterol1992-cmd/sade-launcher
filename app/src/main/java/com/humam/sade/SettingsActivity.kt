@@ -42,6 +42,8 @@ class SettingsActivity : PageActivity() {
     private var sessWarnEt: EditText? = null
     private var dailyWarnEt: EditText? = null
     private var pinInternal = false
+    private val yolNums = mutableMapOf<String, EditText>()
+    private var yolZikrEt: EditText? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +58,7 @@ class SettingsActivity : PageActivity() {
             "prayer" -> prayerPage()
             "content" -> contentPage()
             "privacy" -> privacyPage()
+            "yol" -> yolPage()
             else -> hub()
         }
     }
@@ -90,6 +93,7 @@ class SettingsActivity : PageActivity() {
     private fun hub() {
         title("Ayarlar")
         setupSub = navRow("Kurulum ve izinler", "", "setup")
+        navRow("Yol (dava adamı modu)", "On Tavsiye: namaz, Kur'an, zikir, hal hatır, muhasebe, ezan", "yol")
         navRow("Özellikler", "Namaz modu, sayaç, oturum, muhasebe, niyet, görevler, PIN", "features")
         navRow("Kategoriler", "Sosyal medya, video, oyun: kural, günlük hak, bekleme", "cats")
         navRow("Bildirimler", "Öncelikli uygulamalar, bekletme kuralları", "notif")
@@ -474,7 +478,42 @@ class SettingsActivity : PageActivity() {
 
     // ================================================================ kaydet
 
+    private fun yolPage() {
+        title("Yol")
+        note("Hasan el-Bennâ'nın On Tavsiyesi etrafında günlük takip. Ana ekranın en solundaki sayfa. Her parça ayrı açılıp kapanır; veriler yalnızca bu telefonda kalır.")
+        toggle("Yol sayfası", Db.featYol) { Db.featYol = it; Yol.scheduleEzan(this) }
+
+        section("Parçalar")
+        for ((k, t, sub) in Yol.PILLARS) {
+            toggle(t, Yol.on(k)) { Yol.setFlag(k, it) }
+            note(sub)
+        }
+
+        section("Hedefler")
+        note("Küçük başla; az ama devamlı olan amel daha sevimlidir. Hedefi tutturduğun günler seriye sayılır.")
+        yolNums["kuranGoal"] = field("Kur'an: günlük sayfa", Yol.kuranGoal.toString(), InputType.TYPE_CLASS_NUMBER)
+        yolNums["kitapGoal"] = field("Kitap: günlük sayfa", Yol.kitapGoal.toString(), InputType.TYPE_CLASS_NUMBER)
+        yolNums["sporGoal"] = field("Spor: haftada kaç gün", Yol.sporGoal.toString(), InputType.TYPE_CLASS_NUMBER)
+        yolZikrEt = field("Zikirler (her satır: isim = hedef, en çok 5)", Yol.text("zikir", Yol.zikirItems().joinToString("\n") { "${it.first} = ${it.second}" })).apply {
+            isSingleLine = false; minLines = 3
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        note("Bekleme ekranındaki zikir (${Db.zikrText}) bu listede aynı adla varsa sayısı buraya da eklenir.")
+
+        section("Hatırlatmalar")
+        toggle("Ezan vaktinde \"Namaza kalk\" bildirimi", Yol.flag("ezan", true)) { Yol.setFlag("ezan", it); Yol.scheduleEzan(this) }
+        note("Tavsiye 1. Namaz vakti ayarlarındaki konum ve temkin kullanılır.")
+        toggle("Bekleme ekranında ilgili tavsiye", Yol.flag("gateBenna", true)) { Yol.setFlag("gateBenna", it) }
+        note("Sosyal medyada tartışma ve gıybet, videoda gülme ve şaka, oyunda vakit tavsiyesi gösterilir. \"Boş vakit\" seçilince önce Kur'an/zikir önerilir.")
+    }
+
+    private fun saveYol() {
+        for ((k, et) in yolNums) et.text.toString().toIntOrNull()?.let { Yol.setNum(k, it.coerceIn(0, 1000)) }
+        yolZikrEt?.let { Yol.setText("zikir", it.text.toString()) }
+    }
+
     private fun save() {
+        if (page == "yol") saveYol()
         latEt?.let { Db.lat = it.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN }
         lonEt?.let { Db.lon = it.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN }
         offEt?.let { Db.offsetsText = it.text.toString().trim().ifEmpty { Db.DEFAULT_OFFSETS } }

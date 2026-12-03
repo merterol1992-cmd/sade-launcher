@@ -29,6 +29,7 @@ object Policy {
         }.timeInMillis
 
     fun current(now: Long = System.currentTimeMillis()): Active {
+        if (Db.silenceUntil > now) return Active(silenceMode(), Db.silenceUntil, true)
         if (Db.overrideMode >= 0 && now < Db.overrideUntil) {
             Db.mode(Db.overrideMode)?.let { return Active(it, Db.overrideUntil, true) }
         }
@@ -51,6 +52,29 @@ object Policy {
             }
         }
         return Active(Db.freeMode, null, false)
+    }
+
+    /**
+     * Sessizlik: bütün modların engel listelerinin birleşimi + sosyal medya, video, oyun.
+     * Bildirimler bekletilir, Rahatsız Etmeyin açılır.
+     */
+    fun silenceMode(): Mode = Mode(Db.SILENCE_MODE, if (Db.silenceSohbet) "Sohbet" else "Sessizlik").apply {
+        for (m in Db.modes) { block.addAll(m.block); friction.addAll(m.friction) }
+        friction.removeAll(block)
+        mute = true; dnd = true
+    }
+
+    fun startSilence(minutes: Int, sohbet: Boolean) {
+        Db.silenceSohbet = sohbet
+        Db.silenceStart = System.currentTimeMillis()
+        Db.silenceUntil = System.currentTimeMillis() + minutes * 60_000L
+        FocusService.poke()
+    }
+
+    fun endSilence() {
+        Db.silenceUntil = 0L
+        Db.silenceSohbet = false
+        FocusService.poke()
     }
 
     private var prayerDay = ""
@@ -76,7 +100,7 @@ object Policy {
     }
 
     /** Modun sıkılığı: engelliler ağır, bekletmeliler hafif, bildirim bekletme küçük katkı. */
-    fun strictness(m: Mode): Int = if (m.id == 0) 0 else m.block.size * 3 + m.friction.size + (if (m.mute) 1 else 0) + 1
+    fun strictness(m: Mode): Int = if (m.id == 0) 0 else if (m.id == Db.SILENCE_MODE) 100_000 else m.block.size * 3 + m.friction.size + (if (m.mute) 1 else 0) + 1
 
     fun untilText(until: Long?): String {
         if (until == null) return ""
@@ -89,6 +113,9 @@ object Policy {
         val c = Db.cfg(pkg)
         val a = current(now)
         if (c.block) return Decision.Block("Bu uygulama her zaman engelli.", null)
+        if (a.mode.id == Db.SILENCE_MODE && Auto.kindOf(pkg) != Auto.NONE) {
+            return Decision.Block("${a.mode.name}. ${untilText(a.until)}".trim(), a.until)
+        }
         if (pkg in a.mode.block) {
             return Decision.Block("${a.mode.name} modu. ${untilText(a.until)}".trim(), a.until)
         }

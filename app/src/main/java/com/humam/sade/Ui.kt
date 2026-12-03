@@ -148,6 +148,7 @@ abstract class BaseActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Db.init(this)
+        Yol.init(this)
         Look.load()
         Look.applyWindow(this)
         setupInsets()

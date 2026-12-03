@@ -1,0 +1,371 @@
+package com.humam.sade
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Dava adamı modu ("Yol"): Hasan el-Bennâ'nın On Tavsiyesi etrafında günlük takip.
+ * Ölçülebilenler (namaz, Kur'an, zikir, hadis, kitap, spor) sayılır;
+ * ölçülemeyenler (tartışma, gıybet, ses, şaka) gün sonu muhasebesinde sorulur.
+ * Bütün veri yalnızca telefonda tutulur.
+ */
+object Yol {
+    private lateinit var sp: SharedPreferences
+    private val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.US)
+
+    fun init(ctx: Context) {
+        if (!::sp.isInitialized) sp = ctx.applicationContext.getSharedPreferences("yol", Context.MODE_PRIVATE)
+    }
+
+    // ---------------------------------------------------------------- On Tavsiye (anlam olarak)
+
+    const val BENNA_SRC = "Hasan el-Bennâ, On Tavsiye"
+    val BENNA = arrayOf(
+        "Ezanı duyduğunda, hangi halde olursan ol, namaza kalk.",
+        "Kur'an oku, bir şey mütalaa et, dinle ya da Allah'ı zikret; vaktinin hiçbir parçasını faydasız şeylere harcama.",
+        "Fasih Arapça konuşmaya gayret et; çünkü fasih Arapça İslam'ın şiarlarındandır.",
+        "Hangi konuda olursa olsun çok tartışma; çünkü tartışmadan hiçbir hayır gelmez.",
+        "Çok gülme; çünkü Allah'a bağlı kalp sakin ve vakarlıdır.",
+        "Şakayı âdet edinme; çünkü mücadele eden bir ümmet ciddiyetten başkasını tanımaz.",
+        "Sesini dinleyenin ihtiyacından fazla yükseltme; bu hem boş bir iş hem de eziyettir.",
+        "İnsanları çekiştirmekten ve cemaatleri kötülemekten sakın; hayırdan başka bir şey konuşma.",
+        "Karşılaştığın her kardeşinle tanış, o seni tanımasa da; çünkü davetimiz sevgi ve tanışma üzerine kuruludur.",
+        "Vazifeler vakitten fazladır. Kardeşine vaktini değerlendirmesinde yardım et; bir işin varsa onu kısa yoldan bitir."
+    )
+
+    /** Bekleme ekranında kategoriye göre ilgili tavsiye. */
+    fun gateAdvice(kind: Int): String? {
+        if (!Db.featYol || !flag("gateBenna", true)) return null
+        val pick = when (kind) {
+            Auto.SOCIAL -> intArrayOf(3, 7, 1)
+            Auto.VIDEO -> intArrayOf(4, 5, 1)
+            Auto.GAME -> intArrayOf(9, 1, 5)
+            else -> intArrayOf(1, 9)
+        }
+        val i = pick.random()
+        return "${BENNA[i]}\n— $BENNA_SRC, ${i + 1}"
+    }
+
+    // ---------------------------------------------------------------- ayarlar
+
+    fun flag(k: String, d: Boolean = true) = sp.getBoolean("on_$k", d)
+    fun setFlag(k: String, v: Boolean) = sp.edit().putBoolean("on_$k", v).apply()
+    fun num(k: String, d: Int) = sp.getInt("n_$k", d)
+    fun setNum(k: String, v: Int) = sp.edit().putInt("n_$k", v).apply()
+    fun text(k: String, d: String = "") = sp.getString("t_$k", d) ?: d
+    fun setText(k: String, v: String) = sp.edit().putString("t_$k", v).apply()
+
+    /** Sütunlar: anahtar, başlık, açıklama */
+    val PILLARS = listOf(
+        Triple("namaz", "Namaz", "5 vakit farz; tavsiye 1"),
+        Triple("sunnet", "Sünnetler", "Vakitlerin sünnetleri, işaretleme ile"),
+        Triple("nafile", "Vitir, teheccüd, kuşluk", "İsteğe bağlı"),
+        Triple("kuran", "Kur'an", "Sayfa ve hatim takibi; tavsiye 2"),
+        Triple("zikir", "Zikir", "Hedefli tesbihat; tavsiye 2"),
+        Triple("hadis", "Günün hadisi", "Okudum işareti"),
+        Triple("kitap", "Kitap", "Günlük sayfa"),
+        Triple("arapca", "Günün Arapçası", "Bir ifade; tavsiye 3"),
+        Triple("spor", "Spor", "Haftalık hedef"),
+        Triple("ilgi", "Hal hatır listesi", "Kimi ne zamandır aramadın; tavsiye 9"),
+        Triple("muhasebe", "Gün sonu muhasebesi", "Yatsıdan sonra 10 soru")
+    )
+
+    fun on(k: String): Boolean = flag(k, k != "nafile")
+
+    val kuranGoal get() = num("kuranGoal", 1)
+    val kitapGoal get() = num("kitapGoal", 10)
+    val sporGoal get() = num("sporGoal", 3)
+
+    /** "Estağfirullah = 100" satırları */
+    fun zikirItems(): List<Pair<String, Int>> =
+        text("zikir", "Estağfirullah = 100\nSübhanallahi ve bihamdihî = 100\nSalavat = 100").lines().mapNotNull { l ->
+            val p = l.split("=")
+            val name = p[0].trim()
+            if (name.isEmpty()) null else name to (p.getOrNull(1)?.trim()?.toIntOrNull() ?: 33).coerceIn(1, 10000)
+        }.take(5)
+
+    // ---------------------------------------------------------------- günlük kayıt
+
+    fun dayKey(offset: Int = 0): String =
+        dayFmt.format(Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -offset) }.time)
+
+    fun day(key: String = dayKey()): JSONObject =
+        runCatching { JSONObject(sp.getString("d_$key", "{}") ?: "{}") }.getOrDefault(JSONObject())
+
+    fun edit(key: String = dayKey(), block: (JSONObject) -> Unit) {
+        val o = day(key)
+        block(o)
+        sp.edit().putString("d_$key", o.toString()).apply()
+    }
+
+    fun toggle(field: String) = edit { it.put(field, !it.optBoolean(field)) }
+    fun isOn(field: String, o: JSONObject = day()) = o.optBoolean(field)
+
+    fun addKuran(n: Int) {
+        edit { it.put("kuran", (it.optInt("kuran") + n).coerceAtLeast(0)) }
+        var h = num("hatimPage", 0) + n
+        var c = num("hatimCount", 0)
+        while (h >= 604) { h -= 604; c++ }
+        if (h < 0) h = 0
+        setNum("hatimPage", h); setNum("hatimCount", c)
+    }
+
+    fun addZikir(i: Int, n: Int) = edit { it.put("z$i", (it.optInt("z$i") + n).coerceAtLeast(0)) }
+
+    /** Bekleme ekranındaki zikir, adı eşleşirse ilgili hedefe eklenir. */
+    fun gateZikr(ctx: Context, text: String) {
+        init(ctx)
+        if (!Db.featYol || !on("zikir")) return
+        val norm = text.trim().lowercase(Locale("tr"))
+        val i = zikirItems().indexOfFirst { it.first.lowercase(Locale("tr")) == norm }
+        if (i >= 0) addZikir(i, 1)
+    }
+
+    fun addKitap(n: Int) = edit { it.put("kitap", (it.optInt("kitap") + n).coerceAtLeast(0)) }
+
+    // ---------------------------------------------------------------- hedef durumu
+
+    /** Gün içinde bir sütunun hedefi tutturuldu mu? null = ölçülmez / kapalı */
+    fun met(k: String, o: JSONObject): Boolean? = when (k) {
+        "namaz" -> (0..4).all { o.optBoolean("f$it") }
+        "sunnet" -> (0..4).count { o.optBoolean("s$it") } >= 3
+        "kuran" -> o.optInt("kuran") >= kuranGoal
+        "zikir" -> zikirItems().withIndex().all { (i, z) -> o.optInt("z$i") >= z.second }
+        "hadis" -> o.optBoolean("hadis")
+        "kitap" -> o.optInt("kitap") >= kitapGoal
+        "arapca" -> o.optBoolean("arapca")
+        else -> null
+    }
+
+    val STREAK_KEYS = listOf("namaz", "sunnet", "kuran", "zikir", "hadis", "kitap", "arapca")
+
+    fun streak(k: String): Int {
+        var n = 0
+        val today = met(k, day()) == true
+        val start = if (today) 0 else 1
+        for (d in start until 400) {
+            if (met(k, day(dayKey(d))) == true) n++ else break
+        }
+        return n
+    }
+
+    /** Bugün: tutturulan / açık sütun sayısı */
+    fun todayScore(): Pair<Int, Int> {
+        val o = day()
+        val keys = STREAK_KEYS.filter { on(it) }
+        return keys.count { met(it, o) == true } to keys.size
+    }
+
+    fun sporThisWeek(): Int {
+        val c = Calendar.getInstance()
+        val dow = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7  // Pazartesi = 0
+        return (0..dow).count { day(dayKey(it)).optBoolean("spor") }
+    }
+
+    // ---------------------------------------------------------------- hadis ve Arapça
+
+    private val HADIS_SRC = Regex("Buhârî|Müslim|Tirmizî|Ebû Dâvûd|İbn Mâce|Nesâî|Ahmed|Hâkim|Beyhakî|Taberânî")
+
+    fun hadisToday(): Pair<String, String>? {
+        val list = Content.items().map { Content.split(it) }.filter { HADIS_SRC.containsMatchIn(it.second) && !it.second.contains("Hz. ") }
+        if (list.isEmpty()) return null
+        val d = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        return list[(d + 3) % list.size]
+    }
+
+    /** Arapça ifade · okunuş yok, Türkçe anlam · kaynak (varsa) */
+    val ARABIC = listOf(
+        "السَّلَامُ عَلَيْكُمْ" to "Selam üzerinize olsun.",
+        "كَيْفَ حَالُكَ؟" to "Nasılsın?",
+        "بَارَكَ اللّٰهُ فِيكَ" to "Allah sana bereket versin.",
+        "جَزَاكَ اللّٰهُ خَيْرًا" to "Allah seni hayırla mükâfatlandırsın.",
+        "أُحِبُّكَ فِي اللّٰهِ" to "Seni Allah için seviyorum.",
+        "أَحَبَّكَ الَّذِي أَحْبَبْتَنِي لَهُ" to "Beni uğrunda sevdiğin Allah da seni sevsin. (önceki sözün cevabı)",
+        "تَفَضَّلْ" to "Buyur.",
+        "شُكْرًا" to "Teşekkürler.",
+        "عَفْوًا" to "Rica ederim / Affedersin.",
+        "مِنْ فَضْلِكَ" to "Lütfen.",
+        "صَبَاحَ الْخَيْرِ" to "Günaydın.",
+        "صَبَاحَ النُّورِ" to "Günaydın. (cevap)",
+        "مَسَاءَ الْخَيْرِ" to "İyi akşamlar.",
+        "مَعَ السَّلَامَةِ" to "Güle güle / Selametle.",
+        "هَيَّا بِنَا" to "Haydi gidelim.",
+        "لَا بَأْسَ" to "Sorun yok, zararı yok.",
+        "مَاذَا تَفْعَلُ؟" to "Ne yapıyorsun?",
+        "أَيْنَ الْمَسْجِدُ؟" to "Mescit nerede?",
+        "حَانَ وَقْتُ الصَّلَاةِ" to "Namaz vakti geldi.",
+        "أَنَا مَشْغُولٌ الْآنَ" to "Şu an meşgulüm.",
+        "اَلْعِلْمُ نُورٌ" to "İlim nurdur.",
+        "مَنْ جَدَّ وَجَدَ" to "Çalışan bulur.",
+        "مَنْ صَبَرَ ظَفِرَ" to "Sabreden zafere ulaşır.",
+        "الْوَقْتُ كَالسَّيْفِ" to "Vakit kılıç gibidir (sen onu kesmezsen o seni keser).",
+        "خَيْرُ الْأُمُورِ أَوْسَطُهَا" to "İşlerin hayırlısı orta olanıdır.",
+        "الدِّينُ النَّصِيحَةُ" to "Din nasihattir. — Müslim, Îmân",
+        "الْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ" to "Güzel söz sadakadır. — Buhârî, Müslim",
+        "يَسِّرُوا وَلَا تُعَسِّرُوا" to "Kolaylaştırın, zorlaştırmayın. — Buhârî, İlim",
+        "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ" to "Ameller ancak niyetlere göredir. — Buhârî, Bed'ü'l-vahy",
+        "الْمُسْلِمُ أَخُو الْمُسْلِمِ" to "Müslüman Müslümanın kardeşidir. — Buhârî, Mezâlim"
+    )
+
+    fun arabicToday(): Pair<String, String> {
+        val d = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        return ARABIC[d % ARABIC.size]
+    }
+
+    // ---------------------------------------------------------------- hal hatır (tavsiye 9)
+
+    class Person(var name: String, var phone: String, var every: Int, var last: String)
+
+    fun people(): MutableList<Person> {
+        val out = mutableListOf<Person>()
+        runCatching {
+            val a = JSONArray(text("people", "[]"))
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                out += Person(o.optString("n"), o.optString("p"), o.optInt("e", 14), o.optString("l"))
+            }
+        }
+        return out
+    }
+
+    fun savePeople(list: List<Person>) {
+        val a = JSONArray()
+        list.forEach { a.put(JSONObject().put("n", it.name).put("p", it.phone).put("e", it.every).put("l", it.last)) }
+        setText("people", a.toString())
+    }
+
+    /** Son görüşmeden bu yana gün; hiç yoksa -1 */
+    fun daysSince(p: Person): Int {
+        if (p.last.isEmpty()) return -1
+        val d = runCatching { dayFmt.parse(p.last) }.getOrNull() ?: return -1
+        val today = dayFmt.parse(dayKey())!!
+        return ((today.time - d.time) / 86_400_000L).toInt()
+    }
+
+    fun due(p: Person): Boolean = daysSince(p).let { it < 0 || it >= p.every }
+    fun dueCount(): Int = if (on("ilgi")) people().count { due(it) } else 0
+
+    // ---------------------------------------------------------------- muhasebe
+
+    val QUESTIONS = arrayOf(
+        "Ezanı duyunca işimi bırakıp namaza kalktım mı?",
+        "Vaktimi boşa harcamadan Kur'an, zikir ya da okumaya yer verdim mi?",
+        "Arapçamı geliştirecek bir şey yaptım mı?",
+        "Gereksiz tartışmadan uzak durdum mu?",
+        "Gülmede ölçüyü korudum mu?",
+        "Şakayı âdet edinmeden ciddiyetimi korudum mu?",
+        "Sesimi gereğinden fazla yükseltmekten sakındım mı?",
+        "Gıybetten ve kimseyi kötülemekten sakındım mı?",
+        "Bir kardeşimle tanıştım ya da halini sordum mu?",
+        "İşlerimi uzatmadan bitirdim, bir kardeşime vaktinde yardım ettim mi?"
+    )
+
+    /** Muhasebe zamanı: yatsıdan sonra (konum yoksa 21:00'den sonra). */
+    fun muhasebeOpen(): Boolean {
+        if (!Db.featYol || !on("muhasebe")) return false
+        val c = Calendar.getInstance()
+        val m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+        if (m < 4 * 60) return true // gece yarısından sonra da dünün muhasebesi yerine bugün sayılır
+        val start = if (Db.hasLocation) runCatching { PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)[5] }.getOrDefault(21 * 60) else 21 * 60
+        return m >= start
+    }
+
+    fun muhasebeDone(o: JSONObject = day()): Boolean = (0 until 10).all { o.has("m$it") }
+    fun muhasebeYes(o: JSONObject): Int = (0 until 10).count { o.optInt("m$it") == 1 }
+
+    // ---------------------------------------------------------------- ezan hatırlatması (tavsiye 1)
+
+    private const val CH = "ezan"
+
+    fun scheduleEzan(ctx: Context) {
+        init(ctx)
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pi = PendingIntent.getBroadcast(
+            ctx, 77, Intent(ctx, EzanReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        am.cancel(pi)
+        if (!Db.featYol || !flag("ezan", true) || !Db.hasLocation) return
+        // sonraki vakit (güneş doğuşu hariç)
+        var at = 0L
+        val now = Calendar.getInstance()
+        for (add in 0..1) {
+            val c = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, add) }
+            val t = PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)
+            for (i in intArrayOf(0, 2, 3, 4, 5)) {
+                val ms = (c.clone() as Calendar).apply {
+                    set(Calendar.HOUR_OF_DAY, t[i] / 60); set(Calendar.MINUTE, t[i] % 60)
+                    set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                if (ms > now.timeInMillis + 5_000) { at = ms; sp.edit().putInt("ezanIdx", i).apply(); break }
+            }
+            if (at > 0) break
+        }
+        if (at == 0L) return
+        try {
+            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            else am.setWindow(AlarmManager.RTC_WAKEUP, at, 60_000L, pi)
+        } catch (_: SecurityException) {
+            am.setWindow(AlarmManager.RTC_WAKEUP, at, 60_000L, pi)
+        }
+    }
+
+    fun showEzan(ctx: Context) {
+        init(ctx)
+        val idx = sp.getInt("ezanIdx", 2)
+        val name = PrayerTimes.NAMES.getOrElse(idx) { "Namaz" }.let { if (it == "İmsak") "Sabah" else it }
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CH) == null) {
+            nm.createNotificationChannel(NotificationChannel(CH, "Ezan vakti", NotificationManager.IMPORTANCE_HIGH))
+        }
+        val open = PendingIntent.getActivity(
+            ctx, 78,
+            Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val n = Notification.Builder(ctx, CH)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle("$name vakti girdi")
+            .setContentText(BENNA[0])
+            .setStyle(Notification.BigTextStyle().bigText("${BENNA[0]}\n— $BENNA_SRC, 1"))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .build()
+        try { nm.notify(7700, n) } catch (_: SecurityException) { }
+    }
+
+    fun dial(ctx: Context, phone: String) {
+        ctx.safeStart(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' })))
+    }
+
+    fun dateText(key: String): String = runCatching {
+        SimpleDateFormat("d MMM", Locale("tr")).format(dayFmt.parse(key) ?: Date())
+    }.getOrDefault(key)
+}
+
+class EzanReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        Db.init(ctx)
+        Yol.init(ctx)
+        if (Db.featYol && Yol.flag("ezan", true)) Yol.showEzan(ctx)
+        Yol.scheduleEzan(ctx)
+    }
+}

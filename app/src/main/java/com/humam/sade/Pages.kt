@@ -28,7 +28,7 @@ private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 /** Yatay sayfalar: 0 Görevler · 1 Ana ekran · 2 Bugün. Kaydırma hareketle tetiklenir, parmakla sürüklenmez. */
 class Pager(ctx: Context) : HorizontalScrollView(ctx) {
     val strip = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-    var page = 1
+    var page = 2
         private set
     var onPage: ((Int) -> Unit)? = null
 

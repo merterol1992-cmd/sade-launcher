@@ -100,6 +100,7 @@ object Db {
 
     const val DEFAULT_OFFSETS = "0,-7,5,4,7,0"
     const val PRAYER_MODE = 5
+    const val SILENCE_MODE = 6
 
     fun init(ctx: Context) {
         if (::sp.isInitialized) return
@@ -396,6 +397,26 @@ object Db {
     var adviceIgnored: Set<String>
         get() = str("adviceIgnored").split("\n").filter { it.isNotBlank() }.toSet()
         set(v) = putStr("adviceIgnored", v.joinToString("\n"))
+
+    /** Dava adamı modu: Yol sayfası */
+    var featYol: Boolean
+        get() = bool("featYol", true)
+        set(v) = putBool("featYol", v)
+
+    /** Sessizlik / Sohbet: takvimi askıya alır, en ağır kısıtları uygular. */
+    var silenceUntil: Long
+        get() = sp.getLong("silUntil", 0L)
+        set(v) = sp.edit().putLong("silUntil", v).apply()
+    var silenceStart: Long
+        get() = sp.getLong("silStart", 0L)
+        set(v) = sp.edit().putLong("silStart", v).apply()
+    var silenceSohbet: Boolean
+        get() = bool("silSohbet", false)
+        set(v) = putBool("silSohbet", v)
+    var sohbetNote: String
+        get() = str("sohbetNote")
+        set(v) = putStr("sohbetNote", v)
+    val silenceActive: Boolean get() = silenceUntil > System.currentTimeMillis()
 
     var featTasks: Boolean
         get() = bool("featTasks", true)

@@ -111,6 +111,7 @@ class FocusService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         Db.init(this)
+        Yol.init(this)
         instance = this
         val sf = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, sf, Context.RECEIVER_NOT_EXPORTED)
