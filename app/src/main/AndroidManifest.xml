@@ -64,7 +64,7 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
-            android:label="Sade Ayarlar"
+            android:label="Sadece Telefon · Ayarlar"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ModesActivity" android:exported="false" />
         <activity android:name=".ModeEditActivity" android:exported="false" />
@@ -97,7 +97,7 @@
         <service
             android:name=".NotifService"
             android:exported="true"
-            android:label="Sade Bildirim Filtresi"
+            android:label="Sadece Telefon · Bildirim Filtresi"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

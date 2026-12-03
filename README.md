@@ -1,4 +1,4 @@
-# Sade — dikkat dağıtmayan Android ana ekranı
+# Sadece Telefon — telefon yine sadece bir telefon olsun
 
 Telefonu daha az ve bilinçli kullanmak için: ikon yok, renk yok, sonsuz kaydırmaya sürtünme var.
 İnternet izni yok; hiçbir veri telefondan çıkmaz.

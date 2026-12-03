@@ -135,7 +135,7 @@ object Reminders {
             )
         }
         Goals.load(ctx)
-        val group = Goals.find(id)?.let { Goals.groupOf(it)?.name } ?: "Sade"
+        val group = Goals.find(id)?.let { Goals.groupOf(it)?.name } ?: "Sadece Telefon"
         val open = PendingIntent.getActivity(
             ctx, 1,
             Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, 0)

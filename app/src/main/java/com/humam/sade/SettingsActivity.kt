@@ -180,7 +180,7 @@ class SettingsActivity : PageActivity() {
             })
             permBox.addView(label(why, 12f, Look.dim))
         }
-        row(isDefaultHome(), "Varsayılan ana ekran", "Sade'yi ana ekran yapar") {
+        row(isDefaultHome(), "Varsayılan ana ekran", "Sadece Telefon'u ana ekran yapar") {
             safeStart(Intent(Settings.ACTION_HOME_SETTINGS))
         }
         row(FocusService.instance != null, "Odak servisi (Erişilebilirlik)",
