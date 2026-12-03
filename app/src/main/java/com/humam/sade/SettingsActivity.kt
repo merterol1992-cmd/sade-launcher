@@ -54,6 +54,8 @@ class SettingsActivity : PageActivity() {
         note("Pazar 18:00'den sonra ana ekranda hatırlatılır. Her zaman: ekran süresi satırı › Haftalık muhasebe.")
         guardedToggle("Niyet sorusu (bekleme ekranında)", Db.featIntent) { Db.featIntent = it }
         note("Bekletmeli bir uygulamayı açarken \"Ne için açıyorsun?\" sorulur, cevaplar haftalık muhasebede görünür.")
+        guardedToggle("Uygulamadan çıkınca oturum biter", Db.endOnLeave) { Db.endOnLeave = it }
+        note("Bekletmeli bir uygulamada 15 dk seçip çıkarsan, 1 dakikadan uzun ayrı kaldığında tekrar girerken bekleme ekranı yeniden gelir. Kapalıysa seçtiğin süre dolana kadar serbestçe girip çıkarsın.")
         guardedToggle("Canlı sayaç (sosyal medya, video, oyun)", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
         note("Bu uygulamalardayken sağ üstte küçük bir sayaç bu oturumun süresini ve bugünkü toplamı gösterir. Odak servisi gerekir.")
         toggle("Görevler sayfası (ana ekranda sağa kaydır)", Db.featTasks) { Db.featTasks = it }
@@ -215,11 +217,20 @@ class SettingsActivity : PageActivity() {
             }
         })
         permBox.addView(label("Bildirimleri okuma, bekletme ve Bugün sayfasında gösterme", 12f, Look.dim))
-        if (nGranted && !nBound && isXiaomi()) {
-            permBox.addView(label("Xiaomi: Otomatik başlatmayı aç  ›", 15f, Look.fg).apply {
+        if (isXiaomi()) {
+            permBox.addView(label("XIAOMI İÇİN", 12f, Look.gray).apply {
+                letterSpacing = 0.15f
+                setPadding(0, dp(18), 0, dp(2))
+            })
+            permBox.addView(label("Otomatik başlatmayı aç  ›", 16f, Look.fg).apply {
                 setPadding(0, dp(8), 0, dp(4))
                 setOnClickListener { openAutostart() }
             })
+            permBox.addView(label("Diğer izinler › \"Arka planda açılır pencereleri göster\"  ›", 16f, Look.fg).apply {
+                setPadding(0, dp(8), 0, dp(4))
+                setOnClickListener { openMiuiPerms() }
+            })
+            permBox.addView(label("Bunlar kapalıysa Xiaomi; Odak servisini, sayacı ve bekleme ekranını arka planda durdurur. Pil tasarrufunu da \"Kısıtlama yok\" yap.", 12f, Look.dim))
         }
         row(SystemCtl.canDnd(this), "Rahatsız Etmeyin erişimi", "Modlarda sessize alma (isteğe bağlı)") {
             safeStart(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
@@ -256,6 +267,16 @@ class SettingsActivity : PageActivity() {
                 return
             } catch (_: Exception) { }
         }
+        safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+    }
+
+    private fun openMiuiPerms() {
+        try {
+            startActivity(Intent("miui.intent.action.APP_PERM_EDITOR")
+                .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+                .putExtra("extra_pkgname", packageName))
+            return
+        } catch (_: Exception) { }
         safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
     }
 

@@ -72,6 +72,7 @@ class FocusService : AccessibilityService() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
             if (i?.action == Intent.ACTION_SCREEN_OFF) {
+                current?.let { markLeft(it, System.currentTimeMillis()) }
                 current = null
                 hideBar()
                 hideCounter()
@@ -93,11 +94,22 @@ class FocusService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         if (pkg == "com.android.systemui" || pkg == "android" || pkg == imePackage()) return
         if (pkg != current) {
+            val now = System.currentTimeMillis()
+            current?.let { markLeft(it, now) }
+            // oturumdaki uygulamaya kısa sürede geri dönüldüyse çıkış silinir
+            val left = Db.sessionLeft(pkg)
+            if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
             current = pkg
-            fgSince = System.currentTimeMillis()
+            fgSince = now
             lastReminder = fgSince
         }
         check()
+    }
+
+    /** Aktif oturumu olan uygulamadan çıkıldığını kaydeder. */
+    private fun markLeft(pkg: String, now: Long) {
+        if (pkg == packageName) return
+        if (Db.sessionEnd(pkg) > now && Db.sessionLeft(pkg) == 0L) Db.setSessionLeft(pkg, now)
     }
 
     private fun imePackage(): String? =
@@ -173,7 +185,7 @@ class FocusService : AccessibilityService() {
             val v = BarView(this)
             val lp = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
-                dp(3),
+                dp(4),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -222,19 +234,27 @@ class FocusService : AccessibilityService() {
     private fun updateCounter(): Boolean {
         val pkg = current
         if (pkg == null || !counted(pkg)) { hideCounter(); return false }
-        val sec = ((System.currentTimeMillis() - fgSince) / 1000).coerceAtLeast(0)
+        val now = System.currentTimeMillis()
+        val end = Db.sessionEnd(pkg)
         val today = if (Usage.granted(this)) "  ·  bugün ${Usage.fmt(Usage.todayMs(this, pkg))}" else ""
-        val text = String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + today
+        val text = if (end > now) {
+            val rem = ((end - now) / 1000).coerceAtLeast(0)
+            String.format(java.util.Locale.US, "%d:%02d kaldı", rem / 60, rem % 60) + today
+        } else {
+            val sec = ((now - fgSince) / 1000).coerceAtLeast(0)
+            String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + today
+        }
         val tv = counter ?: try {
             val v = android.widget.TextView(this).apply {
-                textSize = 11f
-                setTextColor(0xEEFFFFFF.toInt())
+                textSize = 13f
+                setTextColor(0xFFFFFFFF.toInt())
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = dp(12).toFloat()
-                    setColor(0xB3000000.toInt())
+                    setColor(0xD9000000.toInt())
+                    setStroke(dp(1), 0x55FFFFFF)
                 }
-                setPadding(dp(10), dp(4), dp(10), dp(4))
+                setPadding(dp(12), dp(5), dp(12), dp(5))
             }
             val sbId = resources.getIdentifier("status_bar_height", "dimen", "android")
             val sb = if (sbId > 0) resources.getDimensionPixelSize(sbId) else dp(24)

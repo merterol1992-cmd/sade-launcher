@@ -165,6 +165,8 @@ class GateActivity : BaseActivity() {
         Db.incOpen(pkg)
         Db.logInc("open")
         if (choice >= 0) Db.logInc("i$choice")
+        val hint = if (FocusService.instance != null) " · sağ üstte geri sayım" else " · sayaç için Odak servisini aç"
+        toast("$minutes dk başladı$hint")
         Apps.start(this, key, pkg)
         finish()
     }

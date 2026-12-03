@@ -373,7 +373,17 @@ object Db {
     fun sessionEnd(pkg: String): Long = sp.getLong("sess_$pkg", 0L)
     fun sessionStart(pkg: String): Long = sp.getLong("sessS_$pkg", 0L)
     fun setSession(pkg: String, start: Long, end: Long) =
-        sp.edit().putLong("sessS_$pkg", start).putLong("sess_$pkg", end).apply()
+        sp.edit().putLong("sessS_$pkg", start).putLong("sess_$pkg", end).remove("sessL_$pkg").apply()
+
+    /** Oturumdaki uygulamadan çıkış anı (0 = içeride). */
+    fun sessionLeft(pkg: String): Long = sp.getLong("sessL_$pkg", 0L)
+    fun setSessionLeft(pkg: String, t: Long) = sp.edit().putLong("sessL_$pkg", t).apply()
+
+    /** Uygulamadan çıkınca oturum biter (kısa geçişler için 1 dk tolerans). */
+    var endOnLeave: Boolean
+        get() = bool("endOnLeave", true)
+        set(v) = putBool("endOnLeave", v)
+    const val LEAVE_GRACE = 60_000L
 
     // ---------------------------------------------------------------- günlük açılış sayacı
 
