@@ -116,7 +116,7 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}"
         root.removeAllViews()
         root.setBackgroundColor(Look.bg)
         val keepPage = if (::pager.isInitialized) pager.page else P_HOME
@@ -146,7 +146,7 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}") build()
+        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -250,6 +250,9 @@ class MainActivity : BaseActivity() {
             setOnClickListener { openCalendar() }
         }
         top.addView(date, LinearLayout.LayoutParams(0, WRAP, 1f))
+        if (Fikir.enabled) top.addView(icon(R.drawable.ic_idea, Look.gray) { FikirActivity.open(this) }.apply {
+            setOnLongClickListener { FikirActivity.open(this@MainActivity, voice = true); true }
+        })
         top.addView(icon(R.drawable.ic_search, Look.gray) { openDrawer(web = true) })
         top.addView(icon(R.drawable.ic_tune, Look.gray) { openSettings() })
 
@@ -410,6 +413,7 @@ class MainActivity : BaseActivity() {
             val parts = mutableListOf<String>()
             if (total > 0) parts += "yol $done/$total"
             if (due > 0) parts += "$due hal hatır"
+            if (Fikir.enabled) Fikir.inbox().size.takeIf { it > 0 }?.let { parts += "$it fikir" }
             if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "muhasebe"
             yolTv.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
             yolTv.text = parts.joinToString(" · ") + "  ›"

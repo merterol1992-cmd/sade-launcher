@@ -59,6 +59,7 @@ class YolPage(private val a: Activity) {
         }, lp(12))
 
         silenceBlock()
+        if (Fikir.enabled) inboxBlock()
 
         if (Yol.muhasebeOpen() && !Yol.muhasebeDone(o)) muhasebeBlock(o)
 
@@ -104,6 +105,65 @@ class YolPage(private val a: Activity) {
         row.addView(bigChip("Sessizlik", "Takvimi askıya al, en ağır kısıt") { startSilence(false) }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = a.dp(5) })
         row.addView(bigChip("Sohbet", "Sessizlik + kürsü ekranı") { startSilence(true) }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = a.dp(5) })
         list.addView(row)
+    }
+
+    private fun inboxBlock() {
+        val items = Fikir.inbox()
+        val th = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(26), 0, a.dp(6))
+        }
+        th.addView(a.label("GELEN KUTUSU" + if (items.isNotEmpty()) " · ${items.size}" else "", 12f, if (items.isNotEmpty()) Look.accent else Look.gray).apply {
+            letterSpacing = 0.15f
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        th.addView(a.label("+", 22f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { FikirActivity.open(a) } })
+        list.addView(th)
+        val c = card()
+        if (items.isEmpty()) {
+            c.addView(a.label("Boş. Aklına geleni ana ekrandaki ampulle ya da bildirim panelindeki \"Fikir\" kutucuğuyla yakala; burada ayıkla.", 14f, Look.dim).apply {
+                setOnClickListener { FikirActivity.open(a) }
+            })
+        } else {
+            val old = System.currentTimeMillis() - 7 * 86_400_000L
+            for (it in items) {
+                val row = LinearLayout(a).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, a.dp(8), 0, a.dp(8))
+                    setOnClickListener { _ -> inboxMenu(it) }
+                }
+                row.addView(a.label(it.text, 16f, if (it.at < old) Look.gray else Look.fg).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
+                row.addView(a.label(Fikir.KINDS[it.kind.coerceIn(0, 2)] + " · " + Yol.dateText(java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date(it.at))), 12f, Look.dim))
+                c.addView(row)
+            }
+            if (items.any { it.at < old }) c.addView(a.label("Gri olanlar bir haftadan eski: ya bir yere taşı ya da sil.", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
+        }
+        list.addView(c, lp(0))
+    }
+
+    private fun inboxMenu(it: Fikir.Item) {
+        val opts = listOf("Bugünün işi yap", "Görev grubuna taşı", "Panoya taşı", "Sohbet konularına taşı", "Düzenle", "Sil")
+        a.choose(it.text.take(40), opts) { w ->
+            when (w) {
+                0 -> { Goals.load(a); Fikir.toTask(a, it, if (Goals.groups.isEmpty()) -1 else 0, true); a.toast("Bugünün işlerine eklendi") }
+                1 -> {
+                    Goals.load(a)
+                    val names = Goals.groups.map { g -> g.name } + "+ Yeni grup: Gelen kutusu"
+                    a.choose("Hangi grup?", names) { g -> Fikir.toTask(a, it, if (g < Goals.groups.size) g else -1, false); refresh() }
+                    return@choose
+                }
+                2 -> {
+                    Boards.load(a)
+                    if (Boards.list.isEmpty()) { a.toast("Henüz pano yok"); return@choose }
+                    a.choose("Hangi pano?", Boards.list.map { b -> b.name }) { b -> Fikir.toBoard(a, it, b); a.toast("Panoya not olarak eklendi"); refresh() }
+                    return@choose
+                }
+                3 -> Fikir.toTopics(it)
+                4 -> { a.ask("Düzenle", it.text) { t -> if (t.isNotBlank()) Fikir.update(it.id, t.trim(), it.kind); refresh() }; return@choose }
+                5 -> Fikir.remove(it.id)
+            }
+            refresh()
+        }
     }
 
     private fun startSilence(sohbet: Boolean) {

@@ -56,6 +56,25 @@ class SohbetActivity : BaseActivity() {
         })
         col.addView(row)
 
+        val topics = Fikir.topics()
+        if (topics.isNotEmpty()) {
+            col.addView(label("SOHBET KONULARI", 12f, Look.gray).apply {
+                letterSpacing = 0.15f
+                setPadding(0, dp(28), 0, dp(6))
+            })
+            for (t in topics) {
+                col.addView(label("• ${t.text}", 17f).apply {
+                    setPadding(0, dp(6), 0, dp(6))
+                    setOnClickListener {
+                        choose(t.text.take(40), listOf("Nota ekle", "Konuşuldu, listeden çıkar")) { w ->
+                            if (w == 0) noteEt.append((if (noteEt.text.isEmpty()) "" else "\n") + t.text)
+                            else { Fikir.removeTopic(t.id); visibility = android.view.View.GONE }
+                        }
+                    }
+                })
+            }
+        }
+
         col.addView(label("SOHBET NOTU", 12f, Look.gray).apply {
             letterSpacing = 0.15f
             setPadding(0, dp(28), 0, dp(6))

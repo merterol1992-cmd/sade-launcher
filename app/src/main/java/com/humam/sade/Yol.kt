@@ -72,6 +72,7 @@ object Yol {
 
     /** Sütunlar: anahtar, başlık, açıklama */
     val PILLARS = listOf(
+        Triple("fikir", "Fikir yakalama", "Gelen kutusu: fikir, sohbet konusu, proje; tavsiye 10"),
         Triple("namaz", "Namaz", "5 vakit farz; tavsiye 1"),
         Triple("sunnet", "Sünnetler", "Vakitlerin sünnetleri, işaretleme ile"),
         Triple("nafile", "Vitir, teheccüd, kuşluk", "İsteğe bağlı"),
