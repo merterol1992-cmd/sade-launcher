@@ -262,6 +262,11 @@ object Db {
         get() = bool("dndByUs", false)
         set(v) = putBool("dndByUs", v)
 
+    /** Otomatik sınıflandırmanın daha önce baktığı paketler. */
+    var autoSeen: Set<String>
+        get() = str("autoSeen").split("\n").filter { it.isNotBlank() }.toSet()
+        set(v) = putStr("autoSeen", v.joinToString("\n"))
+
     // ---------------------------------------------------------------- oturumlar
 
     fun sessionEnd(pkg: String): Long = sp.getLong("sess_$pkg", 0L)

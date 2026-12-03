@@ -45,6 +45,14 @@ class SettingsActivity : PageActivity() {
         section("Kısıtlar")
         action("Modlar  ›") { startActivity(Intent(this, ModesActivity::class.java)) }
         note("Her modda hangi uygulamaların engelli ya da bekletmeli olacağını, bildirimlerin bekletilip bekletilmeyeceğini seçersin.")
+        action("Dikkat dağıtıcıları modlara yeniden ekle") {
+            slowConfirm("Otomatik yerleştirme", "Sosyal medya, video ve oyun uygulamaları varsayılan modlara yeniden eklenecek. Modlardan elle çıkardıkların da geri gelir.", 5) {
+                val n = Auto.reapplyAll(Apps.cache.ifEmpty { Apps.load(this) })
+                FocusService.poke()
+                toast("$n uygulama modlara eklendi")
+            }
+        }
+        note("Yeni kurduğun sosyal medya, video ve oyun uygulamaları zaten otomatik eklenir: Sosyal medya engelli ve Uyku'da engelli, Odak'ta engelli (video bekletmeli), Sınırlı kullanım'da bekletmeli. WhatsApp, Telegram gibi iletişim uygulamalarına dokunulmaz.")
         action("Haftalık takvim  ›") { startActivity(Intent(this, ScheduleActivity::class.java)) }
         action("Kullanım istatistiği  ›") { startActivity(Intent(this, UsageActivity::class.java)) }
         waitEt = field("Bekleme süresi (sn) — gün içinde her açılışta +5 sn", Db.waitSeconds.toString(), InputType.TYPE_CLASS_NUMBER)

@@ -1,0 +1,91 @@
+package com.humam.sade
+
+import android.content.pm.ApplicationInfo
+
+/**
+ * Dikkat dağıtan uygulamaları tanır ve varsayılan modlara otomatik yerleştirir.
+ * Her uygulama yalnızca bir kez (ilk görüldüğünde) değerlendirilir; sonradan
+ * moddan çıkardığın uygulama tekrar eklenmez. Yeni kurulan uygulamalar da yakalanır.
+ */
+object Auto {
+    const val NONE = 0
+    const val SOCIAL = 1
+    const val VIDEO = 2
+    const val GAME = 3
+
+    private val SOCIAL_PKGS = setOf(
+        "com.instagram.android", "com.instagram.lite", "com.instagram.barcelona", // Threads
+        "com.twitter.android", "com.twitter.android.lite",                       // X
+        "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go",                // TikTok
+        "com.ss.android.ugc.trill", "com.ss.android.ugc.aweme",
+        "com.facebook.katana", "com.facebook.lite",
+        "com.snapchat.android", "com.reddit.frontpage", "com.pinterest",
+        "com.tumblr", "xyz.blueskyweb.app", "org.joinmastodon.android",
+        "com.bereal.ft", "com.vkontakte.android", "com.lemon8"
+    )
+
+    private val VIDEO_PKGS = setOf(
+        "com.google.android.youtube", "app.revanced.android.youtube",
+        "tv.twitch.android.app", "com.netflix.mediaclient",
+        "com.amazon.avod.thirdpartyclient", "com.disney.disneyplus",
+        "com.dailymotion.dailymotion", "com.google.android.apps.youtube.kids"
+    )
+
+    /** İletişim uygulamaları asla otomatik kısıtlanmaz (dernek, okul, aile). */
+    private val NEVER = setOf(
+        "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger",
+        "org.thoughtcrime.securesms", "com.google.android.apps.messaging",
+        "com.facebook.orca", "com.discord", "com.linkedin.android",
+        "com.microsoft.teams", "us.zoom.videomeetings", "com.google.android.gm"
+    )
+
+    fun kind(e: AppEntry): Int {
+        if (e.pkg in NEVER) return NONE
+        if (e.pkg in SOCIAL_PKGS) return SOCIAL
+        if (e.pkg in VIDEO_PKGS) return VIDEO
+        return when (e.category) {
+            ApplicationInfo.CATEGORY_GAME -> GAME
+            ApplicationInfo.CATEGORY_SOCIAL -> SOCIAL
+            else -> NONE
+        }
+    }
+
+    fun kindName(k: Int) = when (k) { SOCIAL -> "sosyal medya"; VIDEO -> "video"; GAME -> "oyun"; else -> "" }
+
+    /**
+     * Varsayılan şablon (mod id → kısıt):
+     *  1 Sosyal medya engelli : sosyal, video, oyun engelli
+     *  2 Odak                 : sosyal, oyun engelli · video bekletmeli
+     *  3 Sınırlı kullanım     : hepsi bekletmeli
+     *  4 Uyku                 : hepsi engelli
+     */
+    private fun place(pkg: String, k: Int) {
+        fun block(id: Int) { Db.mode(id)?.let { it.friction.remove(pkg); it.block.add(pkg) } }
+        fun friction(id: Int) { Db.mode(id)?.let { if (pkg !in it.block) it.friction.add(pkg) } }
+        block(1)
+        if (k == VIDEO) friction(2) else block(2)
+        friction(3)
+        block(4)
+    }
+
+    /** Yeni görülen uygulamaları işler. Kaç uygulamanın yerleştirildiğini döndürür. */
+    fun apply(apps: List<AppEntry>): Int {
+        val seen = Db.autoSeen
+        val fresh = apps.filter { !it.work && it.pkg !in seen }.distinctBy { it.pkg }
+        if (fresh.isEmpty()) return 0
+        var placed = 0
+        for (e in fresh) {
+            val k = kind(e)
+            if (k != NONE) { place(e.pkg, k); placed++ }
+        }
+        Db.autoSeen = seen + fresh.map { it.pkg }
+        if (placed > 0) Db.saveModes()
+        return placed
+    }
+
+    /** Ayarlardan elle tetikleme: herkesi yeniden değerlendirir (moddan çıkardıkların geri gelir). */
+    fun reapplyAll(apps: List<AppEntry>): Int {
+        Db.autoSeen = emptySet()
+        return apply(apps)
+    }
+}

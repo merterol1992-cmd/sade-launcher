@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -36,16 +37,20 @@ object Look {
     var thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
     var scale = 1f
     var dialogTheme = android.R.style.Theme_DeviceDefault_Dialog_Alert
+    var card = Color.rgb(20, 20, 20)
+    var cardStroke = Color.rgb(34, 34, 34)
 
     fun load() {
         if (Db.theme == 1) {
             bg = Color.WHITE; fg = Color.BLACK
             gray = Color.rgb(105, 105, 105); dim = Color.rgb(180, 180, 180)
             dialogTheme = android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+            card = Color.rgb(243, 243, 243); cardStroke = Color.rgb(228, 228, 228)
         } else {
             bg = Color.BLACK; fg = Color.WHITE
             gray = Color.rgb(138, 138, 138); dim = Color.rgb(70, 70, 70)
             dialogTheme = android.R.style.Theme_DeviceDefault_Dialog_Alert
+            card = Color.rgb(20, 20, 20); cardStroke = Color.rgb(34, 34, 34)
         }
         font = Typeface.create(FONTS[Db.font.coerceIn(0, FONTS.size - 1)].second, Typeface.NORMAL)
         scale = floatArrayOf(0.88f, 1f, 1.15f)[Db.textSize.coerceIn(0, 2)]
@@ -89,6 +94,14 @@ fun Context.label(s: String, size: Float, color: Int = Look.fg): TextView =
         setTextColor(color)
         typeface = Look.font
     }
+
+/** Koyu, ikonsuz kart zemini. */
+fun Context.cardBg(radiusDp: Int = 18): GradientDrawable = GradientDrawable().apply {
+    shape = GradientDrawable.RECTANGLE
+    cornerRadius = dp(radiusDp).toFloat()
+    setColor(Look.card)
+    setStroke(dp(1), Look.cardStroke)
+}
 
 fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 

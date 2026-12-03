@@ -16,7 +16,8 @@ class AppEntry(
     val component: ComponentName,
     val user: UserHandle,
     val work: Boolean,
-    serial: Long
+    serial: Long,
+    val category: Int = -1
 ) {
     val key: String = component.flattenToString() + "#" + serial
     val label: String
@@ -60,7 +61,8 @@ object Apps {
             for (info in list) {
                 val pkg = info.componentName.packageName
                 if (pkg == ctx.packageName) continue
-                out += AppEntry(info.label.toString().trim(), pkg, info.componentName, user, user != me, serial)
+                val cat = try { info.applicationInfo.category } catch (_: Exception) { -1 }
+                out += AppEntry(info.label.toString().trim(), pkg, info.componentName, user, user != me, serial, cat)
             }
         }
         val coll = Collator.getInstance(Locale("tr"))

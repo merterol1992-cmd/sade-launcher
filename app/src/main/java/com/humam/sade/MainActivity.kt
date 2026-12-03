@@ -41,7 +41,9 @@ class MainActivity : BaseActivity() {
     private lateinit var modeTv: TextView
     private lateinit var usageTv: TextView
     private lateinit var notifTv: TextView
-    private lateinit var contentTv: TextView
+    private lateinit var contentCard: LinearLayout
+    private lateinit var contentText: TextView
+    private lateinit var contentSrc: TextView
     private lateinit var search: EditText
     private lateinit var listView: ListView
     private lateinit var gestures: GestureDetector
@@ -167,11 +169,17 @@ class MainActivity : BaseActivity() {
         usageTv = line { startActivity(Intent(this, UsageActivity::class.java)) }
         notifTv = line { startActivity(Intent(this, NotificationsActivity::class.java)) }
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        contentTv = label("", 13f, Look.gray).apply {
-            setLineSpacing(0f, 1.25f)
+        contentText = label("", 17f, Look.fg).apply { setLineSpacing(0f, 1.3f) }
+        contentSrc = label("", 12f, Look.gray).apply { setPadding(0, dp(10), 0, 0) }
+        contentCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg()
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            addView(contentText)
+            addView(contentSrc)
             setOnClickListener {
                 Db.contentShift = Db.contentShift + 1
-                text = Content.today()
+                showContent()
             }
         }
 
@@ -181,10 +189,18 @@ class MainActivity : BaseActivity() {
         col.addView(modeTv)
         col.addView(usageTv)
         col.addView(notifTv)
-        col.addView(View(this), LinearLayout.LayoutParams(MATCH, 0, 1f))
-        col.addView(favBox)
-        col.addView(View(this), LinearLayout.LayoutParams(MATCH, 0, 1f))
-        col.addView(contentTv)
+        val favScroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, dp(18), 0, dp(18))
+                addView(favBox, LinearLayout.LayoutParams(MATCH, WRAP))
+            }, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+        col.addView(favScroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        col.addView(contentCard, LinearLayout.LayoutParams(MATCH, WRAP))
         return col
     }
 
@@ -194,7 +210,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun refreshHome() {
-        contentTv.text = Content.today()
+        showContent()
         refreshStatus()
         refreshFavorites()
     }
@@ -223,31 +239,74 @@ class MainActivity : BaseActivity() {
         notifTv.text = "$c bildirim bekliyor"
     }
 
+    private fun showContent() {
+        val (text, src) = Content.split(Content.today())
+        contentText.text = text
+        contentSrc.text = src
+        contentSrc.visibility = if (src.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** Favoriler: iki sütunlu, ikonsuz koyu kartlar. Alt satırda durum bilgisi. */
     private fun refreshFavorites() {
         favBox.removeAllViews()
         val source = apps.ifEmpty { Apps.cache }
         if (source.isEmpty()) return
-        var shown = 0
+        val cards = ArrayList<View>()
         for (k in Db.favorites) {
             if (k.startsWith("folder:")) {
                 val name = k.removePrefix("folder:")
-                if (name !in Db.folders) continue
-                favBox.addView(favView("$name ›", Look.fg, { openDrawer(name) }, { folderMenu(name) }))
-                shown++
+                val items = Db.folders[name] ?: continue
+                cards += card(name, "${items.size} uygulama  ›", false, { openDrawer(name) }, { folderMenu(name) })
                 continue
             }
             val e = source.firstOrNull { it.key == k } ?: continue
-            favBox.addView(favView(e.label, colorFor(e), { open(e) }, { appMenu(e) }))
-            shown++
+            val d = Policy.decide(this, e.pkg)
+            cards += card(e.label, statusLine(e, d), d is Policy.Decision.Block, { open(e) }, { appMenu(e) })
         }
-        if (shown == 0) {
+        if (cards.isEmpty()) {
             favBox.addView(label("Yukarı kaydır → uygulamalar\nUygulamaya uzun bas → favorilere ekle", 15f, Look.dim))
+            return
+        }
+        val gap = dp(10)
+        var i = 0
+        while (i < cards.size) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (j in 0 until 2) {
+                val lp = LinearLayout.LayoutParams(0, dp(84), 1f)
+                if (j == 0) lp.rightMargin = gap / 2 else lp.leftMargin = gap / 2
+                if (i + j < cards.size) row.addView(cards[i + j], lp) else row.addView(View(this), lp)
+            }
+            favBox.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = gap })
+            i += 2
         }
     }
 
-    private fun favView(text: String, color: Int, click: () -> Unit, long: () -> Unit): TextView =
-        label(text, 26f, color).apply {
-            setPadding(0, dp(9), dp(40), dp(9))
+    private fun statusLine(e: AppEntry, d: Policy.Decision): String {
+        val c = Db.cfg(e.pkg)
+        val used = if (Usage.granted(this)) Usage.todayMs(this, e.pkg) else 0L
+        return when {
+            d is Policy.Decision.Block -> "engelli"
+            c.limit > 0 -> "${used / 60_000} / ${c.limit} dk"
+            d is Policy.Decision.Friction -> "bekletmeli" + if (used >= 60_000) " · ${Usage.fmt(used)}" else ""
+            used >= 60_000 -> "bugün ${Usage.fmt(used)}"
+            else -> ""
+        }
+    }
+
+    private fun card(title: String, sub: String, dimmed: Boolean, click: () -> Unit, long: () -> Unit): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.BOTTOM
+            background = cardBg()
+            setPadding(dp(16), dp(12), dp(16), dp(14))
+            addView(label(title, 17f, if (dimmed) Look.dim else Look.fg).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            if (sub.isNotEmpty()) addView(label(sub, 11.5f, Look.gray).apply {
+                maxLines = 1
+                setPadding(0, dp(3), 0, 0)
+            })
             setOnClickListener { click() }
             setOnLongClickListener { long(); true }
         }
@@ -313,6 +372,11 @@ class MainActivity : BaseActivity() {
             val list = Apps.load(ctx)
             runOnUiThread {
                 apps = list
+                val placed = Auto.apply(list)
+                if (placed > 0) {
+                    toast("$placed dikkat dağıtıcı uygulama modlara eklendi (Ayarlar › Modlar)")
+                    FocusService.poke()
+                }
                 filter(search.text.toString(), false)
                 refreshFavorites()
             }
