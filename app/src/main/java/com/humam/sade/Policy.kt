@@ -12,7 +12,7 @@ object Policy {
 
     sealed class Decision {
         object Allow : Decision()
-        class Friction(val expired: Boolean) : Decision()
+        class Friction(val expired: Boolean, val workOnly: Boolean = false) : Decision()
         class Block(val reason: String, val until: Long?, val tasks: Boolean = false) : Decision()
     }
 
@@ -100,11 +100,16 @@ object Policy {
             val rule = Db.catRule(k)
             if (rule == 2) return Decision.Block("${Auto.kindName(k)} kapalı (kategori kuralı).", null)
             val lim = Db.catLimit(k)
-            if (lim > 0 && Usage.granted(ctx)) {
+            if (lim > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
                 val used = Stats.catTodayMs(ctx, k) / 60_000
-                if (used >= lim) return Decision.Block(
-                    "Bugünkü ${Auto.kindName(k).lowercase(java.util.Locale("tr"))} hakkın doldu ($lim dk). Yarın yenilenir.", null
-                )
+                if (used >= lim) {
+                    // Hak doldu: iş/ders hakkı varsa yalnızca iş/ders için açılabilir
+                    val workLeft = Db.workCap - Stats.workUsedTotal(ctx) / 60_000
+                    if (Db.workCap > 0 && workLeft > 0) return Decision.Friction(expired = false, workOnly = true)
+                    return Decision.Block(
+                        "Bugünkü ${Auto.kindName(k).lowercase(java.util.Locale("tr"))} hakkın doldu ($lim dk). Yarın yenilenir.", null
+                    )
+                }
             }
             catFriction = rule == 1
         }

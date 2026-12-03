@@ -183,7 +183,7 @@ class FocusService : AccessibilityService() {
         }
         when (d) {
             is Policy.Decision.Block -> kick(GateActivity.block(this, pkg, d.reason, d.tasks))
-            is Policy.Decision.Friction -> kick(GateActivity.friction(this, pkg, null, d.expired))
+            is Policy.Decision.Friction -> kick(GateActivity.friction(this, pkg, null, d.expired, d.workOnly))
             is Policy.Decision.Allow -> {
                 updateBar(pkg)
                 remind(pkg)

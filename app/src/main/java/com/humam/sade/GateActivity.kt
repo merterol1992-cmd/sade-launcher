@@ -25,9 +25,11 @@ class GateActivity : BaseActivity() {
         /** Bu niyetlerde uzun oturum açılır ve süre kategori hakkından düşmez. */
         fun isWorkIntent(i: Int) = i == 1 || i == 2
 
-        fun friction(ctx: Context, pkg: String, key: String?, expired: Boolean): Intent =
+        private const val WORK_ONLY = "workOnly"
+
+        fun friction(ctx: Context, pkg: String, key: String?, expired: Boolean, workOnly: Boolean = false): Intent =
             Intent(ctx, GateActivity::class.java)
-                .putExtra(PKG, pkg).putExtra(KEY, key).putExtra(EXPIRED, expired)
+                .putExtra(PKG, pkg).putExtra(KEY, key).putExtra(EXPIRED, expired).putExtra(WORK_ONLY, workOnly)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         private const val TASKS = "tasks"
@@ -54,11 +56,12 @@ class GateActivity : BaseActivity() {
     private fun zikrDone() = !Db.featZikr || zikr >= Db.zikrCount
 
     private var workInfo: TextView? = null
+    private var workOnly = false
 
     private fun workLeftMin(): Int = (Db.workCap - (Stats.workUsedTotal(this) / 60_000).toInt()).coerceAtLeast(0)
 
     private fun updateButtons() {
-        val ready = countdownDone && (!Db.featIntent || choice >= 0) && zikrDone()
+        val ready = countdownDone && (!Db.featIntent || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))
         val work = isWorkIntent(choice) && Db.workCap > 0
         val mins = if (work) intArrayOf(30, 60, 120) else intArrayOf(2, 5, 15)
         val workLeft = if (work) workLeftMin() else 0
@@ -89,6 +92,7 @@ class GateActivity : BaseActivity() {
                 countdownDone = true
                 countTv.text = when {
                     !zikrDone() -> "Zikrini tamamla."
+                    workOnly && !isWorkIntent(choice) -> "İş ya da ders seç."
                     Db.featIntent && choice < 0 -> "Niyetini seç."
                     else -> "Ne kadar?"
                 }
@@ -138,6 +142,7 @@ class GateActivity : BaseActivity() {
         }
 
         val expired = intent.getBooleanExtra(EXPIRED, false)
+        workOnly = intent.getBooleanExtra(WORK_ONLY, false)
         val count = Db.openCount(pkg)
         val usedToday = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
         val kind = Auto.kindOf(pkg)
@@ -145,6 +150,9 @@ class GateActivity : BaseActivity() {
         left = (base + count * 5).coerceAtMost(120)
 
         col.addView(label(if (expired) "Süre doldu." else name, 34f).apply { typeface = Look.thin })
+        if (workOnly) col.addView(label("Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu. Yalnızca dernek/okul işi ya da ders için açabilirsin.", 16f, Look.accent).apply {
+            setPadding(0, dp(10), 0, 0)
+        })
         val info = buildString {
             append(if (count == 0) "Bugün ilk kez açıyorsun." else "Bugün $count kez açtın.")
             if (usedToday >= 0) append("  Toplam ${Usage.fmt(usedToday)}.")
@@ -178,7 +186,7 @@ class GateActivity : BaseActivity() {
         countTv = label("", 64f).apply { typeface = Look.thin }
         col.addView(countTv)
 
-        if (Db.featIntent) {
+        if (Db.featIntent || workOnly) {
             col.addView(label("Ne için açıyorsun?", 14f, Look.gray).apply { setPadding(0, dp(28), 0, dp(10)) })
             val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             for (r in 0 until 2) {
