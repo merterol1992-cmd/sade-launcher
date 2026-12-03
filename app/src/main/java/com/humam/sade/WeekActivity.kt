@@ -1,0 +1,178 @@
+package com.humam.sade
+
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+/**
+ * Haftalık muhasebe: son 7 gün ile önceki 7 günün karşılaştırması.
+ * Ekran süresi, gün gün dağılım, en çok vakit giden uygulamalar,
+ * bekleme ekranında vazgeçme sayısı ve açılış niyetleri.
+ */
+class WeekActivity : PageActivity() {
+    private lateinit var body: LinearLayout
+
+    companion object {
+        fun weekKey(c: Calendar = Calendar.getInstance()): String {
+            val k = c.clone() as Calendar
+            k.firstDayOfWeek = Calendar.MONDAY
+            k.minimalDaysInFirstWeek = 4
+            return "${k.get(Calendar.YEAR)}-${k.get(Calendar.WEEK_OF_YEAR)}"
+        }
+
+        /** Pazar 18:00'den sonra ve bu hafta açılmadıysa ana ekranda hatırlatılır. */
+        fun due(): Boolean {
+            if (!Db.featWeekly) return false
+            val c = Calendar.getInstance()
+            val sundayEvening = c.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY && c.get(Calendar.HOUR_OF_DAY) >= 18
+            return sundayEvening && Db.weeklySeen != weekKey(c)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        title("Haftalık muhasebe")
+        note("Son 7 gün, önceki 7 günle karşılaştırılır.")
+        body = box()
+        Db.weeklySeen = weekKey()
+        if (!Usage.granted(this)) {
+            body.addView(label("Ekran süresi için Kullanım erişimi izni gerekli (Ayarlar › İzinler).", 15f, Look.gray))
+        }
+        body.addView(label("Hesaplanıyor…", 15f, Look.dim))
+        val ctx = applicationContext
+        Thread {
+            val days = (0 until 14).map { back -> dayRange(back) }
+            val usage = days.map { (s, e) -> Usage.range(ctx, s, e) }
+            runOnUiThread { if (!isFinishing) render(days, usage) }
+        }.start()
+    }
+
+    /** back=0 bugün, 1 dün ... */
+    private fun dayRange(back: Int): Pair<Long, Long> {
+        val c = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_MONTH, -back)
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val start = c.timeInMillis
+        val end = if (back == 0) System.currentTimeMillis() else start + 24 * 3600_000L
+        return start to end
+    }
+
+    private fun render(days: List<Pair<Long, Long>>, usage: List<Usage.Today>) {
+        body.removeAllViews()
+        val thisWeek = usage.subList(0, 7)
+        val lastWeek = usage.subList(7, 14)
+        val total = thisWeek.sumOf { it.total }
+        val prev = lastWeek.sumOf { it.total }
+
+        // ---- toplam ve fark
+        if (Usage.granted(this)) {
+            body.addView(label(Usage.fmt(total), 48f).apply { typeface = Look.thin })
+            val diff = if (prev > 0) ((total - prev) * 100 / prev).toInt() else 0
+            val diffText = when {
+                prev == 0L -> "geçen haftanın verisi yok"
+                diff < 0 -> "geçen haftadan %${-diff} az  ↓"
+                diff > 0 -> "geçen haftadan %$diff fazla  ↑"
+                else -> "geçen haftayla aynı"
+            }
+            body.addView(label("ekran süresi · günde ortalama ${Usage.fmt(total / 7)}", 14f, Look.gray))
+            body.addView(label(diffText, 15f).apply { setPadding(0, dp(6), 0, 0) })
+
+            // ---- günler
+            sectionIn("Günler")
+            val fmt = SimpleDateFormat("EEE", Locale("tr"))
+            val max = (thisWeek.maxOfOrNull { it.total } ?: 1L).coerceAtLeast(1L).toFloat()
+            for (i in 6 downTo 0) {
+                val t = thisWeek[i].total
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(5), 0, dp(5))
+                }
+                row.addView(label(fmt.format(days[i].first), 14f, Look.gray), LinearLayout.LayoutParams(dp(44), WRAP))
+                val frac = (t / max).coerceIn(0.01f, 1f)
+                val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                bar.addView(View(this).apply { setBackgroundColor(if (i == 0) Look.fg else Look.gray) },
+                    LinearLayout.LayoutParams(0, dp(6), frac))
+                bar.addView(View(this), LinearLayout.LayoutParams(0, dp(6), 1f - frac + 0.0001f))
+                row.addView(bar, LinearLayout.LayoutParams(0, WRAP, 1f))
+                row.addView(label(Usage.fmt(t), 13f, Look.gray).apply { gravity = Gravity.END },
+                    LinearLayout.LayoutParams(dp(84), WRAP))
+                body.addView(row)
+            }
+
+            // ---- en çok vakit giden
+            sectionIn("En çok vakit giden")
+            val perApp = HashMap<String, Long>()
+            thisWeek.forEach { d -> d.perApp.forEach { (p, ms) -> perApp[p] = (perApp[p] ?: 0L) + ms } }
+            val prevApp = HashMap<String, Long>()
+            lastWeek.forEach { d -> d.perApp.forEach { (p, ms) -> prevApp[p] = (prevApp[p] ?: 0L) + ms } }
+            perApp.entries.sortedByDescending { it.value }.take(3).forEachIndexed { i, (pkg, ms) ->
+                val before = prevApp[pkg] ?: 0L
+                val arrow = when {
+                    before == 0L -> ""
+                    ms < before -> "  ↓"
+                    ms > before -> "  ↑"
+                    else -> ""
+                }
+                body.addView(pair("${i + 1}.  ${Apps.labelOf(this, pkg)}", Usage.fmt(ms) + arrow))
+            }
+            body.addView(pair("Kilit açma", "${thisWeek.sumOf { it.unlocks }}"))
+        }
+
+        // ---- bekleme ekranı ve niyetler
+        sectionIn("Bekleme ekranı")
+        var cancel = 0; var opens = 0
+        val intents = IntArray(4)
+        val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.US)
+        for (i in 0 until 7) {
+            val o = Db.logDay(dayFmt.format(days[i].first))
+            cancel += o.optInt("cancel"); opens += o.optInt("open")
+            for (k in 0 until 4) intents[k] += o.optInt("i$k")
+        }
+        val tries = cancel + opens
+        body.addView(pair("Vazgeçtin", "$cancel kez"))
+        body.addView(pair("Devam ettin", "$opens kez"))
+        if (tries > 0) {
+            body.addView(hint("Bekleme ekranına gelen her ${tries} girişin ${cancel} tanesinde vazgeçtin (%${cancel * 100 / tries})."))
+        }
+        if (Db.featIntent && intents.sum() > 0) {
+            sectionIn("Niyetler")
+            val sum = intents.sum()
+            GateActivity.INTENTS.forEachIndexed { k, name ->
+                if (intents[k] > 0) body.addView(pair(name, "${intents[k]}  ·  %${intents[k] * 100 / sum}"))
+            }
+            val idle = intents[3] * 100 / sum
+            if (idle >= 40) body.addView(hint("Açılışların %$idle'i boş vakit içindi. Bu uygulamalar için günlük limit düşünebilirsin."))
+        }
+
+        body.addView(label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 13f, Look.dim).apply {
+            setPadding(0, dp(32), 0, 0)
+        })
+    }
+
+    private fun hint(t: String): View = label(t, 13f, Look.dim).apply {
+        setLineSpacing(0f, 1.2f)
+        setPadding(0, dp(6), 0, dp(4))
+    }
+
+    private fun sectionIn(t: String) {
+        body.addView(label(t.uppercase(Locale("tr")), 12f, Look.gray).apply {
+            letterSpacing = 0.15f
+            setPadding(0, dp(28), 0, dp(6))
+        })
+    }
+
+    private fun pair(l: String, r: String): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, dp(7), 0, dp(7))
+        addView(label(l, 16f), LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(label(r, 15f, Look.gray), LinearLayout.LayoutParams(WRAP, WRAP))
+    }
+
+    private val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+}

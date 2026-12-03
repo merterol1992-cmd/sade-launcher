@@ -38,6 +38,8 @@ object Look {
     var scale = 1f
     var dialogTheme = android.R.style.Theme_DeviceDefault_Dialog_Alert
     var card = Color.rgb(20, 20, 20)
+    /** Yalnızca ayarlarda "açık" durumunu göstermek için. */
+    var accent = Color.rgb(77, 141, 255)
     var cardStroke = Color.rgb(34, 34, 34)
 
     fun load() {
@@ -46,11 +48,13 @@ object Look {
             gray = Color.rgb(105, 105, 105); dim = Color.rgb(180, 180, 180)
             dialogTheme = android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
             card = Color.rgb(243, 243, 243); cardStroke = Color.rgb(228, 228, 228)
+            accent = Color.rgb(26, 102, 232)
         } else {
             bg = Color.BLACK; fg = Color.WHITE
             gray = Color.rgb(138, 138, 138); dim = Color.rgb(70, 70, 70)
             dialogTheme = android.R.style.Theme_DeviceDefault_Dialog_Alert
             card = Color.rgb(20, 20, 20); cardStroke = Color.rgb(34, 34, 34)
+            accent = Color.rgb(77, 141, 255)
         }
         font = Typeface.create(FONTS[Db.font.coerceIn(0, FONTS.size - 1)].second, Typeface.NORMAL)
         scale = floatArrayOf(0.88f, 1f, 1.15f)[Db.textSize.coerceIn(0, 2)]
@@ -145,6 +149,13 @@ fun Activity.ask(title: String, initial: String, onOk: (String) -> Unit) {
  * Amaç yasaklamak değil, anlık isteği kararla değiştirmek.
  */
 fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, onOk: () -> Unit) {
+    // Kilit yetkisi açıksa bekleme yerine PIN sorulur.
+    if (Db.pinOn) {
+        askPin("$title\n\nBu işlem PIN gerektiriyor.") { pin ->
+            if (Db.checkPin(pin)) onOk() else toast("PIN yanlış")
+        }
+        return
+    }
     val d = AlertDialog.Builder(this, Look.dialogTheme)
         .setTitle(title)
         .setMessage(msg)
@@ -166,4 +177,28 @@ fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, onOk: ()
         }
     }
     h.post(r)
+}
+
+fun Activity.askPin(title: String, onOk: (String) -> Unit) {
+    val et = EditText(this).apply {
+        isSingleLine = true
+        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        hint = "PIN"
+    }
+    AlertDialog.Builder(this, Look.dialogTheme)
+        .setTitle(title)
+        .setView(et)
+        .setNegativeButton("Vazgeç", null)
+        .setPositiveButton("Tamam") { _, _ -> onOk(et.text.toString()) }
+        .show()
+}
+
+/** Açıkken mavi, kapalıyken gri anahtar. */
+fun android.widget.Switch.tintOnOff() {
+    val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+    thumbTintList = android.content.res.ColorStateList(states, intArrayOf(Look.accent, Look.gray))
+    trackTintList = android.content.res.ColorStateList(states, intArrayOf(
+        Color.argb(110, Color.red(Look.accent), Color.green(Look.accent), Color.blue(Look.accent)),
+        Look.dim
+    ))
 }

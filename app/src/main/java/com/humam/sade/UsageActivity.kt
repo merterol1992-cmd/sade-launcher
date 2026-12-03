@@ -13,6 +13,9 @@ class UsageActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title("Bugün")
+        action("Haftalık muhasebe  ›", 16f, Look.gray) {
+            startActivity(android.content.Intent(this, WeekActivity::class.java))
+        }
         body = box()
     }
 

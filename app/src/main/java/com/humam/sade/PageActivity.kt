@@ -73,10 +73,30 @@ abstract class PageActivity : BaseActivity() {
             typeface = Look.font
             isChecked = value
             setPadding(0, dp(10), 0, dp(10))
+            tintOnOff()
             setOnCheckedChangeListener { _, c -> onChange(c) }
         }
         col.addView(s)
         return s
+    }
+
+    /**
+     * Açmak serbest; kapatmak (kısıtı gevşetmek) beklemeli onaydan ya da PIN'den geçer.
+     * Onay verilmezse anahtar açık kalır.
+     */
+    protected fun guardedToggle(text: String, value: Boolean, onChange: (Boolean) -> Unit): Switch {
+        var internal = false
+        lateinit var sw: Switch
+        sw = toggle(text, value) { c ->
+            if (internal) return@toggle
+            if (c) { onChange(true); return@toggle }
+            internal = true; sw.isChecked = true; internal = false
+            slowConfirm(text, "Bu özelliği kapatmak istediğine emin misin?", 15) {
+                internal = true; sw.isChecked = false; internal = false
+                onChange(false)
+            }
+        }
+        return sw
     }
 
     protected fun box(): LinearLayout {

@@ -97,6 +97,7 @@ object Db {
     val folders = LinkedHashMap<String, MutableList<String>>() // klasör adı -> uygulama anahtarları
 
     const val DEFAULT_OFFSETS = "0,-7,5,4,7,0"
+    const val PRAYER_MODE = 5
 
     fun init(ctx: Context) {
         if (::sp.isInitialized) return
@@ -122,6 +123,13 @@ object Db {
             modes += Mode(2, "Odak").apply { mute = true }
             modes += Mode(3, "Sınırlı kullanım")
             modes += Mode(4, "Uyku").apply { mute = true; dnd = true; gray = true }
+            saveModes()
+        }
+        // v6: Namaz modu (ezan vaktinden sonraki dakikalar). Eski kurulumlarda Uyku'nun engel listesi kopyalanır.
+        if (modes.none { it.id == PRAYER_MODE }) {
+            val m = Mode(PRAYER_MODE, "Namaz").apply { mute = true }
+            mode(4)?.let { m.block.addAll(it.block) }
+            modes += m
             saveModes()
         }
         schedule.clear()
@@ -274,6 +282,85 @@ object Db {
         get() = str("autoSeen").split("\n").filter { it.isNotBlank() }.toSet()
         set(v) = putStr("autoSeen", v.joinToString("\n"))
 
+    // ---------------------------------------------------------------- özellik anahtarları
+
+    var featPrayer: Boolean
+        get() = bool("featPrayer", true)
+        set(v) = putBool("featPrayer", v)
+    var prayerMinutes: Int
+        get() = int("prayerMin", 20)
+        set(v) = putInt("prayerMin", v.coerceIn(5, 90))
+    var featWeekly: Boolean
+        get() = bool("featWeekly", true)
+        set(v) = putBool("featWeekly", v)
+    var featIntent: Boolean
+        get() = bool("featIntent", true)
+        set(v) = putBool("featIntent", v)
+    var featTasks: Boolean
+        get() = bool("featTasks", true)
+        set(v) = putBool("featTasks", v)
+
+    /** Haftalık muhasebenin en son açıldığı hafta (yyyyww). */
+    var weeklySeen: String
+        get() = str("weeklySeen")
+        set(v) = putStr("weeklySeen", v)
+
+    // ---------------------------------------------------------------- günün 3 işi
+
+    class Task(var text: String, var done: Boolean)
+
+    /** Bugünün görevleri; gün değişince boş başlar. */
+    var tasks: List<Task>
+        get() {
+            if (str("tasksDay") != today()) return emptyList()
+            return runCatching {
+                val a = JSONArray(str("tasks", "[]"))
+                List(a.length()) { a.getJSONObject(it).let { o -> Task(o.optString("t"), o.optBoolean("d")) } }
+            }.getOrDefault(emptyList())
+        }
+        set(v) {
+            val a = JSONArray()
+            v.forEach { a.put(JSONObject().put("t", it.text).put("d", it.done)) }
+            sp.edit().putString("tasks", a.toString()).putString("tasksDay", today()).apply()
+        }
+
+    // ---------------------------------------------------------------- günlük kayıt (muhasebe için)
+
+    /** gün (yyyyMMdd) → {"cancel":n, "open":n, "i0":n ... "i3":n} — son 35 gün tutulur */
+    private fun logObj(): JSONObject = runCatching { JSONObject(str("log", "{}")) }.getOrDefault(JSONObject())
+
+    fun logDay(day: String): JSONObject = logObj().optJSONObject(day) ?: JSONObject()
+
+    fun logInc(field: String) {
+        val all = logObj()
+        val t = today()
+        val d = all.optJSONObject(t) ?: JSONObject()
+        d.put(field, d.optInt(field) + 1)
+        all.put(t, d)
+        // eskileri buda
+        val keys = all.keys().asSequence().toList().sorted()
+        if (keys.size > 35) keys.take(keys.size - 35).forEach { all.remove(it) }
+        putStr("log", all.toString())
+    }
+
+    // ---------------------------------------------------------------- kilit yetkisi (PIN)
+
+    val pinOn: Boolean get() = str("pinHash").isNotEmpty()
+
+    private fun hash(pin: String): String {
+        val salt = str("pinSalt").ifEmpty {
+            val s = java.util.UUID.randomUUID().toString(); putStr("pinSalt", s); s
+        }
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return md.digest((salt + pin).toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+
+    fun setPin(pin: String?) {
+        if (pin == null) sp.edit().remove("pinHash").apply() else putStr("pinHash", hash(pin))
+    }
+
+    fun checkPin(pin: String): Boolean = pinOn && hash(pin) == str("pinHash")
+
     // ---------------------------------------------------------------- oturumlar
 
     fun sessionEnd(pkg: String): Long = sp.getLong("sess_$pkg", 0L)
@@ -283,7 +370,7 @@ object Db {
 
     // ---------------------------------------------------------------- günlük açılış sayacı
 
-    private fun today(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+    fun today(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
 
     fun openCount(pkg: String): Int =
         if (str("cnt_day") != today()) 0 else sp.getInt("cnt_$pkg", 0)

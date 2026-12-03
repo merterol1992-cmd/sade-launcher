@@ -30,6 +30,9 @@ class SettingsActivity : PageActivity() {
     private lateinit var permBox: LinearLayout
     private lateinit var hiddenBox: LinearLayout
     private lateinit var lookTv: TextView
+    private lateinit var prayerMinEt: EditText
+    private lateinit var pinSwitch: android.widget.Switch
+    private var pinInternal = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +44,20 @@ class SettingsActivity : PageActivity() {
         action("Uygulama bilgisi (kısıtlanmış ayarlar için)", 15f, Look.gray) {
             safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
         }
+
+        section("Özellikler")
+        note("Mavi = açık. Bir özelliği kapatmak beklemeli onay ister (PIN açıksa PIN).")
+        guardedToggle("Namaz vakti modu", Db.featPrayer) { Db.featPrayer = it; FocusService.poke() }
+        prayerMinEt = field("Ezandan sonra kaç dakika (Namaz modu)", Db.prayerMinutes.toString(), InputType.TYPE_CLASS_NUMBER)
+        note("İmsak, öğle, ikindi, akşam ve yatsı vakti girince Namaz modu açılır: sosyal medya, video ve oyunlar kapanır, bildirimler bekler. Konum girilmiş olmalı. Hangi uygulamaların kapanacağı: Modlar › Namaz.")
+        guardedToggle("Haftalık muhasebe", Db.featWeekly) { Db.featWeekly = it }
+        note("Pazar 18:00'den sonra ana ekranda hatırlatılır. Her zaman: ekran süresi satırı › Haftalık muhasebe.")
+        guardedToggle("Niyet sorusu (bekleme ekranında)", Db.featIntent) { Db.featIntent = it }
+        note("Bekletmeli bir uygulamayı açarken \"Ne için açıyorsun?\" sorulur, cevaplar haftalık muhasebede görünür.")
+        toggle("Günün 3 işi (ana ekranda)", Db.featTasks) { Db.featTasks = it }
+        note("Saatin altında. Dokun: tamamlandı · uzun bas: düzenle. Her gün boş başlar.")
+        pinSwitch = toggle("Kilit yetkisi (PIN)", Db.pinOn) { on -> onPinToggle(on) }
+        note("Açıkken kısıtları gevşeten her işlem (engel kaldırma, limit artırma, mod/takvim gevşetme, özellik kapatma) bekleme yerine PIN ister. PIN'i güvendiğin birine koydur. Not: Erişilebilirlik servisini sistem ayarlarından kapatmayı engelleyemez.")
 
         section("Kısıtlar")
         action("Modlar  ›") { startActivity(Intent(this, ModesActivity::class.java)) }
@@ -62,7 +79,7 @@ class SettingsActivity : PageActivity() {
 
         section("Görünüm")
         lookTv = action("") { lookMenu() }
-        toggle("Ekran her zaman gri ton", Db.grayAlways) {
+        guardedToggle("Ekran her zaman gri ton", Db.grayAlways) {
             Db.grayAlways = it
             if (!SystemCtl.canGray(this)) toast("Gri ton izni yok, aşağıdaki adımı yap")
             FocusService.poke()
@@ -119,7 +136,37 @@ class SettingsActivity : PageActivity() {
         Db.offsetsText = offEt.text.toString().trim().ifEmpty { Db.DEFAULT_OFFSETS }
         Db.waitSeconds = waitEt.text.toString().toIntOrNull() ?: 15
         Db.reminderEvery = remindEt.text.toString().toIntOrNull() ?: 10
+        val pm = prayerMinEt.text.toString().toIntOrNull() ?: 20
+        if (pm < Db.prayerMinutes && Db.pinOn) {
+            prayerMinEt.setText(Db.prayerMinutes.toString()) // PIN varken süre kısaltılamaz
+        } else Db.prayerMinutes = pm
         Db.customContent = contentEt.text.toString()
+    }
+
+    // ------------------------------------------------------------ PIN
+
+    private fun onPinToggle(on: Boolean) {
+        if (pinInternal) return
+        fun setSwitch(v: Boolean) { pinInternal = true; pinSwitch.isChecked = v; pinInternal = false }
+        if (on) {
+            setSwitch(false)
+            askPin("Yeni PIN (en az 4 hane)") { p1 ->
+                if (p1.length < 4) { toast("En az 4 hane"); return@askPin }
+                askPin("PIN'i tekrar gir") { p2 ->
+                    if (p1 != p2) { toast("PIN'ler eşleşmedi"); return@askPin }
+                    Db.setPin(p1)
+                    setSwitch(true)
+                    toast("Kilit yetkisi açık")
+                }
+            }
+        } else {
+            setSwitch(true)
+            slowConfirm("Kilit yetkisi kapatılsın mı?", "") {
+                Db.setPin(null)
+                setSwitch(false)
+                toast("Kilit yetkisi kapatıldı")
+            }
+        }
     }
 
     // ------------------------------------------------------------ izinler
@@ -127,7 +174,7 @@ class SettingsActivity : PageActivity() {
     private fun refreshPerms() {
         permBox.removeAllViews()
         fun row(ok: Boolean, name: String, why: String, go: () -> Unit) {
-            permBox.addView(label((if (ok) "✓  " else "○  ") + name, 17f, if (ok) Look.gray else Look.fg).apply {
+            permBox.addView(label((if (ok) "●  " else "○  ") + name + (if (ok) "  ·  açık" else "  ·  kapalı"), 17f, if (ok) Look.accent else Look.fg).apply {
                 setPadding(0, dp(10), 0, 0)
                 setOnClickListener { go() }
             })

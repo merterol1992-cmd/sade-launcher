@@ -45,10 +45,14 @@ object Usage {
 
     fun todayMs(ctx: Context, pkg: String): Long = today(ctx).perApp[pkg] ?: 0L
 
-    private fun compute(ctx: Context, now: Long): Today {
+    private fun compute(ctx: Context, now: Long): Today = range(ctx, startOfDay(), now)
+
+    /** [start, end) aralığındaki kullanım. Bitiş şimdiyse açık oturum da sayılır. */
+    fun range(ctx: Context, start: Long, end: Long): Today {
+        val now = end
         if (!granted(ctx)) return Today(emptyMap(), 0, now)
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val events = usm.queryEvents(startOfDay(), now) ?: return Today(emptyMap(), 0, now)
+        val events = usm.queryEvents(start, end) ?: return Today(emptyMap(), 0, now)
         val e = UsageEvents.Event()
         val open = HashMap<String, Long>()   // "paket/sınıf" -> başlangıç
         val total = HashMap<String, Long>()
@@ -71,8 +75,9 @@ object Usage {
                 18 -> unlocks++                               // KEYGUARD_HIDDEN
             }
         }
+        val isNow = System.currentTimeMillis() - end < 60_000
         val interactive = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
-        if (interactive) open.keys.toList().forEach { close(it, now) }
+        if (!isNow || interactive) open.keys.toList().forEach { close(it, now) }
 
         total.remove(ctx.packageName)
         return Today(total, unlocks, now)

@@ -34,13 +34,13 @@ class ModesActivity : PageActivity() {
         list.removeAllViews()
         val active = Policy.current().mode.id
         for (m in Db.modes) {
-            list.addView(label((if (m.id == active) "● " else "") + m.name, 20f).apply {
+            list.addView(label((if (m.id == active) "● " else "") + m.name, 20f, if (m.id == active) Look.accent else Look.fg).apply {
                 setPadding(0, dp(12), 0, 0)
                 setOnClickListener {
                     startActivity(Intent(this@ModesActivity, ModeEditActivity::class.java).putExtra("id", m.id))
                 }
                 setOnLongClickListener {
-                    if (m.id == 0) { toast("Serbest mod silinemez"); return@setOnLongClickListener true }
+                    if (m.id == 0 || m.id == Db.PRAYER_MODE) { toast("${m.name} modu silinemez"); return@setOnLongClickListener true }
                     slowConfirm("${m.name} silinsin mi?", "Bu modu kullanan takvim dilimleri de silinir.", 10) {
                         Db.modes.remove(m)
                         Db.schedule.removeAll { it.mode == m.id }

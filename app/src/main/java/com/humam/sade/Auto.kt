@@ -58,6 +58,7 @@ object Auto {
      *  2 Odak                 : sosyal, oyun engelli · video bekletmeli
      *  3 Sınırlı kullanım     : hepsi bekletmeli
      *  4 Uyku                 : hepsi engelli
+     *  5 Namaz                : hepsi engelli
      */
     private fun place(pkg: String, k: Int) {
         fun block(id: Int) { Db.mode(id)?.let { it.friction.remove(pkg); it.block.add(pkg) } }
@@ -66,6 +67,7 @@ object Auto {
         if (k == VIDEO) friction(2) else block(2)
         friction(3)
         block(4)
+        block(Db.PRAYER_MODE)
     }
 
     /** Yeni görülen uygulamaları işler. Kaç uygulamanın yerleştirildiğini döndürür. */

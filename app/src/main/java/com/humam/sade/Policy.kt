@@ -35,6 +35,7 @@ object Policy {
         val cal = Calendar.getInstance().apply { timeInMillis = now }
         val m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         val d = dayIndex(cal)
+        prayerWindow(cal, m)?.let { end -> Db.mode(Db.PRAYER_MODE)?.let { return Active(it, at(cal, 0, end), false) } }
         for (s in Db.schedule) {
             val mode = Db.mode(s.mode) ?: continue
             if (s.start < s.end) {
@@ -45,6 +46,28 @@ object Policy {
             }
         }
         return Active(Db.freeMode, null, false)
+    }
+
+    private var prayerDay = ""
+    private var prayerTimes: IntArray? = null
+
+    /**
+     * Ezan vakti girdikten sonraki N dakika içindeysek pencerenin bitiş dakikasını döndürür.
+     * Vakitler: İmsak (sabah), Öğle, İkindi, Akşam, Yatsı. Güneş doğuşu hariç.
+     */
+    private fun prayerWindow(cal: Calendar, minute: Int): Int? {
+        if (!Db.featPrayer || !Db.hasLocation) return null
+        val key = Db.today() + Db.lat + Db.lon + Db.offsetsText
+        if (key != prayerDay || prayerTimes == null) {
+            prayerTimes = PrayerTimes.compute(cal, Db.lat, Db.lon, Db.offsets)
+            prayerDay = key
+        }
+        val t = prayerTimes ?: return null
+        val len = Db.prayerMinutes
+        for (i in intArrayOf(0, 2, 3, 4, 5)) {
+            if (minute >= t[i] && minute < t[i] + len) return (t[i] + len).coerceAtMost(24 * 60 - 1)
+        }
+        return null
     }
 
     fun untilText(until: Long?): String {

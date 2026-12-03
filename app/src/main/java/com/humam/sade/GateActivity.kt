@@ -18,6 +18,9 @@ class GateActivity : BaseActivity() {
         private const val KEY = "key"
         private const val EXPIRED = "expired"
         private const val REASON = "reason"
+        private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+
+        val INTENTS = arrayOf("Mesaj cevaplamak", "Dernek / okul işi", "Paylaşım yapmak", "Boş vakit")
 
         fun friction(ctx: Context, pkg: String, key: String?, expired: Boolean): Intent =
             Intent(ctx, GateActivity::class.java)
@@ -36,12 +39,28 @@ class GateActivity : BaseActivity() {
     private lateinit var countTv: TextView
     private val durationBtns = mutableListOf<TextView>()
 
+    private var choice: Int = -1
+    private val intentBtns = mutableListOf<TextView>()
+    private var countdownDone = false
+
+    private fun updateButtons() {
+        val ready = countdownDone && (!Db.featIntent || choice >= 0)
+        durationBtns.forEach { it.isEnabled = ready; it.setTextColor(if (ready) Look.fg else Look.dim) }
+        intentBtns.forEachIndexed { i, b ->
+            b.setTextColor(if (i == choice) Look.bg else Look.fg)
+            b.background = if (i == choice) android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat(); setColor(Look.fg)
+            } else cardBg(20)
+        }
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             if (left <= 0) {
-                countTv.text = "Seç ya da vazgeç."
+                countdownDone = true
+                countTv.text = if (Db.featIntent && choice < 0) "Niyetini seç." else "Ne kadar?"
                 countTv.textSize = 20f * Look.scale
-                durationBtns.forEach { it.isEnabled = true; it.setTextColor(Look.fg) }
+                updateButtons()
                 return
             }
             countTv.text = left.toString()
@@ -92,6 +111,32 @@ class GateActivity : BaseActivity() {
         countTv = label("", 64f).apply { typeface = Look.thin }
         col.addView(countTv)
 
+        if (Db.featIntent) {
+            col.addView(label("Ne için açıyorsun?", 14f, Look.gray).apply { setPadding(0, dp(28), 0, dp(10)) })
+            val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            for (r in 0 until 2) {
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                for (c in 0 until 2) {
+                    val idx = r * 2 + c
+                    val b = label(INTENTS[idx], 15f).apply {
+                        gravity = android.view.Gravity.CENTER
+                        setPadding(dp(8), dp(12), dp(8), dp(12))
+                        setOnClickListener {
+                            choice = idx
+                            if (countdownDone) countTv.text = "Ne kadar?"
+                            updateButtons()
+                        }
+                    }
+                    intentBtns += b
+                    row.addView(b, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                        setMargins(if (c == 0) 0 else dp(5), dp(5), if (c == 0) dp(5) else 0, dp(5))
+                    })
+                }
+                grid.addView(row)
+            }
+            col.addView(grid)
+        }
+
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(36), 0, 0)
@@ -110,6 +155,7 @@ class GateActivity : BaseActivity() {
             setPadding(0, dp(24), 0, dp(12))
             setOnClickListener { leave() }
         })
+        updateButtons()
         handler.post(tick)
     }
 
@@ -117,11 +163,17 @@ class GateActivity : BaseActivity() {
         val now = System.currentTimeMillis()
         Db.setSession(pkg, now, now + minutes * 60_000L)
         Db.incOpen(pkg)
+        Db.logInc("open")
+        if (choice >= 0) Db.logInc("i$choice")
         Apps.start(this, key, pkg)
         finish()
     }
 
+    private var cancelled = false
+
     private fun leave() {
+        // Bekleme ekranında vazgeçmek haftalık muhasebede sayılır (engel ekranı hariç)
+        if (!cancelled && ::countTv.isInitialized) { Db.logInc("cancel"); cancelled = true }
         goHome()
         finish()
     }

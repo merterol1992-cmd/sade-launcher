@@ -40,6 +40,8 @@ class MainActivity : BaseActivity() {
     private lateinit var home: LinearLayout
     private lateinit var drawer: LinearLayout
     private lateinit var favBox: LinearLayout
+    private lateinit var tasksBox: LinearLayout
+    private lateinit var weekRow: InfoRow
     private lateinit var prayerRow: InfoRow
     private lateinit var modeRow: InfoRow
     private lateinit var usageRow: InfoRow
@@ -185,6 +187,12 @@ class MainActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(14), 0, 0)
         }
+        tasksBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(4))
+        }
+        info.addView(tasksBox, LinearLayout.LayoutParams(MATCH, WRAP))
+        weekRow = InfoRow(info, { startActivity(Intent(this, WeekActivity::class.java)) })
         prayerRow = InfoRow(info, { openSettings() })
         modeRow = InfoRow(info, { modeMenu() })
         usageRow = InfoRow(info, { startActivity(Intent(this, UsageActivity::class.java)) })
@@ -278,6 +286,68 @@ class MainActivity : BaseActivity() {
         fun hide() { root.visibility = View.GONE }
     }
 
+    // ------------------------------------------------------------ günün 3 işi
+
+    private fun refreshTasks() {
+        tasksBox.removeAllViews()
+        if (!Db.featTasks) { tasksBox.visibility = View.GONE; return }
+        tasksBox.visibility = View.VISIBLE
+        val tasks = Db.tasks.filter { it.text.isNotBlank() }
+        if (tasks.isEmpty()) {
+            tasksBox.addView(label("Günün 3 işini yaz  ›", 16f, Look.gray).apply {
+                minHeight = dp(40)
+                gravity = Gravity.CENTER_VERTICAL
+                setOnClickListener { editTasks() }
+            })
+            return
+        }
+        tasks.forEachIndexed { i, t ->
+            tasksBox.addView(label((if (t.done) "●  " else "○  ") + t.text, 17f, if (t.done) Look.dim else Look.fg).apply {
+                minHeight = dp(40)
+                gravity = Gravity.CENTER_VERTICAL
+                maxLines = 2
+                paintFlags = if (t.done) paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                else paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv()
+                setOnClickListener {
+                    val all = Db.tasks.filter { it.text.isNotBlank() }
+                    all.getOrNull(i)?.let { it.done = !it.done }
+                    Db.tasks = all
+                    refreshTasks()
+                }
+                setOnLongClickListener { editTasks(); true }
+            })
+        }
+    }
+
+    private fun editTasks() {
+        val cur = Db.tasks.filter { it.text.isNotBlank() }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+        }
+        val fields = (0 until 3).map { i ->
+            EditText(this).apply {
+                hint = "${i + 1}. iş"
+                isSingleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                setText(cur.getOrNull(i)?.text ?: "")
+            }.also { box.addView(it) }
+        }
+        android.app.AlertDialog.Builder(this, Look.dialogTheme)
+            .setTitle("Bugünün 3 işi")
+            .setView(box)
+            .setNegativeButton("Vazgeç", null)
+            .setPositiveButton("Kaydet") { _, _ ->
+                Db.tasks = fields.mapIndexed { i, f ->
+                    val text = f.text.toString().trim()
+                    val old = cur.getOrNull(i)
+                    Db.Task(text, old != null && old.text == text && old.done)
+                }.filter { it.text.isNotEmpty() }
+                refreshTasks()
+            }
+            .show()
+    }
+
     private fun openPhone() {
         try {
             startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -301,6 +371,8 @@ class MainActivity : BaseActivity() {
     }
 
     private fun refreshStatus() {
+        refreshTasks()
+        if (WeekActivity.due()) weekRow.set("Haftalık muhasebe hazır", "aç  ›") else weekRow.hide()
         // namaz vakti
         if (!Db.hasLocation) prayerRow.set("Namaz vakti", "konum gir", Look.gray)
         else {
