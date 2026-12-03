@@ -46,6 +46,7 @@ class SettingsActivity : PageActivity() {
             "setup" -> setupPage()
             "features" -> featuresPage()
             "notif" -> notifPage()
+            "cats" -> catsPage()
             "limits" -> limitsPage()
             "look" -> lookPage()
             "prayer" -> prayerPage()
@@ -86,6 +87,7 @@ class SettingsActivity : PageActivity() {
         title("Ayarlar")
         setupSub = navRow("Kurulum ve izinler", "", "setup")
         navRow("Özellikler", "Namaz modu, sayaç, oturum, muhasebe, niyet, görevler, PIN", "features")
+        navRow("Kategoriler", "Sosyal medya, video, oyun: kural, günlük hak, bekleme", "cats")
         navRow("Bildirimler", "Öncelikli uygulamalar, bekletme kuralları", "notif")
         navRow("Modlar, takvim ve kısıtlar", "Hangi saatte hangi uygulama kapalı, bekleme süresi", "limits")
         navRow("Görünüm", "Tema, yazı tipi, boyut, gri ton, gizli uygulamalar", "look")
@@ -187,10 +189,6 @@ class SettingsActivity : PageActivity() {
         guardedToggle("Bugünün işleri bitmeden sosyal medya kapalı", Db.featTaskGate) { Db.featTaskGate = it; FocusService.poke() }
         note("Görevler sayfasında \"Bugün\" olarak işaretlediğin işler bitmeden sosyal medya, video, oyun ve bekletmeli uygulamalar açılmaz. Bugüne iş eklemediysen kilit devreye girmez.")
 
-        section("Seri")
-        goalEt = field("Günlük hedef: sosyal medya + video + oyun (dk)", Db.dailyGoal.toString(), InputType.TYPE_CLASS_NUMBER)
-        note("Bu hedefin altında kaldığın her gün seriye eklenir. Bugün sayfasında ve bekleme ekranında görünür.")
-
         section("Kullanım sırasında")
         guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
         note("Sosyal medya, video, oyun ve kısıtlı uygulamalarda sağ üstte geçen süre ve bugünkü toplam.")
@@ -231,6 +229,56 @@ class SettingsActivity : PageActivity() {
                 Db.setPin(null); setSwitch(false); toast("Kilit yetkisi kapatıldı")
             }
         }
+    }
+
+    // ================================================================ kategoriler
+
+    private val catLimitEts = HashMap<Int, EditText>()
+    private val catWaitEts = HashMap<Int, EditText>()
+    private val ruleNames = listOf("Serbest", "Bekletmeli", "Engelli")
+
+    private fun catsPage() {
+        title("Kategoriler")
+        note("Modlardan bağımsız, her zaman geçerli temel kurallar. Modlar (Odak, Namaz, Uyku…) bunların üstüne ek kısıt koyar. Bir uygulamanın kategorisini değiştirmek için uygulama listesinde ona uzun bas.")
+        for (k in Auto.CATS) {
+            section(Auto.kindName(k))
+            val apps = Apps.cache.filter { !it.work && Auto.kindOf(it.pkg) == k }.distinctBy { it.pkg }
+            note(if (apps.isEmpty()) "Bu kategoride uygulama yok." else apps.take(8).joinToString(", ") { it.label } + if (apps.size > 8) " +${apps.size - 8}" else "")
+            lateinit var ruleTv: TextView
+            ruleTv = action("Kural: ${ruleNames[Db.catRule(k)]}  ›") {
+                choose("${Auto.kindName(k)} kuralı", listOf(
+                    "Serbest — bekleme yok (modlar yine geçerli)",
+                    "Bekletmeli — bekleme ekranı, zikir, niyet",
+                    "Engelli — hiç açılmaz"
+                )) { w ->
+                    val doIt = { Db.setCatRule(k, w); ruleTv.text = "Kural: ${ruleNames[w]}  ›"; FocusService.poke() }
+                    if (w < Db.catRule(k)) slowConfirm("${Auto.kindName(k)} gevşetilsin mi?", "Daha serbest bir kurala geçiyorsun.") { doIt() }
+                    else doIt()
+                }
+            }
+            catLimitEts[k] = field("Günlük hak (dk, 0 = sınırsız)", Db.catLimit(k).toString(), InputType.TYPE_CLASS_NUMBER)
+            catWaitEts[k] = field("Bekleme süresi (sn) — her açılışta +5 sn", Db.catWait(k).toString(), InputType.TYPE_CLASS_NUMBER)
+        }
+        section("Genel hedef")
+        goalEt = field("Hiçbir kategoride hak yoksa seri için günlük hedef (dk)", Db.dailyGoal.toString(), InputType.TYPE_CLASS_NUMBER)
+        note("Seri: her kategori kendi günlük hakkı içinde kaldığında o gün seriye eklenir.")
+    }
+
+    private fun saveCats() {
+        var reverted = false
+        for (k in Auto.CATS) {
+            catLimitEts[k]?.let { et ->
+                val n = et.text.toString().toIntOrNull() ?: 0
+                val old = Db.catLimit(k)
+                val looser = (old > 0 && n == 0) || (old > 0 && n > old)
+                if (looser && Db.pinOn) { et.setText(old.toString()); reverted = true } else Db.setCatLimit(k, n)
+            }
+            catWaitEts[k]?.let { et ->
+                val n = et.text.toString().toIntOrNull() ?: 15
+                if (n < Db.catWait(k) && Db.pinOn) { et.setText(Db.catWait(k).toString()); reverted = true } else Db.setCatWait(k, n)
+            }
+        }
+        if (reverted) toast("PIN açıkken hak artırılamaz, bekleme kısaltılamaz")
     }
 
     // ================================================================ bildirimler
@@ -409,6 +457,7 @@ class SettingsActivity : PageActivity() {
             else Db.prayerMinutes = pm
         }
         contentEt?.let { Db.customContent = it.text.toString() }
+        if (page == "cats") saveCats()
         zikrEt?.let { Db.zikrText = it.text.toString().trim() }
         zikrCountEt?.let { et ->
             val n = et.text.toString().toIntOrNull() ?: 10

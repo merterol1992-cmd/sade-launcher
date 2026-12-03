@@ -118,7 +118,9 @@ class GateActivity : BaseActivity() {
         val expired = intent.getBooleanExtra(EXPIRED, false)
         val count = Db.openCount(pkg)
         val usedToday = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
-        left = (Db.waitSeconds + count * 5).coerceAtMost(90)
+        val kind = Auto.kindOf(pkg)
+        val base = if (kind != Auto.NONE) Db.catWait(kind) else Db.waitSeconds
+        left = (base + count * 5).coerceAtMost(120)
 
         col.addView(label(if (expired) "Süre doldu." else name, 34f).apply { typeface = Look.thin })
         val info = buildString {
@@ -126,7 +128,7 @@ class GateActivity : BaseActivity() {
             if (usedToday >= 0) append("  Toplam ${Usage.fmt(usedToday)}.")
         }
         col.addView(label(info, 16f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
-        Stats.gateLine(this)?.let { col.addView(label(it, 14f, Look.accent).apply { setPadding(0, dp(4), 0, 0) }) }
+        Stats.gateLine(this, pkg)?.let { col.addView(label(it, 14f, Look.accent).apply { setPadding(0, dp(4), 0, 0) }) }
         col.addView(label(Content.randomTool(), 16f, Look.fg)
             .apply { setPadding(0, dp(8), 0, dp(28)) })
 

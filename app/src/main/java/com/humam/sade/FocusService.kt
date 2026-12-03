@@ -291,7 +291,13 @@ class FocusService : AccessibilityService() {
         if (pkg == null || (!warning && !counted(pkg))) { hideCounter(); return false }
         val now = System.currentTimeMillis()
         val end = Db.sessionEnd(pkg)
-        val today = if (Usage.granted(this)) "  ·  bugün ${Usage.fmt(Usage.todayMs(this, pkg))}" else ""
+        val kind = Auto.kindOf(pkg)
+        val today = when {
+            !Usage.granted(this) -> ""
+            kind != Auto.NONE && Db.catLimit(kind) > 0 ->
+                "  ·  ${Auto.kindName(kind).lowercase(java.util.Locale("tr"))} ${Stats.catTodayMs(this, kind) / 60_000}/${Db.catLimit(kind)} dk"
+            else -> "  ·  bugün ${Usage.fmt(Usage.todayMs(this, pkg))}"
+        }
         // ileri sayım: bu girişten beri geçen süre; oturum varsa sınırı da yazar
         val sec = ((now - fgSince) / 1000).coerceAtLeast(0)
         val start = Db.sessionStart(pkg)

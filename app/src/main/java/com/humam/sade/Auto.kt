@@ -41,7 +41,11 @@ object Auto {
     )
 
     /** Rapor için: iletişim uygulamalarını da ayırır. */
+    val CATS = intArrayOf(SOCIAL, VIDEO, GAME)
+
     fun reportKind(pkg: String): Int {
+        val o = Db.cfg(pkg).cat
+        if (o >= 0) return o
         if (pkg in NEVER) return COMM
         val e = Apps.cache.firstOrNull { it.pkg == pkg } ?: return if (pkg in SOCIAL_PKGS) SOCIAL else if (pkg in VIDEO_PKGS) VIDEO else NONE
         return kind(e)

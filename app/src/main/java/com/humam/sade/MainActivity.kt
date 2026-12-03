@@ -631,6 +631,7 @@ class MainActivity : BaseActivity() {
             ask("Yeni isim (boş = orijinal)", c.name) { s -> Db.edit(e.pkg) { it.name = s }; refreshAll() }
         }
         acts += "Klasöre ekle / çıkar" to { folderPick(e) }
+        acts += "Kategori: ${Auto.kindName(Auto.reportKind(e.pkg))}" to { categoryPick(e) }
         acts += "Günlük limit: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" to { limitPick(e) }
         acts += (if (c.friction) "Bekleme ekranını kaldır" else "Her açılışta bekleme ekranı") to {
             if (c.friction) slowConfirm("${e.label}", "Bekleme ekranı kaldırılsın mı?") {
@@ -667,6 +668,19 @@ class MainActivity : BaseActivity() {
         acts += "Kaldır" to { safeStart(Intent(Intent.ACTION_DELETE, Uri.parse("package:${e.pkg}"))) }
 
         choose(e.label, acts.map { it.first }) { acts[it].second() }
+    }
+
+    private fun categoryPick(e: AppEntry) {
+        val opts = listOf(-1 to "Otomatik", Auto.SOCIAL to "Sosyal medya", Auto.VIDEO to "Video",
+            Auto.GAME to "Oyun", Auto.COMM to "İletişim", Auto.NONE to "Diğer")
+        choose("Kategori", opts.map { it.second }) { w ->
+            val v = opts[w].first
+            val before = Auto.kindOf(e.pkg)
+            val doIt = { Db.edit(e.pkg) { it.cat = v }; refreshAll() }
+            val after = when (v) { -1 -> Auto.kind(e); Auto.COMM -> Auto.NONE; else -> v }
+            if (before != Auto.NONE && after == Auto.NONE) slowConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() }
+            else doIt()
+        }
     }
 
     private fun limitPick(e: AppEntry) {

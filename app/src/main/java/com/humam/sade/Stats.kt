@@ -29,22 +29,41 @@ object Stats {
     fun distractToday(ctx: Context): Long =
         Usage.today(ctx).perApp.filter { Auto.kindOf(it.key) != Auto.NONE }.values.sum()
 
+    /** Bugün bir kategoride geçen süre (ms). */
+    fun catTodayMs(ctx: Context, k: Int): Long =
+        Usage.today(ctx).perApp.filter { Auto.kindOf(it.key) == k }.values.sum()
+
+    private fun byCat(perApp: Map<String, Long>): Map<Int, Long> {
+        val m = HashMap<Int, Long>()
+        perApp.forEach { (p, ms) -> val k = Auto.kindOf(p); if (k != Auto.NONE) m[k] = (m[k] ?: 0L) + ms }
+        return m
+    }
+
+    /** O gün hedefler içinde kalındı mı? Kategori hakkı tanımlıysa her biri kendi hakkına, yoksa genel hedefe bakılır. */
+    private fun dayOk(perApp: Map<String, Long>): Boolean {
+        val m = byCat(perApp)
+        val limited = Auto.CATS.filter { Db.catLimit(it) > 0 }
+        if (limited.isEmpty()) return m.values.sum() <= Db.dailyGoal * 60_000L
+        return limited.all { (m[it] ?: 0L) <= Db.catLimit(it) * 60_000L }
+    }
+
+    private fun limitsKey(): String = Auto.CATS.joinToString(",") { "${Db.catLimit(it)}" } + "/" + Db.dailyGoal
+
     /**
      * Dünden geriye ardışık "hedef altında" gün sayısı; günde bir kez hesaplanıp saklanır.
      * Arka planda çağır (Usage sorguları).
      */
     fun baseStreak(ctx: Context): Int {
-        val key = Db.today() + "_" + Db.dailyGoal
+        val key = Db.today() + "_" + limitsKey()
         if (Db.flagStr("streakKey") == key) return Db.flagInt("streakVal")
         if (!Usage.granted(ctx)) return 0
-        val goal = Db.dailyGoal * 60_000L
         var n = 0
         // Android kullanım kayıtlarını genelde birkaç hafta tutar
         for (back in 1..60) {
-            val d = distractOn(ctx, back)
-            if (d > goal) break
-            // hiç kayıt olmayan eski günlerde dur (telefon yeni / kayıt silinmiş)
-            if (d == 0L && Usage.range(ctx, dayStart(back), dayStart(back) + 24 * 3600_000L).total == 0L) break
+            val s = dayStart(back)
+            val day = Usage.range(ctx, s, s + 24 * 3600_000L)
+            if (day.total == 0L) break // kayıt yok (telefon yeni / kayıt silinmiş)
+            if (!dayOk(day.perApp)) break
             n++
         }
         Db.setFlagStr("streakKey", key)
@@ -55,7 +74,7 @@ object Stats {
     /** Bugün hedefin altındaysa bugünü de sayar. */
     fun streak(ctx: Context): Int {
         val base = baseStreak(ctx)
-        return if (distractToday(ctx) <= Db.dailyGoal * 60_000L) base + 1 else 0
+        return if (dayOk(Usage.today(ctx).perApp)) base + 1 else 0
     }
 
     /** Tahmini kazanılan dakika: vazgeçme × ortalama seçilen oturum (yoksa 5 dk). */
@@ -72,13 +91,17 @@ object Stats {
     fun cancelsToday(): Int = Db.logDay(Db.today()).optInt("cancel")
 
     /** Bekleme ekranındaki kısa satır (önbellekteki seri ile, hızlı). */
-    fun gateLine(ctx: Context): String? {
+    fun gateLine(ctx: Context, pkg: String): String? {
         if (!Usage.granted(ctx)) return null
         val base = if (Db.flagStr("streakKey").startsWith(Db.today())) Db.flagInt("streakVal") else 0
-        val today = distractToday(ctx) / 60_000
         val parts = mutableListOf<String>()
         if (base > 0) parts += "$base günlük serin var"
-        parts += "bugün $today / ${Db.dailyGoal} dk"
+        val k = Auto.kindOf(pkg)
+        if (k != Auto.NONE && Db.catLimit(k) > 0) {
+            parts += "${Auto.kindName(k).lowercase(Locale("tr"))} hakkı: ${catTodayMs(ctx, k) / 60_000} / ${Db.catLimit(k)} dk"
+        } else {
+            parts += "bugün ${distractToday(ctx) / 60_000} / ${Db.dailyGoal} dk"
+        }
         val saved = savedMinutes()
         if (saved > 0) parts += "vazgeçerek ~$saved dk kazandın"
         return parts.joinToString("  ·  ")

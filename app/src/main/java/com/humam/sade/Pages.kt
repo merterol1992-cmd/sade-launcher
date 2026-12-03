@@ -393,7 +393,7 @@ class TodayPage(private val a: Activity) {
                 val cancels = Stats.cancelsToday()
                 a.runOnUiThread {
                     big.text = if (st > 0) "$st gün" else "Bugün yeniden başla"
-                    sub.text = "Hedef: sosyal medya, video, oyun günde ${Db.dailyGoal} dk · bugün $today dk"
+                    sub.text = "Seri: her kategori günlük hakkının içinde kaldığı günler"
                     saved.text = if (cancels > 0) "Bugün $cancels kez vazgeçtin · ~$sv dk kazandın (7 günde ~$sv7 dk)"
                     else "Bekleme ekranında vazgeçtiğin her giriş burada vakit olarak birikir."
                 }
@@ -409,8 +409,12 @@ class TodayPage(private val a: Activity) {
             val c = card()
             c.addView(a.label(Usage.fmt(t.total), 40f).apply { typeface = Look.thin })
             c.addView(a.label("${t.unlocks} kez açıldı", 13f, Look.gray).apply { setPadding(0, 0, 0, a.dp(8)) })
-            val distract = t.perApp.filter { Auto.kindOf(it.key) != Auto.NONE }.values.sum()
-            if (distract > 0) c.addView(pair("Sosyal medya · video · oyun", Usage.fmt(distract)))
+            for (k in Auto.CATS) {
+                val ms = t.perApp.filter { Auto.kindOf(it.key) == k }.values.sum()
+                val lim = Db.catLimit(k)
+                if (ms < 60_000 && lim == 0) continue
+                c.addView(pair(Auto.kindName(k), Usage.fmt(ms) + if (lim > 0) " / $lim dk" else ""))
+            }
             c.addView(HistView(a, t.hours), LinearLayout.LayoutParams(MATCH, a.dp(64)).apply { topMargin = a.dp(10); bottomMargin = a.dp(8) })
             for ((pkg, ms) in t.perApp.entries.filter { it.value >= 60_000 }.sortedByDescending { it.value }.take(5)) {
                 val lim = Db.cfg(pkg).limit

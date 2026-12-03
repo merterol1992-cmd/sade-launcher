@@ -17,18 +17,20 @@ class AppCfg {
     var limit = 0          // günlük limit (dk), 0 = yok
     var gray = false       // bu uygulamada gri ton
     var notif = 0          // 0 normal, 1 öncelikli (hiç susturulmaz), 2 her zaman sustur
+    var cat = -1           // kategori: -1 otomatik, aksi halde Auto.SOCIAL/VIDEO/GAME/COMM/NONE
 
-    fun isDefault() = name.isEmpty() && !hidden && !friction && !block && limit == 0 && !gray && notif == 0
+    fun isDefault() = name.isEmpty() && !hidden && !friction && !block && limit == 0 && !gray && notif == 0 && cat == -1
 
     fun toJson() = JSONObject().apply {
         put("n", name); put("h", hidden); put("f", friction); put("b", block)
-        put("l", limit); put("g", gray); put("no", notif)
+        put("l", limit); put("g", gray); put("no", notif); put("c", cat)
     }
 
     companion object {
         fun from(o: JSONObject) = AppCfg().apply {
             name = o.optString("n", ""); hidden = o.optBoolean("h"); friction = o.optBoolean("f")
             block = o.optBoolean("b"); limit = o.optInt("l"); gray = o.optBoolean("g"); notif = o.optInt("no")
+            cat = o.optInt("c", -1)
         }
     }
 }
@@ -323,6 +325,17 @@ object Db {
     var dailyGoal: Int
         get() = int("dailyGoal", 60)
         set(v) = putInt("dailyGoal", v.coerceIn(5, 600))
+    // ---- kategori kuralları (Auto.SOCIAL / VIDEO / GAME)
+    /** 0 serbest, 1 bekletmeli, 2 engelli */
+    fun catRule(k: Int): Int = int("catRule_$k", 1)
+    fun setCatRule(k: Int, v: Int) = putInt("catRule_$k", v.coerceIn(0, 2))
+    /** Günlük hak (dk), 0 = sınırsız */
+    fun catLimit(k: Int): Int = int("catLimit_$k", if (k == 3) 30 else 60)
+    fun setCatLimit(k: Int, v: Int) = putInt("catLimit_$k", v.coerceIn(0, 600))
+    /** Bekleme ekranı temel süresi (sn) */
+    fun catWait(k: Int): Int = int("catWait_$k", if (k == 3) 30 else 15)
+    fun setCatWait(k: Int, v: Int) = putInt("catWait_$k", v.coerceIn(0, 120))
+
     var featTasks: Boolean
         get() = bool("featTasks", true)
         set(v) = putBool("featTasks", v)

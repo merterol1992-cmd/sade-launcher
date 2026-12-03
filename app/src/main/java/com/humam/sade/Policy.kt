@@ -93,7 +93,22 @@ object Policy {
             val used = Usage.todayMs(ctx, pkg) / 60_000
             if (used >= c.limit) return Decision.Block("Günlük limit doldu (${c.limit} dk). Yarın açılır.", null)
         }
-        if (c.friction || pkg in a.mode.friction) {
+        // kategori kuralları: sosyal medya / video / oyun
+        val k = Auto.kindOf(pkg)
+        var catFriction = false
+        if (k != Auto.NONE) {
+            val rule = Db.catRule(k)
+            if (rule == 2) return Decision.Block("${Auto.kindName(k)} kapalı (kategori kuralı).", null)
+            val lim = Db.catLimit(k)
+            if (lim > 0 && Usage.granted(ctx)) {
+                val used = Stats.catTodayMs(ctx, k) / 60_000
+                if (used >= lim) return Decision.Block(
+                    "Bugünkü ${Auto.kindName(k).lowercase(java.util.Locale("tr"))} hakkın doldu ($lim dk). Yarın yenilenir.", null
+                )
+            }
+            catFriction = rule == 1
+        }
+        if (c.friction || pkg in a.mode.friction || catFriction) {
             val end = Db.sessionEnd(pkg)
             val left = Db.sessionLeft(pkg)
             val leftTooLong = Db.endOnLeave && left > 0 && left >= Db.sessionStart(pkg) && now - left > Db.LEAVE_GRACE
@@ -106,7 +121,9 @@ object Policy {
     /** Uygulama içinde süre takibi yapılacak mı (ilerleme çubuğu, hatırlatma)? */
     fun watched(pkg: String): Boolean {
         val c = Db.cfg(pkg)
-        return c.friction || c.limit > 0 || pkg in current().mode.friction
+        val k = Auto.kindOf(pkg)
+        val cat = k != Auto.NONE && (Db.catRule(k) == 1 || Db.catLimit(k) > 0)
+        return c.friction || c.limit > 0 || cat || pkg in current().mode.friction
     }
 
     /** Bildirim dinleyicisi için: bu bildirim bekletilsin mi? */
