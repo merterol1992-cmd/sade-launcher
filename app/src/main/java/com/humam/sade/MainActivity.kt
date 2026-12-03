@@ -58,6 +58,8 @@ class MainActivity : BaseActivity() {
     private var folder: String? = null
     private var themeStamp = ""
 
+    private val statusDebounce = Runnable { refreshStatus() }
+
     private val ticker = object : Runnable {
         override fun run() {
             refreshStatus()
@@ -137,7 +139,7 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}") build()
-        NotifService.onChange = { runOnUiThread { refreshStatus() } }
+        NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         reloadApps()
         refreshHome()
         when (pager.page) { 0 -> tasksPage.refresh(); 2 -> todayPage.refresh() }
@@ -344,7 +346,7 @@ class MainActivity : BaseActivity() {
         modeTv.text = if (a.mode.id == 0 && !a.manual) "Serbest"
         else listOf(a.mode.name, Policy.untilText(a.until)).filter { it.isNotEmpty() }.joinToString("\n")
         // bildirim (yalnızca varsa)
-        val c = NotifService.count()
+        val c = NotifService.count() + NotifService.active().size
         notifTv.visibility = if (c > 0) View.VISIBLE else View.GONE
         notifTv.text = "$c bildirim  ›"
         if (WeekActivity.due()) { notifTv.visibility = View.VISIBLE; notifTv.text = (if (c > 0) "$c bildirim · " else "") + "muhasebe hazır  ›" }

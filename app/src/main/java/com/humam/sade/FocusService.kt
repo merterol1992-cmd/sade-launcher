@@ -52,6 +52,15 @@ class FocusService : AccessibilityService() {
     private var fgSince = 0L
     private var lastReminder = 0L
     private var bar: BarView? = null
+    private var counter: android.widget.TextView? = null
+    private var counterRunning = false
+
+    private val counterTick = object : Runnable {
+        override fun run() {
+            if (!updateCounter()) { counterRunning = false; return }
+            handler.postDelayed(this, 1000)
+        }
+    }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -65,6 +74,7 @@ class FocusService : AccessibilityService() {
             if (i?.action == Intent.ACTION_SCREEN_OFF) {
                 current = null
                 hideBar()
+                hideCounter()
             }
         }
     }
@@ -99,7 +109,7 @@ class FocusService : AccessibilityService() {
 
         val pkg = current
         if (pkg == null || pkg == packageName) {
-            hideBar()
+            hideBar(); hideCounter()
             applyGray(active.mode, null)
             return
         }
@@ -111,6 +121,7 @@ class FocusService : AccessibilityService() {
             is Policy.Decision.Allow -> {
                 updateBar(pkg)
                 remind(pkg)
+                if (!counterRunning && counted(pkg)) { counterRunning = true; handler.post(counterTick) }
             }
         }
     }
@@ -118,6 +129,7 @@ class FocusService : AccessibilityService() {
     private fun kick(gate: Intent) {
         current = null
         hideBar()
+        hideCounter()
         performGlobalAction(GLOBAL_ACTION_HOME)
         gate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         handler.postDelayed({ try { startActivity(gate) } catch (_: Exception) { } }, 350)
@@ -194,6 +206,67 @@ class FocusService : AccessibilityService() {
         }
     }
 
+    // ---------------------------------------------------------------- canlı sayaç
+
+    /** Sosyal medya, video, oyun ve kısıtlı uygulamalarda sayaç gösterilir. */
+    private fun counted(pkg: String): Boolean {
+        if (!Db.featCounter || pkg == packageName) return false
+        if (Apps.cache.isEmpty()) runCatching { Apps.load(this) }
+        if (Auto.kindOf(pkg) != Auto.NONE) return true
+        if (Policy.watched(pkg)) return true
+        val m = Policy.current().mode
+        return pkg in m.friction || pkg in m.block
+    }
+
+    /** false dönerse sayaç durur. */
+    private fun updateCounter(): Boolean {
+        val pkg = current
+        if (pkg == null || !counted(pkg)) { hideCounter(); return false }
+        val sec = ((System.currentTimeMillis() - fgSince) / 1000).coerceAtLeast(0)
+        val today = if (Usage.granted(this)) "  ·  bugün ${Usage.fmt(Usage.todayMs(this, pkg))}" else ""
+        val text = String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + today
+        val tv = counter ?: try {
+            val v = android.widget.TextView(this).apply {
+                textSize = 11f
+                setTextColor(0xEEFFFFFF.toInt())
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(0xB3000000.toInt())
+                }
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            }
+            val sbId = resources.getIdentifier("status_bar_height", "dimen", "android")
+            val sb = if (sbId > 0) resources.getDimensionPixelSize(sbId) else dp(24)
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.END
+                x = dp(10)
+                y = sb + dp(6)
+            }
+            (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
+            counter = v
+            v
+        } catch (_: Exception) {
+            return false
+        }
+        tv.text = text
+        return true
+    }
+
+    private fun hideCounter() {
+        val c = counter ?: return
+        counter = null
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(c) } catch (_: Exception) { }
+    }
+
     // ---------------------------------------------------------------- hatırlatma
 
     private fun remind(pkg: String) {
@@ -212,6 +285,7 @@ class FocusService : AccessibilityService() {
     override fun onDestroy() {
         instance = null
         hideBar()
+        hideCounter()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()

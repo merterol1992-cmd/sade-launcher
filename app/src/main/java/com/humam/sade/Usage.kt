@@ -12,7 +12,13 @@ import java.util.Calendar
 /** Android'in kendi kullanım kayıtlarından bugünkü süreleri hesaplar (Kullanım erişimi izni gerekir). */
 object Usage {
 
-    class Today(val perApp: Map<String, Long>, val unlocks: Int, val at: Long) {
+    class Today(
+        val perApp: Map<String, Long>,
+        val unlocks: Int,
+        val at: Long,
+        /** Günün saatlerine göre kullanım (ms), 0..23 */
+        val hours: LongArray = LongArray(24)
+    ) {
         val total: Long get() = perApp.values.sum()
     }
 
@@ -57,11 +63,28 @@ object Usage {
         val open = HashMap<String, Long>()   // "paket/sınıf" -> başlangıç
         val total = HashMap<String, Long>()
         var unlocks = 0
+        val hours = LongArray(24)
+        val cal = java.util.Calendar.getInstance()
+
+        /** [a, b) aralığını saat dilimlerine bölerek ekler. */
+        fun addHours(a: Long, b: Long) {
+            var t = a
+            while (t < b) {
+                cal.timeInMillis = t
+                val h = cal.get(java.util.Calendar.HOUR_OF_DAY)
+                cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0)
+                val next = minOf(b, cal.timeInMillis + 3600_000L)
+                hours[h] += next - t
+                t = next
+            }
+        }
 
         fun close(key: String, ts: Long) {
             val start = open.remove(key) ?: return
             val pkg = key.substringBefore('/')
-            total[pkg] = (total[pkg] ?: 0L) + (ts - start).coerceAtLeast(0)
+            if (ts <= start) return
+            total[pkg] = (total[pkg] ?: 0L) + (ts - start)
+            if (pkg != ctx.packageName) addHours(start, ts)
         }
 
         while (events.hasNextEvent()) {
@@ -80,7 +103,7 @@ object Usage {
         if (!isNow || interactive) open.keys.toList().forEach { close(it, now) }
 
         total.remove(ctx.packageName)
-        return Today(total, unlocks, now)
+        return Today(total, unlocks, now, hours)
     }
 
     fun fmt(ms: Long): String {

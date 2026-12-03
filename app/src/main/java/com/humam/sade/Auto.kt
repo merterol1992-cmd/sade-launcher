@@ -12,6 +12,7 @@ object Auto {
     const val SOCIAL = 1
     const val VIDEO = 2
     const val GAME = 3
+    const val COMM = 4
 
     private val SOCIAL_PKGS = setOf(
         "com.instagram.android", "com.instagram.lite", "com.instagram.barcelona", // Threads
@@ -39,6 +40,16 @@ object Auto {
         "com.microsoft.teams", "us.zoom.videomeetings", "com.google.android.gm"
     )
 
+    /** Rapor için: iletişim uygulamalarını da ayırır. */
+    fun reportKind(pkg: String): Int {
+        if (pkg in NEVER) return COMM
+        val e = Apps.cache.firstOrNull { it.pkg == pkg } ?: return if (pkg in SOCIAL_PKGS) SOCIAL else if (pkg in VIDEO_PKGS) VIDEO else NONE
+        return kind(e)
+    }
+
+    /** Sayaç ve raporlar için: paket adından tür. */
+    fun kindOf(pkg: String): Int = reportKind(pkg).let { if (it == COMM) NONE else it }
+
     fun kind(e: AppEntry): Int {
         if (e.pkg in NEVER) return NONE
         if (e.pkg in SOCIAL_PKGS) return SOCIAL
@@ -50,7 +61,9 @@ object Auto {
         }
     }
 
-    fun kindName(k: Int) = when (k) { SOCIAL -> "sosyal medya"; VIDEO -> "video"; GAME -> "oyun"; else -> "" }
+    fun kindName(k: Int) = when (k) {
+        SOCIAL -> "Sosyal medya"; VIDEO -> "Video"; GAME -> "Oyun"; COMM -> "İletişim"; else -> "Diğer"
+    }
 
     /**
      * Varsayılan şablon (mod id → kısıt):

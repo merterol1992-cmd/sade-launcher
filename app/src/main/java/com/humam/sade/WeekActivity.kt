@@ -121,7 +121,40 @@ class WeekActivity : PageActivity() {
                 }
                 body.addView(pair("${i + 1}.  ${Apps.labelOf(this, pkg)}", Usage.fmt(ms) + arrow))
             }
-            body.addView(pair("Kilit açma", "${thisWeek.sumOf { it.unlocks }}"))
+            body.addView(pair("Kilit açma", "${thisWeek.sumOf { it.unlocks }}  ·  günde ${thisWeek.sumOf { it.unlocks } / 7}"))
+
+            // ---- türlere göre
+            sectionIn("Nereye gitti")
+            val byKind = HashMap<Int, Long>()
+            val byKindPrev = HashMap<Int, Long>()
+            perApp.forEach { (p, ms) -> val k = Auto.reportKind(p); byKind[k] = (byKind[k] ?: 0L) + ms }
+            prevApp.forEach { (p, ms) -> val k = Auto.reportKind(p); byKindPrev[k] = (byKindPrev[k] ?: 0L) + ms }
+            val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.COMM, Auto.NONE)
+            for (k in kinds) {
+                val ms = byKind[k] ?: 0L
+                if (ms < 60_000) continue
+                val pct = if (total > 0) ms * 100 / total else 0
+                val before = byKindPrev[k] ?: 0L
+                val arrow = when { before == 0L -> ""; ms < before -> "  ↓"; ms > before -> "  ↑"; else -> "" }
+                body.addView(pair(Auto.kindName(k), "${Usage.fmt(ms)}  ·  %$pct$arrow"))
+            }
+            val distract = (byKind[Auto.SOCIAL] ?: 0L) + (byKind[Auto.VIDEO] ?: 0L) + (byKind[Auto.GAME] ?: 0L)
+            if (distract > 0) body.addView(hint("Sosyal medya, video ve oyun: haftada ${Usage.fmt(distract)}, günde ortalama ${Usage.fmt(distract / 7)}."))
+
+            // ---- saatlere göre
+            sectionIn("Günün hangi saatinde")
+            val hours = LongArray(24)
+            thisWeek.forEach { d -> for (h in 0 until 24) hours[h] += d.hours[h] }
+            body.addView(HistView(this, hours), LinearLayout.LayoutParams(MATCH_P, dp(80)).apply { topMargin = dp(4) })
+            val peak = hours.indices.maxByOrNull { hours[it] } ?: 0
+            val night = (listOf(23, 0, 1, 2, 3, 4)).sumOf { hours[it] }
+            body.addView(pair("En yoğun saat", String.format(Locale.US, "%02d:00–%02d:00", peak, (peak + 1) % 24)))
+            body.addView(pair("Gece (23:00–05:00)", Usage.fmt(night)))
+            if (night > 2 * 3600_000L) {
+                body.addView(hint("Gece kullanımı uykuyu ve sabah namazını zorlar. Uyku modunu 23:00'te başlatmayı düşünebilirsin."))
+            }
+            val busiest = (0 until 7).maxByOrNull { thisWeek[it].total } ?: 0
+            body.addView(pair("En yoğun gün", "${SimpleDateFormat("EEEE", Locale("tr")).format(days[busiest].first)}  ·  ${Usage.fmt(thisWeek[busiest].total)}"))
         }
 
         // ---- bekleme ekranı ve niyetler
@@ -175,4 +208,5 @@ class WeekActivity : PageActivity() {
     }
 
     private val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+    private val MATCH_P = android.view.ViewGroup.LayoutParams.MATCH_PARENT
 }

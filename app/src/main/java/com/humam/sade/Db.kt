@@ -296,6 +296,9 @@ object Db {
     var featIntent: Boolean
         get() = bool("featIntent", true)
         set(v) = putBool("featIntent", v)
+    var featCounter: Boolean
+        get() = bool("featCounter", true)
+        set(v) = putBool("featCounter", v)
     var featTasks: Boolean
         get() = bool("featTasks", true)
         set(v) = putBool("featTasks", v)

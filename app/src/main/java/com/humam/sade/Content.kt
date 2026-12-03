@@ -31,6 +31,11 @@ object Content {
         "Kıyamet kopuyor olsa ve birinizin elinde bir fidan bulunsa, onu dikmeye gücü yetiyorsa diksin.\n— Ahmed b. Hanbel, Müsned; Buhârî, el-Edebü'l-müfred",
         "Sizden biriniz bir kötülük gördüğünde onu eliyle değiştirsin; buna gücü yetmezse diliyle; buna da gücü yetmezse kalbiyle. Bu da imanın en zayıfıdır.\n— Müslim, Îmân",
         "Vazifeler vakitlerden fazladır. Başkasının da vaktini değerlendirmesine yardım et.\n— Hasan el-Bennâ, On Tavsiye",
+        "Ezanı duyduğunda, hangi halde olursan ol, namaza kalk.\n— Hasan el-Bennâ, On Tavsiye",
+        "Kur'an oku, bir şey mütalaa et, dinle ya da Allah'ı zikret; vaktinin hiçbir parçasını faydasız şeylere harcama.\n— Hasan el-Bennâ, On Tavsiye",
+        "Kendileri için yaşayanlar küçük yaşar, küçük ölür. Başkaları için yaşayanlar ise büyük yaşar, büyük ölür.\n— Seyyid Kutub'a nispet edilir",
+        "Eğitim geleceğin pasaportudur; yarın, bugünden ona hazırlananlarındır.\n— Malcolm X",
+        "Hakikatten yanayım, kim söylerse söylesin. Adaletten yanayım, kimin lehine ya da aleyhine olursa olsun.\n— Malcolm X",
         "Vakit hayattır.\n— Hasan el-Bennâ'ya nispet edilir",
         "Sözlerimiz, biz onlar uğruna ölünceye kadar cansız birer kalıp olarak kalır; ancak onlar için can verdiğimizde dirilir ve yaşarlar.\n— Seyyid Kutub'a nispet edilir",
         "Namazda Allah'ın birliğine şahitlik eden bir parmak, bir zalimin hükmünü onaylayan tek bir harf yazmayı reddeder.\n— Seyyid Kutub'a nispet edilir",
@@ -64,11 +69,27 @@ object Content {
         "Kur'an'ın gölgesinde yaşamak bir nimettir; onu ancak tadan bilir. Ömrü yücelten, bereketlendiren ve arındıran bir nimet.\n— Seyyid Kutub, Fî Zılâli'l-Kur'ân, Mukaddime"
     )
 
+    /** Telefonun bir araç olduğunu hatırlatan kısa sözler (kartta ve bekleme ekranında). */
+    val TOOL = listOf(
+        "Telefon bir araçtır. Onu sen kullan, o seni kullanmasın.\n— Sadece Telefon",
+        "Neden açtığını hatırlıyor musun? İşini bitir ve çık.\n— Sadece Telefon",
+        "Akışın sonu yok. Senin vaktinin var.\n— Sadece Telefon",
+        "Bildirim beklesin. Sen bekleme.\n— Sadece Telefon",
+        "Telefon cebinde dursun, gönlünde değil.\n— Sadece Telefon",
+        "Ekrandaki hayatlara bakarken kendi hayatın geçiyor.\n— Sadece Telefon",
+        "Kaydırdığın her dakikayı bir algoritma senin yerine planlıyor.\n— Sadece Telefon",
+        "Bugün kime faydan dokundu? Ekrana değil, insana bak.\n— Sadece Telefon",
+        "Başını kaldır. Karşındaki insan da bir nimet.\n— Sadece Telefon",
+        "Boş vakit bir nimettir; onu doldurmak zorunda değilsin.\n— Sadece Telefon"
+    )
+
+    fun randomTool(): String = split(TOOL.random()).first
+
     fun items(): List<String> {
         val custom = Db.customContent.trim()
-        if (custom.isEmpty()) return DEFAULT
+        if (custom.isEmpty()) return DEFAULT + TOOL
         val parts = custom.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }
-        return parts.ifEmpty { DEFAULT }
+        return parts.ifEmpty { DEFAULT + TOOL }
     }
 
     fun today(): String {

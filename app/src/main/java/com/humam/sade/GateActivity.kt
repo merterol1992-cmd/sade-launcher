@@ -105,7 +105,7 @@ class GateActivity : BaseActivity() {
             if (usedToday >= 0) append("  Toplam ${Usage.fmt(usedToday)}.")
         }
         col.addView(label(info, 16f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
-        col.addView(label("Neye ihtiyacın var? Onu yap ve çık.", 16f, Look.gray)
+        col.addView(label(Content.randomTool(), 16f, Look.fg)
             .apply { setPadding(0, dp(4), 0, dp(40)) })
 
         countTv = label("", 64f).apply { typeface = Look.thin }

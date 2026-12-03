@@ -54,10 +54,16 @@ class SettingsActivity : PageActivity() {
         note("Pazar 18:00'den sonra ana ekranda hatırlatılır. Her zaman: ekran süresi satırı › Haftalık muhasebe.")
         guardedToggle("Niyet sorusu (bekleme ekranında)", Db.featIntent) { Db.featIntent = it }
         note("Bekletmeli bir uygulamayı açarken \"Ne için açıyorsun?\" sorulur, cevaplar haftalık muhasebede görünür.")
+        guardedToggle("Canlı sayaç (sosyal medya, video, oyun)", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
+        note("Bu uygulamalardayken sağ üstte küçük bir sayaç bu oturumun süresini ve bugünkü toplamı gösterir. Odak servisi gerekir.")
         toggle("Görevler sayfası (ana ekranda sağa kaydır)", Db.featTasks) { Db.featTasks = it }
         note("Hedef grupları (Dernek, Okul, Kişisel…), işler ve hatırlatıcılar. Hatırlatıcı bildirimi için Android 13+ bildirim izni istenir.")
         pinSwitch = toggle("Kilit yetkisi (PIN)", Db.pinOn) { on -> onPinToggle(on) }
         note("Açıkken kısıtları gevşeten her işlem (engel kaldırma, limit artırma, mod/takvim gevşetme, özellik kapatma) bekleme yerine PIN ister. PIN'i güvendiğin birine koydur. Not: Erişilebilirlik servisini sistem ayarlarından kapatmayı engelleyemez.")
+
+        section("Bildirimler")
+        action("Bildirim kuralları  ›") { startActivity(Intent(this, NotifRulesActivity::class.java)) }
+        note("Hangi uygulamanın bildirimi öncelikli (hiç bekletilmez), hangisi her zaman beklesin: buradan seçilir.")
 
         section("Kısıtlar")
         action("Modlar  ›") { startActivity(Intent(this, ModesActivity::class.java)) }
@@ -119,6 +125,11 @@ class SettingsActivity : PageActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (notifAccess() && !NotifService.connected && Build.VERSION.SDK_INT >= 24) {
+            runCatching {
+                android.service.notification.NotificationListenerService.requestRebind(ComponentName(this, NotifService::class.java))
+            }
+        }
         refreshPerms()
         refreshHidden()
         updatePreview()
@@ -184,14 +195,14 @@ class SettingsActivity : PageActivity() {
             safeStart(Intent(Settings.ACTION_HOME_SETTINGS))
         }
         row(FocusService.instance != null, "Odak servisi (Erişilebilirlik)",
-            "Engelleme, süre, ilerleme çubuğu, gri ton, kilit. Ekran içeriğini okumaz.") {
-            safeStart(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            "Engelleme, sayaç, süre, ilerleme çubuğu, gri ton, kilit. Ekran içeriğini okumaz.") {
+            openAccessibility()
         }
         row(Usage.granted(this), "Kullanım erişimi", "Ekran süresi, günlük limitler") {
             safeStart(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
-        row(notifAccess(), "Bildirim erişimi", "Bildirim filtreleme") {
-            safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        row(notifAccess(), "Bildirim okuma erişimi", "Bildirimleri okuma, bekletme ve Bugün sayfasında gösterme") {
+            openNotifAccess()
         }
         row(SystemCtl.canDnd(this), "Rahatsız Etmeyin erişimi", "Modlarda sessize alma (isteğe bağlı)") {
             safeStart(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
@@ -199,6 +210,30 @@ class SettingsActivity : PageActivity() {
         row(SystemCtl.canGray(this), "Gri ton izni", "Sadece adb ile verilir (aşağıda)") {
             toast("Görünüm bölümündeki adb komutunu kullan")
         }
+    }
+
+    /** Android 11+: doğrudan bu uygulamanın bildirim okuma anahtarını açar. */
+    private fun openNotifAccess() {
+        val cn = ComponentName(this, NotifService::class.java)
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, cn.flattenToString()))
+                return
+            } catch (_: Exception) { }
+        }
+        safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    private fun openAccessibility() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                startActivity(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                    .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(this, FocusService::class.java).flattenToString()))
+                return
+            } catch (_: Exception) { }
+        }
+        safeStart(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
     private fun isDefaultHome(): Boolean {

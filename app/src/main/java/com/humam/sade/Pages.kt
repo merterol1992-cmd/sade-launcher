@@ -337,6 +337,9 @@ class TodayPage(private val a: Activity) {
             val c = card()
             c.addView(a.label(Usage.fmt(t.total), 40f).apply { typeface = Look.thin })
             c.addView(a.label("${t.unlocks} kez açıldı", 13f, Look.gray).apply { setPadding(0, 0, 0, a.dp(8)) })
+            val distract = t.perApp.filter { Auto.kindOf(it.key) != Auto.NONE }.values.sum()
+            if (distract > 0) c.addView(pair("Sosyal medya · video · oyun", Usage.fmt(distract)))
+            c.addView(HistView(a, t.hours), LinearLayout.LayoutParams(MATCH, a.dp(64)).apply { topMargin = a.dp(10); bottomMargin = a.dp(8) })
             for ((pkg, ms) in t.perApp.entries.filter { it.value >= 60_000 }.sortedByDescending { it.value }.take(5)) {
                 val lim = Db.cfg(pkg).limit
                 c.addView(pair(Apps.labelOf(a, pkg), Usage.fmt(ms) + if (lim > 0) " / $lim dk" else ""))
@@ -349,14 +352,15 @@ class TodayPage(private val a: Activity) {
             list.addView(links)
         }
 
-        // ---- bekleyen bildirimler
+        // ---- bildirimler: panel + bekletilenler
+        val active = NotifService.active()
         val held = NotifService.snapshot()
         val head = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, a.dp(26), 0, a.dp(6))
         }
-        head.addView(a.label("BEKLEYEN BİLDİRİMLER" + if (held.isNotEmpty()) "  ${held.size}" else "", 12f, Look.gray).apply {
+        head.addView(a.label("BİLDİRİMLER" + if (active.size + held.size > 0) "  ${active.size + held.size}" else "", 12f, Look.gray).apply {
             letterSpacing = 0.15f
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(a.label("temizle", 14f, Look.gray).apply {
@@ -369,28 +373,28 @@ class TodayPage(private val a: Activity) {
         list.addView(head)
 
         if (!NotifService.connected) {
-            list.addView(a.label("Bildirim erişimi kapalı (Ayarlar › İzinler).", 15f, Look.gray))
-        } else if (held.isEmpty()) {
-            list.addView(a.label("Bekleyen bildirim yok.", 15f, Look.dim))
-        } else {
-            for ((pkg, items) in held.groupBy { it.pkg }) {
-                val c = card()
-                c.addView(a.label("${Apps.labelOf(a, pkg)}  ·  ${items.size}", 12f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(2)) })
-                for (h in items.take(4)) {
-                    c.addView(a.label(timeFmt.format(Date(h.time)) + "  " + h.title + if (h.text.isNotEmpty()) "\n" + h.text else "", 15f).apply {
-                        maxLines = 3
-                        setPadding(0, a.dp(6), 0, a.dp(6))
-                        setOnClickListener { NotifService.remove(h); a.openHeld(h); refresh() }
-                        setOnLongClickListener { NotifService.remove(h); refresh(); true }
-                    })
-                }
-                if (items.size > 4) c.addView(a.label("+${items.size - 4} daha", 13f, Look.dim).apply {
-                    setPadding(0, a.dp(4), 0, a.dp(4))
-                    setOnClickListener { a.startActivity(Intent(a, NotificationsActivity::class.java)) }
+            list.addView(card().apply {
+                addView(a.label("Bildirim okuma erişimi kapalı", 16f))
+                addView(a.label("Aç  ›  (Android 13+: önce Uygulama bilgisi › ⋮ › Kısıtlanmış ayarlara izin ver)", 13f, Look.gray).apply {
+                    setPadding(0, a.dp(4), 0, 0)
                 })
-                list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = a.dp(10) })
+                setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java)) }
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
+        } else if (active.isEmpty() && held.isEmpty()) {
+            list.addView(a.label("Bildirim yok.", 15f, Look.dim))
+        } else {
+            if (held.isNotEmpty()) {
+                list.addView(a.label("Bekletilenler (modun gereği panele düşmedi)", 12f, Look.dim).apply { setPadding(0, a.dp(2), 0, a.dp(6)) })
+                notifGroups(held, fromPanel = false)
+            }
+            if (active.isNotEmpty()) {
+                if (held.isNotEmpty()) list.addView(a.label("Bildirim panelinde", 12f, Look.dim).apply { setPadding(0, a.dp(10), 0, a.dp(6)) })
+                notifGroups(active, fromPanel = true)
             }
         }
+        list.addView(link("Bildirim kuralları (öncelikli uygulamalar)  ›") {
+            a.startActivity(Intent(a, NotifRulesActivity::class.java))
+        })
         list.addView(a.label("Dokun: aç · uzun bas: sil", 12f, Look.dim).apply { setPadding(0, a.dp(16), 0, 0) })
     }
 
@@ -398,6 +402,29 @@ class TodayPage(private val a: Activity) {
         orientation = LinearLayout.VERTICAL
         background = a.cardBg(16)
         setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))
+    }
+
+    private fun notifGroups(items: List<NotifService.Held>, fromPanel: Boolean) {
+        for ((pkg, group) in items.groupBy { it.pkg }) {
+            val c = card()
+            c.addView(a.label("${Apps.labelOf(a, pkg)}  ·  ${group.size}", 12f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(2)) })
+            for (h in group.take(4)) {
+                c.addView(a.label(timeFmt.format(Date(h.time)) + "  " + h.title + if (h.text.isNotEmpty()) "\n" + h.text else "", 15f).apply {
+                    maxLines = 3
+                    setPadding(0, a.dp(6), 0, a.dp(6))
+                    setOnClickListener {
+                        if (fromPanel) NotifService.dismiss(h.key) else NotifService.remove(h)
+                        a.openHeld(h); refresh()
+                    }
+                    setOnLongClickListener {
+                        if (fromPanel) NotifService.dismiss(h.key) else NotifService.remove(h)
+                        refresh(); true
+                    }
+                })
+            }
+            if (group.size > 4) c.addView(a.label("+${group.size - 4} daha", 13f, Look.dim).apply { setPadding(0, a.dp(4), 0, a.dp(4)) })
+            list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = a.dp(10) })
+        }
     }
 
     private fun section(t: String) {
@@ -434,5 +461,31 @@ fun Activity.openHeld(h: NotifService.Held) {
         }
     } catch (_: Exception) {
         Apps.start(this, null, h.pkg)
+    }
+}
+
+
+/** 24 saatlik kullanım çubukları. Alt etikette 0 · 6 · 12 · 18. */
+class HistView(ctx: Context, private val hours: LongArray) : View(ctx) {
+    private val bar = Paint().apply { color = Look.gray; isAntiAlias = true }
+    private val now = Paint().apply { color = Look.fg; isAntiAlias = true }
+    private val txt = Paint().apply {
+        color = Look.dim; isAntiAlias = true
+        textSize = 10f * ctx.resources.displayMetrics.scaledDensity
+    }
+    private val cur = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val labelH = txt.textSize + 4f
+        val h = height - labelH
+        val w = width / 24f
+        val max = (hours.maxOrNull() ?: 0L).coerceAtLeast(60_000L).toFloat()
+        for (i in 0 until 24) {
+            val v = hours[i] / max
+            if (v <= 0f) continue
+            val bh = (h * v).coerceAtLeast(2f)
+            canvas.drawRect(i * w + w * 0.18f, h - bh, (i + 1) * w - w * 0.18f, h, if (i == cur) now else bar)
+        }
+        for (i in intArrayOf(0, 6, 12, 18)) canvas.drawText("$i", i * w + w * 0.18f, height.toFloat() - 2f, txt)
     }
 }

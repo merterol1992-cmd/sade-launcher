@@ -39,6 +39,26 @@ class NotifService : NotificationListenerService() {
         @Volatile var instance: NotifService? = null
             private set
 
+        /** Bildirim panelindeki, kapatılabilir bildirimler (en yeni önce). */
+        fun active(): List<Held> {
+            val s = instance ?: return emptyList()
+            val list = try { s.activeNotifications } catch (_: Exception) { null } ?: return emptyList()
+            return list.filter {
+                it.packageName != s.packageName && it.isClearable && !it.isOngoing &&
+                    (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0
+            }.sortedByDescending { it.postTime }.map {
+                val ex = it.notification.extras
+                Held(
+                    it.key, it.packageName,
+                    ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "",
+                    ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "",
+                    it.postTime, it.notification.contentIntent
+                )
+            }
+        }
+
+        fun dismiss(key: String) { try { instance?.cancelNotification(key) } catch (_: Exception) { } }
+
         /** Bildirim panelindeki (kalıcı olmayan) tüm bildirimleri siler. */
         fun clearSystem(): Boolean {
             val s = instance ?: return false
@@ -53,6 +73,10 @@ class NotifService : NotificationListenerService() {
         instance = this
     }
 
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        onChange?.invoke()
+    }
+
     override fun onListenerDisconnected() {
         connected = false
         instance = null
@@ -64,7 +88,7 @@ class NotifService : NotificationListenerService() {
         if (s.packageName == packageName) return
         if (s.isOngoing || !s.isClearable) return
         Db.init(this)
-        if (!Policy.shouldHold(this, s.packageName)) return
+        if (!Policy.shouldHold(this, s.packageName)) { onChange?.invoke(); return }
 
         val n = s.notification
         val isSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
