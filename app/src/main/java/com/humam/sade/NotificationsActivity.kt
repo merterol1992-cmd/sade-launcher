@@ -62,32 +62,24 @@ class NotificationsActivity : PageActivity() {
                 setOnClickListener { safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
             })
         }
-        val list = NotifService.snapshot()
-        if (list.isEmpty()) {
-            body.addView(label("Bekleyen bildirim yok.", 16f, Look.dim).apply { setPadding(0, dp(16), 0, 0) })
+        val held = NotifService.snapshot()
+        val active = NotifService.active()
+        if (held.isEmpty() && active.isEmpty()) {
+            body.addView(label("Bildirim yok.", 16f, Look.dim).apply { setPadding(0, dp(16), 0, 0) })
             return
         }
-        // Uygulamaya göre grupla
-        for ((pkg, items) in list.groupBy { it.pkg }) {
-            body.addView(label("${Apps.labelOf(this, pkg)}  (${items.size})", 13f, Look.gray).apply {
-                setPadding(0, dp(24), 0, dp(4))
+        fun group(title: String, items: List<NotifService.Held>, fromPanel: Boolean) {
+            if (items.isEmpty()) return
+            body.addView(label(title.uppercase(Locale("tr")), 12f, Look.gray).apply {
+                letterSpacing = 0.15f
+                setPadding(0, dp(22), 0, dp(8))
             })
-            for (h in items) {
-                val text = buildString {
-                    append(fmt.format(Date(h.time))).append("  ").append(h.title)
-                    if (h.text.isNotEmpty()) append("\n").append(h.text)
-                }
-                body.addView(label(text, 16f).apply {
-                    maxLines = 4
-                    setPadding(0, dp(8), 0, dp(8))
-                    setOnClickListener {
-                        NotifService.remove(h)
-                        openHeld(h)
-                        render()
-                    }
-                    setOnLongClickListener { NotifService.remove(h); render(); true }
-                })
+            for ((pkg, g) in items.groupBy { it.pkg }) {
+                body.addView(notifGroupView(pkg, g, fromPanel) { render() },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
             }
         }
+        group("Bekletilenler", held, false)
+        group("Bildirim panelinde", active, true)
     }
 }

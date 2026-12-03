@@ -487,7 +487,7 @@ class TodayPage(private val a: Activity) {
         list.addView(link("Bildirim kuralları (öncelikli uygulamalar)  ›") {
             a.startActivity(Intent(a, NotifRulesActivity::class.java))
         })
-        list.addView(a.label("Dokun: aç · uzun bas: sil", 12f, Look.dim).apply { setPadding(0, a.dp(16), 0, 0) })
+        list.addView(a.label("Dokun: aç · ×: sil", 12f, Look.dim).apply { setPadding(0, a.dp(16), 0, 0) })
     }
 
     private fun card(): LinearLayout = LinearLayout(a).apply {
@@ -498,24 +498,8 @@ class TodayPage(private val a: Activity) {
 
     private fun notifGroups(items: List<NotifService.Held>, fromPanel: Boolean) {
         for ((pkg, group) in items.groupBy { it.pkg }) {
-            val c = card()
-            c.addView(a.label("${Apps.labelOf(a, pkg)}  ·  ${group.size}", 12f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(2)) })
-            for (h in group.take(4)) {
-                c.addView(a.label(timeFmt.format(Date(h.time)) + "  " + h.title + if (h.text.isNotEmpty()) "\n" + h.text else "", 15f).apply {
-                    maxLines = 3
-                    setPadding(0, a.dp(6), 0, a.dp(6))
-                    setOnClickListener {
-                        if (fromPanel) NotifService.dismiss(h.key) else NotifService.remove(h)
-                        a.openHeld(h); refresh()
-                    }
-                    setOnLongClickListener {
-                        if (fromPanel) NotifService.dismiss(h.key) else NotifService.remove(h)
-                        refresh(); true
-                    }
-                })
-            }
-            if (group.size > 4) c.addView(a.label("+${group.size - 4} daha", 13f, Look.dim).apply { setPadding(0, a.dp(4), 0, a.dp(4)) })
-            list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = a.dp(10) })
+            list.addView(a.notifGroupView(pkg, group, fromPanel) { refresh() },
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = a.dp(12) })
         }
     }
 
@@ -580,4 +564,63 @@ class HistView(ctx: Context, private val hours: LongArray) : View(ctx) {
         }
         for (i in intArrayOf(0, 6, 12, 18)) canvas.drawText("$i", i * w + w * 0.18f, height.toFloat() - 2f, txt)
     }
+}
+
+
+/**
+ * Bir uygulamanın bildirimleri: başlık satırı (uygulama · sayı · temizle) ve
+ * her bildirim ayrı satırda; dokun: aç, ×: sil.
+ */
+fun Activity.notifGroupView(
+    pkg: String, group: List<NotifService.Held>, fromPanel: Boolean, onChange: () -> Unit
+): View {
+    val a = this
+    val fmt = SimpleDateFormat("HH:mm", Locale("tr"))
+    fun remove(h: NotifService.Held) { if (fromPanel) NotifService.dismiss(h.key) else NotifService.remove(h) }
+
+    val card = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        background = a.cardBg(16)
+        setPadding(a.dp(16), a.dp(10), a.dp(6), a.dp(6))
+    }
+    val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    head.addView(a.label("${Apps.labelOf(a, pkg)}  ·  ${group.size}", 13f, Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
+    head.addView(a.label("temizle", 13f, Look.gray).apply {
+        setPadding(a.dp(12), a.dp(8), a.dp(10), a.dp(8))
+        setOnClickListener { group.forEach { remove(it) }; onChange() }
+    })
+    card.addView(head)
+
+    group.forEachIndexed { i, h ->
+        if (i > 0) card.addView(View(a).apply { setBackgroundColor(Look.cardStroke) },
+            LinearLayout.LayoutParams(MATCH, a.dp(1)).apply { rightMargin = a.dp(10) })
+        val row = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(8), 0, a.dp(8))
+            setOnClickListener { remove(h); a.openHeld(h); onChange() }
+        }
+        val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        val top = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(a.label(h.title.ifEmpty { Apps.labelOf(a, pkg) }, 16f).apply {
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(a.label(fmt.format(Date(h.time)), 12f, Look.dim).apply { setPadding(a.dp(8), 0, 0, 0) })
+        texts.addView(top)
+        if (h.text.isNotEmpty()) texts.addView(a.label(h.text, 14f, Look.gray).apply {
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setLineSpacing(0f, 1.15f)
+            setPadding(0, a.dp(2), 0, 0)
+        })
+        row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(a.label("×", 22f, Look.gray).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { remove(h); onChange() }
+        }, LinearLayout.LayoutParams(a.dp(44), a.dp(44)))
+        card.addView(row)
+    }
+    return card
 }

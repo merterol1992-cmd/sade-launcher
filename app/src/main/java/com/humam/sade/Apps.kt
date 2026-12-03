@@ -73,6 +73,25 @@ object Apps {
 
     fun byKey(key: String): AppEntry? = cache.firstOrNull { it.key == key }
 
+    private val iconCache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.drawable.Drawable>()
+
+    /** Uygulama ikonu (iş profili rozetiyle). Önbellekli. */
+    fun icon(ctx: Context, e: AppEntry): android.graphics.drawable.Drawable? {
+        iconCache[e.key]?.let { return it }
+        return try {
+            val la = ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
+            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(e.component)
+            val d = la.resolveActivity(i, e.user)?.getBadgedIcon(0) ?: ctx.packageManager.getActivityIcon(e.component)
+            iconCache[e.key] = d
+            d
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Renkli temada ikonları arka planda önceden yükler. */
+    fun preloadIcons(ctx: Context) { cache.forEach { icon(ctx, it) } }
+
     fun labelOf(ctx: Context, pkg: String): String {
         cache.firstOrNull { it.pkg == pkg && !it.work }?.let { return it.label }
         cache.firstOrNull { it.pkg == pkg }?.let { return it.label }

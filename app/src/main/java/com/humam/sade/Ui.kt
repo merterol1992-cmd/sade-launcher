@@ -27,7 +27,11 @@ object Look {
         "Daktilo" to "monospace"
     )
     val SIZES = arrayOf("Küçük", "Normal", "Büyük")
-    val THEMES = arrayOf("Siyah", "Beyaz")
+    val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık")
+
+    /** Renkli temalarda uygulama ikonları gösterilir. */
+    val icons: Boolean get() = Db.theme >= 2
+    val light: Boolean get() = Db.theme == 1 || Db.theme == 3
 
     var bg = Color.BLACK
     var fg = Color.WHITE
@@ -43,19 +47,34 @@ object Look {
     var cardStroke = Color.rgb(34, 34, 34)
 
     fun load() {
-        if (Db.theme == 1) {
-            bg = Color.WHITE; fg = Color.BLACK
-            gray = Color.rgb(105, 105, 105); dim = Color.rgb(180, 180, 180)
-            dialogTheme = android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
-            card = Color.rgb(243, 243, 243); cardStroke = Color.rgb(228, 228, 228)
-            accent = Color.rgb(26, 102, 232)
-        } else {
-            bg = Color.BLACK; fg = Color.WHITE
-            gray = Color.rgb(138, 138, 138); dim = Color.rgb(70, 70, 70)
-            dialogTheme = android.R.style.Theme_DeviceDefault_Dialog_Alert
-            card = Color.rgb(20, 20, 20); cardStroke = Color.rgb(34, 34, 34)
-            accent = Color.rgb(77, 141, 255)
+        when (Db.theme) {
+            1 -> { // Beyaz
+                bg = Color.WHITE; fg = Color.BLACK
+                gray = Color.rgb(105, 105, 105); dim = Color.rgb(180, 180, 180)
+                card = Color.rgb(243, 243, 243); cardStroke = Color.rgb(228, 228, 228)
+                accent = Color.rgb(26, 102, 232)
+            }
+            2 -> { // Renkli koyu
+                bg = Color.rgb(16, 17, 20); fg = Color.rgb(242, 243, 245)
+                gray = Color.rgb(154, 160, 168); dim = Color.rgb(78, 83, 91)
+                card = Color.rgb(29, 31, 36); cardStroke = Color.rgb(40, 43, 50)
+                accent = Color.rgb(91, 155, 255)
+            }
+            3 -> { // Renkli açık
+                bg = Color.rgb(243, 244, 246); fg = Color.rgb(21, 23, 26)
+                gray = Color.rgb(95, 102, 112); dim = Color.rgb(181, 186, 194)
+                card = Color.WHITE; cardStroke = Color.rgb(227, 230, 234)
+                accent = Color.rgb(26, 102, 232)
+            }
+            else -> { // Siyah
+                bg = Color.BLACK; fg = Color.WHITE
+                gray = Color.rgb(138, 138, 138); dim = Color.rgb(70, 70, 70)
+                card = Color.rgb(20, 20, 20); cardStroke = Color.rgb(34, 34, 34)
+                accent = Color.rgb(77, 141, 255)
+            }
         }
+        dialogTheme = if (light) android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+        else android.R.style.Theme_DeviceDefault_Dialog_Alert
         font = Typeface.create(FONTS[Db.font.coerceIn(0, FONTS.size - 1)].second, Typeface.NORMAL)
         scale = floatArrayOf(0.88f, 1f, 1.15f)[Db.textSize.coerceIn(0, 2)]
     }
@@ -68,7 +87,7 @@ object Look {
             w.statusBarColor = bg
             w.navigationBarColor = bg
         }
-        val light = Db.theme == 1
+        val light = this.light
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                 android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS

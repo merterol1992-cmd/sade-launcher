@@ -92,7 +92,12 @@ object Usage {
             val pkg = e.packageName ?: continue
             val key = pkg + "/" + (e.className ?: "")
             when (e.eventType) {
-                1 -> open[key] = e.timeStamp                 // ACTIVITY_RESUMED
+                1 -> {                                       // ACTIVITY_RESUMED
+                    // Aynı anda tek uygulama önde olabilir: "kapandı" kaydı eksik düşen
+                    // (arka plana geçmiş) diğer uygulamaların süresi burada kapatılır.
+                    open.keys.filter { it.substringBefore('/') != pkg }.forEach { close(it, e.timeStamp) }
+                    open[key] = e.timeStamp
+                }
                 2, 23 -> close(key, e.timeStamp)              // ACTIVITY_PAUSED, ACTIVITY_STOPPED
                 16, 26 -> open.keys.toList().forEach { close(it, e.timeStamp) } // ekran kapandı / kapatma
                 18 -> unlocks++                               // KEYGUARD_HIDDEN

@@ -312,6 +312,17 @@ class MainActivity : BaseActivity() {
         setOnClickListener { onClick() }
     }
 
+    /** Varsayılan arama uygulaması (Google) ile arar; yoksa tarayıcıda Google. */
+    private fun webSearch(q: String) {
+        closeDrawer()
+        try {
+            startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, q)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (_: Exception) { }
+        safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))))
+    }
+
     private fun openPhone() {
         try {
             startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -376,7 +387,8 @@ class MainActivity : BaseActivity() {
             }
             val e = source.firstOrNull { it.key == k } ?: continue
             val d = Policy.decide(this, e.pkg)
-            cards += card(e.label, statusLine(e, d), d is Policy.Decision.Block, { open(e) }, { appMenu(e) })
+            cards += card(e.label, statusLine(e, d), d is Policy.Decision.Block, { open(e) }, { appMenu(e) },
+                if (Look.icons) Apps.icon(this, e) else null)
         }
         if (cards.isEmpty()) {
             favBox.addView(label("Yukarı kaydır → uygulamalar\nUygulamaya uzun bas → favorilere ekle", 15f, Look.dim))
@@ -408,12 +420,13 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    private fun card(title: String, sub: String, dimmed: Boolean, click: () -> Unit, long: () -> Unit): View =
-        LinearLayout(this).apply {
+    private fun card(
+        title: String, sub: String, dimmed: Boolean, click: () -> Unit, long: () -> Unit,
+        icon: android.graphics.drawable.Drawable? = null
+    ): View {
+        val text = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = android.view.Gravity.BOTTOM
-            background = cardBg()
-            setPadding(dp(16), dp(12), dp(16), dp(14))
+            gravity = Gravity.BOTTOM
             addView(label(title, 17f, if (dimmed) Look.dim else Look.fg).apply {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -422,9 +435,23 @@ class MainActivity : BaseActivity() {
                 maxLines = 1
                 setPadding(0, dp(3), 0, 0)
             })
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = if (icon != null) Gravity.CENTER_VERTICAL else Gravity.BOTTOM
+            background = cardBg()
+            setPadding(dp(if (icon != null) 12 else 16), dp(12), dp(14), dp(14))
+            if (icon != null) {
+                addView(ImageView(this@MainActivity).apply {
+                    setImageDrawable(icon)
+                    if (dimmed) alpha = 0.35f
+                }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(10) })
+            }
+            addView(text, LinearLayout.LayoutParams(0, WRAP, 1f))
             setOnClickListener { click() }
             setOnLongClickListener { long(); true }
         }
+    }
 
     // ------------------------------------------------------------ çekmece
 
@@ -450,7 +477,9 @@ class MainActivity : BaseActivity() {
                 override fun afterTextChanged(s: Editable?) = filter(s?.toString() ?: "", true)
             })
             setOnEditorActionListener { _, _, _ ->
-                adapter.items.firstOrNull { it is AppEntry }?.let { open(it as AppEntry) }
+                val first = adapter.items.firstOrNull { it is AppEntry } as? AppEntry
+                val q = search.text.toString().trim()
+                if (first != null) open(first) else if (q.isNotEmpty()) webSearch(q)
                 true
             }
         }
@@ -478,6 +507,7 @@ class MainActivity : BaseActivity() {
         when (r) {
             is AppEntry -> open(r)
             is String -> { folder = r; search.setText(""); filter("", false) }
+            is WebSearch -> webSearch(r.q)
         }
     }
 
@@ -485,6 +515,7 @@ class MainActivity : BaseActivity() {
         val ctx = applicationContext
         Thread {
             val list = Apps.load(ctx)
+            if (Look.icons) Apps.preloadIcons(ctx)
             runOnUiThread {
                 apps = list
                 val placed = Auto.apply(list)
@@ -535,9 +566,9 @@ class MainActivity : BaseActivity() {
         }
         adapter.items = rows
         adapter.notifyDataSetChanged()
-        if (typed && n.isNotEmpty() && Db.autoOpen && rows.size == 1) {
-            (rows[0] as? AppEntry)?.let { open(it) }
-        }
+        if (q.isNotBlank()) rows.add(WebSearch(q.trim()))
+        val appRows = rows.filterIsInstance<AppEntry>()
+        if (typed && n.isNotEmpty() && Db.autoOpen && appRows.size == 1) open(appRows[0])
     }
 
     private fun open(e: AppEntry) {
@@ -580,6 +611,7 @@ class MainActivity : BaseActivity() {
     }
 
     class Header(val text: String)
+    class WebSearch(val q: String)
 
     inner class RowAdapter : BaseAdapter() {
         var items: List<Any> = emptyList()
@@ -600,6 +632,16 @@ class MainActivity : BaseActivity() {
                 }
                 is AppEntry -> {
                     style(tv); tv.text = r.label; tv.setTextColor(colorFor(r))
+                    if (Look.icons) {
+                        val ic = Apps.icon(this@MainActivity, r)?.mutate()
+                        ic?.setBounds(0, 0, dp(30), dp(30))
+                        ic?.alpha = if (colorFor(r) == Look.dim) 90 else 255
+                        tv.setCompoundDrawablesRelative(ic, null, null, null)
+                        tv.compoundDrawablePadding = dp(14)
+                    }
+                }
+                is WebSearch -> {
+                    style(tv); tv.text = "Google'da ara: \u201C${r.q}\u201D"; tv.setTextColor(Look.accent)
                 }
                 is String -> {
                     style(tv); tv.text = "$r ›"; tv.setTextColor(Look.fg)
@@ -609,6 +651,7 @@ class MainActivity : BaseActivity() {
         }
 
         private fun style(tv: TextView) {
+            tv.setCompoundDrawablesRelative(null, null, null, null)
             tv.textSize = 21f * Look.scale
             tv.letterSpacing = 0f
             tv.setPadding(0, dp(11), 0, dp(11))
