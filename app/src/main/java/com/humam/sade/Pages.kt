@@ -81,6 +81,7 @@ class TasksPage(private val a: Activity) {
     }
     private val fmtTime = SimpleDateFormat("d MMM HH:mm", Locale("tr"))
     private val collapsed = mutableSetOf<Long>()
+    private var archiveOpen = false
 
     fun refresh() {
         Goals.load(a)
@@ -140,13 +141,56 @@ class TasksPage(private val a: Activity) {
         if (Goals.groups.isEmpty()) {
             list.addView(a.label("Grup yok. Sağ üstten ekle.", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
         }
-        list.addView(a.label("Dokun: tamamlandı · uzun bas: düzenle, hatırlatıcı, taşı, sil", 12f, Look.dim).apply {
+        val arch = Goals.archived()
+        if (arch.isNotEmpty()) {
+            val open = archiveOpen
+            list.addView(a.label((if (open) "▾  " else "›  ") + "ARŞİV  ${arch.size}", 12f, Look.gray).apply {
+                letterSpacing = 0.15f
+                setPadding(0, a.dp(28), 0, a.dp(6))
+                setOnClickListener { archiveOpen = !archiveOpen; refresh() }
+            })
+            if (open) {
+                val card = cardBox()
+                for ((g, t) in arch.sortedByDescending { it.second.doneDay }) {
+                    card.addView(LinearLayout(a).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        minimumHeight = a.dp(42)
+                        setOnClickListener {
+                            a.choose(t.text, listOf("Geri al", "Kalıcı olarak sil")) { w ->
+                                if (w == 0) { t.archived = false; t.done = false; t.doneDay = "" }
+                                else g.tasks.remove(t)
+                                Goals.save(); refresh()
+                            }
+                        }
+                        addView(a.label(t.text, 15f, Look.gray).apply {
+                            maxLines = 2
+                            if (t.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                        addView(a.label(g.name, 12f, Look.dim).apply { setPadding(a.dp(10), 0, 0, 0) })
+                    })
+                }
+                card.addView(a.label("Arşivi boşalt", 13f, Look.gray).apply {
+                    setPadding(0, a.dp(10), 0, a.dp(6))
+                    setOnClickListener {
+                        android.app.AlertDialog.Builder(a, Look.dialogTheme)
+                            .setTitle("Arşiv boşaltılsın mı?")
+                            .setMessage("${arch.size} iş kalıcı olarak silinir.")
+                            .setNegativeButton("Vazgeç", null)
+                            .setPositiveButton("Sil") { _, _ -> Goals.groups.forEach { g -> g.tasks.removeAll { it.archived } }; Goals.save(); refresh() }
+                            .show()
+                    }
+                })
+            }
+        }
+
+        list.addView(a.label("Dokun: tamamlandı · uzun bas: düzenle, hatırlatıcı, taşı, arşivle", 12f, Look.dim).apply {
             setPadding(0, a.dp(28), 0, 0)
         })
     }
 
     private fun groupBlock(g: Goal, color: Int = Look.gray) {
-        val open = g.tasks.count { !it.done }
+        val open = g.tasks.count { !it.done && !it.archived }
         val isCollapsed = g.id in collapsed
         val head = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -170,7 +214,7 @@ class TasksPage(private val a: Activity) {
         if (isCollapsed) return
 
         val card = cardBox()
-        val ordered = g.tasks.filter { !it.done } + g.tasks.filter { it.done }
+        val ordered = g.tasks.filter { !it.done && !it.archived } + g.tasks.filter { it.done && !it.archived }
         if (ordered.isEmpty()) {
             card.addView(a.label("İş ekle  +", 16f, Look.dim).apply {
                 minHeight = a.dp(44); gravity = Gravity.CENTER_VERTICAL
@@ -187,6 +231,7 @@ class TasksPage(private val a: Activity) {
             minimumHeight = a.dp(44)
             setOnClickListener {
                 t.done = !t.done
+                t.doneDay = if (t.done) Db.today() else ""
                 Goals.save()
                 if (t.done) Reminders.cancel(a, t.id) else Reminders.schedule(a, t)
                 refresh()
@@ -254,10 +299,10 @@ class TasksPage(private val a: Activity) {
     }
 
     private fun groupMenu(g: Goal) {
-        a.choose(g.name, listOf("Yeniden adlandır", "Tamamlananları temizle", "Yukarı taşı", "Grubu sil")) { w ->
+        a.choose(g.name, listOf("Yeniden adlandır", "Tamamlananları arşive taşı", "Yukarı taşı", "Grubu sil")) { w ->
             when (w) {
                 0 -> a.ask("Grup adı", g.name) { n -> if (n.isNotEmpty()) { g.name = n; Goals.save(); refresh() } }
-                1 -> { g.tasks.removeAll { it.done }; Goals.save(); refresh() }
+                1 -> { g.tasks.filter { it.done }.forEach { it.archived = true }; Goals.save(); refresh() }
                 2 -> {
                     val i = Goals.groups.indexOf(g)
                     if (i > 0) { Goals.groups.removeAt(i); Goals.groups.add(i - 1, g); Goals.save(); refresh() }
@@ -280,6 +325,7 @@ class TasksPage(private val a: Activity) {
             if (hasRem) "Hatırlatıcıyı değiştir" else "Hatırlatıcı kur")
         if (hasRem) items += "Hatırlatıcıyı kaldır"
         items += "Başka gruba taşı"
+        items += "Arşive taşı"
         items += "Sil"
         a.choose(t.text, items) { w ->
             when (items[w]) {
@@ -287,6 +333,11 @@ class TasksPage(private val a: Activity) {
                     if (n.isNotEmpty()) { t.text = n; Goals.save(); Reminders.schedule(a, t); refresh() }
                 }
                 "Bugüne ekle" -> { t.day = Db.today(); t.done = false; Goals.save(); refresh() }
+                "Arşive taşı" -> {
+                    val doIt = { t.archived = true; Reminders.cancel(a, t.id); Goals.save(); refresh() }
+                    if (Db.featTaskGate && t.isToday && !t.done) a.slowConfirm("Arşive taşınsın mı?", "Bu iş görev kilidini tutuyor.", 15, quick = true) { doIt() }
+                    else doIt()
+                }
                 "Bugünden çıkar" -> {
                     val doIt = { t.day = ""; Goals.save(); refresh() }
                     if (Db.featTaskGate && !t.done) a.slowConfirm("Bugünden çıkarılsın mı?", "Bu iş görev kilidini tutuyor.", 15) { doIt() }

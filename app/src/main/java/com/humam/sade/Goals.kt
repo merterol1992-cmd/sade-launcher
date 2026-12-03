@@ -19,7 +19,10 @@ class Goal(val id: Long, var name: String) {
     val tasks = mutableListOf<GoalTask>()
 }
 
-class GoalTask(val id: Long, var text: String, var done: Boolean = false, var remindAt: Long = 0L, var day: String = "") {
+class GoalTask(
+    val id: Long, var text: String, var done: Boolean = false, var remindAt: Long = 0L, var day: String = "",
+    var archived: Boolean = false, var doneDay: String = ""
+) {
     /** Bugünün işi olarak işaretli mi? */
     val isToday: Boolean get() = day == Db.today()
 }
@@ -59,19 +62,31 @@ object Goals {
                 val ta = o.optJSONArray("t") ?: JSONArray()
                 for (j in 0 until ta.length()) {
                     val t = ta.getJSONObject(j)
-                    g.tasks += GoalTask(t.getLong("id"), t.getString("x"), t.optBoolean("d"), t.optLong("r"), t.optString("day", ""))
+                    g.tasks += GoalTask(t.getLong("id"), t.getString("x"), t.optBoolean("d"), t.optLong("r"), t.optString("day", ""),
+                        t.optBoolean("ar"), t.optString("dd", ""))
                 }
                 groups += g
             }
         }
+        // tamamlanan işler ertesi gün arşive
+        if (Db.autoArchive) {
+            val today = Db.today()
+            var changed = false
+            for (g in groups) for (t in g.tasks) {
+                if (t.done && !t.archived && t.doneDay != today) { t.archived = true; changed = true }
+            }
+            if (changed) save()
+        }
     }
+
+    fun archived(): List<Pair<Goal, GoalTask>> = groups.flatMap { g -> g.tasks.filter { it.archived }.map { g to it } }
 
     fun save() {
         val a = JSONArray()
         for (g in groups) {
             val ta = JSONArray()
             g.tasks.forEach { t ->
-                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day))
+                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day).put("ar", t.archived).put("dd", t.doneDay))
             }
             a.put(JSONObject().put("id", g.id).put("n", g.name).put("t", ta))
         }
@@ -83,18 +98,18 @@ object Goals {
     fun find(id: Long): GoalTask? = groups.asSequence().flatMap { it.tasks.asSequence() }.firstOrNull { it.id == id }
 
     /** Bugün işaretli işler. */
-    fun today(): List<GoalTask> = groups.flatMap { it.tasks }.filter { it.isToday }
+    fun today(): List<GoalTask> = groups.flatMap { it.tasks }.filter { it.isToday && !it.archived }
 
     /** Bugün işaretli ve bitmemiş iş sayısı (görev kilidi için). */
     fun todayOpen(ctx: Context): Int {
         load(ctx)
-        return groups.sumOf { g -> g.tasks.count { it.isToday && !it.done } }
+        return groups.sumOf { g -> g.tasks.count { it.isToday && !it.done && !it.archived } }
     }
 
     /** Gelecekteki, tamamlanmamış hatırlatıcılar (yakından uzağa). */
     fun upcoming(): List<GoalTask> {
         val now = System.currentTimeMillis()
-        return groups.flatMap { it.tasks }.filter { !it.done && it.remindAt > now }.sortedBy { it.remindAt }
+        return groups.flatMap { it.tasks }.filter { !it.done && !it.archived && it.remindAt > now }.sortedBy { it.remindAt }
     }
 }
 

@@ -211,6 +211,7 @@ class SettingsActivity : PageActivity() {
         guardedToggle("Haftalık muhasebe", Db.featWeekly) { Db.featWeekly = it }
         note("Pazar 18:00'den sonra ana ekranda hatırlatılır.")
         toggle("Görevler sayfası", Db.featTasks) { Db.featTasks = it }
+        toggle("Tamamlanan işler ertesi gün arşive", Db.autoArchive) { Db.autoArchive = it }
         note("Ana ekranda sağa kaydır: gruplar, işler, hatırlatıcılar.")
         toggle("Aramada tek sonuç kalınca otomatik aç", Db.autoOpen) { Db.autoOpen = it }
 

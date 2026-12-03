@@ -102,7 +102,7 @@ object Pano {
     const val PICK = 31
 }
 
-/** Ana ekranın en sağındaki Pano sayfası. */
+/** Ana ekranın en sağındaki Pano sayfası: panoların listesi ve önizlemeleri. */
 class PanoPage(private val a: Activity) {
     private val list = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
@@ -111,93 +111,73 @@ class PanoPage(private val a: Activity) {
     val view: View = ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(list) }
 
     fun refresh() {
-        Pano.load(a)
+        Boards.load(a)
         list.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.label("Pano", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(a.label("+ resim", 15f, Look.gray).apply {
-            setPadding(a.dp(12), a.dp(12), a.dp(8), a.dp(12))
-            setOnClickListener { try { a.startActivityForResult(Pano.pickIntent(), Pano.PICK) } catch (_: Exception) { a.toast("Galeri açılamadı") } }
-        })
-        head.addView(a.label("+ not", 15f, Look.gray).apply {
+        head.addView(a.label("+ yeni pano", 15f, Look.gray).apply {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
-            setOnClickListener { editNote(null) }
+            setOnClickListener {
+                a.ask("Pano adı (ör. Ders programı)", "") { n ->
+                    if (n.isEmpty()) return@ask
+                    val b = Board(Goals.newId(), n)
+                    Boards.list.add(0, b); Boards.save()
+                    a.startActivity(Intent(a, BoardActivity::class.java).putExtra("id", b.id))
+                }
+            }
         })
         list.addView(head)
+        list.addView(a.label("Resim ve notları istediğin yere koy, büyüt, üstüne çiz.", 13f, Look.dim).apply {
+            setPadding(0, 0, 0, a.dp(8))
+        })
 
-        if (Pano.items.isEmpty()) {
-            list.addView(a.label("Ders programı, nöbet çizelgesi, önemli bir not… Sık baktığın şeyleri buraya sabitle. Resme dokununca tam ekran açılır.", 15f, Look.dim).apply {
-                setPadding(0, a.dp(24), 0, 0)
-            })
-            return
-        }
         val w = a.resources.displayMetrics.widthPixels - a.dp(48)
-        for (it in Pano.items) {
+        val h = (w * 0.75f).toInt()
+        Boards.list.forEachIndexed { i, b ->
             val card = LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
                 background = a.cardBg(16)
-                setPadding(a.dp(10), a.dp(10), a.dp(10), a.dp(10))
-                setOnLongClickListener { _ -> menu(it); true }
+                clipToOutline = true
+                setOnClickListener { a.startActivity(Intent(a, BoardActivity::class.java).putExtra("id", b.id)) }
+                setOnLongClickListener { menu(b, i); true }
             }
-            if (it.type == "img") {
-                val bmp = Pano.preview(a, it, w)
-                if (bmp != null) {
-                    card.addView(ImageView(a).apply {
-                        setImageBitmap(bmp)
-                        adjustViewBounds = true
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        clipToOutline = true
-                        setOnClickListener { _ -> a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file)) }
-                        setOnLongClickListener { _ -> menu(it); true }
-                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            card.addView(ImageView(a).apply {
+                setImageBitmap(Boards.thumbnail(a, b, w, h))
+                scaleType = ImageView.ScaleType.FIT_START
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h))
+            val info = LinearLayout(a).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(12))
+            }
+            if (Look.colored) info.addView(View(a).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Look.paletteColor(i))
                 }
-                if (it.text.isNotEmpty()) card.addView(a.label(it.text, 14f, Look.gray).apply { setPadding(a.dp(6), a.dp(8), a.dp(6), 0) })
-            } else {
-                card.addView(a.label(it.text, 16f).apply {
-                    setLineSpacing(0f, 1.25f)
-                    setPadding(a.dp(8), a.dp(6), a.dp(8), a.dp(6))
-                    setOnClickListener { _ -> editNote(it) }
-                    setOnLongClickListener { _ -> menu(it); true }
-                })
-            }
-            list.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = a.dp(12) })
+            }, LinearLayout.LayoutParams(a.dp(8), a.dp(8)).apply { rightMargin = a.dp(10) })
+            info.addView(a.label(b.name, 17f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            info.addView(a.label("${b.items.size} öğe", 12f, Look.gray))
+            card.addView(info)
+            list.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = a.dp(14)
+            })
         }
-        list.addView(a.label("Uzun bas: yukarı taşı, açıklama, kaldır", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
+        list.addView(a.label("Dokun: aç · uzun bas: yeniden adlandır, yukarı taşı, sil", 12f, Look.dim))
     }
 
-    private fun editNote(item: PanoItem?) {
-        val et = EditText(a).apply {
-            setText(item?.text ?: "")
-            minLines = 4
-            gravity = Gravity.TOP or Gravity.START
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        }
-        android.app.AlertDialog.Builder(a, Look.dialogTheme)
-            .setTitle(if (item == null) "Yeni not" else "Not")
-            .setView(et)
-            .setNegativeButton("Vazgeç", null)
-            .setPositiveButton("Kaydet") { _, _ ->
-                val t = et.text.toString().trim()
-                if (t.isEmpty()) return@setPositiveButton
-                if (item == null) Pano.items.add(0, PanoItem(Goals.newId(), "note", t)) else item.text = t
-                Pano.save(); refresh()
-            }
-            .show()
-    }
-
-    private fun menu(it: PanoItem) {
-        val opts = mutableListOf("Yukarı taşı")
-        opts += if (it.type == "img") "Açıklama yaz" else "Düzenle"
-        opts += "Panodan kaldır"
-        a.choose(if (it.type == "img") "Resim" else "Not", opts) { w ->
-            when (opts[w]) {
-                "Yukarı taşı" -> {
-                    val i = Pano.items.indexOf(it)
-                    if (i > 0) { Pano.items.removeAt(i); Pano.items.add(i - 1, it); Pano.save(); refresh() }
-                }
-                "Açıklama yaz" -> a.ask("Açıklama", it.text) { t -> it.text = t; Pano.save(); refresh() }
-                "Düzenle" -> editNote(it)
-                "Panodan kaldır" -> { Pano.remove(a, it); refresh() }
+    private fun menu(b: Board, i: Int) {
+        a.choose(b.name, listOf("Yeniden adlandır", "Yukarı taşı", "Sil")) { w ->
+            when (w) {
+                0 -> a.ask("Pano adı", b.name) { n -> if (n.isNotEmpty()) { b.name = n; Boards.save(); refresh() } }
+                1 -> if (i > 0) { Boards.list.removeAt(i); Boards.list.add(i - 1, b); Boards.save(); refresh() }
+                2 -> android.app.AlertDialog.Builder(a, Look.dialogTheme)
+                    .setTitle("${b.name} silinsin mi?")
+                    .setMessage("İçindeki resimler ve notlar da silinir.")
+                    .setNegativeButton("Vazgeç", null)
+                    .setPositiveButton("Sil") { _, _ ->
+                        b.items.filter { it.type == "img" }.forEach { java.io.File(Pano.dir(a), it.file).delete() }
+                        Boards.list.remove(b); Boards.save(); refresh()
+                    }.show()
             }
         }
     }

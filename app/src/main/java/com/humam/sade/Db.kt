@@ -373,6 +373,9 @@ object Db {
         sp.edit().putString("wsDay", today()).putString("ws", list.joinToString(";") { "${it.first},${it.second},${it.third}" }).apply()
     }
 
+    var autoArchive: Boolean
+        get() = bool("autoArchive", true)
+        set(v) = putBool("autoArchive", v)
     var featTasks: Boolean
         get() = bool("featTasks", true)
         set(v) = putBool("featTasks", v)
@@ -382,6 +385,9 @@ object Db {
         get() = str("weeklySeen")
         set(v) = putStr("weeklySeen", v)
 
+    var boardsJson: String
+        get() = str("boards")
+        set(v) = putStr("boards", v)
     var panoJson: String
         get() = str("pano")
         set(v) = putStr("pano", v)

@@ -72,6 +72,7 @@
         <activity android:name=".WeekActivity" android:exported="false" />
         <activity android:name=".NotifRulesActivity" android:exported="false" />
         <activity android:name=".ImageActivity" android:exported="false" />
+        <activity android:name=".BoardActivity" android:exported="false" android:windowSoftInputMode="adjustNothing" />
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
