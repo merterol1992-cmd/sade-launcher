@@ -81,6 +81,9 @@ object Perms {
                 { State.UNKNOWN }, { openAutostart(it) })
             list += Item("mi_popup", "Xiaomi: Arka planda açılır pencereler", "Diğer izinler içinde. Bekleme ekranının açılabilmesi için gerekli.", true,
                 { State.UNKNOWN }, { openMiuiPerms(it) })
+            list += Item("mi_gesture", "Xiaomi: hareketle gezinme", "Xiaomi, başka ana ekranlarla hareketleri kapatır. Bir kerelik izinle açılabilir.", false,
+                { c -> if (Settings.Global.getInt(c.contentResolver, "force_fsg_nav_bar", 0) == 1) State.OK else State.MISSING },
+                { a -> xiaomiGestures(a) })
             list += Item("mi_battery", "Xiaomi: Pil tasarrufu \"Kısıtlama yok\"", "Xiaomi'nin kendi pil ayarı (Android'inkinden ayrı).", true,
                 { State.UNKNOWN }, { openMiuiBattery(it) })
         }
@@ -224,6 +227,36 @@ object Perms {
                 .putExtra("package_label", a.getString(R.string.app_name))
         )
         if (!ok) openBattery(a)
+    }
+
+    /** MIUI/HyperOS: üçüncü taraf ana ekranla tam ekran hareketleri zorla açar. */
+    private fun xiaomiGestures(a: Activity) {
+        if (SystemCtl.canGray(a)) {
+            try {
+                Settings.Global.putInt(a.contentResolver, "force_fsg_nav_bar", 1)
+                AlertDialog.Builder(a, Look.dialogTheme)
+                    .setTitle("Hareketler açıldı")
+                    .setMessage("Çalışmazsa: Ayarlar › Ek ayarlar › Tam ekran › Sistem navigasyonu › Hareketler'i seç. \"Başlatıcıyı değiştir\" uyarısı çıkarsa İptal de.\n\nGeri almak için bu satıra tekrar dokunabilirsin.")
+                    .setPositiveButton("Tamam", null)
+                    .setNeutralButton("Geri al") { _, _ ->
+                        try { Settings.Global.putInt(a.contentResolver, "force_fsg_nav_bar", 0) } catch (_: Exception) { }
+                    }
+                    .show()
+                return
+            } catch (_: Exception) { }
+        }
+        AlertDialog.Builder(a, Look.dialogTheme)
+            .setTitle("Xiaomi'de hareketler")
+            .setMessage(
+                "Xiaomi bu ayarı yalnızca bilgisayardan açmaya izin veriyor. USB hata ayıklama açıkken bir kez şu iki satırı çalıştır " +
+                    "(ilki gri ton iznini de verir):\n\n" +
+                    "adb shell pm grant ${a.packageName} android.permission.WRITE_SECURE_SETTINGS\n\n" +
+                    "adb shell settings put global force_fsg_nav_bar 1\n\n" +
+                    "Sonra Sistem navigasyonu › Hareketler. \"Başlatıcıyı değiştir\" uyarısında İptal de. " +
+                    "HyperOS'un bazı sürümlerinde çalışmayabilir; çalışmazsa tuşlarla devam."
+            )
+            .setPositiveButton("Tamam", null)
+            .show()
     }
 
     private fun showGrayHelp(a: Activity) {
