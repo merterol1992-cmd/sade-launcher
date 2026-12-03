@@ -246,7 +246,7 @@ fun Activity.ask(title: String, initial: String, onOk: (String) -> Unit) {
  * Kısıtı gevşeten her işlem bu onaydan geçer: düğme belirli bir süre sonra açılır.
  * Amaç yasaklamak değil, anlık isteği kararla değiştirmek.
  */
-fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: Boolean = false, onOk: () -> Unit) {
+fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: Boolean = false, force: Boolean = false, onOk: () -> Unit) {
     // Kilit yetkisi açıksa bekleme yerine PIN sorulur.
     if (Db.pinOn) {
         askPin("$title\n\nBu işlem PIN gerektiriyor.") { pin ->
@@ -255,7 +255,8 @@ fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: B
         return
     }
     // Ayarlarda bekleme kapalıysa (varsayılan): ayar düzenlemede doğrudan, diğerlerinde tek dokunuş onay
-    if (!Db.slowSettings) {
+    // force: ana ekrandaki kaçış kapıları (mod değiştirme) ayardan bağımsız her zaman bekletir
+    if (!Db.slowSettings && !force) {
         if (quick) { onOk(); return }
         AlertDialog.Builder(this, Look.dialogTheme)
             .setTitle(title)

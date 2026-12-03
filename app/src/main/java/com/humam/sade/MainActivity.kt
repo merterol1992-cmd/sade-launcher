@@ -886,17 +886,27 @@ class MainActivity : BaseActivity() {
     }
 
     /** Elle mod seçimi. Serbest'e geçmek ve takvimi bozmak bekletmeli. */
+    /**
+     * Ana ekrandan mod değiştirme. Daha sıkı moda geçmek anında olur;
+     * daha serbest moda geçmek (ya da takvime dönerek gevşemek) her zaman 30 sn bekletir
+     * veya PIN ister — ayarlardaki "geri sayım" seçeneğinden bağımsız.
+     */
     private fun modeMenu() {
         val modes = Db.modes.toList()
-        val items = modes.map { it.name } + "Takvime dön"
+        val now = Policy.current()
+        val items = modes.map { if (it.id == now.mode.id) "● ${it.name}" else it.name } +
+            (if (now.manual) listOf("Takvime dön") else emptyList())
         choose("Mod", items) { w ->
             if (w == modes.size) {
-                slowConfirm("Takvime dön", "Elle seçilen mod bitecek.", 10) {
-                    Db.overrideMode = -1; FocusService.poke(); refreshStatus()
-                }
+                val target = Policy.scheduled()
+                val doIt = { Db.overrideMode = -1; FocusService.poke(); refreshStatus() }
+                if (Policy.strictness(target.mode) < Policy.strictness(now.mode))
+                    slowConfirm("Takvime dön", "Şu an daha serbest olan ${target.mode.name} moduna geçilecek.", 30, force = true) { doIt() }
+                else doIt()
                 return@choose
             }
             val m = modes[w]
+            if (m.id == now.mode.id) return@choose
             val durs = intArrayOf(30, 60, 120, 240)
             choose("${m.name} ne kadar?", durs.map { if (it < 60) "$it dk" else "${it / 60} saat" }) { d ->
                 val doIt = {
@@ -904,8 +914,9 @@ class MainActivity : BaseActivity() {
                     Db.overrideUntil = System.currentTimeMillis() + durs[d] * 60_000L
                     FocusService.poke(); refreshStatus()
                 }
-                val loosening = m.block.size < Policy.current().mode.block.size || m.id == 0
-                if (loosening) slowConfirm(m.name, "Daha serbest bir moda geçiyorsun.") { doIt() } else doIt()
+                val loosening = Policy.strictness(m) < Policy.strictness(now.mode)
+                if (loosening) slowConfirm("${m.name} moduna geç", "Şu anki ${now.mode.name} modundan daha serbest bir moda geçiyorsun. Gerçekten gerekli mi?", 30, force = true) { doIt() }
+                else doIt()
             }
         }
     }

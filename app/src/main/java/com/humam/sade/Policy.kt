@@ -32,6 +32,11 @@ object Policy {
         if (Db.overrideMode >= 0 && now < Db.overrideUntil) {
             Db.mode(Db.overrideMode)?.let { return Active(it, Db.overrideUntil, true) }
         }
+        return scheduled(now)
+    }
+
+    /** Elle seçim olmadan geçerli olacak mod (namaz penceresi + takvim). */
+    fun scheduled(now: Long = System.currentTimeMillis()): Active {
         val cal = Calendar.getInstance().apply { timeInMillis = now }
         val m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         val d = dayIndex(cal)
@@ -69,6 +74,9 @@ object Policy {
         }
         return null
     }
+
+    /** Modun sıkılığı: engelliler ağır, bekletmeliler hafif, bildirim bekletme küçük katkı. */
+    fun strictness(m: Mode): Int = if (m.id == 0) 0 else m.block.size * 3 + m.friction.size + (if (m.mute) 1 else 0) + 1
 
     fun untilText(until: Long?): String {
         if (until == null) return ""
