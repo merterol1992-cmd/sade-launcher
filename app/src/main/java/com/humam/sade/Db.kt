@@ -398,6 +398,13 @@ object Db {
         get() = str("adviceIgnored").split("\n").filter { it.isNotBlank() }.toSet()
         set(v) = putStr("adviceIgnored", v.joinToString("\n"))
 
+    var autoBackup: Boolean
+        get() = bool("autoBackup", true)
+        set(v) = putBool("autoBackup", v)
+    var lastBackup: Long
+        get() = sp.getLong("lastBackup", 0L)
+        set(v) = sp.edit().putLong("lastBackup", v).apply()
+
     /** Dava adamı modu: Yol sayfası */
     var featYol: Boolean
         get() = bool("featYol", true)

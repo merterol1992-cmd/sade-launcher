@@ -36,6 +36,9 @@ object Pano {
     val items = mutableListOf<PanoItem>()
     private var loaded = false
 
+    /** Resim seçilirken hangi panoya eklenecek */
+    var pendingBoard = -1L
+
     fun dir(ctx: Context): File = File(ctx.filesDir, "pano").apply { mkdirs() }
 
     fun load(ctx: Context) {

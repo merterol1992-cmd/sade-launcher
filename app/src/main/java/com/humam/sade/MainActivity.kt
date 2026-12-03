@@ -48,7 +48,9 @@ class MainActivity : BaseActivity() {
     private lateinit var pager: Pager
     private lateinit var tasksPage: TasksPage
     private lateinit var todayPage: TodayPage
-    private lateinit var panoPage: PanoPage
+    private val boardEditors = mutableListOf<BoardEditor>()
+    /** Dokunuş bir pano yüzeyinde başladıysa sayfa kaydırma devre dışı */
+    private var touchOnBoard = false
     private lateinit var yolPage: YolPage
     private var webMode = false
     private lateinit var contentCard: LinearLayout
@@ -88,7 +90,7 @@ class MainActivity : BaseActivity() {
                 val dx = e2.x - e1.x
                 // yatay: sayfalar arası (çekmece kapalıyken)
                 if (abs(dx) > abs(dy) * 1.3f && abs(dx) > dp(70)) {
-                    if (drawer.visibility == View.VISIBLE) return false
+                    if (drawer.visibility == View.VISIBLE || touchOnBoard) return false
                     goPage(if (dx > 0) pager.page - 1 else pager.page + 1)
                     return true
                 }
@@ -123,23 +125,34 @@ class MainActivity : BaseActivity() {
         home = buildHome()
         tasksPage = TasksPage(this)
         todayPage = TodayPage(this)
-        panoPage = PanoPage(this)
         yolPage = YolPage(this)
         pager = Pager(this).apply {
             addPage(yolPage.view)
             addPage(tasksPage.view)
             addPage(home)
             addPage(todayPage.view)
-            addPage(panoPage.view)
             onPage = { p -> onPageShown(p) }
         }
         drawer = buildDrawer().apply { visibility = View.GONE }
         root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
-        pager.post { pager.go(if (!pageAllowed(keepPage)) P_HOME else keepPage, false) }
+        buildBoardPages()
+        pager.post { pager.go(if (!pageAllowed(keepPage) || keepPage > lastPage()) P_HOME else keepPage, false) }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            touchOnBoard = false
+            if (::pager.isInitialized && pager.page >= P_PANO) {
+                val edge = dp(28)
+                val inEdge = ev.rawX < edge || ev.rawX > root.width - edge
+                val cv = boardEditors.getOrNull(pager.page - P_PANO)?.canvasView
+                if (cv != null && !inEdge) {
+                    val loc = IntArray(2); cv.getLocationOnScreen(loc)
+                    touchOnBoard = ev.rawX >= loc[0] && ev.rawX <= loc[0] + cv.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + cv.height
+                }
+            }
+        }
         gestures.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
     }
@@ -153,6 +166,7 @@ class MainActivity : BaseActivity() {
         refreshHome()
         refreshPage(pager.page)
         Yol.scheduleEzan(this)
+        Backup.autoIfDue(this)
         intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goPage(p) }
         handler.removeCallbacks(ticker)
         handler.post(ticker)
@@ -182,11 +196,41 @@ class MainActivity : BaseActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == Pano.PICK && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
+            boardEditors.firstOrNull { it.board.id == Pano.pendingBoard }?.let { it.addImage(uri); return }
             Thread {
                 val ok = Pano.addImage(applicationContext, uri)
-                runOnUiThread { if (ok) panoPage.refresh() else toast("Resim eklenemedi") }
+                runOnUiThread { if (!ok) toast("Resim eklenemedi") }
             }.start()
         }
+    }
+
+    private fun lastPage(): Int = if (::pager.isInitialized) pager.strip.childCount - 1 else P_PANO
+
+    /** Her pano ana ekranın sağında ayrı bir sayfa. */
+    private fun buildBoardPages() {
+        Boards.load(this)
+        while (pager.strip.childCount > P_PANO) pager.strip.removeViewAt(P_PANO)
+        boardEditors.clear()
+        for (b in Boards.list) {
+            val e = BoardEditor(this, b, embedded = true, onBoardsChanged = { onBoardsChanged(b.id) })
+            boardEditors += e
+            pager.addPage(e.view)
+        }
+        if (pager.width > 0) pager.requestLayout()
+        pager.post { pager.relayoutPages() }
+        updateDots()
+    }
+
+    private fun onBoardsChanged(fromId: Long) {
+        val idx = Boards.list.indexOfFirst { it.id == fromId }
+        val newest = Boards.list.size - 1
+        val target = when {
+            boardEditors.size < Boards.list.size -> P_PANO + newest   // yeni pano eklendi
+            idx < 0 -> (P_PANO + (boardEditors.indexOfFirst { it.board.id == fromId } - 1).coerceAtLeast(0))
+            else -> pager.page
+        }
+        buildBoardPages()
+        pager.post { pager.go(target.coerceIn(0, lastPage()), false) }
     }
 
     private fun pageAllowed(p: Int): Boolean = when (p) {
@@ -196,12 +240,12 @@ class MainActivity : BaseActivity() {
     }
 
     private fun goPage(p: Int) {
-        var t = p.coerceIn(0, P_PANO)
+        var t = p.coerceIn(0, lastPage())
         val step = if (t < pager.page) -1 else 1
         // kapalı sayfaların üstünden atla
         while (!pageAllowed(t)) {
             t += step
-            if (t < 0 || t > P_PANO) return
+            if (t < 0 || t > lastPage()) return
         }
         pager.go(t)
     }
@@ -211,7 +255,7 @@ class MainActivity : BaseActivity() {
             P_YOL -> yolPage.refresh()
             P_TASKS -> tasksPage.refresh()
             P_TODAY -> todayPage.refresh()
-            P_PANO -> panoPage.refresh()
+            else -> if (p >= P_PANO) boardEditors.getOrNull(p - P_PANO)?.refresh()
         }
     }
 
@@ -343,7 +387,7 @@ class MainActivity : BaseActivity() {
 
     private fun updateDots() {
         val p = if (::pager.isInitialized) pager.page else P_HOME
-        dots.text = (0..P_PANO).filter { pageAllowed(it) }.joinToString(" ") { if (it == p) "●" else "·" }
+        dots.text = (0..lastPage()).filter { pageAllowed(it) }.joinToString(" ") { if (it == p) "●" else "·" }
     }
 
     /** Tek renk çizgi simge, 52dp dokunma alanı. */
@@ -405,7 +449,7 @@ class MainActivity : BaseActivity() {
         val c = NotifService.count() + NotifService.active().size
         notifTv.visibility = if (c > 0) View.VISIBLE else View.GONE
         notifTv.text = "$c bildirim  ›"
-        if (WeekActivity.due()) { notifTv.visibility = View.VISIBLE; notifTv.text = (if (c > 0) "$c bildirim · " else "") + "muhasebe hazır  ›" }
+        if (WeekActivity.due()) { notifTv.visibility = View.VISIBLE; notifTv.text = (if (c > 0) "$c bildirim · " else "") + "haftalık muhasebe  ›" }
         // Yol: tek satır özet (yalnızca açıksa)
         if (Db.featYol) {
             val (done, total) = Yol.todayScore()
@@ -414,7 +458,7 @@ class MainActivity : BaseActivity() {
             if (total > 0) parts += "yol $done/$total"
             if (due > 0) parts += "$due hal hatır"
             if (Fikir.enabled) Fikir.inbox().size.takeIf { it > 0 }?.let { parts += "$it fikir" }
-            if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "muhasebe"
+            if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "gün sonu muhasebesi"
             yolTv.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
             yolTv.text = parts.joinToString(" · ") + "  ›"
         } else yolTv.visibility = View.GONE

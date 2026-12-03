@@ -41,6 +41,18 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
 
     fun addPage(v: View) = strip.addView(v, LinearLayout.LayoutParams(1, MATCH))
 
+    /** Sayfa sayısı değişince genişlikleri yeniden ayarlar. */
+    fun relayoutPages() {
+        val w = width
+        if (w <= 0) return
+        for (i in 0 until strip.childCount) {
+            val lp = strip.getChildAt(i).layoutParams
+            if (lp.width != w) { lp.width = w; strip.getChildAt(i).layoutParams = lp }
+        }
+        strip.requestLayout()
+        post { scrollTo(page * w, 0) }
+    }
+
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
         post {

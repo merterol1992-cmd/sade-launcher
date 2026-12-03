@@ -24,60 +24,66 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * Pano düzenleyici: resim ve notları sürükle, iki parmakla büyüt/küçült,
- * kalem / fosforlu kalem ile üstüne çiz, silgi, geri al / ileri al.
+ * Pano düzenleyici (gömülebilir): resim ve notları sürükle, iki parmakla büyüt/küçült,
+ * kalem / fosforlu kalem / şekiller, silgi, geri al / ileri al.
+ * Hem ana ekrandaki pano sayfalarında hem tam ekran BoardActivity'de kullanılır.
  */
-class BoardActivity : BaseActivity() {
-
-    private lateinit var board: Board
-    private lateinit var canvasView: BoardView
+class BoardEditor(
+    private val a: android.app.Activity,
+    val board: Board,
+    private val embedded: Boolean,
+    private val onBack: () -> Unit = {},
+    private val onBoardsChanged: () -> Unit = {}
+) {
+    lateinit var canvasView: BoardView
+        private set
     private val toolBtns = HashMap<Int, TextView>()
     private lateinit var colorBtn: TextView
+    private lateinit var nameTv: TextView
+    val view: View = build()
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        Boards.load(this)
-        val b = Boards.byId(intent.getLongExtra("id", -1))
-        if (b == null) { finish(); return }
-        board = b
+    private fun dp(v: Int) = a.dp(v)
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun build(): View {
+        val root = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
 
-        // başlık
-        val head = LinearLayout(this).apply {
+        val head = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(6), dp(8), 0)
+            setPadding(dp(if (embedded) 20 else 16), dp(6), dp(8), 0)
         }
-        head.addView(label("←", 24f).apply {
+        if (!embedded) head.addView(a.label("←", 24f).apply {
             setPadding(dp(4), dp(8), dp(16), dp(8))
-            setOnClickListener { finish() }
+            setOnClickListener { onBack() }
         })
-        head.addView(label(board.name, 20f).apply {
+        nameTv = a.label(board.name, if (embedded) 26f else 20f).apply {
             maxLines = 1
-            setOnClickListener {
-                ask("Pano adı", board.name) { n -> if (n.isNotEmpty()) { board.name = n; text = n; Boards.save() } }
-            }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(label("+ Resim", 15f, Look.gray).apply {
-            setPadding(dp(10), dp(10), dp(8), dp(10))
-            setOnClickListener { try { startActivityForResult(Pano.pickIntent(), Pano.PICK) } catch (_: Exception) { toast("Galeri açılamadı") } }
+            if (embedded) typeface = Look.thin
+            setOnClickListener { rename() }
+        }
+        head.addView(nameTv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(a.label("+ Resim", 15f, Look.gray).apply {
+            setPadding(dp(8), dp(10), dp(6), dp(10))
+            setOnClickListener { pickImage() }
         })
-        head.addView(label("+ Not", 15f, Look.gray).apply {
-            setPadding(dp(10), dp(10), dp(8), dp(10))
+        head.addView(a.label("+ Not", 15f, Look.gray).apply {
+            setPadding(dp(8), dp(10), dp(6), dp(10))
             setOnClickListener { editNote(null) }
+        })
+        head.addView(a.label("⋯", 22f, Look.gray).apply {
+            setPadding(dp(10), dp(6), dp(8), dp(6))
+            setOnClickListener { boardMenu() }
         })
         root.addView(head)
 
-        // araçlar
-        val tools = LinearLayout(this).apply {
+        val tools = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(2), dp(12), dp(6))
         }
         fun tool(id: Int, t: String) {
-            val v = label(t, 15f).apply {
-                setPadding(dp(12), dp(8), dp(12), dp(8))
+            val v = a.label(t, 15f).apply {
+                setPadding(dp(11), dp(8), dp(11), dp(8))
                 setOnClickListener { setMode(id) }
             }
             toolBtns[id] = v
@@ -86,39 +92,52 @@ class BoardActivity : BaseActivity() {
         tool(BoardView.MOVE, "Taşı")
         tool(BoardView.PEN, "Kalem")
         tool(BoardView.MARKER, "Fosforlu")
+        tool(BoardView.LINE, "╱")
+        tool(BoardView.RECT, "□")
+        tool(BoardView.CIRCLE, "○")
         tool(BoardView.ERASE, "Silgi")
-        colorBtn = label("●", 20f).apply {
+        colorBtn = a.label("●", 22f).apply {
             setPadding(dp(12), dp(4), dp(12), dp(4))
             setOnClickListener {
-                choose("Kalem rengi", Boards.PEN_NAMES.toList()) { canvasView.penColor = it; paintTools() }
+                a.choose("Kalem rengi", Boards.PEN_NAMES.toList()) { canvasView.penColor = it; Db.setFlagInt("penColor", it); paintTools() }
             }
         }
         tools.addView(colorBtn)
-        tools.addView(label("↶", 22f).apply {
+        tools.addView(a.label("↶", 22f).apply {
             setPadding(dp(14), dp(4), dp(10), dp(4))
             setOnClickListener { canvasView.undo() }
         })
-        tools.addView(label("↷", 22f).apply {
+        tools.addView(a.label("↷", 22f).apply {
             setPadding(dp(10), dp(4), dp(10), dp(4))
             setOnClickListener { canvasView.redo() }
         })
-        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tools) })
+        root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) })
 
-        canvasView = BoardView(this, board).apply {
+        canvasView = BoardView(a, board).apply {
+            penColor = Db.flagInt("penColor")
             onChange = { Boards.save() }
             onEditNote = { editNote(it) }
-            onOpenImage = { startActivity(Intent(this@BoardActivity, ImageActivity::class.java).putExtra("file", it.file)) }
+            onOpenImage = { a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file)) }
             onMenu = { itemMenu(it) }
         }
         root.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-            setMargins(dp(10), 0, dp(10), dp(10))
+            setMargins(dp(10), 0, dp(10), dp(if (embedded) 4 else 10))
         })
-        root.addView(label("Taşı: sürükle · iki parmakla büyüt · resme çift dokun: tam ekran · uzun bas: seçenekler", 11.5f, Look.dim).apply {
+        root.addView(a.label(
+            if (embedded) "Sayfa değiştirmek için ekranın kenarından ya da üst şeritten kaydır · uzun bas: seçenekler"
+            else "Taşı: sürükle · iki parmakla büyüt · resme çift dokun: tam ekran · uzun bas: seçenekler",
+            11.5f, Look.dim
+        ).apply {
             gravity = Gravity.CENTER
             setPadding(dp(12), 0, dp(12), dp(8))
         })
-        setContentView(root)
         setMode(BoardView.MOVE)
+        return root
+    }
+
+    fun refresh() {
+        nameTv.text = board.name
+        canvasView.invalidate()
     }
 
     private fun setMode(m: Int) {
@@ -134,17 +153,68 @@ class BoardActivity : BaseActivity() {
                 cornerRadius = dp(16).toFloat(); setColor(Look.fg)
             } else null
         }
-        colorBtn.setTextColor(Boards.penColor(canvasView.penColor))
+        val c = Boards.penColor(canvasView.penColor, board.paper)
+        colorBtn.setTextColor(c)
+        colorBtn.setShadowLayer(if (Math.abs(android.graphics.Color.luminance(c) - android.graphics.Color.luminance(Look.bg)) < 0.2f) 3f else 0f, 0f, 0f, Look.gray)
+    }
+
+    private fun rename() {
+        a.ask("Pano adı", board.name) { n -> if (n.isNotEmpty()) { board.name = n; nameTv.text = n; Boards.save(); onBoardsChanged() } }
+    }
+
+    private fun boardMenu() {
+        val opts = mutableListOf("Yeni pano", "Adını değiştir", if (board.paper) "Zemin: tema rengi" else "Zemin: beyaz kâğıt")
+        if (embedded) opts += "Tam ekran aç"
+        if (Boards.list.size > 1) opts += "Bu panoyu sil"
+        a.choose(board.name, opts) { w ->
+            when (opts[w]) {
+                "Yeni pano" -> a.ask("Yeni pano adı", "") { n ->
+                    val nb = Board(Goals.newId(), n.ifBlank { "Pano ${Boards.list.size + 1}" })
+                    Boards.list += nb; Boards.save(); onBoardsChanged()
+                }
+                "Adını değiştir" -> rename()
+                "Tam ekran aç" -> a.startActivity(Intent(a, BoardActivity::class.java).putExtra("id", board.id))
+                "Bu panoyu sil" -> a.slowConfirm("${board.name} silinsin mi?", "Panodaki resimler, notlar ve çizimler silinir.", 5, quick = true) {
+                    Boards.list.remove(board); Boards.save(); onBoardsChanged()
+                }
+                else -> { board.paper = !board.paper; Boards.save(); paintTools(); canvasView.refreshBg() }
+            }
+        }
+    }
+
+    private fun pickImage() {
+        Pano.pendingBoard = board.id
+        try {
+            @Suppress("DEPRECATION")
+            a.startActivityForResult(Pano.pickIntent(), Pano.PICK)
+        } catch (_: Exception) { a.toast("Galeri açılamadı") }
+    }
+
+    /** Galeriden seçilen resim (Activity.onActivityResult'tan çağrılır). */
+    fun addImage(uri: android.net.Uri) {
+        Thread {
+            val ok = Pano.addImage(a.applicationContext, uri)
+            a.runOnUiThread {
+                if (!ok) { a.toast("Resim eklenemedi"); return@runOnUiThread }
+                val p = Pano.items.removeAt(0); Pano.save()
+                val r = Boards.imageRatio(a, p.file)
+                canvasView.snapshot()
+                val w = 0.7f
+                val y = (canvasView.visibleCenterY() - w * r / 2).coerceAtLeast(0.02f)
+                board.items += BItem(Goals.newId(), "img", 0.15f, y, w, w * r, "", 0, p.file)
+                Boards.save(); canvasView.invalidate()
+            }
+        }.start()
     }
 
     private fun editNote(item: BItem?) {
-        val et = EditText(this).apply {
+        val et = EditText(a).apply {
             setText(item?.text ?: "")
             minLines = 3
             gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
-        android.app.AlertDialog.Builder(this, Look.dialogTheme)
+        android.app.AlertDialog.Builder(a, Look.dialogTheme)
             .setTitle(if (item == null) "Yeni not" else "Not")
             .setView(et)
             .setNegativeButton("Vazgeç", null)
@@ -167,19 +237,34 @@ class BoardActivity : BaseActivity() {
         if (it.type == "img") opts += "Tam ekran aç"
         opts += "Kopyala"
         opts += "Sil"
-        choose(if (it.type == "img") "Resim" else "Not", opts) { w ->
+        a.choose(if (it.type == "img") "Resim" else "Not", opts) { w ->
             canvasView.snapshot()
             when (opts[w]) {
                 "Öne getir" -> { board.items.remove(it); board.items += it }
                 "Arkaya gönder" -> { board.items.remove(it); board.items.add(0, it) }
                 "Düzenle" -> editNote(it)
-                "Renk" -> choose("Not rengi", Boards.NOTE_NAMES.toList()) { c -> it.color = c; Boards.save(); canvasView.invalidate() }
-                "Tam ekran aç" -> startActivity(Intent(this, ImageActivity::class.java).putExtra("file", it.file))
+                "Renk" -> a.choose("Not rengi", Boards.NOTE_NAMES.toList()) { c -> it.color = c; Boards.save(); canvasView.invalidate() }
+                "Tam ekran aç" -> a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file))
                 "Kopyala" -> board.items += BItem(Goals.newId(), it.type, it.x + 0.04f, it.y + 0.04f, it.w, it.h, it.text, it.color, it.file)
                 "Sil" -> { board.items.remove(it); canvasView.selected = null }
             }
             Boards.save(); canvasView.invalidate()
         }
+    }
+}
+
+/** Tam ekran pano. */
+class BoardActivity : BaseActivity() {
+    private var editor: BoardEditor? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Boards.load(this)
+        val b = Boards.byId(intent.getLongExtra("id", -1))
+        if (b == null) { finish(); return }
+        val e = BoardEditor(this, b, embedded = false, onBack = { finish() }, onBoardsChanged = { if (Boards.byId(b.id) == null) finish() })
+        editor = e
+        setContentView(e.view)
     }
 
     @Deprecated("Deprecated in Java")
@@ -187,21 +272,7 @@ class BoardActivity : BaseActivity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != Pano.PICK || resultCode != RESULT_OK) return
-        val uri = data?.data ?: return
-        Thread {
-            val ok = Pano.addImage(applicationContext, uri)
-            runOnUiThread {
-                if (!ok) { toast("Resim eklenemedi"); return@runOnUiThread }
-                // Pano.addImage dosyayı kaydeder ve eski listeye ekler; panoya taşı
-                val p = Pano.items.removeAt(0); Pano.save()
-                val r = Boards.imageRatio(this, p.file)
-                canvasView.snapshot()
-                val w = 0.7f
-                val y = (canvasView.visibleCenterY() - w * r / 2).coerceAtLeast(0.02f)
-                board.items += BItem(Goals.newId(), "img", 0.15f, y, w, w * r, "", 0, p.file)
-                Boards.save(); canvasView.invalidate()
-            }
-        }.start()
+        data?.data?.let { editor?.addImage(it) }
     }
 
     override fun onPause() {
@@ -216,6 +287,33 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
 
     companion object {
         const val MOVE = 0; const val PEN = 1; const val MARKER = 2; const val ERASE = 3
+        const val LINE = 4; const val RECT = 5; const val CIRCLE = 6
+
+        /** Kenarları sık noktalarla doldurur ki yumuşatma köşeleri yuvarlamasın. */
+        fun shapePoints(kind: Int, x0: Float, y0: Float, x1: Float, y1: Float): FloatArray {
+            val out = ArrayList<Float>()
+            fun seg(ax: Float, ay: Float, bx: Float, by: Float) {
+                val n = 24
+                for (i in 0 until n) { val t = i / n.toFloat(); out += ax + (bx - ax) * t; out += ay + (by - ay) * t }
+            }
+            when (kind) {
+                LINE -> { out += x0; out += y0; out += x1; out += y1 }
+                RECT -> {
+                    seg(x0, y0, x1, y0); seg(x1, y0, x1, y1); seg(x1, y1, x0, y1); seg(x0, y1, x0, y0)
+                    out += x0; out += y0
+                }
+                else -> {
+                    val cx = (x0 + x1) / 2; val cy = (y0 + y1) / 2
+                    val rx = abs(x1 - x0) / 2; val ry = abs(y1 - y0) / 2
+                    val n = 72
+                    for (i in 0..n) {
+                        val t = (2 * Math.PI * i / n)
+                        out += cx + rx * Math.cos(t).toFloat(); out += cy + ry * Math.sin(t).toFloat()
+                    }
+                }
+            }
+            return out.toFloatArray()
+        }
     }
 
     var mode = MOVE
@@ -236,8 +334,15 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     private var scaling = false
     private var pendingSnap: String? = null
     private val u: Float get() = width.toFloat().coerceAtLeast(1f)
-    private val bgPaint = Paint().apply { color = Look.card }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.cardStroke }
+    private val bgPaint = Paint().apply { color = Boards.bgColor(board) }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (board.paper) Color.rgb(222, 222, 216) else Look.cardStroke }
+    private var shapeStart: Pair<Float, Float>? = null
+
+    fun refreshBg() {
+        bgPaint.color = Boards.bgColor(board)
+        dotPaint.color = if (board.paper) Color.rgb(222, 222, 216) else Look.cardStroke
+        invalidate()
+    }
     private val livePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
@@ -291,7 +396,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         }
         Boards.draw(context, c, board, width, if (mode == MOVE) selected else null)
         drawing?.let { pts ->
-            if (pts.size >= 2) Boards.drawStroke(c, Stroke(penColor, strokeW(), strokeA(), pts.toFloatArray()), u, livePaint)
+            if (pts.size >= 2) Boards.drawStroke(c, Stroke(penColor, strokeW(), strokeA(), pts.toFloatArray()), u, livePaint, board.paper)
         }
     }
 
@@ -356,6 +461,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         parent?.requestDisallowInterceptTouchEvent(true)
         when (mode) {
             PEN, MARKER -> drawTouch(e)
+            LINE, RECT, CIRCLE -> shapeTouch(e)
             ERASE -> eraseTouch(e)
             else -> moveTouch(e)
         }
@@ -379,6 +485,28 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 onChange?.invoke(); invalidate()
             }
             MotionEvent.ACTION_CANCEL -> { drawing = null; invalidate() }
+        }
+    }
+
+    private fun shapeTouch(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { shapeStart = e.x / u to e.y / u; drawing = null }
+            MotionEvent.ACTION_MOVE -> {
+                val (sx, sy) = shapeStart ?: return
+                drawing = shapePoints(mode, sx, sy, e.x / u, e.y / u).toMutableList()
+                invalidate()
+            }
+            MotionEvent.ACTION_UP -> {
+                val d = drawing
+                shapeStart = null; drawing = null
+                if (d != null && d.size >= 4) {
+                    snapshot()
+                    board.strokes += Stroke(penColor, strokeW(), strokeA(), d.toFloatArray())
+                    onChange?.invoke()
+                }
+                invalidate()
+            }
+            MotionEvent.ACTION_CANCEL -> { shapeStart = null; drawing = null; invalidate() }
         }
     }
 

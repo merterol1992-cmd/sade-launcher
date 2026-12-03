@@ -81,6 +81,8 @@ object Yol {
         Triple("hadis", "Günün hadisi", "Okudum işareti"),
         Triple("kitap", "Kitap", "Günlük sayfa"),
         Triple("arapca", "Günün Arapçası", "Bir ifade; tavsiye 3"),
+        Triple("oruc", "Oruç", "Hicri takvim, sünnet günleri, kaza takibi"),
+        Triple("ezber", "Ezber", "Ezberlenenler ve aralıklı tekrar"),
         Triple("spor", "Spor", "Haftalık hedef"),
         Triple("ilgi", "Hal hatır listesi", "Kimi ne zamandır aramadın; tavsiye 9"),
         Triple("muhasebe", "Gün sonu muhasebesi", "Yatsıdan sonra 10 soru")
@@ -150,10 +152,11 @@ object Yol {
         "hadis" -> o.optBoolean("hadis")
         "kitap" -> o.optInt("kitap") >= kitapGoal
         "arapca" -> o.optBoolean("arapca")
+        "ezber" -> o.optBoolean("ezber")
         else -> null
     }
 
-    val STREAK_KEYS = listOf("namaz", "sunnet", "kuran", "zikir", "hadis", "kitap", "arapca")
+    val STREAK_KEYS = listOf("namaz", "sunnet", "kuran", "zikir", "hadis", "kitap", "arapca", "ezber")
 
     fun streak(k: String): Int {
         var n = 0
@@ -226,6 +229,95 @@ object Yol {
     fun arabicToday(): Pair<String, String> {
         val d = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         return ARABIC[d % ARABIC.size]
+    }
+
+    // ---------------------------------------------------------------- oruç
+
+    val HIJRI_MONTHS = arrayOf("Muharrem", "Safer", "Rebîülevvel", "Rebîülâhir", "Cemâziyelevvel", "Cemâziyelâhir",
+        "Recep", "Şaban", "Ramazan", "Şevval", "Zilkade", "Zilhicce")
+
+    /** Hicri tarih: gün, ay (0-11), yıl. Ümmü'l-kurâ hesabı + elle düzeltme (Diyanet'ten ±1 gün farklı olabilir). */
+    fun hijri(offsetDays: Int = 0): Triple<Int, Int, Int> {
+        val c = android.icu.util.IslamicCalendar()
+        runCatching { c.calculationType = android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA }
+        c.add(android.icu.util.Calendar.DAY_OF_MONTH, num("hijriFix", 0) + offsetDays)
+        return Triple(c.get(android.icu.util.Calendar.DAY_OF_MONTH), c.get(android.icu.util.Calendar.MONTH), c.get(android.icu.util.Calendar.YEAR))
+    }
+
+    fun hijriText(): String = hijri().let { (d, m, y) -> "$d ${HIJRI_MONTHS[m]} $y" }
+
+    /** Bugünün oruç notu: farz, sünnet, yasak günler. */
+    fun orucNote(): String? {
+        val (d, m, _) = hijri()
+        val dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+        return when {
+            m == 9 && d == 1 -> "Ramazan Bayramı: bugün oruç tutulmaz."
+            m == 11 && d in 10..13 -> "Kurban Bayramı: bugün oruç tutulmaz."
+            m == 8 -> "Ramazan orucu (farz)."
+            m == 11 && d == 9 -> "Arefe günü orucu."
+            m == 0 && d in 9..11 -> "Aşure orucu (9-10 ya da 10-11 Muharrem)."
+            d in 13..15 -> "Eyyâm-ı bîz: ayın 13-14-15'i sünnet oruç günleri."
+            m == 9 -> "Şevval'in altı günü orucu."
+            dow == Calendar.MONDAY || dow == Calendar.THURSDAY -> "Pazartesi ve perşembe sünnet oruç günleri."
+            else -> null
+        }
+    }
+
+    fun sahurIftar(): String? {
+        if (!Db.hasLocation) return null
+        val c = Calendar.getInstance()
+        val t = runCatching { PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets) }.getOrNull() ?: return null
+        val now = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+        return when {
+            now < t[0] -> "İmsak ${PrayerTimes.hhmm(t[0])} · ${PrayerTimes.remaining(t[0] - now)}"
+            now < t[4] -> "İftar ${PrayerTimes.hhmm(t[4])} · ${PrayerTimes.remaining(t[4] - now)}"
+            else -> "İftar vakti geçti"
+        }
+    }
+
+    // ---------------------------------------------------------------- ezber (aralıklı tekrar)
+
+    val INTERVALS = intArrayOf(1, 2, 4, 7, 15, 30, 60)
+
+    class Ezber(val id: Long, var name: String, var learned: Boolean, var level: Int, var due: String)
+
+    fun ezberler(): MutableList<Ezber> {
+        val out = mutableListOf<Ezber>()
+        runCatching {
+            val a = JSONArray(text("ezber", "[]"))
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                out += Ezber(o.getLong("id"), o.optString("n"), o.optBoolean("l"), o.optInt("v"), o.optString("d"))
+            }
+        }
+        return out
+    }
+
+    fun saveEzber(list: List<Ezber>) {
+        val a = JSONArray()
+        list.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("l", it.learned).put("v", it.level).put("d", it.due)) }
+        setText("ezber", a.toString())
+    }
+
+    fun dueKey(days: Int): String = dayKey(-days)
+
+    fun ezberDue(e: Ezber) = e.learned && (e.due.isEmpty() || e.due <= dayKey())
+
+    fun reviewEzber(id: Long, ok: Boolean) {
+        val l = ezberler()
+        l.firstOrNull { it.id == id }?.let { e ->
+            e.level = if (ok) (e.level + 1).coerceAtMost(INTERVALS.size - 1) else 0
+            e.due = dueKey(INTERVALS[e.level])
+        }
+        saveEzber(l)
+        edit { it.put("ezber", true) }
+    }
+
+    fun markLearned(id: Long) {
+        val l = ezberler()
+        l.firstOrNull { it.id == id }?.let { it.learned = true; it.level = 0; it.due = dueKey(1) }
+        saveEzber(l)
+        edit { it.put("ezber", true) }
     }
 
     // ---------------------------------------------------------------- hal hatır (tavsiye 9)

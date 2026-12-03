@@ -68,6 +68,8 @@ class YolPage(private val a: Activity) {
         if (Yol.on("zikir")) zikirBlock(o)
         if (Yol.on("hadis")) hadisBlock(o)
         if (Yol.on("arapca")) arapcaBlock(o)
+        if (Yol.on("oruc")) orucBlock(o)
+        if (Yol.on("ezber")) ezberBlock(o)
         if (Yol.on("kitap")) kitapBlock(o)
         if (Yol.on("spor")) sporBlock(o)
         if (Yol.on("ilgi")) ilgiBlock()
@@ -80,6 +82,10 @@ class YolPage(private val a: Activity) {
             }, lp(0))
         }
         streakBlock()
+        list.addView(a.label("Haftalık muhasebe  ›", 15f, Look.gray).apply {
+            setPadding(0, a.dp(24), 0, a.dp(8))
+            setOnClickListener { a.startActivity(Intent(a, WeekActivity::class.java)) }
+        })
     }
 
     // ---------------------------------------------------------------- parçalar
@@ -290,6 +296,100 @@ class YolPage(private val a: Activity) {
             row.addView(chip(if (o.optBoolean("arapca")) "Kullandım ✓" else "Kullandım", o.optBoolean("arapca")) { Yol.toggle("arapca"); refresh() }, chipLp())
             addView(row)
         }, lp(0))
+    }
+
+    private fun orucBlock(o: org.json.JSONObject) {
+        section("Oruç")
+        val c = card()
+        c.addView(a.label(Yol.hijriText(), 17f).apply {
+            setOnClickListener {
+                a.choose("Hicri tarih düzeltmesi", listOf("-1 gün", "Düzeltme yok", "+1 gün")) { w -> Yol.setNum("hijriFix", w - 1); refresh() }
+            }
+        })
+        Yol.orucNote()?.let { c.addView(a.label(it, 14f, Look.accent).apply { setPadding(0, a.dp(4), 0, 0) }) }
+        val fasting = o.optBoolean("oruc") || o.optBoolean("kaza")
+        if (fasting) Yol.sahurIftar()?.let { c.addView(a.label(it, 14f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) }) }
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(10), 0, 0) }
+        row.addView(chip("Oruçluyum", o.optBoolean("oruc")) { Yol.toggle("oruc"); refresh() }, LinearLayout.LayoutParams(WRAP, WRAP))
+        row.addView(chip("Kaza orucu", o.optBoolean("kaza")) {
+            val on = !o.optBoolean("kaza")
+            Yol.edit { it.put("kaza", on) }
+            Yol.setNum("kazaLeft", (Yol.num("kazaLeft", 0) + if (on) -1 else 1).coerceAtLeast(0))
+            refresh()
+        }, chipLp())
+        c.addView(row)
+        val left = Yol.num("kazaLeft", 0)
+        c.addView(a.label("Kaza borcu: $left gün  ›", 13f, Look.gray).apply {
+            setPadding(0, a.dp(8), 0, 0)
+            setOnClickListener { askNum("Kalan kaza orucu (gün)", left) { v -> Yol.setNum("kazaLeft", v); refresh() } }
+        })
+        c.addView(a.label("Hicri tarih hesaplamadır, Diyanet takviminden bir gün farklı olabilir; tarihe dokunup düzeltebilirsin.", 11.5f, Look.dim).apply { setPadding(0, a.dp(6), 0, 0) })
+        list.addView(c, lp(0))
+    }
+
+    private fun ezberBlock(o: org.json.JSONObject) {
+        val all = Yol.ezberler()
+        val th = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(26), 0, a.dp(6))
+        }
+        th.addView(a.label("EZBER", 12f, Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        th.addView(a.label("+", 22f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { addEzber() } })
+        list.addView(th)
+        val c = card()
+        if (all.isEmpty()) {
+            c.addView(a.label("Ezberlediğin ya da ezberlemek istediğin sure, dua, hadisleri ekle. Ezberlediklerin 1, 2, 4, 7, 15, 30, 60 gün arayla tekrar için karşına çıkar.", 14f, Look.dim).apply {
+                setOnClickListener { addEzber() }
+            })
+            list.addView(c, lp(0)); return
+        }
+        val learning = all.filter { !it.learned }
+        val due = all.filter { Yol.ezberDue(it) }
+        for (e in learning) {
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(6), 0, a.dp(6)) }
+            row.addView(a.label(e.name, 16f).apply { setOnLongClickListener { ezberMenu(e); true } }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(chip("Çalıştım", o.optBoolean("ez_${e.id}")) { Yol.edit { it.put("ez_${e.id}", true); it.put("ezber", true) }; refresh() }, chipLp())
+            row.addView(chip("Ezberledim", false) { Yol.markLearned(e.id); refresh() }, chipLp())
+            c.addView(row)
+        }
+        if (due.isNotEmpty()) {
+            c.addView(a.label("Bugün tekrar", 13f, Look.accent).apply { setPadding(0, a.dp(if (learning.isEmpty()) 0 else 12), 0, a.dp(2)) })
+            for (e in due) {
+                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(6), 0, a.dp(6)) }
+                row.addView(a.label(e.name, 16f).apply { setOnLongClickListener { ezberMenu(e); true } }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                row.addView(chip("Zorlandım", false) { Yol.reviewEzber(e.id, false); refresh() }, chipLp())
+                row.addView(chip("Tamam", false) { Yol.reviewEzber(e.id, true); refresh() }, chipLp())
+                c.addView(row)
+            }
+        }
+        val done = all.count { it.learned }
+        c.addView(a.label("Ezberde $done · tekrar bekleyen ${due.size} · uzun bas: düzenle", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
+        list.addView(c, lp(0))
+    }
+
+    private fun addEzber() {
+        a.ask("Ne ezberliyorsun? (ör. Mülk suresi)", "") { n ->
+            if (n.isBlank()) return@ask
+            a.choose(n, listOf("Ezberliyorum", "Zaten ezberimde (tekrara al)")) { w ->
+                val l = Yol.ezberler()
+                l += Yol.Ezber(Goals.newId(), n.trim(), w == 1, 0, if (w == 1) Yol.dayKey() else "")
+                Yol.saveEzber(l); refresh()
+            }
+        }
+    }
+
+    private fun ezberMenu(e: Yol.Ezber) {
+        a.choose(e.name, listOf("Adını değiştir", if (e.learned) "Tekrar listesinden çıkar (yeniden ezberle)" else "Ezberledim", "Sil")) { w ->
+            val l = Yol.ezberler()
+            val x = l.firstOrNull { it.id == e.id } ?: return@choose
+            when (w) {
+                0 -> { a.ask("Ad", x.name) { n -> if (n.isNotBlank()) { x.name = n.trim(); Yol.saveEzber(l); refresh() } }; return@choose }
+                1 -> if (x.learned) { x.learned = false; x.level = 0; x.due = "" } else { x.learned = true; x.level = 0; x.due = Yol.dueKey(1) }
+                2 -> l.remove(x)
+            }
+            Yol.saveEzber(l); refresh()
+        }
     }
 
     private fun kitapBlock(o: org.json.JSONObject) {

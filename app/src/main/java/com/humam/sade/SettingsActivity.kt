@@ -48,6 +48,34 @@ class SettingsActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         page = intent.getStringExtra(PAGE) ?: ""
+        if (locked()) { unlockThen { buildPage() }; return }
+        buildPage()
+    }
+
+    /** Ayar kilidi: PIN varsa ve kilit açıksa ayarlara girmek PIN ister (10 dk geçerli). */
+    private fun locked(): Boolean =
+        Db.pinOn && Db.flag("settingsLock") && System.currentTimeMillis() - unlockedAt > 10 * 60_000L
+
+    private fun unlockThen(go: () -> Unit) {
+        val et = EditText(this).apply {
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "PIN"
+        }
+        android.app.AlertDialog.Builder(this, Look.dialogTheme)
+            .setTitle("Ayarlar kilitli")
+            .setMessage("Sorumlunun PIN'ini gir.")
+            .setView(et)
+            .setCancelable(false)
+            .setNegativeButton("Vazgeç") { _, _ -> finish() }
+            .setPositiveButton("Aç") { _, _ ->
+                if (Db.checkPin(et.text.toString())) { unlockedAt = System.currentTimeMillis(); go() }
+                else { toast("PIN yanlış"); finish() }
+            }
+            .show()
+    }
+
+    private fun buildPage() {
         when (page) {
             "setup" -> setupPage()
             "features" -> featuresPage()
@@ -59,6 +87,8 @@ class SettingsActivity : PageActivity() {
             "content" -> contentPage()
             "privacy" -> privacyPage()
             "yol" -> yolPage()
+            "backup" -> backupPage()
+            "genc" -> gencPage()
             else -> hub()
         }
     }
@@ -93,6 +123,7 @@ class SettingsActivity : PageActivity() {
     private fun hub() {
         title("Ayarlar")
         setupSub = navRow("Kurulum ve izinler", "", "setup")
+        navRow("Gençler için kurulum", "Yaşa göre hazır ayar, sorumlu PIN'i, ayar kilidi", "genc")
         navRow("Yol (dava adamı modu)", "On Tavsiye: namaz, Kur'an, zikir, hal hatır, muhasebe, ezan", "yol")
         navRow("Özellikler", "Namaz modu, sayaç, oturum, muhasebe, niyet, görevler, PIN", "features")
         navRow("Kategoriler", "Sosyal medya, video, oyun: kural, günlük hak, bekleme", "cats")
@@ -101,6 +132,7 @@ class SettingsActivity : PageActivity() {
         navRow("Görünüm", "Tema, yazı tipi, boyut, gri ton, gizli uygulamalar", "look")
         navRow("Namaz vakti", "Konum ve temkin", "prayer")
         navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
+        navRow("Yedekleme", "Her gün telefona otomatik yedek, geri yükleme", "backup")
         navRow("Gizlilik", "Hangi veri ne için kullanılıyor", "privacy")
         note("\nİpucu: uygulama listesinde bir uygulamaya uzun basarak ona özel limit, engel, gri ton ve bildirim ayarı yapabilirsin.")
     }
@@ -235,6 +267,78 @@ class SettingsActivity : PageActivity() {
         section("Kilit yetkisi")
         pinSwitch = toggle("PIN ile koru", Db.pinOn) { on -> onPinToggle(on) }
         note("Açıkken kısıtları gevşeten her işlem bekleme yerine PIN ister. PIN'i güvendiğin birine koydur. Android ayarlarından servisi kapatmayı engelleyemez.")
+        toggle("Ayarlara girmek de PIN istesin", Db.flag("settingsLock")) { v ->
+            if (!v && Db.pinOn) slowConfirm("Ayar kilidi kapatılsın mı?", "") { Db.setFlag("settingsLock", false) }
+            else Db.setFlag("settingsLock", v)
+        }
+        note("Yalnızca PIN açıkken geçerli. Bir kez açınca 10 dakika boyunca tekrar sormaz.")
+    }
+
+    // ================================================================ gençler için kurulum
+
+    private class Preset(
+        val name: String, val social: Int, val video: Int, val game: Int, val work: Int,
+        val sleepStart: Int, val sleepEnd: Int, val school: Boolean, val taskGate: Boolean
+    )
+
+    private val presets = listOf(
+        Preset("Ortaokul (11–14)", 30, 45, 30, 60, 22 * 60, 7 * 60, true, true),
+        Preset("Lise (15–18)", 45, 60, 30, 90, 23 * 60, 7 * 60, true, true),
+        Preset("Üniversite / genç yetişkin", 60, 60, 45, 180, 23 * 60 + 30, 6 * 60 + 30, false, false)
+    )
+
+    private fun gencPage() {
+        title("Gençler için kurulum")
+        note("Bir gencin telefonunu kurarken tek dokunuşla makul bir başlangıç ayarı uygular. Sonra her şeyi tek tek değiştirebilirsin. En iyisi bunu gençle birlikte, konuşarak yapmak: kısıtı anlayan, kısıta direnmez.")
+        for (p in presets) {
+            val h = { m: Int -> PrayerTimes.hhmm(m) }
+            action("${p.name}  ›") { applyPreset(p) }
+            note(buildString {
+                append("Sosyal medya ${p.social} dk, video ${p.video} dk, oyun ${p.game} dk / gün; açmadan önce bekleme ve zikir. ")
+                append("Uyku ${h(p.sleepStart)}–${h(p.sleepEnd)}. ")
+                if (p.school) append("Hafta içi 08:30–15:30 okul saatinde sosyal medya kapalı. ")
+                if (p.taskGate) append("Günün işleri bitmeden sosyal medya, video ve oyun açılmaz. ")
+                append("Yol sayfası düşük hedeflerle açık.")
+            })
+        }
+        section("Sorumlu")
+        note("Uyguladıktan sonra sorumlu (veli, ağabey, hoca) bir PIN belirler. PIN olmadan kısıtlar gevşetilemez, istenirse ayarlara da girilemez. PIN'i gence verme.")
+        action(if (Db.pinOn) "PIN belirlendi ✓" else "Sorumlu PIN'i belirle  ›", 18f, if (Db.pinOn) Look.accent else Look.fg) {
+            if (Db.pinOn) { toast("PIN zaten açık. Değiştirmek için Özellikler › Kilit yetkisi."); return@action }
+            askPin("Sorumlu PIN'i (en az 4 hane)") { p1 ->
+                if (p1.length < 4) { toast("En az 4 hane"); return@askPin }
+                askPin("PIN'i tekrar gir") { p2 ->
+                    if (p1 != p2) { toast("PIN'ler eşleşmedi"); return@askPin }
+                    Db.setPin(p1); Db.setFlag("settingsLock", true)
+                    unlockedAt = System.currentTimeMillis()
+                    toast("PIN ve ayar kilidi açık"); recreate()
+                }
+            }
+        }
+        note("Uyarı: Android, uygulamanın kaldırılmasını ya da erişilebilirlik servisinin kapatılmasını tam olarak engellemeye izin vermez. Bu ayarlar kararlı bir genci destekler; kandırmaya kararlı birini durduramaz. Asıl koruma güven ve konuşmadır.")
+    }
+
+    private fun applyPreset(p: Preset) {
+        slowConfirm(p.name, "Kategori kuralları, uyku ve okul saatleri, görev kilidi ve Yol ayarları bu profile göre değişecek. Mevcut takvim silinip yerine bu profilin takvimi konacak.", 5, quick = false) {
+            Db.setCatRule(Auto.SOCIAL, 1); Db.setCatLimit(Auto.SOCIAL, p.social); Db.setCatWait(Auto.SOCIAL, 30)
+            Db.setCatRule(Auto.VIDEO, 1); Db.setCatLimit(Auto.VIDEO, p.video); Db.setCatWait(Auto.VIDEO, 30)
+            Db.setCatRule(Auto.GAME, 1); Db.setCatLimit(Auto.GAME, p.game); Db.setCatWait(Auto.GAME, 30)
+            Db.workCap = p.work
+            Db.featTaskGate = p.taskGate
+            Db.featZikr = true; Db.featIntent = true; Db.featPrayer = true; Db.featWeekly = true
+            Db.schedule.clear()
+            Db.schedule += Slot(127, p.sleepStart, p.sleepEnd, 4)
+            if (p.school) Db.schedule += Slot(31, 8 * 60 + 30, 15 * 60 + 30, 1)
+            Db.saveSchedule()
+            runCatching { if (Apps.cache.isNotEmpty()) Auto.reapplyAll(Apps.cache) }
+            Db.featYol = true
+            Yol.setNum("kuranGoal", 1); Yol.setNum("kitapGoal", 10); Yol.setNum("sporGoal", 3)
+            Yol.setText("zikir", "Estağfirullah = 33\nSübhanallah = 33\nSalavat = 33")
+            Yol.setFlag("nafile", false)
+            FocusService.poke()
+            toast("${p.name} ayarları uygulandı")
+            if (!Db.pinOn) toast("Şimdi sorumlu PIN'ini belirle")
+        }
     }
 
     private fun onPinToggle(on: Boolean) {
@@ -507,6 +611,64 @@ class SettingsActivity : PageActivity() {
         note("Sosyal medyada tartışma ve gıybet, videoda gülme ve şaka, oyunda vakit tavsiyesi gösterilir. \"Boş vakit\" seçilince önce Kur'an/zikir önerilir.")
     }
 
+    private var backupInfo: TextView? = null
+
+    private fun backupPage() {
+        title("Yedekleme")
+        note("Ayarlar, modlar, görevler, panolar (resimleriyle), Yol kayıtları ve muhasebeler tek bir .zip dosyasına yazılır. Yedekler telefondaki İndirilenler › ${Backup.FOLDER} klasöründe durur; uygulama silinse de kalır. Telefon değiştirirken bu dosyayı yeni telefona taşıman yeterli.")
+        backupInfo = note(Backup.lastText())
+        toggle("Her gün otomatik yedekle", Db.autoBackup) { Db.autoBackup = it }
+        note("Günde bir kez, ana ekran açıldığında arka planda. Son 7 yedek tutulur.")
+        section("Elle")
+        action("Şimdi yedekle  ›") {
+            Thread {
+                val n = Backup.toDownloads(applicationContext)
+                runOnUiThread {
+                    backupInfo?.text = Backup.lastText()
+                    if (n != null) toast("İndirilenler/${Backup.FOLDER}/$n") else saveAs()
+                }
+            }.start()
+        }
+        action("Başka bir yere kaydet (Drive, USB…)  ›") { saveAs() }
+        action("Yedekten geri yükle  ›") {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE)
+        }
+        note("Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.")
+    }
+
+    private fun saveAs() {
+        @Suppress("DEPRECATION")
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, Backup.fileName()), REQ_SAVE)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) return
+        when (requestCode) {
+            REQ_SAVE -> Thread {
+                val ok = runCatching { contentResolver.openOutputStream(uri)?.use { Backup.write(applicationContext, it) } != null }.getOrDefault(false)
+                if (ok) Db.lastBackup = System.currentTimeMillis()
+                runOnUiThread { backupInfo?.text = Backup.lastText(); toast(if (ok) "Yedek kaydedildi" else "Kaydedilemedi") }
+            }.start()
+            REQ_RESTORE -> slowConfirm("Geri yüklensin mi?", "Şimdiki veriler silinip yedektekiler yüklenecek. Uygulama yeniden başlayacak.", 5, quick = true) {
+                Thread {
+                    val ok = runCatching { contentResolver.openInputStream(uri)?.use { Backup.restore(applicationContext, it) } ?: false }.getOrDefault(false)
+                    runOnUiThread {
+                        if (!ok) { toast("Bu dosya geçerli bir Sadece Telefon yedeği değil"); return@runOnUiThread }
+                        toast("Geri yüklendi, yeniden başlıyor…")
+                        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                        handler.postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 600)
+                    }
+                }.start()
+            }
+        }
+    }
+
     private fun saveYol() {
         for ((k, et) in yolNums) et.text.toString().toIntOrNull()?.let { Yol.setNum(k, it.coerceIn(0, 1000)) }
         yolZikrEt?.let { Yol.setText("zikir", it.text.toString()) }
@@ -547,7 +709,11 @@ class SettingsActivity : PageActivity() {
     private fun fmt(d: Double): String = if (d.isNaN()) "" else String.format(Locale.US, "%.4f", d)
 
     companion object {
+        /** Ayar kilidi açıldıktan sonraki 10 dk (süreç içinde) */
+        private var unlockedAt = 0L
         const val PAGE = "page"
+        private const val REQ_SAVE = 51
+        private const val REQ_RESTORE = 52
         private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         const val DECIMAL = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
     }

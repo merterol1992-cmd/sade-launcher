@@ -34,6 +34,8 @@ class BItem(
 class Stroke(val color: Int, val width: Float, val alpha: Int, val pts: FloatArray)
 
 class Board(val id: Long, var name: String) {
+    /** Beyaz kâğıt zemin (siyah kalem için) */
+    var paper = false
     val items = mutableListOf<BItem>()
     val strokes = mutableListOf<Stroke>()
 
@@ -49,12 +51,13 @@ class Board(val id: Long, var name: String) {
             s.pts.forEach { v -> p.put(Math.round(v * 10000.0) / 10000.0) }
             sa.put(JSONObject().put("c", s.color).put("w", s.width.toDouble()).put("a", s.alpha).put("p", p))
         }
-        return JSONObject().put("id", id).put("n", name).put("i", ia).put("s", sa)
+        return JSONObject().put("id", id).put("n", name).put("i", ia).put("s", sa).put("pp", paper)
     }
 
     companion object {
         fun from(o: JSONObject): Board {
             val b = Board(o.getLong("id"), o.optString("n", "Pano"))
+            b.paper = o.optBoolean("pp")
             val ia = o.optJSONArray("i") ?: JSONArray()
             for (k in 0 until ia.length()) {
                 val i = ia.getJSONObject(k)
@@ -83,8 +86,10 @@ object Boards {
         Color.rgb(244, 180, 198), Color.rgb(226, 228, 232)
     )
     val NOTE_NAMES = arrayOf("Sarı", "Yeşil", "Mavi", "Pembe", "Gri")
-    val PEN_COLORS = intArrayOf(0, Color.rgb(229, 72, 77), Color.rgb(62, 123, 250), Color.rgb(47, 163, 107), Color.rgb(255, 196, 0))
-    val PEN_NAMES = arrayOf("Tema rengi", "Kırmızı", "Mavi", "Yeşil", "Sarı")
+    val PEN_COLORS = intArrayOf(0, Color.rgb(229, 72, 77), Color.rgb(62, 123, 250), Color.rgb(47, 163, 107), Color.rgb(255, 196, 0),
+        Color.rgb(20, 20, 20), Color.WHITE)
+    val PEN_NAMES = arrayOf("Zemine göre", "Kırmızı", "Mavi", "Yeşil", "Sarı", "Siyah", "Beyaz")
+    const val PAPER = 0xFFFAFAF7.toInt()
 
     fun load(ctx: Context) {
         if (loaded) return
@@ -152,7 +157,10 @@ object Boards {
 
     // ---------------------------------------------------------------- çizim
 
-    fun penColor(i: Int): Int = if (i == 0) Look.fg else PEN_COLORS[i.coerceIn(0, PEN_COLORS.size - 1)]
+    fun penColor(i: Int, paper: Boolean = false): Int =
+        if (i == 0) (if (paper) Color.rgb(20, 20, 20) else Look.fg) else PEN_COLORS[i.coerceIn(0, PEN_COLORS.size - 1)]
+
+    fun bgColor(b: Board): Int = if (b.paper) PAPER else Look.card
 
     /** Panoyu verilen genişlikte çizer (düzenleyici ve önizleme ortak). */
     fun draw(ctx: Context, c: Canvas, b: Board, widthPx: Int, selected: BItem? = null) {
@@ -200,12 +208,12 @@ object Boards {
         val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
-        for (s in b.strokes) drawStroke(c, s, u, sp)
+        for (s in b.strokes) drawStroke(c, s, u, sp, b.paper)
     }
 
-    fun drawStroke(c: Canvas, s: Stroke, u: Float, sp: Paint) {
+    fun drawStroke(c: Canvas, s: Stroke, u: Float, sp: Paint, paper: Boolean = false) {
         if (s.pts.size < 2) return
-        sp.color = penColor(s.color)
+        sp.color = penColor(s.color, paper)
         sp.alpha = s.alpha
         sp.strokeWidth = s.width * u
         val p = Path()
@@ -226,7 +234,7 @@ object Boards {
     fun thumbnail(ctx: Context, b: Board, w: Int, h: Int): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Look.card)
+        c.drawColor(bgColor(b))
         draw(ctx, c, b, w)
         return bmp
     }
