@@ -18,7 +18,11 @@ class NotificationsActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title("Bildirimler")
-        action("Hepsini temizle", 15f, Look.gray) { NotifService.clear(); render() }
+        action("Bekleyenleri temizle", 16f) { NotifService.clear(); render() }
+        action("Bildirim panelini de temizle", 16f) {
+            if (NotifService.clearSystem()) toast("Bildirim paneli temizlendi")
+            else toast("Bildirim erişimi kapalı")
+        }
         body = box()
     }
 

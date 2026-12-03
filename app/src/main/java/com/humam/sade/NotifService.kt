@@ -35,16 +35,27 @@ class NotifService : NotificationListenerService() {
         fun snapshot(): List<Held> = synchronized(held) { held.toList() }
         fun remove(h: Held) { synchronized(held) { held.remove(h) } }
         fun clear() { synchronized(held) { held.clear() } }
+
+        @Volatile var instance: NotifService? = null
+            private set
+
+        /** Bildirim panelindeki (kalıcı olmayan) tüm bildirimleri siler. */
+        fun clearSystem(): Boolean {
+            val s = instance ?: return false
+            return try { s.cancelAllNotifications(); true } catch (_: Exception) { false }
+        }
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         Db.init(this)
         connected = true
+        instance = this
     }
 
     override fun onListenerDisconnected() {
         connected = false
+        instance = null
         super.onListenerDisconnected()
     }
 

@@ -10,7 +10,9 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.provider.MediaStore
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +21,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextClock
@@ -37,10 +40,10 @@ class MainActivity : BaseActivity() {
     private lateinit var home: LinearLayout
     private lateinit var drawer: LinearLayout
     private lateinit var favBox: LinearLayout
-    private lateinit var prayerTv: TextView
-    private lateinit var modeTv: TextView
-    private lateinit var usageTv: TextView
-    private lateinit var notifTv: TextView
+    private lateinit var prayerRow: InfoRow
+    private lateinit var modeRow: InfoRow
+    private lateinit var usageRow: InfoRow
+    private lateinit var notifRow: InfoRow
     private lateinit var contentCard: LinearLayout
     private lateinit var contentText: TextView
     private lateinit var contentSrc: TextView
@@ -147,28 +150,48 @@ class MainActivity : BaseActivity() {
     private fun buildHome(): LinearLayout {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(28), dp(52), dp(28), dp(32))
+            setPadding(dp(24), dp(36), dp(24), dp(12))
             isLongClickable = true
             setOnLongClickListener { openSettings(); true }
         }
-        val clock = TextClock(this).apply {
-            format24Hour = "HH:mm"; format12Hour = "HH:mm"
-            textSize = 68f * Look.scale
-            setTextColor(Look.fg)
-            typeface = Look.thin
-            setOnClickListener { openClock() }
+
+        // üst şerit: tarih (takvim) · ayarlar
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
         val date = TextClock(this).apply {
             format24Hour = "d MMMM EEEE"; format12Hour = "d MMMM EEEE"
-            textSize = 16f * Look.scale
+            textSize = 15f * Look.scale
             setTextColor(Look.gray)
             typeface = Look.font
+            setPadding(0, dp(10), dp(10), dp(10))
             setOnClickListener { openCalendar() }
         }
-        prayerTv = line { openSettings() }
-        modeTv = line { modeMenu() }
-        usageTv = line { startActivity(Intent(this, UsageActivity::class.java)) }
-        notifTv = line { startActivity(Intent(this, NotificationsActivity::class.java)) }
+        top.addView(date, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(icon(R.drawable.ic_tune, Look.gray) { openSettings() })
+
+        val clock = TextClock(this).apply {
+            format24Hour = "HH:mm"; format12Hour = "HH:mm"
+            textSize = 76f * Look.scale
+            setTextColor(Look.fg)
+            typeface = Look.thin
+            includeFontPadding = false
+            setOnClickListener { openClock() }
+        }
+
+        // bilgi satırları: solda başlık, sağda değer — tamamı dokunulabilir
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(14), 0, 0)
+        }
+        prayerRow = InfoRow(info, { openSettings() })
+        modeRow = InfoRow(info, { modeMenu() })
+        usageRow = InfoRow(info, { startActivity(Intent(this, UsageActivity::class.java)) })
+        notifRow = InfoRow(info, { startActivity(Intent(this, NotificationsActivity::class.java)) }) {
+            NotifService.clear(); NotifService.clearSystem(); refreshStatus(); toast("Bildirimler temizlendi")
+        }
+
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         contentText = label("", 17f, Look.fg).apply { setLineSpacing(0f, 1.3f) }
         contentSrc = label("", 12f, Look.gray).apply { setPadding(0, dp(10), 0, 0) }
@@ -184,30 +207,91 @@ class MainActivity : BaseActivity() {
             }
         }
 
+        // alt şerit: telefon · (yukarı kaydır) · kamera
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        bottom.addView(icon(R.drawable.ic_phone, Look.fg) { openPhone() })
+        bottom.addView(icon(R.drawable.ic_up, Look.dim) { openDrawer() }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        bottom.addView(icon(R.drawable.ic_camera, Look.fg) { openCamera() })
+
+        col.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(clock)
-        col.addView(date)
-        col.addView(prayerTv)
-        col.addView(modeTv)
-        col.addView(usageTv)
-        col.addView(notifTv)
+        col.addView(info, LinearLayout.LayoutParams(MATCH, WRAP))
         val favScroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, dp(18), 0, dp(18))
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(16), 0, dp(16))
                 addView(favBox, LinearLayout.LayoutParams(MATCH, WRAP))
-            }, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+            }, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         col.addView(favScroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         col.addView(contentCard, LinearLayout.LayoutParams(MATCH, WRAP))
+        col.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP))
         return col
     }
 
-    private fun line(onClick: () -> Unit): TextView = label("", 15f, Look.gray).apply {
-        setPadding(0, dp(6), 0, 0)
+    /** Tek renk çizgi simge, 52dp dokunma alanı. */
+    private fun icon(res: Int, tint: Int, onClick: () -> Unit): ImageView = ImageView(this).apply {
+        setImageResource(res)
+        setColorFilter(tint)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        val p = dp(13)
+        setPadding(p, p, p, p)
+        layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
         setOnClickListener { onClick() }
+    }
+
+    /** Ana ekran bilgi satırı: sol başlık, sağ değer. Sağ taraf ayrıca tıklanabilir olabilir. */
+    private inner class InfoRow(parent: LinearLayout, onClick: () -> Unit, onRight: (() -> Unit)? = null) {
+        val left: TextView = label("", 17f)
+        val right: TextView = label("", 15f, Look.gray).apply { gravity = Gravity.END }
+        val root: LinearLayout = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(44)
+            setOnClickListener { onClick() }
+            addView(left, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(right, LinearLayout.LayoutParams(WRAP, WRAP))
+        }
+
+        init {
+            if (onRight != null) {
+                right.setPadding(dp(16), dp(10), 0, dp(10))
+                right.setOnClickListener { onRight() }
+            }
+            parent.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+
+        fun set(l: String, r: String, leftColor: Int = Look.fg) {
+            left.text = l
+            left.setTextColor(leftColor)
+            right.text = r
+            root.visibility = View.VISIBLE
+        }
+
+        fun hide() { root.visibility = View.GONE }
+    }
+
+    private fun openPhone() {
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            toast("Telefon uygulaması bulunamadı")
+        }
+    }
+
+    private fun openCamera() {
+        try {
+            startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            toast("Kamera bulunamadı")
+        }
     }
 
     private fun refreshHome() {
@@ -218,26 +302,23 @@ class MainActivity : BaseActivity() {
 
     private fun refreshStatus() {
         // namaz vakti
-        prayerTv.text = if (!Db.hasLocation) "Namaz vakti için konum gir"
+        if (!Db.hasLocation) prayerRow.set("Namaz vakti", "konum gir", Look.gray)
         else {
             val n = PrayerTimes.next(Db.lat, Db.lon, Db.offsets)
-            "${n.name} ${PrayerTimes.hhmm(n.minuteOfDay)}  ·  ${PrayerTimes.remaining(n.minutesLeft)}"
+            prayerRow.set("${n.name}  ${PrayerTimes.hhmm(n.minuteOfDay)}", PrayerTimes.remaining(n.minutesLeft))
         }
         // mod
         val a = Policy.current()
-        modeTv.text = if (a.mode.id == 0 && !a.manual) "Serbest"
-        else "${a.mode.name}  ·  ${Policy.untilText(a.until)}".trimEnd(' ', '·')
-        modeTv.setTextColor(if (a.mode.id == 0) Look.dim else Look.gray)
+        if (a.mode.id == 0 && !a.manual) modeRow.set("Serbest", "mod seç", Look.gray)
+        else modeRow.set(a.mode.name, Policy.untilText(a.until))
         // kullanım
         if (Usage.granted(this)) {
             val t = Usage.today(this)
-            usageTv.visibility = View.VISIBLE
-            usageTv.text = "Ekran ${Usage.fmt(t.total)}  ·  ${t.unlocks} kez açıldı"
-        } else usageTv.visibility = View.GONE
+            usageRow.set("Ekran  ${Usage.fmt(t.total)}", "${t.unlocks} açılış", Look.gray)
+        } else usageRow.hide()
         // bildirim
         val c = NotifService.count()
-        notifTv.visibility = if (c > 0) View.VISIBLE else View.GONE
-        notifTv.text = "$c bildirim bekliyor"
+        if (c > 0) notifRow.set("$c bildirim bekliyor", "temizle") else notifRow.hide()
     }
 
     private fun showContent() {
