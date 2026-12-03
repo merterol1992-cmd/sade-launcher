@@ -256,8 +256,8 @@ class MainActivity : BaseActivity() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(44)
             setOnClickListener { onClick() }
-            addView(left, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(right, LinearLayout.LayoutParams(WRAP, WRAP))
+            addView(this@InfoRow.left, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(this@InfoRow.right, LinearLayout.LayoutParams(WRAP, WRAP))
         }
 
         init {
