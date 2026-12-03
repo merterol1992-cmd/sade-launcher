@@ -237,13 +237,11 @@ class FocusService : AccessibilityService() {
         val now = System.currentTimeMillis()
         val end = Db.sessionEnd(pkg)
         val today = if (Usage.granted(this)) "  ·  bugün ${Usage.fmt(Usage.todayMs(this, pkg))}" else ""
-        val text = if (end > now) {
-            val rem = ((end - now) / 1000).coerceAtLeast(0)
-            String.format(java.util.Locale.US, "%d:%02d kaldı", rem / 60, rem % 60) + today
-        } else {
-            val sec = ((now - fgSince) / 1000).coerceAtLeast(0)
-            String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + today
-        }
+        // ileri sayım: bu girişten beri geçen süre; oturum varsa sınırı da yazar
+        val sec = ((now - fgSince) / 1000).coerceAtLeast(0)
+        val start = Db.sessionStart(pkg)
+        val limit = if (end > now && start in 1 until end) "  /  ${((end - start) / 60_000)} dk" else ""
+        val text = String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
         val tv = counter ?: try {
             val v = android.widget.TextView(this).apply {
                 textSize = 13f
