@@ -372,7 +372,23 @@ class TodayPage(private val a: Activity) {
         })
         list.addView(head)
 
-        if (!NotifService.connected) {
+        if (!NotifService.connected && NotifService.granted(a)) {
+            NotifService.ensureBound(a)
+            list.addView(card().apply {
+                addView(a.label("İzin verilmiş ama sistem bağlantıyı kurmadı", 16f))
+                addView(a.label("Yeniden bağlan  ›", 15f, Look.fg).apply {
+                    setPadding(0, a.dp(10), 0, a.dp(4))
+                    setOnClickListener {
+                        NotifService.ensureBound(a, force = true)
+                        a.toast("Bağlanıyor…")
+                        view.postDelayed({ refresh() }, 2500)
+                    }
+                })
+                addView(a.label("Olmazsa: Ayarlar › Uygulamalar › Sadece Telefon › Otomatik başlatma'yı aç, Pil tasarrufu'nu \"Kısıtlama yok\" yap. Son çare: bildirim erişimi anahtarını kapatıp tekrar aç.", 13f, Look.gray).apply {
+                    setPadding(0, a.dp(6), 0, 0)
+                })
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
+        } else if (!NotifService.connected) {
             list.addView(card().apply {
                 addView(a.label("Bildirim okuma erişimi kapalı", 16f))
                 addView(a.label("Aç  ›  (Android 13+: önce Uygulama bilgisi › ⋮ › Kısıtlanmış ayarlara izin ver)", 13f, Look.gray).apply {

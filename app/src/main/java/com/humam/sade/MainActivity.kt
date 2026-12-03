@@ -140,6 +140,7 @@ class MainActivity : BaseActivity() {
         super.onResume()
         if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
+        NotifService.ensureBound(this)
         reloadApps()
         refreshHome()
         when (pager.page) { 0 -> tasksPage.refresh(); 2 -> todayPage.refresh() }

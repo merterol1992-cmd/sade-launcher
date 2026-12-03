@@ -57,6 +57,33 @@ class NotifService : NotificationListenerService() {
             }
         }
 
+        /** Sistem ayarında bu dinleyiciye izin verilmiş mi? */
+        fun granted(ctx: android.content.Context): Boolean {
+            val flat = android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false
+            val me = android.content.ComponentName(ctx, NotifService::class.java)
+            return flat.split(":").any { android.content.ComponentName.unflattenFromString(it) == me }
+        }
+
+        private var lastRebind = 0L
+
+        /**
+         * İzin var ama sistem servisi bağlamamışsa (Xiaomi/HyperOS'ta sık) bileşeni kapatıp açarak
+         * ve requestRebind ile yeniden bağlanmaya zorlar.
+         */
+        fun ensureBound(ctx: android.content.Context, force: Boolean = false) {
+            if (connected || !granted(ctx)) return
+            val now = System.currentTimeMillis()
+            if (!force && now - lastRebind < 20_000) return
+            lastRebind = now
+            val cn = android.content.ComponentName(ctx, NotifService::class.java)
+            val pm = ctx.packageManager
+            try {
+                pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+                pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+            } catch (_: Exception) { }
+            try { NotificationListenerService.requestRebind(cn) } catch (_: Exception) { }
+        }
+
         fun dismiss(key: String) { try { instance?.cancelNotification(key) } catch (_: Exception) { } }
 
         /** Bildirim panelindeki (kalıcı olmayan) tüm bildirimleri siler. */

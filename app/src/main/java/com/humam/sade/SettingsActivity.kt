@@ -125,11 +125,8 @@ class SettingsActivity : PageActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (notifAccess() && !NotifService.connected && Build.VERSION.SDK_INT >= 24) {
-            runCatching {
-                android.service.notification.NotificationListenerService.requestRebind(ComponentName(this, NotifService::class.java))
-            }
-        }
+        NotifService.ensureBound(this, force = true)
+        handler.postDelayed({ if (!isFinishing) refreshPerms() }, 1500)
         refreshPerms()
         refreshHidden()
         updatePreview()
@@ -201,8 +198,28 @@ class SettingsActivity : PageActivity() {
         row(Usage.granted(this), "Kullanım erişimi", "Ekran süresi, günlük limitler") {
             safeStart(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
-        row(notifAccess(), "Bildirim okuma erişimi", "Bildirimleri okuma, bekletme ve Bugün sayfasında gösterme") {
-            openNotifAccess()
+        val nGranted = notifAccess()
+        val nBound = NotifService.connected
+        permBox.addView(label(
+            when {
+                nGranted && nBound -> "●  Bildirim okuma erişimi  ·  açık"
+                nGranted -> "◐  Bildirim okuma erişimi  ·  izin var, bağlanmadı"
+                else -> "○  Bildirim okuma erişimi  ·  kapalı"
+            }, 17f,
+            if (nGranted && nBound) Look.accent else Look.fg
+        ).apply {
+            setPadding(0, dp(10), 0, 0)
+            setOnClickListener {
+                if (nGranted && !nBound) { NotifService.ensureBound(this@SettingsActivity, force = true); toast("Yeniden bağlanıyor…"); handler.postDelayed({ refreshPerms() }, 2000) }
+                else openNotifAccess()
+            }
+        })
+        permBox.addView(label("Bildirimleri okuma, bekletme ve Bugün sayfasında gösterme", 12f, Look.dim))
+        if (nGranted && !nBound && isXiaomi()) {
+            permBox.addView(label("Xiaomi: Otomatik başlatmayı aç  ›", 15f, Look.fg).apply {
+                setPadding(0, dp(8), 0, dp(4))
+                setOnClickListener { openAutostart() }
+            })
         }
         row(SystemCtl.canDnd(this), "Rahatsız Etmeyin erişimi", "Modlarda sessize alma (isteğe bağlı)") {
             safeStart(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
@@ -223,6 +240,23 @@ class SettingsActivity : PageActivity() {
             } catch (_: Exception) { }
         }
         safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    private fun isXiaomi(): Boolean = Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") }
+
+    /** MIUI/HyperOS otomatik başlatma yönetimi; yoksa uygulama bilgisi. */
+    private fun openAutostart() {
+        val tries = listOf(
+            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            ComponentName("com.miui.securitycenter", "com.miui.appmanager.ApplicationsDetailsActivity")
+        )
+        for (cn in tries) {
+            try {
+                startActivity(Intent().setComponent(cn).putExtra("package_name", packageName).putExtra("extra_pkgname", packageName))
+                return
+            } catch (_: Exception) { }
+        }
+        safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
     }
 
     private fun openAccessibility() {
