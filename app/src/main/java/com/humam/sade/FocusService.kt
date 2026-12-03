@@ -106,6 +106,9 @@ class FocusService : AccessibilityService() {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == "com.android.systemui" || pkg == "android" || pkg == imePackage()) return
+        // Yalnızca gerçek uygulama ekranları: sayacın kendi penceresi, açılır menüler,
+        // diyaloglar ve sistem katmanları "uygulama değişti" sayılmaz.
+        if (!isActivity(pkg, event.className?.toString())) return
         if (pkg != current) {
             val now = System.currentTimeMillis()
             current?.let { markLeft(it, now) }
@@ -124,6 +127,21 @@ class FocusService : AccessibilityService() {
     private fun markLeft(pkg: String, now: Long) {
         if (pkg == packageName) return
         if (Db.sessionEnd(pkg) > now && Db.sessionLeft(pkg) == 0L) Db.setSessionLeft(pkg, now)
+    }
+
+    private val activityCache = HashMap<String, Boolean>()
+
+    private fun isActivity(pkg: String, cls: String?): Boolean {
+        if (cls.isNullOrEmpty()) return false
+        val key = "$pkg/$cls"
+        return activityCache.getOrPut(key) {
+            try {
+                packageManager.getActivityInfo(android.content.ComponentName(pkg, cls), 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
     }
 
     private fun imePackage(): String? =
