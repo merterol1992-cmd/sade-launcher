@@ -156,13 +156,14 @@ class MainActivity : BaseActivity() {
             textSize = 68f * Look.scale
             setTextColor(Look.fg)
             typeface = Look.thin
-            setOnClickListener { safeStart(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
+            setOnClickListener { openClock() }
         }
         val date = TextClock(this).apply {
             format24Hour = "d MMMM EEEE"; format12Hour = "d MMMM EEEE"
             textSize = 16f * Look.scale
             setTextColor(Look.gray)
             typeface = Look.font
+            setOnClickListener { openCalendar() }
         }
         prayerTv = line { openSettings() }
         modeTv = line { modeMenu() }
@@ -393,9 +394,30 @@ class MainActivity : BaseActivity() {
             search.hint = "$f ›"
         } else {
             search.hint = "ara"
-            if (n.isEmpty()) rows.addAll(Db.folders.keys)
-            val matched = apps.filter { !Db.cfg(it.pkg).hidden && (n.isEmpty() || it.norm.contains(n)) }
-            rows.addAll(if (n.isEmpty()) matched else matched.sortedBy { if (normalize(it.label).startsWith(n)) 0 else 1 })
+            val last = Recent.lastUsed(this)
+            val visible = apps.filter { !Db.cfg(it.pkg).hidden }
+            if (n.isEmpty()) {
+                val recent = visible.filter { !it.work && (last[it.pkg] ?: 0L) > 0L }
+                    .sortedByDescending { last[it.pkg] ?: 0L }
+                    .distinctBy { it.pkg }
+                    .take(6)
+                if (recent.isNotEmpty()) {
+                    rows.add(Header("Son kullanılanlar"))
+                    rows.addAll(recent)
+                }
+                if (Db.folders.isNotEmpty()) {
+                    rows.add(Header("Klasörler"))
+                    rows.addAll(Db.folders.keys)
+                }
+                rows.add(Header("Tümü"))
+                rows.addAll(visible)
+            } else {
+                // önce adı aranan harflerle başlayanlar, sonra en son kullanılanlar
+                rows.addAll(visible.filter { it.norm.contains(n) }.sortedWith(
+                    compareBy<AppEntry> { if (normalize(it.label).startsWith(n)) 0 else 1 }
+                        .thenByDescending { last[it.pkg] ?: 0L }
+                ))
+            }
         }
         adapter.items = rows
         adapter.notifyDataSetChanged()
@@ -443,18 +465,39 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    class Header(val text: String)
+
     inner class RowAdapter : BaseAdapter() {
         var items: List<Any> = emptyList()
         override fun getCount() = items.size
         override fun getItem(position: Int): Any = items[position]
         override fun getItemId(position: Int) = position.toLong()
+        override fun areAllItemsEnabled() = false
+        override fun isEnabled(position: Int) = items[position] !is Header
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val tv = (convertView as? TextView) ?: label("", 21f).apply { setPadding(0, dp(11), 0, dp(11)) }
+            val tv = (convertView as? TextView) ?: label("", 21f)
             when (val r = items[position]) {
-                is AppEntry -> { tv.text = r.label; tv.setTextColor(colorFor(r)) }
-                is String -> { tv.text = "$r ›"; tv.setTextColor(Look.fg) }
+                is Header -> {
+                    tv.text = r.text.uppercase(java.util.Locale("tr"))
+                    tv.textSize = 11f * Look.scale
+                    tv.letterSpacing = 0.15f
+                    tv.setTextColor(Look.dim)
+                    tv.setPadding(0, if (position == 0) dp(8) else dp(22), 0, dp(6))
+                }
+                is AppEntry -> {
+                    style(tv); tv.text = r.label; tv.setTextColor(colorFor(r))
+                }
+                is String -> {
+                    style(tv); tv.text = "$r ›"; tv.setTextColor(Look.fg)
+                }
             }
             return tv
+        }
+
+        private fun style(tv: TextView) {
+            tv.textSize = 21f * Look.scale
+            tv.letterSpacing = 0f
+            tv.setPadding(0, dp(11), 0, dp(11))
         }
     }
 
@@ -608,6 +651,38 @@ class MainActivity : BaseActivity() {
         filter(search.text.toString(), false)
         refreshFavorites()
         FocusService.poke()
+    }
+
+    /** Saat uygulaması: önce standart alarm ekranı, olmazsa bilinen saat uygulamaları. */
+    private fun openClock() {
+        try {
+            startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (_: Exception) {
+        }
+        val known = listOf(
+            "com.sec.android.app.clockpackage",   // Samsung
+            "com.google.android.deskclock",       // Google / Pixel
+            "com.android.deskclock",              // AOSP, Xiaomi, Oppo
+            "com.oneplus.deskclock",
+            "com.huawei.deskclock",
+            "com.coloros.alarmclock",
+            "com.miui.clock"
+        )
+        for (p in known) {
+            val i = packageManager.getLaunchIntentForPackage(p) ?: continue
+            safeStart(i)
+            return
+        }
+        // son çare: adında "clock"/"saat" geçen uygulama
+        Apps.cache.firstOrNull { it.pkg.contains("clock") || normalize(it.sysLabel) == "saat" }
+            ?.let { Apps.start(this, it.key, it.pkg); return }
+        toast("Saat uygulaması bulunamadı")
+    }
+
+    private fun openCalendar() {
+        val i = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+        safeStart(i)
     }
 
     private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))

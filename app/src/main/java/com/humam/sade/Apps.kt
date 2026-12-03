@@ -86,6 +86,7 @@ object Apps {
 
     /** Doğrudan başlatır (kontrol yapmaz). */
     fun start(ctx: Context, key: String?, pkg: String) {
+        Recent.record(pkg)
         val e = key?.let { byKey(it) } ?: cache.firstOrNull { it.pkg == pkg && !it.work }
         if (e != null) {
             try {

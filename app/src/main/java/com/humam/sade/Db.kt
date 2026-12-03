@@ -262,6 +262,13 @@ object Db {
         get() = bool("dndByUs", false)
         set(v) = putBool("dndByUs", v)
 
+    var recent: List<String>
+        get() = str("recent").split("\n").filter { it.isNotBlank() }
+        set(v) = putStr("recent", v.joinToString("\n"))
+    var recentAt: Long
+        get() = sp.getLong("recentAt", 0L)
+        set(v) = sp.edit().putLong("recentAt", v).apply()
+
     /** Otomatik sınıflandırmanın daha önce baktığı paketler. */
     var autoSeen: Set<String>
         get() = str("autoSeen").split("\n").filter { it.isNotBlank() }.toSet()
