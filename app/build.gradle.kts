@@ -7,12 +7,12 @@ val buildNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.humam.sade"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.humam.sade"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = buildNo
         versionName = "1.0.$buildNo"
     }
@@ -42,11 +42,17 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
+    bundle {
+        language { enableSplit = false }
     }
     lint {
         abortOnError = false
         checkReleaseBuilds = false
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }

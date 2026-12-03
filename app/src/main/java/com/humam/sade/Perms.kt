@@ -1,0 +1,240 @@
+package com.humam.sade
+
+import android.app.Activity
+import android.app.AlarmManager
+import android.app.AlertDialog
+import android.app.role.RoleManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+
+/**
+ * Kurulum kontrol listesi: her izin için durum, neden gerektiği ve tek dokunuşla açma.
+ * Hassas izinlerden (Erişilebilirlik, Kullanım erişimi, Bildirim okuma) önce
+ * Google Play'in istediği "açık bilgilendirme ve onay" penceresi gösterilir.
+ */
+object Perms {
+
+    enum class State { OK, PARTIAL, MISSING, UNKNOWN }
+
+    class Item(
+        val id: String,
+        val title: String,
+        val why: String,
+        val required: Boolean,
+        val state: (Context) -> State,
+        val open: (Activity) -> Unit
+    )
+
+    fun items(ctx: Context): List<Item> {
+        val list = mutableListOf(
+            Item("home", "Varsayılan ana ekran", "Sadece Telefon'u ana ekranın yapar.", true,
+                { if (isDefaultHome(it)) State.OK else State.MISSING }, { openHome(it) }),
+            Item("a11y", "Odak servisi", "Engelleme, bekleme ekranı, sayaç, oturum süresi, gri ton, çift dokunla kilit.", true,
+                { if (FocusService.instance != null) State.OK else State.MISSING },
+                { a -> disclose(a, "a11y", ACCESSIBILITY_TEXT) { openAccessibility(a) } }),
+            Item("usage", "Kullanım erişimi", "Ekran süresi, günlük limitler, raporlar, son kullanılanlar.", true,
+                { if (Usage.granted(it)) State.OK else State.MISSING },
+                { a -> disclose(a, "usage", USAGE_TEXT) { a.safeStart(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } }),
+            Item("notif", "Bildirim okuma", "Bildirim bekletme, öncelikli uygulamalar, Bugün sayfasındaki bildirimler.", true,
+                { c ->
+                    when {
+                        NotifService.connected -> State.OK
+                        NotifService.granted(c) -> State.PARTIAL
+                        else -> State.MISSING
+                    }
+                },
+                { a ->
+                    if (NotifService.granted(a) && !NotifService.connected) {
+                        NotifService.ensureBound(a, force = true); a.toast("Yeniden bağlanıyor…")
+                    } else disclose(a, "notif", NOTIF_TEXT) { openNotifAccess(a) }
+                }),
+            Item("battery", "Pil kısıtlaması yok", "Android ve üretici, servisleri arka planda durdurmasın.", true,
+                { if (ignoringBattery(it)) State.OK else State.MISSING }, { openBattery(it) })
+        )
+        if (Build.VERSION.SDK_INT >= 33) {
+            list += Item("post", "Bildirim gönderme", "Görev hatırlatıcılarının bildirim olarak gelmesi.", false,
+                { if (Reminders.canNotify(it)) State.OK else State.MISSING },
+                { a -> a.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9) })
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            list += Item("alarm", "Tam zamanlı hatırlatıcılar", "Hatırlatıcılar dakikası dakikasına çalsın (yoksa birkaç dk sapabilir).", false,
+                { c -> if ((c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()) State.OK else State.MISSING },
+                { a ->
+                    try {
+                        a.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${a.packageName}")))
+                    } catch (_: Exception) { openAppInfo(a) }
+                })
+        }
+        list += Item("dnd", "Rahatsız Etmeyin erişimi", "Uyku ve Namaz modunda telefonu sessize alma.", false,
+            { if (SystemCtl.canDnd(it)) State.OK else State.MISSING },
+            { a -> a.safeStart(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) })
+        list += Item("gray", "Gri ton", "Ekranı siyah-beyaz yapma. Yalnızca bilgisayardan (adb) verilebilir.", false,
+            { if (SystemCtl.canGray(it)) State.OK else State.MISSING },
+            { a -> showGrayHelp(a) })
+        if (isXiaomi()) {
+            list += Item("mi_auto", "Xiaomi: Otomatik başlatma", "Kapalıysa Xiaomi servisleri arka planda durdurur.", true,
+                { State.UNKNOWN }, { openAutostart(it) })
+            list += Item("mi_popup", "Xiaomi: Arka planda açılır pencereler", "Diğer izinler içinde. Bekleme ekranının açılabilmesi için gerekli.", true,
+                { State.UNKNOWN }, { openMiuiPerms(it) })
+            list += Item("mi_battery", "Xiaomi: Pil tasarrufu \"Kısıtlama yok\"", "Xiaomi'nin kendi pil ayarı (Android'inkinden ayrı).", true,
+                { State.UNKNOWN }, { openMiuiBattery(it) })
+        }
+        return list
+    }
+
+    /** Ana ayar ekranındaki özet için: zorunlu ve durumu bilinenler. */
+    fun summary(ctx: Context): Pair<Int, Int> {
+        val req = items(ctx).filter { it.required && it.state(ctx) != State.UNKNOWN }
+        return req.count { it.state(ctx) == State.OK } to req.size
+    }
+
+    // ---------------------------------------------------------------- açık bilgilendirme
+
+    private const val ACCESSIBILITY_TEXT =
+        "Sadece Telefon, Android'in Erişilebilirlik hizmetini (AccessibilityService) yalnızca şunlar için kullanır:\n\n" +
+            "• O an hangi uygulamanın önde olduğunu öğrenmek\n" +
+            "• Engellediğin ya da süre koyduğun uygulamada seni ana ekrana döndürmek ve bekleme ekranını göstermek\n" +
+            "• Sayaç ve ilerleme çubuğunu ekranın üstünde göstermek\n" +
+            "• Çift dokunuşla kilitleme ve bildirim paneli kısayolu\n\n" +
+            "Ekrandaki içeriği, yazdıklarını, mesajlarını veya şifrelerini OKUMAZ. Hiçbir veri toplanmaz ve telefondan çıkmaz; uygulamanın internet izni yoktur.\n\n" +
+            "Devam edersen Android ayarları açılır; \"Sadece Telefon · Odak\" hizmetini açman gerekir."
+
+    private const val USAGE_TEXT =
+        "Sadece Telefon, Android'in kullanım kayıtlarını (hangi uygulamada ne kadar süre geçtiği) yalnızca ekran süreni, günlük limitlerini ve haftalık raporunu göstermek için okur.\n\n" +
+            "Bu bilgiler yalnızca telefonunda işlenir; hiçbir yere gönderilmez, uygulamanın internet izni yoktur.\n\n" +
+            "Devam edersen Android ayarları açılır; listeden Sadece Telefon'u bulup izni aç."
+
+    private const val NOTIF_TEXT =
+        "Sadece Telefon, bildirimlerini yalnızca şunlar için okur:\n\n" +
+            "• Seçtiğin modlarda (Odak, Namaz, Uyku) bildirimleri bekletmek\n" +
+            "• Öncelikli uygulamaların bildirimlerini her zaman geçirmek\n" +
+            "• Bildirimleri Bugün sayfasında toplu göstermek\n\n" +
+            "Bildirim içerikleri yalnızca telefonun belleğinde tutulur, kaydedilmez ve hiçbir yere gönderilmez; uygulamanın internet izni yoktur.\n\n" +
+            "Devam edersen Android ayarları açılır; anahtarı aç."
+
+    fun disclose(a: Activity, key: String, text: String, onAccept: () -> Unit) {
+        AlertDialog.Builder(a, Look.dialogTheme)
+            .setTitle("Bu izin ne için?")
+            .setMessage(text)
+            .setNegativeButton("Şimdi değil", null)
+            .setPositiveButton("Kabul ediyorum") { _, _ ->
+                Db.setFlag("disclosed_$key", true)
+                onAccept()
+            }
+            .show()
+    }
+
+    // ---------------------------------------------------------------- durum / açıcılar
+
+    fun isXiaomi(): Boolean = Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") }
+
+    fun isDefaultHome(c: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 29) {
+            c.getSystemService(RoleManager::class.java)?.let { return it.isRoleHeld(RoleManager.ROLE_HOME) }
+        }
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return c.packageManager.resolveActivity(i, 0)?.activityInfo?.packageName == c.packageName
+    }
+
+    private fun openHome(a: Activity) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val rm = a.getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                try { a.startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), 11); return } catch (_: Exception) { }
+            }
+        }
+        a.safeStart(Intent(Settings.ACTION_HOME_SETTINGS))
+    }
+
+    fun ignoringBattery(c: Context): Boolean =
+        (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(c.packageName)
+
+    /** Doğrudan "kısıtlama yok" penceresi; olmazsa liste. */
+    private fun openBattery(a: Activity) {
+        try {
+            a.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${a.packageName}")))
+            return
+        } catch (_: Exception) { }
+        a.safeStart(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    }
+
+    fun openAccessibility(a: Activity) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                a.startActivity(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                    .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(a, FocusService::class.java).flattenToString()))
+                return
+            } catch (_: Exception) { }
+        }
+        a.safeStart(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    fun openNotifAccess(a: Activity) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                a.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                        ComponentName(a, NotifService::class.java).flattenToString()))
+                return
+            } catch (_: Exception) { }
+        }
+        a.safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    fun openAppInfo(a: Activity) =
+        a.safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.packageName}")))
+
+    private fun tryStart(a: Activity, vararg intents: Intent): Boolean {
+        for (i in intents) {
+            try { a.startActivity(i); return true } catch (_: Exception) { }
+        }
+        return false
+    }
+
+    private fun openAutostart(a: Activity) {
+        val ok = tryStart(a,
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.appmanager.ApplicationsDetailsActivity"))
+                .putExtra("package_name", a.packageName)
+        )
+        if (!ok) openAppInfo(a)
+    }
+
+    private fun openMiuiPerms(a: Activity) {
+        val ok = tryStart(a,
+            Intent("miui.intent.action.APP_PERM_EDITOR")
+                .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+                .putExtra("extra_pkgname", a.packageName),
+            Intent("miui.intent.action.APP_PERM_EDITOR")
+                .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.AppPermissionsEditorActivity")
+                .putExtra("extra_pkgname", a.packageName)
+        )
+        if (!ok) openAppInfo(a)
+    }
+
+    private fun openMiuiBattery(a: Activity) {
+        val ok = tryStart(a,
+            Intent().setComponent(ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"))
+                .putExtra("package_name", a.packageName)
+                .putExtra("package_label", a.getString(R.string.app_name))
+        )
+        if (!ok) openBattery(a)
+    }
+
+    private fun showGrayHelp(a: Activity) {
+        AlertDialog.Builder(a, Look.dialogTheme)
+            .setTitle("Gri ton izni")
+            .setMessage(
+                "Android bu izni yalnızca bilgisayardan vermeye izin verir. USB hata ayıklama açıkken bir kez şu komutu çalıştır:\n\n" +
+                    "adb shell pm grant ${a.packageName} android.permission.WRITE_SECURE_SETTINGS\n\n" +
+                    "Bilgisayar yoksa: Ayarlar › Erişilebilirlik › Renk düzeltme › Gri tonlama kısayolunu kullanabilirsin."
+            )
+            .setPositiveButton("Tamam", null)
+            .show()
+    }
+}

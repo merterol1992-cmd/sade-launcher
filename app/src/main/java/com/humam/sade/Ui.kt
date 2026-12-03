@@ -64,11 +64,20 @@ object Look {
     fun applyWindow(a: Activity) {
         val w = a.window
         w.decorView.setBackgroundColor(bg)
-        w.statusBarColor = bg
-        w.navigationBarColor = bg
-        w.decorView.systemUiVisibility = if (Db.theme == 1)
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        else 0
+        if (android.os.Build.VERSION.SDK_INT < 35) {
+            w.statusBarColor = bg
+            w.navigationBarColor = bg
+        }
+        val light = Db.theme == 1
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            w.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
+        } else {
+            w.decorView.systemUiVisibility = if (light)
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            else 0
+        }
     }
 }
 
@@ -81,6 +90,35 @@ abstract class BaseActivity : Activity() {
         Db.init(this)
         Look.load()
         Look.applyWindow(this)
+        setupInsets()
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) { onBack() }
+        }
+    }
+
+    /** Geri hareketi/tuşu. Varsayılan: ekranı kapat. */
+    open fun onBack() { finish() }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() { onBack() }
+
+    /**
+     * Android 15+ (hedef API 35+) ekranı kenardan kenara çizer. İçeriği durum çubuğu,
+     * gezinme çubuğu ve klavye kadar içeri alırız; arka plan çubukların altına uzanır.
+     */
+    private fun setupInsets() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        window.setDecorFitsSystemWindows(false)
+        val content = findViewById<android.view.ViewGroup>(android.R.id.content)
+        content.setOnApplyWindowInsetsListener { v, ins ->
+            val bars = ins.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+            val ime = ins.getInsets(android.view.WindowInsets.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            ins
+        }
     }
 
     override fun onDestroy() {

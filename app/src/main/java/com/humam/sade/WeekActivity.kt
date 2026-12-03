@@ -40,7 +40,7 @@ class WeekActivity : PageActivity() {
         body = box()
         Db.weeklySeen = weekKey()
         if (!Usage.granted(this)) {
-            body.addView(label("Ekran süresi için Kullanım erişimi izni gerekli (Ayarlar › İzinler).", 15f, Look.gray))
+            body.addView(label("Ekran süresi için Kullanım erişimi izni gerekli (Ayarlar › Kurulum).", 15f, Look.gray))
         }
         body.addView(label("Hesaplanıyor…", 15f, Look.dim))
         val ctx = applicationContext

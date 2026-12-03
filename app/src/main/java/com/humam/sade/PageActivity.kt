@@ -18,7 +18,7 @@ abstract class PageActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(40), dp(24), dp(64))
+            setPadding(dp(24), dp(20), dp(24), dp(48))
         }
         setContentView(ScrollView(this).apply { addView(col) })
     }

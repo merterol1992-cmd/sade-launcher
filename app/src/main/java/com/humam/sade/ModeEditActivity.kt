@@ -35,7 +35,7 @@ class ModeEditActivity : PageActivity() {
         toggle("Bildirimleri beklet (öncelikliler hariç)", m.mute) { mode.mute = it; save() }
         toggle("Rahatsız Etmeyin'i aç", m.dnd) {
             mode.dnd = it; save()
-            if (it && !SystemCtl.canDnd(this)) toast("Ayarlar › İzinler › Rahatsız Etmeyin erişimi gerekli")
+            if (it && !SystemCtl.canDnd(this)) toast("Ayarlar › Kurulum › Rahatsız Etmeyin erişimi gerekli")
         }
         toggle("Ekranı gri tona al", m.gray) {
             mode.gray = it; save()

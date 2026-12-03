@@ -84,7 +84,8 @@ class FocusService : AccessibilityService() {
         super.onServiceConnected()
         Db.init(this)
         instance = this
-        registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
         handler.removeCallbacks(tick)
         handler.post(tick)
     }

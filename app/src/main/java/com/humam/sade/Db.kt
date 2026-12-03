@@ -282,6 +282,9 @@ object Db {
         get() = str("autoSeen").split("\n").filter { it.isNotBlank() }.toSet()
         set(v) = putStr("autoSeen", v.joinToString("\n"))
 
+    fun flag(key: String, def: Boolean = false): Boolean = sp.getBoolean("flag_$key", def)
+    fun setFlag(key: String, v: Boolean) = sp.edit().putBoolean("flag_$key", v).apply()
+
     // ---------------------------------------------------------------- özellik anahtarları
 
     var featPrayer: Boolean

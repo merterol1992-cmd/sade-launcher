@@ -180,8 +180,7 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
+    override fun onBack() {
         if (drawer.visibility != View.VISIBLE && pager.page != 1) { pager.go(1); return }
         if (drawer.visibility != View.VISIBLE) return
         if (folder != null) { folder = null; filter(search.text.toString(), false) } else closeDrawer()
@@ -192,7 +191,7 @@ class MainActivity : BaseActivity() {
     private fun buildHome(): LinearLayout {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(36), dp(24), dp(12))
+            setPadding(dp(24), dp(12), dp(24), dp(4))
             isLongClickable = true
             setOnLongClickListener { openSettings(); true }
         }
@@ -432,7 +431,7 @@ class MainActivity : BaseActivity() {
     private fun buildDrawer(): LinearLayout {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(40), dp(24), 0)
+            setPadding(dp(24), dp(16), dp(24), 0)
             setBackgroundColor(Look.bg)
         }
         search = EditText(this).apply {
@@ -804,12 +803,7 @@ class MainActivity : BaseActivity() {
 
     private fun expandNotifications() {
         if (FocusService.notifications()) return
-        try {
-            @Suppress("WrongConstant")
-            val sb = getSystemService("statusbar")
-            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(sb)
-        } catch (_: Throwable) {
-        }
+        toast("Aşağı kaydırma için Odak servisi gerekli (Ayarlar › Kurulum)")
     }
 
     companion object {

@@ -80,7 +80,7 @@ class GateActivity : BaseActivity() {
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(32), dp(96), dp(32), dp(48))
+            setPadding(dp(32), dp(64), dp(32), dp(32))
         }
         setContentView(col)
 
@@ -180,6 +180,5 @@ class GateActivity : BaseActivity() {
         finish()
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() = leave()
+    override fun onBack() = leave()
 }

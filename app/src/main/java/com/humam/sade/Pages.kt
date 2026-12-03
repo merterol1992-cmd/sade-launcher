@@ -73,7 +73,7 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
 class TasksPage(private val a: Activity) {
     private val list = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(a.dp(24), a.dp(36), a.dp(24), a.dp(48))
+        setPadding(a.dp(24), a.dp(16), a.dp(24), a.dp(48))
     }
     val view: View = ScrollView(a).apply {
         isVerticalScrollBarEnabled = false
@@ -309,7 +309,7 @@ class TasksPage(private val a: Activity) {
 class TodayPage(private val a: Activity) {
     private val list = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(a.dp(24), a.dp(36), a.dp(24), a.dp(48))
+        setPadding(a.dp(24), a.dp(16), a.dp(24), a.dp(48))
     }
     val view: View = ScrollView(a).apply {
         isVerticalScrollBarEnabled = false
@@ -331,7 +331,7 @@ class TodayPage(private val a: Activity) {
         // ---- ekran süresi
         section("Ekran süresi")
         if (!Usage.granted(a)) {
-            list.addView(a.label("Kullanım erişimi izni yok (Ayarlar › İzinler).", 15f, Look.gray))
+            list.addView(a.label("Kullanım erişimi izni yok (Ayarlar › Kurulum).", 15f, Look.gray))
         } else {
             val t = Usage.today(a)
             val c = card()

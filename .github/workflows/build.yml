@@ -21,23 +21,29 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.14.3"
 
       - name: Derle
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: gradle assembleRelease bundleRelease --no-daemon --stacktrace
 
       - name: APK'yı adlandır
-        run: cp app/build/outputs/apk/release/app-release.apk SadeceTelefon-${{ github.run_number }}.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk SadeceTelefon-${{ github.run_number }}.apk
+          cp app/build/outputs/bundle/release/app-release.aab SadeceTelefon-${{ github.run_number }}.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: SadeceTelefon-${{ github.run_number }}
-          path: SadeceTelefon-${{ github.run_number }}.apk
+          path: |
+            SadeceTelefon-${{ github.run_number }}.apk
+            SadeceTelefon-${{ github.run_number }}.aab
 
       - name: Sürüm yayınla
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
           name: Sadece Telefon ${{ github.run_number }}
-          files: SadeceTelefon-${{ github.run_number }}.apk
+          files: |
+            SadeceTelefon-${{ github.run_number }}.apk
+            SadeceTelefon-${{ github.run_number }}.aab
           make_latest: true
