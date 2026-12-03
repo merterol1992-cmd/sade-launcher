@@ -302,8 +302,12 @@ class FocusService : AccessibilityService() {
         val sec = ((now - fgSince) / 1000).coerceAtLeast(0)
         val start = Db.sessionStart(pkg)
         val limit = if (end > now && start in 1 until end) "  /  ${((end - start) / 60_000)} dk" else ""
-        val text = if (warning) "${((warnUntil - now) / 1000) + 1} sn sonra kapanacak"
-        else String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
+        val work = Db.isWork(pkg)
+        val text = when {
+            warning -> "${((warnUntil - now) / 1000) + 1} sn sonra kapanacak"
+            work -> "iş/ders  ·  " + String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit
+            else -> String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
+        }
         val tv = counter ?: try {
             val v = android.widget.TextView(this).apply {
                 textSize = 13f

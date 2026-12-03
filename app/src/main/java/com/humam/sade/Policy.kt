@@ -111,7 +111,8 @@ object Policy {
         if (c.friction || pkg in a.mode.friction || catFriction) {
             val end = Db.sessionEnd(pkg)
             val left = Db.sessionLeft(pkg)
-            val leftTooLong = Db.endOnLeave && left > 0 && left >= Db.sessionStart(pkg) && now - left > Db.LEAVE_GRACE
+            val grace = if (Db.isWork(pkg)) 10 * 60_000L else Db.LEAVE_GRACE
+            val leftTooLong = Db.endOnLeave && left > 0 && left >= Db.sessionStart(pkg) && now - left > grace
             if (leftTooLong) return Decision.Friction(expired = false)
             if (now >= end) return Decision.Friction(expired = end > 0 && now - end < 30 * 60_000)
         }

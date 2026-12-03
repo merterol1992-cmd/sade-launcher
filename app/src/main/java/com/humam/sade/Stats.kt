@@ -29,9 +29,34 @@ object Stats {
     fun distractToday(ctx: Context): Long =
         Usage.today(ctx).perApp.filter { Auto.kindOf(it.key) != Auto.NONE }.values.sum()
 
-    /** Bugün bir kategoride geçen süre (ms). */
-    fun catTodayMs(ctx: Context, k: Int): Long =
-        Usage.today(ctx).perApp.filter { Auto.kindOf(it.key) == k }.values.sum()
+    @Volatile private var exemptCache: Map<String, Long> = emptyMap()
+    @Volatile private var exemptAt = 0L
+
+    /** İş/ders oturumlarında geçen süre, uygulama başına (ms). 15 sn önbellek. */
+    fun workUsed(ctx: Context): Map<String, Long> {
+        val now = System.currentTimeMillis()
+        if (now - exemptAt < 15_000) return exemptCache
+        val m = HashMap<String, Long>()
+        if (Usage.granted(ctx)) {
+            for ((pkg, s, e) in Db.workSessions()) {
+                val end = minOf(e, now)
+                if (end <= s) continue
+                val ms = Usage.range(ctx, s, end).perApp[pkg] ?: 0L
+                m[pkg] = (m[pkg] ?: 0L) + ms
+            }
+        }
+        exemptCache = m; exemptAt = now
+        return m
+    }
+
+    fun workUsedTotal(ctx: Context): Long = workUsed(ctx).values.sum()
+
+    /** Bugün bir kategoride geçen süre (ms); iş/ders oturumları hariç. */
+    fun catTodayMs(ctx: Context, k: Int): Long {
+        val raw = Usage.today(ctx).perApp.filter { Auto.kindOf(it.key) == k }.values.sum()
+        val exempt = workUsed(ctx).filter { Auto.kindOf(it.key) == k }.values.sum()
+        return (raw - exempt).coerceAtLeast(0L)
+    }
 
     private fun byCat(perApp: Map<String, Long>): Map<Int, Long> {
         val m = HashMap<Int, Long>()

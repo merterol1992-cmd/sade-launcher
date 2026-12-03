@@ -88,7 +88,7 @@ class ModeEditActivity : PageActivity() {
                     save(); paint()
                 }
                 val activeNow = Policy.current().mode.id == mode.id
-                if (s == 2 && activeNow) slowConfirm(e.label, "Şu an etkin moddaki engeli kaldırıyorsun.") { doIt() }
+                if (s == 2 && activeNow) slowConfirm(e.label, "Şu an etkin moddaki engeli kaldırıyorsun.", quick = true) { doIt() }
                 else doIt()
             }
             appsBox.addView(tv)

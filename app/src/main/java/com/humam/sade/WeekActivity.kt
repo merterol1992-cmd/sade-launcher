@@ -167,9 +167,12 @@ class WeekActivity : PageActivity() {
             cancel += o.optInt("cancel"); opens += o.optInt("open")
             for (k in 0 until 4) intents[k] += o.optInt("i$k")
         }
+        var workMin = 0
+        for (i in 0 until 7) workMin += Db.logDay(dayFmt.format(days[i].first)).optInt("workmin")
         val tries = cancel + opens
         body.addView(pair("Vazgeçtin", "$cancel kez"))
         body.addView(pair("Devam ettin", "$opens kez"))
+        if (workMin > 0) body.addView(pair("İş / ders için ayrılan", Usage.fmt(workMin * 60_000L)))
         if (tries > 0) {
             body.addView(hint("Bekleme ekranına gelen her ${tries} girişin ${cancel} tanesinde vazgeçtin (%${cancel * 100 / tries})."))
         }

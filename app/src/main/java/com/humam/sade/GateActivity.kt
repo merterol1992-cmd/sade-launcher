@@ -20,7 +20,10 @@ class GateActivity : BaseActivity() {
         private const val REASON = "reason"
         private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 
-        val INTENTS = arrayOf("Mesaj cevaplamak", "Dernek / okul işi", "Paylaşım yapmak", "Boş vakit")
+        val INTENTS = arrayOf("Mesaj / paylaşım", "Dernek / okul işi", "Ders / sohbet", "Boş vakit")
+
+        /** Bu niyetlerde uzun oturum açılır ve süre kategori hakkından düşmez. */
+        fun isWorkIntent(i: Int) = i == 1 || i == 2
 
         fun friction(ctx: Context, pkg: String, key: String?, expired: Boolean): Intent =
             Intent(ctx, GateActivity::class.java)
@@ -50,9 +53,28 @@ class GateActivity : BaseActivity() {
 
     private fun zikrDone() = !Db.featZikr || zikr >= Db.zikrCount
 
+    private var workInfo: TextView? = null
+
+    private fun workLeftMin(): Int = (Db.workCap - (Stats.workUsedTotal(this) / 60_000).toInt()).coerceAtLeast(0)
+
     private fun updateButtons() {
         val ready = countdownDone && (!Db.featIntent || choice >= 0) && zikrDone()
-        durationBtns.forEach { it.isEnabled = ready; it.setTextColor(if (ready) Look.fg else Look.dim) }
+        val work = isWorkIntent(choice) && Db.workCap > 0
+        val mins = if (work) intArrayOf(30, 60, 120) else intArrayOf(2, 5, 15)
+        val workLeft = if (work) workLeftMin() else 0
+        durationBtns.forEachIndexed { i, b ->
+            val m = mins[i]
+            b.tag = m
+            b.text = if (m >= 60) "${m / 60} sa" else "$m dk"
+            val ok = ready && (!work || m <= workLeft || (i == 0 && workLeft > 0))
+            b.isEnabled = ok
+            b.setTextColor(if (ok) Look.fg else Look.dim)
+        }
+        workInfo?.let { w ->
+            w.visibility = if (work) android.view.View.VISIBLE else android.view.View.GONE
+            w.text = if (workLeft > 0) "İş/ders oturumu: süre günlük ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkından düşmez. Bugün kalan iş/ders hakkı: ${Usage.fmt(workLeft * 60_000L)}."
+            else "Bugünkü iş/ders hakkın doldu (${Db.workCap} dk)."
+        }
         intentBtns.forEachIndexed { i, b ->
             b.setTextColor(if (i == choice) Look.bg else Look.fg)
             b.background = if (i == choice) android.graphics.drawable.GradientDrawable().apply {
@@ -189,13 +211,20 @@ class GateActivity : BaseActivity() {
         for (min in intArrayOf(2, 5, 15)) {
             val b = label("$min dk", 22f, Look.dim).apply {
                 isEnabled = false
+                tag = min
                 setPadding(0, dp(12), dp(32), dp(12))
-                setOnClickListener { proceed(min) }
+            }
+            b.setOnClickListener { v ->
+                val m = v.tag as Int
+                val work = isWorkIntent(choice) && Db.workCap > 0
+                proceed(if (work) minOf(m, workLeftMin()) else m, work)
             }
             durationBtns.add(b)
             row.addView(b)
         }
         col.addView(row)
+        workInfo = label("", 13f, Look.gray).apply { setPadding(0, dp(4), 0, 0); visibility = android.view.View.GONE }
+        col.addView(workInfo)
         col.addView(label("Vazgeç", 22f).apply {
             setPadding(0, dp(24), 0, dp(12))
             setOnClickListener { leave() }
@@ -211,15 +240,22 @@ class GateActivity : BaseActivity() {
         z.setTextColor(if (done) Look.accent else Look.fg)
     }
 
-    private fun proceed(minutes: Int) {
+    private fun proceed(minutes: Int, work: Boolean = false) {
+        if (minutes <= 0) return
         val now = System.currentTimeMillis()
+        Db.closeWorkSession(pkg, now)
         Db.setSession(pkg, now, now + minutes * 60_000L)
+        if (work) {
+            Db.setWork(pkg, true)
+            Db.addWorkSession(pkg, now, now + minutes * 60_000L)
+            Db.logAdd("workmin", minutes)
+        }
         Db.incOpen(pkg)
         Db.logInc("open")
         Db.logAdd("min", minutes)
         if (choice >= 0) Db.logInc("i$choice")
         val hint = if (FocusService.instance != null) " · sağ üstte sayaç" else " · sayaç için Odak servisini aç"
-        toast("$minutes dk başladı$hint")
+        toast((if (work) "İş/ders: " else "") + (if (minutes >= 60) "${minutes / 60} sa" else "$minutes dk") + " başladı$hint")
         Apps.start(this, key, pkg)
         finish()
     }

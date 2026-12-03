@@ -37,6 +37,7 @@ class SettingsActivity : PageActivity() {
     private var zikrEt: EditText? = null
     private var zikrCountEt: EditText? = null
     private var goalEt: EditText? = null
+    private var workCapEt: EditText? = null
     private var pinInternal = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -189,6 +190,14 @@ class SettingsActivity : PageActivity() {
         guardedToggle("Bugünün işleri bitmeden sosyal medya kapalı", Db.featTaskGate) { Db.featTaskGate = it; FocusService.poke() }
         note("Görevler sayfasında \"Bugün\" olarak işaretlediğin işler bitmeden sosyal medya, video, oyun ve bekletmeli uygulamalar açılmaz. Bugüne iş eklemediysen kilit devreye girmez.")
 
+        section("İş ve ders oturumları")
+        workCapEt = field("Günlük iş/ders hakkı (dk, 0 = kapalı)", Db.workCap.toString(), InputType.TYPE_CLASS_NUMBER)
+        note("Bekleme ekranında niyet olarak \"Dernek / okul işi\" ya da \"Ders / sohbet\" seçersen 30 dk, 1 sa ya da 2 sa açabilirsin. Bu süre sosyal medya/video hakkından düşmez, bu ayrı haktan düşer. Uygulamadan çıkıp 10 dk içinde dönersen oturum sürer. Haftalık muhasebede ayrıca görünür.")
+
+        section("Ayarlarda bekleme")
+        toggle("Kısıt gevşetirken geri sayım", Db.slowSettings) { Db.slowSettings = it }
+        note("Kapalıyken (varsayılan) takvim, mod ve kategori ayarları beklemeden değişir. Açarsan engel kaldırma, hak artırma gibi işlemler 15–30 sn bekletir. PIN açıksa her durumda PIN sorulur.")
+
         section("Kullanım sırasında")
         guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
         note("Sosyal medya, video, oyun ve kısıtlı uygulamalarda sağ üstte geçen süre ve bugünkü toplam.")
@@ -252,7 +261,7 @@ class SettingsActivity : PageActivity() {
                     "Engelli — hiç açılmaz"
                 )) { w ->
                     val doIt = { Db.setCatRule(k, w); ruleTv.text = "Kural: ${ruleNames[w]}  ›"; FocusService.poke() }
-                    if (w < Db.catRule(k)) slowConfirm("${Auto.kindName(k)} gevşetilsin mi?", "Daha serbest bir kurala geçiyorsun.") { doIt() }
+                    if (w < Db.catRule(k)) slowConfirm("${Auto.kindName(k)} gevşetilsin mi?", "Daha serbest bir kurala geçiyorsun.", quick = true) { doIt() }
                     else doIt()
                 }
             }
@@ -458,6 +467,10 @@ class SettingsActivity : PageActivity() {
         }
         contentEt?.let { Db.customContent = it.text.toString() }
         if (page == "cats") saveCats()
+        workCapEt?.let { et ->
+            val n = et.text.toString().toIntOrNull() ?: 180
+            if (n > Db.workCap && Db.pinOn) et.setText(Db.workCap.toString()) else Db.workCap = n
+        }
         zikrEt?.let { Db.zikrText = it.text.toString().trim() }
         zikrCountEt?.let { et ->
             val n = et.text.toString().toIntOrNull() ?: 10

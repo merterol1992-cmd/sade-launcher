@@ -71,7 +71,7 @@ class ScheduleActivity : PageActivity() {
                                 }
                                 Db.saveSchedule(); FocusService.poke(); refresh()
                             }
-                            if (loosen) slowConfirm("Etkin dilimi değiştiriyorsun", "Şu an geçerli olan kısıt değişecek.", 15) { doIt() } else doIt()
+                            if (loosen) slowConfirm("Etkin dilimi değiştiriyorsun", "Şu an geçerli olan kısıt değişecek.", 15, quick = true) { doIt() } else doIt()
                         }
                     }
                 }

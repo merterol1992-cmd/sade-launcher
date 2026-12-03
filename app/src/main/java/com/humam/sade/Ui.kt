@@ -186,12 +186,23 @@ fun Activity.ask(title: String, initial: String, onOk: (String) -> Unit) {
  * Kısıtı gevşeten her işlem bu onaydan geçer: düğme belirli bir süre sonra açılır.
  * Amaç yasaklamak değil, anlık isteği kararla değiştirmek.
  */
-fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, onOk: () -> Unit) {
+fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: Boolean = false, onOk: () -> Unit) {
     // Kilit yetkisi açıksa bekleme yerine PIN sorulur.
     if (Db.pinOn) {
         askPin("$title\n\nBu işlem PIN gerektiriyor.") { pin ->
             if (Db.checkPin(pin)) onOk() else toast("PIN yanlış")
         }
+        return
+    }
+    // Ayarlarda bekleme kapalıysa (varsayılan): ayar düzenlemede doğrudan, diğerlerinde tek dokunuş onay
+    if (!Db.slowSettings) {
+        if (quick) { onOk(); return }
+        AlertDialog.Builder(this, Look.dialogTheme)
+            .setTitle(title)
+            .apply { if (msg.isNotEmpty()) setMessage(msg) }
+            .setNegativeButton("Vazgeç", null)
+            .setPositiveButton("Onayla") { _, _ -> onOk() }
+            .show()
         return
     }
     val d = AlertDialog.Builder(this, Look.dialogTheme)

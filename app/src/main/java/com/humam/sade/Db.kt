@@ -336,6 +336,39 @@ object Db {
     fun catWait(k: Int): Int = int("catWait_$k", if (k == 3) 30 else 15)
     fun setCatWait(k: Int, v: Int) = putInt("catWait_$k", v.coerceIn(0, 120))
 
+    /** Ayarlarda kısıt gevşetirken geri sayımlı bekleme (varsayılan kapalı: ayar pratik olsun). */
+    var slowSettings: Boolean
+        get() = bool("slowSettings", false)
+        set(v) = putBool("slowSettings", v)
+
+    /** İş/ders oturumları için günlük ayrı hak (dk). Kategori hakkından düşmez. */
+    var workCap: Int
+        get() = int("workCap", 180)
+        set(v) = putInt("workCap", v.coerceIn(0, 600))
+
+    fun isWork(pkg: String): Boolean = sp.getBoolean("sessW_$pkg", false) && sessionEnd(pkg) > System.currentTimeMillis()
+    fun setWork(pkg: String, v: Boolean) = sp.edit().putBoolean("sessW_$pkg", v).apply()
+
+    /** Bugünkü iş/ders oturumları: (paket, başlangıç, planlanan bitiş) */
+    fun workSessions(): List<Triple<String, Long, Long>> {
+        if (str("wsDay") != today()) return emptyList()
+        return str("ws").split(";").mapNotNull {
+            val p = it.split(",")
+            if (p.size == 3) Triple(p[0], p[1].toLongOrNull() ?: return@mapNotNull null, p[2].toLongOrNull() ?: return@mapNotNull null) else null
+        }
+    }
+
+    fun addWorkSession(pkg: String, start: Long, end: Long) {
+        val list = workSessions() + Triple(pkg, start, end)
+        sp.edit().putString("wsDay", today()).putString("ws", list.joinToString(";") { "${it.first},${it.second},${it.third}" }).apply()
+    }
+
+    /** Oturum erken biterse (çıkış, yeni oturum) planlanan bitişi kısalt. */
+    fun closeWorkSession(pkg: String, at: Long) {
+        val list = workSessions().map { if (it.first == pkg && it.third > at && it.second < at) Triple(it.first, it.second, at) else it }
+        sp.edit().putString("wsDay", today()).putString("ws", list.joinToString(";") { "${it.first},${it.second},${it.third}" }).apply()
+    }
+
     var featTasks: Boolean
         get() = bool("featTasks", true)
         set(v) = putBool("featTasks", v)
@@ -412,7 +445,7 @@ object Db {
     fun sessionEnd(pkg: String): Long = sp.getLong("sess_$pkg", 0L)
     fun sessionStart(pkg: String): Long = sp.getLong("sessS_$pkg", 0L)
     fun setSession(pkg: String, start: Long, end: Long) =
-        sp.edit().putLong("sessS_$pkg", start).putLong("sess_$pkg", end).remove("sessL_$pkg").apply()
+        sp.edit().putLong("sessS_$pkg", start).putLong("sess_$pkg", end).remove("sessL_$pkg").remove("sessW_$pkg").apply()
 
     /** Oturumdaki uygulamadan çıkış anı (0 = içeride). */
     fun sessionLeft(pkg: String): Long = sp.getLong("sessL_$pkg", 0L)

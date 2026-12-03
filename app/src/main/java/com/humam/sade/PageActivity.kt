@@ -91,7 +91,7 @@ abstract class PageActivity : BaseActivity() {
             if (internal) return@toggle
             if (c) { onChange(true); return@toggle }
             internal = true; sw.isChecked = true; internal = false
-            slowConfirm(text, "Bu özelliği kapatmak istediğine emin misin?", 15) {
+            slowConfirm(text, "Bu özelliği kapatmak istediğine emin misin?", 15, quick = true) {
                 internal = true; sw.isChecked = false; internal = false
                 onChange(false)
             }
