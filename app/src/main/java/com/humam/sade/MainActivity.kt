@@ -112,7 +112,7 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}"
         root.removeAllViews()
         root.setBackgroundColor(Look.bg)
         val keepPage = if (::pager.isInitialized) pager.page else 1
@@ -138,7 +138,7 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}") build()
+        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -377,34 +377,102 @@ class MainActivity : BaseActivity() {
         favBox.removeAllViews()
         val source = apps.ifEmpty { Apps.cache }
         if (source.isEmpty()) return
-        val cards = ArrayList<View>()
+
+        class Fav(val title: String, val sub: String, val dimmed: Boolean, val icon: android.graphics.drawable.Drawable?,
+                  val folderLetter: String?, val click: () -> Unit, val long: () -> Unit)
+        val favs = ArrayList<Fav>()
         for (k in Db.favorites) {
             if (k.startsWith("folder:")) {
                 val name = k.removePrefix("folder:")
                 val items = Db.folders[name] ?: continue
-                cards += card(name, "${items.size} uygulama  ›", false, { openDrawer(name) }, { folderMenu(name) })
+                favs += Fav(name, "${items.size} uygulama  ›", false, null, name.take(1).uppercase(java.util.Locale("tr")),
+                    { openDrawer(name) }, { folderMenu(name) })
                 continue
             }
             val e = source.firstOrNull { it.key == k } ?: continue
             val d = Policy.decide(this, e.pkg)
-            cards += card(e.label, statusLine(e, d), d is Policy.Decision.Block, { open(e) }, { appMenu(e) },
-                if (Look.icons) Apps.icon(this, e) else null)
+            favs += Fav(e.label, statusLine(e, d), d is Policy.Decision.Block, Apps.icon(this, e), null, { open(e) }, { appMenu(e) })
         }
-        if (cards.isEmpty()) {
+        if (favs.isEmpty()) {
             favBox.addView(label("Yukarı kaydır → uygulamalar\nUygulamaya uzun bas → favorilere ekle", 15f, Look.dim))
             return
         }
-        val gap = dp(10)
-        var i = 0
-        while (i < cards.size) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (j in 0 until 2) {
-                val lp = LinearLayout.LayoutParams(0, dp(84), 1f)
-                if (j == 0) lp.rightMargin = gap / 2 else lp.leftMargin = gap / 2
-                if (i + j < cards.size) row.addView(cards[i + j], lp) else row.addView(View(this), lp)
+
+        fun iconView(f: Fav, size: Int): View =
+            if (f.icon != null) ImageView(this).apply {
+                setImageDrawable(Look.styleIcon(f.icon))
+                if (f.dimmed) alpha = 0.35f
+                layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+            } else label(f.folderLetter ?: "•", size * 0.42f, Look.fg).apply {
+                gravity = Gravity.CENTER
+                background = cardBg(size / 3)
+                layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
             }
-            favBox.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = gap })
-            i += 2
+
+        when (Look.favStyle) {
+            1 -> { // simge ızgarası: 4 sütun, simge + altında isim
+                var i = 0
+                while (i < favs.size) {
+                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    for (j in 0 until 4) {
+                        val lp = LinearLayout.LayoutParams(0, WRAP, 1f)
+                        if (i + j >= favs.size) { row.addView(View(this), lp); continue }
+                        val f = favs[i + j]
+                        row.addView(LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER_HORIZONTAL
+                            setPadding(0, dp(8), 0, dp(8))
+                            addView(iconView(f, 52))
+                            addView(label(f.title, 12f, if (f.dimmed) Look.dim else Look.fg).apply {
+                                gravity = Gravity.CENTER
+                                maxLines = 1
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                                setPadding(dp(2), dp(6), dp(2), 0)
+                            }, LinearLayout.LayoutParams(MATCH, WRAP))
+                            setOnClickListener { f.click() }
+                            setOnLongClickListener { f.long(); true }
+                        }, lp)
+                    }
+                    favBox.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+                    i += 4
+                }
+            }
+            2 -> { // liste: simge + isim, sağda durum
+                for (f in favs) {
+                    favBox.addView(LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(7), 0, dp(7))
+                        addView(iconView(f, 34))
+                        addView(label(f.title, 20f, if (f.dimmed) Look.dim else Look.fg).apply {
+                            maxLines = 1
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            setPadding(dp(14), 0, dp(8), 0)
+                        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                        addView(label(f.sub, 12f, Look.gray))
+                        setOnClickListener { f.click() }
+                        setOnLongClickListener { f.long(); true }
+                    }, LinearLayout.LayoutParams(MATCH, WRAP))
+                }
+            }
+            else -> { // kartlar
+                val gap = dp(10)
+                var i = 0
+                while (i < favs.size) {
+                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    for (j in 0 until 2) {
+                        val lp = LinearLayout.LayoutParams(0, dp(84), 1f)
+                        if (j == 0) lp.rightMargin = gap / 2 else lp.leftMargin = gap / 2
+                        if (i + j < favs.size) {
+                            val f = favs[i + j]
+                            row.addView(card(f.title, f.sub, f.dimmed, f.click, f.long,
+                                if (Look.colored) f.icon else null), lp)
+                        } else row.addView(View(this), lp)
+                    }
+                    favBox.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = gap })
+                    i += 2
+                }
+            }
         }
     }
 
@@ -515,7 +583,7 @@ class MainActivity : BaseActivity() {
         val ctx = applicationContext
         Thread {
             val list = Apps.load(ctx)
-            if (Look.icons) Apps.preloadIcons(ctx)
+            if (Look.icons || Look.favStyle != 0) Apps.preloadIcons(ctx)
             runOnUiThread {
                 apps = list
                 val placed = Auto.apply(list)
@@ -633,7 +701,7 @@ class MainActivity : BaseActivity() {
                 is AppEntry -> {
                     style(tv); tv.text = r.label; tv.setTextColor(colorFor(r))
                     if (Look.icons) {
-                        val ic = Apps.icon(this@MainActivity, r)?.mutate()
+                        val ic = Apps.icon(this@MainActivity, r)?.let { Look.styleIcon(it) }
                         ic?.setBounds(0, 0, dp(30), dp(30))
                         ic?.alpha = if (colorFor(r) == Look.dim) 90 else 255
                         tv.setCompoundDrawablesRelative(ic, null, null, null)

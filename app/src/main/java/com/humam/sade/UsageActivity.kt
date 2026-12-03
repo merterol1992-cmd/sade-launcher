@@ -52,7 +52,7 @@ class UsageActivity : PageActivity() {
             })
             val frac = (ms / max).coerceIn(0.02f, 1f)
             val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            bar.addView(View(this).apply { setBackgroundColor(if (c.limit > 0 && ms >= c.limit * 60_000L) Look.fg else Look.gray) },
+            bar.addView(View(this).apply { setBackgroundColor(if (c.limit > 0 && ms >= c.limit * 60_000L) Look.fg else if (Look.colored) Look.catColor(Auto.reportKind(pkg)).let { k -> if (k == Look.gray) Look.accent else k } else Look.gray) },
                 LinearLayout.LayoutParams(0, dp(2), frac))
             bar.addView(View(this), LinearLayout.LayoutParams(0, dp(2), 1f - frac + 0.0001f))
             body.addView(bar)

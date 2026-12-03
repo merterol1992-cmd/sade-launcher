@@ -136,7 +136,7 @@ class WeekActivity : PageActivity() {
                 val pct = if (total > 0) ms * 100 / total else 0
                 val before = byKindPrev[k] ?: 0L
                 val arrow = when { before == 0L -> ""; ms < before -> "  ↓"; ms > before -> "  ↑"; else -> "" }
-                body.addView(pair(Auto.kindName(k), "${Usage.fmt(ms)}  ·  %$pct$arrow"))
+                body.addView(pair(Auto.kindName(k), "${Usage.fmt(ms)}  ·  %$pct$arrow", Look.catColor(k)))
             }
             val distract = (byKind[Auto.SOCIAL] ?: 0L) + (byKind[Auto.VIDEO] ?: 0L) + (byKind[Auto.GAME] ?: 0L)
             if (distract > 0) body.addView(hint("Sosyal medya, video ve oyun: haftada ${Usage.fmt(distract)}, günde ortalama ${Usage.fmt(distract / 7)}."))
@@ -203,9 +203,13 @@ class WeekActivity : PageActivity() {
         })
     }
 
-    private fun pair(l: String, r: String): View = LinearLayout(this).apply {
+    private fun pair(l: String, r: String, dot: Int? = null): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         setPadding(0, dp(7), 0, dp(7))
+        if (dot != null && Look.colored) addView(View(this@WeekActivity).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(dot) }
+        }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(10) })
         addView(label(l, 16f), LinearLayout.LayoutParams(0, WRAP, 1f))
         addView(label(r, 15f, Look.gray), LinearLayout.LayoutParams(WRAP, WRAP))
     }

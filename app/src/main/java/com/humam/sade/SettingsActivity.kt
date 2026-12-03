@@ -327,7 +327,10 @@ class SettingsActivity : PageActivity() {
     private fun lookPage() {
         title("Görünüm")
         action("Tema: ${Look.THEMES[Db.theme]}  ›") {
-            choose("Tema", Look.THEMES.toList()) { Db.theme = it; recreate() }
+            choose("Tema", Look.THEMES.toList()) { Db.theme = it; Db.favStyleRaw = -1; recreate() }
+        }
+        action("Favoriler: ${Look.FAV_STYLES[Look.favStyle]}  ›") {
+            choose("Ana ekranda favoriler", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; recreate() }
         }
         action("Yazı tipi: ${Look.FONTS[Db.font].first}  ›") {
             choose("Yazı tipi", Look.FONTS.map { it.first }) { Db.font = it; recreate() }

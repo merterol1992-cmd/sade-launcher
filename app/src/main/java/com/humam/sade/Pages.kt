@@ -135,7 +135,7 @@ class TasksPage(private val a: Activity) {
             }
         }
 
-        for (g in Goals.groups) groupBlock(g)
+        Goals.groups.forEachIndexed { i, g -> groupBlock(g, Look.paletteColor(i)) }
 
         if (Goals.groups.isEmpty()) {
             list.addView(a.label("Grup yok. Sağ üstten ekle.", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
@@ -145,7 +145,7 @@ class TasksPage(private val a: Activity) {
         })
     }
 
-    private fun groupBlock(g: Goal) {
+    private fun groupBlock(g: Goal, color: Int = Look.gray) {
         val open = g.tasks.count { !it.done }
         val isCollapsed = g.id in collapsed
         val head = LinearLayout(a).apply {
@@ -155,7 +155,10 @@ class TasksPage(private val a: Activity) {
             setOnClickListener { if (!collapsed.add(g.id)) collapsed.remove(g.id); refresh() }
             setOnLongClickListener { groupMenu(g); true }
         }
-        head.addView(a.label((if (isCollapsed) "›  " else "") + g.name.uppercase(Locale("tr")), 12f, Look.gray).apply {
+        if (Look.colored) head.addView(View(a).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(color) }
+        }, LinearLayout.LayoutParams(a.dp(8), a.dp(8)).apply { rightMargin = a.dp(10) })
+        head.addView(a.label((if (isCollapsed) "›  " else "") + g.name.uppercase(Locale("tr")), 12f, if (Look.colored) color else Look.gray).apply {
             letterSpacing = 0.15f
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(a.label(if (open > 0) "$open" else "", 12f, Look.dim).apply { setPadding(0, 0, a.dp(14), 0) })
@@ -380,7 +383,7 @@ class TodayPage(private val a: Activity) {
         if (Usage.granted(a)) {
             section("Seri")
             val sc = card()
-            val big = a.label("…", 34f).apply { typeface = Look.thin }
+            val big = a.label("…", 34f, if (Look.colored) Look.accent else Look.fg).apply { typeface = Look.thin }
             val sub = a.label("", 13f, Look.gray)
             val saved = a.label("", 14f, Look.fg).apply { setPadding(0, a.dp(8), 0, 0) }
             sc.addView(big); sc.addView(sub); sc.addView(saved)
@@ -413,12 +416,12 @@ class TodayPage(private val a: Activity) {
                 val ms = t.perApp.filter { Auto.kindOf(it.key) == k }.values.sum()
                 val lim = Db.catLimit(k)
                 if (ms < 60_000 && lim == 0) continue
-                c.addView(pair(Auto.kindName(k), Usage.fmt(ms) + if (lim > 0) " / $lim dk" else ""))
+                c.addView(pair(Auto.kindName(k), Usage.fmt(ms) + if (lim > 0) " / $lim dk" else "", Look.catColor(k)))
             }
             c.addView(HistView(a, t.hours), LinearLayout.LayoutParams(MATCH, a.dp(64)).apply { topMargin = a.dp(10); bottomMargin = a.dp(8) })
             for ((pkg, ms) in t.perApp.entries.filter { it.value >= 60_000 }.sortedByDescending { it.value }.take(5)) {
                 val lim = Db.cfg(pkg).limit
-                c.addView(pair(Apps.labelOf(a, pkg), Usage.fmt(ms) + if (lim > 0) " / $lim dk" else ""))
+                c.addView(pair(Apps.labelOf(a, pkg), Usage.fmt(ms) + if (lim > 0) " / $lim dk" else "", Look.catColor(Auto.reportKind(pkg))))
             }
             list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))
             val links = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
@@ -510,9 +513,13 @@ class TodayPage(private val a: Activity) {
         })
     }
 
-    private fun pair(l: String, r: String): View = LinearLayout(a).apply {
+    private fun pair(l: String, r: String, dot: Int? = null): View = LinearLayout(a).apply {
         orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         setPadding(0, a.dp(5), 0, a.dp(5))
+        if (dot != null && Look.colored) addView(View(a).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(dot) }
+        }, LinearLayout.LayoutParams(a.dp(8), a.dp(8)).apply { rightMargin = a.dp(10) })
         addView(a.label(l, 15f), LinearLayout.LayoutParams(0, WRAP, 1f))
         addView(a.label(r, 14f, Look.gray))
     }
@@ -543,7 +550,7 @@ fun Activity.openHeld(h: NotifService.Held) {
 
 /** 24 saatlik kullanım çubukları. Alt etikette 0 · 6 · 12 · 18. */
 class HistView(ctx: Context, private val hours: LongArray) : View(ctx) {
-    private val bar = Paint().apply { color = Look.gray; isAntiAlias = true }
+    private val bar = Paint().apply { color = if (Look.colored) Look.accent else Look.gray; alpha = if (Look.colored) 150 else 255; isAntiAlias = true }
     private val now = Paint().apply { color = Look.fg; isAntiAlias = true }
     private val txt = Paint().apply {
         color = Look.dim; isAntiAlias = true
@@ -584,7 +591,13 @@ fun Activity.notifGroupView(
         setPadding(a.dp(16), a.dp(10), a.dp(6), a.dp(6))
     }
     val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    head.addView(a.label("${Apps.labelOf(a, pkg)}  ·  ${group.size}", 13f, Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
+    if (Look.colored) {
+        Apps.cache.firstOrNull { it.pkg == pkg }?.let { Apps.icon(a, it) }?.let { ic ->
+            head.addView(android.widget.ImageView(a).apply { setImageDrawable(ic) },
+                LinearLayout.LayoutParams(a.dp(20), a.dp(20)).apply { rightMargin = a.dp(10) })
+        }
+    }
+    head.addView(a.label("${Apps.labelOf(a, pkg)}  ·  ${group.size}", 13f, if (Look.colored) Look.fg else Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
     head.addView(a.label("temizle", 13f, Look.gray).apply {
         setPadding(a.dp(12), a.dp(8), a.dp(10), a.dp(8))
         setOnClickListener { group.forEach { remove(it) }; onChange() }

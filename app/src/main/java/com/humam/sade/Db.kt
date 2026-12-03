@@ -252,6 +252,10 @@ object Db {
     var textSize: Int // 0 küçük, 1 normal, 2 büyük
         get() = int("textSize", 1)
         set(v) = putInt("textSize", v)
+    /** -1 = temaya göre */
+    var favStyleRaw: Int
+        get() = int("favStyle", -1)
+        set(v) = putInt("favStyle", v)
     var grayAlways: Boolean
         get() = bool("grayAlways", false)
         set(v) = putBool("grayAlways", v)

@@ -32,6 +32,47 @@ object Look {
     /** Renkli temalarda uygulama ikonları gösterilir. */
     val icons: Boolean get() = Db.theme >= 2
     val light: Boolean get() = Db.theme == 1 || Db.theme == 3
+    val colored: Boolean get() = Db.theme >= 2
+
+    /** Favori görünümü: 0 kartlar, 1 simge ızgarası, 2 liste. Seçilmediyse temaya göre. */
+    val favStyle: Int get() = Db.favStyleRaw.let { if (it >= 0) it else if (colored) 1 else 0 }
+    val FAV_STYLES = arrayOf("Kartlar", "Simge ızgarası", "Liste")
+
+    /** Kategori renkleri (yalnızca renkli temada; diğerlerinde gri). */
+    fun catColor(k: Int): Int {
+        if (!colored) return gray
+        val dark = !light
+        return when (k) {
+            1 -> if (dark) Color.rgb(232, 112, 132) else Color.rgb(204, 70, 96)    // sosyal medya
+            2 -> if (dark) Color.rgb(240, 165, 80) else Color.rgb(196, 118, 24)    // video
+            3 -> if (dark) Color.rgb(160, 130, 236) else Color.rgb(112, 82, 204)   // oyun
+            4 -> if (dark) Color.rgb(72, 196, 143) else Color.rgb(30, 150, 100)    // iletişim
+            else -> gray
+        }
+    }
+
+    private val PALETTE_DARK = intArrayOf(
+        Color.rgb(91, 155, 255), Color.rgb(72, 196, 143), Color.rgb(240, 165, 80),
+        Color.rgb(232, 112, 132), Color.rgb(160, 130, 236), Color.rgb(64, 186, 206)
+    )
+    private val PALETTE_LIGHT = intArrayOf(
+        Color.rgb(26, 102, 232), Color.rgb(30, 150, 100), Color.rgb(196, 118, 24),
+        Color.rgb(204, 70, 96), Color.rgb(112, 82, 204), Color.rgb(20, 140, 160)
+    )
+
+    /** Görev grupları vb. için sıralı renk. */
+    fun paletteColor(i: Int): Int {
+        if (!colored) return gray
+        val p = if (light) PALETTE_LIGHT else PALETTE_DARK
+        return p[Math.floorMod(i, p.size)]
+    }
+
+    /** Siyah/Beyaz temada simgeleri gri tona çevirir. */
+    fun styleIcon(d: android.graphics.drawable.Drawable): android.graphics.drawable.Drawable {
+        val m = d.constantState?.newDrawable()?.mutate() ?: d.mutate()
+        if (!colored) m.colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+        return m
+    }
 
     var bg = Color.BLACK
     var fg = Color.WHITE
