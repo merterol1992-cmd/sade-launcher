@@ -40,12 +40,13 @@ class MainActivity : BaseActivity() {
     private lateinit var home: LinearLayout
     private lateinit var drawer: LinearLayout
     private lateinit var favBox: LinearLayout
-    private lateinit var tasksBox: LinearLayout
-    private lateinit var weekRow: InfoRow
-    private lateinit var prayerRow: InfoRow
-    private lateinit var modeRow: InfoRow
-    private lateinit var usageRow: InfoRow
-    private lateinit var notifRow: InfoRow
+    private lateinit var prayerTv: TextView
+    private lateinit var modeTv: TextView
+    private lateinit var notifTv: TextView
+    private lateinit var dots: TextView
+    private lateinit var pager: Pager
+    private lateinit var tasksPage: TasksPage
+    private lateinit var todayPage: TodayPage
     private lateinit var contentCard: LinearLayout
     private lateinit var contentText: TextView
     private lateinit var contentSrc: TextView
@@ -79,7 +80,15 @@ class MainActivity : BaseActivity() {
                 if (e1 == null) return false
                 val dy = e2.y - e1.y
                 val dx = e2.x - e1.x
+                // yatay: sayfalar arası (çekmece kapalıyken)
+                if (abs(dx) > abs(dy) * 1.3f && abs(dx) > dp(70)) {
+                    if (drawer.visibility == View.VISIBLE) return false
+                    goPage(if (dx > 0) pager.page - 1 else pager.page + 1)
+                    return true
+                }
                 if (abs(dy) < abs(dx) || abs(dy) < dp(70)) return false
+                // dikey hareketler yalnızca ana sayfada (yan sayfalar kaydırılabilir listeler)
+                if (drawer.visibility != View.VISIBLE && pager.page != 1) return false
                 if (drawer.visibility == View.VISIBLE) {
                     if (dy > 0 && !listView.canScrollVertically(-1)) { closeDrawer(); return true }
                     return false
@@ -89,7 +98,7 @@ class MainActivity : BaseActivity() {
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                if (drawer.visibility == View.VISIBLE) return false
+                if (drawer.visibility == View.VISIBLE || pager.page != 1) return false
                 if (!FocusService.lock()) toast("Çift dokunup kilitlemek için Odak servisini aç")
                 return true
             }
@@ -104,10 +113,20 @@ class MainActivity : BaseActivity() {
         themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}"
         root.removeAllViews()
         root.setBackgroundColor(Look.bg)
+        val keepPage = if (::pager.isInitialized) pager.page else 1
         home = buildHome()
+        tasksPage = TasksPage(this)
+        todayPage = TodayPage(this)
+        pager = Pager(this).apply {
+            addPage(tasksPage.view)
+            addPage(home)
+            addPage(todayPage.view)
+            onPage = { p -> onPageShown(p) }
+        }
         drawer = buildDrawer().apply { visibility = View.GONE }
-        root.addView(home, FrameLayout.LayoutParams(MATCH, MATCH))
+        root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
+        pager.post { pager.go(if (keepPage == 0 && !Db.featTasks) 1 else keepPage, false) }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -121,6 +140,8 @@ class MainActivity : BaseActivity() {
         NotifService.onChange = { runOnUiThread { refreshStatus() } }
         reloadApps()
         refreshHome()
+        when (pager.page) { 0 -> tasksPage.refresh(); 2 -> todayPage.refresh() }
+        if (intent?.getIntExtra(EXTRA_PAGE, -1) == 0) { intent.removeExtra(EXTRA_PAGE); goPage(0) }
         handler.removeCallbacks(ticker)
         handler.post(ticker)
     }
@@ -139,10 +160,26 @@ class MainActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         closeDrawer()
+        val p = intent?.getIntExtra(EXTRA_PAGE, 1) ?: 1
+        if (::pager.isInitialized) goPage(p)
+    }
+
+    private fun goPage(p: Int) {
+        if (p == 0 && !Db.featTasks) return
+        pager.go(p)
+    }
+
+    private fun onPageShown(p: Int) {
+        updateDots()
+        when (p) {
+            0 -> tasksPage.refresh()
+            2 -> todayPage.refresh()
+        }
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (drawer.visibility != View.VISIBLE && pager.page != 1) { pager.go(1); return }
         if (drawer.visibility != View.VISIBLE) return
         if (folder != null) { folder = null; filter(search.text.toString(), false) } else closeDrawer()
     }
@@ -157,7 +194,7 @@ class MainActivity : BaseActivity() {
             setOnLongClickListener { openSettings(); true }
         }
 
-        // üst şerit: tarih (takvim) · ayarlar
+        // üst şerit: tarih · ayarlar
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -173,40 +210,37 @@ class MainActivity : BaseActivity() {
         top.addView(date, LinearLayout.LayoutParams(0, WRAP, 1f))
         top.addView(icon(R.drawable.ic_tune, Look.gray) { openSettings() })
 
+        // saat + yanında küçük durum yazıları
+        val clockRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val clock = TextClock(this).apply {
             format24Hour = "HH:mm"; format12Hour = "HH:mm"
-            textSize = 76f * Look.scale
+            textSize = 64f * Look.scale
             setTextColor(Look.fg)
             typeface = Look.thin
             includeFontPadding = false
             setOnClickListener { openClock() }
         }
-
-        // bilgi satırları: solda başlık, sağda değer — tamamı dokunulabilir
-        val info = LinearLayout(this).apply {
+        clockRow.addView(clock, LinearLayout.LayoutParams(WRAP, WRAP))
+        val status = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(14), 0, 0)
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, 0, 0)
         }
-        tasksBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(10), 0, dp(4))
-        }
-        info.addView(tasksBox, LinearLayout.LayoutParams(MATCH, WRAP))
-        weekRow = InfoRow(info, { startActivity(Intent(this, WeekActivity::class.java)) })
-        prayerRow = InfoRow(info, { openSettings() })
-        modeRow = InfoRow(info, { modeMenu() })
-        usageRow = InfoRow(info, { startActivity(Intent(this, UsageActivity::class.java)) })
-        notifRow = InfoRow(info, { startActivity(Intent(this, NotificationsActivity::class.java)) }) {
-            NotifService.clear(); NotifService.clearSystem(); refreshStatus(); toast("Bildirimler temizlendi")
-        }
+        prayerTv = small(status, 14f, Look.fg) { openSettings() }
+        modeTv = small(status, 13f, Look.gray) { modeMenu() }
+        notifTv = small(status, 13f, Look.gray) { pager.go(2) }
+        clockRow.addView(status, LinearLayout.LayoutParams(0, WRAP, 1f))
 
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        contentText = label("", 17f, Look.fg).apply { setLineSpacing(0f, 1.3f) }
-        contentSrc = label("", 12f, Look.gray).apply { setPadding(0, dp(10), 0, 0) }
+        contentText = label("", 16f, Look.fg).apply { setLineSpacing(0f, 1.3f) }
+        contentSrc = label("", 12f, Look.gray).apply { setPadding(0, dp(8), 0, 0) }
         contentCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBg()
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+            setPadding(dp(20), dp(16), dp(20), dp(16))
             addView(contentText)
             addView(contentSrc)
             setOnClickListener {
@@ -215,26 +249,30 @@ class MainActivity : BaseActivity() {
             }
         }
 
-        // alt şerit: telefon · (yukarı kaydır) · kamera
+        // alt şerit: telefon · sayfa noktaları · kamera
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(6), 0, 0)
         }
         bottom.addView(icon(R.drawable.ic_phone, Look.fg) { openPhone() })
-        bottom.addView(icon(R.drawable.ic_up, Look.dim) { openDrawer() }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        dots = label("", 14f, Look.gray).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.4f
+            setOnClickListener { openDrawer() }
+        }
+        bottom.addView(dots, LinearLayout.LayoutParams(0, dp(52), 1f))
         bottom.addView(icon(R.drawable.ic_camera, Look.fg) { openCamera() })
 
         col.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
-        col.addView(clock)
-        col.addView(info, LinearLayout.LayoutParams(MATCH, WRAP))
+        col.addView(clockRow, LinearLayout.LayoutParams(MATCH, WRAP))
         val favScroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(16), 0, dp(16))
+                setPadding(0, dp(20), 0, dp(16))
                 addView(favBox, LinearLayout.LayoutParams(MATCH, WRAP))
             }, FrameLayout.LayoutParams(MATCH, MATCH))
         }
@@ -242,6 +280,23 @@ class MainActivity : BaseActivity() {
         col.addView(contentCard, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP))
         return col
+    }
+
+    /** Saatin yanındaki sağa yaslı küçük satır. */
+    private fun small(parent: LinearLayout, size: Float, color: Int, onClick: () -> Unit): TextView {
+        val tv = label("", size, color).apply {
+            gravity = Gravity.END
+            maxLines = 2
+            setPadding(0, dp(3), 0, dp(3))
+            setOnClickListener { onClick() }
+        }
+        parent.addView(tv, LinearLayout.LayoutParams(MATCH, WRAP))
+        return tv
+    }
+
+    private fun updateDots() {
+        val p = if (::pager.isInitialized) pager.page else 1
+        dots.text = (0..2).joinToString(" ") { if (it == p) "●" else "·" }
     }
 
     /** Tek renk çizgi simge, 52dp dokunma alanı. */
@@ -253,99 +308,6 @@ class MainActivity : BaseActivity() {
         setPadding(p, p, p, p)
         layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
         setOnClickListener { onClick() }
-    }
-
-    /** Ana ekran bilgi satırı: sol başlık, sağ değer. Sağ taraf ayrıca tıklanabilir olabilir. */
-    private inner class InfoRow(parent: LinearLayout, onClick: () -> Unit, onRight: (() -> Unit)? = null) {
-        val left: TextView = label("", 17f)
-        val right: TextView = label("", 15f, Look.gray).apply { gravity = Gravity.END }
-        val root: LinearLayout = LinearLayout(this@MainActivity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(44)
-            setOnClickListener { onClick() }
-            addView(this@InfoRow.left, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(this@InfoRow.right, LinearLayout.LayoutParams(WRAP, WRAP))
-        }
-
-        init {
-            if (onRight != null) {
-                right.setPadding(dp(16), dp(10), 0, dp(10))
-                right.setOnClickListener { onRight() }
-            }
-            parent.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
-        }
-
-        fun set(l: String, r: String, leftColor: Int = Look.fg) {
-            left.text = l
-            left.setTextColor(leftColor)
-            right.text = r
-            root.visibility = View.VISIBLE
-        }
-
-        fun hide() { root.visibility = View.GONE }
-    }
-
-    // ------------------------------------------------------------ günün 3 işi
-
-    private fun refreshTasks() {
-        tasksBox.removeAllViews()
-        if (!Db.featTasks) { tasksBox.visibility = View.GONE; return }
-        tasksBox.visibility = View.VISIBLE
-        val tasks = Db.tasks.filter { it.text.isNotBlank() }
-        if (tasks.isEmpty()) {
-            tasksBox.addView(label("Günün 3 işini yaz  ›", 16f, Look.gray).apply {
-                minHeight = dp(40)
-                gravity = Gravity.CENTER_VERTICAL
-                setOnClickListener { editTasks() }
-            })
-            return
-        }
-        tasks.forEachIndexed { i, t ->
-            tasksBox.addView(label((if (t.done) "●  " else "○  ") + t.text, 17f, if (t.done) Look.dim else Look.fg).apply {
-                minHeight = dp(40)
-                gravity = Gravity.CENTER_VERTICAL
-                maxLines = 2
-                paintFlags = if (t.done) paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
-                else paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv()
-                setOnClickListener {
-                    val all = Db.tasks.filter { it.text.isNotBlank() }
-                    all.getOrNull(i)?.let { it.done = !it.done }
-                    Db.tasks = all
-                    refreshTasks()
-                }
-                setOnLongClickListener { editTasks(); true }
-            })
-        }
-    }
-
-    private fun editTasks() {
-        val cur = Db.tasks.filter { it.text.isNotBlank() }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), 0)
-        }
-        val fields = (0 until 3).map { i ->
-            EditText(this).apply {
-                hint = "${i + 1}. iş"
-                isSingleLine = true
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                setText(cur.getOrNull(i)?.text ?: "")
-            }.also { box.addView(it) }
-        }
-        android.app.AlertDialog.Builder(this, Look.dialogTheme)
-            .setTitle("Bugünün 3 işi")
-            .setView(box)
-            .setNegativeButton("Vazgeç", null)
-            .setPositiveButton("Kaydet") { _, _ ->
-                Db.tasks = fields.mapIndexed { i, f ->
-                    val text = f.text.toString().trim()
-                    val old = cur.getOrNull(i)
-                    Db.Task(text, old != null && old.text == text && old.done)
-                }.filter { it.text.isNotEmpty() }
-                refreshTasks()
-            }
-            .show()
     }
 
     private fun openPhone() {
@@ -371,26 +333,23 @@ class MainActivity : BaseActivity() {
     }
 
     private fun refreshStatus() {
-        refreshTasks()
-        if (WeekActivity.due()) weekRow.set("Haftalık muhasebe hazır", "aç  ›") else weekRow.hide()
         // namaz vakti
-        if (!Db.hasLocation) prayerRow.set("Namaz vakti", "konum gir", Look.gray)
+        prayerTv.text = if (!Db.hasLocation) "vakit için konum gir"
         else {
             val n = PrayerTimes.next(Db.lat, Db.lon, Db.offsets)
-            prayerRow.set("${n.name}  ${PrayerTimes.hhmm(n.minuteOfDay)}", PrayerTimes.remaining(n.minutesLeft))
+            "${n.name} ${PrayerTimes.hhmm(n.minuteOfDay)} · ${PrayerTimes.remaining(n.minutesLeft)}"
         }
         // mod
         val a = Policy.current()
-        if (a.mode.id == 0 && !a.manual) modeRow.set("Serbest", "mod seç", Look.gray)
-        else modeRow.set(a.mode.name, Policy.untilText(a.until))
-        // kullanım
-        if (Usage.granted(this)) {
-            val t = Usage.today(this)
-            usageRow.set("Ekran  ${Usage.fmt(t.total)}", "${t.unlocks} açılış", Look.gray)
-        } else usageRow.hide()
-        // bildirim
+        modeTv.text = if (a.mode.id == 0 && !a.manual) "Serbest"
+        else listOf(a.mode.name, Policy.untilText(a.until)).filter { it.isNotEmpty() }.joinToString("\n")
+        // bildirim (yalnızca varsa)
         val c = NotifService.count()
-        if (c > 0) notifRow.set("$c bildirim bekliyor", "temizle") else notifRow.hide()
+        notifTv.visibility = if (c > 0) View.VISIBLE else View.GONE
+        notifTv.text = "$c bildirim  ›"
+        if (WeekActivity.due()) { notifTv.visibility = View.VISIBLE; notifTv.text = (if (c > 0) "$c bildirim · " else "") + "muhasebe hazır  ›" }
+        updateDots()
+        if (::pager.isInitialized && pager.page == 2) todayPage.refresh()
     }
 
     private fun showContent() {
@@ -587,7 +546,7 @@ class MainActivity : BaseActivity() {
     private fun openDrawer(inFolder: String? = null) {
         folder = inFolder
         filter("", false)
-        home.visibility = View.GONE
+        pager.visibility = View.GONE
         drawer.visibility = View.VISIBLE
         listView.setSelection(0)
         if (inFolder == null) {
@@ -606,7 +565,7 @@ class MainActivity : BaseActivity() {
         folder = null
         if (search.text.isNotEmpty()) search.setText("")
         drawer.visibility = View.GONE
-        home.visibility = View.VISIBLE
+        pager.visibility = View.VISIBLE
     }
 
     private fun colorFor(e: AppEntry): Int {
@@ -851,6 +810,7 @@ class MainActivity : BaseActivity() {
     }
 
     companion object {
+        const val EXTRA_PAGE = "page"
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }

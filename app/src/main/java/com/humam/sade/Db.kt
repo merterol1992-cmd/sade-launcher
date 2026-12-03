@@ -305,7 +305,11 @@ object Db {
         get() = str("weeklySeen")
         set(v) = putStr("weeklySeen", v)
 
-    // ---------------------------------------------------------------- günün 3 işi
+    var goalsJson: String
+        get() = str("goals")
+        set(v) = putStr("goals", v)
+
+    // ---------------------------------------------------------------- günün 3 işi (eski, taşınır)
 
     class Task(var text: String, var done: Boolean)
 

@@ -1,0 +1,171 @@
+package com.humam.sade
+
+import android.Manifest
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Hedef grubu (Dernek, Okul, Kişisel...) ve içindeki işler. */
+class Goal(val id: Long, var name: String) {
+    val tasks = mutableListOf<GoalTask>()
+}
+
+class GoalTask(val id: Long, var text: String, var done: Boolean = false, var remindAt: Long = 0L)
+
+object Goals {
+    val groups = mutableListOf<Goal>()
+    private var loaded = false
+    private var seq = 0L
+
+    fun newId(): Long {
+        val t = System.currentTimeMillis()
+        seq = if (t > seq) t else seq + 1
+        return seq
+    }
+
+    fun load(ctx: Context) {
+        if (loaded) return
+        Db.init(ctx)
+        loaded = true
+        groups.clear()
+        val raw = Db.goalsJson
+        if (raw.isEmpty()) {
+            groups += Goal(1, "Dernek")
+            groups += Goal(2, "Okul")
+            groups += Goal(3, "Kişisel").apply {
+                // eski "günün 3 işi" kayıtları taşınır
+                Db.tasks.filter { it.text.isNotBlank() }.forEach { tasks += GoalTask(newId(), it.text, it.done) }
+            }
+            save()
+            return
+        }
+        runCatching {
+            val a = JSONArray(raw)
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                val g = Goal(o.getLong("id"), o.getString("n"))
+                val ta = o.optJSONArray("t") ?: JSONArray()
+                for (j in 0 until ta.length()) {
+                    val t = ta.getJSONObject(j)
+                    g.tasks += GoalTask(t.getLong("id"), t.getString("x"), t.optBoolean("d"), t.optLong("r"))
+                }
+                groups += g
+            }
+        }
+    }
+
+    fun save() {
+        val a = JSONArray()
+        for (g in groups) {
+            val ta = JSONArray()
+            g.tasks.forEach { t ->
+                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt))
+            }
+            a.put(JSONObject().put("id", g.id).put("n", g.name).put("t", ta))
+        }
+        Db.goalsJson = a.toString()
+    }
+
+    fun groupOf(task: GoalTask): Goal? = groups.firstOrNull { task in it.tasks }
+
+    fun find(id: Long): GoalTask? = groups.asSequence().flatMap { it.tasks.asSequence() }.firstOrNull { it.id == id }
+
+    /** Gelecekteki, tamamlanmamış hatırlatıcılar (yakından uzağa). */
+    fun upcoming(): List<GoalTask> {
+        val now = System.currentTimeMillis()
+        return groups.flatMap { it.tasks }.filter { !it.done && it.remindAt > now }.sortedBy { it.remindAt }
+    }
+}
+
+/** Hatırlatıcılar: AlarmManager ile kurulur, telefon yeniden başlarsa yeniden kurulur. */
+object Reminders {
+    private const val CHANNEL = "reminders"
+
+    private fun pi(ctx: Context, id: Long, text: String?): PendingIntent {
+        val i = Intent(ctx, ReminderReceiver::class.java).putExtra("id", id)
+        if (text != null) i.putExtra("text", text)
+        return PendingIntent.getBroadcast(
+            ctx, (id % Int.MAX_VALUE).toInt(), i,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+
+    fun schedule(ctx: Context, t: GoalTask) {
+        cancel(ctx, t.id)
+        if (t.done || t.remindAt <= System.currentTimeMillis()) return
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val p = pi(ctx, t.id, t.text)
+        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        try {
+            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t.remindAt, p)
+            else am.setWindow(AlarmManager.RTC_WAKEUP, t.remindAt, 5 * 60_000L, p)
+        } catch (_: SecurityException) {
+            am.setWindow(AlarmManager.RTC_WAKEUP, t.remindAt, 5 * 60_000L, p)
+        }
+    }
+
+    fun cancel(ctx: Context, id: Long) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        am.cancel(pi(ctx, id, null))
+    }
+
+    fun rescheduleAll(ctx: Context) {
+        Goals.load(ctx)
+        Goals.groups.flatMap { it.tasks }.forEach { schedule(ctx, it) }
+    }
+
+    fun canNotify(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 ||
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun show(ctx: Context, id: Long, text: String) {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Hatırlatıcılar", NotificationManager.IMPORTANCE_HIGH)
+            )
+        }
+        Goals.load(ctx)
+        val group = Goals.find(id)?.let { Goals.groupOf(it)?.name } ?: "Sade"
+        val open = PendingIntent.getActivity(
+            ctx, 1,
+            Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, 0)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val n = Notification.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle(text)
+            .setContentText(group)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .build()
+        try { nm.notify((id % Int.MAX_VALUE).toInt(), n) } catch (_: SecurityException) { }
+    }
+}
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val id = intent.getLongExtra("id", 0L)
+        val text = intent.getStringExtra("text") ?: return
+        Reminders.show(ctx, id, text)
+    }
+}
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == "android.intent.action.MY_PACKAGE_REPLACED") {
+            Reminders.rescheduleAll(ctx)
+        }
+    }
+}

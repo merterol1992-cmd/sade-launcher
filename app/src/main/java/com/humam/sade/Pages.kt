@@ -1,0 +1,438 @@
+package com.humam.sade
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.ActivityOptions
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.os.Build
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+/** Yatay sayfalar: 0 Görevler · 1 Ana ekran · 2 Bugün. Kaydırma hareketle tetiklenir, parmakla sürüklenmez. */
+class Pager(ctx: Context) : HorizontalScrollView(ctx) {
+    val strip = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+    var page = 1
+        private set
+    var onPage: ((Int) -> Unit)? = null
+
+    init {
+        isHorizontalScrollBarEnabled = false
+        overScrollMode = View.OVER_SCROLL_NEVER
+        isFillViewport = true
+        addView(strip, android.widget.FrameLayout.LayoutParams(WRAP, MATCH))
+    }
+
+    fun addPage(v: View) = strip.addView(v, LinearLayout.LayoutParams(1, MATCH))
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        post {
+            for (i in 0 until strip.childCount) {
+                val lp = strip.getChildAt(i).layoutParams
+                lp.width = w
+                strip.getChildAt(i).layoutParams = lp
+            }
+            strip.requestLayout()
+            post { scrollTo(page * w, 0) }
+        }
+    }
+
+    fun go(p: Int, animate: Boolean = true) {
+        val target = p.coerceIn(0, strip.childCount - 1)
+        val changed = target != page
+        page = target
+        if (animate) smoothScrollTo(page * width, 0) else scrollTo(page * width, 0)
+        if (changed) onPage?.invoke(page)
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = false
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: MotionEvent): Boolean = false
+}
+
+// ======================================================================== Görevler
+
+class TasksPage(private val a: Activity) {
+    private val list = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(a.dp(24), a.dp(36), a.dp(24), a.dp(48))
+    }
+    val view: View = ScrollView(a).apply {
+        isVerticalScrollBarEnabled = false
+        addView(list)
+    }
+    private val fmtTime = SimpleDateFormat("d MMM HH:mm", Locale("tr"))
+    private val collapsed = mutableSetOf<Long>()
+
+    fun refresh() {
+        Goals.load(a)
+        list.removeAllViews()
+        val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(a.label("Görevler", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.label("+ grup", 15f, Look.gray).apply {
+            setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
+            setOnClickListener { newGroup() }
+        })
+        list.addView(head)
+
+        // yaklaşan hatırlatıcılar
+        val up = Goals.upcoming().take(5)
+        if (up.isNotEmpty()) {
+            section("Hatırlatıcılar")
+            val card = cardBox()
+            for (t in up) {
+                val g = Goals.groupOf(t)?.name ?: ""
+                card.addView(pairRow(t.text, fmtTime.format(Date(t.remindAt)), Look.fg) { taskMenu(t) }.apply {
+                    contentDescription = g
+                })
+            }
+        }
+
+        for (g in Goals.groups) groupBlock(g)
+
+        if (Goals.groups.isEmpty()) {
+            list.addView(a.label("Grup yok. Sağ üstten ekle.", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
+        }
+        list.addView(a.label("Dokun: tamamlandı · uzun bas: düzenle, hatırlatıcı, taşı, sil", 12f, Look.dim).apply {
+            setPadding(0, a.dp(28), 0, 0)
+        })
+    }
+
+    private fun groupBlock(g: Goal) {
+        val open = g.tasks.count { !it.done }
+        val isCollapsed = g.id in collapsed
+        val head = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(26), 0, a.dp(6))
+            setOnClickListener { if (!collapsed.add(g.id)) collapsed.remove(g.id); refresh() }
+            setOnLongClickListener { groupMenu(g); true }
+        }
+        head.addView(a.label((if (isCollapsed) "›  " else "") + g.name.uppercase(Locale("tr")), 12f, Look.gray).apply {
+            letterSpacing = 0.15f
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.label(if (open > 0) "$open" else "", 12f, Look.dim).apply { setPadding(0, 0, a.dp(14), 0) })
+        head.addView(a.label("+", 22f, Look.gray).apply {
+            setPadding(a.dp(14), 0, a.dp(4), 0)
+            setOnClickListener { addTask(g) }
+        })
+        list.addView(head)
+        if (isCollapsed) return
+
+        val card = cardBox()
+        val ordered = g.tasks.filter { !it.done } + g.tasks.filter { it.done }
+        if (ordered.isEmpty()) {
+            card.addView(a.label("İş ekle  +", 16f, Look.dim).apply {
+                minHeight = a.dp(44); gravity = Gravity.CENTER_VERTICAL
+                setOnClickListener { addTask(g) }
+            })
+        }
+        for (t in ordered) card.addView(taskRow(t))
+    }
+
+    private fun taskRow(t: GoalTask): View {
+        val row = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = a.dp(44)
+            setOnClickListener {
+                t.done = !t.done
+                Goals.save()
+                if (t.done) Reminders.cancel(a, t.id) else Reminders.schedule(a, t)
+                refresh()
+            }
+            setOnLongClickListener { taskMenu(t); true }
+        }
+        row.addView(a.label(if (t.done) "●" else "○", 14f, if (t.done) Look.dim else Look.gray), LinearLayout.LayoutParams(a.dp(26), WRAP))
+        row.addView(a.label(t.text, 17f, if (t.done) Look.dim else Look.fg).apply {
+            maxLines = 3
+            if (t.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        if (t.remindAt > System.currentTimeMillis() && !t.done) {
+            row.addView(a.label(fmtTime.format(Date(t.remindAt)), 12f, Look.gray).apply { setPadding(a.dp(10), 0, 0, 0) })
+        }
+        return row
+    }
+
+    private fun cardBox(): LinearLayout {
+        val c = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            background = a.cardBg(16)
+            setPadding(a.dp(16), a.dp(6), a.dp(16), a.dp(6))
+        }
+        list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))
+        return c
+    }
+
+    private fun section(t: String) {
+        list.addView(a.label(t.uppercase(Locale("tr")), 12f, Look.gray).apply {
+            letterSpacing = 0.15f
+            setPadding(0, a.dp(26), 0, a.dp(6))
+        })
+    }
+
+    private fun pairRow(l: String, r: String, color: Int, onClick: () -> Unit): View = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = a.dp(44)
+        setOnClickListener { onClick() }
+        addView(a.label(l, 16f, color).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(a.label(r, 13f, Look.gray).apply { setPadding(a.dp(10), 0, 0, 0) })
+    }
+
+    // ---- işlemler
+
+    private fun newGroup() = a.ask("Grup adı (ör. Dernek hedefleri)", "") { n ->
+        if (n.isEmpty()) return@ask
+        Goals.groups += Goal(Goals.newId(), n)
+        Goals.save(); refresh()
+    }
+
+    private fun addTask(g: Goal) = a.ask("${g.name} · yeni iş", "") { text ->
+        if (text.isEmpty()) return@ask
+        g.tasks.add(0, GoalTask(Goals.newId(), text))
+        collapsed.remove(g.id)
+        Goals.save(); refresh()
+    }
+
+    private fun groupMenu(g: Goal) {
+        a.choose(g.name, listOf("Yeniden adlandır", "Tamamlananları temizle", "Yukarı taşı", "Grubu sil")) { w ->
+            when (w) {
+                0 -> a.ask("Grup adı", g.name) { n -> if (n.isNotEmpty()) { g.name = n; Goals.save(); refresh() } }
+                1 -> { g.tasks.removeAll { it.done }; Goals.save(); refresh() }
+                2 -> {
+                    val i = Goals.groups.indexOf(g)
+                    if (i > 0) { Goals.groups.removeAt(i); Goals.groups.add(i - 1, g); Goals.save(); refresh() }
+                }
+                3 -> android.app.AlertDialog.Builder(a, Look.dialogTheme)
+                    .setTitle("${g.name} silinsin mi?")
+                    .setMessage("İçindeki ${g.tasks.size} iş de silinir.")
+                    .setNegativeButton("Vazgeç", null)
+                    .setPositiveButton("Sil") { _, _ ->
+                        g.tasks.forEach { Reminders.cancel(a, it.id) }
+                        Goals.groups.remove(g); Goals.save(); refresh()
+                    }.show()
+            }
+        }
+    }
+
+    private fun taskMenu(t: GoalTask) {
+        val hasRem = t.remindAt > System.currentTimeMillis()
+        val items = mutableListOf("Düzenle", if (hasRem) "Hatırlatıcıyı değiştir" else "Hatırlatıcı kur")
+        if (hasRem) items += "Hatırlatıcıyı kaldır"
+        items += "Başka gruba taşı"
+        items += "Sil"
+        a.choose(t.text, items) { w ->
+            when (items[w]) {
+                "Düzenle" -> a.ask("İş", t.text) { n ->
+                    if (n.isNotEmpty()) { t.text = n; Goals.save(); Reminders.schedule(a, t); refresh() }
+                }
+                "Hatırlatıcı kur", "Hatırlatıcıyı değiştir" -> pickReminder(t)
+                "Hatırlatıcıyı kaldır" -> { t.remindAt = 0; Reminders.cancel(a, t.id); Goals.save(); refresh() }
+                "Başka gruba taşı" -> {
+                    val others = Goals.groups.filter { t !in it.tasks }
+                    if (others.isEmpty()) { a.toast("Başka grup yok"); return@choose }
+                    a.choose("Taşı", others.map { it.name }) { i ->
+                        Goals.groupOf(t)?.tasks?.remove(t)
+                        others[i].tasks.add(0, t)
+                        Goals.save(); refresh()
+                    }
+                }
+                "Sil" -> {
+                    Reminders.cancel(a, t.id)
+                    Goals.groupOf(t)?.tasks?.remove(t)
+                    Goals.save(); refresh()
+                }
+            }
+        }
+    }
+
+    /** Hızlı seçenekler + özel tarih/saat. */
+    private fun pickReminder(t: GoalTask) {
+        if (Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(a)) {
+            a.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
+        }
+        val now = Calendar.getInstance()
+        fun at(addDays: Int, h: Int, m: Int) = (now.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_MONTH, addDays); set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m); set(Calendar.SECOND, 0)
+        }.timeInMillis
+        val opts = listOf(
+            "1 saat sonra" to now.timeInMillis + 3600_000L,
+            "Bu akşam 20:00" to at(0, 20, 0),
+            "Yarın 09:00" to at(1, 9, 0),
+            "Tarih ve saat seç…" to -1L
+        ).filter { it.second < 0 || it.second > now.timeInMillis + 60_000 }
+        a.choose("Hatırlat", opts.map { it.first }) { w ->
+            val v = opts[w].second
+            if (v > 0) setReminder(t, v) else {
+                DatePickerDialog(a, Look.dialogTheme, { _, y, mo, d ->
+                    TimePickerDialog(a, Look.dialogTheme, { _, h, mi ->
+                        val c = Calendar.getInstance().apply { set(y, mo, d, h, mi, 0) }
+                        if (c.timeInMillis <= System.currentTimeMillis()) a.toast("Geçmiş bir zaman seçtin")
+                        else setReminder(t, c.timeInMillis)
+                    }, 9, 0, true).show()
+                }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show()
+            }
+        }
+    }
+
+    private fun setReminder(t: GoalTask, at: Long) {
+        t.remindAt = at
+        t.done = false
+        Goals.save()
+        Reminders.schedule(a, t)
+        a.toast("Hatırlatıcı: ${fmtTime.format(Date(at))}")
+        refresh()
+    }
+}
+
+// ======================================================================== Bugün
+
+class TodayPage(private val a: Activity) {
+    private val list = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(a.dp(24), a.dp(36), a.dp(24), a.dp(48))
+    }
+    val view: View = ScrollView(a).apply {
+        isVerticalScrollBarEnabled = false
+        addView(list)
+    }
+    private val timeFmt = SimpleDateFormat("HH:mm", Locale("tr"))
+
+    fun refresh() {
+        list.removeAllViews()
+        list.addView(a.label("Bugün", 30f).apply { typeface = Look.thin })
+
+        if (WeekActivity.due()) {
+            list.addView(card().apply {
+                addView(a.label("Haftalık muhasebe hazır  ›", 17f))
+                setOnClickListener { a.startActivity(Intent(a, WeekActivity::class.java)) }
+            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(16) })
+        }
+
+        // ---- ekran süresi
+        section("Ekran süresi")
+        if (!Usage.granted(a)) {
+            list.addView(a.label("Kullanım erişimi izni yok (Ayarlar › İzinler).", 15f, Look.gray))
+        } else {
+            val t = Usage.today(a)
+            val c = card()
+            c.addView(a.label(Usage.fmt(t.total), 40f).apply { typeface = Look.thin })
+            c.addView(a.label("${t.unlocks} kez açıldı", 13f, Look.gray).apply { setPadding(0, 0, 0, a.dp(8)) })
+            for ((pkg, ms) in t.perApp.entries.filter { it.value >= 60_000 }.sortedByDescending { it.value }.take(5)) {
+                val lim = Db.cfg(pkg).limit
+                c.addView(pair(Apps.labelOf(a, pkg), Usage.fmt(ms) + if (lim > 0) " / $lim dk" else ""))
+            }
+            list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))
+            val links = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+            links.addView(link("Ayrıntılar  ›") { a.startActivity(Intent(a, UsageActivity::class.java)) })
+            links.addView(View(a), LinearLayout.LayoutParams(a.dp(24), 1))
+            links.addView(link("Haftalık muhasebe  ›") { a.startActivity(Intent(a, WeekActivity::class.java)) })
+            list.addView(links)
+        }
+
+        // ---- bekleyen bildirimler
+        val held = NotifService.snapshot()
+        val head = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(26), 0, a.dp(6))
+        }
+        head.addView(a.label("BEKLEYEN BİLDİRİMLER" + if (held.isNotEmpty()) "  ${held.size}" else "", 12f, Look.gray).apply {
+            letterSpacing = 0.15f
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.label("temizle", 14f, Look.gray).apply {
+            setPadding(a.dp(14), a.dp(6), 0, a.dp(6))
+            setOnClickListener {
+                NotifService.clear(); NotifService.clearSystem()
+                a.toast("Bildirimler temizlendi"); refresh()
+            }
+        })
+        list.addView(head)
+
+        if (!NotifService.connected) {
+            list.addView(a.label("Bildirim erişimi kapalı (Ayarlar › İzinler).", 15f, Look.gray))
+        } else if (held.isEmpty()) {
+            list.addView(a.label("Bekleyen bildirim yok.", 15f, Look.dim))
+        } else {
+            for ((pkg, items) in held.groupBy { it.pkg }) {
+                val c = card()
+                c.addView(a.label("${Apps.labelOf(a, pkg)}  ·  ${items.size}", 12f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(2)) })
+                for (h in items.take(4)) {
+                    c.addView(a.label(timeFmt.format(Date(h.time)) + "  " + h.title + if (h.text.isNotEmpty()) "\n" + h.text else "", 15f).apply {
+                        maxLines = 3
+                        setPadding(0, a.dp(6), 0, a.dp(6))
+                        setOnClickListener { NotifService.remove(h); a.openHeld(h); refresh() }
+                        setOnLongClickListener { NotifService.remove(h); refresh(); true }
+                    })
+                }
+                if (items.size > 4) c.addView(a.label("+${items.size - 4} daha", 13f, Look.dim).apply {
+                    setPadding(0, a.dp(4), 0, a.dp(4))
+                    setOnClickListener { a.startActivity(Intent(a, NotificationsActivity::class.java)) }
+                })
+                list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = a.dp(10) })
+            }
+        }
+        list.addView(a.label("Dokun: aç · uzun bas: sil", 12f, Look.dim).apply { setPadding(0, a.dp(16), 0, 0) })
+    }
+
+    private fun card(): LinearLayout = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL
+        background = a.cardBg(16)
+        setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))
+    }
+
+    private fun section(t: String) {
+        list.addView(a.label(t.uppercase(Locale("tr")), 12f, Look.gray).apply {
+            letterSpacing = 0.15f
+            setPadding(0, a.dp(26), 0, a.dp(6))
+        })
+    }
+
+    private fun pair(l: String, r: String): View = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, a.dp(5), 0, a.dp(5))
+        addView(a.label(l, 15f), LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(a.label(r, 14f, Look.gray))
+    }
+
+    private fun link(t: String, onClick: () -> Unit): TextView = a.label(t, 14f, Look.gray).apply {
+        setPadding(0, a.dp(12), 0, a.dp(4))
+        setOnClickListener { onClick() }
+    }
+}
+
+/** Bekletilen bir bildirimi açar (Android 14 arka plan başlatma kuralına uygun). */
+fun Activity.openHeld(h: NotifService.Held) {
+    val pi = h.intent
+    if (pi == null) { Apps.start(this, null, h.pkg); return }
+    try {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val opts = ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            pi.send(this, 0, null, null, null, null, opts.toBundle())
+        } else {
+            pi.send()
+        }
+    } catch (_: Exception) {
+        Apps.start(this, null, h.pkg)
+    }
+}

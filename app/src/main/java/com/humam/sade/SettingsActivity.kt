@@ -54,8 +54,8 @@ class SettingsActivity : PageActivity() {
         note("Pazar 18:00'den sonra ana ekranda hatırlatılır. Her zaman: ekran süresi satırı › Haftalık muhasebe.")
         guardedToggle("Niyet sorusu (bekleme ekranında)", Db.featIntent) { Db.featIntent = it }
         note("Bekletmeli bir uygulamayı açarken \"Ne için açıyorsun?\" sorulur, cevaplar haftalık muhasebede görünür.")
-        toggle("Günün 3 işi (ana ekranda)", Db.featTasks) { Db.featTasks = it }
-        note("Saatin altında. Dokun: tamamlandı · uzun bas: düzenle. Her gün boş başlar.")
+        toggle("Görevler sayfası (ana ekranda sağa kaydır)", Db.featTasks) { Db.featTasks = it }
+        note("Hedef grupları (Dernek, Okul, Kişisel…), işler ve hatırlatıcılar. Hatırlatıcı bildirimi için Android 13+ bildirim izni istenir.")
         pinSwitch = toggle("Kilit yetkisi (PIN)", Db.pinOn) { on -> onPinToggle(on) }
         note("Açıkken kısıtları gevşeten her işlem (engel kaldırma, limit artırma, mod/takvim gevşetme, özellik kapatma) bekleme yerine PIN ister. PIN'i güvendiğin birine koydur. Not: Erişilebilirlik servisini sistem ayarlarından kapatmayı engelleyemez.")
 
