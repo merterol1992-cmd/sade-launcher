@@ -455,7 +455,7 @@ class MainActivity : BaseActivity() {
             val (done, total) = Yol.todayScore()
             val due = Yol.dueCount()
             val parts = mutableListOf<String>()
-            if (total > 0) parts += "yol $done/$total"
+            if (total > 0) parts += "dava yolum $done/$total"
             if (due > 0) parts += "$due hal hatır"
             if (Fikir.enabled) Fikir.inbox().size.takeIf { it > 0 }?.let { parts += "$it fikir" }
             if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "gün sonu muhasebesi"

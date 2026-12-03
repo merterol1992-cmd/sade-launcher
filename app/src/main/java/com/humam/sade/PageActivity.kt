@@ -74,7 +74,7 @@ abstract class PageActivity : BaseActivity() {
             isChecked = value
             setPadding(0, dp(10), 0, dp(10))
             tintOnOff()
-            setOnCheckedChangeListener { _, c -> onChange(c) }
+            setOnCheckedChangeListener { _, c -> buzz(); onChange(c) }
         }
         col.addView(s)
         return s

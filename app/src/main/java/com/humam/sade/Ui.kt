@@ -206,6 +206,19 @@ fun Context.cardBg(radiusDp: Int = 18): GradientDrawable = GradientDrawable().ap
     setStroke(dp(1), Look.cardStroke)
 }
 
+/** Kısa dokunuş titreşimi (Ayarlar › Görünüm › Titreşim açıksa). */
+fun Context.buzz() {
+    if (!Db.haptic) return
+    runCatching {
+        val v = if (android.os.Build.VERSION.SDK_INT >= 31)
+            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+        else @Suppress("DEPRECATION") (getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator)
+        if (!v.hasVibrator()) return
+        if (android.os.Build.VERSION.SDK_INT >= 29) v.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_TICK))
+        else v.vibrate(android.os.VibrationEffect.createOneShot(12, 120))
+    }
+}
+
 fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
 fun Context.goHome() {
@@ -224,7 +237,7 @@ fun Context.safeStart(i: Intent) {
 fun Activity.choose(title: String, items: List<String>, onPick: (Int) -> Unit) {
     AlertDialog.Builder(this, Look.dialogTheme)
         .setTitle(title)
-        .setItems(items.toTypedArray()) { _, which -> onPick(which) }
+        .setItems(items.toTypedArray()) { _, which -> buzz(); onPick(which) }
         .show()
 }
 

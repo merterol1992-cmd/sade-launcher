@@ -84,6 +84,7 @@ class FocusService : AccessibilityService() {
         override fun run() {
             check()
             runCatching { nudges() }
+            runCatching { Koc.tick(this@FocusService, current, fgSince, (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) }
             current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             handler.postDelayed(this, 5000)
         }
@@ -134,6 +135,7 @@ class FocusService : AccessibilityService() {
             val left = Db.sessionLeft(pkg)
             if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
             current = pkg
+            Koc.onForeground(pkg)
             warnPkg = null
             fgSince = now
             lastReminder = fgSince
@@ -410,7 +412,7 @@ class FocusService : AccessibilityService() {
             val on = now - screenOnSince
             if (on >= every * 60_000L && now - lastBreakNudge >= every * 60_000L) {
                 lastBreakNudge = now
-                showNudge("${on / 60_000} dk'dır ekrandasın. Gözlerini dinlendir, kısa bir mola?")
+                showNudge(Koc.nudgeBreak(on / 60_000))
                 return
             }
         }
@@ -423,7 +425,7 @@ class FocusService : AccessibilityService() {
             val last = appNudgeAt[pkg] ?: 0L
             if (last < fgSince || now - last >= sess * 60_000L) {
                 appNudgeAt[pkg] = now
-                showNudge("$name'da ${(now - fgSince) / 60_000} dk oldu.")
+                showNudge(Koc.nudgeSession(name, (now - fgSince) / 60_000))
                 return
             }
         }
@@ -434,7 +436,7 @@ class FocusService : AccessibilityService() {
             val key = Db.today() + pkg
             if (key !in dailyWarned && Usage.todayMs(this, pkg) >= daily * 60_000L) {
                 dailyWarned += key
-                showNudge("$name bugün ${Usage.fmt(Usage.todayMs(this, pkg))} oldu. Sınır koymak istersen: Bugün › Öneriler.")
+                showNudge(Koc.nudgeDaily(name, Usage.fmt(Usage.todayMs(this, pkg))))
             }
         }
     }

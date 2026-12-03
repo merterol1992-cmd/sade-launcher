@@ -82,6 +82,34 @@ object Pano {
         }
     }
 
+    /**
+     * Resmi döndürür ve/veya kırpar; yeni dosya adını döndürür (önbellek için yeni ad).
+     * crop: 0..1 oranlarında (sol, üst, sağ, alt), döndürmeden SONRA uygulanır.
+     */
+    fun transform(ctx: Context, file: String, degrees: Int, crop: android.graphics.RectF?): String? = try {
+        val src = File(dir(ctx), file)
+        var bmp = BitmapFactory.decodeFile(src.path) ?: throw IllegalStateException()
+        if (degrees % 360 != 0) {
+            val m = android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }
+            val r = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            if (r !== bmp) bmp.recycle()
+            bmp = r
+        }
+        if (crop != null) {
+            val l = (crop.left * bmp.width).toInt().coerceIn(0, bmp.width - 1)
+            val t = (crop.top * bmp.height).toInt().coerceIn(0, bmp.height - 1)
+            val w = ((crop.right - crop.left) * bmp.width).toInt().coerceIn(1, bmp.width - l)
+            val h = ((crop.bottom - crop.top) * bmp.height).toInt().coerceIn(1, bmp.height - t)
+            val c = Bitmap.createBitmap(bmp, l, t, w, h)
+            if (c !== bmp) bmp.recycle()
+            bmp = c
+        }
+        val nf = File(dir(ctx), "${Goals.newId()}.jpg")
+        FileOutputStream(nf).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        bmp.recycle()
+        nf.name
+    } catch (_: Throwable) { null }
+
     fun remove(ctx: Context, it: PanoItem) {
         if (it.type == "img") File(dir(ctx), it.file).delete()
         items.remove(it); save()

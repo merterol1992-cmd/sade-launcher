@@ -89,6 +89,7 @@ class SettingsActivity : PageActivity() {
             "yol" -> yolPage()
             "backup" -> backupPage()
             "genc" -> gencPage()
+            "koc" -> kocPage()
             else -> hub()
         }
     }
@@ -123,8 +124,9 @@ class SettingsActivity : PageActivity() {
     private fun hub() {
         title("Ayarlar")
         setupSub = navRow("Kurulum ve izinler", "", "setup")
+        navRow("Koç", "Akıllı hatırlatmalar: çok kullanım, gece, namaz, gün sonu", "koc")
         navRow("Gençler için kurulum", "Yaşa göre hazır ayar, sorumlu PIN'i, ayar kilidi", "genc")
-        navRow("Yol (dava adamı modu)", "On Tavsiye: namaz, Kur'an, zikir, hal hatır, muhasebe, ezan", "yol")
+        navRow("Dava Yolum", "On Tavsiye: namaz, Kur'an, zikir, hal hatır, muhasebe, ezan", "yol")
         navRow("Özellikler", "Namaz modu, sayaç, oturum, muhasebe, niyet, görevler, PIN", "features")
         navRow("Kategoriler", "Sosyal medya, video, oyun: kural, günlük hak, bekleme", "cats")
         navRow("Bildirimler", "Öncelikli uygulamalar, bekletme kuralları", "notif")
@@ -274,6 +276,24 @@ class SettingsActivity : PageActivity() {
         note("Yalnızca PIN açıkken geçerli. Bir kez açınca 10 dakika boyunca tekrar sormaz.")
     }
 
+    // ================================================================ koç
+
+    private fun kocPage() {
+        title("Koç")
+        note("Telefon kullanımına bakıp yerinde ve az bildirim gönderir. Yapay zekâ değil, telefonda çalışan kurallardır; hiçbir veri dışarı gitmez.")
+        toggle("Koç açık", Koc.enabled) { Db.setFlag("koc", it) }
+        action("Günde en çok: ${Koc.maxPerDay} bildirim  ›") {
+            val opts = listOf(2, 3, 5, 8)
+            choose("Günde en çok", opts.map { "$it bildirim" }) { Db.setFlagInt("kocMax", opts[it]); recreate() }
+        }
+        section("Ne zaman konuşur")
+        note("• Son bir saatte dikkat dağıtan uygulamalara 8 kez ya da daha çok girdiysen\n• Bir kategoride günlük hakkının %80'ine geldiysen (hak yoksa 90 dk)\n• Gece 23:30'dan sonra sosyal medya, video ya da oyundaysan\n• Gün içinde 50'den çok kilit açtıysan\n• Sabah bir kez (günün tavsiyesi / niyet) ve akşam bir kez (gün özeti)\n• Dava Yolum açıksa: vakit girmeden 10 dk önce dikkat dağıtıcıdaysan, vakit girdikten 40 dk sonra namaz işaretlenmediyse \"Kıldın mı?\" (Kıldım düğmesiyle)")
+        section("Ne zaman susar")
+        note("• Ekran kapalıyken\n• Sessizlik ve Sohbet sırasında\n• İki bildirim arasında 30 dakikadan az varsa (namaz soruları hariç)\n• Günlük sınıra ulaşınca\n• Bildirimdeki \"Bugün sus\" düğmesine basınca")
+        section("Ses")
+        note(if (Db.featYol) "Dava Yolum açık: hatırlatmalar ayet, hadis ve On Tavsiye eksenli." else "Dava Yolum kapalı: sade, dijital denge dili. Dava Yolum'u açınca ses değişir.")
+    }
+
     // ================================================================ gençler için kurulum
 
     private class Preset(
@@ -298,7 +318,7 @@ class SettingsActivity : PageActivity() {
                 append("Uyku ${h(p.sleepStart)}–${h(p.sleepEnd)}. ")
                 if (p.school) append("Hafta içi 08:30–15:30 okul saatinde sosyal medya kapalı. ")
                 if (p.taskGate) append("Günün işleri bitmeden sosyal medya, video ve oyun açılmaz. ")
-                append("Yol sayfası düşük hedeflerle açık.")
+                append("Dava Yolum düşük hedeflerle açık.")
             })
         }
         section("Sorumlu")
@@ -319,7 +339,7 @@ class SettingsActivity : PageActivity() {
     }
 
     private fun applyPreset(p: Preset) {
-        slowConfirm(p.name, "Kategori kuralları, uyku ve okul saatleri, görev kilidi ve Yol ayarları bu profile göre değişecek. Mevcut takvim silinip yerine bu profilin takvimi konacak.", 5, quick = false) {
+        slowConfirm(p.name, "Kategori kuralları, uyku ve okul saatleri, görev kilidi ve Dava Yolum ayarları bu profile göre değişecek. Mevcut takvim silinip yerine bu profilin takvimi konacak.", 5, quick = false) {
             Db.setCatRule(Auto.SOCIAL, 1); Db.setCatLimit(Auto.SOCIAL, p.social); Db.setCatWait(Auto.SOCIAL, 30)
             Db.setCatRule(Auto.VIDEO, 1); Db.setCatLimit(Auto.VIDEO, p.video); Db.setCatWait(Auto.VIDEO, 30)
             Db.setCatRule(Auto.GAME, 1); Db.setCatLimit(Auto.GAME, p.game); Db.setCatWait(Auto.GAME, 30)
@@ -448,6 +468,7 @@ class SettingsActivity : PageActivity() {
 
     private fun lookPage() {
         title("Görünüm")
+        toggle("Titreşim (seçim, sayaç, zikir)", Db.haptic) { Db.haptic = it }
         action("Tema: ${Look.THEMES[Db.theme]}  ›") {
             choose("Tema", Look.THEMES.toList()) { Db.theme = it; Db.favStyleRaw = -1; recreate() }
         }
@@ -583,9 +604,9 @@ class SettingsActivity : PageActivity() {
     // ================================================================ kaydet
 
     private fun yolPage() {
-        title("Yol")
+        title("Dava Yolum")
         note("Hasan el-Bennâ'nın On Tavsiyesi etrafında günlük takip. Ana ekranın en solundaki sayfa. Her parça ayrı açılıp kapanır; veriler yalnızca bu telefonda kalır.")
-        toggle("Yol sayfası", Db.featYol) { Db.featYol = it; Yol.scheduleEzan(this) }
+        toggle("Dava Yolum modu", Db.featYol) { Db.featYol = it; Yol.scheduleEzan(this) }
 
         section("Parçalar")
         for ((k, t, sub) in Yol.PILLARS) {
@@ -604,6 +625,10 @@ class SettingsActivity : PageActivity() {
         }
         note("Bekleme ekranındaki zikir (${Db.zikrText}) bu listede aynı adla varsa sayısı buraya da eklenir.")
 
+        section("Gün sonu muhasebesi soruları")
+        note("Hangileri sorulsun? Az ama samimi sorulan soru, çok ama geçiştirilen sorudan iyidir.")
+        Yol.QUESTIONS.forEachIndexed { i, q -> toggle("${i + 1}. $q", Yol.flag("q$i", true)) { Yol.setFlag("q$i", it) } }
+
         section("Hatırlatmalar")
         toggle("Ezan vaktinde \"Namaza kalk\" bildirimi", Yol.flag("ezan", true)) { Yol.setFlag("ezan", it); Yol.scheduleEzan(this) }
         note("Tavsiye 1. Namaz vakti ayarlarındaki konum ve temkin kullanılır.")
@@ -615,7 +640,7 @@ class SettingsActivity : PageActivity() {
 
     private fun backupPage() {
         title("Yedekleme")
-        note("Ayarlar, modlar, görevler, panolar (resimleriyle), Yol kayıtları ve muhasebeler tek bir .zip dosyasına yazılır. Yedekler telefondaki İndirilenler › ${Backup.FOLDER} klasöründe durur; uygulama silinse de kalır. Telefon değiştirirken bu dosyayı yeni telefona taşıman yeterli.")
+        note("Ayarlar, modlar, görevler, panolar (resimleriyle), Dava Yolum kayıtları ve muhasebeler tek bir .zip dosyasına yazılır. Yedekler telefondaki İndirilenler › ${Backup.FOLDER} klasöründe durur; uygulama silinse de kalır. Telefon değiştirirken bu dosyayı yeni telefona taşıman yeterli.")
         backupInfo = note(Backup.lastText())
         toggle("Her gün otomatik yedekle", Db.autoBackup) { Db.autoBackup = it }
         note("Günde bir kez, ana ekran açıldığında arka planda. Son 7 yedek tutulur.")

@@ -36,7 +36,7 @@ class WeekActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title("Haftalık muhasebe")
-        note("Son 7 gün, önceki 7 günle karşılaştırılır: ekran süresi, Yol ve gün sonu muhasebeleri bir arada.")
+        note("Son 7 gün, önceki 7 günle karşılaştırılır: ekran süresi, Dava Yolum ve gün sonu muhasebeleri bir arada.")
         body = box()
         Db.weeklySeen = weekKey()
         if (!Usage.granted(this)) {
@@ -195,7 +195,7 @@ class WeekActivity : PageActivity() {
 
     /** Yol: son 7 gün, önceki 7 günle; muhasebe sorularında en zayıf olanlar. */
     private fun yolSection() {
-        sectionIn("Yol")
+        sectionIn("Dava Yolum")
         val now = (0 until 7).map { Yol.day(Yol.dayKey(it)) }
         val prev = (7 until 14).map { Yol.day(Yol.dayKey(it)) }
         fun cmp(a: Int, b: Int) = when { a > b -> "  ↑"; a < b -> "  ↓"; else -> "" }
@@ -219,11 +219,11 @@ class WeekActivity : PageActivity() {
             val answered = now.filter { Yol.muhasebeDone(it) }
             sectionIn("Gün sonu muhasebeleri")
             if (answered.isEmpty()) {
-                body.addView(hint("Bu hafta gün sonu muhasebesi yapılmadı. Yatsıdan sonra Yol sayfasında çıkar."))
+                body.addView(hint("Bu hafta gün sonu muhasebesi yapılmadı. Yatsıdan sonra Dava Yolum sayfasında çıkar."))
             } else {
                 body.addView(pair("Yapılan muhasebe", "${answered.size} / 7 gün"))
                 val yes = IntArray(10) { q -> answered.count { it.optInt("m$q") == 1 } }
-                val weakest = (0 until 10).sortedBy { yes[it] }.take(3).filter { yes[it] < answered.size }
+                val weakest = Yol.activeQuestions().sortedBy { yes[it] }.take(3).filter { yes[it] < answered.size }
                 for (q in weakest) body.addView(pair(Yol.QUESTIONS[q], "${yes[q]} / ${answered.size}"))
                 if (weakest.isNotEmpty()) body.addView(hint("En çok zorlandığın üç madde yukarıda. Gelecek hafta bunlardan birini seçip üzerine git."))
                 else body.addView(hint("Bütün sorulara her gün evet dedin. Kendine karşı dürüst olduğundan emin ol."))

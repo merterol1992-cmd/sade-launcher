@@ -113,7 +113,7 @@ class FikirActivity : BaseActivity() {
             val b = label(k, 14f).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(8), dp(12), dp(8))
-                setOnClickListener { kind = i; paintKinds() }
+                setOnClickListener { buzz(); kind = i; paintKinds() }
             }
             kindBtns += b
             row.addView(b, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(6) })
@@ -145,7 +145,7 @@ class FikirActivity : BaseActivity() {
             setPadding(dp(24), dp(10), 0, dp(10)); setOnClickListener { save() }
         })
         col.addView(bottom)
-        col.addView(label("Sonra Yol sayfasındaki gelen kutusundan görevlere, panoya ya da sohbet konularına taşırsın.", 12f, Look.dim).apply {
+        col.addView(label("Sonra Dava Yolum sayfasındaki gelen kutusundan görevlere, panoya ya da sohbet konularına taşırsın.", 12f, Look.dim).apply {
             setPadding(0, dp(12), 0, 0)
         })
         if (intent.getBooleanExtra("voice", false)) et.post { voice() }

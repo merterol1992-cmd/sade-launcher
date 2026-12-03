@@ -39,7 +39,7 @@ class YolPage(private val a: Activity) {
 
         // başlık
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(a.label("Yol", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.label("Dava Yolum", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(a.label("On Tavsiye", 14f, Look.gray).apply {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
             setOnClickListener { showBenna() }
@@ -59,11 +59,13 @@ class YolPage(private val a: Activity) {
         }, lp(12))
 
         silenceBlock()
-        if (Fikir.enabled) inboxBlock()
 
         if (Yol.muhasebeOpen() && !Yol.muhasebeDone(o)) muhasebeBlock(o)
 
+        // öncelik: namaz, hal hatır, gelen kutusu
         if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("nafile")) namazBlock(o)
+        if (Yol.on("ilgi")) ilgiBlock()
+        if (Fikir.enabled) inboxBlock()
         if (Yol.on("kuran")) kuranBlock(o)
         if (Yol.on("zikir")) zikirBlock(o)
         if (Yol.on("hadis")) hadisBlock(o)
@@ -72,11 +74,10 @@ class YolPage(private val a: Activity) {
         if (Yol.on("ezber")) ezberBlock(o)
         if (Yol.on("kitap")) kitapBlock(o)
         if (Yol.on("spor")) sporBlock(o)
-        if (Yol.on("ilgi")) ilgiBlock()
-        if (Yol.muhasebeDone(o)) {
-            section("Muhasebe")
+        if (Yol.muhasebeOpen() && Yol.muhasebeDone(o)) {
+            section("Gün sonu muhasebesi")
             list.addView(card().apply {
-                addView(a.label("Bugün ${Yol.muhasebeYes(o)} / 10 evet", 17f))
+                addView(a.label("Bugün ${Yol.muhasebeYes(o)} / ${Yol.activeQuestions().size} evet", 17f))
                 addView(a.label("Dokun: cevapları düzelt", 12f, Look.gray))
                 setOnClickListener { Yol.edit { for (i in 0 until 10) it.remove("m$i") }; refresh() }
             }, lp(0))
@@ -115,16 +116,7 @@ class YolPage(private val a: Activity) {
 
     private fun inboxBlock() {
         val items = Fikir.inbox()
-        val th = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, a.dp(26), 0, a.dp(6))
-        }
-        th.addView(a.label("GELEN KUTUSU" + if (items.isNotEmpty()) " · ${items.size}" else "", 12f, if (items.isNotEmpty()) Look.accent else Look.gray).apply {
-            letterSpacing = 0.15f
-        }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        th.addView(a.label("+", 22f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { FikirActivity.open(a) } })
-        list.addView(th)
+        if (!header("inbox", "Gelen kutusu", if (items.isEmpty()) "boş" else "${items.size} fikir", { FikirActivity.open(a) }, accent = items.isNotEmpty())) return
         val c = card()
         if (items.isEmpty()) {
             c.addView(a.label("Boş. Aklına geleni ana ekrandaki ampulle ya da bildirim panelindeki \"Fikir\" kutucuğuyla yakala; burada ayıkla.", 14f, Look.dim).apply {
@@ -182,7 +174,7 @@ class YolPage(private val a: Activity) {
     }
 
     private fun namazBlock(o: org.json.JSONObject) {
-        section("Namaz")
+        if (!header("namaz", "Namaz", "${(0..4).count { o.optBoolean("f$it") }}/5 farz")) return
         val c = card()
         val times = if (Db.hasLocation) runCatching { PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets) }.getOrNull() else null
         if (Yol.on("namaz") || Yol.on("sunnet")) for (i in 0..4) {
@@ -213,8 +205,8 @@ class YolPage(private val a: Activity) {
     }
 
     private fun kuranBlock(o: org.json.JSONObject) {
-        section("Kur'an")
         val n = o.optInt("kuran")
+        if (!header("kuran", "Kur'an", "$n/${Yol.kuranGoal} sayfa")) return
         val c = card()
         val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         row.addView(a.label("$n / ${Yol.kuranGoal} sayfa", 20f, if (n >= Yol.kuranGoal) Look.accent else Look.fg).apply {
@@ -233,7 +225,8 @@ class YolPage(private val a: Activity) {
     }
 
     private fun zikirBlock(o: org.json.JSONObject) {
-        section("Zikir")
+        val zs = Yol.zikirItems().withIndex().joinToString(" · ") { (i, z) -> "${o.optInt("z$i")}/${z.second}" }
+        if (!header("zikir", "Zikir", zs)) return
         val c = card()
         Yol.zikirItems().forEachIndexed { i, (name, target) ->
             val n = o.optInt("z$i")
@@ -247,7 +240,7 @@ class YolPage(private val a: Activity) {
             row.addView(cnt)
             row.setOnClickListener {
                 Yol.addZikir(i, 1)
-                it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                a.buzz()
                 val v = Yol.day().optInt("z$i")
                 cnt.text = "$v / $target"
                 cnt.setTextColor(if (v >= target) Look.accent else Look.gray)
@@ -272,7 +265,7 @@ class YolPage(private val a: Activity) {
 
     private fun hadisBlock(o: org.json.JSONObject) {
         val h = Yol.hadisToday() ?: return
-        section("Günün hadisi")
+        if (!header("hadis", "Günün hadisi", if (o.optBoolean("hadis")) "okundu" else "")) return
         list.addView(card().apply {
             addView(a.label(h.first, 16f).apply { setLineSpacing(0f, 1.3f) })
             addView(a.label("— ${h.second}", 12f, Look.gray).apply { setPadding(0, a.dp(8), 0, a.dp(8)) })
@@ -284,7 +277,7 @@ class YolPage(private val a: Activity) {
 
     private fun arapcaBlock(o: org.json.JSONObject) {
         val (ar, tr) = Yol.arabicToday()
-        section("Günün Arapçası")
+        if (!header("arapca", "Günün Arapçası", if (o.optBoolean("arapca")) "tamam" else "")) return
         list.addView(card().apply {
             addView(a.label(ar, 26f).apply {
                 gravity = Gravity.END
@@ -299,7 +292,7 @@ class YolPage(private val a: Activity) {
     }
 
     private fun orucBlock(o: org.json.JSONObject) {
-        section("Oruç")
+        if (!header("oruc", "Oruç", Yol.hijriText())) return
         val c = card()
         c.addView(a.label(Yol.hijriText(), 17f).apply {
             setOnClickListener {
@@ -329,14 +322,7 @@ class YolPage(private val a: Activity) {
 
     private fun ezberBlock(o: org.json.JSONObject) {
         val all = Yol.ezberler()
-        val th = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, a.dp(26), 0, a.dp(6))
-        }
-        th.addView(a.label("EZBER", 12f, Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        th.addView(a.label("+", 22f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { addEzber() } })
-        list.addView(th)
+        if (!header("ezber", "Ezber", "${all.count { Yol.ezberDue(it) }} tekrar bekliyor", { addEzber() })) return
         val c = card()
         if (all.isEmpty()) {
             c.addView(a.label("Ezberlediğin ya da ezberlemek istediğin sure, dua, hadisleri ekle. Ezberlediklerin 1, 2, 4, 7, 15, 30, 60 gün arayla tekrar için karşına çıkar.", 14f, Look.dim).apply {
@@ -393,8 +379,8 @@ class YolPage(private val a: Activity) {
     }
 
     private fun kitapBlock(o: org.json.JSONObject) {
-        section("Kitap")
         val n = o.optInt("kitap")
+        if (!header("kitap", "Kitap", "$n/${Yol.kitapGoal} sayfa")) return
         val c = card()
         val title = Yol.text("kitapAd")
         c.addView(a.label(title.ifEmpty { "Okuduğun kitabı yaz  ›" }, 15f, if (title.isEmpty()) Look.dim else Look.gray).apply {
@@ -412,8 +398,8 @@ class YolPage(private val a: Activity) {
     }
 
     private fun sporBlock(o: org.json.JSONObject) {
-        section("Spor")
         val w = Yol.sporThisWeek()
+        if (!header("spor", "Spor", "bu hafta $w/${Yol.sporGoal}")) return
         list.addView(card().apply {
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(a.label("Bu hafta $w / ${Yol.sporGoal} gün", 17f, if (w >= Yol.sporGoal) Look.accent else Look.fg), LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -425,14 +411,8 @@ class YolPage(private val a: Activity) {
 
     private fun ilgiBlock() {
         val people = Yol.people()
-        val th = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, a.dp(26), 0, a.dp(6))
-        }
-        th.addView(a.label("HAL HATIR", 12f, Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        th.addView(a.label("+", 22f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { editPerson(null) } })
-        list.addView(th)
+        val dueN = people.count { Yol.due(it) }
+        if (!header("ilgi", "Hal hatır", if (dueN > 0) "$dueN kişi bekliyor" else "", { editPerson(null) }, accent = dueN > 0)) return
         val c = card()
         if (people.isEmpty()) {
             c.addView(a.label("Halini sormak istediğin kardeşlerini ekle; kaç günde bir aranacağını yaz. Vakti gelenler burada ve ana ekranda görünür.", 14f, Look.dim).apply {
@@ -460,15 +440,25 @@ class YolPage(private val a: Activity) {
     }
 
     private fun personMenu(p: Yol.Person) {
-        val items = mutableListOf("Görüştüm (bugün)")
+        val items = mutableListOf("Görüştüm (bugün)", "Bugünün işlerine ekle")
         if (p.phone.isNotBlank()) items += "Ara"
         a.choose(p.name, items) { w ->
-            if (w == 0) {
-                val all = Yol.people()
-                all.firstOrNull { it.name == p.name }?.last = Yol.dayKey()
-                Yol.savePeople(all)
-                refresh()
-            } else Yol.dial(a, p.phone)
+            when (items[w]) {
+                "Görüştüm (bugün)" -> {
+                    val all = Yol.people()
+                    all.firstOrNull { it.name == p.name }?.last = Yol.dayKey()
+                    Yol.savePeople(all)
+                    refresh()
+                }
+                "Bugünün işlerine ekle" -> {
+                    Goals.load(a)
+                    val g = Goals.groups.firstOrNull { it.name == "Hal hatır" } ?: Goal(Goals.newId(), "Hal hatır").also { Goals.groups += it }
+                    g.tasks += GoalTask(Goals.newId(), "${p.name} — halini sor", day = Db.today())
+                    Goals.save()
+                    a.toast("Görevlere eklendi")
+                }
+                else -> Yol.dial(a, p.phone)
+            }
         }
     }
 
@@ -504,10 +494,12 @@ class YolPage(private val a: Activity) {
     }
 
     private fun muhasebeBlock(o: org.json.JSONObject) {
-        section("Gün sonu muhasebesi")
+        val act = Yol.activeQuestions()
+        if (!header("muhasebe", "Gün sonu muhasebesi", "${act.count { o.has("m$it") }}/${act.size} cevaplandı", accent = true)) return
         val c = card()
         c.addView(a.label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 12f, Look.gray).apply { setPadding(0, 0, 0, a.dp(6)) })
-        Yol.QUESTIONS.forEachIndexed { i, q ->
+        for (i in act) {
+            val q = Yol.QUESTIONS[i]
             c.addView(a.label("${i + 1}. $q", 15f).apply { setPadding(0, a.dp(10), 0, a.dp(6)) })
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
             val v = if (o.has("m$i")) o.optInt("m$i") else -1
@@ -525,7 +517,7 @@ class YolPage(private val a: Activity) {
             if (s <= 0) null else "${Yol.PILLARS.first { it.first == k }.second}: $s gün"
         }
         if (parts.isEmpty()) return
-        section("Seriler")
+        if (!header("seri", "Seriler", "")) return
         list.addView(a.label(parts.joinToString("\n"), 14f, Look.gray).apply { setLineSpacing(0f, 1.3f) })
     }
 
@@ -550,6 +542,31 @@ class YolPage(private val a: Activity) {
         AlertDialog.Builder(a, Look.dialogTheme).setTitle(title).setView(box)
             .setPositiveButton("Tamam") { _, _ -> et.text.toString().toIntOrNull()?.let { onOk(it.coerceIn(0, 100000)) } }
             .setNegativeButton("İptal", null).show()
+    }
+
+    /**
+     * Açılır-kapanır bölüm başlığı. Kapalıyken yanında kısa özet görünür.
+     * Döndürür: bölüm açık mı.
+     */
+    private fun header(key: String, title: String, info: String, plus: (() -> Unit)? = null, accent: Boolean = false): Boolean {
+        val open = !Yol.collapsed(key)
+        val th = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(22), 0, a.dp(6))
+            setOnClickListener { a.buzz(); Yol.setCollapsed(key, open); refresh() }
+        }
+        th.addView(a.label((if (open) "▾ " else "▸ ") + title.uppercase(java.util.Locale("tr")), 12f, if (accent) Look.accent else Look.gray).apply {
+            letterSpacing = 0.12f
+        })
+        th.addView(a.label(if (info.isNotEmpty()) "  $info" else "", 12f, Look.dim).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
+            LinearLayout.LayoutParams(0, WRAP, 1f))
+        if (plus != null) th.addView(a.label("+", 22f, Look.gray).apply {
+            setPadding(a.dp(14), 0, a.dp(4), 0)
+            setOnClickListener { a.buzz(); plus() }
+        })
+        list.addView(th)
+        return open
     }
 
     private fun section(t: String) {
@@ -577,7 +594,7 @@ class YolPage(private val a: Activity) {
             if (on) setColor(Look.accent) else { setColor(0); setStroke(a.dp(1), Look.dim) }
         }
         setOnClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            a.buzz()
             click()
         }
     }

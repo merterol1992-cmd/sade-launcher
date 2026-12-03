@@ -26,16 +26,20 @@ class BItem(
     var x: Float, var y: Float, var w: Float, var h: Float,
     var text: String = "",
     var color: Int = 0,        // not rengi sırası
-    var file: String = ""
+    var file: String = "",
+    var tc: Int = 0,           // yazı rengi sırası (0 = otomatik)
+    var fs: Int = 1            // yazı boyu: 0 küçük, 1 normal, 2 büyük, 3 çok büyük
 ) {
-    fun copy() = BItem(id, type, x, y, w, h, text, color, file)
+    fun copy() = BItem(id, type, x, y, w, h, text, color, file, tc, fs)
 }
 
 class Stroke(val color: Int, val width: Float, val alpha: Int, val pts: FloatArray)
 
 class Board(val id: Long, var name: String) {
-    /** Beyaz kâğıt zemin (siyah kalem için) */
-    var paper = false
+    /** Zemin: 0 tema, 1 siyah, 2 beyaz kâğıt, 3 krem */
+    var bg = 0
+    /** Zemin açık renk mi (otomatik kalem/yazı rengi için) */
+    val paper: Boolean get() = when (bg) { 1 -> false; 2, 3 -> true; else -> Look.light }
     val items = mutableListOf<BItem>()
     val strokes = mutableListOf<Stroke>()
 
@@ -43,7 +47,8 @@ class Board(val id: Long, var name: String) {
         val ia = JSONArray()
         items.forEach {
             ia.put(JSONObject().put("id", it.id).put("t", it.type).put("x", it.x.toDouble()).put("y", it.y.toDouble())
-                .put("w", it.w.toDouble()).put("h", it.h.toDouble()).put("tx", it.text).put("c", it.color).put("f", it.file))
+                .put("w", it.w.toDouble()).put("h", it.h.toDouble()).put("tx", it.text).put("c", it.color).put("f", it.file)
+                .put("tc", it.tc).put("fs", it.fs))
         }
         val sa = JSONArray()
         strokes.forEach { s ->
@@ -51,18 +56,19 @@ class Board(val id: Long, var name: String) {
             s.pts.forEach { v -> p.put(Math.round(v * 10000.0) / 10000.0) }
             sa.put(JSONObject().put("c", s.color).put("w", s.width.toDouble()).put("a", s.alpha).put("p", p))
         }
-        return JSONObject().put("id", id).put("n", name).put("i", ia).put("s", sa).put("pp", paper)
+        return JSONObject().put("id", id).put("n", name).put("i", ia).put("s", sa).put("bg", bg)
     }
 
     companion object {
         fun from(o: JSONObject): Board {
             val b = Board(o.getLong("id"), o.optString("n", "Pano"))
-            b.paper = o.optBoolean("pp")
+            b.bg = if (o.has("bg")) o.optInt("bg") else if (o.optBoolean("pp")) 2 else 0
             val ia = o.optJSONArray("i") ?: JSONArray()
             for (k in 0 until ia.length()) {
                 val i = ia.getJSONObject(k)
                 b.items += BItem(i.getLong("id"), i.getString("t"), i.getDouble("x").toFloat(), i.getDouble("y").toFloat(),
-                    i.getDouble("w").toFloat(), i.getDouble("h").toFloat(), i.optString("tx"), i.optInt("c"), i.optString("f"))
+                    i.getDouble("w").toFloat(), i.getDouble("h").toFloat(), i.optString("tx"), i.optInt("c"), i.optString("f"),
+                    i.optInt("tc"), i.optInt("fs", 1))
             }
             val sa = o.optJSONArray("s") ?: JSONArray()
             for (k in 0 until sa.length()) {
@@ -85,7 +91,13 @@ object Boards {
         Color.rgb(246, 224, 138), Color.rgb(184, 228, 178), Color.rgb(170, 204, 245),
         Color.rgb(244, 180, 198), Color.rgb(226, 228, 232)
     )
-    val NOTE_NAMES = arrayOf("Sarı", "Yeşil", "Mavi", "Pembe", "Gri")
+    val NOTE_NAMES = arrayOf("Sarı", "Yeşil", "Mavi", "Pembe", "Gri", "Şeffaf (yalnız yazı)")
+    const val NOTE_CLEAR = 5
+    val TEXT_COLORS = intArrayOf(0, Color.rgb(26, 26, 26), Color.WHITE, Color.rgb(214, 48, 49), Color.rgb(30, 100, 220), Color.rgb(30, 140, 80))
+    val TEXT_NAMES = arrayOf("Otomatik", "Siyah", "Beyaz", "Kırmızı", "Mavi", "Yeşil")
+    val SIZE_NAMES = arrayOf("Küçük", "Normal", "Büyük", "Çok büyük")
+    private val SIZE_F = floatArrayOf(0.75f, 1f, 1.4f, 1.9f)
+    val BG_NAMES = arrayOf("Tema rengi", "Siyah", "Beyaz kâğıt", "Krem")
     val PEN_COLORS = intArrayOf(0, Color.rgb(229, 72, 77), Color.rgb(62, 123, 250), Color.rgb(47, 163, 107), Color.rgb(255, 196, 0),
         Color.rgb(20, 20, 20), Color.WHITE)
     val PEN_NAMES = arrayOf("Zemine göre", "Kırmızı", "Mavi", "Yeşil", "Sarı", "Siyah", "Beyaz")
@@ -158,9 +170,10 @@ object Boards {
     // ---------------------------------------------------------------- çizim
 
     fun penColor(i: Int, paper: Boolean = false): Int =
-        if (i == 0) (if (paper) Color.rgb(20, 20, 20) else Look.fg) else PEN_COLORS[i.coerceIn(0, PEN_COLORS.size - 1)]
+        if (i == 0) (if (paper) Color.rgb(20, 20, 20) else Color.WHITE) else PEN_COLORS[i.coerceIn(0, PEN_COLORS.size - 1)]
 
-    fun bgColor(b: Board): Int = if (b.paper) PAPER else Look.card
+    fun bgColor(b: Board): Int = when (b.bg) { 1 -> Color.BLACK; 2 -> PAPER; 3 -> Color.rgb(245, 238, 220); else -> Look.card }
+    fun dotColor(b: Board): Int = when (b.bg) { 1 -> Color.rgb(38, 38, 38); 2 -> Color.rgb(222, 222, 216); 3 -> Color.rgb(226, 216, 194); else -> Look.cardStroke }
 
     /** Panoyu verilen genişlikte çizer (düzenleyici ve önizleme ortak). */
     fun draw(ctx: Context, c: Canvas, b: Board, widthPx: Int, selected: BItem? = null) {
@@ -181,20 +194,32 @@ object Boards {
                     c.restore()
                 }
             } else {
-                fill.color = NOTE_COLORS[it.color.coerceIn(0, NOTE_COLORS.size - 1)]
-                fill.setShadowLayer(4 * d, 0f, 1.5f * d, Color.argb(60, 0, 0, 0))
-                c.drawRoundRect(r, 8 * d, 8 * d, fill)
-                fill.clearShadowLayer()
-                tp.textSize = (0.045f * u).coerceIn(11 * d, 22 * d)
-                val pad = 0.03f * u
+                val clear = it.color == NOTE_CLEAR
+                if (!clear) {
+                    fill.color = NOTE_COLORS[it.color.coerceIn(0, NOTE_COLORS.size - 1)]
+                    fill.setShadowLayer(4 * d, 0f, 1.5f * d, Color.argb(60, 0, 0, 0))
+                    c.drawRoundRect(r, 8 * d, 8 * d, fill)
+                    fill.clearShadowLayer()
+                }
+                tp.color = if (it.tc in 1 until TEXT_COLORS.size) TEXT_COLORS[it.tc]
+                    else if (clear) (if (b.paper) Color.rgb(26, 26, 26) else Color.WHITE) else Color.rgb(26, 26, 26)
+                tp.textSize = (0.045f * u).coerceIn(11 * d, 22 * d) * SIZE_F[it.fs.coerceIn(0, SIZE_F.size - 1)]
+                val pad = if (clear) 0.01f * u else (0.03f * u).coerceAtMost(r.height() * 0.2f)
                 val lw = (r.width() - 2 * pad).toInt().coerceAtLeast(10)
+                val lineH = tp.fontSpacing * 1.15f
+                val maxLines = ((r.height() - 2 * pad) / lineH).toInt().coerceAtLeast(1)
                 val layout = StaticLayout.Builder.obtain(it.text, 0, it.text.length, tp, lw)
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.15f).build()
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.15f)
+                    .setMaxLines(maxLines).setEllipsize(android.text.TextUtils.TruncateAt.END).build()
                 c.save()
                 c.clipRect(r)
                 c.translate(r.left + pad, r.top + pad)
                 layout.draw(c)
                 c.restore()
+                if (clear && it === selected) {
+                    val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = d; color = Look.gray }
+                    c.drawRect(r, dash)
+                }
             }
             if (it === selected) {
                 val sel = Paint(Paint.ANTI_ALIAS_FLAG).apply {

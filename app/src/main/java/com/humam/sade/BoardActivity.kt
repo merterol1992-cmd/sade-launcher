@@ -84,7 +84,7 @@ class BoardEditor(
         fun tool(id: Int, t: String) {
             val v = a.label(t, 15f).apply {
                 setPadding(dp(11), dp(8), dp(11), dp(8))
-                setOnClickListener { setMode(id) }
+                setOnClickListener { a.buzz(); setMode(id) }
             }
             toolBtns[id] = v
             tools.addView(v)
@@ -163,7 +163,7 @@ class BoardEditor(
     }
 
     private fun boardMenu() {
-        val opts = mutableListOf("Yeni pano", "Adını değiştir", if (board.paper) "Zemin: tema rengi" else "Zemin: beyaz kâğıt")
+        val opts = mutableListOf("Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
         if (embedded) opts += "Tam ekran aç"
         if (Boards.list.size > 1) opts += "Bu panoyu sil"
         a.choose(board.name, opts) { w ->
@@ -177,7 +177,9 @@ class BoardEditor(
                 "Bu panoyu sil" -> a.slowConfirm("${board.name} silinsin mi?", "Panodaki resimler, notlar ve çizimler silinir.", 5, quick = true) {
                     Boards.list.remove(board); Boards.save(); onBoardsChanged()
                 }
-                else -> { board.paper = !board.paper; Boards.save(); paintTools(); canvasView.refreshBg() }
+                else -> a.choose("Zemin rengi", Boards.BG_NAMES.toList()) { c ->
+                    board.bg = c; Boards.save(); paintTools(); canvasView.refreshBg()
+                }
             }
         }
     }
@@ -202,6 +204,20 @@ class BoardEditor(
                 val w = 0.7f
                 val y = (canvasView.visibleCenterY() - w * r / 2).coerceAtLeast(0.02f)
                 board.items += BItem(Goals.newId(), "img", 0.15f, y, w, w * r, "", 0, p.file)
+                Boards.save(); canvasView.invalidate()
+            }
+        }.start()
+    }
+
+    /** Resmi 90° saat yönünde döndürür (dosya yeniden yazılır). */
+    private fun rotate(it: BItem) {
+        Thread {
+            val nf = Pano.transform(a, it.file, 90, null)
+            a.runOnUiThread {
+                if (nf == null) { a.toast("Döndürülemedi"); return@runOnUiThread }
+                val cx = it.x + it.w / 2; val cy = it.y + it.h / 2
+                val w = it.h; val h = it.w
+                it.file = nf; it.w = w; it.h = h; it.x = cx - w / 2; it.y = cy - h / 2
                 Boards.save(); canvasView.invalidate()
             }
         }.start()
@@ -233,8 +249,8 @@ class BoardEditor(
 
     private fun itemMenu(it: BItem) {
         val opts = mutableListOf("Öne getir", "Arkaya gönder")
-        if (it.type == "note") { opts += "Düzenle"; opts += "Renk" }
-        if (it.type == "img") opts += "Tam ekran aç"
+        if (it.type == "note") { opts += "Düzenle"; opts += "Not rengi"; opts += "Yazı rengi"; opts += "Yazı boyu" }
+        if (it.type == "img") { opts += "Döndür"; opts += "Kırp"; opts += "Tam ekran aç" }
         opts += "Kopyala"
         opts += "Sil"
         a.choose(if (it.type == "img") "Resim" else "Not", opts) { w ->
@@ -243,9 +259,13 @@ class BoardEditor(
                 "Öne getir" -> { board.items.remove(it); board.items += it }
                 "Arkaya gönder" -> { board.items.remove(it); board.items.add(0, it) }
                 "Düzenle" -> editNote(it)
-                "Renk" -> a.choose("Not rengi", Boards.NOTE_NAMES.toList()) { c -> it.color = c; Boards.save(); canvasView.invalidate() }
+                "Not rengi" -> a.choose("Not rengi", Boards.NOTE_NAMES.toList()) { c -> it.color = c; Boards.save(); canvasView.invalidate() }
+                "Yazı rengi" -> a.choose("Yazı rengi", Boards.TEXT_NAMES.toList()) { c -> it.tc = c; Boards.save(); canvasView.invalidate() }
+                "Yazı boyu" -> a.choose("Yazı boyu", Boards.SIZE_NAMES.toList()) { c -> it.fs = c; Boards.save(); canvasView.invalidate() }
+                "Döndür" -> rotate(it)
+                "Kırp" -> a.startActivity(Intent(a, CropActivity::class.java).putExtra("board", board.id).putExtra("item", it.id))
                 "Tam ekran aç" -> a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file))
-                "Kopyala" -> board.items += BItem(Goals.newId(), it.type, it.x + 0.04f, it.y + 0.04f, it.w, it.h, it.text, it.color, it.file)
+                "Kopyala" -> board.items += BItem(Goals.newId(), it.type, it.x + 0.04f, it.y + 0.04f, it.w, it.h, it.text, it.color, it.file, it.tc, it.fs)
                 "Sil" -> { board.items.remove(it); canvasView.selected = null }
             }
             Boards.save(); canvasView.invalidate()
@@ -273,6 +293,11 @@ class BoardActivity : BaseActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != Pano.PICK || resultCode != RESULT_OK) return
         data?.data?.let { editor?.addImage(it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        editor?.refresh()
     }
 
     override fun onPause() {
@@ -335,12 +360,14 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     private var pendingSnap: String? = null
     private val u: Float get() = width.toFloat().coerceAtLeast(1f)
     private val bgPaint = Paint().apply { color = Boards.bgColor(board) }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (board.paper) Color.rgb(222, 222, 216) else Look.cardStroke }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Boards.dotColor(board) }
+    /** Sağ alt tutamaçtan boyutlandırma */
+    private var resizing = false
     private var shapeStart: Pair<Float, Float>? = null
 
     fun refreshBg() {
         bgPaint.color = Boards.bgColor(board)
-        dotPaint.color = if (board.paper) Color.rgb(222, 222, 216) else Look.cardStroke
+        dotPaint.color = Boards.dotColor(board)
         invalidate()
     }
     private val livePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -426,11 +453,11 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         override fun onScale(d: ScaleGestureDetector): Boolean {
             val s = selected ?: return false
             val f = d.scaleFactor
-            val nw = (s.w * f).coerceIn(0.1f, 1.6f)
+            val nw = (s.w * f).coerceIn(0.04f, 1.6f)
             val k = nw / s.w
             val cx = s.x + s.w / 2; val cy = s.y + s.h / 2
             s.w = nw
-            s.h = (s.h * k).coerceIn(0.06f, 3f)
+            s.h = (s.h * k).coerceIn(0.025f, 3f)
             s.x = cx - s.w / 2; s.y = cy - s.h / 2
             moved = true
             invalidate()
@@ -542,6 +569,16 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             MotionEvent.ACTION_DOWN -> {
                 moved = false; scaling = false
                 val prev = selected
+                // seçili öğenin sağ alt tutamacı: serbest boyutlandırma
+                val hs = prev
+                val d = resources.displayMetrics.density
+                if (hs != null && hypot(e.x - (hs.x + hs.w) * u, e.y - (hs.y + hs.h) * u) < 26 * d) {
+                    resizing = true; moved = false
+                    lastX = e.x; lastY = e.y
+                    pendingSnap = state()
+                    return
+                }
+                resizing = false
                 selected = hit(e.x, e.y)
                 wasSelected = prev != null && prev === selected
                 lastX = e.x; lastY = e.y
@@ -551,6 +588,17 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             }
             MotionEvent.ACTION_MOVE -> {
                 val s = selected ?: return
+                if (resizing) {
+                    val dx = (e.x - lastX) / u; val dy = (e.y - lastY) / u
+                    if (s.type == "img") {
+                        val ratio = s.h / s.w
+                        s.w = (s.w + dx).coerceIn(0.04f, 1.6f); s.h = s.w * ratio
+                    } else {
+                        s.w = (s.w + dx).coerceIn(0.04f, 1.6f); s.h = (s.h + dy).coerceIn(0.025f, 3f)
+                    }
+                    lastX = e.x; lastY = e.y; moved = true
+                    invalidate(); return
+                }
                 if (e.pointerCount > 1 || scaling) return
                 val dx = e.x - lastX; val dy = e.y - lastY
                 if (!moved && abs(dx) + abs(dy) < 6) return
@@ -571,7 +619,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 if (snap != null && (moved || scaling)) {
                     undoStack.addLast(snap); redoStack.clear(); onChange?.invoke()
                 }
-                scaling = false
+                scaling = false; resizing = false
             }
         }
     }

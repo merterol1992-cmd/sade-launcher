@@ -173,7 +173,7 @@ class GateActivity : BaseActivity() {
                     if (zikr < Db.zikrCount) {
                         zikr++
                         Yol.gateZikr(this@GateActivity, Db.zikrText)
-                        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                        buzz()
                         paintZikr()
                         if (zikrDone() && countdownDone) countTv.text = if (Db.featIntent && choice < 0) "Niyetini seç." else "Ne kadar?"
                         updateButtons()
@@ -199,6 +199,7 @@ class GateActivity : BaseActivity() {
                         gravity = android.view.Gravity.CENTER
                         setPadding(dp(8), dp(12), dp(8), dp(12))
                         setOnClickListener {
+                            buzz()
                             choice = idx
                             if (countdownDone) countTv.text = "Ne kadar?"
                             bosHint?.visibility = if (idx == 3) android.view.View.VISIBLE else android.view.View.GONE

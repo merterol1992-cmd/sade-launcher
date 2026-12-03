@@ -398,6 +398,10 @@ object Db {
         get() = str("adviceIgnored").split("\n").filter { it.isNotBlank() }.toSet()
         set(v) = putStr("adviceIgnored", v.joinToString("\n"))
 
+    var haptic: Boolean
+        get() = bool("haptic", true)
+        set(v) = putBool("haptic", v)
+
     var autoBackup: Boolean
         get() = bool("autoBackup", true)
         set(v) = putBool("autoBackup", v)

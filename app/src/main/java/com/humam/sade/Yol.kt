@@ -85,7 +85,7 @@ object Yol {
         Triple("ezber", "Ezber", "Ezberlenenler ve aralıklı tekrar"),
         Triple("spor", "Spor", "Haftalık hedef"),
         Triple("ilgi", "Hal hatır listesi", "Kimi ne zamandır aramadın; tavsiye 9"),
-        Triple("muhasebe", "Gün sonu muhasebesi", "Yatsıdan sonra 10 soru")
+        Triple("muhasebe", "Gün sonu muhasebesi", "Yatsıdan sonra; sorular aşağıdan seçilir")
     )
 
     fun on(k: String): Boolean = flag(k, k != "nafile")
@@ -378,8 +378,12 @@ object Yol {
         return m >= start
     }
 
-    fun muhasebeDone(o: JSONObject = day()): Boolean = (0 until 10).all { o.has("m$it") }
-    fun muhasebeYes(o: JSONObject): Int = (0 until 10).count { o.optInt("m$it") == 1 }
+    fun activeQuestions(): List<Int> = (0 until 10).filter { flag("q$it", true) }.ifEmpty { listOf(0) }
+    fun muhasebeDone(o: JSONObject = day()): Boolean = activeQuestions().all { o.has("m$it") }
+    fun muhasebeYes(o: JSONObject): Int = activeQuestions().count { o.optInt("m$it") == 1 }
+
+    fun collapsed(key: String) = sp.getBoolean("fold_$key", false)
+    fun setCollapsed(key: String, v: Boolean) = sp.edit().putBoolean("fold_$key", v).apply()
 
     // ---------------------------------------------------------------- ezan hatırlatması (tavsiye 1)
 
