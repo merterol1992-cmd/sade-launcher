@@ -19,7 +19,10 @@ class Goal(val id: Long, var name: String) {
     val tasks = mutableListOf<GoalTask>()
 }
 
-class GoalTask(val id: Long, var text: String, var done: Boolean = false, var remindAt: Long = 0L)
+class GoalTask(val id: Long, var text: String, var done: Boolean = false, var remindAt: Long = 0L, var day: String = "") {
+    /** Bugünün işi olarak işaretli mi? */
+    val isToday: Boolean get() = day == Db.today()
+}
 
 object Goals {
     val groups = mutableListOf<Goal>()
@@ -56,7 +59,7 @@ object Goals {
                 val ta = o.optJSONArray("t") ?: JSONArray()
                 for (j in 0 until ta.length()) {
                     val t = ta.getJSONObject(j)
-                    g.tasks += GoalTask(t.getLong("id"), t.getString("x"), t.optBoolean("d"), t.optLong("r"))
+                    g.tasks += GoalTask(t.getLong("id"), t.getString("x"), t.optBoolean("d"), t.optLong("r"), t.optString("day", ""))
                 }
                 groups += g
             }
@@ -68,7 +71,7 @@ object Goals {
         for (g in groups) {
             val ta = JSONArray()
             g.tasks.forEach { t ->
-                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt))
+                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day))
             }
             a.put(JSONObject().put("id", g.id).put("n", g.name).put("t", ta))
         }
@@ -78,6 +81,15 @@ object Goals {
     fun groupOf(task: GoalTask): Goal? = groups.firstOrNull { task in it.tasks }
 
     fun find(id: Long): GoalTask? = groups.asSequence().flatMap { it.tasks.asSequence() }.firstOrNull { it.id == id }
+
+    /** Bugün işaretli işler. */
+    fun today(): List<GoalTask> = groups.flatMap { it.tasks }.filter { it.isToday }
+
+    /** Bugün işaretli ve bitmemiş iş sayısı (görev kilidi için). */
+    fun todayOpen(ctx: Context): Int {
+        load(ctx)
+        return groups.sumOf { g -> g.tasks.count { it.isToday && !it.done } }
+    }
 
     /** Gelecekteki, tamamlanmamış hatırlatıcılar (yakından uzağa). */
     fun upcoming(): List<GoalTask> {

@@ -282,6 +282,11 @@ object Db {
         get() = str("autoSeen").split("\n").filter { it.isNotBlank() }.toSet()
         set(v) = putStr("autoSeen", v.joinToString("\n"))
 
+    fun flagStr(key: String): String = str("fs_$key")
+    fun setFlagStr(key: String, v: String) = putStr("fs_$key", v)
+    fun flagInt(key: String): Int = int("fi_$key", 0)
+    fun setFlagInt(key: String, v: Int) = putInt("fi_$key", v)
+
     fun flag(key: String, def: Boolean = false): Boolean = sp.getBoolean("flag_$key", def)
     fun setFlag(key: String, v: Boolean) = sp.edit().putBoolean("flag_$key", v).apply()
 
@@ -302,6 +307,22 @@ object Db {
     var featCounter: Boolean
         get() = bool("featCounter", true)
         set(v) = putBool("featCounter", v)
+    var featZikr: Boolean
+        get() = bool("featZikr", true)
+        set(v) = putBool("featZikr", v)
+    var zikrText: String
+        get() = str("zikrText", "Estağfirullah").ifBlank { "Estağfirullah" }
+        set(v) = putStr("zikrText", v)
+    var zikrCount: Int
+        get() = int("zikrCount", 10)
+        set(v) = putInt("zikrCount", v.coerceIn(1, 100))
+    var featTaskGate: Boolean
+        get() = bool("featTaskGate", true)
+        set(v) = putBool("featTaskGate", v)
+    /** Günlük hedef: sosyal medya + video + oyun toplamı (dk). Seri buna göre. */
+    var dailyGoal: Int
+        get() = int("dailyGoal", 60)
+        set(v) = putInt("dailyGoal", v.coerceIn(5, 600))
     var featTasks: Boolean
         get() = bool("featTasks", true)
         set(v) = putBool("featTasks", v)
@@ -341,11 +362,13 @@ object Db {
 
     fun logDay(day: String): JSONObject = logObj().optJSONObject(day) ?: JSONObject()
 
-    fun logInc(field: String) {
+    fun logInc(field: String) = logAdd(field, 1)
+
+    fun logAdd(field: String, n: Int) {
         val all = logObj()
         val t = today()
         val d = all.optJSONObject(t) ?: JSONObject()
-        d.put(field, d.optInt(field) + 1)
+        d.put(field, d.optInt(field) + n)
         all.put(t, d)
         // eskileri buda
         val keys = all.keys().asSequence().toList().sorted()
@@ -386,7 +409,7 @@ object Db {
     var endOnLeave: Boolean
         get() = bool("endOnLeave", true)
         set(v) = putBool("endOnLeave", v)
-    const val LEAVE_GRACE = 60_000L
+    const val LEAVE_GRACE = 30_000L
 
     // ---------------------------------------------------------------- günlük açılış sayacı
 

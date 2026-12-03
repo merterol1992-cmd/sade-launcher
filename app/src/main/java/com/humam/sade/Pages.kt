@@ -93,6 +93,35 @@ class TasksPage(private val a: Activity) {
         })
         list.addView(head)
 
+        // bugünün işleri
+        val todays = Goals.today()
+        val th = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(22), 0, a.dp(6))
+        }
+        th.addView(a.label("BUGÜN", 12f, Look.accent).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        th.addView(a.label("+", 22f, Look.gray).apply {
+            setPadding(a.dp(14), 0, a.dp(4), 0)
+            setOnClickListener { addTodayTask() }
+        })
+        list.addView(th)
+        val tcard = cardBox()
+        if (todays.isEmpty()) {
+            tcard.addView(a.label("Bugün yapacağın işleri ekle. Bir işe uzun basıp \"Bugüne ekle\" de diyebilirsin.", 14f, Look.dim).apply {
+                setPadding(0, a.dp(10), 0, a.dp(10))
+                setOnClickListener { addTodayTask() }
+            })
+        } else {
+            for (t in todays.filter { !it.done } + todays.filter { it.done }) tcard.addView(taskRow(t))
+        }
+        val openToday = todays.count { !it.done }
+        if (Db.featTaskGate && openToday > 0) {
+            list.addView(a.label("Bunlar bitmeden sosyal medya, video ve oyun kapalı.", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
+        } else if (Db.featTaskGate && todays.isNotEmpty()) {
+            list.addView(a.label("Bugünün işleri bitti. Sosyal medya serbest (modun izin verdiği kadar).", 12f, Look.accent).apply { setPadding(0, a.dp(6), 0, 0) })
+        }
+
         // yaklaşan hatırlatıcılar
         val up = Goals.upcoming().take(5)
         if (up.isNotEmpty()) {
@@ -206,6 +235,14 @@ class TasksPage(private val a: Activity) {
         Goals.save(); refresh()
     }
 
+    private fun addTodayTask() = a.ask("Bugünün işi", "") { text ->
+        if (text.isEmpty()) return@ask
+        val g = Goals.groups.firstOrNull { it.name == "Kişisel" } ?: Goals.groups.firstOrNull()
+            ?: Goal(Goals.newId(), "Kişisel").also { Goals.groups += it }
+        g.tasks.add(0, GoalTask(Goals.newId(), text, day = Db.today()))
+        Goals.save(); refresh()
+    }
+
     private fun addTask(g: Goal) = a.ask("${g.name} · yeni iş", "") { text ->
         if (text.isEmpty()) return@ask
         g.tasks.add(0, GoalTask(Goals.newId(), text))
@@ -236,7 +273,8 @@ class TasksPage(private val a: Activity) {
 
     private fun taskMenu(t: GoalTask) {
         val hasRem = t.remindAt > System.currentTimeMillis()
-        val items = mutableListOf("Düzenle", if (hasRem) "Hatırlatıcıyı değiştir" else "Hatırlatıcı kur")
+        val items = mutableListOf("Düzenle", if (t.isToday) "Bugünden çıkar" else "Bugüne ekle",
+            if (hasRem) "Hatırlatıcıyı değiştir" else "Hatırlatıcı kur")
         if (hasRem) items += "Hatırlatıcıyı kaldır"
         items += "Başka gruba taşı"
         items += "Sil"
@@ -244,6 +282,12 @@ class TasksPage(private val a: Activity) {
             when (items[w]) {
                 "Düzenle" -> a.ask("İş", t.text) { n ->
                     if (n.isNotEmpty()) { t.text = n; Goals.save(); Reminders.schedule(a, t); refresh() }
+                }
+                "Bugüne ekle" -> { t.day = Db.today(); t.done = false; Goals.save(); refresh() }
+                "Bugünden çıkar" -> {
+                    val doIt = { t.day = ""; Goals.save(); refresh() }
+                    if (Db.featTaskGate && !t.done) a.slowConfirm("Bugünden çıkarılsın mı?", "Bu iş görev kilidini tutuyor.", 15) { doIt() }
+                    else doIt()
                 }
                 "Hatırlatıcı kur", "Hatırlatıcıyı değiştir" -> pickReminder(t)
                 "Hatırlatıcıyı kaldır" -> { t.remindAt = 0; Reminders.cancel(a, t.id); Goals.save(); refresh() }
@@ -257,9 +301,13 @@ class TasksPage(private val a: Activity) {
                     }
                 }
                 "Sil" -> {
-                    Reminders.cancel(a, t.id)
-                    Goals.groupOf(t)?.tasks?.remove(t)
-                    Goals.save(); refresh()
+                    val doIt = {
+                        Reminders.cancel(a, t.id)
+                        Goals.groupOf(t)?.tasks?.remove(t)
+                        Goals.save(); refresh()
+                    }
+                    if (Db.featTaskGate && t.isToday && !t.done) a.slowConfirm("Silinsin mi?", "Bu iş görev kilidini tutuyor.", 15) { doIt() }
+                    else doIt()
                 }
             }
         }
@@ -326,6 +374,30 @@ class TodayPage(private val a: Activity) {
                 addView(a.label("Haftalık muhasebe hazır  ›", 17f))
                 setOnClickListener { a.startActivity(Intent(a, WeekActivity::class.java)) }
             }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(16) })
+        }
+
+        // ---- seri ve kazanılan vakit
+        if (Usage.granted(a)) {
+            section("Seri")
+            val sc = card()
+            val big = a.label("…", 34f).apply { typeface = Look.thin }
+            val sub = a.label("", 13f, Look.gray)
+            val saved = a.label("", 14f, Look.fg).apply { setPadding(0, a.dp(8), 0, 0) }
+            sc.addView(big); sc.addView(sub); sc.addView(saved)
+            list.addView(sc, LinearLayout.LayoutParams(MATCH, WRAP))
+            Thread {
+                val st = runCatching { Stats.streak(a) }.getOrDefault(0)
+                val today = Stats.distractToday(a) / 60_000
+                val sv = Stats.savedMinutes(1)
+                val sv7 = Stats.savedMinutes(7)
+                val cancels = Stats.cancelsToday()
+                a.runOnUiThread {
+                    big.text = if (st > 0) "$st gün" else "Bugün yeniden başla"
+                    sub.text = "Hedef: sosyal medya, video, oyun günde ${Db.dailyGoal} dk · bugün $today dk"
+                    saved.text = if (cancels > 0) "Bugün $cancels kez vazgeçtin · ~$sv dk kazandın (7 günde ~$sv7 dk)"
+                    else "Bekleme ekranında vazgeçtiğin her giriş burada vakit olarak birikir."
+                }
+            }.start()
         }
 
         // ---- ekran süresi

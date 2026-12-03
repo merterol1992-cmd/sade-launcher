@@ -27,9 +27,11 @@ class GateActivity : BaseActivity() {
                 .putExtra(PKG, pkg).putExtra(KEY, key).putExtra(EXPIRED, expired)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-        fun block(ctx: Context, pkg: String, reason: String): Intent =
+        private const val TASKS = "tasks"
+
+        fun block(ctx: Context, pkg: String, reason: String, tasks: Boolean = false): Intent =
             Intent(ctx, GateActivity::class.java)
-                .putExtra(PKG, pkg).putExtra(REASON, reason)
+                .putExtra(PKG, pkg).putExtra(REASON, reason).putExtra(TASKS, tasks)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
@@ -43,8 +45,13 @@ class GateActivity : BaseActivity() {
     private val intentBtns = mutableListOf<TextView>()
     private var countdownDone = false
 
+    private var zikr = 0
+    private var zikrTv: TextView? = null
+
+    private fun zikrDone() = !Db.featZikr || zikr >= Db.zikrCount
+
     private fun updateButtons() {
-        val ready = countdownDone && (!Db.featIntent || choice >= 0)
+        val ready = countdownDone && (!Db.featIntent || choice >= 0) && zikrDone()
         durationBtns.forEach { it.isEnabled = ready; it.setTextColor(if (ready) Look.fg else Look.dim) }
         intentBtns.forEachIndexed { i, b ->
             b.setTextColor(if (i == choice) Look.bg else Look.fg)
@@ -58,7 +65,11 @@ class GateActivity : BaseActivity() {
         override fun run() {
             if (left <= 0) {
                 countdownDone = true
-                countTv.text = if (Db.featIntent && choice < 0) "Niyetini seç." else "Ne kadar?"
+                countTv.text = when {
+                    !zikrDone() -> "Zikrini tamamla."
+                    Db.featIntent && choice < 0 -> "Niyetini seç."
+                    else -> "Ne kadar?"
+                }
                 countTv.textSize = 20f * Look.scale
                 updateButtons()
                 return
@@ -82,11 +93,21 @@ class GateActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(32), dp(64), dp(32), dp(32))
         }
-        setContentView(col)
+        setContentView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(col) })
 
         if (reason != null) {
             col.addView(label(name, 34f).apply { typeface = Look.thin })
-            col.addView(label(reason, 18f, Look.gray).apply { setPadding(0, dp(16), 0, dp(48)) })
+            col.addView(label(reason, 18f, Look.gray).apply { setPadding(0, dp(16), 0, dp(24)) })
+            if (intent.getBooleanExtra(TASKS, false)) {
+                col.addView(label("Görevlere git  ›", 22f).apply {
+                    setPadding(0, dp(12), 0, dp(12))
+                    setOnClickListener {
+                        startActivity(Intent(this@GateActivity, MainActivity::class.java)
+                            .putExtra(MainActivity.EXTRA_PAGE, 0).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        finish()
+                    }
+                })
+            }
             col.addView(label("Ana ekran", 22f).apply {
                 setPadding(0, dp(12), 0, dp(12))
                 setOnClickListener { leave() }
@@ -105,8 +126,30 @@ class GateActivity : BaseActivity() {
             if (usedToday >= 0) append("  Toplam ${Usage.fmt(usedToday)}.")
         }
         col.addView(label(info, 16f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
+        Stats.gateLine(this)?.let { col.addView(label(it, 14f, Look.accent).apply { setPadding(0, dp(4), 0, 0) }) }
         col.addView(label(Content.randomTool(), 16f, Look.fg)
-            .apply { setPadding(0, dp(4), 0, dp(40)) })
+            .apply { setPadding(0, dp(8), 0, dp(28)) })
+
+        // zikir: her dokunuşta bir; tamamlanmadan devam edilemez
+        if (Db.featZikr) {
+            val z = label("", 24f).apply {
+                gravity = android.view.Gravity.CENTER
+                background = cardBg(20)
+                setPadding(dp(16), dp(22), dp(16), dp(22))
+                setOnClickListener {
+                    if (zikr < Db.zikrCount) {
+                        zikr++
+                        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                        paintZikr()
+                        if (zikrDone() && countdownDone) countTv.text = if (Db.featIntent && choice < 0) "Niyetini seç." else "Ne kadar?"
+                        updateButtons()
+                    }
+                }
+            }
+            zikrTv = z
+            col.addView(z, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(24) })
+            paintZikr()
+        }
 
         countTv = label("", 64f).apply { typeface = Look.thin }
         col.addView(countTv)
@@ -159,11 +202,19 @@ class GateActivity : BaseActivity() {
         handler.post(tick)
     }
 
+    private fun paintZikr() {
+        val z = zikrTv ?: return
+        val done = zikrDone()
+        z.text = "${Db.zikrText}\n" + if (done) "tamam" else "$zikr / ${Db.zikrCount}  ·  dokun"
+        z.setTextColor(if (done) Look.accent else Look.fg)
+    }
+
     private fun proceed(minutes: Int) {
         val now = System.currentTimeMillis()
         Db.setSession(pkg, now, now + minutes * 60_000L)
         Db.incOpen(pkg)
         Db.logInc("open")
+        Db.logAdd("min", minutes)
         if (choice >= 0) Db.logInc("i$choice")
         val hint = if (FocusService.instance != null) " · sağ üstte sayaç" else " · sayaç için Odak servisini aç"
         toast("$minutes dk başladı$hint")

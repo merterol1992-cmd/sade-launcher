@@ -34,6 +34,9 @@ class SettingsActivity : PageActivity() {
     private var hiddenBox: LinearLayout? = null
     private var setupSub: TextView? = null
     private var pinSwitch: android.widget.Switch? = null
+    private var zikrEt: EditText? = null
+    private var zikrCountEt: EditText? = null
+    private var goalEt: EditText? = null
     private var pinInternal = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -114,6 +117,14 @@ class SettingsActivity : PageActivity() {
         title("Kurulum")
         note("Mavi ● tamam, beyaz ○ eksik. Satıra dokununca ilgili ayar açılır. Zorunlu olanlar olmadan kısıtlar çalışmaz.")
         listBox = box()
+        section("Sayaç ve servis testi")
+        action("Sayacı test et  ›", 16f) {
+            val err = FocusService.testOverlay()
+            if (err == null) toast("Sağ üstte 4 sn \"Sayaç testi\" görünmeli. Görünmediyse Xiaomi açılır pencere iznini kontrol et.")
+            else android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Sayaç çalışmıyor").setMessage(err).setPositiveButton("Tamam", null).show()
+        }
+        note("Sayaç; sosyal medya, video, oyun ve kısıtlı uygulamalarda görünür. Son hata: " + (FocusService.lastError ?: "yok"))
+
         section("Gri görünüyor ya da açılmıyorsa")
         note("Android 13 ve sonrasında mağaza dışından kurulan uygulamalarda Erişilebilirlik ve Bildirim okuma kilitli gelir. Uygulama bilgisi › sağ üstte ⋮ › \"Kısıtlanmış ayarlara izin ver\", sonra tekrar dene.")
         action("Uygulama bilgisini aç  ›", 16f) { Perms.openAppInfo(this) }
@@ -165,6 +176,20 @@ class SettingsActivity : PageActivity() {
         guardedToggle("Namaz vakti modu", Db.featPrayer) { Db.featPrayer = it; FocusService.poke() }
         prayerMinEt = field("Ezandan sonra kaç dakika", Db.prayerMinutes.toString(), InputType.TYPE_CLASS_NUMBER)
         note("Vakit girince sosyal medya, video ve oyunlar kapanır, bildirimler bekler. Hangi uygulamalar: Modlar › Namaz.")
+
+        section("Bekleme ekranında zikir")
+        guardedToggle("Açmadan önce zikir", Db.featZikr) { Db.featZikr = it }
+        zikrEt = field("Zikir", Db.zikrText)
+        zikrCountEt = field("Kaç kez", Db.zikrCount.toString(), InputType.TYPE_CLASS_NUMBER)
+        note("Bekletmeli bir uygulamayı açmadan önce bu zikri her dokunuşta bir sayarak tamamlarsın.")
+
+        section("Görev kilidi")
+        guardedToggle("Bugünün işleri bitmeden sosyal medya kapalı", Db.featTaskGate) { Db.featTaskGate = it; FocusService.poke() }
+        note("Görevler sayfasında \"Bugün\" olarak işaretlediğin işler bitmeden sosyal medya, video, oyun ve bekletmeli uygulamalar açılmaz. Bugüne iş eklemediysen kilit devreye girmez.")
+
+        section("Seri")
+        goalEt = field("Günlük hedef: sosyal medya + video + oyun (dk)", Db.dailyGoal.toString(), InputType.TYPE_CLASS_NUMBER)
+        note("Bu hedefin altında kaldığın her gün seriye eklenir. Bugün sayfasında ve bekleme ekranında görünür.")
 
         section("Kullanım sırasında")
         guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
@@ -384,6 +409,15 @@ class SettingsActivity : PageActivity() {
             else Db.prayerMinutes = pm
         }
         contentEt?.let { Db.customContent = it.text.toString() }
+        zikrEt?.let { Db.zikrText = it.text.toString().trim() }
+        zikrCountEt?.let { et ->
+            val n = et.text.toString().toIntOrNull() ?: 10
+            if (n < Db.zikrCount && Db.pinOn) et.setText(Db.zikrCount.toString()) else Db.zikrCount = n
+        }
+        goalEt?.let { et ->
+            val n = et.text.toString().toIntOrNull() ?: 60
+            if (n > Db.dailyGoal && Db.pinOn) et.setText(Db.dailyGoal.toString()) else Db.dailyGoal = n
+        }
     }
 
     private fun fmt(d: Double): String = if (d.isNaN()) "" else String.format(Locale.US, "%.4f", d)

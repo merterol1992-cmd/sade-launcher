@@ -43,17 +43,28 @@ class FocusService : AccessibilityService() {
 
         fun notifications(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) ?: false
 
+        @Volatile var lastError: String? = null
+
+        /** Ekranda 4 sn test etiketi gösterir; hata varsa metnini döndürür. */
+        fun testOverlay(): String? {
+            val s = instance ?: return "Odak servisi çalışmıyor (Android servisi bağlamamış)."
+            return s.showTest()
+        }
+
         /** Ayar değişince hemen yeniden değerlendir. */
         fun poke() { instance?.let { s -> s.handler.post { s.check() } } }
     }
 
     val handler = Handler(Looper.getMainLooper())
+    private val WARN_MS = 30_000L
     private var current: String? = null
     private var fgSince = 0L
     private var lastReminder = 0L
     private var bar: BarView? = null
     private var counter: android.widget.TextView? = null
     private var counterRunning = false
+    private var warnPkg: String? = null
+    private var warnUntil = 0L
 
     private val counterTick = object : Runnable {
         override fun run() {
@@ -65,6 +76,7 @@ class FocusService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() {
             check()
+            current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             handler.postDelayed(this, 5000)
         }
     }
@@ -101,6 +113,7 @@ class FocusService : AccessibilityService() {
             val left = Db.sessionLeft(pkg)
             if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
             current = pkg
+            warnPkg = null
             fgSince = now
             lastReminder = fgSince
         }
@@ -117,6 +130,10 @@ class FocusService : AccessibilityService() {
         Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
 
     fun check() {
+        try { checkInner() } catch (e: Exception) { lastError = e.toString() }
+    }
+
+    private fun checkInner() {
         val active = Policy.current()
         applyMode(active.mode)
 
@@ -128,8 +145,26 @@ class FocusService : AccessibilityService() {
         }
         applyGray(active.mode, pkg)
 
-        when (val d = Policy.decide(this, pkg)) {
-            is Policy.Decision.Block -> kick(GateActivity.block(this, pkg, d.reason))
+        val d = Policy.decide(this, pkg)
+        if (d !is Policy.Decision.Allow) {
+            // Uygulamanın içindeyken kısıt başladıysa (mod değişti, süre doldu) 30 sn süre tanı
+            val now = System.currentTimeMillis()
+            val inside = now - fgSince > 3000
+            if (inside) {
+                if (warnPkg != pkg) {
+                    warnPkg = pkg
+                    warnUntil = now + WARN_MS
+                    handler.postDelayed({ check() }, WARN_MS + 300)
+                }
+                if (now < warnUntil) {
+                    if (!counterRunning) { counterRunning = true; handler.post(counterTick) }
+                    return
+                }
+            }
+            warnPkg = null
+        }
+        when (d) {
+            is Policy.Decision.Block -> kick(GateActivity.block(this, pkg, d.reason, d.tasks))
             is Policy.Decision.Friction -> kick(GateActivity.friction(this, pkg, null, d.expired))
             is Policy.Decision.Allow -> {
                 updateBar(pkg)
@@ -234,7 +269,8 @@ class FocusService : AccessibilityService() {
     /** false dönerse sayaç durur. */
     private fun updateCounter(): Boolean {
         val pkg = current
-        if (pkg == null || !counted(pkg)) { hideCounter(); return false }
+        val warning = pkg != null && warnPkg == pkg && warnUntil > System.currentTimeMillis()
+        if (pkg == null || (!warning && !counted(pkg))) { hideCounter(); return false }
         val now = System.currentTimeMillis()
         val end = Db.sessionEnd(pkg)
         val today = if (Usage.granted(this)) "  ·  bugün ${Usage.fmt(Usage.todayMs(this, pkg))}" else ""
@@ -242,7 +278,8 @@ class FocusService : AccessibilityService() {
         val sec = ((now - fgSince) / 1000).coerceAtLeast(0)
         val start = Db.sessionStart(pkg)
         val limit = if (end > now && start in 1 until end) "  /  ${((end - start) / 60_000)} dk" else ""
-        val text = String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
+        val text = if (warning) "${((warnUntil - now) / 1000) + 1} sn sonra kapanacak"
+        else String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
         val tv = counter ?: try {
             val v = android.widget.TextView(this).apply {
                 textSize = 13f
@@ -273,11 +310,39 @@ class FocusService : AccessibilityService() {
             (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
             counter = v
             v
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            lastError = "Sayaç gösterilemedi: $e"
             return false
         }
         tv.text = text
         return true
+    }
+
+    fun showTest(): String? {
+        return try {
+            val v = android.widget.TextView(this).apply {
+                text = "Sayaç testi · çalışıyor"
+                textSize = 14f
+                setTextColor(0xFFFFFFFF.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat(); setColor(0xE6000000.toInt()); setStroke(dp(1), 0x88FFFFFF.toInt())
+                }
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+            }
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(10); y = dp(80) }
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            wm.addView(v, lp)
+            handler.postDelayed({ try { wm.removeView(v) } catch (_: Exception) { } }, 4000)
+            null
+        } catch (e: Exception) {
+            e.toString()
+        }
     }
 
     private fun hideCounter() {

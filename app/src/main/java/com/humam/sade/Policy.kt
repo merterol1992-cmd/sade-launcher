@@ -13,7 +13,7 @@ object Policy {
     sealed class Decision {
         object Allow : Decision()
         class Friction(val expired: Boolean) : Decision()
-        class Block(val reason: String, val until: Long?) : Decision()
+        class Block(val reason: String, val until: Long?, val tasks: Boolean = false) : Decision()
     }
 
     /** Pazartesi = 0 ... Pazar = 6 */
@@ -83,6 +83,11 @@ object Policy {
         if (c.block) return Decision.Block("Bu uygulama her zaman engelli.", null)
         if (pkg in a.mode.block) {
             return Decision.Block("${a.mode.name} modu. ${untilText(a.until)}".trim(), a.until)
+        }
+        // Görev kilidi: bugünün işleri bitmeden dikkat dağıtıcılar kapalı
+        if (Db.featTaskGate && (Auto.kindOf(pkg) != Auto.NONE || c.friction || pkg in a.mode.friction)) {
+            val left = Goals.todayOpen(ctx)
+            if (left > 0) return Decision.Block("Bugünün işleri bitmedi: $left iş kaldı.", null, tasks = true)
         }
         if (c.limit > 0 && Usage.granted(ctx)) {
             val used = Usage.todayMs(ctx, pkg) / 60_000
