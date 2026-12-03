@@ -38,6 +38,9 @@ class SettingsActivity : PageActivity() {
     private var zikrCountEt: EditText? = null
     private var goalEt: EditText? = null
     private var workCapEt: EditText? = null
+    private var breakEt: EditText? = null
+    private var sessWarnEt: EditText? = null
+    private var dailyWarnEt: EditText? = null
     private var pinInternal = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -206,6 +209,16 @@ class SettingsActivity : PageActivity() {
         guardedToggle("Niyet sorusu", Db.featIntent) { Db.featIntent = it }
         note("Bekleme ekranında \"Ne için açıyorsun?\" sorulur, cevaplar muhasebede görünür.")
         remindEt = field("Uygulama içi hatırlatma (dk, 0 = kapalı)", Db.reminderEvery.toString(), InputType.TYPE_CLASS_NUMBER)
+
+        section("Akıllı uyarılar")
+        breakEt = field("Mola uyarısı: aralıksız ekran süresi (dk, 0 = kapalı)", Db.breakEvery.toString(), InputType.TYPE_CLASS_NUMBER)
+        sessWarnEt = field("Kısıtsız uygulamada tek oturum uyarısı (dk, 0 = kapalı)", Db.appSessionWarn.toString(), InputType.TYPE_CLASS_NUMBER)
+        dailyWarnEt = field("Kısıtsız uygulamada günlük toplam uyarısı (dk, 0 = kapalı)", Db.appDailyWarn.toString(), InputType.TYPE_CLASS_NUMBER)
+        toggle("Bugün sayfasında öneriler", Db.featAdvice) { Db.featAdvice = it }
+        note("Kural konmamış uygulamalar için: engellemez, yalnızca üstte birkaç saniyelik uyarı gösterir ve Bugün sayfasında tek dokunuşla sınır önerir. Telefon, harita, kamera, saat ve ayarlar hariç. Ekran 2 dk'dan uzun kapalı kalırsa mola sayılır.")
+        if (Db.adviceIgnored.isNotEmpty()) action("Yoksayılan önerileri geri getir (${Db.adviceIgnored.size})", 15f, Look.gray) {
+            Db.adviceIgnored = emptySet(); toast("Öneriler sıfırlandı")
+        }
 
         section("Raporlar ve görevler")
         guardedToggle("Haftalık muhasebe", Db.featWeekly) { Db.featWeekly = it }
@@ -474,6 +487,9 @@ class SettingsActivity : PageActivity() {
         }
         contentEt?.let { Db.customContent = it.text.toString() }
         if (page == "cats") saveCats()
+        breakEt?.let { Db.breakEvery = it.text.toString().toIntOrNull() ?: 30 }
+        sessWarnEt?.let { Db.appSessionWarn = it.text.toString().toIntOrNull() ?: 20 }
+        dailyWarnEt?.let { Db.appDailyWarn = it.text.toString().toIntOrNull() ?: 60 }
         workCapEt?.let { et ->
             val n = et.text.toString().toIntOrNull() ?: 180
             if (n > Db.workCap && Db.pinOn) et.setText(Db.workCap.toString()) else Db.workCap = n

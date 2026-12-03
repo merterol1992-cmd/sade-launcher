@@ -454,6 +454,16 @@ class TodayPage(private val a: Activity) {
             }.start()
         }
 
+        // ---- öneriler (kısıtsız ama çok kullanılan uygulamalar)
+        if (Db.featAdvice && Usage.granted(a)) {
+            val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+            list.addView(holder)
+            Thread {
+                val sugs = runCatching { Advice.suggestions(a) }.getOrDefault(emptyList())
+                a.runOnUiThread { if (sugs.isNotEmpty()) renderAdvice(holder, sugs) }
+            }.start()
+        }
+
         // ---- ekran süresi
         section("Ekran süresi")
         if (!Usage.granted(a)) {
@@ -548,6 +558,47 @@ class TodayPage(private val a: Activity) {
         orientation = LinearLayout.VERTICAL
         background = a.cardBg(16)
         setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))
+    }
+
+    private fun renderAdvice(holder: LinearLayout, sugs: List<Advice.Suggestion>) {
+        holder.removeAllViews()
+        holder.addView(a.label("ÖNERİLER", 12f, if (Look.colored) Look.accent else Look.gray).apply {
+            letterSpacing = 0.15f
+            setPadding(0, a.dp(26), 0, a.dp(6))
+        })
+        for (sg in sugs) {
+            val c = card()
+            val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            if (Look.colored) Apps.cache.firstOrNull { it.pkg == sg.pkg }?.let { Apps.icon(a, it) }?.let { ic ->
+                head.addView(android.widget.ImageView(a).apply { setImageDrawable(ic) },
+                    LinearLayout.LayoutParams(a.dp(24), a.dp(24)).apply { rightMargin = a.dp(10) })
+            }
+            head.addView(a.label(Apps.labelOf(a, sg.pkg), 17f), LinearLayout.LayoutParams(0, WRAP, 1f))
+            c.addView(head)
+            c.addView(a.label(sg.reason + ". Bir sınır koymak ister misin?", 13.5f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(10)) })
+            val lim = Advice.suggestedLimit(sg)
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+            fun btn(t: String, strong: Boolean, on: () -> Unit) = a.label(t, 14f, if (strong) Look.bg else Look.fg).apply {
+                gravity = Gravity.CENTER
+                setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8))
+                background = if (strong) android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = a.dp(16).toFloat(); setColor(if (Look.colored) Look.accent else Look.fg)
+                } else a.cardBg(16)
+                setOnClickListener { on() }
+            }
+            row.addView(btn("Günde $lim dk", true) {
+                Db.edit(sg.pkg) { it.limit = lim }; FocusService.poke()
+                a.toast("${Apps.labelOf(a, sg.pkg)}: günde $lim dk"); refresh()
+            }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = a.dp(8) })
+            row.addView(btn("Bekletmeli", false) {
+                Db.edit(sg.pkg) { it.friction = true }; FocusService.poke(); refresh()
+            }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = a.dp(8) })
+            row.addView(btn("Yoksay", false) {
+                Db.adviceIgnored = Db.adviceIgnored + sg.pkg; refresh()
+            })
+            c.addView(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+            holder.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = a.dp(10) })
+        }
     }
 
     private fun notifGroups(items: List<NotifService.Held>, fromPanel: Boolean) {

@@ -376,6 +376,27 @@ object Db {
     var autoArchive: Boolean
         get() = bool("autoArchive", true)
         set(v) = putBool("autoArchive", v)
+    // ---- akıllı uyarılar
+    /** Aralıksız ekran süresi sonrası mola uyarısı (dk, 0 = kapalı) */
+    var breakEvery: Int
+        get() = int("breakEvery", 30)
+        set(v) = putInt("breakEvery", v.coerceIn(0, 240))
+    /** Kısıtsız uygulamada tek oturum uyarısı (dk, 0 = kapalı) */
+    var appSessionWarn: Int
+        get() = int("appSessionWarn", 20)
+        set(v) = putInt("appSessionWarn", v.coerceIn(0, 240))
+    /** Kısıtsız uygulamada günlük toplam uyarısı (dk, 0 = kapalı) */
+    var appDailyWarn: Int
+        get() = int("appDailyWarn", 60)
+        set(v) = putInt("appDailyWarn", v.coerceIn(0, 600))
+    var featAdvice: Boolean
+        get() = bool("featAdvice", true)
+        set(v) = putBool("featAdvice", v)
+    /** Önerilerde yoksayılan paketler */
+    var adviceIgnored: Set<String>
+        get() = str("adviceIgnored").split("\n").filter { it.isNotBlank() }.toSet()
+        set(v) = putStr("adviceIgnored", v.joinToString("\n"))
+
     var featTasks: Boolean
         get() = bool("featTasks", true)
         set(v) = putBool("featTasks", v)

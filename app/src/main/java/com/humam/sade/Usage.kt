@@ -17,7 +17,9 @@ object Usage {
         val unlocks: Int,
         val at: Long,
         /** Günün saatlerine göre kullanım (ms), 0..23 */
-        val hours: LongArray = LongArray(24)
+        val hours: LongArray = LongArray(24),
+        /** Uygulamanın kaç kez öne geldiği */
+        val opens: Map<String, Int> = emptyMap()
     ) {
         val total: Long get() = perApp.values.sum()
     }
@@ -63,6 +65,8 @@ object Usage {
         val open = HashMap<String, Long>()   // "paket/sınıf" -> başlangıç
         val total = HashMap<String, Long>()
         var unlocks = 0
+        val opens = HashMap<String, Int>()
+        var lastFg: String? = null
         val hours = LongArray(24)
         val cal = java.util.Calendar.getInstance()
 
@@ -97,6 +101,7 @@ object Usage {
                     // (arka plana geçmiş) diğer uygulamaların süresi burada kapatılır.
                     open.keys.filter { it.substringBefore('/') != pkg }.forEach { close(it, e.timeStamp) }
                     open[key] = e.timeStamp
+                    if (pkg != lastFg) { opens[pkg] = (opens[pkg] ?: 0) + 1; lastFg = pkg }
                 }
                 2, 23 -> close(key, e.timeStamp)              // ACTIVITY_PAUSED, ACTIVITY_STOPPED
                 16, 26 -> open.keys.toList().forEach { close(it, e.timeStamp) } // ekran kapandı / kapatma
@@ -108,7 +113,7 @@ object Usage {
         if (!isNow || interactive) open.keys.toList().forEach { close(it, now) }
 
         total.remove(ctx.packageName)
-        return Today(total, unlocks, now, hours)
+        return Today(total, unlocks, now, hours, opens)
     }
 
     fun fmt(ms: Long): String {

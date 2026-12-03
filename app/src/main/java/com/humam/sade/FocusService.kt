@@ -63,6 +63,13 @@ class FocusService : AccessibilityService() {
     private var bar: BarView? = null
     private var counter: android.widget.TextView? = null
     private var counterRunning = false
+    private var screenOnSince = System.currentTimeMillis()
+    private var screenOffAt = 0L
+    private var lastBreakNudge = 0L
+    private val appNudgeAt = HashMap<String, Long>()
+    private val dailyWarned = HashSet<String>()
+    private var nudgeView: android.widget.TextView? = null
+    private val hideNudge = Runnable { removeNudge() }
     private var warnPkg: String? = null
     private var warnUntil = 0L
 
@@ -76,6 +83,7 @@ class FocusService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() {
             check()
+            runCatching { nudges() }
             current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             handler.postDelayed(this, 5000)
         }
@@ -83,7 +91,15 @@ class FocusService : AccessibilityService() {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
+            if (i?.action == Intent.ACTION_SCREEN_ON) {
+                val now = System.currentTimeMillis()
+                // 2 dk'dan uzun kapalı kaldıysa mola sayılır, aralıksız süre sıfırlanır
+                if (now - screenOffAt > 2 * 60_000L) { screenOnSince = now; lastBreakNudge = 0L }
+                return
+            }
             if (i?.action == Intent.ACTION_SCREEN_OFF) {
+                screenOffAt = System.currentTimeMillis()
+                removeNudge()
                 current?.let { markLeft(it, System.currentTimeMillis()) }
                 current = null
                 hideBar()
@@ -96,8 +112,9 @@ class FocusService : AccessibilityService() {
         super.onServiceConnected()
         Db.init(this)
         instance = this
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
-        else registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        val sf = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, sf, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screenReceiver, sf)
         handler.removeCallbacks(tick)
         handler.post(tick)
     }
@@ -379,6 +396,86 @@ class FocusService : AccessibilityService() {
         try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(c) } catch (_: Exception) { }
     }
 
+    // ---------------------------------------------------------------- akıllı uyarılar
+
+    /** Mola, uzun oturum ve günlük toplam uyarıları (5 sn'de bir kontrol). */
+    private fun nudges() {
+        val pkg = current ?: return
+        val now = System.currentTimeMillis()
+
+        // 1) aralıksız ekran süresi
+        val every = Db.breakEvery
+        if (every > 0) {
+            val on = now - screenOnSince
+            if (on >= every * 60_000L && now - lastBreakNudge >= every * 60_000L) {
+                lastBreakNudge = now
+                showNudge("${on / 60_000} dk'dır ekrandasın. Gözlerini dinlendir, kısa bir mola?")
+                return
+            }
+        }
+        if (!Advice.watchable(this, pkg)) return
+        val name = Apps.labelOf(this, pkg)
+
+        // 2) tek oturum
+        val sess = Db.appSessionWarn
+        if (sess > 0 && now - fgSince >= sess * 60_000L) {
+            val last = appNudgeAt[pkg] ?: 0L
+            if (last < fgSince || now - last >= sess * 60_000L) {
+                appNudgeAt[pkg] = now
+                showNudge("$name'da ${(now - fgSince) / 60_000} dk oldu.")
+                return
+            }
+        }
+
+        // 3) günlük toplam (günde bir kez)
+        val daily = Db.appDailyWarn
+        if (daily > 0 && Usage.granted(this)) {
+            val key = Db.today() + pkg
+            if (key !in dailyWarned && Usage.todayMs(this, pkg) >= daily * 60_000L) {
+                dailyWarned += key
+                showNudge("$name bugün ${Usage.fmt(Usage.todayMs(this, pkg))} oldu. Sınır koymak istersen: Bugün › Öneriler.")
+            }
+        }
+    }
+
+    private fun showNudge(text: String) {
+        handler.removeCallbacks(hideNudge)
+        val tv = nudgeView ?: try {
+            val v = android.widget.TextView(this).apply {
+                textSize = 14f
+                setTextColor(0xFFFFFFFF.toInt())
+                maxWidth = resources.displayMetrics.widthPixels - dp(48)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat(); setColor(0xE6000000.toInt()); setStroke(dp(1), 0x55FFFFFF)
+                }
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+            }
+            val sbId = resources.getIdentifier("status_bar_height", "dimen", "android")
+            val sb = if (sbId > 0) resources.getDimensionPixelSize(sbId) else dp(24)
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = sb + dp(44) }
+            (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
+            nudgeView = v
+            v
+        } catch (e: Exception) {
+            lastError = "Uyarı gösterilemedi: $e"
+            return
+        }
+        tv.text = text
+        handler.postDelayed(hideNudge, 7000)
+    }
+
+    private fun removeNudge() {
+        val v = nudgeView ?: return
+        nudgeView = null
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) { }
+    }
+
     // ---------------------------------------------------------------- hatırlatma
 
     private fun remind(pkg: String) {
@@ -398,6 +495,7 @@ class FocusService : AccessibilityService() {
         instance = null
         hideBar()
         hideCounter()
+        removeNudge()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
