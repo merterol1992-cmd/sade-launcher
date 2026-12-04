@@ -129,10 +129,10 @@ object Apps {
         when (val d = Policy.decide(ctx, e.pkg)) {
             is Policy.Decision.Allow -> start(ctx, e.key, e.pkg)
             is Policy.Decision.Friction -> ctx.startActivity(
-                GateActivity.friction(ctx, e.pkg, e.key, d.expired, d.workOnly)
+                GateActivity.friction(ctx, e.pkg, e.key, d.expired, d.workOnly, d.reason)
             )
             is Policy.Decision.Block -> ctx.startActivity(
-                GateActivity.block(ctx, e.pkg, d.reason)
+                GateActivity.block(ctx, e.pkg, d.reason, d.tasks)
             )
         }
     }

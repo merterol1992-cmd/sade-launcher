@@ -34,6 +34,9 @@ class YolPage(private val a: Activity) {
 
     fun refresh() {
         Yol.init(a)
+        // yeniden çizerken kaydırma yeri korunur
+        val keepY = view.scrollY
+        view.post { view.scrollTo(0, keepY) }
         list.removeAllViews()
         val o = Yol.day()
 
@@ -176,7 +179,8 @@ class YolPage(private val a: Activity) {
     }
 
     private fun namazBlock(o: org.json.JSONObject) {
-        if (!header("namaz", "Namaz", "${(0..4).count { o.optBoolean("f$it") }}/5 farz")) return
+        if (!header("namaz", "Namaz", "${(0..4).count { o.optBoolean("f$it") }}/5 farz" +
+                if (Yol.on("sunnet")) " · ${(0..4).count { o.optBoolean("s$it") }}/5 sünnet" else "")) return
         val c = card()
         val times = if (Db.hasLocation) runCatching { PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets) }.getOrNull() else null
         if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat")) for (i in 0..4) {

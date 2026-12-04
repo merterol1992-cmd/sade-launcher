@@ -203,7 +203,7 @@ class FocusService : AccessibilityService() {
         }
         when (d) {
             is Policy.Decision.Block -> kick(GateActivity.block(this, pkg, d.reason, d.tasks))
-            is Policy.Decision.Friction -> kick(GateActivity.friction(this, pkg, null, d.expired, d.workOnly))
+            is Policy.Decision.Friction -> kick(GateActivity.friction(this, pkg, null, d.expired, d.workOnly, d.reason))
             is Policy.Decision.Allow -> {
                 updateBar(pkg)
                 remind(pkg)
@@ -227,6 +227,7 @@ class FocusService : AccessibilityService() {
         if (Db.appliedMode == mode.id) return
         Db.appliedMode = mode.id
         SystemCtl.applyDnd(this, mode.dnd)
+        if (!mode.mute) NotifService.releaseAll()
     }
 
     private fun applyGray(mode: Mode, pkg: String?) {

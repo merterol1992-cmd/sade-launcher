@@ -33,9 +33,15 @@ object Koc {
     private var lastHeavy = 0L
 
     /** FocusService: dikkat dağıtan bir uygulama öne geldi. */
+    private var lastPkg = ""
+    private var lastAt = 0L
+
     fun onForeground(pkg: String) {
         if (Auto.kindOf(pkg) == Auto.NONE) return
         val now = System.currentTimeMillis()
+        // bekleme ekranından geri dönüş gibi aynı uygulamaya 1 dk içinde tekrar giriş tek sayılır
+        if (pkg == lastPkg && now - lastAt < 60_000L) { lastAt = now; return }
+        lastPkg = pkg; lastAt = now
         opens.addLast(now)
         while (opens.isNotEmpty() && now - opens.first() > 3_600_000L) opens.removeFirst()
     }
@@ -77,7 +83,9 @@ object Koc {
         stateDay()
         val c = Calendar.getInstance()
         val min = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
-        val distracting = current != null && Auto.kindOf(current) != Auto.NONE
+        // dikkat dağıtıcıda ve uygulama gerçekten açık kalabiliyorsa (mod onu zaten kapatıyorsa uyarı gereksiz)
+        val distracting = current != null && Auto.kindOf(current) != Auto.NONE &&
+            Policy.decide(ctx, current, now) is Policy.Decision.Allow
 
         // ---- namaz (yalnızca Dava Yolum)
         if (namazOn && Db.hasLocation) {
@@ -271,7 +279,7 @@ object Koc {
         Db.init(ctx); Yol.init(ctx)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         when (action) {
-            "kildim" -> { Yol.edit { it.put("f$k", true) }; nm.cancel(NID + 1) }
+            "kildim" -> { Yol.edit { it.put("f$k", true) }; nm.cancel(NID + 1); nm.cancel(7700) }
             "snooze" -> {
                 Db.setFlagStr("kocSnooze$k", (System.currentTimeMillis() + 20 * 60_000L).toString())
                 // tekrar sorulabilmesi için işareti kaldır

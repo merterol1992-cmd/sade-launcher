@@ -33,8 +33,34 @@ class NotifService : NotificationListenerService() {
 
         fun count(): Int = synchronized(held) { held.size }
         fun snapshot(): List<Held> = synchronized(held) { held.toList() }
-        fun remove(h: Held) { synchronized(held) { held.remove(h) } }
-        fun clear() { synchronized(held) { held.clear() } }
+        /** Okunan / silinen bekletilmiş bildirim: süresi dolup geri gelince sessizce kaldırılır. */
+        fun remove(h: Held) { synchronized(held) { held.remove(h) }; markDismissed(listOf(h.key)) }
+        fun clear() {
+            val keys = synchronized(held) { held.map { it.key }.also { held.clear() } }
+            markDismissed(keys)
+        }
+
+        private fun markDismissed(keys: List<String>) {
+            if (keys.isEmpty()) return
+            val cur = Db.flagStr("notifDismissed").split("\n").filter { it.isNotEmpty() }
+            Db.setFlagStr("notifDismissed", (keys + cur).distinct().take(300).joinToString("\n"))
+        }
+        private fun isDismissed(key: String) = Db.flagStr("notifDismissed").split("\n").contains(key)
+        private fun forget(key: String) {
+            val cur = Db.flagStr("notifDismissed").split("\n").filter { it.isNotEmpty() && it != key }
+            Db.setFlagStr("notifDismissed", cur.joinToString("\n"))
+        }
+
+        /**
+         * Mod bitince (artık bekletme yoksa) ertelenen bildirimleri hemen geri getirir.
+         * Ertelenmiş bildirimler sistemde durur; uygulama kapansa da kaybolmaz.
+         */
+        fun releaseAll() {
+            val s = instance ?: return
+            val keys = synchronized(held) { held.map { it.key }.also { held.clear() } }
+            for (k in keys) runCatching { s.snoozeNotification(k, 1_000L) }
+            onChange?.invoke()
+        }
 
         @Volatile var instance: NotifService? = null
             private set
@@ -98,6 +124,28 @@ class NotifService : NotificationListenerService() {
         Db.init(this)
         connected = true
         instance = this
+        // uygulama yeniden başladıysa: sistemde ertelenmiş duran bildirimlerden listeyi yeniden kur
+        runCatching {
+            val sn = snoozedNotifications ?: emptyArray()
+            synchronized(held) {
+                for (s in sn.sortedByDescending { it.postTime }) {
+                    if (s.packageName == packageName || held.any { it.key == s.key }) continue
+                    if ((s.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) continue
+                    if (isDismissed(s.key)) continue
+                    val ex = s.notification.extras
+                    held += Held(s.key, s.packageName, ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "",
+                        ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "", s.postTime, s.notification.contentIntent)
+                }
+            }
+        }
+    }
+
+    /** Ne kadar ertelensin: modun bitişine kadar (en az 1 dk, en çok 12 saat). */
+    private fun holdFor(pkg: String): Long {
+        val now = System.currentTimeMillis()
+        if (Db.cfg(pkg).notif == 2) return 12 * 3_600_000L
+        val until = Policy.current().until ?: (now + 3 * 3_600_000L)
+        return (until - now + 5_000L).coerceIn(60_000L, 12 * 3_600_000L)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -115,6 +163,11 @@ class NotifService : NotificationListenerService() {
         if (s.packageName == packageName) return
         if (s.isOngoing || !s.isClearable) return
         Db.init(this)
+        // okunmuş/silinmiş bekletilen bildirim erteleme bitince geri geldiyse: kaldır
+        if (isDismissed(s.key)) {
+            try { cancelNotification(s.key) } catch (_: Exception) { }
+            forget(s.key); onChange?.invoke(); return
+        }
         if (!Policy.shouldHold(this, s.packageName)) { onChange?.invoke(); return }
 
         val n = s.notification
@@ -129,7 +182,9 @@ class NotifService : NotificationListenerService() {
                 while (held.size > 200) held.removeAt(held.size - 1)
             }
         }
-        try { cancelNotification(s.key) } catch (_: Exception) { }
+        // kaldırmak yerine ertele: sistem saklar, mod bitince geri getirir, uygulama kapansa da kaybolmaz
+        val ok = runCatching { snoozeNotification(s.key, holdFor(s.packageName)) }.isSuccess
+        if (!ok) try { cancelNotification(s.key) } catch (_: Exception) { }
         onChange?.invoke()
     }
 }

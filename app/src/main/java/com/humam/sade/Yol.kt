@@ -74,7 +74,7 @@ object Yol {
     val PILLARS = listOf(
         Triple("fikir", "Fikir yakalama", "Gelen kutusu: fikir, sohbet konusu, proje; tavsiye 10"),
         Triple("namaz", "Namaz", "5 vakit farz; tavsiye 1"),
-        Triple("sunnet", "Sünnetler", "Vakitlerin sünnetleri, işaretleme ile"),
+        Triple("sunnet", "Sünnetler", "Vakitlerin sünnetleri; seriye sayılması için en az 3 vakit"),
         Triple("tesbihat", "Tesbihat", "Her vaktin ardından; isteğe bağlı"),
         Triple("nafile", "Teheccüd, kuşluk, evvâbîn", "Nafile namazlar; isteğe bağlı"),
         Triple("kuran", "Kur'an", "Sayfa ve hatim takibi; tavsiye 2"),
@@ -450,8 +450,39 @@ object Yol {
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)
+            .addAction(Notification.Action.Builder(null, "Kıldım",
+                PendingIntent.getBroadcast(ctx, 7701, Intent(ctx, KocReceiver::class.java).setAction("kildim")
+                    .putExtra("k", intArrayOf(0, 2, 3, 4, 5).indexOf(idx).coerceAtLeast(0)),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
             .build()
         try { nm.notify(7700, n) } catch (_: SecurityException) { }
+    }
+
+    /**
+     * Seyahatte namaz vakitleri yanlış kalmasın: günde en çok birkaç kez, telefonun bilinen son
+     * konumu kayıtlı konumdan 25 km'den uzaksa kaydı günceller. Konum izni yoksa hiçbir şey yapmaz.
+     */
+    fun refreshLocation(ctx: Context): Boolean {
+        if (!Db.hasLocation) return false
+        if (ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        val now = System.currentTimeMillis()
+        if (now - (Db.flagStr("locCheck").toLongOrNull() ?: 0L) < 3 * 3_600_000L) return false
+        Db.setFlagStr("locCheck", now.toString())
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        var best: android.location.Location? = null
+        for (p in runCatching { lm.getProviders(true) }.getOrDefault(emptyList())) {
+            val l = runCatching { lm.getLastKnownLocation(p) }.getOrNull() ?: continue
+            if (best == null || l.time > best!!.time) best = l
+        }
+        val b = best ?: return false
+        if (now - b.time > 2 * 86_400_000L) return false // çok eski konum
+        val r = FloatArray(1)
+        android.location.Location.distanceBetween(Db.lat, Db.lon, b.latitude, b.longitude, r)
+        if (r[0] < 25_000f) return false
+        Db.lat = Math.round(b.latitude * 10000) / 10000.0
+        Db.lon = Math.round(b.longitude * 10000) / 10000.0
+        scheduleEzan(ctx)
+        return true
     }
 
     fun dial(ctx: Context, phone: String) {

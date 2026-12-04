@@ -43,6 +43,7 @@ class MainActivity : BaseActivity() {
     private lateinit var prayerTv: TextView
     private lateinit var modeTv: TextView
     private lateinit var yolTv: TextView
+    private lateinit var warnTv: TextView
     private lateinit var notifTv: TextView
     private lateinit var dots: TextView
     private lateinit var pager: Pager
@@ -167,6 +168,7 @@ class MainActivity : BaseActivity() {
         refreshPage(pager.page)
         Yol.scheduleEzan(this)
         Backup.autoIfDue(this)
+        if (Yol.refreshLocation(this)) toast("Konum değişti; namaz vakitleri güncellendi")
         intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goPage(p) }
         handler.removeCallbacks(ticker)
         handler.post(ticker)
@@ -319,6 +321,9 @@ class MainActivity : BaseActivity() {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, 0, 0)
         }
+        warnTv = small(status, 13f, android.graphics.Color.rgb(229, 72, 77)) {
+            startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "setup"))
+        }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
         modeTv = small(status, 13f, Look.gray) { modeMenu() }
         notifTv = small(status, 13f, Look.gray) { pager.go(P_TODAY) }
@@ -435,6 +440,10 @@ class MainActivity : BaseActivity() {
     }
 
     private fun refreshStatus() {
+        // Odak servisi kapalıysa hiçbir kural çalışmaz: göze batan tek satır
+        val a11yOff = FocusService.instance == null
+        warnTv.visibility = if (a11yOff) View.VISIBLE else View.GONE
+        warnTv.text = "Odak servisi kapalı, kurallar çalışmıyor  ›"
         // namaz vakti
         prayerTv.text = if (!Db.hasLocation) "vakit için konum gir"
         else {
@@ -454,11 +463,13 @@ class MainActivity : BaseActivity() {
         if (Db.featYol) {
             val (done, total) = Yol.todayScore()
             val due = Yol.dueCount()
+            // en önemli iki bilgi: muhasebe vakti > hal hatır > fikir > günlük skor
             val parts = mutableListOf<String>()
-            if (total > 0) parts += "dava yolum $done/$total"
+            if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "gün sonu muhasebesi"
             if (due > 0) parts += "$due hal hatır"
             if (Fikir.enabled) Fikir.inbox().size.takeIf { it > 0 }?.let { parts += "$it fikir" }
-            if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "gün sonu muhasebesi"
+            if (total > 0) parts += "dava yolum $done/$total"
+            while (parts.size > 2) parts.removeAt(parts.size - 1)
             yolTv.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
             yolTv.text = parts.joinToString(" · ") + "  ›"
         } else yolTv.visibility = View.GONE

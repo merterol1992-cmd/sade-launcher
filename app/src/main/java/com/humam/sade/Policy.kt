@@ -12,7 +12,7 @@ object Policy {
 
     sealed class Decision {
         object Allow : Decision()
-        class Friction(val expired: Boolean, val workOnly: Boolean = false) : Decision()
+        class Friction(val expired: Boolean, val workOnly: Boolean = false, val reason: String? = null) : Decision()
         class Block(val reason: String, val until: Long?, val tasks: Boolean = false) : Decision()
     }
 
@@ -113,16 +113,31 @@ object Policy {
         val c = Db.cfg(pkg)
         val a = current(now)
         if (c.block) return Decision.Block("Bu uygulama her zaman engelli.", null)
-        if (a.mode.id == Db.SILENCE_MODE && Auto.kindOf(pkg) != Auto.NONE) {
-            return Decision.Block("${a.mode.name}. ${untilText(a.until)}".trim(), a.until)
+        val kind = Auto.kindOf(pkg)
+        // İş/ders istisnası: dernek hesabı, ders videosu gibi işler için mod engeli ve görev kilidi
+        // "yalnızca iş/ders niyetiyle" açılmaya döner. Namaz, Uyku ve Sessizlik'te geçerli değildir
+        // (Sohbet'te yalnızca video için geçerli: kürsüde video/slayt gösterebilmek için).
+        val workable = kind != Auto.NONE && a.mode.id != Db.PRAYER_MODE && a.mode.id != 4 &&
+            (a.mode.id != Db.SILENCE_MODE || (Db.silenceSohbet && kind == Auto.VIDEO))
+        val workLeft = Db.workCap > 0 && Db.workCap - Stats.workUsedTotal(ctx) / 60_000 > 0
+        if (workable && Db.isWork(pkg) && Db.sessionEnd(pkg) > now) return Decision.Allow
+        if (a.mode.id == Db.SILENCE_MODE && kind != Auto.NONE) {
+            val why = "${a.mode.name}. ${untilText(a.until)}".trim()
+            if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
+            return Decision.Block(why, a.until)
         }
         if (pkg in a.mode.block) {
-            return Decision.Block("${a.mode.name} modu. ${untilText(a.until)}".trim(), a.until)
+            val why = "${a.mode.name} modu. ${untilText(a.until)}".trim()
+            if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
+            return Decision.Block(why, a.until)
         }
-        // Görev kilidi: bugünün işleri bitmeden dikkat dağıtıcılar kapalı
-        if (Db.featTaskGate && (Auto.kindOf(pkg) != Auto.NONE || c.friction || pkg in a.mode.friction)) {
+        // Görev kilidi: bugünün işleri bitmeden dikkat dağıtıcılar kapalı (iş/ders hariç)
+        if (Db.featTaskGate && (kind != Auto.NONE || c.friction || pkg in a.mode.friction)) {
             val left = Goals.todayOpen(ctx)
-            if (left > 0) return Decision.Block("Bugünün işleri bitmedi: $left iş kaldı.", null, tasks = true)
+            if (left > 0) {
+                if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = "Bugünün işleri bitmedi: $left iş kaldı.")
+                return Decision.Block("Bugünün işleri bitmedi: $left iş kaldı.", null, tasks = true)
+            }
         }
         if (c.limit > 0 && Usage.granted(ctx)) {
             val used = Usage.todayMs(ctx, pkg) / 60_000

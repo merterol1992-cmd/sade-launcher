@@ -27,9 +27,10 @@ class GateActivity : BaseActivity() {
 
         private const val WORK_ONLY = "workOnly"
 
-        fun friction(ctx: Context, pkg: String, key: String?, expired: Boolean, workOnly: Boolean = false): Intent =
+        fun friction(ctx: Context, pkg: String, key: String?, expired: Boolean, workOnly: Boolean = false, reason: String? = null): Intent =
             Intent(ctx, GateActivity::class.java)
                 .putExtra(PKG, pkg).putExtra(KEY, key).putExtra(EXPIRED, expired).putExtra(WORK_ONLY, workOnly)
+                .putExtra("reason", reason)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         private const val TASKS = "tasks"
@@ -151,7 +152,9 @@ class GateActivity : BaseActivity() {
         left = (base + count * 5).coerceAtMost(120)
 
         col.addView(label(if (expired) "Süre doldu." else name, 34f).apply { typeface = Look.thin })
-        if (workOnly) col.addView(label("Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu. Yalnızca dernek/okul işi ya da ders için açabilirsin.", 16f, Look.accent).apply {
+        if (workOnly) col.addView(label((intent.getStringExtra("reason")
+                ?: "Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu.") +
+                " Yalnızca dernek/okul işi ya da ders için açabilirsin.", 16f, Look.accent).apply {
             setPadding(0, dp(10), 0, 0)
         })
         val info = buildString {
