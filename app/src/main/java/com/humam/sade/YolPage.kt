@@ -101,8 +101,8 @@ class YolPage(private val a: Activity) {
                 })
                 val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(10), 0, 0) }
                 if (Db.silenceSohbet) row.addView(chip("Kürsü ekranı", false) { a.startActivity(Intent(a, SohbetActivity::class.java)) }, chipLp())
-                row.addView(chip("Erken bitir", false) {
-                    a.slowConfirm("${m.name} bitsin mi?", "Takvimdeki moda dönülecek.", 30, force = true) { Policy.endSilence(); refresh() }
+                row.addView(chip("Bitir", false) {
+                    a.slowConfirm("${m.name} bitsin mi?", "Takvimdeki moda dönülecek.", 0) { Policy.endSilence(); refresh() }
                 }, chipLp())
                 addView(row)
             }, lp(12))

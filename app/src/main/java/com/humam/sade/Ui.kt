@@ -150,6 +150,7 @@ abstract class BaseActivity : Activity() {
         Db.init(this)
         Yol.init(this)
         Look.load()
+        if (android.os.Build.VERSION.SDK_INT >= 29) window.decorView.isForceDarkAllowed = false
         Look.applyWindow(this)
         setupInsets()
         if (android.os.Build.VERSION.SDK_INT >= 33) {

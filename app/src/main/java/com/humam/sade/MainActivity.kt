@@ -982,7 +982,7 @@ class MainActivity : BaseActivity() {
             if (Db.silenceSohbet) opts.add(0, "Kürsü ekranı")
             choose("$name · ${Policy.untilText(Db.silenceUntil)}", opts) { w ->
                 if (opts[w] == "Kürsü ekranı") startActivity(Intent(this, SohbetActivity::class.java))
-                else slowConfirm("$name bitsin mi?", "Takvimdeki moda dönülecek.", 30, force = true) {
+                else slowConfirm("$name bitsin mi?", "Takvimdeki moda dönülecek.", 0) {
                     Policy.endSilence(); refreshStatus()
                 }
             }

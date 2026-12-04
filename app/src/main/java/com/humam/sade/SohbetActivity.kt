@@ -50,7 +50,7 @@ class SohbetActivity : BaseActivity() {
         })
         row.addView(btn("Pano") { openBoard() })
         row.addView(btn("Bitir") {
-            slowConfirm("Sohbet bitsin mi?", "Sessizlik kalkacak, takvimdeki moda dönülecek.", 30, force = true) {
+            slowConfirm("Sohbet bitsin mi?", "Sessizlik kalkacak, takvimdeki moda dönülecek.", 0) {
                 saveNote(); Policy.endSilence(); finish()
             }
         })
