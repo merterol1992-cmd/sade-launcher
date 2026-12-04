@@ -202,9 +202,8 @@ object Koc {
 
     private fun channel(ctx: Context): NotificationManager {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.getNotificationChannel(CH) == null) {
-            nm.createNotificationChannel(NotificationChannel(CH, "Koç (akıllı hatırlatmalar)", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        // aynı kimlikle yeniden oluşturmak yalnızca adı günceller (eski "Koç" adı düzelir)
+        nm.createNotificationChannel(NotificationChannel(CH, "Akıllı bildirimler", NotificationManager.IMPORTANCE_DEFAULT))
         return nm
     }
 

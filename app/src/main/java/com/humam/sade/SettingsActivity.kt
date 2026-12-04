@@ -124,7 +124,7 @@ class SettingsActivity : PageActivity() {
     private fun hub() {
         title("Ayarlar")
         setupSub = navRow("Kurulum ve izinler", "", "setup")
-        navRow("Koç", "Akıllı hatırlatmalar: çok kullanım, gece, namaz, gün sonu", "koc")
+        navRow("Akıllı bildirimler", "Çok kullanım, gece, namaz, gün sonu hatırlatmaları", "koc")
         navRow("Gençler için kurulum", "Yaşa göre hazır ayar, sorumlu PIN'i, ayar kilidi", "genc")
         navRow("Dava Yolum", "On Tavsiye: namaz, Kur'an, zikir, hal hatır, muhasebe, ezan", "yol")
         navRow("Özellikler", "Namaz modu, sayaç, oturum, muhasebe, niyet, görevler, PIN", "features")
@@ -279,9 +279,16 @@ class SettingsActivity : PageActivity() {
     // ================================================================ koç
 
     private fun kocPage() {
-        title("Koç")
+        title("Akıllı bildirimler")
         note("Telefon kullanımına bakıp yerinde ve az bildirim gönderir. Yapay zekâ değil, telefonda çalışan kurallardır; hiçbir veri dışarı gitmez.")
-        toggle("Koç açık", Koc.enabled) { Db.setFlag("koc", it) }
+        toggle("Akıllı bildirimler açık", Koc.enabled) { Db.setFlag("koc", it) }
+        if (!Reminders.canNotify(this)) {
+            action("Bildirim gönderme izni kapalı — aç  ›", 17f, Look.accent) {
+                if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
+                else startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+            note("Bu izin olmadan akıllı bildirimler, ezan ve görev hatırlatmaları gelmez. Uygulama içindeki kısa uyarılar (sayacın altındaki yazılar) yine çalışır.")
+        } else note("Bildirim gönderme izni açık ✓")
         action("Günde en çok: ${Koc.maxPerDay} bildirim  ›") {
             val opts = listOf(2, 3, 5, 8)
             choose("Günde en çok", opts.map { "$it bildirim" }) { Db.setFlagInt("kocMax", opts[it]); recreate() }
@@ -584,7 +591,7 @@ class SettingsActivity : PageActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 7 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) fetchLocation()
-        if (requestCode == 9) renderSetup()
+        if (requestCode == 9) { if (page == "koc") recreate() else renderSetup() }
     }
 
     // ================================================================ sözler
