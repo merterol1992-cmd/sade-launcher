@@ -255,7 +255,12 @@ class TasksPage(private val a: Activity) {
             maxLines = 3
             if (t.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        if (t.remindAt > System.currentTimeMillis() && !t.done) {
+        if (t.at > 0 && !t.done) {
+            val today = Db.today() == SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(t.at))
+            val f = if (today) SimpleDateFormat("HH:mm", Locale("tr")) else fmtTime
+            row.addView(a.label(f.format(Date(t.at)) + if (t.lead >= 0) " ⏰" else "", 13f,
+                if (t.at < System.currentTimeMillis()) Look.dim else Look.accent).apply { setPadding(a.dp(10), 0, 0, 0) })
+        } else if (t.remindAt > System.currentTimeMillis() && !t.done) {
             row.addView(a.label(fmtTime.format(Date(t.remindAt)), 12f, Look.gray).apply { setPadding(a.dp(10), 0, 0, 0) })
         }
         return row
@@ -332,10 +337,10 @@ class TasksPage(private val a: Activity) {
     }
 
     private fun taskMenu(t: GoalTask) {
-        val hasRem = t.remindAt > System.currentTimeMillis()
+        val hasRem = t.remindAt > System.currentTimeMillis() || t.at > 0
         val items = mutableListOf("Düzenle", if (t.isToday) "Bugünden çıkar" else "Bugüne ekle",
-            if (hasRem) "Hatırlatıcıyı değiştir" else "Hatırlatıcı kur")
-        if (hasRem) items += "Hatırlatıcıyı kaldır"
+            if (hasRem) "Saati / hatırlatmayı değiştir" else "Saat ve hatırlatma")
+        if (hasRem) items += "Saati kaldır"
         items += "Başka gruba taşı"
         items += "Arşive taşı"
         items += "Sil"
@@ -355,8 +360,8 @@ class TasksPage(private val a: Activity) {
                     if (Db.featTaskGate && !t.done) a.slowConfirm("Bugünden çıkarılsın mı?", "Bu iş görev kilidini tutuyor.", 15) { doIt() }
                     else doIt()
                 }
-                "Hatırlatıcı kur", "Hatırlatıcıyı değiştir" -> pickReminder(t)
-                "Hatırlatıcıyı kaldır" -> { t.remindAt = 0; Reminders.cancel(a, t.id); Goals.save(); refresh() }
+                "Saat ve hatırlatma", "Saati / hatırlatmayı değiştir" -> pickReminder(t)
+                "Saati kaldır" -> { t.remindAt = 0; t.at = 0; t.lead = -1; Reminders.cancel(a, t.id); Goals.save(); refresh() }
                 "Başka gruba taşı" -> {
                     val others = Goals.groups.filter { t !in it.tasks }
                     if (others.isEmpty()) { a.toast("Başka grup yok"); return@choose }
@@ -379,32 +384,46 @@ class TasksPage(private val a: Activity) {
         }
     }
 
-    /** Hızlı seçenekler + özel tarih/saat. */
+    /** İşin saati (gün + saat) ve kaç dakika önce haber verileceği. */
     private fun pickReminder(t: GoalTask) {
         if (Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(a)) {
             a.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
         }
         val now = Calendar.getInstance()
-        fun at(addDays: Int, h: Int, m: Int) = (now.clone() as Calendar).apply {
-            add(Calendar.DAY_OF_MONTH, addDays); set(Calendar.HOUR_OF_DAY, h); set(Calendar.MINUTE, m); set(Calendar.SECOND, 0)
-        }.timeInMillis
-        val opts = listOf(
-            "1 saat sonra" to now.timeInMillis + 3600_000L,
-            "Bu akşam 20:00" to at(0, 20, 0),
-            "Yarın 09:00" to at(1, 9, 0),
-            "Tarih ve saat seç…" to -1L
-        ).filter { it.second < 0 || it.second > now.timeInMillis + 60_000 }
-        a.choose("Hatırlat", opts.map { it.first }) { w ->
-            val v = opts[w].second
-            if (v > 0) setReminder(t, v) else {
-                DatePickerDialog(a, Look.dialogTheme, { _, y, mo, d ->
-                    TimePickerDialog(a, Look.dialogTheme, { _, h, mi ->
-                        val c = Calendar.getInstance().apply { set(y, mo, d, h, mi, 0) }
-                        if (c.timeInMillis <= System.currentTimeMillis()) a.toast("Geçmiş bir zaman seçtin")
-                        else setReminder(t, c.timeInMillis)
-                    }, 9, 0, true).show()
-                }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show()
+        val base = if (t.at > 0) Calendar.getInstance().apply { timeInMillis = t.at } else null
+        fun pickTime(y: Int, mo: Int, d: Int) {
+            TimePickerDialog(a, Look.dialogTheme, { _, h, mi ->
+                val c = Calendar.getInstance().apply { set(y, mo, d, h, mi, 0); set(Calendar.MILLISECOND, 0) }
+                if (c.timeInMillis <= System.currentTimeMillis()) { a.toast("Geçmiş bir saat seçtin"); return@TimePickerDialog }
+                pickLead(t, c.timeInMillis)
+            }, base?.get(Calendar.HOUR_OF_DAY) ?: (now.get(Calendar.HOUR_OF_DAY) + 1).coerceAtMost(23), base?.get(Calendar.MINUTE) ?: 0, true).show()
+        }
+        val days = listOf("Bugün", "Yarın", "Başka gün…")
+        a.choose("İşin günü", days) { w ->
+            when (w) {
+                0 -> pickTime(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH))
+                1 -> { val c = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }; pickTime(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)) }
+                else -> DatePickerDialog(a, Look.dialogTheme, { _, y, mo, d -> pickTime(y, mo, d) },
+                    now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show()
             }
+        }
+    }
+
+    private fun pickLead(t: GoalTask, at: Long) {
+        val leads = listOf(0 to "Tam vaktinde", 15 to "15 dk önce", 30 to "30 dk önce", 45 to "45 dk önce",
+            60 to "1 saat önce", 120 to "2 saat önce", -1 to "Haber verme")
+        val hhmm = SimpleDateFormat("d MMM HH:mm", Locale("tr")).format(Date(at))
+        a.choose("$hhmm · ne zaman haber verilsin?", leads.map { it.second }) { w ->
+            val lead = leads[w].first
+            t.at = at; t.lead = lead
+            if (lead < 0) {
+                t.remindAt = 0; Reminders.cancel(a, t.id); Goals.save(); refresh()
+                a.toast("Saat: $hhmm")
+                return@choose
+            }
+            var r = at - lead * 60_000L
+            if (r <= System.currentTimeMillis() + 30_000) r = System.currentTimeMillis() + 60_000 // vakti geçtiyse hemen
+            setReminder(t, r)
         }
     }
 

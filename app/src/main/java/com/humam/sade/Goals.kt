@@ -21,7 +21,9 @@ class Goal(val id: Long, var name: String) {
 
 class GoalTask(
     val id: Long, var text: String, var done: Boolean = false, var remindAt: Long = 0L, var day: String = "",
-    var archived: Boolean = false, var doneDay: String = ""
+    var archived: Boolean = false, var doneDay: String = "",
+    /** İşin kendi saati (0 = saatsiz) ve kaç dakika önce haber verileceği (-1 = haber yok) */
+    var at: Long = 0L, var lead: Int = -1
 ) {
     /** Bugünün işi olarak işaretli mi? */
     val isToday: Boolean get() = day == Db.today()
@@ -63,7 +65,7 @@ object Goals {
                 for (j in 0 until ta.length()) {
                     val t = ta.getJSONObject(j)
                     g.tasks += GoalTask(t.getLong("id"), t.getString("x"), t.optBoolean("d"), t.optLong("r"), t.optString("day", ""),
-                        t.optBoolean("ar"), t.optString("dd", ""))
+                        t.optBoolean("ar"), t.optString("dd", ""), t.optLong("at"), t.optInt("ld", -1))
                 }
                 groups += g
             }
@@ -86,7 +88,7 @@ object Goals {
         for (g in groups) {
             val ta = JSONArray()
             g.tasks.forEach { t ->
-                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day).put("ar", t.archived).put("dd", t.doneDay))
+                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day).put("ar", t.archived).put("dd", t.doneDay).put("at", t.at).put("ld", t.lead))
             }
             a.put(JSONObject().put("id", g.id).put("n", g.name).put("t", ta))
         }
@@ -115,7 +117,8 @@ object Goals {
 
 /** Hatırlatıcılar: AlarmManager ile kurulur, telefon yeniden başlarsa yeniden kurulur. */
 object Reminders {
-    private const val CHANNEL = "reminders"
+    /** Yeni kanal: titreşimli (eski "reminders" kanalının titreşim ayarı sonradan değiştirilemez) */
+    private const val CHANNEL = "reminders_v2"
 
     private fun pi(ctx: Context, id: Long, text: String?): PendingIntent {
         val i = Intent(ctx, ReminderReceiver::class.java).putExtra("id", id)
@@ -158,11 +161,23 @@ object Reminders {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Hatırlatıcılar", NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel(CHANNEL, "Görev hatırlatıcıları", NotificationManager.IMPORTANCE_HIGH).apply {
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 400, 200, 400)
+                }
             )
+            runCatching { nm.deleteNotificationChannel("reminders") }
         }
         Goals.load(ctx)
-        val group = Goals.find(id)?.let { Goals.groupOf(it)?.name } ?: "Sadece Telefon"
+        val task = Goals.find(id)
+        val group = task?.let { Goals.groupOf(it)?.name } ?: "Sadece Telefon"
+        // saatli işte: "20:00 · Toplantı" ve "30 dk sonra"
+        val title = if (task != null && task.at > 0)
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(task.at)) + " · " + text else text
+        val sub = if (task != null && task.at > 0) {
+            val m = ((task.at - System.currentTimeMillis() + 30_000) / 60_000).toInt()
+            (if (m <= 0) "Şimdi" else if (m < 60) "$m dk sonra" else "${m / 60} sa ${if (m % 60 > 0) "${m % 60} dk " else ""}sonra") + " · " + group
+        } else group
         val open = PendingIntent.getActivity(
             ctx, 1,
             Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TASKS)
@@ -171,8 +186,8 @@ object Reminders {
         )
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle(text)
-            .setContentText(group)
+            .setContentTitle(title)
+            .setContentText(sub)
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)

@@ -492,12 +492,25 @@ class SettingsActivity : PageActivity() {
         action("Sık kullanılanlar: ${Look.FAV_STYLES[Look.favStyle]}  ›", 17f) {
             choose("Sık kullanılanlar", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; recreate() }
         }
-        action("Aşağı kaydırınca: ${if (Db.swipeDown == 1) "Arama" else "Bildirim paneli"}  ›", 17f) {
-            choose("Ana ekranda aşağı kaydırınca", listOf("Bildirim paneli", "Arama (Google)")) { Db.swipeDown = it; recreate() }
+        val iconNames = listOf("Temaya göre", "Göster", "Gizle")
+        action("Uygulama simgeleri: ${iconNames[Db.flagInt("iconMode").coerceIn(0, 2)]}  ›", 17f) {
+            choose("Uygulama simgeleri", iconNames) { Db.setFlagInt("iconMode", it); recreate() }
         }
+        note("Gizle: renkli temada da yalnızca yazı. Temaya göre: Siyah/Beyaz'da yok, Renkli'de var.")
         toggle("Görevler sayfası", Db.featTasks) { Db.featTasks = it }
         toggle("Biten işler ertesi gün arşive", Db.autoArchive) { Db.autoArchive = it }
         toggle("Aramada tek sonuç kalınca otomatik aç", Db.autoOpen) { Db.autoOpen = it }
+
+        section("Sayfalar")
+        note("Ana ekrandan sağa sola kaydırınca sırayla bu sayfalar gelir. Oklarla sırayı değiştir, anahtarla gizle. Ana ekran hep açık.")
+        pagesBox = box()
+        renderPages()
+
+        section("Hareketler (ana ekranda)")
+        for ((g, n) in Gestures.GESTURE_NAMES) {
+            action("$n: ${Gestures.label(this, g)}  ›", 17f) { pickGesture(g, n) }
+        }
+        note("Sağa ve sola kaydırma her zaman sayfa değiştirir. Hareketle sosyal medya, video ya da oyun açılamaz.")
 
         section("Yazı")
         action("Yazı tipi: ${Look.FONTS[Db.font].first}  ›", 17f) {
@@ -524,6 +537,52 @@ class SettingsActivity : PageActivity() {
 
         section("Gizli uygulamalar (dokun: geri getir)")
         hiddenBox = box()
+    }
+
+    private var pagesBox: LinearLayout? = null
+
+    private fun renderPages() {
+        val box = pagesBox ?: return
+        box.removeAllViews()
+        val order = Pages.order()
+        order.forEachIndexed { i, k ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(4)) }
+            val off = when (k) {
+                MainActivity.P_YOL -> !Db.featYol
+                MainActivity.P_TASKS -> !Db.featTasks
+                else -> false
+            }
+            row.addView(label((Pages.NAMES[k] ?: "?") + if (off) "  (özellik kapalı)" else "", 17f,
+                if (Pages.hidden(k) || off) Look.dim else Look.fg), LinearLayout.LayoutParams(0, WRAP, 1f))
+            fun arrow(t: String, enabled: Boolean, move: Int) = label(t, 20f, if (enabled) Look.fg else Look.dim).apply {
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                if (enabled) setOnClickListener {
+                    buzz()
+                    val o = Pages.order(); val j = i + move
+                    o[i] = o[j].also { o[j] = o[i] }
+                    Pages.setOrder(o); renderPages()
+                }
+            }
+            row.addView(arrow("↑", i > 0, -1))
+            row.addView(arrow("↓", i < order.size - 1, 1))
+            if (k != MainActivity.P_HOME) row.addView(android.widget.Switch(this).apply {
+                isChecked = !Pages.hidden(k)
+                setOnCheckedChangeListener { _, c -> buzz(); Pages.setHidden(k, !c); renderPages() }
+            }) else row.addView(android.view.View(this), LinearLayout.LayoutParams(dp(52), 1))
+            box.addView(row)
+        }
+    }
+
+    private fun pickGesture(g: String, name: String) {
+        val opts = Gestures.options()
+        choose(name, opts.map { it.second }) { w ->
+            val act = opts[w].first
+            if (act == Gestures.APP) {
+                val apps = Gestures.allowedApps()
+                if (apps.isEmpty()) { toast("Uygulama listesi henüz yüklenmedi"); return@choose }
+                choose("Hangi uygulama?", apps.map { it.label }) { i -> Gestures.set(g, act, apps[i].pkg); recreate() }
+            } else { Gestures.set(g, act); recreate() }
+        }
     }
 
     /** Dört temanın küçük önizlemesi; dokununca seçilir. */

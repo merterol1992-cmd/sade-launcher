@@ -30,7 +30,7 @@ object Look {
     val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık")
 
     /** Renkli temalarda uygulama ikonları gösterilir. */
-    val icons: Boolean get() = Db.theme >= 2
+    val icons: Boolean get() = when (Db.flagInt("iconMode")) { 1 -> true; 2 -> false; else -> Db.theme >= 2 }
     val light: Boolean get() = Db.theme == 1 || Db.theme == 3
     val colored: Boolean get() = Db.theme >= 2
 

@@ -92,23 +92,23 @@ class MainActivity : BaseActivity() {
                 // yatay: sayfalar arası (çekmece kapalıyken)
                 if (abs(dx) > abs(dy) * 1.3f && abs(dx) > dp(70)) {
                     if (drawer.visibility == View.VISIBLE || touchOnBoard) return false
-                    goPage(if (dx > 0) pager.page - 1 else pager.page + 1)
+                    goPhys(if (dx > 0) pager.page - 1 else pager.page + 1)
                     return true
                 }
                 if (abs(dy) < abs(dx) || abs(dy) < dp(70)) return false
                 // dikey hareketler yalnızca ana sayfada (yan sayfalar kaydırılabilir listeler)
-                if (drawer.visibility != View.VISIBLE && pager.page != P_HOME) return false
+                if (drawer.visibility != View.VISIBLE && pager.page != homeIdx()) return false
                 if (drawer.visibility == View.VISIBLE) {
                     if (dy > 0 && !listView.canScrollVertically(-1)) { closeDrawer(); return true }
                     return false
                 }
-                if (dy < 0) openDrawer() else if (Db.swipeDown == 1) openDrawer(web = true) else expandNotifications()
+                runGesture(if (dy < 0) Gestures.UP else Gestures.DOWN)
                 return true
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                if (drawer.visibility == View.VISIBLE || pager.page != P_HOME) return false
-                if (!FocusService.lock()) toast("Çift dokunup kilitlemek için Odak servisini aç")
+                if (drawer.visibility == View.VISIBLE || pager.page != homeIdx()) return false
+                runGesture(Gestures.DOUBLE)
                 return true
             }
         })
@@ -119,35 +119,30 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}"
         root.removeAllViews()
         root.setBackgroundColor(Look.bg)
-        val keepPage = if (::pager.isInitialized) pager.page else P_HOME
+        val keepKind = if (::pager.isInitialized) kindAt(pager.page) else P_HOME
         home = buildHome()
         tasksPage = TasksPage(this)
         todayPage = TodayPage(this)
         yolPage = YolPage(this)
-        pager = Pager(this).apply {
-            addPage(yolPage.view)
-            addPage(tasksPage.view)
-            addPage(home)
-            addPage(todayPage.view)
-            onPage = { p -> onPageShown(p) }
-        }
+        pager = Pager(this).apply { onPage = { p -> onPageShown(p) } }
         drawer = buildDrawer().apply { visibility = View.GONE }
         root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
-        buildBoardPages()
-        pager.post { pager.go(if (!pageAllowed(keepPage) || keepPage > lastPage()) P_HOME else keepPage, false) }
+        buildPages()
+        pager.post { pager.go(phys(keepKind).takeIf { it >= 0 } ?: homeIdx(), false) }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             touchOnBoard = false
-            if (::pager.isInitialized && pager.page >= P_PANO) {
+            val slot = if (::pager.isInitialized) slots.getOrNull(pager.page) else null
+            if (slot != null && slot.kind == P_PANO) {
                 val edge = dp(28)
                 val inEdge = ev.rawX < edge || ev.rawX > root.width - edge
-                val cv = boardEditors.getOrNull(pager.page - P_PANO)?.canvasView
+                val cv = boardEditors.getOrNull(slot.board)?.canvasView
                 if (cv != null && !inEdge) {
                     val loc = IntArray(2); cv.getLocationOnScreen(loc)
                     touchOnBoard = ev.rawX >= loc[0] && ev.rawX <= loc[0] + cv.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + cv.height
@@ -160,7 +155,7 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}") build()
+        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -169,7 +164,7 @@ class MainActivity : BaseActivity() {
         Yol.scheduleEzan(this)
         Backup.autoIfDue(this)
         if (Yol.refreshLocation(this)) toast("Konum değişti; namaz vakitleri güncellendi")
-        intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goPage(p) }
+        intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goLogical(p) }
         handler.removeCallbacks(ticker)
         handler.post(ticker)
     }
@@ -189,7 +184,7 @@ class MainActivity : BaseActivity() {
         super.onNewIntent(intent)
         closeDrawer()
         val p = intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
-        if (::pager.isInitialized) goPage(p)
+        if (::pager.isInitialized) goLogical(p)
     }
 
     @Deprecated("Deprecated in Java")
@@ -206,17 +201,34 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    private fun lastPage(): Int = if (::pager.isInitialized) pager.strip.childCount - 1 else P_PANO
+    /** Fiziksel sayfa: hangi tür (P_*) ve panoysa hangi pano. */
+    private class Slot(val kind: Int, val board: Int = -1)
+    private val slots = mutableListOf<Slot>()
 
-    /** Her pano ana ekranın sağında ayrı bir sayfa. */
-    private fun buildBoardPages() {
+    private fun lastPage(): Int = slots.size - 1
+    private fun kindAt(i: Int): Int = slots.getOrNull(i)?.kind ?: P_HOME
+    /** Mantıksal sayfanın (P_*) bulunduğu yer; gizliyse -1. Panolar için ilk pano. */
+    private fun phys(kind: Int): Int = slots.indexOfFirst { it.kind == kind }
+    private fun homeIdx(): Int = phys(P_HOME).coerceAtLeast(0)
+
+    /** Sayfaları kullanıcının sırasına göre kurar; gizlenenler hiç eklenmez. */
+    private fun buildPages() {
         Boards.load(this)
-        while (pager.strip.childCount > P_PANO) pager.strip.removeViewAt(P_PANO)
+        pager.strip.removeAllViews()
+        slots.clear()
         boardEditors.clear()
-        for (b in Boards.list) {
-            val e = BoardEditor(this, b, embedded = true, onBoardsChanged = { onBoardsChanged(b.id) })
-            boardEditors += e
-            pager.addPage(e.view)
+        for (k in Pages.visibleOrder()) {
+            when (k) {
+                P_YOL -> { pager.addPage(yolPage.view); slots += Slot(P_YOL) }
+                P_TASKS -> { pager.addPage(tasksPage.view); slots += Slot(P_TASKS) }
+                P_HOME -> { pager.addPage(home); slots += Slot(P_HOME) }
+                P_TODAY -> { pager.addPage(todayPage.view); slots += Slot(P_TODAY) }
+                P_PANO -> for ((i, b) in Boards.list.withIndex()) {
+                    val e = BoardEditor(this, b, embedded = true, onBoardsChanged = { onBoardsChanged(b.id) })
+                    boardEditors += e
+                    pager.addPage(e.view); slots += Slot(P_PANO, i)
+                }
+            }
         }
         if (pager.width > 0) pager.requestLayout()
         pager.post { pager.relayoutPages() }
@@ -224,40 +236,57 @@ class MainActivity : BaseActivity() {
     }
 
     private fun onBoardsChanged(fromId: Long) {
-        val idx = Boards.list.indexOfFirst { it.id == fromId }
-        val newest = Boards.list.size - 1
+        val oldIdx = boardEditors.indexOfFirst { it.board.id == fromId }
+        val added = boardEditors.size < Boards.list.size
+        val removed = Boards.list.none { it.id == fromId }
+        buildPages()
+        val first = phys(P_PANO)
         val target = when {
-            boardEditors.size < Boards.list.size -> P_PANO + newest   // yeni pano eklendi
-            idx < 0 -> (P_PANO + (boardEditors.indexOfFirst { it.board.id == fromId } - 1).coerceAtLeast(0))
-            else -> pager.page
+            first < 0 -> homeIdx()
+            added -> first + Boards.list.size - 1
+            removed -> first + (oldIdx - 1).coerceAtLeast(0)
+            else -> first + Boards.list.indexOfFirst { it.id == fromId }.coerceAtLeast(0)
         }
-        buildBoardPages()
         pager.post { pager.go(target.coerceIn(0, lastPage()), false) }
     }
 
-    private fun pageAllowed(p: Int): Boolean = when (p) {
-        P_YOL -> Db.featYol
-        P_TASKS -> Db.featTasks
-        else -> true
+    private fun goPhys(i: Int) {
+        if (i < 0 || i > lastPage()) return
+        pager.go(i)
     }
 
-    private fun goPage(p: Int) {
-        var t = p.coerceIn(0, lastPage())
-        val step = if (t < pager.page) -1 else 1
-        // kapalı sayfaların üstünden atla
-        while (!pageAllowed(t)) {
-            t += step
-            if (t < 0 || t > lastPage()) return
-        }
-        pager.go(t)
+    /** Bildirimlerden / dışarıdan gelen sayfa isteği (P_*). Gizliyse ana ekran. */
+    private fun goLogical(kind: Int) {
+        val i = phys(kind)
+        pager.go(if (i >= 0) i else homeIdx())
     }
 
     private fun refreshPage(p: Int) {
-        when (p) {
+        val sl = slots.getOrNull(p) ?: return
+        when (sl.kind) {
             P_YOL -> yolPage.refresh()
             P_TASKS -> tasksPage.refresh()
             P_TODAY -> todayPage.refresh()
-            else -> if (p >= P_PANO) boardEditors.getOrNull(p - P_PANO)?.refresh()
+            P_PANO -> boardEditors.getOrNull(sl.board)?.refresh()
+        }
+    }
+
+    /** Ana ekrandaki yukarı / aşağı kaydırma ve çift dokunma. */
+    private fun runGesture(g: String) {
+        when (val act = Gestures.action(g)) {
+            Gestures.APPS -> openDrawer()
+            Gestures.SEARCH -> openDrawer(web = true)
+            Gestures.NOTIF -> expandNotifications()
+            Gestures.LOCK -> if (!FocusService.lock()) toast("Kilitlemek için Odak servisi açık olmalı")
+            Gestures.IDEA -> FikirActivity.open(this)
+            Gestures.CAMERA -> openCamera()
+            Gestures.APP -> {
+                val pkg = Gestures.appOf(g)
+                val e = (apps.ifEmpty { Apps.cache }).firstOrNull { it.pkg == pkg }
+                if (e != null) open(e) else toast("Uygulama bulunamadı")
+            }
+            Gestures.NONE -> Unit
+            else -> if (act >= 100) goLogical(act - 100)
         }
     }
 
@@ -267,7 +296,7 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onBack() {
-        if (drawer.visibility != View.VISIBLE && pager.page != P_HOME) { pager.go(P_HOME); return }
+        if (drawer.visibility != View.VISIBLE && pager.page != homeIdx()) { pager.go(homeIdx()); return }
         if (drawer.visibility != View.VISIBLE) return
         if (folder != null) { folder = null; filter(search.text.toString(), false) } else closeDrawer()
     }
@@ -326,8 +355,8 @@ class MainActivity : BaseActivity() {
         }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
         modeTv = small(status, 13f, Look.gray) { modeMenu() }
-        notifTv = small(status, 13f, Look.gray) { pager.go(P_TODAY) }
-        yolTv = small(status, 13f, Look.gray) { goPage(P_YOL) }
+        notifTv = small(status, 13f, Look.gray) { goLogical(P_TODAY) }
+        yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }
         clockRow.addView(status, LinearLayout.LayoutParams(0, WRAP, 1f))
 
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -391,8 +420,8 @@ class MainActivity : BaseActivity() {
     }
 
     private fun updateDots() {
-        val p = if (::pager.isInitialized) pager.page else P_HOME
-        dots.text = (0..lastPage()).filter { pageAllowed(it) }.joinToString(" ") { if (it == p) "●" else "·" }
+        val p = if (::pager.isInitialized) pager.page else 0
+        dots.text = (0..lastPage()).joinToString(" ") { if (it == p) "●" else "·" }
     }
 
     /** Tek renk çizgi simge, 52dp dokunma alanı. */
@@ -474,7 +503,7 @@ class MainActivity : BaseActivity() {
             yolTv.text = parts.joinToString(" · ") + "  ›"
         } else yolTv.visibility = View.GONE
         updateDots()
-        if (::pager.isInitialized && pager.page == P_TODAY) todayPage.refresh()
+        if (::pager.isInitialized && kindAt(pager.page) == P_TODAY) todayPage.refresh()
     }
 
     private fun showContent() {
