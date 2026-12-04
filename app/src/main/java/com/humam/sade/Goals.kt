@@ -23,7 +23,9 @@ class GoalTask(
     val id: Long, var text: String, var done: Boolean = false, var remindAt: Long = 0L, var day: String = "",
     var archived: Boolean = false, var doneDay: String = "",
     /** İşin kendi saati (0 = saatsiz) ve kaç dakika önce haber verileceği (-1 = haber yok) */
-    var at: Long = 0L, var lead: Int = -1
+    var at: Long = 0L, var lead: Int = -1,
+    /** Haber verme biçimi: true = alarm (titreşerek çalar), false = bildirim */
+    var alarm: Boolean = false
 ) {
     /** Bugünün işi olarak işaretli mi? */
     val isToday: Boolean get() = day == Db.today()
@@ -65,7 +67,7 @@ object Goals {
                 for (j in 0 until ta.length()) {
                     val t = ta.getJSONObject(j)
                     g.tasks += GoalTask(t.getLong("id"), t.getString("x"), t.optBoolean("d"), t.optLong("r"), t.optString("day", ""),
-                        t.optBoolean("ar"), t.optString("dd", ""), t.optLong("at"), t.optInt("ld", -1))
+                        t.optBoolean("ar"), t.optString("dd", ""), t.optLong("at"), t.optInt("ld", -1), t.optBoolean("al"))
                 }
                 groups += g
             }
@@ -88,7 +90,7 @@ object Goals {
         for (g in groups) {
             val ta = JSONArray()
             g.tasks.forEach { t ->
-                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day).put("ar", t.archived).put("dd", t.doneDay).put("at", t.at).put("ld", t.lead))
+                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day).put("ar", t.archived).put("dd", t.doneDay).put("at", t.at).put("ld", t.lead).put("al", t.alarm))
             }
             a.put(JSONObject().put("id", g.id).put("n", g.name).put("t", ta))
         }
@@ -135,6 +137,12 @@ object Reminders {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val p = pi(ctx, t.id, t.text)
         val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        if (t.alarm && exact) {
+            // alarm saati gibi kurulur: en güvenilir yol (Doze ve üretici kısıtları çalmasını engellemez)
+            val show = PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TASKS),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            try { am.setAlarmClock(AlarmManager.AlarmClockInfo(t.remindAt, show), p); return } catch (_: SecurityException) { }
+        }
         try {
             if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t.remindAt, p)
             else am.setWindow(AlarmManager.RTC_WAKEUP, t.remindAt, 5 * 60_000L, p)
@@ -200,6 +208,19 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val id = intent.getLongExtra("id", 0L)
         val text = intent.getStringExtra("text") ?: return
+        Db.init(ctx); Goals.load(ctx)
+        val t = Goals.find(id)
+        if (t != null && t.alarm) {
+            // Elle açılmış Sessizlik/Sohbet: alarm çalmaz, tek kısa titreşim + bildirim
+            if (Db.silenceActive) { Reminders.show(ctx, id, text); TaskAlarm.tap(ctx); return }
+            // Namaz vaktinin ilk dakikaları: namazdan sonraya kaydır
+            val cur = Policy.scheduled()
+            if (cur.mode.id == Db.PRAYER_MODE && cur.until != null && cur.until > System.currentTimeMillis()) {
+                t.remindAt = cur.until + 60_000L; Goals.save(); Reminders.schedule(ctx, t); return
+            }
+            TaskAlarm.ring(ctx, id, text)
+            return
+        }
         Reminders.show(ctx, id, text)
     }
 }

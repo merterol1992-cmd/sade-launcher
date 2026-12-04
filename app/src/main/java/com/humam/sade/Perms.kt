@@ -70,6 +70,15 @@ object Perms {
                     } catch (_: Exception) { openAppInfo(a) }
                 })
         }
+        if (Build.VERSION.SDK_INT >= 34) {
+            list += Item("fullscreen", "Alarm ekranı", "Görev alarmı kilit ekranında tam ekran açılsın (yoksa yalnızca bildirim olarak titrer).", false,
+                { c -> if (TaskAlarm.canFullScreen(c)) State.OK else State.MISSING },
+                { a ->
+                    try {
+                        a.startActivity(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.parse("package:${a.packageName}")))
+                    } catch (_: Exception) { openAppInfo(a) }
+                })
+        }
         list += Item("dnd", "Rahatsız Etmeyin erişimi", "Uyku ve Namaz modunda telefonu sessize alma.", false,
             { if (SystemCtl.canDnd(it)) State.OK else State.MISSING },
             { a -> a.safeStart(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) })

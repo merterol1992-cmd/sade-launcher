@@ -258,7 +258,7 @@ class TasksPage(private val a: Activity) {
         if (t.at > 0 && !t.done) {
             val today = Db.today() == SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(t.at))
             val f = if (today) SimpleDateFormat("HH:mm", Locale("tr")) else fmtTime
-            row.addView(a.label(f.format(Date(t.at)) + if (t.lead >= 0) " ⏰" else "", 13f,
+            row.addView(a.label(f.format(Date(t.at)) + when { t.lead < 0 -> ""; t.alarm -> " ⏰"; else -> " •" }, 13f,
                 if (t.at < System.currentTimeMillis()) Look.dim else Look.accent).apply { setPadding(a.dp(10), 0, 0, 0) })
         } else if (t.remindAt > System.currentTimeMillis() && !t.done) {
             row.addView(a.label(fmtTime.format(Date(t.remindAt)), 12f, Look.gray).apply { setPadding(a.dp(10), 0, 0, 0) })
@@ -423,7 +423,28 @@ class TasksPage(private val a: Activity) {
             }
             var r = at - lead * 60_000L
             if (r <= System.currentTimeMillis() + 30_000) r = System.currentTimeMillis() + 60_000 // vakti geçtiyse hemen
-            setReminder(t, r)
+            pickKind(t, r)
+        }
+    }
+
+    /** Bildirim mi alarm mı; alarm bir kısıt moduna denk geliyorsa sorar. */
+    private fun pickKind(t: GoalTask, r: Long) {
+        a.choose("Nasıl haber verilsin?", listOf("Bildirim", "Alarm (titreşerek çalar, Tamam diyene kadar)")) { w ->
+            if (w == 0) { t.alarm = false; setReminder(t, r); return@choose }
+            val sch = Policy.scheduled(r)
+            val m = sch.mode
+            if (m.id == 0) { t.alarm = true; setReminder(t, r); return@choose }
+            val hhmm = SimpleDateFormat("HH:mm", Locale("tr")).format(Date(r))
+            val endTxt = sch.until?.let { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it)) }
+            val opts = mutableListOf("Yine de alarm çalsın", "Sessiz bildirim olsun")
+            if (sch.until != null) opts += "${m.name} bitince çalsın ($endTxt)"
+            a.choose("$hhmm · ${m.name} zamanına denk geliyor", opts) { c ->
+                when (c) {
+                    0 -> { t.alarm = true; setReminder(t, r) }
+                    1 -> { t.alarm = false; setReminder(t, r) }
+                    else -> { t.alarm = true; setReminder(t, (sch.until ?: r) + 60_000L) }
+                }
+            }
         }
     }
 
