@@ -532,7 +532,8 @@ class MainActivity : BaseActivity() {
             }
             val e = source.firstOrNull { it.key == k } ?: continue
             val d = Policy.decide(this, e.pkg)
-            favs += Fav(e.label, statusLine(e, d), d is Policy.Decision.Block, Apps.icon(this, e), null, { open(e) }, { appMenu(e) })
+            favs += Fav(e.label, statusLine(e, d), d is Policy.Decision.Block, if (Look.icons) Apps.icon(this, e) else null,
+                if (Look.icons) null else e.label.take(1).uppercase(java.util.Locale("tr")), { open(e) }, { appMenu(e) })
         }
         if (favs.isEmpty()) {
             favBox.addView(label("Yukarı kaydır → uygulamalar\nUygulamaya uzun bas → favorilere ekle", 15f, Look.dim))
@@ -584,7 +585,7 @@ class MainActivity : BaseActivity() {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
                         setPadding(0, dp(7), 0, dp(7))
-                        addView(iconView(f, 34))
+                        if (Look.icons) addView(iconView(f, 34))
                         addView(label(f.title, 20f, if (f.dimmed) Look.dim else Look.fg).apply {
                             maxLines = 1
                             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -607,7 +608,7 @@ class MainActivity : BaseActivity() {
                         if (i + j < favs.size) {
                             val f = favs[i + j]
                             row.addView(card(f.title, f.sub, f.dimmed, f.click, f.long,
-                                if (Look.colored) f.icon else null), lp)
+                                if (Look.icons) f.icon else null), lp)
                         } else row.addView(View(this), lp)
                     }
                     favBox.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = gap })
@@ -852,7 +853,7 @@ class MainActivity : BaseActivity() {
                         ic?.alpha = if (colorFor(r) == Look.dim) 90 else 255
                         tv.setCompoundDrawablesRelative(ic, null, null, null)
                         tv.compoundDrawablePadding = dp(14)
-                    }
+                    } else tv.setCompoundDrawablesRelative(null, null, null, null) // geri dönüştürülen satırda eski simge kalmasın
                 }
                 is WebSearch -> {
                     style(tv); tv.text = "Google'da ara: \u201C${r.q}\u201D"; tv.setTextColor(Look.accent)

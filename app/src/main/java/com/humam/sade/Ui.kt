@@ -35,7 +35,7 @@ object Look {
     val colored: Boolean get() = Db.theme >= 2
 
     /** Favori görünümü: 0 kartlar, 1 simge ızgarası, 2 liste. Seçilmediyse temaya göre. */
-    val favStyle: Int get() = Db.favStyleRaw.let { if (it >= 0) it else if (colored) 1 else 0 }
+    val favStyle: Int get() = Db.favStyleRaw.let { if (it >= 0) it else if (icons) 1 else 0 }
     val FAV_STYLES = arrayOf("Kartlar", "Simge ızgarası", "Liste")
 
     /** Kategori renkleri (yalnızca renkli temada; diğerlerinde gri). */
