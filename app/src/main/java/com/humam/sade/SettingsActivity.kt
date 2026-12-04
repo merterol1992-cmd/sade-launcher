@@ -469,6 +469,9 @@ class SettingsActivity : PageActivity() {
     private fun lookPage() {
         title("Görünüm")
         toggle("Titreşim (seçim, sayaç, zikir)", Db.haptic) { Db.haptic = it }
+        action("Titreşim gücü: ${arrayOf("Orta", "Hafif", "Güçlü")[Db.flagInt("hapticLevel").coerceIn(0, 2)]}  ›") {
+            choose("Titreşim gücü", listOf("Orta", "Hafif", "Güçlü")) { Db.setFlagInt("hapticLevel", it); buzz(true); recreate() }
+        }
         action("Tema: ${Look.THEMES[Db.theme]}  ›") {
             choose("Tema", Look.THEMES.toList()) { Db.theme = it; Db.favStyleRaw = -1; recreate() }
         }

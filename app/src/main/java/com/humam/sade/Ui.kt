@@ -208,15 +208,21 @@ fun Context.cardBg(radiusDp: Int = 18): GradientDrawable = GradientDrawable().ap
 }
 
 /** Kısa dokunuş titreşimi (Ayarlar › Görünüm › Titreşim açıksa). */
-fun Context.buzz() {
-    if (!Db.haptic) return
+fun Context.buzz(force: Boolean = false) {
+    if (!Db.haptic && !force) return
     runCatching {
         val v = if (android.os.Build.VERSION.SDK_INT >= 31)
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
         else @Suppress("DEPRECATION") (getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator)
         if (!v.hasVibrator()) return
-        if (android.os.Build.VERSION.SDK_INT >= 29) v.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_TICK))
-        else v.vibrate(android.os.VibrationEffect.createOneShot(12, 120))
+        // Xiaomi/HyperOS hazır "tık" efektini çoğu zaman yutar; kısa ve net bir titreşim kullanılır.
+        val (ms, amp) = when (Db.flagInt("hapticLevel")) {
+            1 -> 18L to 110   // hafif
+            2 -> 45L to 255   // güçlü
+            else -> 28L to 180 // orta (varsayılan)
+        }
+        val amplitude = if (v.hasAmplitudeControl()) amp else android.os.VibrationEffect.DEFAULT_AMPLITUDE
+        v.vibrate(android.os.VibrationEffect.createOneShot(ms, amplitude))
     }
 }
 
