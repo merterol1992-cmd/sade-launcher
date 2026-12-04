@@ -125,13 +125,13 @@ class AlarmActionReceiver : BroadcastReceiver() {
 
 /** Kilit ekranının üstünde açılan sade alarm ekranı. */
 class AlarmActivity : BaseActivity() {
-    private var id = 0L
+    private var taskId = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        id = intent.getLongExtra("id", 0L)
+        taskId = intent.getLongExtra("id", 0L)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -146,7 +146,7 @@ class AlarmActivity : BaseActivity() {
             text = t; textSize = 20f; setTextColor(color); gravity = Gravity.CENTER
             background = cardBg(20)
             setPadding(dp(20), dp(18), dp(20), dp(18))
-            setOnClickListener { TaskAlarm.handle(this@AlarmActivity, act, id); finish() }
+            setOnClickListener { TaskAlarm.handle(this@AlarmActivity, act, taskId); finish() }
         }
         val lp = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) } }
         col.addView(btn("Tamam", Look.fg, "ok"), lp())
