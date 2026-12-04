@@ -24,6 +24,7 @@ object Koc {
     val enabled: Boolean get() = Db.flag("koc", true)
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 5 else it }
     private val dava: Boolean get() = Db.featYol
+    private val namazOn: Boolean get() = Db.flag("namazAsk", true) || Db.flag("namazSoon", true)
 
     // ---------------------------------------------------------------- durum
 
@@ -53,8 +54,9 @@ object Koc {
 
     private fun canSend(important: Boolean): Boolean {
         stateDay()
-        if (!enabled || mutedToday || Db.silenceActive) return false
-        if (Db.flagInt("kocCount") >= maxPerDay) return false
+        if (mutedToday || Db.silenceActive) return false
+        if (important) return true // namaz hatırlatıcıları kendi ayarına bağlı, günlük sınıra takılmaz
+        if (!enabled || Db.flagInt("kocCount") >= maxPerDay) return false
         val last = Db.flagStr("kocLast").toLongOrNull() ?: 0L
         return important || System.currentTimeMillis() - last >= 30 * 60_000L
     }
@@ -66,7 +68,8 @@ object Koc {
         val now = System.currentTimeMillis()
         if (now - lastEval < 60_000L) return
         lastEval = now
-        if (!enabled || !screenOn) return
+        if (!screenOn) return
+        if (!enabled && !namazOn) return
         runCatching { evaluate(ctx, current, fgSince, now) }
     }
 
@@ -77,7 +80,7 @@ object Koc {
         val distracting = current != null && Auto.kindOf(current) != Auto.NONE
 
         // ---- namaz (yalnızca Dava Yolum)
-        if (dava && Db.featPrayer && Db.hasLocation) {
+        if (namazOn && Db.hasLocation) {
             val t = PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)
             val idx = intArrayOf(0, 2, 3, 4, 5)
             val names = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")
@@ -85,11 +88,11 @@ object Koc {
                 val start = t[idx[k]]
                 val end = if (k == 0) t[1] else if (k == 4) 24 * 60 else t[idx[k + 1]]
                 // vakit yaklaşırken dikkat dağıtan uygulamadaysa
-                if (k > 0 && distracting && min in (start - 10) until start && !fired("soon$k")) {
+                if (Db.flag("namazSoon", true) && k > 0 && distracting && min in (start - 10) until start && !fired("soon$k")) {
                     if (send(ctx, "soon$k", true, "${names[k]} vaktine ${start - min} dk", pick(SOON))) return
                 }
                 // vakit girdi, 40 dk geçti, işaretlenmedi
-                if (Yol.on("namaz") && min in (start + 40) until end && !Yol.day().optBoolean("f$k")) {
+                if (Db.flag("namazAsk", true) && min in (start + 40) until end && !Yol.day().optBoolean("f$k")) {
                     val snooze = Db.flagStr("kocSnooze$k").toLongOrNull() ?: 0L
                     if (!fired("ask$k") && now > snooze) {
                         if (sendPrayerAsk(ctx, k, names[k])) return
@@ -97,6 +100,8 @@ object Koc {
                 }
             }
         }
+
+        if (!enabled) return
 
         // ---- son bir saatte çok sık giriş
         while (opens.isNotEmpty() && now - opens.first() > 3_600_000L) opens.removeFirst()

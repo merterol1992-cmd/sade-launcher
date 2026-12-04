@@ -78,7 +78,8 @@ class SettingsActivity : PageActivity() {
     private fun buildPage() {
         when (page) {
             "setup" -> setupPage()
-            "features" -> featuresPage()
+            "features", "gate" -> gatePage()
+            "security" -> securityPage()
             "notif" -> notifPage()
             "cats" -> catsPage()
             "limits" -> limitsPage()
@@ -124,19 +125,35 @@ class SettingsActivity : PageActivity() {
     private fun hub() {
         title("Ayarlar")
         setupSub = navRow("Kurulum ve izinler", "", "setup")
-        navRow("Akıllı bildirimler", "Çok kullanım, gece, namaz, gün sonu hatırlatmaları", "koc")
-        navRow("Gençler için kurulum", "Yaşa göre hazır ayar, sorumlu PIN'i, ayar kilidi", "genc")
-        navRow("Dava Yolum", "On Tavsiye: namaz, Kur'an, zikir, hal hatır, muhasebe, ezan", "yol")
-        navRow("Özellikler", "Namaz modu, sayaç, oturum, muhasebe, niyet, görevler, PIN", "features")
-        navRow("Kategoriler", "Sosyal medya, video, oyun: kural, günlük hak, bekleme", "cats")
-        navRow("Bildirimler", "Öncelikli uygulamalar, bekletme kuralları", "notif")
-        navRow("Modlar, takvim ve kısıtlar", "Hangi saatte hangi uygulama kapalı, bekleme süresi", "limits")
-        navRow("Görünüm", "Tema, yazı tipi, boyut, gri ton, gizli uygulamalar", "look")
-        navRow("Namaz vakti", "Konum ve temkin", "prayer")
+
+        group("Kurallar")
+        navRow("Modlar ve takvim", "Hangi saatte hangi uygulama kapalı", "limits")
+        navRow("Kategoriler", "Sosyal medya, video, oyun: kural ve günlük hak", "cats")
+        navRow("Bekleme ekranı", "Zikir, niyet, sayaç, iş/ders oturumu, görev kilidi", "gate")
+        navRow("Bildirimler", "Öncelikli uygulamalar, bekletme", "notif")
+
+        group("Namaz ve dava")
+        navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
+        navRow("Dava Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
+        navRow("Akıllı bildirimler", "Çok kullanım, gece, mola ve gün özeti uyarıları", "koc")
+
+        group("Görünüm")
+        navRow("Tema ve ana ekran", "Renkler, düzen, yazı, titreşim", "look")
         navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
-        navRow("Yedekleme", "Her gün telefona otomatik yedek, geri yükleme", "backup")
+
+        group("Güvenlik ve veri")
+        navRow("Gençler için kurulum", "Yaşa göre hazır ayar ve sorumlu PIN'i", "genc")
+        navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Kısıt gevşetmeyi PIN'e bağla", "security")
+        navRow("Yedekleme", Backup.lastText(), "backup")
         navRow("Gizlilik", "Hangi veri ne için kullanılıyor", "privacy")
-        note("\nİpucu: uygulama listesinde bir uygulamaya uzun basarak ona özel limit, engel, gri ton ve bildirim ayarı yapabilirsin.")
+        note("\nİpucu: bir uygulamaya uzun basarak ona özel kategori, limit ve bildirim ayarı yapabilirsin.")
+    }
+
+    private fun group(t: String) {
+        col.addView(label(t.uppercase(java.util.Locale("tr")), 12f, Look.accent).apply {
+            letterSpacing = 0.15f
+            setPadding(0, dp(26), 0, dp(2))
+        })
     }
 
     private fun navRow(t: String, sub: String, p: String): TextView {
@@ -159,7 +176,7 @@ class SettingsActivity : PageActivity() {
 
     private fun setupPage() {
         title("Kurulum")
-        note("Mavi ● tamam, beyaz ○ eksik. Satıra dokununca ilgili ayar açılır. Zorunlu olanlar olmadan kısıtlar çalışmaz.")
+        note("● tamam, ○ eksik. Satıra dokununca ilgili ayar açılır. Zorunlu olanlar olmadan kısıtlar çalışmaz.")
         listBox = box()
         section("Sayaç ve servis testi")
         action("Sayacı test et  ›", 16f) {
@@ -212,68 +229,44 @@ class SettingsActivity : PageActivity() {
 
     // ================================================================ özellikler
 
-    private fun featuresPage() {
-        title("Özellikler")
-        note("Mavi = açık. Bir özelliği kapatmak beklemeli onay ister (PIN açıksa PIN).")
+    private fun gatePage() {
+        title("Bekleme ekranı")
+        note("Bekletmeli bir uygulamayı açınca önce bu ekran gelir. Süresi kategoriye göre: Kategoriler sayfası.")
 
-        section("Namaz")
-        guardedToggle("Namaz vakti modu", Db.featPrayer) { Db.featPrayer = it; FocusService.poke() }
-        prayerMinEt = field("Ezandan sonra kaç dakika", Db.prayerMinutes.toString(), InputType.TYPE_CLASS_NUMBER)
-        note("Vakit girince sosyal medya, video ve oyunlar kapanır, bildirimler bekler. Hangi uygulamalar: Modlar › Namaz.")
-
-        section("Bekleme ekranında zikir")
+        section("Zikir")
         guardedToggle("Açmadan önce zikir", Db.featZikr) { Db.featZikr = it }
         zikrEt = field("Zikir", Db.zikrText)
         zikrCountEt = field("Kaç kez", Db.zikrCount.toString(), InputType.TYPE_CLASS_NUMBER)
-        note("Bekletmeli bir uygulamayı açmadan önce bu zikri her dokunuşta bir sayarak tamamlarsın.")
+
+        section("Niyet")
+        guardedToggle("\"Ne için açıyorsun?\" sorusu", Db.featIntent) { Db.featIntent = it }
+        workCapEt = field("İş ve ders için günlük süre (dk, 0 = kapalı)", Db.workCap.toString(), InputType.TYPE_CLASS_NUMBER)
+        note("\"Dernek / okul işi\" ya da \"Ders / sohbet\" seçilince 30, 60 ya da 120 dk açılır; bu süre sosyal medya hakkından düşmez.")
+
+        section("Açıkken")
+        guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
+        guardedToggle("Çıkıp dönünce yeniden beklet", Db.endOnLeave) { Db.endOnLeave = it }
+        note("Uygulamadan çıkıp 30 saniyeden sonra dönersen bekleme ekranı yeniden gelir.")
+        remindEt = field("Açıkken hatırlatma aralığı (dk, 0 = kapalı)", Db.reminderEvery.toString(), InputType.TYPE_CLASS_NUMBER)
 
         section("Görev kilidi")
-        guardedToggle("Bugünün işleri bitmeden sosyal medya kapalı", Db.featTaskGate) { Db.featTaskGate = it; FocusService.poke() }
-        note("Görevler sayfasında \"Bugün\" olarak işaretlediğin işler bitmeden sosyal medya, video, oyun ve bekletmeli uygulamalar açılmaz. Bugüne iş eklemediysen kilit devreye girmez.")
+        guardedToggle("Bugünün işleri bitmeden açılmasın", Db.featTaskGate) { Db.featTaskGate = it; FocusService.poke() }
+        note("Görevlerde \"Bugün\" işaretli iş varsa, bitmeden sosyal medya, video ve oyun açılmaz.")
+    }
 
-        section("İş ve ders oturumları")
-        workCapEt = field("Günlük iş/ders hakkı (dk, 0 = kapalı)", Db.workCap.toString(), InputType.TYPE_CLASS_NUMBER)
-        note("Bekleme ekranında niyet olarak \"Dernek / okul işi\" ya da \"Ders / sohbet\" seçersen 30 dk, 1 sa ya da 2 sa açabilirsin. Bu süre sosyal medya/video hakkından düşmez, bu ayrı haktan düşer. Uygulamadan çıkıp 10 dk içinde dönersen oturum sürer. Haftalık muhasebede ayrıca görünür.")
-
-        section("Ayarlarda bekleme")
-        toggle("Kısıt gevşetirken geri sayım", Db.slowSettings) { Db.slowSettings = it }
-        note("Kapalıyken (varsayılan) takvim, mod ve kategori ayarları beklemeden değişir. Açarsan engel kaldırma, hak artırma gibi işlemler 15–30 sn bekletir. PIN açıksa her durumda PIN sorulur.")
-
-        section("Kullanım sırasında")
-        guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
-        note("Sosyal medya, video, oyun ve kısıtlı uygulamalarda sağ üstte geçen süre ve bugünkü toplam.")
-        guardedToggle("Uygulamadan çıkınca oturum biter", Db.endOnLeave) { Db.endOnLeave = it }
-        note("1 dakikadan uzun çıkarsan tekrar girerken bekleme ekranı yeniden gelir.")
-        guardedToggle("Niyet sorusu", Db.featIntent) { Db.featIntent = it }
-        note("Bekleme ekranında \"Ne için açıyorsun?\" sorulur, cevaplar muhasebede görünür.")
-        remindEt = field("Uygulama içi hatırlatma (dk, 0 = kapalı)", Db.reminderEvery.toString(), InputType.TYPE_CLASS_NUMBER)
-
-        section("Akıllı uyarılar")
-        breakEt = field("Mola uyarısı: aralıksız ekran süresi (dk, 0 = kapalı)", Db.breakEvery.toString(), InputType.TYPE_CLASS_NUMBER)
-        sessWarnEt = field("Kısıtsız uygulamada tek oturum uyarısı (dk, 0 = kapalı)", Db.appSessionWarn.toString(), InputType.TYPE_CLASS_NUMBER)
-        dailyWarnEt = field("Kısıtsız uygulamada günlük toplam uyarısı (dk, 0 = kapalı)", Db.appDailyWarn.toString(), InputType.TYPE_CLASS_NUMBER)
-        toggle("Bugün sayfasında öneriler", Db.featAdvice) { Db.featAdvice = it }
-        note("Kural konmamış uygulamalar için: engellemez, yalnızca üstte birkaç saniyelik uyarı gösterir ve Bugün sayfasında tek dokunuşla sınır önerir. Telefon, harita, kamera, saat ve ayarlar hariç. Ekran 2 dk'dan uzun kapalı kalırsa mola sayılır.")
-        if (Db.adviceIgnored.isNotEmpty()) action("Yoksayılan önerileri geri getir (${Db.adviceIgnored.size})", 15f, Look.gray) {
-            Db.adviceIgnored = emptySet(); toast("Öneriler sıfırlandı")
-        }
-
-        section("Raporlar ve görevler")
-        guardedToggle("Haftalık muhasebe", Db.featWeekly) { Db.featWeekly = it }
-        note("Pazar 18:00'den sonra ana ekranda hatırlatılır.")
-        toggle("Görevler sayfası", Db.featTasks) { Db.featTasks = it }
-        toggle("Tamamlanan işler ertesi gün arşive", Db.autoArchive) { Db.autoArchive = it }
-        note("Ana ekranda sağa kaydır: gruplar, işler, hatırlatıcılar.")
-        toggle("Aramada tek sonuç kalınca otomatik aç", Db.autoOpen) { Db.autoOpen = it }
-
-        section("Kilit yetkisi")
+    private fun securityPage() {
+        title("PIN ve kilit")
+        note("PIN açıkken kısıtları gevşetmek (mod gevşetme, hak artırma, engel kaldırma) PIN ister. PIN'i güvendiğin birine koydur.")
         pinSwitch = toggle("PIN ile koru", Db.pinOn) { on -> onPinToggle(on) }
-        note("Açıkken kısıtları gevşeten her işlem bekleme yerine PIN ister. PIN'i güvendiğin birine koydur. Android ayarlarından servisi kapatmayı engelleyemez.")
         toggle("Ayarlara girmek de PIN istesin", Db.flag("settingsLock")) { v ->
             if (!v && Db.pinOn) slowConfirm("Ayar kilidi kapatılsın mı?", "") { Db.setFlag("settingsLock", false) }
             else Db.setFlag("settingsLock", v)
         }
-        note("Yalnızca PIN açıkken geçerli. Bir kez açınca 10 dakika boyunca tekrar sormaz.")
+        note("Yalnızca PIN açıkken geçerli; bir kez açınca 10 dakika sormaz.")
+        section("PIN yokken")
+        toggle("Kısıt gevşetirken geri sayım", Db.slowSettings) { Db.slowSettings = it }
+        note("Açarsan engel kaldırma, hak artırma gibi işlemler 15–30 sn bekletir. Kapalıyken tek onay yeterli. Ana ekrandan daha serbest moda geçmek her durumda 30 sn bekletir.")
+        note("Android, uygulamanın kaldırılmasını ya da erişilebilirlik servisinin kapatılmasını tam engellemeye izin vermez.")
     }
 
     // ================================================================ koç
@@ -299,6 +292,20 @@ class SettingsActivity : PageActivity() {
         note("• Ekran kapalıyken\n• Sessizlik ve Sohbet sırasında\n• İki bildirim arasında 30 dakikadan az varsa (namaz soruları hariç)\n• Günlük sınıra ulaşınca\n• Bildirimdeki \"Bugün sus\" düğmesine basınca")
         section("Ses")
         note(if (Db.featYol) "Dava Yolum açık: hatırlatmalar ayet, hadis ve On Tavsiye eksenli." else "Dava Yolum kapalı: sade, dijital denge dili. Dava Yolum'u açınca ses değişir.")
+
+        section("Uygulama içindeki kısa uyarılar")
+        note("Bildirim değil; açık uygulamanın üstünde birkaç saniye görünen yazılar. Kural konmamış uygulamalarda da çalışır.")
+        breakEt = field("Mola: aralıksız ekran süresi (dk, 0 = kapalı)", Db.breakEvery.toString(), InputType.TYPE_CLASS_NUMBER)
+        sessWarnEt = field("Tek oturum uyarısı (dk, 0 = kapalı)", Db.appSessionWarn.toString(), InputType.TYPE_CLASS_NUMBER)
+        dailyWarnEt = field("Günlük toplam uyarısı (dk, 0 = kapalı)", Db.appDailyWarn.toString(), InputType.TYPE_CLASS_NUMBER)
+
+        section("Raporlar")
+        toggle("Bugün sayfasında sınır önerileri", Db.featAdvice) { Db.featAdvice = it }
+        if (Db.adviceIgnored.isNotEmpty()) action("Yoksayılan önerileri geri getir (${Db.adviceIgnored.size})", 15f, Look.gray) {
+            Db.adviceIgnored = emptySet(); toast("Öneriler sıfırlandı")
+        }
+        guardedToggle("Haftalık muhasebe hatırlatması", Db.featWeekly) { Db.featWeekly = it }
+        note("Pazar 18:00'den sonra ana ekranda hatırlatılır.")
     }
 
     // ================================================================ gençler için kurulum
@@ -331,7 +338,7 @@ class SettingsActivity : PageActivity() {
         section("Sorumlu")
         note("Uyguladıktan sonra sorumlu (veli, ağabey, hoca) bir PIN belirler. PIN olmadan kısıtlar gevşetilemez, istenirse ayarlara da girilemez. PIN'i gence verme.")
         action(if (Db.pinOn) "PIN belirlendi ✓" else "Sorumlu PIN'i belirle  ›", 18f, if (Db.pinOn) Look.accent else Look.fg) {
-            if (Db.pinOn) { toast("PIN zaten açık. Değiştirmek için Özellikler › Kilit yetkisi."); return@action }
+            if (Db.pinOn) { toast("PIN zaten açık. Değiştirmek için Ayarlar › PIN ve kilit."); return@action }
             askPin("Sorumlu PIN'i (en az 4 hane)") { p1 ->
                 if (p1.length < 4) { toast("En az 4 hane"); return@askPin }
                 askPin("PIN'i tekrar gir") { p2 ->
@@ -446,14 +453,14 @@ class SettingsActivity : PageActivity() {
         action("Bildirim kuralları  ›") { startActivity(Intent(this, NotifRulesActivity::class.java)) }
         note("Uygulama başına: Öncelikli (hiç bekletilmez), Normal (moda göre), Her zaman beklet.")
         action("Bekleyen ve paneldeki bildirimler  ›") { startActivity(Intent(this, NotificationsActivity::class.java)) }
-        note("Ana ekranda sola kaydırınca Bugün sayfasında da görünür.")
+        note("Bugün sayfasında da (ana ekranın sağı) en üstte görünür.")
         note("Varsayılan telefon ve SMS uygulamasının bildirimleri hiçbir zaman bekletilmez. Bir modda bildirimlerin bekletilmesi: Modlar › mod › \"Bildirimleri beklet\".")
     }
 
     // ================================================================ kısıtlar
 
     private fun limitsPage() {
-        title("Modlar ve kısıtlar")
+        title("Modlar ve takvim")
         action("Modlar  ›") { startActivity(Intent(this, ModesActivity::class.java)) }
         note("Her modda hangi uygulamalar engelli ya da bekletmeli.")
         action("Haftalık takvim  ›") { startActivity(Intent(this, ScheduleActivity::class.java)) }
@@ -465,66 +472,140 @@ class SettingsActivity : PageActivity() {
                 toast("$n uygulama modlara eklendi")
             }
         }
-        note("Yeni kurulan sosyal medya, video ve oyunlar zaten otomatik eklenir. WhatsApp, Telegram gibi iletişim uygulamalarına dokunulmaz.")
-        waitEt = field("Bekleme süresi (sn) — gün içinde her açılışta +5 sn", Db.waitSeconds.toString(), InputType.TYPE_CLASS_NUMBER)
-        action("Kullanım istatistiği  ›") { startActivity(Intent(this, UsageActivity::class.java)) }
-        action("Haftalık muhasebe  ›") { startActivity(Intent(this, WeekActivity::class.java)) }
+        note("Yeni kurulan sosyal medya, video ve oyunlar zaten otomatik eklenir. İletişim uygulamalarına, elle kategori vermediysen dokunulmaz.")
+        section("Diğer")
+        waitEt = field("Kategorisiz bekletmeli uygulamalarda bekleme (sn)", Db.waitSeconds.toString(), InputType.TYPE_CLASS_NUMBER)
+        note("Sosyal medya, video ve oyunun bekleme süresi Kategoriler sayfasında.")
+        action("Kullanım istatistiği  ›", 16f) { startActivity(Intent(this, UsageActivity::class.java)) }
+        action("Haftalık muhasebe  ›", 16f) { startActivity(Intent(this, WeekActivity::class.java)) }
     }
 
     // ================================================================ görünüm
 
     private fun lookPage() {
-        title("Görünüm")
-        toggle("Titreşim (seçim, sayaç, zikir)", Db.haptic) { Db.haptic = it }
-        val hm = arrayOf("Sistem dokunma", "Titreşim motoru", "Titreşim motoru (güçlü kanal)")
-        action("Titreşim yolu: ${hm[Db.flagInt("hapticMode").coerceIn(0, 2)]}  ›") {
-            val v = if (android.os.Build.VERSION.SDK_INT >= 31)
-                (getSystemService(VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
-            else @Suppress("DEPRECATION") (getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator)
-            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
-            box.addView(label("Her birine bas; hangisinde telefon titredi ise onu seç.\nTitreşim motoru: ${if (v.hasVibrator()) "var" else "bulunamadı"}", 14f, Look.gray))
-            val dlg = android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Titreşimi dene").setView(box)
-                .setNegativeButton("Kapat", null).create()
-            hm.forEachIndexed { i, n ->
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)) }
-                row.addView(label("${i + 1}. $n", 16f), LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                row.addView(label("Dene", 15f, Look.accent).apply { setPadding(dp(14), dp(6), dp(14), dp(6)); setOnClickListener { buzz(true, i) } })
-                row.addView(label("Seç", 15f).apply {
-                    setPadding(dp(14), dp(6), 0, dp(6))
-                    setOnClickListener { Db.setFlagInt("hapticMode", i); Db.haptic = true; dlg.dismiss(); recreate() }
-                })
-                box.addView(row)
-            }
-            dlg.show()
+        title("Tema ve ana ekran")
+
+        section("Tema")
+        themePicker()
+
+        section("Ana ekran")
+        action("Sık kullanılanlar: ${Look.FAV_STYLES[Look.favStyle]}  ›", 17f) {
+            choose("Sık kullanılanlar", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; recreate() }
         }
-        note("Bazı telefonlar (özellikle Xiaomi) uygulama titreşimlerini sistemin \"dokunma geri bildirimi\" ayarına bağlar. Hiçbiri titremiyorsa: Ayarlar › Ses ve titreşim › Dokunma geri bildirimi / Titreşim'in açık olduğuna bak.")
-        action("Titreşim gücü: ${arrayOf("Orta", "Hafif", "Güçlü")[Db.flagInt("hapticLevel").coerceIn(0, 2)]}  ›") {
-            choose("Titreşim gücü", listOf("Orta", "Hafif", "Güçlü")) { Db.setFlagInt("hapticLevel", it); buzz(true); recreate() }
-        }
-        action("Tema: ${Look.THEMES[Db.theme]}  ›") {
-            choose("Tema", Look.THEMES.toList()) { Db.theme = it; Db.favStyleRaw = -1; recreate() }
-        }
-        action("Favoriler: ${Look.FAV_STYLES[Look.favStyle]}  ›") {
-            choose("Ana ekranda favoriler", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; recreate() }
-        }
-        action("Aşağı kaydırınca: ${if (Db.swipeDown == 1) "Arama" else "Bildirim paneli"}  ›") {
+        action("Aşağı kaydırınca: ${if (Db.swipeDown == 1) "Arama" else "Bildirim paneli"}  ›", 17f) {
             choose("Ana ekranda aşağı kaydırınca", listOf("Bildirim paneli", "Arama (Google)")) { Db.swipeDown = it; recreate() }
         }
-        action("Yazı tipi: ${Look.FONTS[Db.font].first}  ›") {
+        toggle("Görevler sayfası", Db.featTasks) { Db.featTasks = it }
+        toggle("Biten işler ertesi gün arşive", Db.autoArchive) { Db.autoArchive = it }
+        toggle("Aramada tek sonuç kalınca otomatik aç", Db.autoOpen) { Db.autoOpen = it }
+
+        section("Yazı")
+        action("Yazı tipi: ${Look.FONTS[Db.font].first}  ›", 17f) {
             choose("Yazı tipi", Look.FONTS.map { it.first }) { Db.font = it; recreate() }
         }
-        action("Yazı boyutu: ${Look.SIZES[Db.textSize]}  ›") {
+        action("Yazı boyutu: ${Look.SIZES[Db.textSize]}  ›", 17f) {
             choose("Yazı boyutu", Look.SIZES.toList()) { Db.textSize = it; recreate() }
         }
+
+        section("Titreşim")
+        toggle("Dokununca titreşim", Db.haptic) { Db.haptic = it }
+        val hm = arrayOf("Sistem dokunma", "Titreşim motoru", "Güçlü kanal")
+        action("Yol: ${hm[Db.flagInt("hapticMode").coerceIn(0, 2)]} · Güç: ${arrayOf("Orta", "Hafif", "Güçlü")[Db.flagInt("hapticLevel").coerceIn(0, 2)]}  ›", 17f) {
+            hapticDialog(hm)
+        }
+
         section("Gri ton")
-        guardedToggle("Ekran her zaman gri ton", Db.grayAlways) {
+        guardedToggle("Ekran her zaman gri", Db.grayAlways) {
             Db.grayAlways = it
-            if (!SystemCtl.canGray(this)) toast("Gri ton izni yok: Kurulum › Gri ton")
+            if (!SystemCtl.canGray(this)) toast("Gri ton izni yok: Kurulum ve izinler › Gri ton")
             FocusService.poke()
         }
-        note("Uygulamaya özel gri ton: uygulama listesinde uzun bas. Modlarda gri ton: Modlar › mod.")
+        note("Yalnızca bazı uygulamalarda gri: uygulamaya uzun bas. Modlarda: Modlar › mod.")
+
         section("Gizli uygulamalar (dokun: geri getir)")
         hiddenBox = box()
+    }
+
+    /** Dört temanın küçük önizlemesi; dokununca seçilir. */
+    private fun themePicker() {
+        data class T(val bg: Int, val card: Int, val fg: Int, val gray: Int, val accent: Int)
+        val ts = listOf(
+            T(0xFF000000.toInt(), 0xFF141414.toInt(), 0xFFFFFFFF.toInt(), 0xFF8A8A8A.toInt(), 0xFF4D8DFF.toInt()),
+            T(0xFFFFFFFF.toInt(), 0xFFF3F3F3.toInt(), 0xFF000000.toInt(), 0xFF696969.toInt(), 0xFF1A66E8.toInt()),
+            T(0xFF101114.toInt(), 0xFF1D1F24.toInt(), 0xFFF2F3F5.toInt(), 0xFF9AA0A8.toInt(), 0xFF5B9BFF.toInt()),
+            T(0xFFF3F4F6.toInt(), 0xFFFFFFFF.toInt(), 0xFF15171A.toInt(), 0xFF5F6670.toInt(), 0xFF1A66E8.toInt())
+        )
+        val dots = intArrayOf(0xFFE87084.toInt(), 0xFFF0A550.toInt(), 0xFFA082EC.toInt())
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var row: LinearLayout? = null
+        ts.forEachIndexed { i, t ->
+            if (i % 2 == 0) {
+                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, dp(6)) }
+                grid.addView(row)
+            }
+            val sel = Db.theme == i
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(12))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat(); setColor(t.bg)
+                    setStroke(dp(if (sel) 3 else 1), if (sel) Look.accent else Look.cardStroke)
+                }
+                setOnClickListener { buzz(); if (Db.theme != i) { Db.theme = i; Db.favStyleRaw = -1; recreate() } }
+            }
+            cell.addView(TextView(this).apply { text = "09:24"; textSize = 26f; typeface = Look.thin; setTextColor(t.fg) })
+            val bar = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(t.card) }
+            }
+            if (i >= 2) for (c in dots) bar.addView(android.view.View(this).apply {
+                background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) }
+            }, LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(5) })
+            bar.addView(TextView(this).apply { text = if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
+            cell.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            cell.addView(TextView(this).apply {
+                text = (if (sel) "● " else "") + Look.THEMES[i]
+                textSize = 14f; setTextColor(if (sel) t.accent else t.fg); setPadding(0, dp(10), 0, 0)
+            })
+            row!!.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (i % 2 == 0) rightMargin = dp(6) else leftMargin = dp(6)
+            })
+        }
+        col.addView(grid)
+        note("Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: uygulama simgeleri ve kategori renkleri.")
+    }
+
+    private fun hapticDialog(hm: Array<String>) {
+        val v = if (android.os.Build.VERSION.SDK_INT >= 31)
+            (getSystemService(VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+        else @Suppress("DEPRECATION") (getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
+        box.addView(label("Her yola \"Dene\" de; telefonun titrediğini \"Seç\". Xiaomi'de genelde güçlü kanal çalışır (sessiz modda da titrer)." +
+            if (!v.hasVibrator()) "\nBu telefonda titreşim motoru bulunamadı." else "", 14f, Look.gray))
+        val dlg = android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Titreşim").setView(box)
+            .setNegativeButton("Kapat", null).create()
+        hm.forEachIndexed { i, n ->
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)) }
+            r.addView(label(n, 16f), LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            r.addView(label("Dene", 15f, Look.accent).apply { setPadding(dp(14), dp(6), dp(14), dp(6)); setOnClickListener { buzz(true, i) } })
+            r.addView(label("Seç", 15f).apply {
+                setPadding(dp(14), dp(6), 0, dp(6))
+                setOnClickListener { Db.setFlagInt("hapticMode", i); Db.haptic = true; dlg.dismiss(); recreate() }
+            })
+            box.addView(r)
+        }
+        val levels = listOf("Orta", "Hafif", "Güçlü")
+        box.addView(label("Güç", 13f, Look.gray).apply { setPadding(0, dp(14), 0, dp(4)) })
+        val lr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        levels.forEachIndexed { i, n ->
+            lr.addView(label(if (Db.flagInt("hapticLevel") == i) "● $n" else n, 15f, if (Db.flagInt("hapticLevel") == i) Look.accent else Look.fg).apply {
+                setPadding(0, dp(6), dp(22), dp(6))
+                setOnClickListener { Db.setFlagInt("hapticLevel", i); buzz(true); dlg.dismiss(); recreate() }
+            })
+        }
+        box.addView(lr)
+        dlg.show()
     }
 
     private fun refreshHidden() {
@@ -543,7 +624,19 @@ class SettingsActivity : PageActivity() {
     // ================================================================ namaz vakti
 
     private fun prayerPage() {
-        title("Namaz vakti")
+        title("Namaz")
+        section("Hatırlatıcılar")
+        toggle("Vakit girince \"Namaza kalk\" bildirimi", Yol.flag("ezan", true)) { Yol.setFlag("ezan", it); Yol.scheduleEzan(this) }
+        toggle("Kılmadıysan sor (vakitten 40 dk sonra)", Db.flag("namazAsk", true)) { Db.setFlag("namazAsk", it) }
+        note("Bildirimdeki \"Kıldım\" düğmesi namazı Dava Yolum'a işler; \"20 dk sonra sor\" erteler. Yalnızca ekran açıkken sorar. Bildirim gönderme izni gerekir.")
+        toggle("Vakte 10 dk kala uyar (dikkat dağıtıcıdaysan)", Db.flag("namazSoon", true)) { Db.setFlag("namazSoon", it) }
+
+        section("Namaz modu")
+        guardedToggle("Vakit girince namaz modu", Db.featPrayer) { Db.featPrayer = it; FocusService.poke() }
+        prayerMinEt = field("Kaç dakika sürsün", Db.prayerMinutes.toString(), InputType.TYPE_CLASS_NUMBER)
+        note("Sosyal medya, video ve oyun kapanır, bildirimler bekler. Hangi uygulamalar: Modlar ve takvim › Modlar › Namaz.")
+
+        section("Konum ve vakitler")
         latEt = field("Enlem (ör. 41.0082)", fmt(Db.lat), DECIMAL)
         lonEt = field("Boylam (ör. 28.9784)", fmt(Db.lon), DECIMAL)
         action("Konumumu al") { fetchLocation() }
@@ -551,7 +644,7 @@ class SettingsActivity : PageActivity() {
         note("Varsayılan ${Db.DEFAULT_OFFSETS}. Birkaç gün Diyanet takvimiyle karşılaştır; fark varsa buradan düzelt.")
         previewTv = label("", 14f, Look.gray).apply { setPadding(0, dp(8), 0, 0) }
         col.addView(previewTv)
-        action("Bugünkü vakitleri hesapla") { save(); updatePreview() }
+        action("Bugünkü vakitleri hesapla") { save(); updatePreview(); Yol.scheduleEzan(this) }
     }
 
     private fun updatePreview() {
@@ -662,8 +755,7 @@ class SettingsActivity : PageActivity() {
         Yol.QUESTIONS.forEachIndexed { i, q -> toggle("${i + 1}. $q", Yol.flag("q$i", true)) { Yol.setFlag("q$i", it) } }
 
         section("Hatırlatmalar")
-        toggle("Ezan vaktinde \"Namaza kalk\" bildirimi", Yol.flag("ezan", true)) { Yol.setFlag("ezan", it); Yol.scheduleEzan(this) }
-        note("Tavsiye 1. Namaz vakti ayarlarındaki konum ve temkin kullanılır.")
+        note("Ezan bildirimi ve \"kıldın mı\" sorusu: Ayarlar › Namaz.")
         toggle("Bekleme ekranında ilgili tavsiye", Yol.flag("gateBenna", true)) { Yol.setFlag("gateBenna", it) }
         note("Sosyal medyada tartışma ve gıybet, videoda gülme ve şaka, oyunda vakit tavsiyesi gösterilir. \"Boş vakit\" seçilince önce Kur'an/zikir önerilir.")
     }

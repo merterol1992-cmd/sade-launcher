@@ -101,7 +101,9 @@ object Auto {
         if (fresh.isEmpty()) return 0
         var placed = 0
         for (e in fresh) {
-            val k = kind(e)
+            // elle verilen kategori önceliklidir (ör. Telegram → sosyal medya, ya da bir oyunu "Diğer" yapmak)
+            val o = Db.cfg(e.pkg).cat
+            val k = if (o >= 0) (if (o == COMM) NONE else o) else kind(e)
             if (k != NONE) { place(e.pkg, k); placed++ }
         }
         Db.autoSeen = seen + fresh.map { it.pkg }

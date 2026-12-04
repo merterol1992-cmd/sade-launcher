@@ -402,7 +402,7 @@ object Yol {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         am.cancel(pi)
-        if (!Db.featYol || !flag("ezan", true) || !Db.hasLocation) return
+        if (!flag("ezan", true) || !Db.hasLocation) return
         // sonraki vakit (güneş doğuşu hariç)
         var at = 0L
         val now = Calendar.getInstance()
@@ -467,7 +467,7 @@ class EzanReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Db.init(ctx)
         Yol.init(ctx)
-        if (Db.featYol && Yol.flag("ezan", true)) Yol.showEzan(ctx)
+        if (Yol.flag("ezan", true)) Yol.showEzan(ctx)
         Yol.scheduleEzan(ctx)
     }
 }
