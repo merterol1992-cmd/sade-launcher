@@ -893,7 +893,13 @@ class MainActivity : BaseActivity() {
         choose("Kategori", opts.map { it.second }) { w ->
             val v = opts[w].first
             val before = Auto.kindOf(e.pkg)
-            val doIt = { Db.edit(e.pkg) { it.cat = v }; refreshAll() }
+            val doIt = {
+                Db.edit(e.pkg) { it.cat = v }
+                // sosyal / video / oyun yapılan uygulama modların kapalı ve bekletmeli listelerine de girer
+                Auto.placeManual(e.pkg, v)
+                FocusService.poke()
+                refreshAll()
+            }
             val after = when (v) { -1 -> Auto.kind(e); Auto.COMM -> Auto.NONE; else -> v }
             if (before != Auto.NONE && after == Auto.NONE) slowConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() }
             else doIt()

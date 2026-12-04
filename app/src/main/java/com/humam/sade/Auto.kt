@@ -77,6 +77,13 @@ object Auto {
      *  4 Uyku                 : hepsi engelli
      *  5 Namaz                : hepsi engelli
      */
+    /** Kategori elle değiştirilince: uygulamayı o kategorinin mod listelerine de yerleştirir. */
+    fun placeManual(pkg: String, k: Int) {
+        if (k != SOCIAL && k != VIDEO && k != GAME) return
+        place(pkg, k)
+        Db.saveModes()
+    }
+
     private fun place(pkg: String, k: Int) {
         fun block(id: Int) { Db.mode(id)?.let { it.friction.remove(pkg); it.block.add(pkg) } }
         fun friction(id: Int) { Db.mode(id)?.let { if (pkg !in it.block) it.friction.add(pkg) } }
