@@ -30,6 +30,8 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk SadeceTelefon-${{ github.run_number }}.apk
           cp app/build/outputs/bundle/release/app-release.aab SadeceTelefon-${{ github.run_number }}.aab
+          # sabit adlı kopya: .../releases/latest/download/SadeceTelefon.apk her zaman en yeni sürümü indirir
+          cp app/build/outputs/apk/release/app-release.apk SadeceTelefon.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -44,6 +46,7 @@ jobs:
           tag_name: v${{ github.run_number }}
           name: Sadece Telefon ${{ github.run_number }}
           files: |
+            SadeceTelefon.apk
             SadeceTelefon-${{ github.run_number }}.apk
             SadeceTelefon-${{ github.run_number }}.aab
           make_latest: true
