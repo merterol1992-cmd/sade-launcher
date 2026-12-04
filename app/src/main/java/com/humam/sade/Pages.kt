@@ -435,6 +435,68 @@ class TodayPage(private val a: Activity) {
         list.removeAllViews()
         list.addView(a.label("Bugün", 30f).apply { typeface = Look.thin })
 
+        // önce bildirimler (bakılacak şey), sonra kullanım ve seri (düşünülecek şey)
+        // ---- bildirimler: panel + bekletilenler
+        val active = NotifService.active()
+        val held = NotifService.snapshot()
+        val head = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, a.dp(16), 0, a.dp(6))
+        }
+        head.addView(a.label("BİLDİRİMLER" + if (active.size + held.size > 0) "  ${active.size + held.size}" else "", 12f, Look.gray).apply {
+            letterSpacing = 0.15f
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.label("temizle", 14f, Look.gray).apply {
+            setPadding(a.dp(14), a.dp(6), 0, a.dp(6))
+            setOnClickListener {
+                NotifService.clear(); NotifService.clearSystem()
+                a.toast("Bildirimler temizlendi"); refresh()
+            }
+        })
+        list.addView(head)
+
+        if (!NotifService.connected && NotifService.granted(a)) {
+            NotifService.ensureBound(a)
+            list.addView(card().apply {
+                addView(a.label("İzin verilmiş ama sistem bağlantıyı kurmadı", 16f))
+                addView(a.label("Yeniden bağlan  ›", 15f, Look.fg).apply {
+                    setPadding(0, a.dp(10), 0, a.dp(4))
+                    setOnClickListener {
+                        NotifService.ensureBound(a, force = true)
+                        a.toast("Bağlanıyor…")
+                        view.postDelayed({ refresh() }, 2500)
+                    }
+                })
+                addView(a.label("Olmazsa: Ayarlar › Uygulamalar › Sadece Telefon › Otomatik başlatma'yı aç, Pil tasarrufu'nu \"Kısıtlama yok\" yap. Son çare: bildirim erişimi anahtarını kapatıp tekrar aç.", 13f, Look.gray).apply {
+                    setPadding(0, a.dp(6), 0, 0)
+                })
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
+        } else if (!NotifService.connected) {
+            list.addView(card().apply {
+                addView(a.label("Bildirim okuma erişimi kapalı", 16f))
+                addView(a.label("Aç  ›  (Android 13+: önce Uygulama bilgisi › ⋮ › Kısıtlanmış ayarlara izin ver)", 13f, Look.gray).apply {
+                    setPadding(0, a.dp(4), 0, 0)
+                })
+                setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java)) }
+            }, LinearLayout.LayoutParams(MATCH, WRAP))
+        } else if (active.isEmpty() && held.isEmpty()) {
+            list.addView(a.label("Bildirim yok.", 15f, Look.dim))
+        } else {
+            if (held.isNotEmpty()) {
+                list.addView(a.label("Bekletilenler (modun gereği panele düşmedi)", 12f, Look.dim).apply { setPadding(0, a.dp(2), 0, a.dp(6)) })
+                notifGroups(held, fromPanel = false)
+            }
+            if (active.isNotEmpty()) {
+                if (held.isNotEmpty()) list.addView(a.label("Bildirim panelinde", 12f, Look.dim).apply { setPadding(0, a.dp(10), 0, a.dp(6)) })
+                notifGroups(active, fromPanel = true)
+            }
+        }
+        list.addView(link("Bildirim kuralları (öncelikli uygulamalar)  ›") {
+            a.startActivity(Intent(a, NotifRulesActivity::class.java))
+        })
+        list.addView(a.label("Dokun: aç · ×: sil", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
+
         if (WeekActivity.due()) {
             list.addView(card().apply {
                 addView(a.label("Haftalık muhasebe hazır  ›", 17f))
@@ -504,66 +566,6 @@ class TodayPage(private val a: Activity) {
             list.addView(links)
         }
 
-        // ---- bildirimler: panel + bekletilenler
-        val active = NotifService.active()
-        val held = NotifService.snapshot()
-        val head = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, a.dp(26), 0, a.dp(6))
-        }
-        head.addView(a.label("BİLDİRİMLER" + if (active.size + held.size > 0) "  ${active.size + held.size}" else "", 12f, Look.gray).apply {
-            letterSpacing = 0.15f
-        }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        head.addView(a.label("temizle", 14f, Look.gray).apply {
-            setPadding(a.dp(14), a.dp(6), 0, a.dp(6))
-            setOnClickListener {
-                NotifService.clear(); NotifService.clearSystem()
-                a.toast("Bildirimler temizlendi"); refresh()
-            }
-        })
-        list.addView(head)
-
-        if (!NotifService.connected && NotifService.granted(a)) {
-            NotifService.ensureBound(a)
-            list.addView(card().apply {
-                addView(a.label("İzin verilmiş ama sistem bağlantıyı kurmadı", 16f))
-                addView(a.label("Yeniden bağlan  ›", 15f, Look.fg).apply {
-                    setPadding(0, a.dp(10), 0, a.dp(4))
-                    setOnClickListener {
-                        NotifService.ensureBound(a, force = true)
-                        a.toast("Bağlanıyor…")
-                        view.postDelayed({ refresh() }, 2500)
-                    }
-                })
-                addView(a.label("Olmazsa: Ayarlar › Uygulamalar › Sadece Telefon › Otomatik başlatma'yı aç, Pil tasarrufu'nu \"Kısıtlama yok\" yap. Son çare: bildirim erişimi anahtarını kapatıp tekrar aç.", 13f, Look.gray).apply {
-                    setPadding(0, a.dp(6), 0, 0)
-                })
-            }, LinearLayout.LayoutParams(MATCH, WRAP))
-        } else if (!NotifService.connected) {
-            list.addView(card().apply {
-                addView(a.label("Bildirim okuma erişimi kapalı", 16f))
-                addView(a.label("Aç  ›  (Android 13+: önce Uygulama bilgisi › ⋮ › Kısıtlanmış ayarlara izin ver)", 13f, Look.gray).apply {
-                    setPadding(0, a.dp(4), 0, 0)
-                })
-                setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java)) }
-            }, LinearLayout.LayoutParams(MATCH, WRAP))
-        } else if (active.isEmpty() && held.isEmpty()) {
-            list.addView(a.label("Bildirim yok.", 15f, Look.dim))
-        } else {
-            if (held.isNotEmpty()) {
-                list.addView(a.label("Bekletilenler (modun gereği panele düşmedi)", 12f, Look.dim).apply { setPadding(0, a.dp(2), 0, a.dp(6)) })
-                notifGroups(held, fromPanel = false)
-            }
-            if (active.isNotEmpty()) {
-                if (held.isNotEmpty()) list.addView(a.label("Bildirim panelinde", 12f, Look.dim).apply { setPadding(0, a.dp(10), 0, a.dp(6)) })
-                notifGroups(active, fromPanel = true)
-            }
-        }
-        list.addView(link("Bildirim kuralları (öncelikli uygulamalar)  ›") {
-            a.startActivity(Intent(a, NotifRulesActivity::class.java))
-        })
-        list.addView(a.label("Dokun: aç · ×: sil", 12f, Look.dim).apply { setPadding(0, a.dp(16), 0, 0) })
     }
 
     private fun card(): LinearLayout = LinearLayout(a).apply {

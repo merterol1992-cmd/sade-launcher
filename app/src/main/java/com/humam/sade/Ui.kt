@@ -208,21 +208,39 @@ fun Context.cardBg(radiusDp: Int = 18): GradientDrawable = GradientDrawable().ap
 }
 
 /** Kısa dokunuş titreşimi (Ayarlar › Görünüm › Titreşim açıksa). */
-fun Context.buzz(force: Boolean = false) {
+/**
+ * Kısa dokunuş titreşimi. Telefonlar farklı davrandığı için üç yol var
+ * (Ayarlar › Görünüm › Titreşimi dene ile hangisinin çalıştığı seçilir):
+ * 0 sistem dokunma geri bildirimi, 1 titreşim motoru, 2 titreşim motoru (alarm kanalı: sessiz modda da titrer)
+ */
+fun Context.buzz(force: Boolean = false, method: Int = Db.flagInt("hapticMode")) {
     if (!Db.haptic && !force) return
     runCatching {
+        if (method == 0 && this is Activity) {
+            val ok = window.decorView.performHapticFeedback(
+                android.view.HapticFeedbackConstants.VIRTUAL_KEY,
+                @Suppress("DEPRECATION") android.view.HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+            )
+            if (ok) return
+        }
         val v = if (android.os.Build.VERSION.SDK_INT >= 31)
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
         else @Suppress("DEPRECATION") (getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator)
         if (!v.hasVibrator()) return
-        // Xiaomi/HyperOS hazır "tık" efektini çoğu zaman yutar; kısa ve net bir titreşim kullanılır.
         val (ms, amp) = when (Db.flagInt("hapticLevel")) {
             1 -> 18L to 110   // hafif
             2 -> 45L to 255   // güçlü
-            else -> 28L to 180 // orta (varsayılan)
+            else -> 28L to 180 // orta
         }
-        val amplitude = if (v.hasAmplitudeControl()) amp else android.os.VibrationEffect.DEFAULT_AMPLITUDE
-        v.vibrate(android.os.VibrationEffect.createOneShot(ms, amplitude))
+        val effect = android.os.VibrationEffect.createOneShot(ms, if (v.hasAmplitudeControl()) amp else android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+        if (method == 2) {
+            if (android.os.Build.VERSION.SDK_INT >= 33)
+                v.vibrate(effect, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_ALARM))
+            else @Suppress("DEPRECATION") v.vibrate(effect,
+                android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).build())
+        } else if (android.os.Build.VERSION.SDK_INT >= 33) {
+            v.vibrate(effect, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_TOUCH))
+        } else v.vibrate(effect)
     }
 }
 

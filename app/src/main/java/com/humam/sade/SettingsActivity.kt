@@ -469,6 +469,28 @@ class SettingsActivity : PageActivity() {
     private fun lookPage() {
         title("Görünüm")
         toggle("Titreşim (seçim, sayaç, zikir)", Db.haptic) { Db.haptic = it }
+        val hm = arrayOf("Sistem dokunma", "Titreşim motoru", "Titreşim motoru (güçlü kanal)")
+        action("Titreşim yolu: ${hm[Db.flagInt("hapticMode").coerceIn(0, 2)]}  ›") {
+            val v = if (android.os.Build.VERSION.SDK_INT >= 31)
+                (getSystemService(VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator
+            else @Suppress("DEPRECATION") (getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator)
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
+            box.addView(label("Her birine bas; hangisinde telefon titredi ise onu seç.\nTitreşim motoru: ${if (v.hasVibrator()) "var" else "bulunamadı"}", 14f, Look.gray))
+            val dlg = android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Titreşimi dene").setView(box)
+                .setNegativeButton("Kapat", null).create()
+            hm.forEachIndexed { i, n ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)) }
+                row.addView(label("${i + 1}. $n", 16f), LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(label("Dene", 15f, Look.accent).apply { setPadding(dp(14), dp(6), dp(14), dp(6)); setOnClickListener { buzz(true, i) } })
+                row.addView(label("Seç", 15f).apply {
+                    setPadding(dp(14), dp(6), 0, dp(6))
+                    setOnClickListener { Db.setFlagInt("hapticMode", i); Db.haptic = true; dlg.dismiss(); recreate() }
+                })
+                box.addView(row)
+            }
+            dlg.show()
+        }
+        note("Bazı telefonlar (özellikle Xiaomi) uygulama titreşimlerini sistemin \"dokunma geri bildirimi\" ayarına bağlar. Hiçbiri titremiyorsa: Ayarlar › Ses ve titreşim › Dokunma geri bildirimi / Titreşim'in açık olduğuna bak.")
         action("Titreşim gücü: ${arrayOf("Orta", "Hafif", "Güçlü")[Db.flagInt("hapticLevel").coerceIn(0, 2)]}  ›") {
             choose("Titreşim gücü", listOf("Orta", "Hafif", "Güçlü")) { Db.setFlagInt("hapticLevel", it); buzz(true); recreate() }
         }

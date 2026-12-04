@@ -75,7 +75,8 @@ object Yol {
         Triple("fikir", "Fikir yakalama", "Gelen kutusu: fikir, sohbet konusu, proje; tavsiye 10"),
         Triple("namaz", "Namaz", "5 vakit farz; tavsiye 1"),
         Triple("sunnet", "Sünnetler", "Vakitlerin sünnetleri, işaretleme ile"),
-        Triple("nafile", "Vitir, teheccüd, kuşluk", "İsteğe bağlı"),
+        Triple("tesbihat", "Tesbihat", "Her vaktin ardından; isteğe bağlı"),
+        Triple("nafile", "Teheccüd, kuşluk, evvâbîn", "Nafile namazlar; isteğe bağlı"),
         Triple("kuran", "Kur'an", "Sayfa ve hatim takibi; tavsiye 2"),
         Triple("zikir", "Zikir", "Hedefli tesbihat; tavsiye 2"),
         Triple("hadis", "Günün hadisi", "Okudum işareti"),
@@ -369,6 +370,10 @@ object Yol {
     )
 
     /** Muhasebe zamanı: yatsıdan sonra (konum yoksa 21:00'den sonra). */
+    /** Muhasebenin açıldığı dakika (yatsı; konum yoksa 21:00). */
+    fun muhasebeStart(): Int =
+        if (Db.hasLocation) runCatching { PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets)[5] }.getOrDefault(21 * 60) else 21 * 60
+
     fun muhasebeOpen(): Boolean {
         if (!Db.featYol || !on("muhasebe")) return false
         val c = Calendar.getInstance()
@@ -382,7 +387,7 @@ object Yol {
     fun muhasebeDone(o: JSONObject = day()): Boolean = activeQuestions().all { o.has("m$it") }
     fun muhasebeYes(o: JSONObject): Int = activeQuestions().count { o.optInt("m$it") == 1 }
 
-    fun collapsed(key: String) = sp.getBoolean("fold_$key", false)
+    fun collapsed(key: String, d: Boolean = false) = sp.getBoolean("fold_$key", d)
     fun setCollapsed(key: String, v: Boolean) = sp.edit().putBoolean("fold_$key", v).apply()
 
     // ---------------------------------------------------------------- ezan hatırlatması (tavsiye 1)

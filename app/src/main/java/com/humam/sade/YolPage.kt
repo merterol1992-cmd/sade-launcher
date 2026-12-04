@@ -61,9 +61,10 @@ class YolPage(private val a: Activity) {
         silenceBlock()
 
         if (Yol.muhasebeOpen() && !Yol.muhasebeDone(o)) muhasebeBlock(o)
+        val muhasebeLater = Db.featYol && Yol.on("muhasebe") && !Yol.muhasebeOpen()
 
         // öncelik: namaz, hal hatır, gelen kutusu
-        if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("nafile")) namazBlock(o)
+        if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat") || Yol.on("nafile")) namazBlock(o)
         if (Yol.on("ilgi")) ilgiBlock()
         if (Fikir.enabled) inboxBlock()
         if (Yol.on("kuran")) kuranBlock(o)
@@ -74,6 +75,7 @@ class YolPage(private val a: Activity) {
         if (Yol.on("ezber")) ezberBlock(o)
         if (Yol.on("kitap")) kitapBlock(o)
         if (Yol.on("spor")) sporBlock(o)
+        if (muhasebeLater) muhasebeBlock(o)
         if (Yol.muhasebeOpen() && Yol.muhasebeDone(o)) {
             section("Gün sonu muhasebesi")
             list.addView(card().apply {
@@ -177,7 +179,7 @@ class YolPage(private val a: Activity) {
         if (!header("namaz", "Namaz", "${(0..4).count { o.optBoolean("f$it") }}/5 farz")) return
         val c = card()
         val times = if (Db.hasLocation) runCatching { PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets) }.getOrNull() else null
-        if (Yol.on("namaz") || Yol.on("sunnet")) for (i in 0..4) {
+        if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat")) for (i in 0..4) {
             val row = LinearLayout(a).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -191,12 +193,13 @@ class YolPage(private val a: Activity) {
                 })
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             if (Yol.on("sunnet")) row.addView(chip("Sünnet", o.optBoolean("s$i")) { Yol.toggle("s$i"); refresh() }, chipLp())
+            if (Yol.on("tesbihat")) row.addView(chip("Tesbihat", o.optBoolean("t$i")) { Yol.toggle("t$i"); refresh() }, chipLp())
             if (Yol.on("namaz")) row.addView(chip("Farz", o.optBoolean("f$i")) { Yol.toggle("f$i"); refresh() }, chipLp())
             c.addView(row)
         }
         if (Yol.on("nafile")) {
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(8), 0, a.dp(2)) }
-            for ((k, n) in listOf("vitir" to "Vitir", "teheccud" to "Teheccüd", "kusluk" to "Kuşluk")) {
+            for ((k, n) in listOf("teheccud" to "Teheccüd", "kusluk" to "Kuşluk", "evvabin" to "Evvâbîn")) {
                 row.addView(chip(n, o.optBoolean(k)) { Yol.toggle(k); refresh() }, chipLp())
             }
             c.addView(row)
@@ -495,7 +498,10 @@ class YolPage(private val a: Activity) {
 
     private fun muhasebeBlock(o: org.json.JSONObject) {
         val act = Yol.activeQuestions()
-        if (!header("muhasebe", "Gün sonu muhasebesi", "${act.count { o.has("m$it") }}/${act.size} cevaplandı", accent = true)) return
+        val early = !Yol.muhasebeOpen()
+        if (!header(if (early) "muhasebeErken" else "muhasebe", "Gün sonu muhasebesi",
+                if (early) "yatsıdan sonra · ${PrayerTimes.hhmm(Yol.muhasebeStart())}" else "${act.count { o.has("m$it") }}/${act.size} cevaplandı",
+                accent = !early, closedByDefault = early)) return
         val c = card()
         c.addView(a.label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 12f, Look.gray).apply { setPadding(0, 0, 0, a.dp(6)) })
         for (i in act) {
@@ -548,8 +554,8 @@ class YolPage(private val a: Activity) {
      * Açılır-kapanır bölüm başlığı. Kapalıyken yanında kısa özet görünür.
      * Döndürür: bölüm açık mı.
      */
-    private fun header(key: String, title: String, info: String, plus: (() -> Unit)? = null, accent: Boolean = false): Boolean {
-        val open = !Yol.collapsed(key)
+    private fun header(key: String, title: String, info: String, plus: (() -> Unit)? = null, accent: Boolean = false, closedByDefault: Boolean = false): Boolean {
+        val open = !Yol.collapsed(key, closedByDefault)
         val th = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
