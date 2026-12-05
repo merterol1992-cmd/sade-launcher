@@ -165,6 +165,10 @@ class SettingsActivity : PageActivity() {
         navRow("Gizlilik", "Hangi veri ne için kullanılıyor", "privacy")
         note("\nİpucu: bir uygulamaya uzun basarak ona özel kategori, limit ve bildirim ayarı yapabilirsin.")
         val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
+        group("Yardım")
+        navRowAction("Tanıtım", "Uygulamanın neler yaptığı, 1 dakikada") { startActivity(Intent(this, TourActivity::class.java)) }
+        navRowAction("Kurulum", "İzinleri adım adım yeniden kontrol et") { startActivity(Intent(this, SetupActivity::class.java)) }
+        toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
         group("Geri bildirim")
         navRowAction("Hata bildir / öneri gönder", "WhatsApp ile doğrudan geliştiriciye") { sendFeedback(ver) }
         note("Sadece Telefon $ver · deneme sürümü\nİDADER Teknoloji Merkezi · Tüm hakları saklıdır.")

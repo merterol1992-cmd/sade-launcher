@@ -263,11 +263,12 @@ class SetupActivity : BaseActivity() {
         mainBtn.text = if (Smart.current == null) "Akıllı planlamaya geç" else "Ana ekrana dön"
         mainBtn.setOnClickListener {
             buzz()
+            if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java))
             if (Smart.current == null) startActivity(Intent(this, SmartActivity::class.java))
             finish()
         }
         skipBtn.text = if (Smart.current == null) "Sonra" else ""
-        skipBtn.setOnClickListener { finish() }
+        skipBtn.setOnClickListener { if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java)); finish() }
         body.animate().alpha(1f).setDuration(200).start()
     }
 

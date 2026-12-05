@@ -1,0 +1,66 @@
+package com.humam.sade
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+
+/**
+ * Keşif ipuçları: kullanıcının henüz açmadığı ya da kullanmadığı özellikleri ana ekranda tek satırla hatırlatır.
+ * Günde bir ipucu; dokununca ilgili yere götürür, uzun basınca o ipucu bir daha çıkmaz.
+ * Koşulu artık sağlanmayan (özelliği kullanmaya başlanan) ipucu kendiliğinden kaybolur.
+ */
+object Tips {
+
+    class Tip(val id: String, val text: String, val show: (Context) -> Boolean, val act: (Activity) -> Unit)
+
+    /** Kapalı bir sayfayı açar (özelliği kapalıysa onu da açar) */
+    fun enablePage(k: Int) {
+        Pages.setHidden(k, false)
+        when (k) { MainActivity.P_YOL -> Db.featYol = true; MainActivity.P_TASKS -> Db.featTasks = true }
+    }
+
+    fun pageOff(k: Int) = k !in Pages.visibleOrder()
+
+    private fun settings(a: Activity, page: String) =
+        a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, page))
+
+    val ALL = listOf(
+        Tip("smart", "Akıllı planlama: birkaç soru ve kullanımına göre sana özel takvim kurar",
+            { Smart.current == null && Usage.granted(it) }, { a -> a.startActivity(Intent(a, SmartActivity::class.java)) }),
+        Tip("yol", "Dava Yolum: Hasan el-Bennâ'nın 10 tavsiyesi, muhasebe ve ezber takibi. Açmak için dokun",
+            { pageOff(MainActivity.P_YOL) }, { a -> enablePage(MainActivity.P_YOL); a.recreate() }),
+        Tip("tasks", "Görevler: saatli hatırlatma ve alarmlı iş listesi. Açmak için dokun",
+            { pageOff(MainActivity.P_TASKS) }, { a -> enablePage(MainActivity.P_TASKS); a.recreate() }),
+        Tip("pano", "Pano: ders programı, hedef, resim ve notlarını ana ekrana koy. Açmak için dokun",
+            { pageOff(MainActivity.P_PANO) }, { a -> enablePage(MainActivity.P_PANO); a.recreate() }),
+        Tip("namaz", "Namaz vakitleri için konumu bir kez al: ezan, \"Kıldın mı?\" ve kaza takibi açılır",
+            { !Db.hasLocation }, { a -> settings(a, "prayer") }),
+        Tip("people", "Öncelikli kişiler: ailenin ve dernek yönetiminin mesajları hiçbir modda bekletilmesin",
+            { Db.flagStr("priorityPeople").isBlank() && NotifService.granted(it) }, { a -> settings(a, "notif") }),
+        Tip("why", "Bir uygulamaya uzun bas › \"Durumu\": neden açık ya da kapalı olduğunu adım adım gösterir",
+            { true }, { a -> a.toast("Uygulama listesinde bir uygulamaya uzun bas") }),
+        Tip("fikir", "Aklına gelen fikri kaybetme: yukarı kaydırma ya da çift dokunmaya \"Fikir yakala\" atanabilir",
+            { Gestures.action(Gestures.DOUBLE) != Gestures.IDEA && Gestures.action(Gestures.UP) != Gestures.IDEA }, { a -> settings(a, "look") }),
+        Tip("tour", "Uygulamanın kısa tanıtımı: 1 dakikada neler yapabildiğini gör",
+            { !Db.flag("tourSeen") }, { a -> a.startActivity(Intent(a, TourActivity::class.java)) }),
+    )
+
+    private fun dismissed(id: String) = Db.flag("tipOff_$id")
+    fun dismiss(id: String) = Db.setFlag("tipOff_$id", true)
+
+    /** Bugünün ipucu (yoksa null). Gün boyunca aynı ipucu kalır. */
+    fun today(ctx: Context): Tip? {
+        if (!Db.flag("tips", true) || !Db.flag("setupDone")) return null
+        val day = Db.today()
+        val keep = Db.flagStr("tipDay")
+        val cur = Db.flagStr("tipId")
+        if (keep == day) return ALL.firstOrNull { it.id == cur && !dismissed(it.id) && runCatching { it.show(ctx) }.getOrDefault(false) }
+        val eligible = ALL.filter { !dismissed(it.id) && runCatching { it.show(ctx) }.getOrDefault(false) }
+        if (eligible.isEmpty()) return null
+        // sırayla dolaş: dünkü ipucundan sonrakini seç
+        val last = ALL.indexOfFirst { it.id == cur }
+        val next = eligible.firstOrNull { ALL.indexOf(it) > last } ?: eligible.first()
+        Db.setFlagStr("tipDay", day); Db.setFlagStr("tipId", next.id)
+        return next
+    }
+}

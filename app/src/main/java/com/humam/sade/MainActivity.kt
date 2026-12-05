@@ -47,6 +47,8 @@ class MainActivity : BaseActivity() {
     private lateinit var notifTv: TextView
     private lateinit var dots: DotsView
     private lateinit var addPageTv: TextView
+    private lateinit var tipTv: TextView
+    private var tipId: String? = null
     private lateinit var pager: Pager
     private lateinit var tasksPage: TasksPage
     private lateinit var todayPage: TodayPage
@@ -93,7 +95,9 @@ class MainActivity : BaseActivity() {
                 // yatay: sayfalar arası (çekmece kapalıyken)
                 if (abs(dx) > abs(dy) * 1.3f && abs(dx) > dp(70)) {
                     if (drawer.visibility == View.VISIBLE || touchOnBoard || dragDone) return false
-                    goPhys(if (dx > 0) pager.page - 1 else pager.page + 1)
+                    val t = if (dx > 0) pager.page - 1 else pager.page + 1
+                    if (t < 0) edgeBump(-1) else if (t > lastPage()) edgeBump(1)
+                    goPhys(t)
                     return true
                 }
                 if (abs(dy) < abs(dx) || abs(dy) < dp(70)) return false
@@ -182,7 +186,10 @@ class MainActivity : BaseActivity() {
                     dx > w * 0.25f || v > dp(600) -> pager.page - 1
                     else -> pager.page
                 }
-                if (target != pager.page && target in 0..lastPage()) { buzz(); goPhys(target) } else pager.go(pager.page)
+                if (target != pager.page && target in 0..lastPage()) { buzz(); goPhys(target) } else {
+                    pager.go(pager.page)
+                    if (target < 0) edgeBump(-1) else if (target > lastPage()) edgeBump(1)
+                }
                 return true
             }
         }
@@ -221,6 +228,10 @@ class MainActivity : BaseActivity() {
             setupOffered = true
             Db.setFlagStr("setupAutoDay", Db.today())
             startActivity(Intent(this, SetupActivity::class.java))
+        }
+        else if (!setupOffered && Db.flag("setupDone") && !Db.flag("tourSeen")) {
+            setupOffered = true
+            startActivity(Intent(this, TourActivity::class.java))
         }
         if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
@@ -324,13 +335,34 @@ class MainActivity : BaseActivity() {
     }
 
     /** Gizli (ya da kapatılmış) sayfalar: "+" ile geri eklenir */
-    private fun hiddenPages(): List<Int> = listOf(P_YOL, P_TASKS, P_TODAY, P_PANO).filter { Pages.hidden(it) }
+    private fun hiddenPages(): List<Int> = listOf(P_YOL, P_TASKS, P_TODAY, P_PANO).filter { Tips.pageOff(it) }
+
+    // kenarda (sayfa yokken) iki kez kaydırınca: o tarafta kapalı bir sayfa varsa hatırlat
+    private var bumpSide = 0; private var bumpCount = 0; private var bumpAt = 0L
+    private fun edgeBump(side: Int) {
+        val now = System.currentTimeMillis()
+        if (side != bumpSide || now - bumpAt > 6000) { bumpSide = side; bumpCount = 0 }
+        bumpAt = now; bumpCount++
+        if (bumpCount < 2) return
+        bumpCount = 0
+        val order = Pages.order()
+        val vis = Pages.visibleOrder()
+        val edgeIdx = order.indexOf(if (side < 0) vis.first() else vis.last())
+        val candidates = order.filterIndexed { i, k -> Tips.pageOff(k) && (if (side < 0) i < edgeIdx else i > edgeIdx) }
+            .ifEmpty { order.filter { Tips.pageOff(it) } }
+        val k = candidates.firstOrNull() ?: return
+        val what = mapOf(P_YOL to "Hasan el-Bennâ'nın 10 tavsiyesi, muhasebe, ezber", P_TASKS to "saatli hatırlatma ve alarmlı iş listesi",
+            P_TODAY to "bekletilen bildirimler ve kullanım özeti", P_PANO to "resim, not ve ders programı panosu")[k] ?: ""
+        choose("Burada ${Pages.NAMES[k]} olabilir\n$what. Sayfayı açayım mı?", listOf("Aç", "Şimdi değil")) { w ->
+            if (w == 0) { Tips.enablePage(k); build() }
+        }
+    }
 
     private fun addPageMenu() {
         val h = hiddenPages()
         if (h.isEmpty()) return
         choose("Sayfa ekle\nSıra ve gizleme: Ayarlar › Tema ve ana ekran › Sayfalar", h.map { Pages.NAMES[it] ?: "" }) { w ->
-            Pages.setHidden(h[w], false); build()
+            Tips.enablePage(h[w]); build()
         }
     }
 
@@ -440,6 +472,14 @@ class MainActivity : BaseActivity() {
         modeTv = small(status, 13f, Look.gray) { modeMenu() }
         notifTv = small(status, 13f, Look.gray) { goLogical(P_TODAY) }
         yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }
+        // keşif ipucu: dokun → ilgili yere git · uzun bas → bir daha gösterme
+        tipTv = small(status, 13f, Look.accent) {
+            val t = Tips.ALL.firstOrNull { it.id == tipId } ?: return@small
+            Tips.dismiss(t.id); t.act(this)
+        }.apply {
+            maxLines = 2
+            setOnLongClickListener { tipId?.let { Tips.dismiss(it) }; buzz(); toast("Bu ipucu bir daha çıkmayacak"); refreshStatus(); true }
+        }
         clockRow.addView(status, LinearLayout.LayoutParams(MATCH, WRAP))
 
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -610,6 +650,10 @@ class MainActivity : BaseActivity() {
             yolTv.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
             yolTv.text = parts.joinToString(" · ") + "  ›"
         } else yolTv.visibility = View.GONE
+        val tip = runCatching { Tips.today(this) }.getOrNull()
+        tipId = tip?.id
+        tipTv.visibility = if (tip == null) View.GONE else View.VISIBLE
+        tipTv.text = if (tip == null) "" else "İpucu: ${tip.text}  ›"
         updateDots()
         if (::pager.isInitialized && kindAt(pager.page) == P_TODAY) todayPage.refresh()
     }
