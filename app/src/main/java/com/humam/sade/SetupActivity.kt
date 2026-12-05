@@ -88,7 +88,9 @@ class SetupActivity : BaseActivity() {
         root.addView(skipBtn, LinearLayout.LayoutParams(M, W))
         setContentView(root)
         // ilk eksik adımdan başla
-        idx = intent.getIntExtra("start", -1).takeIf { it >= 0 } ?: 0
+        // ilk eksik adımdan başla (kurulum daha önce bitirildiyse doğrudan eksik izne gider)
+        idx = intent.getIntExtra("start", -1).takeIf { it >= 0 }
+            ?: if (Db.flag("setupDone")) steps.indexOfFirst { it.done(this) == false }.coerceAtLeast(0) else 0
         render()
     }
 

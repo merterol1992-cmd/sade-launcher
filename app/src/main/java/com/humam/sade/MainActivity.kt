@@ -212,8 +212,11 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         // ilk açılışta ya da zorunlu izin eksikken adım adım kurulum (oturum başına bir kez)
-        if (!setupOffered && !Db.flag("setupDone") && SetupActivity.needed(this)) {
+        // kurulum bir kez bitirilmiş olsa da zorunlu izin sonradan kapandıysa (güncelleme, Xiaomi vb.) günde bir kez yeniden açılır
+        if (!setupOffered && SetupActivity.needed(this) &&
+            (!Db.flag("setupDone") || Db.flagStr("setupAutoDay") != Db.today())) {
             setupOffered = true
+            Db.setFlagStr("setupAutoDay", Db.today())
             startActivity(Intent(this, SetupActivity::class.java))
         }
         if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}") build()
