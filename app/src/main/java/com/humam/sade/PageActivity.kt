@@ -24,7 +24,7 @@ abstract class PageActivity : BaseActivity() {
     }
 
     protected fun title(t: String) {
-        col.addView(label(t, 30f).apply { typeface = Look.thin; setPadding(0, 0, 0, dp(8)) })
+        col.addView(label(t, 28f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD); setPadding(0, 0, 0, dp(8)) })
     }
 
     protected fun section(t: String) {

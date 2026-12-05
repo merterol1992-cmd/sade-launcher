@@ -38,6 +38,10 @@ object Look {
     val favStyle: Int get() = Db.favStyleRaw.let { if (it >= 0) it else if (icons) 1 else 0 }
     val FAV_STYLES = arrayOf("Kartlar", "Simge ızgarası", "Liste")
 
+    /** İşlev renkleri: uyarı ve engel (bütün temalarda aynı anlam) */
+    val amber: Int get() = if (light) Color.rgb(196, 118, 24) else Color.rgb(230, 160, 50)
+    val red: Int get() = if (light) Color.rgb(200, 50, 56) else Color.rgb(229, 72, 77)
+
     /** Kategori renkleri (yalnızca renkli temada; diğerlerinde gri). */
     fun catColor(k: Int): Int {
         if (!colored) return gray
@@ -200,7 +204,7 @@ fun Context.label(s: String, size: Float, color: Int = Look.fg): TextView =
     }
 
 /** Koyu, ikonsuz kart zemini. */
-fun Context.cardBg(radiusDp: Int = 18): GradientDrawable = GradientDrawable().apply {
+fun Context.cardBg(radiusDp: Int = 14): GradientDrawable = GradientDrawable().apply {
     shape = GradientDrawable.RECTANGLE
     cornerRadius = dp(radiusDp).toFloat()
     setColor(Look.card)
@@ -259,11 +263,46 @@ fun Context.safeStart(i: Intent) {
     }
 }
 
+/** Alttan açılan, temaya uygun seçim paneli. Başlığın ilk satırı başlık, kalanı açıklama. */
 fun Activity.choose(title: String, items: List<String>, onPick: (Int) -> Unit) {
-    AlertDialog.Builder(this, Look.dialogTheme)
-        .setTitle(title)
-        .setItems(items.toTypedArray()) { _, which -> buzz(); onPick(which) }
-        .show()
+    val d = android.app.Dialog(this)
+    d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+    val col = android.widget.LinearLayout(this).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        setPadding(dp(22), dp(18), dp(22), dp(14))
+        background = GradientDrawable().apply {
+            val r = dp(22).toFloat()
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            setColor(if (Look.light) Color.WHITE else Color.rgb(22, 22, 24))
+        }
+    }
+    col.addView(android.view.View(this).apply {
+        background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(Look.dim) }
+    }, android.widget.LinearLayout.LayoutParams(dp(36), dp(4)).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL; bottomMargin = dp(14) })
+    val lines = title.split("\n")
+    col.addView(label(lines[0], 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+    if (lines.size > 1) col.addView(label(lines.drop(1).joinToString("\n"), 13f, Look.gray).apply { setPadding(0, dp(4), 0, 0) })
+    val list = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(0, dp(8), 0, 0) }
+    items.forEachIndexed { i, t ->
+        list.addView(label(t, 17f).apply {
+            setPadding(0, dp(14), 0, dp(14))
+            setOnClickListener { buzz(); d.dismiss(); onPick(i) }
+        })
+    }
+    col.addView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(list) },
+        android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+    d.setContentView(col)
+    d.window?.let { w ->
+        w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        w.setGravity(android.view.Gravity.BOTTOM)
+        w.attributes = w.attributes.apply { dimAmount = 0.5f }
+        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        // çok uzun listede ekranın %75'ini geçmesin
+        val maxH = (resources.displayMetrics.heightPixels * 0.75).toInt()
+        col.post { if (col.height > maxH) w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, maxH) }
+    }
+    d.show()
 }
 
 fun Activity.ask(title: String, initial: String, onOk: (String) -> Unit) {

@@ -426,8 +426,26 @@ object Yol {
     /** Haftalık rapor için: niyet tutma ve tavsiye */
     fun muhasebeYes(o: JSONObject): Int = (if (o.optInt("niyetOk", -1) == 2) 1 else 0) + (if (o.optInt("tq", -1) == 1) 1 else 0)
 
-    fun collapsed(key: String, d: Boolean = false) = sp.getBoolean("fold_$key", d)
-    fun setCollapsed(key: String, v: Boolean) = sp.edit().putBoolean("fold_$key", v).apply()
+    /**
+     * Bölüm kapalı mı? Kullanıcının bugünkü seçimi yoksa günün saatine göre:
+     * sabah niyet ve ezber açık, akşam muhasebe açık, gün içinde hal hatır açık.
+     */
+    fun collapsed(key: String, d: Boolean = false): Boolean {
+        val raw = sp.getString("fold2_$key", "") ?: ""
+        val timed = key in setOf("niyet", "muhasebe", "ezber", "hadis", "arapca", "kuran", "ilgi")
+        // saate bağlı bölümlerde seçim o gün için; diğerlerinde kalıcı
+        if (raw.isNotEmpty() && (!timed || raw.startsWith(dayKey() + "|"))) return raw.endsWith("|1")
+        if (!timed) return sp.getBoolean("fold_$key", d)
+        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return when (key) {
+            "niyet" -> h >= 12
+            "muhasebe" -> !muhasebeOpen()
+            "ezber", "hadis", "arapca", "kuran" -> if (h < 12) false else d
+            "ilgi" -> if (h in 10..20) false else d
+            else -> d
+        }
+    }
+    fun setCollapsed(key: String, v: Boolean) = sp.edit().putString("fold2_$key", dayKey() + "|" + (if (v) "1" else "0")).apply()
 
     // ---------------------------------------------------------------- ezan hatırlatması (tavsiye 1)
 

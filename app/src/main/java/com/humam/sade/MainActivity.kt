@@ -45,7 +45,8 @@ class MainActivity : BaseActivity() {
     private lateinit var yolTv: TextView
     private lateinit var warnTv: TextView
     private lateinit var notifTv: TextView
-    private lateinit var dots: TextView
+    private lateinit var dots: DotsView
+    private lateinit var addPageTv: TextView
     private lateinit var pager: Pager
     private lateinit var tasksPage: TasksPage
     private lateinit var todayPage: TodayPage
@@ -91,7 +92,7 @@ class MainActivity : BaseActivity() {
                 val dx = e2.x - e1.x
                 // yatay: sayfalar arası (çekmece kapalıyken)
                 if (abs(dx) > abs(dy) * 1.3f && abs(dx) > dp(70)) {
-                    if (drawer.visibility == View.VISIBLE || touchOnBoard) return false
+                    if (drawer.visibility == View.VISIBLE || touchOnBoard || dragDone) return false
                     goPhys(if (dx > 0) pager.page - 1 else pager.page + 1)
                     return true
                 }
@@ -135,6 +136,58 @@ class MainActivity : BaseActivity() {
         pager.post { pager.go(phys(keepKind).takeIf { it >= 0 } ?: homeIdx(), false) }
     }
 
+    // parmağı takip eden sayfa kaydırma
+    private var dragX = 0f; private var dragY = 0f; private var dragging = false; private var dragDone = false
+    private var dragEdgeOnly = false
+    private var vt: android.view.VelocityTracker? = null
+
+    private fun dragTouch(ev: MotionEvent): Boolean {
+        if (!::pager.isInitialized || drawer.visibility == View.VISIBLE) return false
+        val w = pager.width.takeIf { it > 0 } ?: return false
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragX = ev.rawX; dragY = ev.rawY; dragging = false; dragDone = false
+                val slot = slots.getOrNull(pager.page)
+                val edge = dp(48)
+                dragEdgeOnly = slot != null && slot.kind == P_PANO && !(ev.rawX < edge || ev.rawX > root.width - edge)
+                vt?.recycle(); vt = android.view.VelocityTracker.obtain(); vt?.addMovement(ev)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                vt?.addMovement(ev)
+                val dx = ev.rawX - dragX; val dy = ev.rawY - dragY
+                if (!dragging) {
+                    if (dragEdgeOnly || touchOnBoard) return false
+                    if (abs(dx) > dp(18) && abs(dx) > abs(dy) * 1.5f) {
+                        dragging = true
+                        // çocuklara iptal gönder (liste tıklaması vb. tetiklenmesin)
+                        val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                        super.dispatchTouchEvent(cancel); cancel.recycle()
+                    } else return false
+                }
+                val base = pager.page * w
+                val x = (base - dx).toInt().coerceIn(0, lastPage() * w)
+                pager.scrollTo(x, 0)
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (!dragging) { vt?.recycle(); vt = null; return false }
+                vt?.addMovement(ev); vt?.computeCurrentVelocity(1000)
+                val v = vt?.xVelocity ?: 0f
+                vt?.recycle(); vt = null
+                val dx = ev.rawX - dragX
+                dragging = false; dragDone = true
+                val target = when {
+                    dx < -w * 0.25f || v < -dp(600) -> pager.page + 1
+                    dx > w * 0.25f || v > dp(600) -> pager.page - 1
+                    else -> pager.page
+                }
+                if (target != pager.page && target in 0..lastPage()) { buzz(); goPhys(target) } else pager.go(pager.page)
+                return true
+            }
+        }
+        return false
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             touchOnBoard = false
@@ -149,6 +202,7 @@ class MainActivity : BaseActivity() {
                 }
             }
         }
+        if (dragTouch(ev)) return true
         gestures.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
     }
@@ -215,6 +269,11 @@ class MainActivity : BaseActivity() {
     /** Sayfaları kullanıcının sırasına göre kurar; gizlenenler hiç eklenmez. */
     private fun buildPages() {
         Boards.load(this)
+        // ilk kurulumda boş pano sayfası gizli gelir; "+" ile eklenir
+        if (!Db.flag("pageInit")) {
+            if (Boards.list.all { it.items.isEmpty() && it.strokes.isEmpty() }) Pages.setHidden(P_PANO, true)
+            Db.setFlag("pageInit", true)
+        }
         pager.strip.removeAllViews()
         slots.clear()
         boardEditors.clear()
@@ -249,6 +308,17 @@ class MainActivity : BaseActivity() {
             else -> first + Boards.list.indexOfFirst { it.id == fromId }.coerceAtLeast(0)
         }
         pager.post { pager.go(target.coerceIn(0, lastPage()), false) }
+    }
+
+    /** Gizli (ya da kapatılmış) sayfalar: "+" ile geri eklenir */
+    private fun hiddenPages(): List<Int> = listOf(P_YOL, P_TASKS, P_TODAY, P_PANO).filter { Pages.hidden(it) }
+
+    private fun addPageMenu() {
+        val h = hiddenPages()
+        if (h.isEmpty()) return
+        choose("Sayfa ekle\nSıra ve gizleme: Ayarlar › Tema ve ana ekran › Sayfalar", h.map { Pages.NAMES[it] ?: "" }) { w ->
+            Pages.setHidden(h[w], false); build()
+        }
     }
 
     private fun goPhys(i: Int) {
@@ -381,12 +451,15 @@ class MainActivity : BaseActivity() {
             setPadding(0, dp(6), 0, 0)
         }
         bottom.addView(icon(R.drawable.ic_phone, Look.fg) { openPhone() })
-        dots = label("", 14f, Look.gray).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.4f
-            setOnClickListener { openDrawer() }
+        dots = DotsView(this).apply { setOnClickListener { openDrawer() } }
+        val mid = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        mid.addView(dots, LinearLayout.LayoutParams(WRAP, dp(52)))
+        addPageTv = label("+", 18f, Look.dim).apply {
+            setPadding(dp(12), 0, dp(4), 0)
+            setOnClickListener { addPageMenu() }
         }
-        bottom.addView(dots, LinearLayout.LayoutParams(0, dp(52), 1f))
+        mid.addView(addPageTv)
+        bottom.addView(mid, LinearLayout.LayoutParams(0, dp(52), 1f))
         bottom.addView(icon(R.drawable.ic_camera, Look.fg) { openCamera() })
 
         col.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -422,7 +495,8 @@ class MainActivity : BaseActivity() {
 
     private fun updateDots() {
         val p = if (::pager.isInitialized) pager.page else 0
-        dots.text = (0..lastPage()).joinToString(" ") { if (it == p) "●" else "·" }
+        dots.set(lastPage() + 1, p)
+        if (::addPageTv.isInitialized) addPageTv.visibility = if (hiddenPages().isEmpty()) View.GONE else View.VISIBLE
     }
 
     /** Tek renk çizgi simge, 52dp dokunma alanı. */
@@ -489,8 +563,8 @@ class MainActivity : BaseActivity() {
                 val prayed = runCatching { Yol.day().optBoolean("f$farz") }.getOrDefault(false)
                 when {
                     prayed -> { prayerTv.text = "✓ " + prayerTv.text; prayerTv.setTextColor(Look.gray) }
-                    n.minutesLeft <= 20 -> prayerTv.setTextColor(android.graphics.Color.rgb(229, 72, 77))
-                    n.minutesLeft <= 45 -> prayerTv.setTextColor(android.graphics.Color.rgb(230, 160, 50))
+                    n.minutesLeft <= 20 -> prayerTv.setTextColor(Look.red)
+                    n.minutesLeft <= 45 -> prayerTv.setTextColor(Look.amber)
                 }
             }
         }
@@ -1163,5 +1237,32 @@ class MainActivity : BaseActivity() {
         const val P_PANO = 4
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+    }
+}
+
+
+/** Sayfa noktaları: etkin sayfa kapsül, diğerleri küçük nokta. */
+class DotsView(ctx: android.content.Context) : View(ctx) {
+    private var n = 1; private var p = 0
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    fun set(count: Int, page: Int) { n = count; p = page; requestLayout(); invalidate() }
+    private val d get() = resources.displayMetrics.density
+    override fun onMeasure(wm: Int, hm: Int) {
+        val w = ((n - 1) * 6 * d + n * 6 * d + 12 * d + 24 * d).toInt()
+        setMeasuredDimension(w, MeasureSpec.getSize(hm))
+    }
+    override fun onDraw(c: android.graphics.Canvas) {
+        val r = 3 * d; val gap = 6 * d; val cap = 18 * d
+        var x = 12 * d
+        val cy = height / 2f
+        for (i in 0 until n) {
+            if (i == p) {
+                paint.color = Look.fg
+                c.drawRoundRect(x, cy - r, x + cap, cy + r, r, r, paint); x += cap + gap
+            } else {
+                paint.color = Look.dim
+                c.drawCircle(x + r, cy, r, paint); x += 2 * r + gap
+            }
+        }
     }
 }

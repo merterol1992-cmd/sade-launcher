@@ -205,8 +205,31 @@ class GateActivity : BaseActivity() {
             paintZikr()
         }
 
-        countTv = label("", 64f).apply { typeface = Look.thin }
-        col.addView(countTv)
+        countTv = label("", 64f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER }
+        // nefes halkası: 4 sn al, 4 sn ver
+        val ring = object : android.view.View(this) {
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(2).toFloat(); color = Look.accent }
+            var f = 0f
+            override fun onDraw(c: android.graphics.Canvas) {
+                val r = (minOf(width, height) / 2f - dp(4)) * (0.62f + 0.38f * f)
+                p.alpha = (90 + 120 * f).toInt()
+                c.drawCircle(width / 2f, height / 2f, r, p)
+            }
+        }
+        val breathTv = label("nefes al", 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER }
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 4000; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
+            addUpdateListener { ring.f = it.animatedValue as Float; ring.invalidate() }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationRepeat(a: android.animation.Animator) { breathTv.text = if (breathTv.text == "nefes al") "nefes ver" else "nefes al" }
+            })
+            start()
+        }
+        val frame = android.widget.FrameLayout(this)
+        frame.addView(ring, android.widget.FrameLayout.LayoutParams(dp(190), dp(190), android.view.Gravity.CENTER))
+        frame.addView(countTv, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP, android.view.Gravity.CENTER))
+        col.addView(frame, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(200)))
+        col.addView(breathTv)
 
         if (Db.featIntent || workOnly || over != null) {
             col.addView(label("Ne için açıyorsun?", 14f, Look.gray).apply { setPadding(0, dp(28), 0, dp(10)) })
@@ -318,7 +341,12 @@ class GateActivity : BaseActivity() {
 
     private fun leave() {
         // Bekleme ekranında vazgeçmek haftalık muhasebede sayılır (engel ekranı hariç)
-        if (!cancelled && ::countTv.isInitialized) { Db.logInc("cancel"); cancelled = true }
+        if (!cancelled && ::countTv.isInitialized) {
+            Db.logInc("cancel"); cancelled = true
+            // vazgeçmek en değerli davranış: kısa bir teşekkür
+            val n = Db.logDay(Db.today()).optInt("cancel")
+            toast("Vazgeçtin · bugün $n. kez. Allah bereket versin.")
+        }
         goHome()
         finish()
     }
