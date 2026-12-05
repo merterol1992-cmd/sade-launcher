@@ -165,7 +165,30 @@ class SettingsActivity : PageActivity() {
         navRow("Gizlilik", "Hangi veri ne için kullanılıyor", "privacy")
         note("\nİpucu: bir uygulamaya uzun basarak ona özel kategori, limit ve bildirim ayarı yapabilirsin.")
         val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
-        note("Sadece Telefon $ver · deneme sürümü")
+        group("Geri bildirim")
+        navRowAction("Hata bildir / öneri gönder", "WhatsApp ile doğrudan geliştiriciye") { sendFeedback(ver) }
+        note("Sadece Telefon $ver · deneme sürümü\nİDADER · Tüm hakları saklıdır.")
+    }
+
+    /** Geri bildirim: WhatsApp'ta geliştiriciye; sürüm ve cihaz bilgisi hazır yazılı */
+    private fun sendFeedback(ver: String) {
+        val info = "Sadece Telefon $ver · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}"
+        val text = "$info\n\nGeri bildirim: "
+        val uri = android.net.Uri.parse("https://wa.me/905355589122?text=" + android.net.Uri.encode(text))
+        try { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+        catch (_: Exception) {
+            safeStart(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:+905355589122")).putExtra("sms_body", text))
+        }
+    }
+
+    private fun navRowAction(t: String, sub: String, onClick: () -> Unit) {
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(14), 0, dp(10))
+            addView(label(t, 20f))
+            addView(label(sub, 13f, Look.gray))
+            setOnClickListener { buzz(); onClick() }
+        })
     }
 
     private fun group(t: String) {
