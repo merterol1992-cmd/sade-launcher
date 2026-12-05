@@ -24,7 +24,7 @@ jobs:
           gradle-version: "8.14.3"
 
       - name: Derle
-        run: gradle assembleRelease bundleRelease --no-daemon --stacktrace
+        run: gradle testReleaseUnitTest assembleRelease bundleRelease --no-daemon --stacktrace
 
       - name: APK'yı adlandır
         run: |

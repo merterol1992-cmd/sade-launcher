@@ -31,7 +31,7 @@ object Advice {
     /** Uygulamaya zaten bir kural konmuş mu (o zaman uyarı gereksiz)? */
     fun restricted(pkg: String): Boolean {
         val c = Db.cfg(pkg)
-        if (c.block || c.friction || c.limit > 0) return true
+        if (c.block || c.friction || Policy.limitOf(pkg) > 0) return true
         val k = Auto.kindOf(pkg)
         if (k != Auto.NONE && (Db.catRule(k) >= 1 || Db.catLimit(k) > 0)) return true
         return false

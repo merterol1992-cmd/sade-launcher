@@ -614,7 +614,7 @@ class TodayPage(private val a: Activity) {
             }
             c.addView(HistView(a, t.hours), LinearLayout.LayoutParams(MATCH, a.dp(64)).apply { topMargin = a.dp(10); bottomMargin = a.dp(8) })
             for ((pkg, ms) in t.perApp.entries.filter { it.value >= 60_000 }.sortedByDescending { it.value }.take(5)) {
-                val lim = Db.cfg(pkg).limit
+                val lim = Policy.limitOf(pkg)
                 c.addView(pair(Apps.labelOf(a, pkg), Usage.fmt(ms) + if (lim > 0) " / $lim dk" else "", Look.catColor(Auto.reportKind(pkg))))
             }
             list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))

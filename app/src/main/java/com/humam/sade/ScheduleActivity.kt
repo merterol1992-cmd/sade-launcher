@@ -16,10 +16,13 @@ class ScheduleActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title("Takvim")
-        note("Dilime dokun: düzenle · uzun bas: sil. Hiçbir dilime girmeyen saatler Serbest moddur. Çakışmada üstteki dilim geçerlidir.")
+        val planned = Smart.current != null
+        note(if (planned) "Bu takvimi Akıllı plan yönetiyor. Değiştirmek için Planım › Soruları yeniden yanıtla; elle düzenlemek için planı durdur (plan öncesi takvimin geri gelir)."
+             else "Dilime dokun: düzenle · uzun bas: sil. Hiçbir dilime girmeyen saatler Serbest moddur. Çakışmada üstteki dilim geçerlidir.")
         list = box()
         space()
-        action("+ Yeni dilim") { edit(null) }
+        if (planned) action("Planımı aç  ›") { startActivity(android.content.Intent(this, SmartActivity::class.java)) }
+        else action("+ Yeni dilim") { edit(null) }
     }
 
     override fun onResume() {
@@ -32,11 +35,12 @@ class ScheduleActivity : PageActivity() {
         if (Db.schedule.isEmpty()) list.addView(label("Takvim boş — her zaman Serbest.", 15f, Look.dim))
         for (s in Db.schedule) {
             val modeName = Db.mode(s.mode)?.name ?: "?"
-            list.addView(label("${PrayerTimes.hhmm(s.start)}–${PrayerTimes.hhmm(s.end)}  $modeName", 19f).apply {
+            val planned = Smart.current != null
+            list.addView(label("${PrayerTimes.hhmm(s.start)}–${PrayerTimes.hhmmEnd(s.end)}  $modeName", 19f).apply {
                 setPadding(0, dp(12), 0, 0)
-                setOnClickListener { edit(s) }
-                setOnLongClickListener {
-                    slowConfirm("Dilim silinsin mi?", "${s.daysText()} ${PrayerTimes.hhmm(s.start)}–${PrayerTimes.hhmm(s.end)} $modeName", 15) {
+                setOnClickListener { if (planned) startActivity(android.content.Intent(this@ScheduleActivity, SmartActivity::class.java)) else edit(s) }
+                if (!planned) setOnLongClickListener {
+                    slowConfirm("Dilim silinsin mi?", "${s.daysText()} ${PrayerTimes.hhmm(s.start)}–${PrayerTimes.hhmmEnd(s.end)} $modeName", 15) {
                         Db.schedule.remove(s); Db.saveSchedule(); FocusService.poke(); refresh()
                     }
                     true
@@ -44,12 +48,7 @@ class ScheduleActivity : PageActivity() {
             })
             list.addView(label(s.daysText(), 13f, Look.dim))
         }
-        if (Smart.current != null) {
-            list.addView(label("Bu takvimi Akıllı plan yönetiyor; haftalık kontrolde yeniden yazılır. Gerekçeleri görmek için dokun  ›", 13f, Look.accent).apply {
-                setPadding(0, dp(20), 0, 0)
-                setOnClickListener { startActivity(android.content.Intent(this@ScheduleActivity, SmartActivity::class.java)) }
-            })
-        }
+
     }
 
     /** Sırasıyla: günler → başlangıç → bitiş → mod. existing null ise yeni dilim. */

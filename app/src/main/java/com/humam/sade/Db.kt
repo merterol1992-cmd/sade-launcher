@@ -102,7 +102,12 @@ object Db {
     const val PRAYER_MODE = 5
     const val SILENCE_MODE = 6
 
+    /** Dosya işlemleri için uygulama bağlamı */
+    lateinit var appCtx: Context
+        private set
+
     fun init(ctx: Context) {
+        appCtx = ctx.applicationContext
         if (::sp.isInitialized) return
         sp = ctx.applicationContext.getSharedPreferences("sade", Context.MODE_PRIVATE)
         load()

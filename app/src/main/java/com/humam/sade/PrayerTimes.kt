@@ -114,5 +114,8 @@ object PrayerTimes {
 
     fun hhmm(m: Int): String = String.format(Locale.US, "%02d:%02d", (m / 60) % 24, m % 60)
 
+    /** Bitiş saati için: 1440 → "24:00" */
+    fun hhmmEnd(m: Int): String = if (m == 1440) "24:00" else hhmm(m)
+
     fun remaining(m: Int): String = if (m >= 60) "${m / 60} sa ${m % 60} dk" else "$m dk"
 }

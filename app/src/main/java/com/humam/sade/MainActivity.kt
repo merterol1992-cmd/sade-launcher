@@ -625,7 +625,7 @@ class MainActivity : BaseActivity() {
         val used = if (Usage.granted(this)) Usage.todayMs(this, e.pkg) else 0L
         return when {
             d is Policy.Decision.Block -> "engelli"
-            c.limit > 0 -> "${used / 60_000} / ${c.limit} dk"
+            Policy.limitOf(e.pkg) > 0 -> "${used / 60_000} / ${Policy.limitOf(e.pkg)} dk"
             d is Policy.Decision.Friction -> "bekletmeli" + if (used >= 60_000) " · ${Usage.fmt(used)}" else ""
             used >= 60_000 -> "bugün ${Usage.fmt(used)}"
             else -> ""
@@ -892,7 +892,8 @@ class MainActivity : BaseActivity() {
         }
         acts += "Klasöre ekle / çıkar" to { folderPick(e) }
         acts += "Kategori: ${Auto.kindName(Auto.reportKind(e.pkg))}" to { categoryPick(e) }
-        acts += "Günlük limit: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" to { limitPick(e) }
+        val pl = Smart.planLimit(e.pkg)
+        acts += "Günlük limit: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" + (if (pl > 0) " · plan: $pl dk" else "") to { limitPick(e) }
         acts += (if (c.friction) "Bekleme ekranını kaldır" else "Her açılışta bekleme ekranı") to {
             if (c.friction) slowConfirm("${e.label}", "Bekleme ekranı kaldırılsın mı?") {
                 Db.edit(e.pkg) { it.friction = false }; refreshAll()

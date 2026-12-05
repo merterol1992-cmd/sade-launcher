@@ -16,7 +16,23 @@ object Rhythm {
 
     private val fmt get() = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
 
-    private fun store(): JSONObject = runCatching { JSONObject(Db.flagStr(KEY).ifEmpty { "{}" }) }.getOrDefault(JSONObject())
+    /** Ayrı dosyada tutulur: ana ayar dosyası her küçük kayıtta bu büyük veriyi yeniden yazmasın. */
+    private fun file() = java.io.File(Db.appCtx.filesDir, "rhythm.json")
+
+    private fun store(): JSONObject {
+        // eski sürümden taşı
+        val old = Db.flagStr(KEY)
+        if (old.isNotEmpty()) {
+            runCatching { file().writeText(old) }
+            Db.setFlagStr(KEY, "")
+        }
+        return runCatching { JSONObject(file().readText()) }.getOrDefault(JSONObject())
+    }
+
+    private fun save(o: JSONObject) {
+        val f = file(); val tmp = java.io.File(f.parentFile, "rhythm.tmp")
+        runCatching { tmp.writeText(o.toString()); tmp.renameTo(f) }
+    }
 
     /** Dünden geriye eksik günleri doldurur. Ağır olabilir: arka planda çağır. */
     @Synchronized
@@ -50,7 +66,7 @@ object Rhythm {
         cal.timeInMillis = System.currentTimeMillis(); cal.add(Calendar.DAY_OF_MONTH, -(KEEP_DAYS + 2))
         val oldest = fmt.format(cal.time)
         o.keys().asSequence().toList().filter { it < oldest }.forEach { o.remove(it) }
-        Db.setFlagStr(KEY, o.toString())
+        save(o)
         Db.setFlagStr("rhythmDay3", today)
     }
 

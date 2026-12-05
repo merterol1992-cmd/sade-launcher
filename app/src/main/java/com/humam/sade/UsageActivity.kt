@@ -42,9 +42,9 @@ class UsageActivity : PageActivity() {
         val rows = t.perApp.entries.filter { it.value >= 60_000 }.sortedByDescending { it.value }.take(40)
         val max = rows.firstOrNull()?.value?.toFloat() ?: 1f
         for ((pkg, ms) in rows) {
-            val c = Db.cfg(pkg)
+            val lim = Policy.limitOf(pkg)
             val tag = when {
-                c.limit > 0 -> "  /  ${c.limit} dk"
+                lim > 0 -> "  /  $lim dk"
                 else -> ""
             }
             body.addView(label("${Apps.labelOf(this, pkg)}   ${Usage.fmt(ms)}$tag", 16f).apply {
@@ -52,7 +52,7 @@ class UsageActivity : PageActivity() {
             })
             val frac = (ms / max).coerceIn(0.02f, 1f)
             val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            bar.addView(View(this).apply { setBackgroundColor(if (c.limit > 0 && ms >= c.limit * 60_000L) Look.fg else if (Look.colored) Look.catColor(Auto.reportKind(pkg)).let { k -> if (k == Look.gray) Look.accent else k } else Look.gray) },
+            bar.addView(View(this).apply { setBackgroundColor(if (lim > 0 && ms >= lim * 60_000L) Look.fg else if (Look.colored) Look.catColor(Auto.reportKind(pkg)).let { k -> if (k == Look.gray) Look.accent else k } else Look.gray) },
                 LinearLayout.LayoutParams(0, dp(2), frac))
             bar.addView(View(this), LinearLayout.LayoutParams(0, dp(2), 1f - frac + 0.0001f))
             body.addView(bar)

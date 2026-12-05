@@ -276,85 +276,10 @@ class SettingsActivity : PageActivity() {
 
     // ================================================================ kademeli plan
 
-    private val planTargetEts = HashMap<Int, EditText>()
 
     private fun planPage() {
-        startActivity(android.content.Intent(this, SmartActivity::class.java)); finish(); return
-        title("Kademeli plan")
-        note("Kullanımını ölçer, şu anki halinin biraz ilerisinden başlar ve her hafta duruma göre bir adım ilerler, aynı hedefle tekrar dener ya da bir adım geri çekilir. Her öneriyi sen onaylarsın. Dava Yolum plana girmez.")
-
-        if (Plan.active) {
-            section("Durum")
-            note(Plan.summary(this))
-            if (Plan.pending() != null) action("Haftalık öneriyi gör  ›", 17f, Look.accent) { planProposal { recreate() } }
-        }
-
-        section("Seviye")
-        Plan.LEVELS.forEachIndexed { i, n ->
-            action((if (Plan.level == i) "● " else "○ ") + n, 17f, if (Plan.level == i) Look.accent else Look.fg) {
-                Plan.level = i; recreate()
-            }
-            note(Plan.LEVEL_DESC[i])
-        }
-
-        section("Varmak istediğin yer (günlük)")
-        note("Son hedefin. Plan buraya birden değil, haftalık adımlarla gider; hiçbir hak bunun altına inmez.")
-        for (k in Plan.KINDS) {
-            toggle("${Auto.kindName(k)} plana dahil", Plan.included(k)) { Plan.setIncluded(k, it) }
-            planTargetEts[k] = field("${Auto.kindName(k)} hedefi (dk)", Plan.target(k).toString(), InputType.TYPE_CLASS_NUMBER)
-        }
-        note("Yapay zekâ varsayılan olarak yalnızca ölçülür; iş için kullanıyorsan plana katma.")
-
-        section("Gece")
-        toggle("Gece sınırını kademeli öne çek", Db.flag("planNightInc", true)) { Db.setFlag("planNightInc", it) }
-        action("Hedef: ${Plan.hhmm(Plan.nightTarget)} sonrası telefon yok  ›", 17f) {
-            val opts = listOf(21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30)
-            choose("Gece hedefi", opts.map { Plan.hhmm(it) }) { Plan.nightTarget = opts[it]; recreate() }
-        }
-        note("Gece kullanımın varsa Uyku modu önce 23:30'dan başlar, iyi giden her hafta 30 dk öne gelir.")
-
-        section("Takvim ve modlar")
-        note("Plan uygulama uygulama, saat saat son ${Rhythm.KEEP_DAYS} güne kadar olan kullanımı inceler. Kullanım belli saatlere yığılıyorsa (okul/iş dönüşü, öğle arası, kahvaltı…) o saatlere \"Plan · Yoğun saat\" modu, dağınıksa gün boyu \"Plan · Gün boyu\" modu kurar ve çok kullanılan her uygulamaya kendi ortalamasından kademeli inen günlük hak koyar. Veri azsa ya da dağınıksa öneride söyler. Kendi takvim dilimlerin silinmez; çakışan saatlerde ikisinin kısıtı birlikte geçerli olur.")
-        val ps = Plan.planSlots()
-        if (ps.isEmpty()) note("Şu an planın takvim dilimi yok.")
-        for (sl in ps) note("${sl.daysText()} ${Plan.hhmm(sl.start)}–${Plan.hhmm(sl.end)} · ${Plan.planModeName(sl.mode)}")
-        if (Plan.phase == 2) action("Şimdi analiz et ve takvimi kur  ›", 17f, Look.accent) {
-            toast("Kullanım inceleniyor…")
-            Thread {
-                runCatching { Plan.reanalyze(applicationContext) }
-                runOnUiThread { if (!isFinishing) planProposal { recreate() } }
-            }.start()
-        }
-        section(if (Plan.active) "Plan" else "Başlat")
-        if (!Plan.active) {
-            val has = Plan.hasHistory(this)
-            note(if (has) "Telefonda son günlerin kullanımı var: ilk adım hemen önerilecek."
-                 else "Yeterli geçmiş veri yok: 7 günlük gözlem başlar. Bu sürede sosyal medya, video, oyun ve yapay zekâ serbest olur, yalnızca ölçülür.")
-            action("Planı başlat  ›", 18f, Look.accent) {
-                savePlan()
-                toast("Kullanım inceleniyor…")
-                val lvl = Plan.level
-                Thread {
-                    runCatching { Plan.start(applicationContext, lvl) }
-                    runOnUiThread {
-                        if (isFinishing) return@runOnUiThread
-                        if (Plan.pending() != null) planProposal { recreate() } else { toast("Gözlem haftası başladı"); recreate() }
-                    }
-                }.start()
-            }
-        } else {
-            action("Planı durdur", 16f, Look.gray) {
-                slowConfirm("Plan durdurulsun mu?", "Planın modları ve takvim dilimleri kaldırılır; haklar olduğu gibi kalır, haftalık öneriler gelmez.", 0) { Plan.stop(); recreate() }
-            }
-        }
-        if (!Usage.granted(this)) note("Plan için Kullanım erişimi izni gerekli: Kurulum ve izinler.")
+        startActivity(android.content.Intent(this, SmartActivity::class.java)); finish()
     }
-
-    private fun savePlan() {
-        for ((k, et) in planTargetEts) et.text.toString().toIntOrNull()?.let { Plan.setTarget(k, it) }
-    }
-
-    // ================================================================ koç
 
     private fun kocPage() {
         title("Akıllı bildirimler")
@@ -968,7 +893,6 @@ class SettingsActivity : PageActivity() {
     }
 
     private fun save() {
-        if (page == "plan") savePlan()
         if (page == "yol") saveYol()
         latEt?.let { Db.lat = it.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN }
         lonEt?.let { Db.lon = it.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN }

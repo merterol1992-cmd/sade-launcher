@@ -246,7 +246,7 @@ class FocusService : AccessibilityService() {
         if (end > now && start in 1 until end) {
             return ((now - start).toFloat() / (end - start)).coerceIn(0f, 1f)
         }
-        val limit = Db.cfg(pkg).limit
+        val limit = Policy.limitOf(pkg)
         if (limit > 0 && Usage.granted(this)) {
             return (Usage.todayMs(this, pkg).toFloat() / (limit * 60_000f)).coerceIn(0f, 1f)
         }

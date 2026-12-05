@@ -209,7 +209,7 @@ object Smart {
         return f
     }
 
-    fun hh(m: Int) = PrayerTimes.hhmm(((m % 1440) + 1440) % 1440)
+    fun hh(m: Int) = if (m == 1440) "24:00" else PrayerTimes.hhmm(((m % 1440) + 1440) % 1440)
 
     // ================================================================ tedavi planı
 
@@ -432,6 +432,31 @@ object Smart {
 
     fun isPlanMode(id: Int) = id in 90..99
 
+    private var limCacheRaw: String? = null
+    private var limCache: Map<String, Int> = emptyMap()
+    /** Planın bu uygulama için koyduğu günlük hak (0 = yok) */
+    fun planLimit(pkg: String): Int {
+        val raw = Db.flagStr("planLimits")
+        if (raw != limCacheRaw) {
+            limCacheRaw = raw
+            limCache = runCatching { JSONObject(raw).let { o -> o.keys().asSequence().associateWith { o.optInt(it) } } }.getOrDefault(emptyMap())
+        }
+        return limCache[pkg] ?: 0
+    }
+
+    /** Eski sürümler planın hakkını uygulamanın kendi limitine yazıyordu: bir kez geri al. */
+    private fun migrateOwned(plan: JSONObject?) {
+        val owned = runCatching { JSONArray(Db.flagStr("smartOwned").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
+        if (owned.length() == 0) return
+        val prev = HashMap<String, Int>()
+        current?.optJSONArray("apps")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { prev[it.getString("p")] = it.optInt("to") } }
+        for (i in 0 until owned.length()) owned.getString(i).let { pk ->
+            // yalnızca hâlâ planın yazdığı değerse sıfırla (kullanıcı sonradan değiştirdiyse dokunma)
+            if (Db.cfg(pk).limit == (prev[pk] ?: -1)) Db.edit(pk) { it.limit = 0 }
+        }
+        Db.setFlagStr("smartOwned", "[]")
+    }
+
     // ================================================================ acil ek süre (hak dolunca / plan engelinde)
 
     private fun extObj(): JSONObject {
@@ -477,19 +502,16 @@ object Smart {
         Db.saveModes(); Db.saveSchedule()
         // kategori kuralları: modlar ve uygulama hakları yönetir
         for (k in Plan.KINDS) { Db.setCatRule(k, 0); Db.setCatLimit(k, 0) }
+        migrateOwned(plan)
+        // planın hakları kullanıcının kendi limitlerinden ayrı tutulur; etkin hak ikisinin küçüğüdür
         val apps = plan.optJSONArray("apps") ?: JSONArray()
-        val owned = JSONArray()
-        for (i in 0 until apps.length()) apps.getJSONObject(i).let { o -> Db.edit(o.getString("p")) { it.limit = o.optInt("to") }; owned.put(o.getString("p")) }
-        // artık hakkı olmayan (gerekli işaretlenen vb.) uygulamaların plan limitini kaldır
-        val prevOwned = runCatching { JSONArray(Db.flagStr("smartOwned").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
-        val now = (0 until owned.length()).map { owned.getString(it) }.toSet()
-        for (i in 0 until prevOwned.length()) prevOwned.getString(i).let { pk -> if (pk !in now) Db.edit(pk) { it.limit = 0 } }
-        Db.setFlagStr("smartOwned", owned.toString())
+        val lim = JSONObject()
+        for (i in 0 until apps.length()) apps.getJSONObject(i).let { o -> lim.put(o.getString("p"), o.optInt("to")) }
+        Db.setFlagStr("planLimits", lim.toString())
         stage = plan.optInt("stage")
         Db.setFlagStr("smartPlan", plan.toString())
         setPending(null)
         Plan.level = p.tempo
-        Plan.nightNow = 0
         Plan.phase = 2
         Plan.week = Plan.week + 1
         Plan.since = System.currentTimeMillis()
@@ -504,9 +526,8 @@ object Smart {
         Db.schedule.clear()
         b?.optJSONArray("schedule")?.let { a -> for (i in 0 until a.length()) Db.schedule += Slot.from(a.getJSONObject(i)) }
         Db.saveModes(); Db.saveSchedule()
-        val owned = runCatching { JSONArray(Db.flagStr("smartOwned").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
-        for (i in 0 until owned.length()) owned.getString(i).let { pk -> Db.edit(pk) { it.limit = 0 } }
-        Db.setFlagStr("smartOwned", "[]")
+        migrateOwned(null)
+        Db.setFlagStr("planLimits", "")
         Db.setFlagStr("smartBackup", "")
         Db.setFlagStr("smartPlan", "")
         setPending(null)

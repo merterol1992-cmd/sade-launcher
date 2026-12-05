@@ -54,7 +54,7 @@ object Policy {
                 else if (s.has((d + 6) % 7) && m < s.end) at(cal, 0, s.end) else null
             } else null
             if (end == null) continue
-            if (Plan.isPlanMode(s.mode)) { if (plan == null) plan = mode to end } else if (user == null) user = mode to end
+            if (Smart.isPlanMode(s.mode)) { if (plan == null) plan = mode to end } else if (user == null) user = mode to end
             if (user != null && plan != null) break
         }
         val u = user; val p = plan
@@ -137,7 +137,7 @@ object Policy {
         // İş/ders istisnası: dernek hesabı, ders videosu gibi işler için mod engeli ve görev kilidi
         // "yalnızca iş/ders niyetiyle" açılmaya döner. Namaz, Uyku ve Sessizlik'te geçerli değildir
         // (Sohbet'te yalnızca video için geçerli: kürsüde video/slayt gösterebilmek için).
-        val workable = kind != Auto.NONE && a.mode.id != Db.PRAYER_MODE && a.mode.id != 4 &&
+        val workable = kind != Auto.NONE && a.mode.id != Db.PRAYER_MODE && !isSleep(a.mode) &&
             (a.mode.id != Db.SILENCE_MODE || (Db.silenceSohbet && kind == Auto.VIDEO))
         val workLeft = Db.workCap > 0 && Db.workCap - Stats.workUsedTotal(ctx) / 60_000 > 0
         if (workable && Db.isWork(pkg) && Db.sessionEnd(pkg) > now) return Decision.Allow
@@ -161,12 +161,13 @@ object Policy {
                 return Decision.Block("Bugünün işleri bitmedi: $left iş kaldı.", null, tasks = true)
             }
         }
-        if (c.limit > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
+        val lim = limitOf(pkg)
+        if (lim > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
             val used = Usage.todayMs(ctx, pkg) / 60_000
             val ext = Smart.extMin(pkg)
             // hak dolunca tamamen kilitlemez: bekleyip iş/ders oturumu ya da kısa ek süre (haftalık raporda görünür)
-            if (used >= c.limit + ext) return Decision.Friction(false,
-                reason = "Bugünkü hakkın doldu (${c.limit} dk" + (if (ext > 0) " + $ext dk ek" else "") + ").", over = pkg)
+            if (used >= lim + ext) return Decision.Friction(false,
+                reason = "Bugünkü hakkın doldu ($lim dk" + (if (ext > 0) " + $ext dk ek" else "") + ").", over = pkg)
         }
         // kategori kuralları: sosyal medya / video / oyun
         val k = Auto.kindOf(pkg)
@@ -200,7 +201,7 @@ object Policy {
         val c = Db.cfg(pkg)
         val k = Auto.kindOf(pkg)
         val cat = k != Auto.NONE && (Db.catRule(k) == 1 || Db.catLimit(k) > 0)
-        return c.friction || c.limit > 0 || cat || pkg in current().mode.friction
+        return c.friction || limitOf(pkg) > 0 || cat || pkg in current().mode.friction
     }
 
     /** Bildirim dinleyicisi için: bu bildirim bekletilsin mi? */
@@ -220,5 +221,17 @@ object Policy {
             (ctx.getSystemService(Context.TELECOM_SERVICE) as TelecomManager).defaultDialerPackage?.let { s += it }
         }
         return s
+    }
+
+    /** Uyku modu: elle kurulan Uyku (4) ya da akıllı planın uyku dilimi (rahatsız etme açık plan modu). */
+    fun isSleep(m: Mode): Boolean = m.id == 4 || (Smart.isPlanMode(m.id) && m.dnd)
+
+    /** Etkin günlük hak: kullanıcının kendi limiti ile planın limitinden küçüğü (0 = yok). */
+    fun limitOf(pkg: String): Int = effectiveLimit(Db.cfg(pkg).limit, Smart.planLimit(pkg))
+
+    fun effectiveLimit(own: Int, plan: Int): Int = when {
+        own > 0 && plan > 0 -> minOf(own, plan)
+        own > 0 -> own
+        else -> maxOf(plan, 0)
     }
 }
