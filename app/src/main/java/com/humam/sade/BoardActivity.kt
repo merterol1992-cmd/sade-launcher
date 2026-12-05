@@ -37,6 +37,22 @@ class BoardEditor(
 ) {
     lateinit var canvasView: BoardView
         private set
+    /** Ana ekrandaki pano: düzenleme kapalıyken resim gibi durur, sayfa her yerinden kaydırılır; basılı tutunca açılır. */
+    var editing = !embedded
+        private set
+    private val editViews = mutableListOf<View>()
+    private var hintTv: TextView? = null
+    private var doneTv: TextView? = null
+
+    fun setEditing(on: Boolean) {
+        if (!embedded || editing == on) return
+        editing = on
+        editViews.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
+        doneTv?.visibility = if (on) View.VISIBLE else View.GONE
+        canvasView.locked = !on
+        hintTv?.text = if (on) "Düzenleme açık · iki parmakla büyüt · uzun bas: seçenekler" else "Düzenlemek için panoya 1,5 sn basılı tut"
+        if (on) a.buzz()
+    }
     private val toolBtns = HashMap<Int, TextView>()
     private lateinit var colorBtn: TextView
     private lateinit var nameTv: TextView
@@ -65,15 +81,19 @@ class BoardEditor(
         head.addView(a.label("+ Resim", 15f, Look.gray).apply {
             setPadding(dp(8), dp(10), dp(6), dp(10))
             setOnClickListener { pickImage() }
-        })
+        }.also { editViews += it })
         head.addView(a.label("+ Not", 15f, Look.gray).apply {
             setPadding(dp(8), dp(10), dp(6), dp(10))
             setOnClickListener { editNote(null) }
-        })
+        }.also { editViews += it })
         head.addView(a.label("⋯", 22f, Look.gray).apply {
             setPadding(dp(10), dp(6), dp(8), dp(6))
             setOnClickListener { boardMenu() }
-        })
+        }.also { editViews += it })
+        if (embedded) head.addView(a.label("Bitti", 16f, Look.accent).apply {
+            setPadding(dp(12), dp(10), dp(8), dp(10))
+            setOnClickListener { setEditing(false) }
+        }.also { doneTv = it })
         root.addView(head)
 
         val tools = LinearLayout(a).apply {
@@ -111,7 +131,7 @@ class BoardEditor(
             setPadding(dp(10), dp(4), dp(10), dp(4))
             setOnClickListener { canvasView.redo() }
         })
-        root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) })
+        root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) }.also { editViews += it })
 
         canvasView = BoardView(a, board).apply {
             penColor = Db.flagInt("penColor")
@@ -119,19 +139,20 @@ class BoardEditor(
             onEditNote = { editNote(it) }
             onOpenImage = { a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file)) }
             onMenu = { itemMenu(it) }
+            onUnlock = { setEditing(true) }
         }
         root.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
             setMargins(dp(10), 0, dp(10), dp(if (embedded) 4 else 10))
         })
         root.addView(a.label(
-            if (embedded) "Sayfa değiştirmek için ekranın kenarından ya da üst şeritten kaydır · uzun bas: seçenekler"
-            else "Taşı: sürükle · iki parmakla büyüt · resme çift dokun: tam ekran · uzun bas: seçenekler",
+            if (embedded) "" else "Taşı: sürükle · iki parmakla büyüt · resme çift dokun: tam ekran · uzun bas: seçenekler",
             11.5f, Look.dim
         ).apply {
             gravity = Gravity.CENTER
             setPadding(dp(12), 0, dp(12), dp(8))
-        })
+        }.also { hintTv = it })
         setMode(BoardView.MOVE)
+        if (embedded) { editing = true; setEditing(false) }
         return root
     }
 
@@ -508,7 +529,21 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         }
     })
 
+    /** Kilitliyken yalnızca basılı tutmayı dinler (düzenlemeyi açar); kaydırma sayfaya kalır */
+    var locked = false
+    var onUnlock: (() -> Unit)? = null
+    private var lockX = 0f; private var lockY = 0f
+    private val unlockRun = Runnable { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); onUnlock?.invoke() }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (locked) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { lockX = e.x; lockY = e.y; removeCallbacks(unlockRun); postDelayed(unlockRun, 1500) }
+                MotionEvent.ACTION_MOVE -> if (Math.abs(e.x - lockX) > 24 || Math.abs(e.y - lockY) > 24) removeCallbacks(unlockRun)
+                else -> removeCallbacks(unlockRun)
+            }
+            return true
+        }
         parent?.requestDisallowInterceptTouchEvent(true)
         when (mode) {
             PEN, MARKER -> drawTouch(e)

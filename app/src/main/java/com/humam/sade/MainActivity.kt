@@ -128,7 +128,7 @@ class MainActivity : BaseActivity() {
         tasksPage = TasksPage(this)
         todayPage = TodayPage(this)
         yolPage = YolPage(this)
-        pager = Pager(this).apply { onPage = { p -> onPageShown(p) } }
+        pager = Pager(this).apply { onPage = { p -> boardEditors.forEach { it.setEditing(false) }; onPageShown(p) } }
         drawer = buildDrawer().apply { visibility = View.GONE }
         root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -149,7 +149,8 @@ class MainActivity : BaseActivity() {
                 dragX = ev.rawX; dragY = ev.rawY; dragging = false; dragDone = false
                 val slot = slots.getOrNull(pager.page)
                 val edge = dp(48)
-                dragEdgeOnly = slot != null && slot.kind == P_PANO && !(ev.rawX < edge || ev.rawX > root.width - edge)
+                dragEdgeOnly = slot != null && slot.kind == P_PANO && boardEditors.getOrNull(slot.board)?.editing == true &&
+                    !(ev.rawX < edge || ev.rawX > root.width - edge)
                 vt?.recycle(); vt = android.view.VelocityTracker.obtain(); vt?.addMovement(ev)
             }
             MotionEvent.ACTION_MOVE -> {
@@ -195,8 +196,10 @@ class MainActivity : BaseActivity() {
             if (slot != null && slot.kind == P_PANO) {
                 val edge = dp(48)
                 val inEdge = ev.rawX < edge || ev.rawX > root.width - edge
-                val cv = boardEditors.getOrNull(slot.board)?.canvasView
-                if (cv != null && !inEdge) {
+                val ed = boardEditors.getOrNull(slot.board)
+                val cv = ed?.canvasView
+                // düzenleme kapalıyken pano resim gibi: her yerinden sayfa kaydırılır
+                if (cv != null && !inEdge && ed.editing) {
                     val loc = IntArray(2); cv.getLocationOnScreen(loc)
                     touchOnBoard = ev.rawX >= loc[0] && ev.rawX <= loc[0] + cv.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + cv.height
                 }
