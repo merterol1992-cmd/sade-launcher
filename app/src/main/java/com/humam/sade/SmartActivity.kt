@@ -433,9 +433,41 @@ class SmartActivity : BaseActivity() {
         bigAction("Değerlendirme", "Alışkanlığın, bulgular, uygulama uygulama") { homeSub { pDiagnosis(cur) } }
         bigAction("Takvim ve modlar", "Hangi saatte ne kapalı, neden") { homeSub { pTreatment(cur) } }
         bigAction("Soruları yeniden yanıtla", "Okul/iş, uyku, saatlerin değiştiyse") { startSetup(false) }
+        val per = Smart.period
+        if (per != null) {
+            val left = ((per.end - System.currentTimeMillis()) / 86_400_000L + 1).toInt()
+            bigAction("Dönem: ${per.name} · $left gün", "Uyku ${Smart.hh(per.sleep)}–${Smart.hh(per.wake)}. Bitirmek için dokun") {
+                slowConfirm("${per.name} dönemi bitsin mi?", "Normal planına dönülür.", 0) {
+                    Thread { runCatching { Smart.endPeriod(applicationContext) }; runOnUiThread { toast("Normal plana dönüldü"); render() } }.start()
+                }
+            }
+        } else bigAction("Dönem başlat", "Ramazan, tatil ya da sınav: geçici saatler, sonra eski plana dönüş") { periodSetup() }
         space(20)
         textLink("Planı durdur, eski takvime dön") {
             slowConfirm("Plan durdurulsun mu?", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir.", 0) { Smart.stop(); finish() }
+        }
+    }
+
+    private fun periodSetup() {
+        choose("Hangi dönem?", Smart.PERIODS.toList()) { w ->
+            val name = Smart.PERIODS[w]
+            val base = Smart.profile
+            val defWake = if (w == 0) 3 * 60 + 30 else base.wake
+            val defSleep = if (w == 0) 23 * 60 else base.sleep
+            TimePickerDialog(this, Look.dialogTheme, { _, h1, m1 ->
+                val wake = h1 * 60 + m1
+                TimePickerDialog(this, Look.dialogTheme, { _, h2, m2 ->
+                    val sleep = h2 * 60 + m2
+                    choose("Kaç gün?", listOf(7, 14, 21, 30).map { "$it gün" }) { di ->
+                        val d = intArrayOf(7, 14, 21, 30)[di]
+                        toast("Plan $name saatlerine göre kuruluyor…")
+                        Thread {
+                            runCatching { Smart.startPeriod(applicationContext, name, wake, sleep, workOff = w == 1, days = d) }
+                            runOnUiThread { if (!isFinishing) { toast("$name dönemi başladı"); render() } }
+                        }.start()
+                    }
+                }, defSleep / 60, defSleep % 60, true).apply { setTitle("$name: yatış") }.show()
+            }, defWake / 60, defWake % 60, true).apply { setTitle(if (w == 0) "$name: kalkış (sahur)" else "$name: kalkış") }.show()
         }
     }
 

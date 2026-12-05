@@ -403,6 +403,14 @@ object Smart {
             if (o.optInt("from") > 0 && o.optInt("from") != o.optInt("to"))
                 out.put("${Apps.labelOf(ctx, o.getString("p"))} hakkı ${o.optInt("from")} → ${o.optInt("to")} dk (${o.optInt("ok")}/7 gün tuttu)")
         }
+        // ek süreler (hak dolunca / plan engelinde)
+        val ext = Plan.loosens(7).filter { it.from == "Hak/engel" }
+        if (ext.isNotEmpty()) {
+            val top = ext.groupBy { it.to }.maxByOrNull { it.value.size }!!
+            val hard = ext.count { Plan.counts(it.reason) }
+            out.put("Bu hafta ${ext.size} kez ek süre aldın (en çok ${top.key}, ${top.value.size} kez)" +
+                (if (hard > 0) "; $hard tanesi boş vakit için." else "; hepsi iş, ders ya da iletişim için."))
+        }
         if (out.length() == 0) out.put("Değişiklik yok: aynı planla bir hafta daha.")
         return out
     }
@@ -480,7 +488,7 @@ object Smart {
     fun aiApps(): List<String> = Apps.cache.filter { Auto.reportKind(it.pkg) == Auto.AI && !it.work }.map { it.pkg }.distinct()
 
     /** Planı uygular: eski takvim bir kez saklanır, takvim ve plan modları tamamen planınkiyle değişir. */
-    fun apply(ctx: Context, plan: JSONObject, p: Profile) {
+    fun apply(ctx: Context, plan: JSONObject, p: Profile, newWeek: Boolean = true) {
         if (Db.flagStr("smartBackup").isEmpty()) {
             val sch = JSONArray(); Db.schedule.forEach { sch.put(it.toJson()) }
             Db.setFlagStr("smartBackup", JSONObject().put("schedule", sch).toString())
@@ -513,8 +521,7 @@ object Smart {
         setPending(null)
         Plan.level = p.tempo
         Plan.phase = 2
-        Plan.week = Plan.week + 1
-        Plan.since = System.currentTimeMillis()
+        if (newWeek) { Plan.week = Plan.week + 1; Plan.since = System.currentTimeMillis() }
         Db.setFlagStr("planProp", "")
         FocusService.poke()
     }
@@ -536,11 +543,52 @@ object Smart {
         FocusService.poke()
     }
 
+    // ================================================================ dönem (Ramazan, tatil, sınav)
+
+    val PERIODS = arrayOf("Ramazan", "Tatil", "Sınav dönemi")
+
+    class Period(val name: String, val wake: Int, val sleep: Int, val workOff: Boolean, val end: Long)
+
+    val period: Period? get() = runCatching {
+        val o = JSONObject(Db.flagStr("smartPeriod"))
+        Period(o.getString("n"), o.getInt("wk"), o.getInt("sl"), o.optBoolean("wo"), o.getLong("end"))
+    }.getOrNull()?.takeIf { it.end > System.currentTimeMillis() }
+
+    /** Dönem varsa onun saatleriyle profil */
+    fun effectiveProfile(): Profile {
+        val p = profile
+        val d = period ?: return p
+        return Profile(if (d.workOff) 3 else p.role, p.workDays, p.workStart, p.workEnd, d.wake, d.sleep, p.windows, p.socialMin, p.goals, p.tempo).also { it.needed.addAll(p.needed) }
+    }
+
+    /** Planı mevcut kademeyle yeniden kurar (hafta sayacı değişmez). Ağır: arka planda çağır. */
+    fun rebuild(ctx: Context) {
+        val p = effectiveProfile()
+        val a = analyze(ctx, p)
+        val pl = build(ctx, a, p, current, stage)
+        apply(ctx, pl, profile, newWeek = false)
+    }
+
+    fun startPeriod(ctx: Context, name: String, wake: Int, sleep: Int, workOff: Boolean, days: Int) {
+        Db.setFlagStr("smartPeriod", JSONObject().put("n", name).put("wk", wake).put("sl", sleep).put("wo", workOff)
+            .put("end", System.currentTimeMillis() + days * 86_400_000L).toString())
+        rebuild(ctx)
+    }
+
+    fun endPeriod(ctx: Context) { Db.setFlagStr("smartPeriod", ""); rebuild(ctx) }
+
+    /** Dönem süresi dolduysa normal plana döner. */
+    fun periodTick(ctx: Context) {
+        val raw = Db.flagStr("smartPeriod")
+        if (raw.isEmpty() || period != null || current == null) return
+        endPeriod(ctx)
+    }
+
     /** Hafta dolunca arka planda yeni planı hazırlar. */
     fun weeklyIfDue(ctx: Context) {
         if (Plan.phase != 2 || current == null || pendingPlan != null) return
         if (System.currentTimeMillis() - Plan.since < 7 * 86_400_000L) return
-        val p = profile
+        val p = effectiveProfile()
         val a = analyze(ctx, p)
         val prev = current
         setPending(build(ctx, a, p, prev, nextStage(a, prev)).put("weekly", true))

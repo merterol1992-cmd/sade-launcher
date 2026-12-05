@@ -312,6 +312,8 @@ class SettingsActivity : PageActivity() {
         note("• Son bir saatte dikkat dağıtan uygulamalara 8 kez ya da daha çok girdiysen\n• Bir kategoride günlük hakkının %80'ine geldiysen (hak yoksa 90 dk)\n• Gece 23:30'dan sonra sosyal medya, video ya da oyundaysan\n• Gün içinde 50'den çok kilit açtıysan\n• Sabah bir kez (günün tavsiyesi / niyet) ve akşam bir kez (gün özeti)\n• Dava Yolum açıksa: vakit girmeden 10 dk önce dikkat dağıtıcıdaysan, vakit girdikten 40 dk sonra namaz işaretlenmediyse \"Kıldın mı?\" (Kıldım düğmesiyle)")
         section("Ne zaman susar")
         note("• Ekran kapalıyken\n• Sessizlik ve Sohbet sırasında\n• İki bildirim arasında 30 dakikadan az varsa (namaz soruları hariç)\n• Günlük sınıra ulaşınca\n• Bildirimdeki \"Bugün sus\" düğmesine basınca")
+        section("Türler")
+        Koc.TYPES.forEach { (k, t) -> toggle(t, Koc.typeOn(k)) { Db.setFlag("kocT_$k", it) } }
         section("Ses")
         note(if (Db.featYol) "Dava Yolum açık: hatırlatmalar ayet, hadis ve On Tavsiye eksenli." else "Dava Yolum kapalı: sade, dijital denge dili. Dava Yolum'u açınca ses değişir.")
 
@@ -474,6 +476,11 @@ class SettingsActivity : PageActivity() {
     private fun notifPage() {
         title("Bildirimler")
         action("Bildirim kuralları  ›") { startActivity(Intent(this, NotifRulesActivity::class.java)) }
+        val pp = Db.flagStr("priorityPeople")
+        action("Öncelikli kişiler: " + (if (pp.isBlank()) "yok" else pp) + "  ›") {
+            ask("Öncelikli kişiler (virgülle)", pp) { Db.setFlagStr("priorityPeople", it); recreate() }
+        }
+        note("Mesaj bildiriminin başlığında bu adlar geçerse (WhatsApp, Telegram, SMS…) hiçbir modda bekletilmez. Rehberdeki adıyla yaz: \"Ahmet Hoca, Annem, Dernek Yönetim\".")
         note("Uygulama başına: Öncelikli (hiç bekletilmez), Normal (moda göre), Her zaman beklet.")
         action("Bekleyen ve paneldeki bildirimler  ›") { startActivity(Intent(this, NotificationsActivity::class.java)) }
         note("Bugün sayfasında da (ana ekranın sağı) en üstte görünür.")
@@ -723,6 +730,21 @@ class SettingsActivity : PageActivity() {
         lonEt = field("Boylam (ör. 28.9784)", fmt(Db.lon), DECIMAL)
         action("Konumumu al") { fetchLocation() }
         offEt = field("Temkin dk: İmsak,Güneş,Öğle,İkindi,Akşam,Yatsı", Db.offsetsText)
+        if (Db.hasLocation) action("Diyanet vaktine göre düzelt  ›", 15f, Look.accent) {
+            ask("Bugünün Diyanet vakitleri (İmsak Güneş Öğle İkindi Akşam Yatsı)", "") { txt ->
+                val parts = Regex("(\\d{1,2})[:.](\\d{2})").findAll(txt).map { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }.toList()
+                if (parts.size != 6) { toast("6 vakit yazmalısın, ör. 06:12 07:41 12:58 15:31 17:59 19:23"); return@ask }
+                val raw = PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, IntArray(6))
+                Db.offsetsText = (0..5).joinToString(",") { (parts[it] - raw[it]).toString() }
+                toast("Vakitler Diyanet'e göre düzeltildi"); recreate()
+            }
+        }
+        note("diyanet.gov.tr'den şehrinin bugünkü vakitlerini yaz; fark kaydedilir ve her gün uygulanır.")
+        toggle("Cuma modu: cuma namazından 45 dk önce ve sonra namaz modu", Db.flag("cumaMode")) { Db.setFlag("cumaMode", it) }
+        if (Db.hasLocation) action("Ev konumu: şu anki konum" + (if (Db.flag("seferi")) " (şu an seferi, ~${Db.flagInt("seferKm")} km)" else "") + "  ›", 15f, Look.gray) {
+            Db.setFlagStr("homeLat", Db.lat.toString()); Db.setFlagStr("homeLon", Db.lon.toString()); Db.setFlag("seferi", false); toast("Ev konumu kaydedildi"); recreate()
+        }
+        note("Evden 90 km'den uzaktaysan Dava Yolum'da seferîlik notu çıkar.")
         note("Varsayılan ${Db.DEFAULT_OFFSETS}. Birkaç gün Diyanet takvimiyle karşılaştır; fark varsa buradan düzelt.")
         previewTv = label("", 14f, Look.gray).apply { setPadding(0, dp(8), 0, 0) }
         col.addView(previewTv)

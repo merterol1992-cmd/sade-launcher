@@ -140,6 +140,9 @@ class NotifService : NotificationListenerService() {
         }
     }
 
+    private fun priorityPeople(): List<String> =
+        Db.flagStr("priorityPeople").split(",").map { it.trim().lowercase(java.util.Locale("tr")) }.filter { it.length >= 2 }
+
     /** Ne kadar ertelensin: modun bitişine kadar (en az 1 dk, en çok 12 saat). */
     private fun holdFor(pkg: String): Long {
         val now = System.currentTimeMillis()
@@ -169,6 +172,11 @@ class NotifService : NotificationListenerService() {
             forget(s.key); onChange?.invoke(); return
         }
         if (!Policy.shouldHold(this, s.packageName)) { onChange?.invoke(); return }
+        // öncelikli kişiler: başlıkta adı geçen mesajlar hiç bekletilmez
+        run {
+            val t = s.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.lowercase(java.util.Locale("tr")) ?: return@run
+            if (priorityPeople().any { it.isNotEmpty() && t.contains(it) }) { onChange?.invoke(); return }
+        }
 
         val n = s.notification
         val isSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0

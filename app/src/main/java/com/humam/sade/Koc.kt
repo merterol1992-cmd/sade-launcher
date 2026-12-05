@@ -22,6 +22,13 @@ object Koc {
     private const val NID = 7800
 
     val enabled: Boolean get() = Db.flag("koc", true)
+
+    /** Bildirim türleri (Ayarlar'dan tek tek kapatılabilir) */
+    val TYPES = listOf(
+        "burst" to "Son bir saatte çok sık giriş", "cat" to "Günlük hakkın %80'i", "night" to "Gece kullanımı",
+        "unlock" to "Çok kilit açma", "morning" to "Sabah: günün tavsiyesi ve 3 işi", "evening" to "Akşam: gün özeti ve muhasebe",
+        "tesbih" to "Namaz sonrası: tesbihat", "cuma" to "Cuma sabahı", "held" to "Bekleyen bildirim özeti", "good" to "Olumlu geri bildirim")
+    fun typeOn(k: String) = Db.flag("kocT_$k", true)
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 5 else it }
     private val dava: Boolean get() = Db.featYol
     private val namazOn: Boolean get() = Db.flag("namazAsk", true) || Db.flag("namazSoon", true)
@@ -45,6 +52,9 @@ object Koc {
         opens.addLast(now)
         while (opens.isNotEmpty() && now - opens.first() > 3_600_000L) opens.removeFirst()
     }
+
+    /** "Kıldım" işaretlendi: hemen ardından dikkat dağıtıcıya dönülürse tesbihat hatırlatılır */
+    fun markPrayed() = Db.setFlagStr("kildimAt", System.currentTimeMillis().toString())
 
     private fun stateDay(): String {
         val d = Db.today()
@@ -111,6 +121,24 @@ object Koc {
 
         if (!enabled) return
 
+        // ---- namaz sonrası: kıldım dedikten sonraki 3 dk içinde dikkat dağıtıcıya döndüyse
+        val kat = Db.flagStr("kildimAt").toLongOrNull() ?: 0L
+        if (distracting && now - kat in 0..3 * 60_000L && !fired("tesbih$kat")) {
+            if (send(ctx, "tesbih$kat", false, "Tesbihat", if (dava) "Namazdan sonra 33 sübhânallah, 33 elhamdülillah, 33 Allahu ekber. Üç dakika daha." else "Namazın huzurunu birkaç dakika daha koru.")) return
+        }
+
+        // ---- cuma sabahı
+        if (c.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY && min in 7 * 60 until 11 * 60 && !fired("cuma")) {
+            if (send(ctx, "cuma", false, "Cuma", "Gusül, Kehf sûresi, bol salavat ve cumaya erken gitmek.")) return
+        }
+
+        // ---- bekleyen bildirim özeti (öğle ve akşam)
+        val held = NotifService.count()
+        if (held >= 5 && (min in 13 * 60 until 14 * 60 || min in 19 * 60 until 20 * 60) && !fired("held${min / 360}")) {
+            if (send(ctx, "held${min / 360}", false, "$held bildirim bekliyor", "Bugün sayfasında bir bakış yeter; hepsine şimdi cevap vermek zorunda değilsin.",
+                    Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TODAY))) return
+        }
+
         // ---- son bir saatte çok sık giriş
         while (opens.isNotEmpty() && now - opens.first() > 3_600_000L) opens.removeFirst()
         val lastBurst = Db.flagStr("kocBurst").toLongOrNull() ?: 0L
@@ -173,6 +201,15 @@ object Koc {
             }
         }
 
+        // olumlu geri bildirim: dünden belirgin az
+        if (min in 21 * 60 until 23 * 60 && !fired("good")) {
+            val today = Stats.distractToday(ctx) / 60_000
+            val y = runCatching { Plan.day(ctx, 1).byKind.filterKeys { it in Plan.KINDS }.values.sum() }.getOrDefault(0)
+            if (y >= 30 && today <= y * 0.8) {
+                if (send(ctx, "good", false, "Dünden ${y - today} dk az", if (dava) "Kazandığın vakit emanet; akşamın kalanı ailene ve kendine." else "Akşamın kalanı senin.")) return
+            }
+        }
+
         // sabah (ilk kullanımda, 07-11 arası)
         if (min in 7 * 60 until 11 * 60 && !fired("morning")) {
             val body = if (dava) {
@@ -180,7 +217,9 @@ object Koc {
                 val due = Yol.dueCount()
                 Yol.BENNA[di] + (if (due > 0) "\nHal hatır: bugün $due kardeşin seni bekliyor." else "")
             } else pick(MORNING_S)
-            send(ctx, "morning", false, if (dava) "Günün tavsiyesi" else "Günaydın", body,
+            val tasks = Goals.today().filter { !it.done }.take(3).joinToString("\n") { "• " + it.text }
+            val body2 = if (tasks.isNotEmpty()) "$body\n\nBugünün işleri:\n$tasks" else body
+            send(ctx, "morning", false, if (dava) "Günün tavsiyesi" else "Günaydın", body2,
                 if (dava) Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL) else null)
         }
     }
@@ -228,6 +267,7 @@ object Koc {
         )
 
     private fun send(ctx: Context, key: String, important: Boolean, title: String, body: String, open: Intent? = null): Boolean {
+        TYPES.firstOrNull { key.startsWith(it.first) }?.let { if (!typeOn(it.first)) { markFired(key); return false } }
         if (!canSend(important) || !Reminders.canNotify(ctx)) return false
         val nm = channel(ctx)
         val content = PendingIntent.getActivity(
@@ -279,7 +319,7 @@ object Koc {
         Db.init(ctx); Yol.init(ctx)
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         when (action) {
-            "kildim" -> { Yol.edit { it.put("f$k", true) }; nm.cancel(NID + 1); nm.cancel(7700) }
+            "kildim" -> { Yol.edit { it.put("f$k", true) }; nm.cancel(NID + 1); nm.cancel(7700); markPrayed() }
             "snooze" -> {
                 Db.setFlagStr("kocSnooze$k", (System.currentTimeMillis() + 20 * 60_000L).toString())
                 // tekrar sorulabilmesi için işareti kaldır

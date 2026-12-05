@@ -74,6 +74,7 @@ object Plan {
         if (phase > 0 && Smart.current == null) phase = 0
         Thread {
             runCatching { Rhythm.collect(app) }
+            runCatching { Smart.periodTick(app) }
             runCatching { Smart.weeklyIfDue(app) }
         }.start()
     }

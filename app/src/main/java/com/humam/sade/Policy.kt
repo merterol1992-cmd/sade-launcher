@@ -113,6 +113,7 @@ object Policy {
         }
         val t = prayerTimes ?: return null
         val len = Db.prayerMinutes
+        if (Db.flag("cumaMode") && cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY && minute >= t[2] - 45 && minute < t[2] + 45) return t[2] + 45
         for (i in intArrayOf(0, 2, 3, 4, 5)) {
             if (minute >= t[i] && minute < t[i] + len) return (t[i] + len).coerceAtMost(24 * 60 - 1)
         }

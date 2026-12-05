@@ -207,7 +207,7 @@ class YolPage(private val a: Activity) {
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             if (Yol.on("sunnet")) row.addView(chip("Sünnet", o.optBoolean("s$i")) { Yol.toggle("s$i"); refresh() }, chipLp())
             if (Yol.on("tesbihat")) row.addView(chip("Tesbihat", o.optBoolean("t$i")) { Yol.toggle("t$i"); refresh() }, chipLp())
-            if (Yol.on("namaz")) row.addView(chip("Farz", o.optBoolean("f$i")) { Yol.toggle("f$i"); refresh() }, chipLp())
+            if (Yol.on("namaz")) row.addView(chip("Farz", o.optBoolean("f$i")) { val was = o.optBoolean("f$i"); Yol.toggle("f$i"); if (!was) Koc.markPrayed(); refresh() }, chipLp())
             c.addView(row)
         }
         if (Yol.on("nafile")) {
@@ -216,6 +216,28 @@ class YolPage(private val a: Activity) {
                 row.addView(chip(n, o.optBoolean(k)) { Yol.toggle(k); refresh() }, chipLp())
             }
             c.addView(row)
+        }
+        // seferi
+        if (Db.flag("seferi")) c.addView(a.label("Seferi görünüyorsun (evden ~${Db.flagInt("seferKm")} km). Dört rekâtlı farzlar kısaltılır; cem ve sefer süresi mezhebe göre farklıdır.", 13f, Look.amber).apply {
+            setPadding(0, a.dp(10), 0, 0); setLineSpacing(0f, 1.2f)
+        })
+        // kaza sayacı
+        if (Yol.on("namaz")) {
+            val kaza = Db.flagInt("kaza")
+            val kr = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(10), 0, 0) }
+            kr.addView(a.label("Kaza: $kaza vakit", 15f, if (kaza > 0) Look.fg else Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
+            kr.addView(chip("−  kıldım", false) { if (kaza > 0) { Db.setFlagInt("kaza", kaza - 1); a.buzz() }; refresh() }, chipLp())
+            kr.addView(chip("+", false) { Db.setFlagInt("kaza", kaza + 1); refresh() }, chipLp())
+            c.addView(kr)
+            val yk = Yol.day(Yol.dayKey(1))
+            val missed = (0..4).count { !yk.optBoolean("f$it") }
+            if (missed in 1..4 && Db.flagStr("kazaAsked") != Yol.dayKey()) {
+                c.addView(a.label("Dün $missed vakit işaretlenmedi.", 13f, Look.gray).apply { setPadding(0, a.dp(8), 0, 0) })
+                val r2 = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+                r2.addView(chip("Kazaya ekle", false) { Db.setFlagInt("kaza", kaza + missed); Db.setFlagStr("kazaAsked", Yol.dayKey()); refresh() }, chipLp())
+                r2.addView(chip("Kıldım, işaretlemedim", false) { Db.setFlagStr("kazaAsked", Yol.dayKey()); refresh() }, chipLp())
+                c.addView(r2)
+            }
         }
         list.addView(c, lp(0))
     }

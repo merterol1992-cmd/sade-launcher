@@ -533,6 +533,14 @@ object Yol {
         }
         val b = best ?: return false
         if (now - b.time > 2 * 86_400_000L) return false // çok eski konum
+        // seferîlik: ev konumuna uzaklık (ev ilk kez kaydedilen konumdur; Ayarlar › Namaz'dan değiştirilir)
+        if (Db.flagStr("homeLat").isEmpty()) { Db.setFlagStr("homeLat", Db.lat.toString()); Db.setFlagStr("homeLon", Db.lon.toString()) }
+        run {
+            val h = FloatArray(1)
+            android.location.Location.distanceBetween(Db.flagStr("homeLat").toDouble(), Db.flagStr("homeLon").toDouble(), b.latitude, b.longitude, h)
+            val km = (h[0] / 1000).toInt()
+            Db.setFlagInt("seferKm", km); Db.setFlag("seferi", km >= 90)
+        }
         val r = FloatArray(1)
         android.location.Location.distanceBetween(Db.lat, Db.lon, b.latitude, b.longitude, r)
         if (r[0] < 25_000f) return false
