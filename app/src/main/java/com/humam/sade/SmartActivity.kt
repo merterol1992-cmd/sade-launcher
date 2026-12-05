@@ -403,7 +403,9 @@ class SmartActivity : BaseActivity() {
         nextBtn.setOnClickListener {
             val pl = plan ?: return@setOnClickListener
             val loosen = weekly && (pl.optJSONArray("diff")?.toString()?.contains("bir adım geri") == true)
-            val doIt = { Smart.profile = prof; Smart.apply(this, pl, prof); buzz(); toast("Plan başladı"); showHome() }
+            // yeni hafta yalnızca ilk kurulumda ve haftalık kontrolde başlar; soruları yeniden yanıtlamak haftayı değiştirmez
+            val first = Smart.current == null
+            val doIt = { Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first); buzz(); toast(if (weekly || first) "Plan başladı" else "Plan güncellendi"); showHome() }
             if (loosen) slowConfirm("Bazı kısıtlar gevşiyor", "Geçen haftaya göre bir adım geri çekiliyor.", 0) { doIt() } else doIt()
         }
     }
