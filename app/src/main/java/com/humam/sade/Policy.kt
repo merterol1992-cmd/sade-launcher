@@ -47,7 +47,7 @@ object Policy {
         var plan: Pair<Mode, Long>? = null
         for (s in Db.schedule) {
             val mode = Db.mode(s.mode) ?: continue
-            val end: Long = if (s.start < s.end) {
+            val end: Long? = if (s.start < s.end) {
                 if (s.has(d) && m >= s.start && m < s.end) at(cal, 0, s.end) else null
             } else if (s.start > s.end) { // gece yarısını geçen dilim
                 if (s.has(d) && m >= s.start) at(cal, 1, s.end)

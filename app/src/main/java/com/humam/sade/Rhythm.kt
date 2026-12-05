@@ -84,7 +84,7 @@ object Rhythm {
                    minShare: Double, maxLen: Int): Win? {
         if (gd.isEmpty()) return null
         val avg = DoubleArray(24)
-        for (d in gd) for (p in pkgs) d.apps[p]?.let { h -> for (i in 0..23) avg[i] += h[i].toDouble() / gd.size } }
+        for (d in gd) for (p in pkgs) d.apps[p]?.let { h -> for (i in 0..23) avg[i] += h[i].toDouble() / gd.size }
         val total = avg.sum()
         if (total < 1) return null
         for (len in 2..maxLen) {
