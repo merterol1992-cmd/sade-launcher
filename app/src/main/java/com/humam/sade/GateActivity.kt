@@ -208,12 +208,12 @@ class GateActivity : BaseActivity() {
         countTv = label("", 64f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER }
         // nefes halkası: 4 sn al, 4 sn ver
         val ring = object : android.view.View(this) {
-            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(2).toFloat(); color = Look.accent }
+            val rp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(2).toFloat(); color = Look.accent }
             var f = 0f
             override fun onDraw(c: android.graphics.Canvas) {
                 val r = (minOf(width, height) / 2f - dp(4)) * (0.62f + 0.38f * f)
-                p.alpha = (90 + 120 * f).toInt()
-                c.drawCircle(width / 2f, height / 2f, r, p)
+                rp.alpha = (90 + 120 * f).toInt()
+                c.drawCircle(width / 2f, height / 2f, r, rp)
             }
         }
         val breathTv = label("nefes al", 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER }
