@@ -432,6 +432,28 @@ object Smart {
 
     fun isPlanMode(id: Int) = id in 90..99
 
+    // ================================================================ acil ek süre (hak dolunca / plan engelinde)
+
+    private fun extObj(): JSONObject {
+        val o = runCatching { JSONObject(Db.flagStr("ext")) }.getOrDefault(JSONObject())
+        return if (o.optString("d") == Db.today()) o else JSONObject().put("d", Db.today())
+    }
+    fun extMin(key: String): Int = extObj().optJSONObject(key)?.optInt("m") ?: 0
+    fun extCount(key: String): Int = extObj().optJSONObject(key)?.optInt("n") ?: 0
+    fun extUntil(key: String): Long = extObj().optJSONObject(key)?.optLong("u") ?: 0L
+    fun addExt(key: String, minutes: Int) {
+        val o = extObj()
+        val e = o.optJSONObject(key) ?: JSONObject()
+        e.put("m", e.optInt("m") + minutes).put("n", e.optInt("n") + 1).put("u", System.currentTimeMillis() + minutes * 60_000L)
+        o.put(key, e)
+        Db.setFlagStr("ext", o.toString())
+        Db.logAdd("extmin", minutes)
+    }
+    /** Bugün toplam kaç kez ek süre alındı */
+    fun extTotal(): Int { val o = extObj(); return o.keys().asSequence().filter { it != "d" }.sumOf { o.optJSONObject(it)?.optInt("n") ?: 0 } }
+
+    fun aiApps(): List<String> = Apps.cache.filter { Auto.reportKind(it.pkg) == Auto.AI && !it.work }.map { it.pkg }.distinct()
+
     /** Planı uygular: eski takvim bir kez saklanır, takvim ve plan modları tamamen planınkiyle değişir. */
     fun apply(ctx: Context, plan: JSONObject, p: Profile) {
         if (Db.flagStr("smartBackup").isEmpty()) {

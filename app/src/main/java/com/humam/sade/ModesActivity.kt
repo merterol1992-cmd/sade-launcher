@@ -33,7 +33,21 @@ class ModesActivity : PageActivity() {
     private fun refresh() {
         list.removeAllViews()
         val active = Policy.current().mode.id
-        for (m in Db.modes) {
+        val smart = Smart.current != null
+        if (smart) {
+            list.addView(label("AKILLI PLANIN MODLARI", 12f, Look.accent).apply { letterSpacing = 0.1f; setPadding(0, dp(8), 0, 0) })
+            list.addView(label("Plan yönetir; her hafta yeniden yazılır. Gerekçeleri görmek için dokun.", 13f, Look.gray))
+            for (m in Db.modes.filter { Smart.isPlanMode(it.id) }) {
+                list.addView(label((if (m.id == active) "● " else "") + m.name, 20f, if (m.id == active) Look.accent else Look.fg).apply {
+                    setPadding(0, dp(12), 0, 0)
+                    setOnClickListener { startActivity(Intent(this@ModesActivity, SmartActivity::class.java)) }
+                })
+                list.addView(label(m.summary(), 13f, Look.dim).apply { setPadding(0, 0, 0, dp(4)) })
+            }
+            list.addView(label("KENDİ MODLARIN", 12f, Look.gray).apply { letterSpacing = 0.1f; setPadding(0, dp(24), 0, 0) })
+            list.addView(label("Plan sürerken takvimde kullanılmaz; ana ekrandan elle seçebilirsin. Günlük haklar her modda geçerlidir.", 13f, Look.gray))
+        }
+        for (m in Db.modes.filter { !Smart.isPlanMode(it.id) }) {
             list.addView(label((if (m.id == active) "● " else "") + m.name, 20f, if (m.id == active) Look.accent else Look.fg).apply {
                 setPadding(0, dp(12), 0, 0)
                 setOnClickListener {

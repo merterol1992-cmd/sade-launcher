@@ -12,7 +12,7 @@ object Policy {
 
     sealed class Decision {
         object Allow : Decision()
-        class Friction(val expired: Boolean, val workOnly: Boolean = false, val reason: String? = null) : Decision()
+        class Friction(val expired: Boolean, val workOnly: Boolean = false, val reason: String? = null, val over: String? = null) : Decision()
         class Block(val reason: String, val until: Long?, val tasks: Boolean = false) : Decision()
     }
 
@@ -146,8 +146,10 @@ object Policy {
             if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
             return Decision.Block(why, a.until)
         }
-        if (pkg in a.mode.block) {
+        if (pkg in a.mode.block && !(Smart.isPlanMode(a.mode.id) && Smart.extUntil("mode:$pkg") > now)) {
             val why = "${a.mode.name} modu. ${untilText(a.until)}".trim()
+            // akıllı planın engeli (uyku hariç): acil durumda bekleyerek kısa süre açılabilir
+            if (Smart.isPlanMode(a.mode.id) && !a.mode.dnd) return Decision.Friction(false, reason = "$why Plan bu saatte kapalı tutuyor.", over = "mode:$pkg")
             if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
             return Decision.Block(why, a.until)
         }
@@ -159,9 +161,12 @@ object Policy {
                 return Decision.Block("Bugünün işleri bitmedi: $left iş kaldı.", null, tasks = true)
             }
         }
-        if (c.limit > 0 && Usage.granted(ctx)) {
+        if (c.limit > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
             val used = Usage.todayMs(ctx, pkg) / 60_000
-            if (used >= c.limit) return Decision.Block("Günlük limit doldu (${c.limit} dk). Yarın açılır.", null)
+            val ext = Smart.extMin(pkg)
+            // hak dolunca tamamen kilitlemez: bekleyip iş/ders oturumu ya da kısa ek süre (haftalık raporda görünür)
+            if (used >= c.limit + ext) return Decision.Friction(false,
+                reason = "Bugünkü hakkın doldu (${c.limit} dk" + (if (ext > 0) " + $ext dk ek" else "") + ").", over = pkg)
         }
         // kategori kuralları: sosyal medya / video / oyun
         val k = Auto.kindOf(pkg)
@@ -172,14 +177,10 @@ object Policy {
             val lim = Db.catLimit(k)
             if (lim > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
                 val used = Stats.catTodayMs(ctx, k) / 60_000
-                if (used >= lim) {
-                    // Hak doldu: iş/ders hakkı varsa yalnızca iş/ders için açılabilir
-                    val workLeft = Db.workCap - Stats.workUsedTotal(ctx) / 60_000
-                    if (Db.workCap > 0 && workLeft > 0) return Decision.Friction(expired = false, workOnly = true)
-                    return Decision.Block(
-                        "Bugünkü ${Auto.kindName(k).lowercase(java.util.Locale("tr"))} hakkın doldu ($lim dk). Yarın yenilenir.", null
-                    )
-                }
+                val ext = Smart.extMin("cat$k")
+                if (used >= lim + ext) return Decision.Friction(false,
+                    reason = "Bugünkü ${Auto.kindName(k).lowercase(java.util.Locale("tr"))} hakkın doldu ($lim dk" + (if (ext > 0) " + $ext dk ek" else "") + ").",
+                    over = "cat$k")
             }
             catFriction = catFriction || rule == 1
         }

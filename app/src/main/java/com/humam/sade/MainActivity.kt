@@ -1023,7 +1023,7 @@ class MainActivity : BaseActivity() {
      * veya PIN ister — ayarlardaki "geri sayım" seçeneğinden bağımsız.
      */
     private fun modeMenu() {
-        val modes = Db.modes.toList()
+        val modes = Db.modes.filter { !Smart.isPlanMode(it.id) }
         val now = Policy.current()
         if (Db.silenceActive) {
             val name = now.mode.name
@@ -1039,7 +1039,7 @@ class MainActivity : BaseActivity() {
         }
         val items = modes.map { if (it.id == now.mode.id) "● ${it.name}" else it.name } +
             (if (now.manual) listOf("Plana ve takvime dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…")
-        choose("Mod", items) { w ->
+        choose(if (Smart.current != null) "Mod · plan şu an: ${Policy.scheduled().mode.name}" else "Mod", items) { w ->
             val extra = w - modes.size - (if (now.manual) 1 else 0)
             if (extra >= 0) {
                 val sohbet = extra == 1

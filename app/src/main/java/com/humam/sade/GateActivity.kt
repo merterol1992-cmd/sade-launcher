@@ -27,10 +27,10 @@ class GateActivity : BaseActivity() {
 
         private const val WORK_ONLY = "workOnly"
 
-        fun friction(ctx: Context, pkg: String, key: String?, expired: Boolean, workOnly: Boolean = false, reason: String? = null): Intent =
+        fun friction(ctx: Context, pkg: String, key: String?, expired: Boolean, workOnly: Boolean = false, reason: String? = null, over: String? = null): Intent =
             Intent(ctx, GateActivity::class.java)
                 .putExtra(PKG, pkg).putExtra(KEY, key).putExtra(EXPIRED, expired).putExtra(WORK_ONLY, workOnly)
-                .putExtra("reason", reason)
+                .putExtra("reason", reason).putExtra("over", over)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         private const val TASKS = "tasks"
@@ -59,13 +59,15 @@ class GateActivity : BaseActivity() {
 
     private var workInfo: TextView? = null
     private var workOnly = false
+    /** Hak doldu / plan engeli: ek süre anahtarı */
+    private var over: String? = null
 
     private fun workLeftMin(): Int = (Db.workCap - (Stats.workUsedTotal(this) / 60_000).toInt()).coerceAtLeast(0)
 
     private fun updateButtons() {
-        val ready = countdownDone && (!Db.featIntent || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))
+        val ready = countdownDone && ((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))
         val work = isWorkIntent(choice) && Db.workCap > 0
-        val mins = if (work) intArrayOf(30, 60, 120) else intArrayOf(2, 5, 15)
+        val mins = if (work) intArrayOf(30, 60, 120) else if (over != null) intArrayOf(5, 10, 15) else intArrayOf(2, 5, 15)
         val workLeft = if (work) workLeftMin() else 0
         durationBtns.forEachIndexed { i, b ->
             val m = mins[i]
@@ -145,13 +147,22 @@ class GateActivity : BaseActivity() {
 
         val expired = intent.getBooleanExtra(EXPIRED, false)
         workOnly = intent.getBooleanExtra(WORK_ONLY, false)
+        over = intent.getStringExtra("over")
         val count = Db.openCount(pkg)
         val usedToday = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
         val kind = Auto.kindOf(pkg)
         val base = if (kind != Auto.NONE) Db.catWait(kind) else Db.waitSeconds
         left = (base + count * 5).coerceAtMost(120)
+        // ek süre: her seferinde daha uzun bekleme (30, 60, 90 … sn)
+        over?.let { left = (30 + Smart.extCount(it) * 30).coerceAtMost(180) }
 
         col.addView(label(if (expired) "Süre doldu." else name, 34f).apply { typeface = Look.thin })
+        over?.let {
+            col.addView(label((intent.getStringExtra("reason") ?: "") +
+                " Gerçekten gerekiyorsa bekleyip niyetini seç: iş/ders oturumu sayılmaz, diğerleri kısa ek süre açar ve haftalık kontrolde görünür.", 16f, Look.accent).apply {
+                setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.2f)
+            })
+        }
         if (workOnly) col.addView(label((intent.getStringExtra("reason")
                 ?: "Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu.") +
                 " Yalnızca dernek/okul işi ya da ders için açabilirsin.", 16f, Look.accent).apply {
@@ -191,7 +202,7 @@ class GateActivity : BaseActivity() {
         countTv = label("", 64f).apply { typeface = Look.thin }
         col.addView(countTv)
 
-        if (Db.featIntent || workOnly) {
+        if (Db.featIntent || workOnly || over != null) {
             col.addView(label("Ne için açıyorsun?", 14f, Look.gray).apply { setPadding(0, dp(28), 0, dp(10)) })
             val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             for (r in 0 until 2) {
@@ -277,6 +288,14 @@ class GateActivity : BaseActivity() {
             Db.setWork(pkg, true)
             Db.addWorkSession(pkg, now, now + minutes * 60_000L)
             Db.logAdd("workmin", minutes)
+        }
+        over?.let { key ->
+            if (!work) {
+                Smart.addExt(key, minutes)
+                // gevşetme kaydı: niyet → sebep (iletişim/iş/ders cezalandırılmaz)
+                val r = when (choice) { 0 -> 2; 1 -> 0; 2 -> 1; else -> 4 }
+                Plan.logLoosen("Hak/engel", Apps.labelOf(this, pkg), r, now + minutes * 60_000L)
+            }
         }
         Db.incOpen(pkg)
         Db.logInc("open")

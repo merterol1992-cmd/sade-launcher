@@ -37,6 +37,8 @@ class SmartActivity : BaseActivity() {
     private var analysis: Smart.Analysis? = null
     private var plan: JSONObject? = null
     private var weekly = false
+    /** Planım'dan yalnızca görüntüleme */
+    private var viewOnly = false
 
     private val pages = ArrayList<() -> Unit>()
     private var idx = 0
@@ -75,7 +77,7 @@ class SmartActivity : BaseActivity() {
     private var homeMode = false
 
     private fun startSetup(fresh: Boolean) {
-        homeMode = false
+        homeMode = false; viewOnly = false; weekly = false
         prof = if (Smart.hasProfile) Smart.profile else Smart.Profile()
         if (fresh && !Smart.hasProfile) prof.role = -1
         pages.clear()
@@ -86,18 +88,19 @@ class SmartActivity : BaseActivity() {
         pages += { pSocial() }
         pages += { pGoals() }
         pages += { pTempo() }
+        pages += { pAI() }
         pages += { pNeeded() }
         pages += { pAnalyze() }
         pages += { pDiagnosis(plan!!) }
         pages += { pTreatment(plan!!) }
         pages += { pStart() }
         // uygulama listesi için ön analiz
-        Thread { val a = runCatching { Smart.analyze(applicationContext, prof) }.getOrNull(); runOnUiThread { analysis = a; if (idx == 7) render() } }.start()
+        Thread { val a = runCatching { Smart.analyze(applicationContext, prof) }.getOrNull(); runOnUiThread { analysis = a; if (idx == 8) render() } }.start()
         go(0)
     }
 
     private fun startWeekly() {
-        homeMode = false
+        homeMode = false; viewOnly = false
         weekly = true
         prof = Smart.profile
         plan = Smart.pendingPlan
@@ -115,6 +118,7 @@ class SmartActivity : BaseActivity() {
         // koşullu sayfa: iş/okul yoksa iş sayfasını atla
         var t = i
         if (!weekly && t == 2 && !prof.hasWork) t = if (i > idx) 3 else 1
+        if (!weekly && t == 7 && Smart.aiApps().isEmpty()) t = if (i > idx) 8 else 6
         if (t >= pages.size) { finish(); return }
         idx = t
         render()
@@ -235,8 +239,29 @@ class SmartActivity : BaseActivity() {
         note("Zorlandığın hafta plan bir adım geri çekilir; tutturduğun hafta bir adım ilerler.", Look.gray)
     }
 
+    private fun pAI() {
+        step("Soru 7 · Yapay zekâ")
+        val ai = Smart.aiApps()
+        h1("Yapay zekâyı ne için kullanıyorsun?")
+        p(ai.joinToString(", ") { Apps.labelOf(this, it) })
+        space(6)
+        val all = ai.isNotEmpty() && ai.all { it in prof.needed }
+        val cur = Db.flagInt("smartAi")
+        val opts = listOf(
+            "İş / ders aracım" to "Kısıt yok; uykuda yalnızca bekleme. Kullanım ölçülür.",
+            "Hem iş hem sohbet" to "Yoğun saatte bekleme, günlük hak kademeli. Hak dolunca bekleyip ek süre alabilirsin.",
+            "Pek kullanmıyorum" to "Diğer dikkat dağıtıcılar gibi.")
+        opts.forEachIndexed { i, (t, d) ->
+            option(t, d, if (i == 0) all else cur == i && !all) {
+                Db.setFlagInt("smartAi", i)
+                if (i == 0) prof.needed.addAll(ai) else prof.needed.removeAll(ai.toSet())
+                render()
+            }
+        }
+    }
+
     private fun pNeeded() {
-        step("Soru 7 · Gerekli olanlar")
+        step("Soru 8 · Gerekli olanlar")
         h1("Hangileri senin için gerekli?")
         p("Ders, iş ya da iletişim için gerçekten kullandıklarını işaretle: bunlar engellenmez, yalnızca ölçülür. Dürüst ol; çok kullanılırsa raporda görünür.")
         space(6)
@@ -348,8 +373,8 @@ class SmartActivity : BaseActivity() {
                 row2("${Apps.labelOf(this, o.getString("p"))}  ·  $ch", "ortalama ${Smart.dur(o.optInt("avg"))} · ${o.optString("v")}")
             }
         }
-        if (Smart.current == null || weekly) nextBtn.text = "Devam"
-        else { nextBtn.text = "Kapat"; nextBtn.setOnClickListener { showHome() } }
+        if (viewOnly) { nextBtn.text = "Kapat"; nextBtn.setOnClickListener { showHome() } }
+        else nextBtn.text = "Devam"
     }
 
     private fun pChanges(pl: JSONObject) {
@@ -386,7 +411,7 @@ class SmartActivity : BaseActivity() {
     // ================================================================ Planım
 
     private fun showHome() {
-        homeMode = true; weekly = false
+        homeMode = true; weekly = false; viewOnly = false
         pages.clear(); pages += { home() }; idx = 0
         render()
     }
@@ -415,6 +440,7 @@ class SmartActivity : BaseActivity() {
     }
 
     private fun homeSub(page: () -> Unit) {
+        viewOnly = true
         pages.clear(); pages += page; idx = 0
         render()
         backBtn.text = "Geri"; backBtn.setOnClickListener { showHome() }
