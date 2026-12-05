@@ -32,6 +32,24 @@ fun Activity.planProposal(onDone: () -> Unit) {
         row.addView(label("Gece (23:00–04:00) ortalama ${n.optInt("min")} dk. Bu saatten sonra Uyku modu.", 13f, Look.gray))
         box.addView(row)
     }
+    // saat pencereleri
+    val wins = Plan.proposedWindows(p)
+    val notes = p.optJSONArray("rnotes")
+    if (wins.isNotEmpty() || (notes?.length() ?: 0) > 0) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(18), 0, 0) }
+        row.addView(label("Riskli saatler", 17f))
+        if (wins.isEmpty()) row.addView(label("Pencere yok.", 13f, Look.gray))
+        for (aw in wins) {
+            val w = aw.w
+            row.addView(label("${Auto.kindName(w.kind)} · ${w.text()} · " + (if (aw.act == 2) "kapalı" else "bekleme"), 15f))
+            row.addView(label("Kullanımın %${w.share}'i bu aralıkta; günlerin %${w.hit}'inde tekrar ediyor.", 12f, Look.gray))
+        }
+        if (notes != null) for (i in 0 until notes.length()) {
+            val o = notes.getJSONObject(i)
+            if (wins.none { it.w.kind == o.optInt("k") }) row.addView(label("${Auto.kindName(o.optInt("k"))}: ${o.optString("n")}", 12f, Look.dim))
+        }
+        box.addView(row)
+    }
     box.addView(label("\nKüçük bir kayma her şeyi bozmaz: tutmayan hafta tekrar denenir, zorlanınca bir adım geri çekilir.", 12f, Look.dim))
     val scroll = ScrollView(this).apply { addView(box) }
     AlertDialog.Builder(this, Look.dialogTheme)

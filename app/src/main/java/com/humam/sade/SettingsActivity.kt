@@ -313,6 +313,16 @@ class SettingsActivity : PageActivity() {
         }
         note("Gece kullanımın varsa Uyku modu önce 23:30'dan başlar, iyi giden her hafta 30 dk öne gelir.")
 
+        section("Riskli saatler")
+        note("Plan her hafta son ${Rhythm.KEEP_DAYS} güne kadar olan kullanımı saat saat inceler. Kullanım belli saatlere yığılıyorsa (okuldan/işten dönüş, öğle arası, kahvaltı…) o saatlere bekleme ya da kapalı pencere önerir; dağınıksa yalnızca günlük hak uygular. Veri çoğaldıkça pencereler isabetlenir; en az ${Rhythm.MIN_DAYS} gün gerekir.")
+        val wins = Plan.windows()
+        if (wins.isEmpty()) note("Şu an pencere yok.")
+        wins.forEachIndexed { i, aw ->
+            action("${Auto.kindName(aw.w.kind)} · ${aw.w.text()} · ${if (aw.act == 2) "kapalı" else "bekleme"}  ✕", 16f) {
+                slowConfirm("Pencere kaldırılsın mı?", "${Auto.kindName(aw.w.kind)} bu saatlerde serbest kalır.", 0) { Plan.removeWindow(i); recreate() }
+            }
+        }
+
         section(if (Plan.active) "Plan" else "Başlat")
         if (!Plan.active) {
             val has = Plan.hasHistory(this)
@@ -320,8 +330,15 @@ class SettingsActivity : PageActivity() {
                  else "Yeterli geçmiş veri yok: 7 günlük gözlem başlar. Bu sürede sosyal medya, video, oyun ve yapay zekâ serbest olur, yalnızca ölçülür.")
             action("Planı başlat  ›", 18f, Look.accent) {
                 savePlan()
-                Plan.start(this, Plan.level)
-                if (Plan.pending() != null) planProposal { recreate() } else { toast("Gözlem haftası başladı"); recreate() }
+                toast("Kullanım inceleniyor…")
+                val lvl = Plan.level
+                Thread {
+                    runCatching { Plan.start(applicationContext, lvl) }
+                    runOnUiThread {
+                        if (isFinishing) return@runOnUiThread
+                        if (Plan.pending() != null) planProposal { recreate() } else { toast("Gözlem haftası başladı"); recreate() }
+                    }
+                }.start()
             }
         } else {
             action("Planı durdur", 16f, Look.gray) {

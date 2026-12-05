@@ -21,9 +21,9 @@ import kotlin.math.roundToInt
 object Plan {
     val LEVELS = arrayOf("Yumuşak", "Dengeli", "Kararlı")
     val LEVEL_DESC = arrayOf(
-        "Haftada ~%10 azaltır. Bekleme ekranı yok, yalnızca günlük hak.",
-        "Haftada ~%15 azaltır. Hak dolmadan önce bekleme ekranı da gelir.",
-        "Haftada ~%25 azaltır. Bekleme ekranı ve gece sınırı baştan devrede."
+        "Haftada ~%10 azaltır. Günlük hak; bekleme ekranı yalnızca riskli saatlerde.",
+        "Haftada ~%15 azaltır. 2. haftadan bekleme ekranı; riskli saatlerde de bekleme.",
+        "Haftada ~%25 azaltır. Bekleme ve gece sınırı baştan; 2. haftadan riskli saatler kapalı."
     )
     private val PCT = doubleArrayOf(0.10, 0.15, 0.25)
 
@@ -112,6 +112,7 @@ object Plan {
      * (gözlemde bütün kategoriler serbest, yalnızca ölçülür).
      */
     fun start(ctx: Context, lvl: Int) {
+        runCatching { Rhythm.collect(ctx) }
         level = lvl
         week = 0
         for (k in KINDS) setRepeats(k, 0)
@@ -130,6 +131,8 @@ object Plan {
     fun stop() {
         phase = 0
         clearProposal()
+        Db.setFlagStr("planWins", "")
+        FocusService.poke()
     }
 
     fun observationLeft(): Int {
@@ -139,9 +142,13 @@ object Plan {
 
     /** Ana ekran açılınca çağrılır: dönem dolduysa öneri hazırlar. */
     fun tick(ctx: Context) {
-        if (phase == 0 || pending() != null) return
-        val days = ((System.currentTimeMillis() - since) / 86_400_000L).toInt()
-        if (days >= 7) makeProposal(ctx, first = phase == 1)
+        val app = ctx.applicationContext
+        Thread {
+            runCatching { Rhythm.collect(app) }
+            if (phase == 0 || pending() != null) return@Thread
+            val days = ((System.currentTimeMillis() - since) / 86_400_000L).toInt()
+            if (days >= 7) runCatching { makeProposal(app, first = phase == 1) }
+        }.start()
     }
 
     // ---------------------------------------------------------------- öneri
@@ -223,6 +230,18 @@ object Plan {
             }
             if (next != cur || cur > 0) out.put("night", JSONObject().put("from", cur).put("to", next).put("min", night))
         }
+        // saat ritmi: kullanım belli saatlere yığılıyorsa o saatlere pencere
+        val all = Rhythm.days()
+        val wins = org.json.JSONArray()
+        val notes = org.json.JSONArray()
+        val act = if (level == 2 && !first) 2 else 1
+        for (k in KINDS) {
+            if (!included(k)) continue
+            val r = Rhythm.analyze(k, all)
+            for (w in r.wins) wins.put(w.toJson().put("a", act))
+            notes.put(JSONObject().put("k", k).put("n", r.note))
+        }
+        out.put("wins", wins).put("rnotes", notes).put("rdays", all.size)
         out.put("lines", lines)
         out.put("at", System.currentTimeMillis())
         Db.setFlagStr("planProp", out.toString())
@@ -254,6 +273,7 @@ object Plan {
             Db.setCatRule(l.kind, if (friction) 1 else 0)
         }
         p.optJSONObject("night")?.let { applyNight(it.optInt("to")) }
+        Db.setFlagStr("planWins", (p.optJSONArray("wins") ?: org.json.JSONArray()).toString())
         newWeek()
         FocusService.poke()
     }
@@ -288,6 +308,44 @@ object Plan {
     private fun later(a: Int, b: Int): Boolean {
         fun n(x: Int) = if (x < 12 * 60) x + 24 * 60 else x
         return n(a) > n(b)
+    }
+
+    // ---------------------------------------------------------------- saat pencereleri
+
+    class ActiveWin(val w: Rhythm.Win, val act: Int)
+
+    fun windows(): List<ActiveWin> {
+        val a = runCatching { org.json.JSONArray(Db.flagStr("planWins").ifEmpty { "[]" }) }.getOrNull() ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { ActiveWin(Rhythm.Win.from(it), it.optInt("a", 1)) }
+    }
+
+    fun proposedWindows(p: JSONObject): List<ActiveWin> {
+        val a = p.optJSONArray("wins") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { ActiveWin(Rhythm.Win.from(it), it.optInt("a", 1)) }
+    }
+
+    fun removeWindow(i: Int) {
+        val a = runCatching { org.json.JSONArray(Db.flagStr("planWins")) }.getOrNull() ?: return
+        if (i in 0 until a.length()) a.remove(i)
+        Db.setFlagStr("planWins", a.toString())
+        FocusService.poke()
+    }
+
+    /** Şu an bu kategori için plan penceresi var mı? (bitiş zamanı ile) */
+    fun windowAt(k: Int, now: Long = System.currentTimeMillis()): Pair<ActiveWin, Long>? {
+        if (phase != 2) return null
+        val cal = Calendar.getInstance().apply { timeInMillis = now }
+        val m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val d = Policy.dayIndex(cal)
+        for (aw in windows()) {
+            val w = aw.w
+            if (w.kind != k || ((w.days shr d) and 1) == 0 || m < w.start || m >= w.end) continue
+            val end = (cal.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis + w.end * 60_000L
+            return aw to end
+        }
+        return null
     }
 
     // ---------------------------------------------------------------- gevşetme kayıtları

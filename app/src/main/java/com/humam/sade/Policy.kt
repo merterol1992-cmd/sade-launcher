@@ -149,6 +149,15 @@ object Policy {
         if (k != Auto.NONE) {
             val rule = Db.catRule(k)
             if (rule == 2) return Decision.Block("${Auto.kindName(k)} kapalı (kategori kuralı).", null)
+            // plan penceresi: kullanımın yığıldığı saatlerde bekleme ya da kapalı
+            val win = Plan.windowAt(k, now)
+            if (win != null && win.first.act == 2 && !Db.isWork(pkg)) {
+                val why = "Plan: ${Auto.kindName(k)} ${win.first.w.text()} kapalı."
+                val wl = Db.workCap > 0 && Db.workCap - Stats.workUsedTotal(ctx) / 60_000 > 0
+                if (wl) return Decision.Friction(false, workOnly = true, reason = why)
+                return Decision.Block(why, win.second)
+            }
+            if (win != null) catFriction = true
             val lim = Db.catLimit(k)
             if (lim > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
                 val used = Stats.catTodayMs(ctx, k) / 60_000
@@ -161,7 +170,7 @@ object Policy {
                     )
                 }
             }
-            catFriction = rule == 1
+            catFriction = catFriction || rule == 1
         }
         if (c.friction || pkg in a.mode.friction || catFriction) {
             val end = Db.sessionEnd(pkg)
@@ -178,7 +187,7 @@ object Policy {
     fun watched(pkg: String): Boolean {
         val c = Db.cfg(pkg)
         val k = Auto.kindOf(pkg)
-        val cat = k != Auto.NONE && (Db.catRule(k) == 1 || Db.catLimit(k) > 0)
+        val cat = k != Auto.NONE && (Db.catRule(k) == 1 || Db.catLimit(k) > 0 || Plan.windowAt(k) != null)
         return c.friction || c.limit > 0 || cat || pkg in current().mode.friction
     }
 
