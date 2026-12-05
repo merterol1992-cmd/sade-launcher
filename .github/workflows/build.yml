@@ -26,27 +26,33 @@ jobs:
       - name: Derle
         run: gradle testReleaseUnitTest assembleRelease bundleRelease --no-daemon --stacktrace
 
+      - name: Sürüm numarası
+        run: |
+          P=$(( ${{ github.run_number }} - 61 ))
+          if [ $P -le 0 ]; then V=1.0; else V=1.0.$P; fi
+          echo "VER=$V" >> $GITHUB_ENV
+
       - name: APK'yı adlandır
         run: |
-          cp app/build/outputs/apk/release/app-release.apk SadeceTelefon-${{ github.run_number }}.apk
-          cp app/build/outputs/bundle/release/app-release.aab SadeceTelefon-${{ github.run_number }}.aab
+          cp app/build/outputs/apk/release/app-release.apk SadeceTelefon-$VER.apk
+          cp app/build/outputs/bundle/release/app-release.aab SadeceTelefon-$VER.aab
           # sabit adlı kopya: .../releases/latest/download/SadeceTelefon.apk her zaman en yeni sürümü indirir
           cp app/build/outputs/apk/release/app-release.apk SadeceTelefon.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SadeceTelefon-${{ github.run_number }}
+          name: SadeceTelefon-${{ env.VER }}
           path: |
-            SadeceTelefon-${{ github.run_number }}.apk
-            SadeceTelefon-${{ github.run_number }}.aab
+            SadeceTelefon-${{ env.VER }}.apk
+            SadeceTelefon-${{ env.VER }}.aab
 
       - name: Sürüm yayınla
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.run_number }}
-          name: Sadece Telefon ${{ github.run_number }}
+          tag_name: v${{ env.VER }}
+          name: Sadece Telefon ${{ env.VER }} (deneme)
           files: |
             SadeceTelefon.apk
-            SadeceTelefon-${{ github.run_number }}.apk
-            SadeceTelefon-${{ github.run_number }}.aab
+            SadeceTelefon-${{ env.VER }}.apk
+            SadeceTelefon-${{ env.VER }}.aab
           make_latest: true

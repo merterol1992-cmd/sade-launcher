@@ -5,6 +5,13 @@ plugins {
 
 val buildNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
+// Sürüm: 1.0 deneme sürümü 61. derlemeyle başladı; sonraki her derleme 1.0.1, 1.0.2 …
+// Yeni ana sürümde MAJOR/MINOR ve BASE güncellenir.
+val verMajorMinor = "1.0"
+val verBase = 61
+val verPatch = buildNo - verBase
+val verName = if (verPatch <= 0) verMajorMinor else "$verMajorMinor.$verPatch"
+
 android {
     namespace = "com.humam.sade"
     compileSdk = 36
@@ -14,7 +21,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = buildNo
-        versionName = "1.0.$buildNo"
+        versionName = verName
     }
 
     // Sabit imza: her derleme aynı anahtarla imzalanır, böylece güncellemeler

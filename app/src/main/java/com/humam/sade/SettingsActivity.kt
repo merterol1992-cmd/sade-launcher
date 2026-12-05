@@ -164,6 +164,8 @@ class SettingsActivity : PageActivity() {
         navRow("Yedekleme", Backup.lastText(), "backup")
         navRow("Gizlilik", "Hangi veri ne için kullanılıyor", "privacy")
         note("\nİpucu: bir uygulamaya uzun basarak ona özel kategori, limit ve bildirim ayarı yapabilirsin.")
+        val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
+        note("Sadece Telefon $ver · deneme sürümü")
     }
 
     private fun group(t: String) {
