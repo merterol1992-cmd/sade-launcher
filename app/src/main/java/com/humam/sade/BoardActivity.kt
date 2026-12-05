@@ -163,9 +163,10 @@ class BoardEditor(
     }
 
     private fun boardMenu() {
-        val opts = mutableListOf("Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
+        val opts = mutableListOf("Temizle…", "Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
         if (embedded) opts += "Tam ekran aç"
-        if (Boards.list.size > 1) opts += "Bu panoyu sil"
+        opts += "Bu panoyu sil"
+        if (embedded) opts += "Pano sayfasını kaldır"
         a.choose(board.name, opts) { w ->
             when (opts[w]) {
                 "Yeni pano" -> a.ask("Yeni pano adı", "") { n ->
@@ -174,8 +175,31 @@ class BoardEditor(
                 }
                 "Adını değiştir" -> rename()
                 "Tam ekran aç" -> a.startActivity(Intent(a, BoardActivity::class.java).putExtra("id", board.id))
-                "Bu panoyu sil" -> a.slowConfirm("${board.name} silinsin mi?", "Panodaki resimler, notlar ve çizimler silinir.", 5, quick = true) {
-                    Boards.list.remove(board); Boards.save(); onBoardsChanged()
+                "Temizle…" -> a.choose("Ne temizlensin?", listOf("Çizimler", "Notlar", "Resimler", "Hepsi")) { w2 ->
+                    canvasView.snapshot()
+                    when (w2) {
+                        0 -> board.strokes.clear()
+                        1 -> board.items.removeAll { it.type != "img" }
+                        2 -> board.items.removeAll { it.type == "img" }
+                        else -> { board.strokes.clear(); board.items.clear() }
+                    }
+                    Boards.save(); canvasView.invalidate()
+                    a.toast("Temizlendi · geri almak için ↶")
+                }
+                "Bu panoyu sil" -> a.slowConfirm("${board.name} silinsin mi?", "Panodaki resimler, notlar ve çizimler silinir." +
+                    (if (Boards.list.size == 1) " Son pano: Pano sayfası da kalkar; Ayarlar › Görünüm › Sayfalar'dan geri açabilirsin." else ""), 5, quick = true) {
+                    // resim dosyalarını da sil
+                    board.items.filter { it.type == "img" && it.file.isNotEmpty() }.forEach { runCatching { java.io.File(Pano.dir(a), it.file).delete() } }
+                    Boards.list.remove(board)
+                    if (Boards.list.isEmpty()) {
+                        Boards.list += Board(Goals.newId(), "Pano")
+                        Pages.setHidden(MainActivity.P_PANO, true)
+                        Boards.save(); a.recreate(); return@slowConfirm
+                    }
+                    Boards.save(); onBoardsChanged()
+                }
+                "Pano sayfasını kaldır" -> a.slowConfirm("Pano sayfası kaldırılsın mı?", "Panoların silinmez. Geri açmak için: Ayarlar › Görünüm › Sayfalar.", 0, quick = true) {
+                    Pages.setHidden(MainActivity.P_PANO, true); a.recreate()
                 }
                 else -> a.choose("Zemin rengi", Boards.BG_NAMES.toList()) { c ->
                     board.bg = c; Boards.save(); paintTools(); canvasView.refreshBg()

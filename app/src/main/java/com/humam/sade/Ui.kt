@@ -351,3 +351,17 @@ fun android.widget.Switch.tintOnOff() {
         Look.dim
     ))
 }
+
+
+/** "Bu uygulama neden kapalı/bekletmeli?" açıklaması */
+fun android.app.Activity.showWhy(pkg: String) {
+    val lines = Policy.explain(this, pkg)
+    val mark = arrayOf("✓", "◐", "✕")
+    val txt = lines.joinToString("\n\n") { (t, s) -> "${mark[s.coerceIn(0, 2)]}  $t" } +
+        "\n\nÇıkış yolları: iş/ders oturumu (haktan düşmez) · hak dolunca bekleyip kısa ek süre · Akıllı plan › Soruları yeniden yanıtla."
+    android.app.AlertDialog.Builder(this, Look.dialogTheme)
+        .setTitle(Apps.labelOf(this, pkg))
+        .setMessage(txt)
+        .setPositiveButton("Tamam", null)
+        .show()
+}

@@ -110,6 +110,11 @@ class GateActivity : BaseActivity() {
         }
     }
 
+    private fun whyLink() = label("Neden?  ›", 15f, Look.gray).apply {
+        setPadding(0, dp(18), 0, dp(8))
+        setOnClickListener { showWhy(pkg) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val p = intent.getStringExtra(PKG)
@@ -142,6 +147,7 @@ class GateActivity : BaseActivity() {
                 setPadding(0, dp(12), 0, dp(12))
                 setOnClickListener { leave() }
             })
+            col.addView(whyLink())
             return
         }
 
@@ -270,6 +276,7 @@ class GateActivity : BaseActivity() {
         })
         updateButtons()
         handler.post(tick)
+        col.addView(whyLink())
     }
 
     private fun paintZikr() {

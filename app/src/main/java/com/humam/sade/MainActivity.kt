@@ -140,7 +140,7 @@ class MainActivity : BaseActivity() {
             touchOnBoard = false
             val slot = if (::pager.isInitialized) slots.getOrNull(pager.page) else null
             if (slot != null && slot.kind == P_PANO) {
-                val edge = dp(28)
+                val edge = dp(48)
                 val inEdge = ev.rawX < edge || ev.rawX > root.width - edge
                 val cv = boardEditors.getOrNull(slot.board)?.canvasView
                 if (cv != null && !inEdge) {
@@ -480,10 +480,29 @@ class MainActivity : BaseActivity() {
             val n = PrayerTimes.next(Db.lat, Db.lon, Db.offsets)
             "${n.name} ${PrayerTimes.hhmm(n.minuteOfDay)} · ${PrayerTimes.remaining(n.minutesLeft)}"
         }
+        prayerTv.setTextColor(Look.fg)
+        if (Db.hasLocation) {
+            // şu anki vaktin farzı: kılındıysa ✓; vaktin çıkmasına az kaldıysa amber / kırmızı
+            val n = PrayerTimes.next(Db.lat, Db.lon, Db.offsets)
+            val farz = when (PrayerTimes.NAMES.indexOf(n.name)) { 1 -> 0; 3 -> 1; 4 -> 2; 5 -> 3; 0 -> 4; else -> -1 }
+            if (farz >= 0) {
+                val prayed = runCatching { Yol.day().optBoolean("f$farz") }.getOrDefault(false)
+                when {
+                    prayed -> { prayerTv.text = "✓ " + prayerTv.text; prayerTv.setTextColor(Look.gray) }
+                    n.minutesLeft <= 20 -> prayerTv.setTextColor(android.graphics.Color.rgb(229, 72, 77))
+                    n.minutesLeft <= 45 -> prayerTv.setTextColor(android.graphics.Color.rgb(230, 160, 50))
+                }
+            }
+        }
         // mod
         val a = Policy.current()
-        modeTv.text = if (a.mode.id == 0 && !a.manual) "Serbest"
-        else listOf(a.mode.name, Policy.untilText(a.until)).filter { it.isNotEmpty() }.joinToString(" · ")
+        val src = when {
+            a.manual -> "Elle"
+            Smart.isPlanMode(a.mode.id) -> "Akıllı plan"
+            else -> null
+        }
+        modeTv.text = if (a.mode.id == 0 && !a.manual) (if (Smart.current != null) "Akıllı plan · Serbest saat" else "Serbest")
+        else listOfNotNull(src, a.mode.name, Policy.untilText(a.until).takeIf { it.isNotEmpty() }).joinToString(" · ")
         // bildirim (yalnızca varsa)
         val c = NotifService.count() + NotifService.active().size
         notifTv.visibility = if (c > 0) View.VISIBLE else View.GONE
@@ -894,6 +913,7 @@ class MainActivity : BaseActivity() {
         acts += "Kategori: ${Auto.kindName(Auto.reportKind(e.pkg))}" to { categoryPick(e) }
         val pl = Smart.planLimit(e.pkg)
         acts += "Günlük limit: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" + (if (pl > 0) " · plan: $pl dk" else "") to { limitPick(e) }
+        acts += "Durumu: neden açık / kapalı?" to { showWhy(e.pkg) }
         acts += (if (c.friction) "Bekleme ekranını kaldır" else "Her açılışta bekleme ekranı") to {
             if (c.friction) slowConfirm("${e.label}", "Bekleme ekranı kaldırılsın mı?") {
                 Db.edit(e.pkg) { it.friction = false }; refreshAll()
@@ -1040,7 +1060,8 @@ class MainActivity : BaseActivity() {
         }
         val items = modes.map { if (it.id == now.mode.id) "● ${it.name}" else it.name } +
             (if (now.manual) listOf("Plana ve takvime dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…")
-        choose(if (Smart.current != null) "Mod · plan şu an: ${Policy.scheduled().mode.name}" else "Mod", items) { w ->
+        choose((if (Smart.current != null) "Mod · plan şu an: ${Policy.scheduled().mode.name}" else "Mod") +
+            "\nSerbest: modlar kalkar, günlük haklar sürer", items) { w ->
             val extra = w - modes.size - (if (now.manual) 1 else 0)
             if (extra >= 0) {
                 val sohbet = extra == 1

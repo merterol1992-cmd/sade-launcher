@@ -234,4 +234,51 @@ object Policy {
         own > 0 -> own
         else -> maxOf(plan, 0)
     }
+
+    /** Bir uygulamanın şu anki durumunu adım adım açıklar: (metin, 0 geçti / 1 bekleme / 2 kapalı) */
+    fun explain(ctx: Context, pkg: String): List<Pair<String, Int>> {
+        val out = ArrayList<Pair<String, Int>>()
+        val c = Db.cfg(pkg)
+        val a = current()
+        val k = Auto.kindOf(pkg)
+        val tr = java.util.Locale("tr")
+        if (c.block) out += "Uygulama ayarı: her zaman engelli." to 2
+        val src = when {
+            a.manual -> "elle seçildi"
+            a.mode.id == Db.PRAYER_MODE -> "namaz vakti"
+            Smart.isPlanMode(a.mode.id) -> "Akıllı plan"
+            a.mode.id == 0 -> "takvimde dilim yok"
+            else -> "takvim"
+        }
+        val inMode = when { pkg in a.mode.block -> 2; pkg in a.mode.friction -> 1; else -> 0 }
+        out += ("Mod: ${a.mode.name} ($src)" + untilText(a.until).let { if (it.isEmpty()) "" else ", $it" } +
+            " · bu uygulama " + arrayOf("serbest", "bekletmeli", "kapalı")[inMode] + ".") to inMode
+        if (a.mode.id == Db.SILENCE_MODE && k != Auto.NONE) out += "Sessizlik/Sohbet: dikkat dağıtıcılar kapalı." to 2
+        if (Db.featTaskGate && (k != Auto.NONE || c.friction || pkg in a.mode.friction)) {
+            val left = Goals.todayOpen(ctx)
+            out += (if (left > 0) "Görev kilidi: bugün $left iş kaldı." else "Görev kilidi: bugünün işleri bitti.") to (if (left > 0) 2 else 0)
+        }
+        val own = c.limit; val plan = Smart.planLimit(pkg); val lim = effectiveLimit(own, plan)
+        if (lim > 0) {
+            val used = if (Usage.granted(ctx)) Usage.todayMs(ctx, pkg) / 60_000 else 0
+            val ext = Smart.extMin(pkg)
+            val whose = listOfNotNull(if (own > 0) "senin $own dk" else null, if (plan > 0) "plan $plan dk" else null).joinToString(", ")
+            out += "Günlük hak: $used / $lim dk ($whose)" + (if (ext > 0) " + $ext dk ek süre" else "") + "." to (if (used >= lim + ext) 1 else 0)
+        } else out += "Günlük hak: yok." to 0
+        if (k != Auto.NONE) {
+            val kn = Auto.kindName(k).lowercase(tr)
+            when (Db.catRule(k)) { 2 -> out += "Kategori ($kn): kapalı." to 2; 1 -> out += "Kategori ($kn): bekletmeli." to 1 }
+            val cl = Db.catLimit(k)
+            if (cl > 0) {
+                val used = Stats.catTodayMs(ctx, k) / 60_000
+                out += "Kategori hakkı ($kn): $used / $cl dk." to (if (used >= cl + Smart.extMin("cat$k")) 1 else 0)
+            }
+        }
+        if (c.friction) out += "Uygulama ayarı: her açılışta bekleme." to 1
+        if (Db.workCap > 0) {
+            val wl = Db.workCap - Stats.workUsedTotal(ctx) / 60_000
+            out += "İş/ders hakkı: bugün ${wl.coerceAtLeast(0)} dk kaldı (oturum açılırsa haktan düşmez)." to 0
+        }
+        return out
+    }
 }

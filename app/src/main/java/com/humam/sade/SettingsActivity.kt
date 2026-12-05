@@ -127,15 +127,27 @@ class SettingsActivity : PageActivity() {
         title("Ayarlar")
         setupSub = navRow("Kurulum ve izinler", "", "setup")
 
+        val planned = Smart.current != null
+        if (planned) {
+            // plan açıkken en üstte: planın durumu
+            col.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = cardBg(14)
+                setPadding(dp(18), dp(16), dp(18), dp(16))
+                addView(label("Akıllı plan açık", 19f))
+                addView(label("${Plan.week}. hafta · kademe ${Smart.stage} / 3 · şu an: ${Policy.current().mode.name}" +
+                    if (Plan.pending() != null) "\nHaftalık kontrol hazır  ›" else "  ›", 14f, if (Plan.pending() != null) Look.accent else Look.gray))
+                setOnClickListener { go("plan") }
+            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18) })
+        }
+
         group("Kurallar")
-        navRow("Akıllı planlama", when {
-            Smart.current != null -> "${Plan.week}. hafta · kademe ${Smart.stage}" + if (Plan.pending() != null) " · haftalık kontrol hazır" else ""
-            else -> "Sorular + kullanım analizi → sana özel takvim ve modlar"
-        }, "plan")
-        navRow("Modlar ve takvim", "Hangi saatte hangi uygulama kapalı", "limits")
-        navRow("Kategoriler", "Sosyal medya, video, oyun: kural ve günlük hak", "cats")
+        if (!planned) navRow("Akıllı planlama", "Sorular + kullanım analizi → sana özel takvim ve modlar", "plan")
         navRow("Bekleme ekranı", "Zikir, niyet, sayaç, iş/ders oturumu, görev kilidi", "gate")
         navRow("Bildirimler", "Öncelikli uygulamalar, bekletme", "notif")
+        if (planned) group("Elle ayarlar · plan yönetiyor")
+        navRow("Modlar ve takvim", if (planned) "Planın modları ve takvimi; kendi modların" else "Hangi saatte hangi uygulama kapalı", "limits")
+        navRow("Kategoriler", if (planned) "Plan açıkken kategori hakları kapalı; uygulama hakları geçerli" else "Sosyal medya, video, oyun: kural ve günlük hak", "cats")
 
         group("Namaz ve dava")
         navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
