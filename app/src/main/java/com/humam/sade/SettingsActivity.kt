@@ -168,6 +168,10 @@ class SettingsActivity : PageActivity() {
         group("Yardım")
         navRowAction("Tanıtım", "Uygulamanın neler yaptığı, 1 dakikada") { startActivity(Intent(this, TourActivity::class.java)) }
         navRowAction("Kurulum", "İzinleri adım adım yeniden kontrol et") { startActivity(Intent(this, SetupActivity::class.java)) }
+        navRowAction("Güncelleme", "Yüklü: ${runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""} · en son sürümü indir") {
+            // uygulamanın internet izni yok: indirme tarayıcıda yapılır, üzerine kurulunca veriler korunur
+            safeStart(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/merterol1992-cmd/sade-launcher/releases/latest")))
+        }
         toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
         group("Geri bildirim")
         navRowAction("Hata bildir / öneri gönder", "WhatsApp ile doğrudan geliştiriciye") { sendFeedback(ver) }
