@@ -167,7 +167,7 @@ class SettingsActivity : PageActivity() {
         val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         group("Geri bildirim")
         navRowAction("Hata bildir / öneri gönder", "WhatsApp ile doğrudan geliştiriciye") { sendFeedback(ver) }
-        note("Sadece Telefon $ver · deneme sürümü\nİDADER · Tüm hakları saklıdır.")
+        note("Sadece Telefon $ver · deneme sürümü\nİDADER Teknoloji Merkezi · Tüm hakları saklıdır.")
     }
 
     /** Geri bildirim: WhatsApp'ta geliştiriciye; sürüm ve cihaz bilgisi hazır yazılı */
