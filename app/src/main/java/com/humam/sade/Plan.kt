@@ -145,9 +145,7 @@ object Plan {
         val app = ctx.applicationContext
         Thread {
             runCatching { Rhythm.collect(app) }
-            if (phase == 0 || pending() != null) return@Thread
-            val days = ((System.currentTimeMillis() - since) / 86_400_000L).toInt()
-            if (days >= 7) runCatching { makeProposal(app, first = phase == 1) }
+            runCatching { Smart.weeklyIfDue(app) }
         }.start()
     }
 
@@ -245,7 +243,8 @@ object Plan {
         Db.setFlagStr("planProp", out.toString())
     }
 
-    fun pending(): JSONObject? = Db.flagStr("planProp").takeIf { it.isNotEmpty() }?.let { runCatching { JSONObject(it) }.getOrNull() }
+    fun pending(): JSONObject? = Smart.pendingPlan
+    fun legacyPending(): JSONObject? = Db.flagStr("planProp").takeIf { it.isNotEmpty() }?.let { runCatching { JSONObject(it) }.getOrNull() }
     private fun clearProposal() = Db.setFlagStr("planProp", "")
 
     fun lines(p: JSONObject): List<Line> {
@@ -313,7 +312,7 @@ object Plan {
 
     const val MODE_PEAK = 90
     const val MODE_DAY = 91
-    fun isPlanMode(id: Int) = id == MODE_PEAK || id == MODE_DAY
+    fun isPlanMode(id: Int) = id in 90..99
     fun planModeName(id: Int) = if (id == MODE_PEAK) "Plan · Yoğun saat" else "Plan · Gün boyu"
 
     class AppLine(val pkg: String, val from: Int, val to: Int, val verdict: String, val avg: Int, val ok: Int)
@@ -517,7 +516,7 @@ object Plan {
 
     // ---------------------------------------------------------------- özet (Bugün kartı)
 
-    fun summary(ctx: Context): String = when (phase) {
+    fun summary(ctx: Context): String = if (Smart.current != null) smartSummary(ctx) else when (phase) {
         1 -> "Gözlem haftası · ${observationLeft()} gün kaldı. Kısıt yok, yalnızca ölçülüyor."
         2 -> {
             val parts = KINDS.filter { included(it) && Db.catLimit(it) > 0 }.map { k ->
@@ -527,6 +526,17 @@ object Plan {
             "${week}. hafta · ${LEVELS[level]}" + if (parts.isNotEmpty()) "\n" + parts.joinToString(" · ") else ""
         }
         else -> ""
+    }
+
+    private fun smartSummary(ctx: Context): String {
+        val cur = Smart.current ?: return ""
+        val a = cur.optJSONArray("apps") ?: org.json.JSONArray()
+        val today = Usage.today(ctx).perApp
+        val parts = (0 until minOf(3, a.length())).map { a.getJSONObject(it) }.map {
+            "${Apps.labelOf(ctx, it.getString("p"))} ${((today[it.getString("p")] ?: 0L) / 60_000)}/${it.optInt("to")} dk"
+        }
+        val mode = Policy.current().mode.name
+        return "${week}. hafta · kademe ${Smart.stage} · şu an: $mode" + if (parts.isNotEmpty()) "\n" + parts.joinToString(" · ") else ""
     }
 
     fun hhmm(m: Int) = String.format(java.util.Locale.US, "%02d:%02d", (m / 60) % 24, m % 60)

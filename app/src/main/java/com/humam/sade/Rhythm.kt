@@ -12,7 +12,7 @@ import java.util.Calendar
  */
 object Rhythm {
     const val KEEP_DAYS = 60
-    private const val KEY = "rhythm2"
+    private const val KEY = "rhythm3"
 
     private val fmt get() = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
 
@@ -23,7 +23,7 @@ object Rhythm {
     fun collect(ctx: Context, force: Boolean = false) {
         if (!Usage.granted(ctx)) return
         val today = Db.today()
-        if (!force && Db.flagStr("rhythmDay2") == today) return
+        if (!force && Db.flagStr("rhythmDay3") == today) return
         val o = store()
         val cal = Calendar.getInstance()
         for (off in 1..KEEP_DAYS) {
@@ -42,17 +42,21 @@ object Rhythm {
                 val h = IntArray(24) { (arr[it] / 60_000).toInt() }
                 if (h.sum() > 0) day.put(p, JSONArray(h.toList()))
             }
+            val op = JSONObject()
+            for ((p, c) in t.opens) if (Auto.kindOf(p) in Plan.KINDS) op.put(p, c)
+            day.put("_o", op).put("_u", t.unlocks)
             o.put(key, day)
         }
         cal.timeInMillis = System.currentTimeMillis(); cal.add(Calendar.DAY_OF_MONTH, -(KEEP_DAYS + 2))
         val oldest = fmt.format(cal.time)
         o.keys().asSequence().toList().filter { it < oldest }.forEach { o.remove(it) }
         Db.setFlagStr(KEY, o.toString())
-        Db.setFlagStr("rhythmDay2", today)
+        Db.setFlagStr("rhythmDay3", today)
     }
 
     /** dayIndex: Pazartesi 0 … Pazar 6; ago: kaç gün önce (1 = dün) */
-    class DayData(val dayIndex: Int, val ago: Int, val apps: Map<String, IntArray>) {
+    class DayData(val dayIndex: Int, val ago: Int, val apps: Map<String, IntArray>,
+                  val opens: Map<String, Int> = emptyMap(), val unlocks: Int = 0) {
         fun min(p: String) = apps[p]?.sum() ?: 0
         fun minIn(p: String, from: Int, to: Int): Int { val h = apps[p] ?: return 0; return (from until to).sumOf { h[it] } }
     }
@@ -67,8 +71,10 @@ object Rhythm {
             val d = runCatching { fmt.parse(key) }.getOrNull() ?: continue
             cal.time = d
             val m = HashMap<String, IntArray>()
-            for (p in day.keys()) { val h = day.getJSONArray(p); m[p] = IntArray(24) { h.optInt(it) } }
-            out += DayData(Policy.dayIndex(cal), ((now - d.time) / 86_400_000L).toInt(), m)
+            for (p in day.keys()) { if (p.startsWith("_")) continue; val h = day.getJSONArray(p); m[p] = IntArray(24) { h.optInt(it) } }
+            val op = HashMap<String, Int>()
+            day.optJSONObject("_o")?.let { j -> for (p in j.keys()) op[p] = j.optInt(p) }
+            out += DayData(Policy.dayIndex(cal), ((now - d.time) / 86_400_000L).toInt(), m, op, day.optInt("_u"))
         }
         return out.sortedBy { it.ago }
     }

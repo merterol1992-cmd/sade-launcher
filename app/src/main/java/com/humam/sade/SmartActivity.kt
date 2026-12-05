@@ -1,0 +1,607 @@
+package com.humam.sade
+
+import android.app.TimePickerDialog
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Akıllı planlama ekranı.
+ *  Kurulum: giriş → sorular → gerekli uygulamalar → analiz → değerlendirme → tedavi planı → başlat
+ *  Plan varken: Planım (değerlendirme + takvim + haklar) · haftalık kontrol · soruları yeniden yanıtla · durdur
+ */
+class SmartActivity : BaseActivity() {
+
+    private lateinit var root: LinearLayout
+    private lateinit var progress: LinearLayout
+    private lateinit var stepTv: TextView
+    private lateinit var scroll: ScrollView
+    private lateinit var body: LinearLayout
+    private lateinit var backBtn: TextView
+    private lateinit var nextBtn: TextView
+
+    private var prof = Smart.Profile()
+    private var analysis: Smart.Analysis? = null
+    private var plan: JSONObject? = null
+    private var weekly = false
+
+    private val pages = ArrayList<() -> Unit>()
+    private var idx = 0
+    private val W = ViewGroup.LayoutParams.WRAP_CONTENT
+    private val M = ViewGroup.LayoutParams.MATCH_PARENT
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Apps.load(this)
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(14), dp(22), dp(14)) }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        progress = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        top.addView(progress, LinearLayout.LayoutParams(M, dp(3)))
+        stepTv = label("", 12f, Look.gray).apply { letterSpacing = 0.12f; setPadding(0, dp(10), 0, 0) }
+        top.addView(stepTv)
+        root.addView(top)
+        scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(18), 0, dp(24)) }
+        scroll.addView(body)
+        root.addView(scroll, LinearLayout.LayoutParams(M, 0, 1f))
+        val foot = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        backBtn = button("Geri", false) { go(idx - 1) }
+        nextBtn = button("İleri", true) { go(idx + 1) }
+        foot.addView(backBtn, LinearLayout.LayoutParams(0, dp(54), 1f).apply { rightMargin = dp(10) })
+        foot.addView(nextBtn, LinearLayout.LayoutParams(0, dp(54), 2f))
+        root.addView(foot)
+        setContentView(root)
+
+        if (Smart.current != null) showHome() else startSetup(fresh = true)
+    }
+
+    override fun onBack() { if (pages.isNotEmpty() && idx > 0 && !homeMode) go(idx - 1) else finish() }
+
+    // ================================================================ akışlar
+
+    private var homeMode = false
+
+    private fun startSetup(fresh: Boolean) {
+        homeMode = false
+        prof = if (Smart.hasProfile) Smart.profile else Smart.Profile()
+        if (fresh && !Smart.hasProfile) prof.role = -1
+        pages.clear()
+        pages += { pIntro() }
+        pages += { pRole() }
+        pages += { pWork() }
+        pages += { pDay() }
+        pages += { pSocial() }
+        pages += { pGoals() }
+        pages += { pTempo() }
+        pages += { pNeeded() }
+        pages += { pAnalyze() }
+        pages += { pDiagnosis(plan!!) }
+        pages += { pTreatment(plan!!) }
+        pages += { pStart() }
+        // uygulama listesi için ön analiz
+        Thread { val a = runCatching { Smart.analyze(applicationContext, prof) }.getOrNull(); runOnUiThread { analysis = a; if (idx == 7) render() } }.start()
+        go(0)
+    }
+
+    private fun startWeekly() {
+        homeMode = false
+        weekly = true
+        prof = Smart.profile
+        plan = Smart.pendingPlan
+        pages.clear()
+        pages += { pChanges(plan!!) }
+        pages += { pDiagnosis(plan!!) }
+        pages += { pTreatment(plan!!) }
+        pages += { pStart() }
+        go(0)
+    }
+
+    private fun go(i: Int) {
+        if (pages.isEmpty()) return
+        if (i < 0) { if (homeMode) finish() else if (Smart.current != null) showHome() else finish(); return }
+        // koşullu sayfa: iş/okul yoksa iş sayfasını atla
+        var t = i
+        if (!weekly && t == 2 && !prof.hasWork) t = if (i > idx) 3 else 1
+        if (t >= pages.size) { finish(); return }
+        idx = t
+        render()
+    }
+
+    private fun render() {
+        body.removeAllViews()
+        body.alpha = 0f
+        backBtn.visibility = View.VISIBLE
+        nextBtn.visibility = View.VISIBLE
+        nextBtn.text = "İleri"
+        backBtn.text = "Geri"
+        nextBtn.setOnClickListener { buzz(); go(idx + 1) }
+        backBtn.setOnClickListener { buzz(); go(idx - 1) }
+        setNext(true)
+        pages[idx]()
+        drawProgress()
+        scroll.scrollTo(0, 0)
+        body.animate().alpha(1f).setDuration(220).start()
+    }
+
+    private fun drawProgress() {
+        progress.removeAllViews()
+        if (homeMode) { stepTv.text = "AKILLI PLANLAMA"; return }
+        for (i in pages.indices) {
+            val v = View(this).apply { setBackgroundColor(if (i <= idx) Look.accent else Look.dim) }
+            progress.addView(v, LinearLayout.LayoutParams(0, M, 1f).apply { if (i < pages.size - 1) rightMargin = dp(3) })
+        }
+    }
+
+    private fun step(t: String) { stepTv.text = t.uppercase(java.util.Locale("tr")) }
+    private fun setNext(enabled: Boolean) { nextBtn.isEnabled = enabled; nextBtn.alpha = if (enabled) 1f else 0.35f }
+
+    // ================================================================ kurulum sayfaları
+
+    private fun pIntro() {
+        step("Akıllı planlama")
+        backBtn.visibility = View.INVISIBLE
+        nextBtn.text = "Başlayalım"
+        h1("Önce seni tanıyalım.")
+        p("Telefon alışkanlığı bir anda değil, anlaşılarak değişir. Bu yüzden önce birkaç soru, sonra kullanım verine bakış, sonra sana özel bir plan.")
+        space(18)
+        listOf(
+            "1" to "Sorular|Günün nasıl geçiyor, telefonu ne zaman kullanmak istiyorsun.",
+            "2" to "Analiz|Son 60 güne kadar hangi uygulama, hangi saatte, kaç kez, ne kadar.",
+            "3" to "Değerlendirme|Alışkanlığın nerede: kontrol dürtüsü mü, takılma mı, gece mi.",
+            "4" to "Tedavi planı|Sana özel modlar, haftalık takvim ve kademeli haklar. Her hafta yeniden ayarlanır."
+        ).forEach { (n, t) -> numbered(n, t.substringBefore('|'), t.substringAfter('|')) }
+        space(10)
+        if (!Usage.granted(this)) note("Kullanım erişimi izni kapalı: analiz yapılamaz, plan yalnızca cevaplarına göre kurulur. İzin: Ayarlar › Kurulum ve izinler.", Look.accent)
+        else note("Veriler telefonundan çıkmaz.", Look.gray)
+    }
+
+    private fun pRole() {
+        step("Soru 1 · Günün")
+        h1("Günlerin nasıl geçiyor?")
+        setNext(prof.role >= 0)
+        Smart.ROLES.forEachIndexed { i, r -> option(r, null, prof.role == i) { prof.role = i; render() } }
+    }
+
+    private fun pWork() {
+        step("Soru 2 · ${prof.workName()}")
+        h1("${prof.workName()} hangi günler, hangi saatler?")
+        p("Bu saatlerde dikkat dağıtıcılar ilk hafta bekletmeli, sonra kapalı olur.")
+        space(8)
+        val days = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        Slot.DAY_NAMES.forEachIndexed { i, n ->
+            val on = (prof.workDays shr i) and 1 == 1
+            days.addView(chip(n, on) { prof.workDays = prof.workDays xor (1 shl i); render() }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+        }
+        body.addView(days)
+        space(14)
+        timeRow("Başlangıç", prof.workStart) { prof.workStart = it; render() }
+        timeRow("Bitiş", prof.workEnd) { prof.workEnd = it; render() }
+        setNext(prof.workDays != 0)
+    }
+
+    private fun pDay() {
+        step("Soru 3 · Uyku")
+        h1("Ne zaman kalkıp ne zaman yatıyorsun?")
+        p("Yatma saatinden kalkışa kadar telefon kapalı; yatmadan önceki bir saat ve uyandıktan sonraki ilk saat ayrı ele alınır.")
+        space(8)
+        timeRow("Kalkış", prof.wake) { prof.wake = it; render() }
+        timeRow("Yatış", prof.sleep) { prof.sleep = it; render() }
+    }
+
+    private fun pSocial() {
+        step("Soru 4 · Senin saatin")
+        h1("Sosyal medyayı ne zaman kullanmak istersin?")
+        p("Seçtiğin saatler serbest kalır (günlük hak yine geçerli). Hiç seçmezsen plan veriye göre karar verir.")
+        space(6)
+        Smart.WINDOWS.forEachIndexed { i, w ->
+            option(w, null, prof.windows and (1 shl i) != 0, multi = true) { prof.windows = prof.windows xor (1 shl i); render() }
+        }
+        space(18)
+        label2("Günde en fazla ne kadar?")
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        Smart.AMOUNTS.forEach { m ->
+            row.addView(chip(if (m >= 60) "${m / 60} sa" + (if (m % 60 > 0) " ${m % 60}" else "") else "$m dk", prof.socialMin == m) { prof.socialMin = m; render() },
+                LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+        }
+        body.addView(row)
+        note("Bu son hedefin. Plan buraya birden değil, haftalık adımlarla gider.", Look.gray)
+    }
+
+    private fun pGoals() {
+        step("Soru 5 · Neden")
+        h1("Bu planla neyi geri kazanmak istiyorsun?")
+        p("Birden fazla seçebilirsin. Haftalık kontrollerde sana bunu hatırlatırım.")
+        space(6)
+        Smart.GOALS.forEachIndexed { i, g -> option(g, null, prof.goals and (1 shl i) != 0, multi = true) { prof.goals = prof.goals xor (1 shl i); render() } }
+    }
+
+    private fun pTempo() {
+        step("Soru 6 · Tempo")
+        h1("Ne kadar hızlı ilerleyelim?")
+        Smart.TEMPOS.forEachIndexed { i, t -> option(t, Smart.TEMPO_DESC[i], prof.tempo == i) { prof.tempo = i; render() } }
+        note("Zorlandığın hafta plan bir adım geri çekilir; tutturduğun hafta bir adım ilerler.", Look.gray)
+    }
+
+    private fun pNeeded() {
+        step("Soru 7 · Gerekli olanlar")
+        h1("Hangileri senin için gerekli?")
+        p("Ders, iş ya da iletişim için gerçekten kullandıklarını işaretle: bunlar engellenmez, yalnızca ölçülür. Dürüst ol; çok kullanılırsa raporda görünür.")
+        space(6)
+        val a = analysis
+        if (a == null) { p("Kullanım verilerin okunuyor…"); setNext(false); return }
+        val list = if (a.apps.isNotEmpty()) a.apps.take(10).map { it.pkg to "günde ${Smart.dur(it.avg)}" }
+                   else Apps.cache.filter { Auto.kindOf(it.pkg) in Plan.KINDS && !it.work }.take(12).map { it.pkg to Auto.kindName(Auto.kindOf(it.pkg)) }
+        if (list.isEmpty()) p("Dikkat dağıtıcı uygulama bulunamadı.")
+        for ((pkg, sub) in list) option(Apps.labelOf(this, pkg), sub, pkg in prof.needed, multi = true) {
+            if (pkg in prof.needed) prof.needed.remove(pkg) else prof.needed.add(pkg); render()
+        }
+    }
+
+    private fun pAnalyze() {
+        step("Analiz")
+        backBtn.visibility = View.INVISIBLE
+        h1("İnceleniyor")
+        setNext(false)
+        val lines = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(lines)
+        val p0 = prof
+        Smart.profile = p0
+        Thread {
+            val a = runCatching { Smart.analyze(applicationContext, p0) }.getOrNull()
+            val pl = a?.let { runCatching { Smart.build(applicationContext, it, p0, Smart.current, if (Smart.current == null) p0.tempo.coerceIn(0, 2) else Smart.stage) }.getOrNull() }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                analysis = a; plan = pl
+                if (a == null || pl == null) { lines.addView(label("Analiz yapılamadı.", 16f, Look.accent)); return@runOnUiThread }
+                val m = pl.getJSONObject("m")
+                val steps = ArrayList<String>()
+                steps += "Kayıtlar okundu · ${a.days} gün" + if (a.days < 5) " (yetersiz)" else ""
+                if (a.days >= 5) {
+                    steps += "${m.optInt("apps")} dikkat dağıtıcı uygulama · günde ${Smart.dur(m.optInt("total"))}"
+                    steps += "Günde ~${m.optInt("opens")} açılış · ${m.optInt("unlocks")} kilit açma"
+                    steps += "En yoğun saat ${Smart.hh(m.optInt("peak") * 60)}"
+                    steps += "Engelden kaçış · ${m.optInt("esc")}"
+                }
+                steps += "Cevapların işlendi · ${prof.workName().ifEmpty { "serbest gün" }}, uyku ${Smart.hh(prof.wake)}–${Smart.hh(prof.sleep)}"
+                steps += "${pl.getJSONArray("modes").length()} mod, ${pl.getJSONArray("slots").length()} takvim dilimi oluşturuldu"
+                steps.forEachIndexed { i, s ->
+                    handler.postDelayed({
+                        lines.addView(label("—  $s", 17f).apply { setPadding(0, dp(12), 0, 0); alpha = 0f; animate().alpha(1f).setDuration(300).start() })
+                        if (i == steps.size - 1) { setNext(true); nextBtn.text = "Değerlendirmeyi gör" }
+                    }, 450L * (i + 1))
+                }
+            }
+        }.start()
+    }
+
+    private fun pDiagnosis(pl: JSONObject) {
+        step("Değerlendirme")
+        h1("Alışkanlığın nerede?")
+        val m = pl.optJSONObject("m") ?: JSONObject()
+        val conf = arrayOf("düşük", "orta", "yüksek")[pl.optInt("conf").coerceIn(0, 2)]
+        note("${pl.optInt("days")} günlük veri · güven $conf", Look.gray)
+        space(10)
+        if (pl.optInt("days") >= 5) {
+            val grid = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            grid.addView(metric(Smart.dur(m.optInt("total")), "günlük"), LinearLayout.LayoutParams(0, W, 1f).apply { rightMargin = dp(8) })
+            grid.addView(metric("${m.optInt("opens")}", "açılış/gün"), LinearLayout.LayoutParams(0, W, 1f).apply { rightMargin = dp(8) })
+            grid.addView(metric(Smart.hh(m.optInt("peak") * 60), "en yoğun"), LinearLayout.LayoutParams(0, W, 1f))
+            body.addView(grid)
+            space(12)
+            m.optJSONArray("hourly")?.let { h -> body.addView(HourBars(this, h), LinearLayout.LayoutParams(M, dp(90))) }
+            space(4)
+        }
+        val f = pl.optJSONArray("findings") ?: JSONArray()
+        for (i in 0 until f.length()) {
+            val o = f.getJSONObject(i)
+            val col = when (o.optInt("l")) { 2 -> Color.rgb(230, 90, 80); 1 -> Color.rgb(230, 170, 60); else -> Color.rgb(90, 190, 120) }
+            finding(o.getString("t"), o.getString("d"), col)
+        }
+        val top = pl.optJSONArray("top")
+        if (top != null && top.length() > 0) {
+            space(14); label2("Uygulama uygulama")
+            for (i in 0 until top.length()) {
+                val o = top.getJSONObject(i)
+                val ex = if (o.optInt("e") > 0) " · ${o.optInt("e")} kaçış" else ""
+                row2(Apps.labelOf(this, o.getString("p")), "günde ${Smart.dur(o.optInt("avg"))} · ${o.optInt("o")} açılış · ${Smart.hh(o.optInt("pf") * 60)}–${Smart.hh(o.optInt("pt") * 60)} %${o.optInt("ps")}$ex")
+            }
+        }
+        note("Bu bir tıbbi teşhis değil; kullanım verine dayalı bir değerlendirme.", Look.dim)
+        nextBtn.text = "Tedavi planı"
+    }
+
+    private fun pTreatment(pl: JSONObject) {
+        step("Tedavi planı")
+        h1("Sana özel hafta")
+        p("Kademe ${pl.optInt("stage")} / 3. Her hafta sonucuna göre bir adım ilerler ya da geri çekilir.")
+        space(10)
+        val modes = pl.optJSONArray("modes") ?: JSONArray()
+        val colors = HashMap<Int, Int>()
+        for (i in 0 until modes.length()) modes.getJSONObject(i).let { colors[it.getInt("id")] = typeColor(it.getJSONArray("types").getInt(0)) }
+        pl.optJSONArray("strip")?.let { body.addView(WeekStrip(this, it, colors), LinearLayout.LayoutParams(M, dp(7 * 22 + 26))) }
+        space(6)
+        for (i in 0 until modes.length()) {
+            val o = modes.getJSONObject(i)
+            val c = colors[o.getInt("id")] ?: Look.accent
+            modeCard(o, c, pl)
+        }
+        val apps = pl.optJSONArray("apps") ?: JSONArray()
+        if (apps.length() > 0) {
+            space(16); label2("Günlük haklar")
+            note("Her uygulama kendi ortalamasından kademeli iner; birden sıfıra inmez.", Look.gray)
+            for (i in 0 until apps.length()) {
+                val o = apps.getJSONObject(i)
+                val ch = if (o.optInt("from") > 0) "${o.optInt("from")} → ${o.optInt("to")} dk" else "${o.optInt("to")} dk"
+                row2("${Apps.labelOf(this, o.getString("p"))}  ·  $ch", "ortalama ${Smart.dur(o.optInt("avg"))} · ${o.optString("v")}")
+            }
+        }
+        if (Smart.current == null || weekly) nextBtn.text = "Devam"
+        else { nextBtn.text = "Kapat"; nextBtn.setOnClickListener { showHome() } }
+    }
+
+    private fun pChanges(pl: JSONObject) {
+        step("Haftalık kontrol")
+        backBtn.visibility = View.INVISIBLE
+        h1("Bu hafta ne değişti?")
+        val goals = Smart.GOALS.indices.filter { prof.goals and (1 shl it) != 0 }.map { Smart.GOALS[it].lowercase(java.util.Locale("tr")) }
+        if (goals.isNotEmpty()) p("Hatırla: ${goals.joinToString(", ")}.")
+        space(8)
+        val d = pl.optJSONArray("diff") ?: JSONArray()
+        for (i in 0 until d.length()) bullet(d.getString(i))
+        nextBtn.text = "Değerlendirme"
+    }
+
+    private fun pStart() {
+        step("Başlat")
+        backBtn.visibility = View.VISIBLE
+        h1(if (weekly) "Yeni haftayı başlatalım mı?" else "Planı başlatalım mı?")
+        p("Takvimin tamamen bu planla değişir. " + (if (Db.flagStr("smartBackup").isEmpty()) "Şu anki takvimin saklanır; planı durdurunca geri gelir." else "Plan öncesi takvimin saklı.") +
+            " Namaz ve Sessizlik değişmez.")
+        space(10)
+        bullet("Planım sayfası: Bugün › Akıllı plan kartı ya da Ayarlar › Akıllı planlama")
+        bullet("7 gün sonra haftalık kontrol hazırlanır; değişiklikler gerekçesiyle gösterilir.")
+        bullet("Bekleme ekranında \"iş/ders\" seçtiğin oturumlar sayılmaz.")
+        nextBtn.text = "Planı başlat"
+        nextBtn.setOnClickListener {
+            val pl = plan ?: return@setOnClickListener
+            val loosen = weekly && (pl.optJSONArray("diff")?.toString()?.contains("bir adım geri") == true)
+            val doIt = { Smart.profile = prof; Smart.apply(this, pl, prof); buzz(); toast("Plan başladı"); showHome() }
+            if (loosen) slowConfirm("Bazı kısıtlar gevşiyor", "Geçen haftaya göre bir adım geri çekiliyor.", 0) { doIt() } else doIt()
+        }
+    }
+
+    // ================================================================ Planım
+
+    private fun showHome() {
+        homeMode = true; weekly = false
+        pages.clear(); pages += { home() }; idx = 0
+        render()
+    }
+
+    private fun home() {
+        val cur = Smart.current ?: run { startSetup(true); return }
+        backBtn.text = "Kapat"; backBtn.setOnClickListener { finish() }
+        nextBtn.visibility = View.GONE
+        h1("Planım")
+        p("${Plan.week}. hafta · kademe ${cur.optInt("stage")} / 3 · şu an: ${Policy.current().mode.name}")
+        space(10)
+        if (Smart.pendingPlan != null) {
+            bigAction("Haftalık kontrol hazır", "Geçen haftanın sonucu ve yeni plan") { startWeekly() }
+        } else {
+            val left = 7 - ((System.currentTimeMillis() - Plan.since) / 86_400_000L).toInt()
+            note("Haftalık kontrol ${left.coerceAtLeast(0)} gün sonra.", Look.gray)
+        }
+        space(8)
+        bigAction("Değerlendirme", "Alışkanlığın, bulgular, uygulama uygulama") { homeSub { pDiagnosis(cur) } }
+        bigAction("Takvim ve modlar", "Hangi saatte ne kapalı, neden") { homeSub { pTreatment(cur) } }
+        bigAction("Soruları yeniden yanıtla", "Okul/iş, uyku, saatlerin değiştiyse") { startSetup(false) }
+        space(20)
+        textLink("Planı durdur, eski takvime dön") {
+            slowConfirm("Plan durdurulsun mu?", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir.", 0) { Smart.stop(); finish() }
+        }
+    }
+
+    private fun homeSub(page: () -> Unit) {
+        pages.clear(); pages += page; idx = 0
+        render()
+        backBtn.text = "Geri"; backBtn.setOnClickListener { showHome() }
+        nextBtn.visibility = View.GONE
+        progress.removeAllViews()
+    }
+
+    // ================================================================ görünüm parçaları
+
+    private fun typeColor(t: Int): Int = when (t) {
+        Smart.T_SLEEP -> Color.rgb(88, 86, 214)
+        Smart.T_WORK -> Color.rgb(226, 85, 72)
+        Smart.T_MORNING -> Color.rgb(240, 160, 50)
+        Smart.T_BED -> Color.rgb(170, 100, 210)
+        Smart.T_SOCIAL -> Color.rgb(70, 180, 110)
+        else -> Look.accent
+    }
+
+    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
+        text = t; gravity = Gravity.CENTER; textSize = 16f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD)
+        setTextColor(if (primary) Color.WHITE else Look.fg)
+        background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); if (primary) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }
+        setOnClickListener { buzz(); onClick() }
+    }
+
+    private fun h1(t: String) = body.addView(label(t, 30f).apply {
+        typeface = Typeface.create(Look.font, Typeface.BOLD); setLineSpacing(0f, 1.05f); letterSpacing = -0.01f
+    })
+    private fun p(t: String) = body.addView(label(t, 16f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(10), 0, 0) })
+    private fun label2(t: String) = body.addView(label(t, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(0, dp(4), 0, dp(6)) })
+    private fun note(t: String, c: Int) = body.addView(label(t, 13f, c).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(10), 0, 0) })
+    private fun space(h: Int) = body.addView(View(this), LinearLayout.LayoutParams(1, dp(h)))
+    private fun bullet(t: String) = body.addView(label("•  $t", 15f).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(8), 0, 0) })
+
+    private fun row2(a: String, b: String) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(10), 0, dp(4)) }
+        box.addView(label(a, 16f)); box.addView(label(b, 13f, Look.gray))
+        body.addView(box)
+    }
+
+    private fun numbered(n: String, t: String, d: String) {
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0) }
+        r.addView(label(n, 26f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) }, LinearLayout.LayoutParams(dp(36), W))
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(label(t, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        c.addView(label(d, 14f, Look.gray).apply { setLineSpacing(0f, 1.25f) })
+        r.addView(c, LinearLayout.LayoutParams(0, W, 1f))
+        body.addView(r)
+    }
+
+    private fun option(t: String, sub: String?, selected: Boolean, multi: Boolean = false, onClick: () -> Unit) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat(); setColor(Look.card)
+                setStroke(dp(if (selected) 2 else 1), if (selected) Look.accent else Look.cardStroke)
+            }
+            setOnClickListener { buzz(); onClick() }
+        }
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(label(t, 17f))
+        if (sub != null) c.addView(label(sub, 13f, Look.gray).apply { setLineSpacing(0f, 1.2f); setPadding(0, dp(2), 0, 0) })
+        box.addView(c, LinearLayout.LayoutParams(0, W, 1f))
+        box.addView(label(if (selected) (if (multi) "✓" else "●") else (if (multi) "" else "○"), 18f, if (selected) Look.accent else Look.dim))
+        body.addView(box, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
+    }
+
+    private fun chip(t: String, on: Boolean, onClick: () -> Unit) = TextView(this).apply {
+        text = t; gravity = Gravity.CENTER; textSize = 13f * Look.scale; typeface = Look.font
+        setTextColor(if (on) Color.WHITE else Look.fg)
+        background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }
+        setOnClickListener { buzz(); onClick() }
+    }
+
+    private fun timeRow(t: String, m: Int, onSet: (Int) -> Unit) {
+        val r = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16)); background = cardBg(14)
+            setOnClickListener { TimePickerDialog(this@SmartActivity, Look.dialogTheme, { _, h, mm -> onSet(h * 60 + mm) }, m / 60 % 24, m % 60, true).show() }
+        }
+        r.addView(label(t, 17f), LinearLayout.LayoutParams(0, W, 1f))
+        r.addView(label(Smart.hh(m), 26f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        body.addView(r, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
+    }
+
+    private fun metric(v: String, k: String): View {
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)); background = cardBg(14) }
+        c.addView(label(v, 20f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); maxLines = 1 })
+        c.addView(label(k, 12f, Look.gray))
+        return c
+    }
+
+    private fun finding(t: String, d: String, col: Int) {
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, 0) }
+        r.addView(View(this).apply { background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(col) } }, LinearLayout.LayoutParams(dp(4), M).apply { rightMargin = dp(12) })
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(label(t, 17f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        c.addView(label(d, 14f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(3), 0, 0) })
+        r.addView(c, LinearLayout.LayoutParams(0, W, 1f))
+        body.addView(r)
+    }
+
+    private fun modeCard(o: JSONObject, col: Int, pl: JSONObject) {
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)); background = cardBg(14) }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(col) } }, LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(10) })
+        head.addView(label(o.getString("name"), 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        c.addView(head)
+        // saatleri
+        val id = o.getInt("id")
+        val slots = pl.optJSONArray("slots") ?: JSONArray()
+        val times = (0 until slots.length()).map { slots.getJSONObject(it) }.filter { it.getInt("m") == id }
+            .joinToString("\n") { "${Slot(it.getInt("d"), 0, 0, 0).daysText()}  ${Smart.hh(it.getInt("s"))}–${if (it.getInt("e") >= 1440) "24:00" else Smart.hh(it.getInt("e"))}" }
+        c.addView(label(times, 13f, Look.gray).apply { setPadding(0, dp(6), 0, dp(4)) })
+        val flags = listOfNotNull(if (o.optBoolean("mute")) "bildirimler bekletilir" else null, if (o.optBoolean("dnd")) "rahatsız etme" else null, if (o.optBoolean("gray")) "gri ekran" else null)
+        if (flags.isNotEmpty()) c.addView(label(flags.joinToString(" · "), 13f, Look.gray))
+        val rs = o.getJSONArray("rules")
+        val word = arrayOf("serbest", "bekleme", "kapalı")
+        val byR = (0 until rs.length()).map { rs.getJSONObject(it) }.groupBy { it.getInt("r") }
+        for (r in intArrayOf(2, 1, 0)) {
+            val l = byR[r] ?: continue
+            if (r == 0 && l.size > 4) { c.addView(label("serbest: ${l.size} uygulama", 13f, Look.dim).apply { setPadding(0, dp(8), 0, 0) }); continue }
+            c.addView(label(word[r].uppercase(java.util.Locale("tr")), 11f, if (r == 2) Color.rgb(230, 90, 80) else if (r == 1) Color.rgb(230, 170, 60) else Look.gray).apply { letterSpacing = 0.1f; setPadding(0, dp(10), 0, dp(2)) })
+            // aynı gerekçeyi birleştir
+            l.groupBy { it.optString("w") }.forEach { (why, items) ->
+                c.addView(label(items.joinToString(", ") { Apps.labelOf(this, it.getString("p")) }, 15f).apply { setPadding(0, dp(2), 0, 0) })
+                c.addView(label(why, 12f, Look.gray))
+            }
+        }
+        body.addView(c, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
+    }
+
+    private fun bigAction(t: String, sub: String, onClick: () -> Unit) {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16)); background = cardBg(14)
+            setOnClickListener { buzz(); onClick() }
+        }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(label(t, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        col.addView(label(sub, 13f, Look.gray))
+        c.addView(col, LinearLayout.LayoutParams(0, W, 1f))
+        c.addView(label("›", 22f, Look.accent))
+        body.addView(c, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
+    }
+
+    private fun textLink(t: String, onClick: () -> Unit) = body.addView(label(t, 15f, Look.gray).apply {
+        setPadding(0, dp(12), 0, dp(12)); setOnClickListener { onClick() }
+    })
+
+    /** 24 saatlik kullanım çubukları */
+    private class HourBars(ctx: Context, val h: JSONArray) : View(ctx) {
+        private val pb = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.accent }
+        private val pt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.gray; textSize = 9f * ctx.resources.displayMetrics.scaledDensity }
+        override fun onDraw(c: Canvas) {
+            val max = (0 until h.length()).maxOf { h.optInt(it) }.coerceAtLeast(1)
+            val lh = pt.textSize + 6
+            val bw = width / 24f
+            for (i in 0..23) {
+                val v = h.optInt(i)
+                val bh = (height - lh) * v / max
+                pb.alpha = if (v == max) 255 else 150
+                c.drawRoundRect(i * bw + 2, height - lh - bh, (i + 1) * bw - 2, height - lh, 3f, 3f, pb)
+                if (i % 6 == 0) c.drawText(String.format("%02d", i), i * bw, height.toFloat() - 2, pt)
+            }
+        }
+    }
+
+    /** Haftalık şerit: 7 gün × 24 saat, mod renkleri */
+    private class WeekStrip(ctx: Context, val strip: JSONArray, val colors: Map<Int, Int>) : View(ctx) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val pt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.gray; textSize = 10f * ctx.resources.displayMetrics.scaledDensity }
+        override fun onDraw(c: Canvas) {
+            val lw = pt.textSize * 2.6f
+            val rowH = (height - pt.textSize - 8) / 7f
+            val cw = (width - lw) / 24f
+            for (d in 0 until minOf(7, strip.length())) {
+                val r = strip.getJSONArray(d)
+                c.drawText(Slot.DAY_NAMES[d], 0f, d * rowH + rowH * 0.7f, pt)
+                for (h in 0..23) {
+                    val m = r.optInt(h, -1)
+                    p.color = colors[m] ?: Look.card
+                    c.drawRoundRect(lw + h * cw + 1, d * rowH + 2, lw + (h + 1) * cw - 1, (d + 1) * rowH - 2, 3f, 3f, p)
+                }
+            }
+            for (h in intArrayOf(0, 6, 12, 18)) c.drawText(String.format("%02d", h), lw + h * cw, height.toFloat() - 2, pt)
+        }
+    }
+}

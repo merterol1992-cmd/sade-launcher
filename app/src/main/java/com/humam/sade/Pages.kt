@@ -538,25 +538,22 @@ class TodayPage(private val a: Activity) {
         list.addView(a.label("Dokun: aç · ×: sil", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
 
         // ---- kademeli plan
-        if (Plan.active) {
-            section("Plan")
+        if (Smart.current != null) {
+            section("Akıllı plan")
             val pend = Plan.pending()
             val c = card()
             list.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             c.addView(a.label(Plan.summary(a), 15f).apply { setLineSpacing(0f, 1.25f) })
-            if (pend != null) c.addView(a.label("Haftalık öneri hazır  ›", 15f, Look.accent).apply {
+            if (pend != null) c.addView(a.label("Haftalık kontrol hazır  ›", 15f, Look.accent).apply {
                 setPadding(0, a.dp(8), 0, 0)
             })
-            c.setOnClickListener {
-                if (Plan.pending() != null) a.planProposal { refresh() }
-                else a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "plan"))
-            }
-        } else if (Db.flagInt("planHint") < 3 && Usage.granted(a)) {
+            c.setOnClickListener { a.startActivity(Intent(a, SmartActivity::class.java)) }
+        } else if ((Plan.active || Db.flagInt("planHint") < 3) && Usage.granted(a)) {
             section("Plan")
             val c = card()
             list.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            c.addView(a.label("Kullanımına bakıp kademeli bir plan kurabilirim: her hafta küçük bir adım.  ›", 15f, Look.gray))
-            c.setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "plan")) }
+            c.addView(a.label("Akıllı planlama: birkaç soru + kullanım analizi → sana özel takvim.  ›", 15f, Look.gray))
+            c.setOnClickListener { a.startActivity(Intent(a, SmartActivity::class.java)) }
         }
 
         if (WeekActivity.due()) {

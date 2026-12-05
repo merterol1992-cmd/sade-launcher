@@ -128,10 +128,9 @@ class SettingsActivity : PageActivity() {
         setupSub = navRow("Kurulum ve izinler", "", "setup")
 
         group("Kurallar")
-        navRow("Kademeli plan", when (Plan.phase) {
-            1 -> "Gözlem haftası · ${Plan.observationLeft()} gün kaldı"
-            2 -> "${Plan.week}. hafta · ${Plan.LEVELS[Plan.level]}" + if (Plan.pending() != null) " · öneri hazır" else ""
-            else -> "Kullanımına göre haftalık küçük adımlar"
+        navRow("Akıllı planlama", when {
+            Smart.current != null -> "${Plan.week}. hafta · kademe ${Smart.stage}" + if (Plan.pending() != null) " · haftalık kontrol hazır" else ""
+            else -> "Sorular + kullanım analizi → sana özel takvim ve modlar"
         }, "plan")
         navRow("Modlar ve takvim", "Hangi saatte hangi uygulama kapalı", "limits")
         navRow("Kategoriler", "Sosyal medya, video, oyun: kural ve günlük hak", "cats")
@@ -280,6 +279,7 @@ class SettingsActivity : PageActivity() {
     private val planTargetEts = HashMap<Int, EditText>()
 
     private fun planPage() {
+        startActivity(android.content.Intent(this, SmartActivity::class.java)); finish(); return
         title("Kademeli plan")
         note("Kullanımını ölçer, şu anki halinin biraz ilerisinden başlar ve her hafta duruma göre bir adım ilerler, aynı hedefle tekrar dener ya da bir adım geri çekilir. Her öneriyi sen onaylarsın. Dava Yolum plana girmez.")
 

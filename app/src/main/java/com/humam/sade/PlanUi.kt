@@ -8,7 +8,12 @@ import android.widget.ScrollView
 
 /** Haftalık öneri penceresi: Kabul · Değiştir · Şimdilik kalsın. */
 fun Activity.planProposal(onDone: () -> Unit) {
-    val p = Plan.pending() ?: return
+    startActivity(android.content.Intent(this, SmartActivity::class.java))
+}
+
+@Suppress("unused")
+private fun Activity.legacyPlanProposal(onDone: () -> Unit) {
+    val p = Plan.legacyPending() ?: return
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), dp(4)) }
     val first = p.optBoolean("first")
     val ronly = p.optBoolean("ronly")

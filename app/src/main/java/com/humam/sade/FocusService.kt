@@ -202,7 +202,7 @@ class FocusService : AccessibilityService() {
             warnPkg = null
         }
         when (d) {
-            is Policy.Decision.Block -> kick(GateActivity.block(this, pkg, d.reason, d.tasks))
+            is Policy.Decision.Block -> { runCatching { Smart.logBlock(pkg) }; kick(GateActivity.block(this, pkg, d.reason, d.tasks)) }
             is Policy.Decision.Friction -> kick(GateActivity.friction(this, pkg, null, d.expired, d.workOnly, d.reason))
             is Policy.Decision.Allow -> {
                 updateBar(pkg)

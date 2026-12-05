@@ -1,0 +1,504 @@
+package com.humam.sade
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Akıllı planlama: anket + kullanım verisi (uygulama × saat, açılış, kilit açma) + davranış
+ * (engelden kaçış, gevşetme sebepleri) → değerlendirme → kendi modları ve takvimi olan tedavi planı.
+ *
+ * İlkeler:
+ *  - Veri yoksa kısıt yalnızca kişinin kendi cevaplarından gelir (uyku, okul/iş); geri kalan ölçülür.
+ *  - Engel ancak kanıtla gelir: o saatlerde zaten az kullanılıyorsa (kayma önlenir) ya da kademe ilerlediyse.
+ *  - Çok kullanılan saatte önce bekleme + kendi ortalamasından kademeli inen hak.
+ *  - Engel kaçışla aşılıyorsa (engellendi → Serbest'e geçti → aynı uygulamayı açtı) bekleme ile değiştirilir.
+ *  - Her karar gerekçesiyle kişiye gösterilir.
+ */
+object Smart {
+
+    // ================================================================ anket
+
+    val ROLES = arrayOf("Öğrenciyim", "Çalışıyorum", "Hem okuyorum hem çalışıyorum", "İkisi de değil")
+    val WINDOWS = arrayOf("Kahvaltıda", "Öğle arasında", "Okul / iş dönüşü", "Akşam (19:30–21:30)")
+    val AMOUNTS = intArrayOf(15, 30, 45, 60, 90, 120)
+    val GOALS = arrayOf("Derslerime / işime odaklanmak", "Daha iyi uyumak", "İbadetlerime vakit", "Aileme ve arkadaşlarıma vakit", "Kendime vakit (okuma, spor…)", "Kafamın dağınıklığından kurtulmak")
+    val TEMPOS = arrayOf("Yumuşak", "Dengeli", "Kararlı")
+    val TEMPO_DESC = arrayOf(
+        "Yavaş ama emin: önce bekleme ekranları, engeller sonra.",
+        "Önerilen: bekleme + kademeli haklar; kolay bırakılanlar erken kapanır.",
+        "Hızlı: sabah ve okul/iş saatleri baştan kapalı, haklar daha hızlı iner."
+    )
+
+    class Profile(
+        var role: Int = -1,
+        var workDays: Int = 0x1F,
+        var workStart: Int = 8 * 60 + 30,
+        var workEnd: Int = 15 * 60 + 30,
+        var wake: Int = 7 * 60,
+        var sleep: Int = 23 * 60,
+        var windows: Int = 0,          // bit: WINDOWS
+        var socialMin: Int = 60,
+        var goals: Int = 0,            // bit: GOALS
+        var tempo: Int = 1,
+        val needed: MutableSet<String> = HashSet()   // ders/iş/iletişim için gerekli
+    ) {
+        val hasWork get() = role in 0..2
+        fun workName() = when (role) { 0 -> "Okul"; 1 -> "İş"; 2 -> "Okul / iş"; else -> "" }
+        fun toJson() = JSONObject().put("r", role).put("wd", workDays).put("ws", workStart).put("we", workEnd)
+            .put("wk", wake).put("sl", sleep).put("w", windows).put("sm", socialMin).put("g", goals).put("t", tempo)
+            .put("n", JSONArray(needed.toList()))
+        companion object {
+            fun from(o: JSONObject) = Profile(o.optInt("r", -1), o.optInt("wd", 0x1F), o.optInt("ws", 510), o.optInt("we", 930),
+                o.optInt("wk", 420), o.optInt("sl", 1380), o.optInt("w"), o.optInt("sm", 60), o.optInt("g"), o.optInt("t", 1)).apply {
+                o.optJSONArray("n")?.let { a -> for (i in 0 until a.length()) needed += a.getString(i) }
+            }
+        }
+    }
+
+    var profile: Profile
+        get() = runCatching { Profile.from(JSONObject(Db.flagStr("smartProfile"))) }.getOrDefault(Profile())
+        set(v) = Db.setFlagStr("smartProfile", v.toJson().toString())
+
+    val hasProfile get() = Db.flagStr("smartProfile").isNotEmpty()
+
+    // ================================================================ engel kayıtları (kaçış ölçümü için)
+
+    fun logBlock(pkg: String) {
+        val a = runCatching { JSONArray(Db.flagStr("blockLog").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
+        val now = System.currentTimeMillis()
+        if (a.length() > 0) {
+            val last = a.getJSONObject(a.length() - 1)
+            if (last.optString("p") == pkg && now - last.optLong("t") < 60_000) return
+        }
+        a.put(JSONObject().put("p", pkg).put("t", now))
+        val keep = JSONArray()
+        for (i in maxOf(0, a.length() - 150) until a.length()) keep.put(a.get(i))
+        Db.setFlagStr("blockLog", keep.toString())
+    }
+
+    class Escape(val pkg: String, val at: Long, val minutes: Int)
+
+    /** Engellendikten sonraki 10 dk içinde daha serbest moda geçip aynı uygulamayı açtığı anlar. */
+    fun escapes(ctx: Context, days: Int): List<Escape> {
+        val blocks = runCatching { JSONArray(Db.flagStr("blockLog").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
+        val bl = (0 until blocks.length()).map { blocks.getJSONObject(it) }.map { it.optString("p") to it.optLong("t") }
+        val out = ArrayList<Escape>()
+        for (l in Plan.loosens(days)) {
+            val cand = bl.filter { (_, t) -> t <= l.start && l.start - t <= 10 * 60_000 }.map { it.first }.distinct()
+            if (cand.isEmpty()) continue
+            val after = Usage.range(ctx, l.start, l.start + 45 * 60_000)
+            for (p in cand) {
+                val ms = after.perApp[p] ?: 0L
+                if (ms >= 60_000) out += Escape(p, l.start, (ms / 60_000).toInt())
+            }
+        }
+        return out
+    }
+
+    // ================================================================ analiz
+
+    class AppStat(val pkg: String, val avg: Int, val opens: Int, val session: Int, val peakFrom: Int, val peakTo: Int,
+                  val peakShare: Int, val escapes: Int, val escapeMin: Int)
+
+    class Finding(val title: String, val detail: String, val level: Int)   // level 0 iyi, 1 dikkat, 2 sorun
+
+    class Analysis(
+        val days: Int, val conf: Int, val totalAvg: Int, val opensAvg: Int, val unlocksAvg: Int,
+        val peakHour: Int, val hourly: DoubleArray, val morning: Int, val night: Int, val atWork: Int,
+        val escapes: List<Escape>, val apps: List<AppStat>, val findings: List<Finding>, val raw: List<Rhythm.DayData>
+    ) {
+        val confText get() = arrayOf("düşük", "orta", "yüksek")[conf]
+    }
+
+    private fun inRange(m: Int, a: Int, b: Int) = if (a <= b) m in a until b else (m >= a || m < b)
+
+    fun analyze(ctx: Context, p: Profile = profile): Analysis {
+        runCatching { Rhythm.collect(ctx) }
+        val all = Rhythm.days()
+        val n = all.size
+        val conf = when { n >= 28 -> 2; n >= 14 -> 1; else -> 0 }
+        val inc = Plan.KINDS.toSet()
+        val hourly = DoubleArray(24)
+        val sum = HashMap<String, Int>()
+        val opens = HashMap<String, Int>()
+        val appHour = HashMap<String, DoubleArray>()
+        var unlocks = 0; var opensDays = 0
+        var morning = 0.0; var night = 0.0; var atWork = 0.0; var workDaysN = 0
+        for (d in all) {
+            if (d.opens.isNotEmpty() || d.unlocks > 0) opensDays++
+            unlocks += d.unlocks
+            val isWork = p.hasWork && ((p.workDays shr d.dayIndex) and 1) == 1
+            if (isWork) workDaysN++
+            for ((pkg, h) in d.apps) {
+                if (Auto.kindOf(pkg) !in inc) continue
+                sum[pkg] = (sum[pkg] ?: 0) + h.sum()
+                val ah = appHour.getOrPut(pkg) { DoubleArray(24) }
+                for (i in 0..23) {
+                    hourly[i] += h[i].toDouble(); ah[i] += h[i].toDouble()
+                    val mid = i * 60 + 30
+                    if (inRange(mid, p.wake, p.wake + 60)) morning += h[i]
+                    if (inRange(mid, p.sleep, 4 * 60)) night += h[i]
+                    if (isWork && inRange(mid, p.workStart, p.workEnd)) atWork += h[i]
+                }
+            }
+            for ((pkg, c) in d.opens) opens[pkg] = (opens[pkg] ?: 0) + c
+        }
+        val nn = maxOf(1, n)
+        for (i in 0..23) hourly[i] /= nn
+        val esc = runCatching { escapes(ctx, 30) }.getOrDefault(emptyList())
+        val apps = sum.keys.map { pkg ->
+            val avg = sum[pkg]!! / nn
+            val op = if (opensDays > 0) (opens[pkg] ?: 0) / opensDays else 0
+            val ah = appHour[pkg]!!
+            val tot = ah.sum().coerceAtLeast(1.0)
+            var bs = 0; var bsum = -1.0
+            for (s in 0..21) { val v = ah[s] + ah[s + 1] + ah[s + 2]; if (v > bsum) { bsum = v; bs = s } }
+            val e = esc.filter { it.pkg == pkg }
+            AppStat(pkg, avg, op, if (op > 0) avg / op else 0, bs, bs + 3, (bsum / tot * 100).toInt(), e.size, e.sumOf { it.minutes })
+        }.filter { it.avg >= 3 }.sortedByDescending { it.avg }
+        val total = apps.sumOf { it.avg }
+        val opensAvg = apps.sumOf { it.opens }
+        val peak = hourly.indices.maxByOrNull { hourly[it] } ?: 0
+        val a = Analysis(n, conf, total, opensAvg, if (opensDays > 0) unlocks / opensDays else 0, peak, hourly,
+            (morning / nn).roundToInt(), (night / nn).roundToInt(), if (workDaysN > 0) (atWork / workDaysN).roundToInt() else 0,
+            esc, apps, emptyList(), all)
+        return Analysis(a.days, a.conf, a.totalAvg, a.opensAvg, a.unlocksAvg, a.peakHour, a.hourly, a.morning, a.night,
+            a.atWork, a.escapes, a.apps, findings(ctx, a, p), all)
+    }
+
+    fun dur(m: Int) = if (m >= 60) "${m / 60} sa ${m % 60} dk" else "$m dk"
+    private fun name(ctx: Context, p: String) = Apps.labelOf(ctx, p)
+
+    private fun findings(ctx: Context, a: Analysis, p: Profile): List<Finding> {
+        val f = ArrayList<Finding>()
+        if (a.days < 5) {
+            f += Finding("Yeterli veri yok", "Telefonda yalnızca ${a.days} günlük kayıt bulundu. Bu plan senin cevaplarına göre kuruldu; kullandıkça analiz edilip her hafta isabetlenecek.", 1)
+            return f
+        }
+        val lvl = when { a.totalAvg >= 180 -> 2; a.totalAvg >= 60 -> 1; else -> 0 }
+        f += Finding(
+            when (lvl) { 2 -> "Yüksek kullanım"; 1 -> "Orta düzey kullanım"; else -> "Kontrollü kullanım" },
+            "Sosyal medya, video, oyun ve yapay zekâda günde ortalama ${dur(a.totalAvg)}. Hedefin ${dur(p.socialMin)}." +
+                if (lvl == 0) " Zaten iyi durumdasın; plan bunu korumaya yönelik." else "", lvl)
+        if (a.opensAvg >= 40) {
+            val ses = if (a.opensAvg > 0) a.totalAvg.toDouble() / a.opensAvg else 0.0
+            f += Finding("Kontrol dürtüsü", "Bu uygulamaları günde ~${a.opensAvg} kez açıyorsun" +
+                (if (ses < 3) ", oturumlar kısa (ort. ${"%.1f".format(ses)} dk). Boşlukta ya da sıkılınca telefona uzanma alışkanlığı: bekleme ekranı en çok burada işe yarar." else "."), 2)
+        }
+        a.apps.filter { it.session >= 12 && it.avg >= 20 }.take(2).forEach {
+            f += Finding("Takılma: ${name(ctx, it.pkg)}", "Her açışta ortalama ${it.session} dk kalıyorsun (günde ${dur(it.avg)}). Burada süre hakkı ve oturum sonu hatırlatması önemli.", 2)
+        }
+        a.apps.firstOrNull { it.peakShare >= 45 && it.avg >= 20 }?.let {
+            f += Finding("Yoğun saat: ${name(ctx, it.pkg)}", "Kullanımının %${it.peakShare}'i ${hh(it.peakFrom * 60)}–${hh(it.peakTo * 60)} arasında. Alışkanlık bu saate bağlı.", 1)
+        }
+        if (a.morning >= 10) f += Finding("Güne telefonla başlamak", "Uyandıktan sonraki ilk saatte ortalama ${a.morning} dk. Günün ilk saati dikkatin en taze olduğu zaman.", 2)
+        if (a.night >= 15) f += Finding("Gece kullanımı", "Yatma saatinden (${hh(p.sleep)}) sonra ortalama ${a.night} dk. Uykuyu doğrudan etkiler.", 2)
+        if (p.hasWork && a.atWork >= 20) f += Finding("${p.workName()} saatinde", "${p.workName()} saatlerinde günde ortalama ${a.atWork} dk.", 2)
+        if (a.escapes.isNotEmpty()) {
+            val top = a.escapes.groupBy { it.pkg }.maxByOrNull { it.value.size }!!
+            f += Finding("Kaçış", "Son 30 günde ${a.escapes.size} kez bir engelden sonra daha serbest moda geçip aynı uygulamayı açtın (toplam ${dur(a.escapes.sumOf { it.minutes })}). En çok: ${name(ctx, top.key)}. Engel burada tutmuyor; önce bekleme ile başlanacak.", 2)
+        }
+        a.apps.filter { it.pkg in p.needed && it.avg >= 120 }.forEach {
+            f += Finding("Gerekli ama çok: ${name(ctx, it.pkg)}", "Gerekli olarak işaretledin ve kısıt konmadı; yine de günde ${dur(it.avg)}. İş/ders dışı kullanımı bekleme ekranında \"iş/ders\" seçmeden aç ki ayrışsın.", 1)
+        }
+        if (f.none { it.level == 2 }) f += Finding("Güçlü yanın", "Belirgin bir sorun örüntüsü yok. Plan düzenini korumaya odaklanacak.", 0)
+        return f
+    }
+
+    fun hh(m: Int) = PrayerTimes.hhmm(((m % 1440) + 1440) % 1440)
+
+    // ================================================================ tedavi planı
+
+    const val T_OTHER = 0; const val T_MORNING = 1; const val T_BED = 2; const val T_WORK = 3; const val T_SOCIAL = 4; const val T_SLEEP = 5
+    fun typeName(t: Int, p: Profile) = when (t) {
+        T_MORNING -> "Güne başlangıç"; T_BED -> "Yatmadan önce"; T_WORK -> p.workName().ifEmpty { "Odak" }
+        T_SOCIAL -> "Senin saatin"; T_SLEEP -> "Uyku"; else -> "Gün içi"
+    }
+
+    /** Günün dakika haritası: her dakikanın blok türü */
+    fun grid(p: Profile, day: Int): IntArray {
+        val g = IntArray(1440) { T_OTHER }
+        fun paint(a: Int, b: Int, t: Int) { var m = ((a % 1440) + 1440) % 1440; val e = ((b % 1440) + 1440) % 1440; var guard = 0
+            while (m != e && guard++ < 1440) { g[m] = t; m = (m + 1) % 1440 } }
+        paint(p.wake, p.wake + 60, T_MORNING)
+        paint(p.sleep - 60, p.sleep, T_BED)
+        val work = p.hasWork && ((p.workDays shr day) and 1) == 1
+        if (work) paint(p.workStart, p.workEnd, T_WORK)
+        if (p.windows and 1 != 0) paint(p.wake + 15, p.wake + 60, T_SOCIAL)
+        if (p.windows and 2 != 0) paint(12 * 60 + 15, 13 * 60 + 30, T_SOCIAL)
+        if (p.windows and 4 != 0) { val s = if (work) p.workEnd else 15 * 60 + 30; paint(s, s + 120, T_SOCIAL) }
+        if (p.windows and 8 != 0) paint(19 * 60 + 30, 21 * 60 + 30, T_SOCIAL)
+        // uyku: yatmadan kalkışa (gece yarısının öncesi bir önceki günün yatışından gelir)
+        paint(p.sleep, p.wake, T_SLEEP)
+        return g
+    }
+
+    class Rule(val pkg: String, val type: Int, val r: Int, val why: String)
+
+    var stage: Int
+        get() = Db.flagInt("smartStage").coerceIn(0, 3)
+        set(v) = Db.setFlagInt("smartStage", v.coerceIn(0, 3))
+
+    /** Uygulamanın, o blok türüne düşen saatlerdeki günlük ortalaması */
+    private fun minutesIn(a: Analysis, p: Profile, pkg: String, type: Int): Double {
+        if (a.raw.isEmpty()) return 0.0
+        var s = 0.0
+        val grids = (0..6).map { grid(p, it) }
+        for (d in a.raw) { val h = d.apps[pkg] ?: continue; val g = grids[d.dayIndex]; for (i in 0..23) if (g[i * 60 + 30] == type) s += h[i] }
+        return s / a.raw.size
+    }
+
+    private fun rule(a: Analysis, p: Profile, st: AppStat?, pkg: String, type: Int, stg: Int, ctx: Context): Rule {
+        val noData = a.days < 5
+        val esc = st?.escapes ?: 0
+        if (pkg in p.needed) return if (type == T_SLEEP) Rule(pkg, type, 1, "gerekli; uykuda yalnızca bekleme")
+            else Rule(pkg, type, 0, "gerekli olarak işaretledin")
+        fun soft(r: Int, why: String): Rule =
+            if (r == 2 && esc >= 3 && type != T_SLEEP) Rule(pkg, type, 1, "engeli ${esc} kez kaçışla aştın; önce bekleme") else Rule(pkg, type, r, why)
+        return when (type) {
+            T_SLEEP -> Rule(pkg, type, 2, "uyku saati")
+            T_WORK -> if (noData || stg == 0) soft(1, "${p.workName().lowercase()} saati: her açılışta bekleme")
+                      else soft(2, "${p.workName().lowercase()} saati")
+            T_MORNING -> if (stg >= 1) soft(2, "güne telefonla başlamamak") else Rule(pkg, type, 1, "güne başlarken bekleme")
+            T_BED -> if (stg >= 2) soft(2, "uykuya hazırlık") else Rule(pkg, type, 1, "yatmadan önce bekleme")
+            T_SOCIAL -> Rule(pkg, type, 0, "kendi seçtiğin kullanım saati (günlük hak geçerli)")
+            else -> {
+                if (noData) return Rule(pkg, type, 0, "veri yok: ölçülüyor")
+                val m = minutesIn(a, p, pkg, type)
+                when {
+                    m >= 15 -> Rule(pkg, type, 1, "bu saatlerde günde ${m.roundToInt()} dk: bekleme")
+                    m < 3 && stg >= 1 -> soft(2, "bu saatlerde zaten kullanmıyorsun; kullanım buraya kaymasın")
+                    stg >= 3 -> soft(2, "kademe ilerledi")
+                    else -> Rule(pkg, type, if (m >= 5 || stg >= 2) 1 else 0, if (m >= 5 || stg >= 2) "bu saatlerde günde ${m.roundToInt()} dk: bekleme" else "az kullanılıyor: serbest")
+                }
+            }
+        }
+    }
+
+    /** Planı üretir (JSON). prev: bir önceki plan (fark için). */
+    fun build(ctx: Context, a: Analysis, p: Profile, prev: JSONObject?, stg: Int = stage): JSONObject {
+        val out = JSONObject().put("at", System.currentTimeMillis()).put("stage", stg).put("days", a.days).put("conf", a.conf)
+        out.put("m", JSONObject().put("total", a.totalAvg).put("opens", a.opensAvg).put("unlocks", a.unlocksAvg)
+            .put("peak", a.peakHour).put("morning", a.morning).put("night", a.night).put("work", a.atWork)
+            .put("esc", a.escapes.size).put("escMin", a.escapes.sumOf { it.minutes }).put("apps", a.apps.size)
+            .put("hourly", JSONArray(a.hourly.map { it.roundToInt() })))
+        val fj = JSONArray()
+        a.findings.forEach { fj.put(JSONObject().put("t", it.title).put("d", it.detail).put("l", it.level)) }
+        out.put("findings", fj)
+        val top = JSONArray()
+        a.apps.take(8).forEach { top.put(JSONObject().put("p", it.pkg).put("avg", it.avg).put("o", it.opens).put("s", it.session)
+            .put("pf", it.peakFrom).put("pt", it.peakTo).put("ps", it.peakShare).put("e", it.escapes)) }
+        out.put("top", top)
+        // kapsanan uygulamalar: verisi olanlar + veri yoksa kurulu dikkat dağıtıcılar
+        val stats = a.apps.associateBy { it.pkg }
+        val pkgs = LinkedHashSet<String>()
+        a.apps.forEach { pkgs += it.pkg }
+        if (a.days < 5) Apps.cache.filter { Auto.kindOf(it.pkg) in Plan.KINDS && !it.work }.forEach { pkgs += it.pkg }
+        // blok türü → kural vektörü
+        val present = (0..6).flatMap { d -> grid(p, d).toSet() }.toSet()
+        val typeRules = HashMap<Int, List<Rule>>()
+        for (t in present) typeRules[t] = pkgs.map { rule(a, p, stats[it], it, t, stg, ctx) }
+        fun flags(t: Int) = when (t) { T_SLEEP -> "mdg"; T_WORK -> "m"; else -> "" }
+        fun sig(t: Int) = typeRules[t]!!.joinToString(",") { "${it.pkg}=${it.r}" } + "|" + flags(t)
+        val order = intArrayOf(T_SLEEP, T_WORK, T_MORNING, T_BED, T_OTHER, T_SOCIAL)
+        val groups = LinkedHashMap<String, MutableList<Int>>()
+        for (t in order) if (t in present) groups.getOrPut(sig(t)) { ArrayList() } += t
+        val modes = JSONArray()
+        val typeMode = HashMap<Int, Int>()
+        var id = 90
+        for ((_, ts) in groups) {
+            val rules = typeRules[ts[0]]!!
+            val fl = flags(ts[0])
+            val free = rules.all { it.r == 0 } && fl.isEmpty()
+            if (free) { ts.forEach { typeMode[it] = -1 }; continue }
+            val mid = id++
+            ts.forEach { typeMode[it] = mid }
+            val rj = JSONArray()
+            for (t in ts) for (r in typeRules[t]!!) if (t == ts[0]) rj.put(JSONObject().put("p", r.pkg).put("r", r.r).put("w", r.why))
+            modes.put(JSONObject().put("id", mid).put("name", ts.joinToString(" · ") { typeName(it, p) })
+                .put("types", JSONArray(ts.toList())).put("mute", 'm' in fl).put("dnd", 'd' in fl).put("gray", 'g' in fl).put("rules", rj))
+        }
+        out.put("modes", modes)
+        // takvim: gün gün blokları sıkıştır, aynı günleri birleştir
+        val dayRuns = (0..6).map { d ->
+            val g = grid(p, d); val runs = ArrayList<IntArray>()
+            var s = 0
+            for (m in 1..1440) if (m == 1440 || g[m] != g[s]) { val mode = typeMode[g[s]] ?: -1; if (mode >= 0) runs += intArrayOf(s, m, mode); s = m }
+            runs
+        }
+        val slots = JSONArray()
+        val done = BooleanArray(7)
+        for (d in 0..6) {
+            if (done[d]) continue
+            var mask = 1 shl d
+            val key = dayRuns[d].joinToString(";") { it.joinToString(",") }
+            for (e in d + 1..6) if (!done[e] && dayRuns[e].joinToString(";") { it.joinToString(",") } == key) { mask = mask or (1 shl e); done[e] = true }
+            done[d] = true
+            for (r in dayRuns[d]) slots.put(JSONObject().put("d", mask).put("s", r[0]).put("e", r[1]).put("m", r[2]))
+        }
+        out.put("slots", slots)
+        // saat şeridi için: gün başına 24 saatlik mod
+        val strip = JSONArray()
+        for (d in 0..6) { val g = grid(p, d); strip.put(JSONArray((0..23).map { typeMode[g[it * 60 + 30]] ?: -1 })) }
+        out.put("strip", strip)
+        // günlük haklar
+        val pct = doubleArrayOf(0.10, 0.15, 0.25)[p.tempo.coerceIn(0, 2)]
+        val prevLim = HashMap<String, Int>()
+        prev?.optJSONArray("apps")?.let { arr -> for (i in 0 until arr.length()) arr.getJSONObject(i).let { prevLim[it.getString("p")] = it.optInt("to") } }
+        val kindAvg = HashMap<Int, Int>()
+        a.apps.forEach { kindAvg[Auto.kindOf(it.pkg)] = (kindAvg[Auto.kindOf(it.pkg)] ?: 0) + it.avg }
+        val week7 = a.raw.filter { it.ago <= 7 }
+        val appsJ = JSONArray()
+        for (st in a.apps) {
+            if (st.avg < 15 || st.pkg in p.needed) continue
+            val k = Auto.kindOf(st.pkg)
+            val tgt = if (k == Auto.SOCIAL || k == Auto.VIDEO) p.socialMin else Plan.target(k)
+            val floor = max(Plan.MIN_FLOOR, r5(tgt * st.avg.toDouble() / maxOf(1, kindAvg[k] ?: 1)))
+            val c = prevLim[st.pkg] ?: 0
+            val ok = week7.count { it.min(st.pkg) <= (if (c > 0) c else st.avg) }
+            val (to, v) = when {
+                c <= 0 -> if (st.avg <= floor) floor to "hedefte" else max(floor, r5(st.avg * (1 - pct))) to "ilk adım"
+                ok >= 5 -> max(floor, c - max(5, r5(c * pct))).let { it to if (it == c) "hedefte" else "bir adım ileri" }
+                ok >= 3 -> c to "aynı hakla tekrar"
+                else -> min(max(c, st.avg), c + max(5, r5(c * pct / 2))) to "bir adım geri"
+            }
+            appsJ.put(JSONObject().put("p", st.pkg).put("from", c).put("to", to).put("v", v).put("avg", st.avg).put("ok", ok))
+        }
+        out.put("apps", appsJ)
+        out.put("diff", diff(ctx, prev, out, p))
+        return out
+    }
+
+    private fun r5(x: Double): Int = max(5, (x / 5.0).roundToInt() * 5)
+
+    private fun ruleMap(plan: JSONObject?): Map<String, Int> {
+        val m = HashMap<String, Int>()
+        val modes = plan?.optJSONArray("modes") ?: return m
+        for (i in 0 until modes.length()) {
+            val o = modes.getJSONObject(i); val nm = o.getString("name"); val rs = o.getJSONArray("rules")
+            for (j in 0 until rs.length()) rs.getJSONObject(j).let { m["${it.getString("p")}@$nm"] = it.getInt("r") }
+        }
+        return m
+    }
+
+    private fun diff(ctx: Context, prev: JSONObject?, cur: JSONObject, p: Profile): JSONArray {
+        val out = JSONArray()
+        if (prev == null) return out
+        val ps = prev.optInt("stage"); val cs = cur.optInt("stage")
+        if (cs > ps) out.put("Kademe $ps → $cs: geçen hafta iyi gitti, kısıtlar bir adım ilerledi.")
+        if (cs < ps) out.put("Kademe $ps → $cs: geçen hafta zorlandın, bir adım geri çekildik. Bu başarısızlık değil, ayar.")
+        val a = ruleMap(prev); val b = ruleMap(cur)
+        val word = arrayOf("serbest", "bekleme", "kapalı")
+        var n = 0
+        for ((k, v) in b) {
+            val old = a[k] ?: continue
+            if (old != v && n < 8) { val (pkg, mode) = k.split("@", limit = 2); out.put("${Apps.labelOf(ctx, pkg)} · $mode: ${word[old]} → ${word[v]}"); n++ }
+        }
+        val pa = cur.optJSONArray("apps") ?: JSONArray()
+        for (i in 0 until pa.length()) pa.getJSONObject(i).let { o ->
+            if (o.optInt("from") > 0 && o.optInt("from") != o.optInt("to"))
+                out.put("${Apps.labelOf(ctx, o.getString("p"))} hakkı ${o.optInt("from")} → ${o.optInt("to")} dk (${o.optInt("ok")}/7 gün tuttu)")
+        }
+        if (out.length() == 0) out.put("Değişiklik yok: aynı planla bir hafta daha.")
+        return out
+    }
+
+    /** Geçen haftanın başarısına göre kademe. */
+    fun nextStage(a: Analysis, prev: JSONObject?): Int {
+        val cur = stage
+        if (prev == null) return cur
+        val apps = prev.optJSONArray("apps") ?: JSONArray()
+        val week7 = a.raw.filter { it.ago <= 7 }
+        if (week7.isEmpty()) return cur
+        var ok = 0; var all = 0
+        for (i in 0 until apps.length()) apps.getJSONObject(i).let { o ->
+            val lim = o.optInt("to"); if (lim <= 0) return@let
+            all += week7.size; ok += week7.count { it.min(o.getString("p")) <= lim }
+        }
+        val ratio = if (all == 0) 1.0 else ok.toDouble() / all
+        val esc = a.escapes.count { System.currentTimeMillis() - it.at < 7 * 86_400_000L }
+        return when { ratio >= 0.7 && esc <= 1 -> cur + 1; ratio < 0.4 || esc >= 4 -> cur - 1; else -> cur }.coerceIn(0, 3)
+    }
+
+    // ================================================================ uygulama
+
+    val current: JSONObject? get() = Db.flagStr("smartPlan").takeIf { it.isNotEmpty() }?.let { runCatching { JSONObject(it) }.getOrNull() }
+    val pendingPlan: JSONObject? get() = Db.flagStr("smartPending").takeIf { it.isNotEmpty() }?.let { runCatching { JSONObject(it) }.getOrNull() }
+    fun setPending(p: JSONObject?) = Db.setFlagStr("smartPending", p?.toString() ?: "")
+
+    fun isPlanMode(id: Int) = id in 90..99
+
+    /** Planı uygular: eski takvim bir kez saklanır, takvim ve plan modları tamamen planınkiyle değişir. */
+    fun apply(ctx: Context, plan: JSONObject, p: Profile) {
+        if (Db.flagStr("smartBackup").isEmpty()) {
+            val sch = JSONArray(); Db.schedule.forEach { sch.put(it.toJson()) }
+            Db.setFlagStr("smartBackup", JSONObject().put("schedule", sch).toString())
+        }
+        Db.modes.removeAll { isPlanMode(it.id) }
+        val modes = plan.getJSONArray("modes")
+        for (i in 0 until modes.length()) {
+            val o = modes.getJSONObject(i)
+            val m = Mode(o.getInt("id"), o.getString("name")).apply {
+                mute = o.optBoolean("mute"); dnd = o.optBoolean("dnd"); gray = o.optBoolean("gray")
+                val rs = o.getJSONArray("rules")
+                for (j in 0 until rs.length()) rs.getJSONObject(j).let { when (it.getInt("r")) { 2 -> block += it.getString("p"); 1 -> friction += it.getString("p") } }
+            }
+            Db.modes += m
+        }
+        Db.schedule.clear()
+        val slots = plan.getJSONArray("slots")
+        for (i in 0 until slots.length()) slots.getJSONObject(i).let { Db.schedule += Slot(it.getInt("d"), it.getInt("s"), it.getInt("e"), it.getInt("m")) }
+        Db.saveModes(); Db.saveSchedule()
+        // kategori kuralları: modlar ve uygulama hakları yönetir
+        for (k in Plan.KINDS) { Db.setCatRule(k, 0); Db.setCatLimit(k, 0) }
+        val apps = plan.optJSONArray("apps") ?: JSONArray()
+        val owned = JSONArray()
+        for (i in 0 until apps.length()) apps.getJSONObject(i).let { o -> Db.edit(o.getString("p")) { it.limit = o.optInt("to") }; owned.put(o.getString("p")) }
+        // artık hakkı olmayan (gerekli işaretlenen vb.) uygulamaların plan limitini kaldır
+        val prevOwned = runCatching { JSONArray(Db.flagStr("smartOwned").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
+        val now = (0 until owned.length()).map { owned.getString(it) }.toSet()
+        for (i in 0 until prevOwned.length()) prevOwned.getString(i).let { pk -> if (pk !in now) Db.edit(pk) { it.limit = 0 } }
+        Db.setFlagStr("smartOwned", owned.toString())
+        stage = plan.optInt("stage")
+        Db.setFlagStr("smartPlan", plan.toString())
+        setPending(null)
+        Plan.level = p.tempo
+        Plan.phase = 2
+        Plan.week = Plan.week + 1
+        Plan.since = System.currentTimeMillis()
+        Db.setFlagStr("planProp", "")
+        FocusService.poke()
+    }
+
+    /** Planı durdurur, eski takvime döner. */
+    fun stop() {
+        Db.modes.removeAll { isPlanMode(it.id) }
+        val b = runCatching { JSONObject(Db.flagStr("smartBackup")) }.getOrNull()
+        Db.schedule.clear()
+        b?.optJSONArray("schedule")?.let { a -> for (i in 0 until a.length()) Db.schedule += Slot.from(a.getJSONObject(i)) }
+        Db.saveModes(); Db.saveSchedule()
+        val owned = runCatching { JSONArray(Db.flagStr("smartOwned").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
+        for (i in 0 until owned.length()) owned.getString(i).let { pk -> Db.edit(pk) { it.limit = 0 } }
+        Db.setFlagStr("smartOwned", "[]")
+        Db.setFlagStr("smartBackup", "")
+        Db.setFlagStr("smartPlan", "")
+        setPending(null)
+        Plan.phase = 0
+        Plan.week = 0
+        FocusService.poke()
+    }
+
+    /** Hafta dolunca arka planda yeni planı hazırlar. */
+    fun weeklyIfDue(ctx: Context) {
+        if (Plan.phase != 2 || current == null || pendingPlan != null) return
+        if (System.currentTimeMillis() - Plan.since < 7 * 86_400_000L) return
+        val p = profile
+        val a = analyze(ctx, p)
+        val prev = current
+        setPending(build(ctx, a, p, prev, nextStage(a, prev)).put("weekly", true))
+    }
+}
