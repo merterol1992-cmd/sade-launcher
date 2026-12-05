@@ -313,16 +313,18 @@ class SettingsActivity : PageActivity() {
         }
         note("Gece kullanımın varsa Uyku modu önce 23:30'dan başlar, iyi giden her hafta 30 dk öne gelir.")
 
-        section("Riskli saatler")
-        note("Plan her hafta son ${Rhythm.KEEP_DAYS} güne kadar olan kullanımı saat saat inceler. Kullanım belli saatlere yığılıyorsa (okuldan/işten dönüş, öğle arası, kahvaltı…) o saatlere bekleme ya da kapalı pencere önerir; dağınıksa yalnızca günlük hak uygular. Veri çoğaldıkça pencereler isabetlenir; en az ${Rhythm.MIN_DAYS} gün gerekir.")
-        val wins = Plan.windows()
-        if (wins.isEmpty()) note("Şu an pencere yok.")
-        wins.forEachIndexed { i, aw ->
-            action("${Auto.kindName(aw.w.kind)} · ${aw.w.text()} · ${if (aw.act == 2) "kapalı" else "bekleme"}  ✕", 16f) {
-                slowConfirm("Pencere kaldırılsın mı?", "${Auto.kindName(aw.w.kind)} bu saatlerde serbest kalır.", 0) { Plan.removeWindow(i); recreate() }
-            }
+        section("Takvim ve modlar")
+        note("Plan uygulama uygulama, saat saat son ${Rhythm.KEEP_DAYS} güne kadar olan kullanımı inceler. Kullanım belli saatlere yığılıyorsa (okul/iş dönüşü, öğle arası, kahvaltı…) o saatlere \"Plan · Yoğun saat\" modu, dağınıksa gün boyu \"Plan · Gün boyu\" modu kurar ve çok kullanılan her uygulamaya kendi ortalamasından kademeli inen günlük hak koyar. Veri azsa ya da dağınıksa öneride söyler. Kendi takvim dilimlerin silinmez; çakışan saatlerde ikisinin kısıtı birlikte geçerli olur.")
+        val ps = Plan.planSlots()
+        if (ps.isEmpty()) note("Şu an planın takvim dilimi yok.")
+        for (sl in ps) note("${sl.daysText()} ${Plan.hhmm(sl.start)}–${Plan.hhmm(sl.end)} · ${Plan.planModeName(sl.mode)}")
+        if (Plan.phase == 2) action("Şimdi analiz et ve takvimi kur  ›", 17f, Look.accent) {
+            toast("Kullanım inceleniyor…")
+            Thread {
+                runCatching { Plan.reanalyze(applicationContext) }
+                runOnUiThread { if (!isFinishing) planProposal { recreate() } }
+            }.start()
         }
-
         section(if (Plan.active) "Plan" else "Başlat")
         if (!Plan.active) {
             val has = Plan.hasHistory(this)
@@ -342,7 +344,7 @@ class SettingsActivity : PageActivity() {
             }
         } else {
             action("Planı durdur", 16f, Look.gray) {
-                slowConfirm("Plan durdurulsun mu?", "Şu anki haklar olduğu gibi kalır; haftalık öneriler gelmez.", 0) { Plan.stop(); recreate() }
+                slowConfirm("Plan durdurulsun mu?", "Planın modları ve takvim dilimleri kaldırılır; haklar olduğu gibi kalır, haftalık öneriler gelmez.", 0) { Plan.stop(); recreate() }
             }
         }
         if (!Usage.granted(this)) note("Plan için Kullanım erişimi izni gerekli: Kurulum ve izinler.")

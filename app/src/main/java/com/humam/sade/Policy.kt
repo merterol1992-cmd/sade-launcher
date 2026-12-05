@@ -42,16 +42,36 @@ object Policy {
         val m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         val d = dayIndex(cal)
         prayerWindow(cal, m)?.let { end -> Db.mode(Db.PRAYER_MODE)?.let { return Active(it, at(cal, 0, end), false) } }
+        // Kademeli planın dilimleri kullanıcının dilimleriyle birleşir: ikisinin kısıtları birlikte geçerli.
+        var user: Pair<Mode, Long>? = null
+        var plan: Pair<Mode, Long>? = null
         for (s in Db.schedule) {
             val mode = Db.mode(s.mode) ?: continue
-            if (s.start < s.end) {
-                if (s.has(d) && m >= s.start && m < s.end) return Active(mode, at(cal, 0, s.end), false)
+            val end: Long = if (s.start < s.end) {
+                if (s.has(d) && m >= s.start && m < s.end) at(cal, 0, s.end) else null
             } else if (s.start > s.end) { // gece yarısını geçen dilim
-                if (s.has(d) && m >= s.start) return Active(mode, at(cal, 1, s.end), false)
-                if (s.has((d + 6) % 7) && m < s.end) return Active(mode, at(cal, 0, s.end), false)
-            }
+                if (s.has(d) && m >= s.start) at(cal, 1, s.end)
+                else if (s.has((d + 6) % 7) && m < s.end) at(cal, 0, s.end) else null
+            } else null
+            if (end == null) continue
+            if (Plan.isPlanMode(s.mode)) { if (plan == null) plan = mode to end } else if (user == null) user = mode to end
+            if (user != null && plan != null) break
         }
+        val u = user; val p = plan
+        if (u != null && p != null) return Active(merge(p.first, u.first), minOf(u.second, p.second), false)
+        if (u != null) return Active(u.first, u.second, false)
+        if (p != null) return Active(p.first, p.second, false)
         return Active(Db.freeMode, null, false)
+    }
+
+    /** Plan modu + kullanıcının modu: engeller ve beklemeler birleşir; kullanıcının mod kimliği korunur. */
+    private fun merge(plan: Mode, user: Mode): Mode {
+        if (user.id == 0) return plan
+        return Mode(user.id, "${user.name} + plan").apply {
+            block.addAll(user.block); block.addAll(plan.block)
+            friction.addAll(user.friction); friction.addAll(plan.friction); friction.removeAll(block)
+            mute = user.mute || plan.mute; dnd = user.dnd || plan.dnd; gray = user.gray || plan.gray
+        }
     }
 
     /**
@@ -149,15 +169,6 @@ object Policy {
         if (k != Auto.NONE) {
             val rule = Db.catRule(k)
             if (rule == 2) return Decision.Block("${Auto.kindName(k)} kapalı (kategori kuralı).", null)
-            // plan penceresi: kullanımın yığıldığı saatlerde bekleme ya da kapalı
-            val win = Plan.windowAt(k, now)
-            if (win != null && win.first.act == 2 && !Db.isWork(pkg)) {
-                val why = "Plan: ${Auto.kindName(k)} ${win.first.w.text()} kapalı."
-                val wl = Db.workCap > 0 && Db.workCap - Stats.workUsedTotal(ctx) / 60_000 > 0
-                if (wl) return Decision.Friction(false, workOnly = true, reason = why)
-                return Decision.Block(why, win.second)
-            }
-            if (win != null) catFriction = true
             val lim = Db.catLimit(k)
             if (lim > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
                 val used = Stats.catTodayMs(ctx, k) / 60_000
@@ -187,7 +198,7 @@ object Policy {
     fun watched(pkg: String): Boolean {
         val c = Db.cfg(pkg)
         val k = Auto.kindOf(pkg)
-        val cat = k != Auto.NONE && (Db.catRule(k) == 1 || Db.catLimit(k) > 0 || Plan.windowAt(k) != null)
+        val cat = k != Auto.NONE && (Db.catRule(k) == 1 || Db.catLimit(k) > 0)
         return c.friction || c.limit > 0 || cat || pkg in current().mode.friction
     }
 
