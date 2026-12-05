@@ -74,6 +74,8 @@ object Plan {
         if (phase > 0 && Smart.current == null) phase = 0
         Thread {
             runCatching { Rhythm.collect(app) }
+            // bu sürümle plan kullanılmayan uygulamaları da kapsıyor: mevcut planı bir kez yeniden kur
+            if (Smart.current != null && Db.flagStr("planKnown").isEmpty()) runCatching { Apps.load(app); Smart.rebuild(app) }
             runCatching { Smart.periodTick(app) }
             runCatching { Smart.weeklyIfDue(app) }
         }.start()

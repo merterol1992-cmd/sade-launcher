@@ -476,6 +476,7 @@ object Yol {
             if (at > 0) break
         }
         if (at == 0L) return
+        sp.edit().putLong("ezanAt", at).apply()
         try {
             if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -484,6 +485,37 @@ object Yol {
             am.setWindow(AlarmManager.RTC_WAKEUP, at, 60_000L, pi)
         }
     }
+
+    /** Vakte göre teşvik: (metin, kaynak). Gün gün sırayla değişir. */
+    private val EZAN_TEXTS = mapOf(
+        0 to listOf(
+            "Sabah namazını kılan, Allah'ın koruması altındadır." to "Müslim, Mesâcid 261",
+            "Yatsıyı cemaatle kılan gecenin yarısını, sabahı da cemaatle kılan bütün geceyi ihya etmiş gibidir." to "Müslim, Mesâcid 260",
+            "Namaz, hayâsızlıktan ve kötülükten alıkoyar." to "Ankebût 29:45"),
+        2 to listOf(
+            "Sabır ve namazla Allah'tan yardım dileyin." to "Bakara 2:45",
+            "Beni anmak için namaz kıl." to "Tâhâ 20:14",
+            "Beş vakit namaz, kapısının önünden akan bir nehirde günde beş kez yıkanmak gibidir." to "Buhârî, Mevâkît 6; Müslim, Mesâcid 283"),
+        3 to listOf(
+            "Namazlara ve orta namaza devam edin." to "Bakara 2:238",
+            "İkindi namazını terk edenin ameli boşa gider." to "Buhârî, Mevâkît 15",
+            "Sabır ve namazla Allah'tan yardım dileyin." to "Bakara 2:45"),
+        4 to listOf(
+            "Gündüzün iki ucunda ve gecenin ilk saatlerinde namaz kıl; iyilikler kötülükleri giderir." to "Hûd 11:114",
+            "Beni anmak için namaz kıl." to "Tâhâ 20:14",
+            "Namaz, hayâsızlıktan ve kötülükten alıkoyar." to "Ankebût 29:45"),
+        5 to listOf(
+            "Yatsıyı cemaatle kılan, gecenin yarısını ihya etmiş gibidir." to "Müslim, Mesâcid 260",
+            "Gecenin bir kısmında da sana mahsus nafile olarak teheccüd kıl." to "İsrâ 17:79",
+            "Beş vakit namaz, kapısının önünden akan bir nehirde günde beş kez yıkanmak gibidir." to "Buhârî, Mevâkît 6; Müslim, Mesâcid 283"))
+
+    fun ezanText(idx: Int): Pair<String, String> {
+        val l = EZAN_TEXTS[idx] ?: return BENNA[0] to "$BENNA_SRC, 1"
+        return l[Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % l.size]
+    }
+
+    /** Sonraki ezan bildiriminin saati (0 = kurulu değil) */
+    fun nextEzanAt(): Long = sp.getLong("ezanAt", 0L)
 
     fun showEzan(ctx: Context) {
         init(ctx)
@@ -502,8 +534,8 @@ object Yol {
         val n = Notification.Builder(ctx, CH)
             .setSmallIcon(R.drawable.ic_bell)
             .setContentTitle("$name vakti girdi")
-            .setContentText(BENNA[0])
-            .setStyle(Notification.BigTextStyle().bigText("${BENNA[0]}\n— $BENNA_SRC, 1"))
+            .setContentText(ezanText(idx).first)
+            .setStyle(Notification.BigTextStyle().bigText(ezanText(idx).let { "${it.first}\n— ${it.second}" }))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)

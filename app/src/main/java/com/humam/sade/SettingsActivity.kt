@@ -719,6 +719,25 @@ class SettingsActivity : PageActivity() {
         section("Hatırlatıcılar")
         toggle("Vakit girince \"Namaza kalk\" bildirimi", Yol.flag("ezan", true)) { Yol.setFlag("ezan", it); Yol.scheduleEzan(this) }
         toggle("Kılmadıysan sor (vakitten 40 dk sonra)", Db.flag("namazAsk", true)) { Db.setFlag("namazAsk", it) }
+        run {
+            // hatırlatmaların durumu: neden gelmediğini görmek için
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            val chOff = nm.getNotificationChannel("ezan")?.importance == android.app.NotificationManager.IMPORTANCE_NONE
+            val at = Yol.nextEzanAt()
+            val lines = listOf(
+                (if (Db.hasLocation) "✓ Konum var" else "✕ Konum yok: önce aşağıdan konumu al"),
+                (if (Reminders.canNotify(this)) "✓ Bildirim izni açık" else "✕ Bildirim izni kapalı"),
+                (if (chOff) "✕ \"Ezan vakti\" bildirim kanalı kapalı" else "✓ Ezan kanalı açık"),
+                (if (Yol.flag("ezan", true) && at > System.currentTimeMillis()) "✓ Sonraki: " + java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale("tr")).format(java.util.Date(at)) else "✕ Sonraki ezan kurulu değil"),
+                (if (Koc.enabled) "✓ Akıllı bildirimler açık" else "◐ Akıllı bildirimler kapalı (\"Kıldın mı?\" yine gelir)"),
+                (if (FocusService.instance != null) "✓ Odak servisi çalışıyor" else "✕ Odak servisi kapalı: \"Kıldın mı?\" ve vakit uyarıları gelmez"))
+            note(lines.joinToString("\n"))
+            action("Deneme bildirimi gönder  ›", 15f, Look.accent) {
+                if (!Reminders.canNotify(this)) { if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9); return@action }
+                if (chOff) { startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "ezan")); return@action }
+                Yol.showEzan(this); Yol.scheduleEzan(this); toast("Gönderildi. Gelmediyse telefonun bildirim ayarlarına bak.")
+            }
+        }
         note("Bildirimdeki \"Kıldım\" düğmesi namazı Dava Yolum'a işler; \"20 dk sonra sor\" erteler. Yalnızca ekran açıkken sorar. Bildirim gönderme izni gerekir.")
         toggle("Vakte 10 dk kala uyar (dikkat dağıtıcıdaysan)", Db.flag("namazSoon", true)) { Db.setFlag("namazSoon", it) }
 

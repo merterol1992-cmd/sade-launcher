@@ -186,7 +186,9 @@ object Policy {
             }
             catFriction = catFriction || rule == 1
         }
-        if (c.friction || pkg in a.mode.friction || catFriction) {
+        // akıllı plan sürerken sonradan yüklenen dikkat dağıtıcı: haftalık kontrole kadar bekletmeli
+        val unknownToPlan = Smart.isPlanMode(a.mode.id) && kind in Plan.KINDS && pkg !in Smart.profile.needed && !Smart.known(pkg)
+        if (c.friction || pkg in a.mode.friction || catFriction || unknownToPlan) {
             val end = Db.sessionEnd(pkg)
             val left = Db.sessionLeft(pkg)
             val grace = if (Db.isWork(pkg)) 10 * 60_000L else Db.LEAVE_GRACE

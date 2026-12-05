@@ -257,6 +257,12 @@ object Smart {
         val esc = st?.escapes ?: 0
         if (pkg in p.needed) return if (type == T_SLEEP) Rule(pkg, type, 1, "gerekli; uykuda yalnızca bekleme")
             else Rule(pkg, type, 0, "gerekli olarak işaretledin")
+        // hiç ya da çok az kullanılan (günde 3 dk altı): kapatmanın bedeli yok, kaçış yeri olmasın
+        if (!noData && (st == null || st.avg < 3)) return when (type) {
+            T_SOCIAL -> Rule(pkg, type, 0, "kendi seçtiğin kullanım saati")
+            T_SLEEP -> Rule(pkg, type, 2, "uyku saati")
+            else -> Rule(pkg, type, 2, "kullanmıyorsun; başka uygulama kapanınca buraya kaçılmasın")
+        }
         fun soft(r: Int, why: String): Rule =
             if (r == 2 && esc >= 3 && type != T_SLEEP) Rule(pkg, type, 1, "engeli ${esc} kez kaçışla aştın; önce bekleme") else Rule(pkg, type, r, why)
         return when (type) {
@@ -297,7 +303,8 @@ object Smart {
         val stats = a.apps.associateBy { it.pkg }
         val pkgs = LinkedHashSet<String>()
         a.apps.forEach { pkgs += it.pkg }
-        if (a.days < 5) Apps.cache.filter { Auto.kindOf(it.pkg) in Plan.KINDS && !it.work }.forEach { pkgs += it.pkg }
+        // kullanılmayanlar da plana girer: biri kapanınca kullanım onlara kaymasın
+        Apps.cache.filter { Auto.kindOf(it.pkg) in Plan.KINDS && !it.work }.forEach { pkgs += it.pkg }
         // blok türü → kural vektörü
         val present = (0..6).flatMap { d -> grid(p, d).toSet() }.toSet()
         val typeRules = HashMap<Int, List<Rule>>()
@@ -440,6 +447,16 @@ object Smart {
 
     fun isPlanMode(id: Int) = id in 90..99
 
+    private var knownRaw: String? = null
+    private var knownSet: Set<String> = emptySet()
+    /** Plan bu uygulamayı biliyor mu (plan kurulduktan sonra yüklenenler bilmez) */
+    fun known(pkg: String): Boolean {
+        val raw = Db.flagStr("planKnown")
+        if (raw.isEmpty()) return true
+        if (raw != knownRaw) { knownRaw = raw; knownSet = runCatching { JSONArray(raw).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } }.getOrDefault(emptySet()) }
+        return pkg in knownSet
+    }
+
     private var limCacheRaw: String? = null
     private var limCache: Map<String, Int> = emptyMap()
     /** Planın bu uygulama için koyduğu günlük hak (0 = yok) */
@@ -508,6 +525,10 @@ object Smart {
         val slots = plan.getJSONArray("slots")
         for (i in 0 until slots.length()) slots.getJSONObject(i).let { Db.schedule += Slot(it.getInt("d"), it.getInt("s"), it.getInt("e"), it.getInt("m")) }
         Db.saveModes(); Db.saveSchedule()
+        // planın tanıdığı uygulamalar (sonradan kurulanlar bekletilir)
+        val known = JSONArray()
+        for (i in 0 until modes.length()) modes.getJSONObject(i).getJSONArray("rules").let { rs -> for (j in 0 until rs.length()) known.put(rs.getJSONObject(j).getString("p")) }
+        Db.setFlagStr("planKnown", known.toString())
         // kategori kuralları: modlar ve uygulama hakları yönetir
         for (k in Plan.KINDS) { Db.setCatRule(k, 0); Db.setCatLimit(k, 0) }
         migrateOwned(plan)
