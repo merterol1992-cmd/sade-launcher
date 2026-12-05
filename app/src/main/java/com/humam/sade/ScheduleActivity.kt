@@ -44,6 +44,20 @@ class ScheduleActivity : PageActivity() {
             })
             list.addView(label(s.daysText(), 13f, Look.dim))
         }
+        // kademeli planın koyduğu saat pencereleri (modlardan bağımsız, kategori bazlı)
+        val wins = Plan.windows()
+        if (Plan.active) {
+            list.addView(label("Kademeli plan", 13f, Look.accent).apply { setPadding(0, dp(24), 0, 0) })
+            if (Plan.nightNow > 0) list.addView(label("Gece sınırı: ${Plan.hhmm(Plan.nightNow)} sonrası Uyku", 15f).apply { setPadding(0, dp(8), 0, 0) })
+            if (wins.isEmpty()) list.addView(label("Riskli saat penceresi yok (veri yetersiz ya da kullanım dağınık).", 13f, Look.dim).apply { setPadding(0, dp(8), 0, 0) })
+            for (aw in wins) {
+                list.addView(label("${Auto.kindName(aw.w.kind)} · ${if (aw.act == 2) "kapalı" else "bekleme"}  ${aw.w.text()}", 15f).apply {
+                    setPadding(0, dp(8), 0, 0)
+                    setOnClickListener { startActivity(android.content.Intent(this@ScheduleActivity, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "plan")) }
+                })
+            }
+            list.addView(label("Bu pencereler modu değiştirmez; yalnızca o kategoriye, o saatlerde uygulanır.", 12f, Look.dim))
+        }
     }
 
     /** Sırasıyla: günler → başlangıç → bitiş → mod. existing null ise yeni dilim. */
