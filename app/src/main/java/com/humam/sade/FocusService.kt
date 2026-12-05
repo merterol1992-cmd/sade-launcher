@@ -328,6 +328,9 @@ class FocusService : AccessibilityService() {
             warning -> "${((warnUntil - now) / 1000) + 1} sn sonra kapanacak"
             work -> "iş/ders  ·  " + String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit
             else -> String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
+        }.let { full ->
+            // dokununca kısa görünüm: yalnızca süre
+            if (Db.flag("counterCompact") && !warning) String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) else full
         }
         val tv = counter ?: try {
             val v = android.widget.TextView(this).apply {
@@ -343,20 +346,44 @@ class FocusService : AccessibilityService() {
             }
             val sbId = resources.getIdentifier("status_bar_height", "dimen", "android")
             val sb = if (sbId > 0) resources.getDimensionPixelSize(sbId) else dp(24)
+            // sayaç sürüklenebilir (uygulamanın düğmelerini kapatmasın); yeri hatırlanır
             val lp = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.END
-                x = dp(10)
-                y = sb + dp(6)
+                x = Db.flagInt("counterX").takeIf { it > 0 } ?: dp(10)
+                y = Db.flagInt("counterY").takeIf { it > 0 } ?: (sb + dp(6))
             }
-            (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var moved = false
+            v.setOnTouchListener { view, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        downX = e.rawX; downY = e.rawY; startX = lp.x; startY = lp.y; moved = false
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - downX; val dy = e.rawY - downY
+                        if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) moved = true
+                        if (moved) {
+                            val dm = resources.displayMetrics
+                            lp.x = (startX - dx).toInt().coerceIn(0, dm.widthPixels - view.width)  // END'e göre: sağa çekince x azalır
+                            lp.y = (startY + dy).toInt().coerceIn(0, dm.heightPixels - view.height)
+                            runCatching { wm.updateViewLayout(view, lp) }
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        if (moved) { Db.setFlagInt("counterX", lp.x.coerceAtLeast(1)); Db.setFlagInt("counterY", lp.y.coerceAtLeast(1)) }
+                        else { Db.setFlag("counterCompact", !Db.flag("counterCompact")); updateCounter() }
+                    }
+                }
+                true
+            }
+            wm.addView(v, lp)
             counter = v
             v
         } catch (e: Exception) {
