@@ -467,6 +467,7 @@ object Smart {
         Db.setFlagStr("smartPlan", plan.toString())
         setPending(null)
         Plan.level = p.tempo
+        Plan.nightNow = 0
         Plan.phase = 2
         Plan.week = Plan.week + 1
         Plan.since = System.currentTimeMillis()

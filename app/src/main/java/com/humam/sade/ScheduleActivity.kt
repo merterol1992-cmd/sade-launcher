@@ -44,9 +44,11 @@ class ScheduleActivity : PageActivity() {
             })
             list.addView(label(s.daysText(), 13f, Look.dim))
         }
-        if (Plan.active) {
-            list.addView(label("\"Plan ·\" dilimlerini kademeli plan her hafta yeniler. Kendi dilimlerinle çakışırsa ikisinin kısıtı birlikte geçerli olur.", 12f, Look.dim).apply { setPadding(0, dp(20), 0, 0) })
-            if (Plan.nightNow > 0) list.addView(label("Gece sınırı: ${Plan.hhmm(Plan.nightNow)} sonrası Uyku", 13f, Look.dim))
+        if (Smart.current != null) {
+            list.addView(label("Bu takvimi Akıllı plan yönetiyor; haftalık kontrolde yeniden yazılır. Gerekçeleri görmek için dokun  ›", 13f, Look.accent).apply {
+                setPadding(0, dp(20), 0, 0)
+                setOnClickListener { startActivity(android.content.Intent(this@ScheduleActivity, SmartActivity::class.java)) }
+            })
         }
     }
 
