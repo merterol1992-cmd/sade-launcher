@@ -62,14 +62,24 @@ class SetupActivity : BaseActivity() {
             !Perms.isDefaultHome(ctx) || FocusService.instance == null || !Usage.granted(ctx) || !NotifService.granted(ctx)
 
         /** Mağaza dışından kurulan uygulamada Erişilebilirlik kilitli mi (Android 13+) */
-        fun restricted(ctx: Context): Boolean {
+        fun restricted(ctx: Context): Boolean = restrictedState(ctx) == true
+
+        /** true kilitli · false açık · null telefon söylemiyor */
+        fun restrictedState(ctx: Context): Boolean? {
             if (Build.VERSION.SDK_INT < 33) return false
             return runCatching {
                 val ao = ctx.getSystemService(AppOpsManager::class.java)
                 val m = ao.unsafeCheckOpNoThrow("android:access_restricted_settings", ctx.applicationInfo.uid, ctx.packageName)
                 m != AppOpsManager.MODE_ALLOWED
-            }.getOrDefault(false)
+            }.getOrNull()
         }
+
+        /** Play Store dışından mı kuruldu */
+        fun sideloaded(ctx: Context): Boolean = runCatching {
+            val src = if (Build.VERSION.SDK_INT >= 30) ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName
+                      else @Suppress("DEPRECATION") ctx.packageManager.getInstallerPackageName(ctx.packageName)
+            src != "com.android.vending"
+        }.getOrDefault(true)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -132,6 +142,20 @@ class SetupActivity : BaseActivity() {
             "Telefonu açınca ilk Sadece Telefon karşılasın. İstediğin zaman eski ana ekranına dönebilirsin.",
             listOf("Aşağıdaki düğmeye bas.", "Çıkan listede \"Sadece Telefon\"u seç.", if (samsung || xi) "\"Varsayılan olarak ayarla\" ya da \"Her zaman\"a bas." else "\"Varsayılan olarak ayarla\"ya bas."),
             "Ana ekran yap", { Perms.isDefaultHome(it) }, { a -> Perms.items(a).first { it.id == "home" }.open(a) })
+        // Android 13+: mağaza dışı kurulumda Erişilebilirlik ve Bildirim okuma kilitli gelir; önce bu kilit açılır
+        if (Build.VERSION.SDK_INT >= 33 && sideloaded(this)) list += Step("restrict", "Önce kilidi aç",
+            "Android, Play Store dışından kurulan uygulamalarda bazı izinleri kilitli getirir. Bu kilit bir kez açılır; sonraki adımlar normal çalışır.",
+            listOfNotNull(
+                "\"1. Dene\"ye bas; açılan sayfada \"Sadece Telefon · Odak\" anahtarına dokun.",
+                "\"Kısıtlanmış ayar\" uyarısı çıkacak: \"Tamam\" de ve buraya dön.",
+                "\"2. Kilidi aç\"a bas; açılan uygulama bilgisinde sağ üstteki ⋮ (üç nokta) › \"Kısıtlanmış ayarlara izin ver\".",
+                if (xi) "Xiaomi'de ⋮ yoksa: aynı sayfada aşağı kaydır, \"Kısıtlanmış ayarlara izin ver\" satırını ara." else null,
+                "Telefon şifreni gir, buraya dön."
+            ),
+            "2. Kilidi aç",
+            { c -> if (FocusService.instance != null) true else restrictedState(c)?.not() },
+            { a -> Perms.openAppInfo(a) },
+            extra = { s -> s.tryButton() })
         list += Step("a11y", "Odak servisini aç",
             "Hangi uygulamanın açık olduğunu görüp bekleme ekranını, sayacı ve engelleri çalıştırır. Bu olmadan kurallar işlemez.\n\n" +
                 "Ekrandaki yazılarını, mesajlarını, şifrelerini okumaz. Uygulamanın internet izni yoktur; hiçbir veri telefondan çıkmaz.",
@@ -205,7 +229,11 @@ class SetupActivity : BaseActivity() {
             if (s.done(this) == true || s.done(this) == null && s.id == "xiaomi") next()
             else { Db.setFlag("disclosed_${s.id}", true); s.open(this) }
         }
-        skipBtn.text = if (ok == true) "" else "Bu adımı şimdilik atla"
+        skipBtn.text = when {
+            ok == true -> ""
+            ok == null && s.id == "restrict" -> "Yaptım, devam"
+            else -> "Bu adımı şimdilik atla"
+        }
         skipBtn.setOnClickListener { next() }
         body.animate().alpha(1f).setDuration(200).start()
     }
@@ -264,6 +292,18 @@ class SetupActivity : BaseActivity() {
             setOnClickListener { buzz(); Perms.openAppInfo(this@SetupActivity) }
         })
         body.addView(c)
+    }
+
+    /** Kilit menüsü ancak bir kez denendikten sonra çıkar: önce anahtara dokundur */
+    private fun tryButton() {
+        space(12)
+        body.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16)); background = cardBg(14)
+            addView(label("1. Dene", 17f), LinearLayout.LayoutParams(0, W, 1f))
+            addView(label(if (Db.flag("setupTried")) "✓" else "›", 20f, Look.accent))
+            setOnClickListener { buzz(); Db.setFlag("setupTried", true); Perms.openAccessibility(this@SetupActivity) }
+        }, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
     }
 
     private fun xiaomiButtons() {
