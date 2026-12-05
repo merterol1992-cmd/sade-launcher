@@ -138,6 +138,10 @@ class WeekActivity : PageActivity() {
                 val arrow = when { before == 0L -> ""; ms < before -> "  ↓"; ms > before -> "  ↑"; else -> "" }
                 body.addView(pair(Auto.kindName(k), "${Usage.fmt(ms)}  ·  %$pct$arrow", Look.catColor(k)))
             }
+            // iletişim kısıtlanmaz; çok yoğunsa yalnızca soru
+            perApp.filter { Auto.reportKind(it.key) == Auto.COMM && it.value / 7 >= 3 * 3_600_000L }.keys.firstOrNull()?.let { p ->
+                body.addView(hint("${Apps.labelOf(this, p)}'da günde ortalama ${Usage.fmt((perApp[p] ?: 0L) / 7)}. Bunun ne kadarı mesajlaşma, ne kadarı kanal ve grup kaydırmaydı?"))
+            }
             val distract = (byKind[Auto.SOCIAL] ?: 0L) + (byKind[Auto.VIDEO] ?: 0L) + (byKind[Auto.GAME] ?: 0L)
             if (distract > 0) body.addView(hint("Sosyal medya, video ve oyun: haftada ${Usage.fmt(distract)}, günde ortalama ${Usage.fmt(distract / 7)}."))
 
@@ -157,6 +161,7 @@ class WeekActivity : PageActivity() {
             body.addView(pair("En yoğun gün", "${SimpleDateFormat("EEEE", Locale("tr")).format(days[busiest].first)}  ·  ${Usage.fmt(thisWeek[busiest].total)}"))
         }
 
+        loosenSection()
         if (Db.featYol) yolSection()
 
         // ---- bekleme ekranı ve niyetler
@@ -228,6 +233,26 @@ class WeekActivity : PageActivity() {
             val notes = now.mapNotNull { it.optString("not").takeIf { n -> n.isNotEmpty() } }
             if (notes.isNotEmpty()) body.addView(hint("Bu haftanın notları:\n" + notes.take(5).joinToString("\n") { "· $it" }))
         }
+    }
+
+    /** Serbest moda geçişler: sebep ve o sürede en çok açılan uygulamalar. */
+    private fun loosenSection() {
+        val ls = Plan.loosens(7)
+        if (ls.isEmpty()) return
+        sectionIn("Gevşetmeler")
+        val fmt = java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale("tr"))
+        for (l in ls.sortedByDescending { it.start }.take(10)) {
+            val end = minOf(l.end, System.currentTimeMillis())
+            val top = if (Usage.granted(this) && end > l.start)
+                Usage.range(this, l.start, end).perApp.filter { it.key != packageName && it.value >= 60_000 }
+                    .entries.sortedByDescending { it.value }.take(2)
+                    .joinToString(", ") { "${Apps.labelOf(this, it.key)} ${it.value / 60_000} dk" }
+            else ""
+            body.addView(pair("${fmt.format(java.util.Date(l.start))} · ${Plan.REASONS.getOrElse(l.reason) { "?" }}",
+                top.ifEmpty { "→ ${l.to}" }, if (Plan.counts(l.reason)) Look.accent else Look.fg))
+        }
+        val counted = ls.count { Plan.counts(it.reason) }
+        body.addView(hint("Plana gevşetme sayılan: $counted (dinlenme ve dayanamadım). İş, ders ve iletişim sayılmaz; söylenen sebep ile açılan uygulama yan yana görünür."))
     }
 
     private fun hint(t: String): View = label(t, 13f, Look.dim).apply {

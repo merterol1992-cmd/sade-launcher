@@ -290,6 +290,39 @@ object Plan {
         return n(a) > n(b)
     }
 
+    // ---------------------------------------------------------------- gevşetme kayıtları
+
+    val REASONS = arrayOf("İş / dernek", "Ders", "İletişim", "Dinlenme", "Dayanamadım")
+    /** Plana gevşetme sayılan sebepler (iş, ders, iletişim cezasız) */
+    fun counts(reason: Int) = reason >= 3
+
+    /** Daha serbest bir moda geçişi sebebiyle kaydeder. */
+    fun logLoosen(from: String, to: String, reason: Int, until: Long) {
+        if (counts(reason)) Db.logInc("loosen")
+        val a = runCatching { org.json.JSONArray(Db.flagStr("loosenLog").ifEmpty { "[]" }) }.getOrDefault(org.json.JSONArray())
+        a.put(JSONObject().put("s", System.currentTimeMillis()).put("e", until).put("f", from).put("t", to).put("r", reason))
+        val keep = org.json.JSONArray()
+        for (i in maxOf(0, a.length() - 60) until a.length()) keep.put(a.get(i))
+        Db.setFlagStr("loosenLog", keep.toString())
+    }
+
+    /** Elle seçilen mod erken bitince son kaydın bitişini düzeltir. */
+    fun closeLoosen() {
+        val a = runCatching { org.json.JSONArray(Db.flagStr("loosenLog")) }.getOrNull() ?: return
+        if (a.length() == 0) return
+        val last = a.getJSONObject(a.length() - 1)
+        if (last.optLong("e") > System.currentTimeMillis()) { last.put("e", System.currentTimeMillis()); Db.setFlagStr("loosenLog", a.toString()) }
+    }
+
+    class Loosen(val start: Long, val end: Long, val from: String, val to: String, val reason: Int)
+
+    fun loosens(days: Int): List<Loosen> {
+        val a = runCatching { org.json.JSONArray(Db.flagStr("loosenLog").ifEmpty { "[]" }) }.getOrNull() ?: return emptyList()
+        val since = System.currentTimeMillis() - days * 86_400_000L
+        return (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optLong("s") >= since }
+            .map { Loosen(it.optLong("s"), it.optLong("e"), it.optString("f"), it.optString("t"), it.optInt("r")) }
+    }
+
     // ---------------------------------------------------------------- özet (Bugün kartı)
 
     fun summary(ctx: Context): String = when (phase) {

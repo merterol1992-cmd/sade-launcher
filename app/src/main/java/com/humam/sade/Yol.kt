@@ -378,7 +378,7 @@ object Yol {
         if (!Db.featYol || !on("muhasebe")) return false
         val c = Calendar.getInstance()
         val m = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
-        if (m < 4 * 60) return true // gece yarısından sonra da dünün muhasebesi yerine bugün sayılır
+        if (m < 5 * 60) return false // gece yarısından sonra yeni gün başladı: muhasebe yatsıdan sonra
         val start = if (Db.hasLocation) runCatching { PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)[5] }.getOrDefault(21 * 60) else 21 * 60
         return m >= start
     }

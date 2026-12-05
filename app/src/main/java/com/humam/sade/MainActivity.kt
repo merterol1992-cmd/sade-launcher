@@ -333,9 +333,9 @@ class MainActivity : BaseActivity() {
         top.addView(icon(R.drawable.ic_tune, Look.gray) { openSettings() })
 
         // saat + yanında küçük durum yazıları
+        // saat ve altında tek satırlık durum bilgileri (sola hizalı, kırpılmaz)
         val clockRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
         }
         val clock = TextClock(this).apply {
             format24Hour = "HH:mm"; format12Hour = "HH:mm"
@@ -348,8 +348,7 @@ class MainActivity : BaseActivity() {
         clockRow.addView(clock, LinearLayout.LayoutParams(WRAP, WRAP))
         val status = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, 0, 0)
+            setPadding(dp(4), dp(6), 0, 0)
         }
         warnTv = small(status, 13f, android.graphics.Color.rgb(229, 72, 77)) {
             startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "setup"))
@@ -358,7 +357,7 @@ class MainActivity : BaseActivity() {
         modeTv = small(status, 13f, Look.gray) { modeMenu() }
         notifTv = small(status, 13f, Look.gray) { goLogical(P_TODAY) }
         yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }
-        clockRow.addView(status, LinearLayout.LayoutParams(0, WRAP, 1f))
+        clockRow.addView(status, LinearLayout.LayoutParams(MATCH, WRAP))
 
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         contentText = label("", 16f, Look.fg).apply { setLineSpacing(0f, 1.3f) }
@@ -411,8 +410,9 @@ class MainActivity : BaseActivity() {
     /** Saatin yanındaki sağa yaslı küçük satır. */
     private fun small(parent: LinearLayout, size: Float, color: Int, onClick: () -> Unit): TextView {
         val tv = label("", size, color).apply {
-            gravity = Gravity.END
-            maxLines = 2
+            gravity = Gravity.START
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, dp(3), 0, dp(3))
             setOnClickListener { onClick() }
         }
@@ -483,7 +483,7 @@ class MainActivity : BaseActivity() {
         // mod
         val a = Policy.current()
         modeTv.text = if (a.mode.id == 0 && !a.manual) "Serbest"
-        else listOf(a.mode.name, Policy.untilText(a.until)).filter { it.isNotEmpty() }.joinToString("\n")
+        else listOf(a.mode.name, Policy.untilText(a.until)).filter { it.isNotEmpty() }.joinToString(" · ")
         // bildirim (yalnızca varsa)
         val c = NotifService.count() + NotifService.active().size
         notifTv.visibility = if (c > 0) View.VISIBLE else View.GONE
@@ -495,10 +495,11 @@ class MainActivity : BaseActivity() {
             val due = Yol.dueCount()
             // en önemli iki bilgi: muhasebe vakti > hal hatır > fikir > günlük skor
             val parts = mutableListOf<String>()
-            if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "gün sonu muhasebesi"
+            if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "Gün sonu muhasebesi"
             if (due > 0) parts += "$due hal hatır"
             if (Fikir.enabled) Fikir.inbox().size.takeIf { it > 0 }?.let { parts += "$it fikir" }
-            if (total > 0) parts += "dava yolum $done/$total"
+            // gece yarısından sabaha kadar yeni günün 0/8'i gösterilmez
+            if (total > 0 && java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) >= 5) parts += "Dava Yolum $done/$total"
             while (parts.size > 2) parts.removeAt(parts.size - 1)
             yolTv.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
             yolTv.text = parts.joinToString(" · ") + "  ›"
@@ -1037,7 +1038,7 @@ class MainActivity : BaseActivity() {
             return
         }
         val items = modes.map { if (it.id == now.mode.id) "● ${it.name}" else it.name } +
-            (if (now.manual) listOf("Takvime dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…")
+            (if (now.manual) listOf("Plana ve takvime dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…")
         choose("Mod", items) { w ->
             val extra = w - modes.size - (if (now.manual) 1 else 0)
             if (extra >= 0) {
@@ -1052,9 +1053,9 @@ class MainActivity : BaseActivity() {
             }
             if (w == modes.size) {
                 val target = Policy.scheduled()
-                val doIt = { Db.overrideMode = -1; FocusService.poke(); refreshStatus() }
+                val doIt = { Db.overrideMode = -1; Plan.closeLoosen(); FocusService.poke(); refreshStatus() }
                 if (Policy.strictness(target.mode) < Policy.strictness(now.mode))
-                    slowConfirm("Takvime dön", "Şu an daha serbest olan ${target.mode.name} moduna geçilecek.", 30, force = true) { Db.logInc("loosen"); doIt() }
+                    askReason(now.mode.name, target.mode.name, target.until ?: (System.currentTimeMillis() + 3_600_000L)) { doIt() }
                 else doIt()
                 return@choose
             }
@@ -1068,8 +1069,20 @@ class MainActivity : BaseActivity() {
                     FocusService.poke(); refreshStatus()
                 }
                 val loosening = Policy.strictness(m) < Policy.strictness(now.mode)
-                if (loosening) slowConfirm("${m.name} moduna geç", "Şu anki ${now.mode.name} modundan daha serbest bir moda geçiyorsun. Gerçekten gerekli mi?", 30, force = true) { Db.logInc("loosen"); doIt() }
+                if (loosening) askReason(now.mode.name, m.name, System.currentTimeMillis() + durs[d] * 60_000L) { doIt() }
                 else doIt()
+            }
+        }
+    }
+
+    /**
+     * Daha serbest bir moda geçerken: önce sebep (iş, ders, iletişim cezasız; dinlenme ve
+     * "dayanamadım" plana gevşetme sayılır), sonra 30 sn bekleme / PIN.
+     */
+    private fun askReason(from: String, to: String, until: Long, go: () -> Unit) {
+        choose("$to moduna neden geçiyorsun?", Plan.REASONS.toList()) { r ->
+            slowConfirm("$to moduna geç", "Şu anki $from modundan daha serbest bir moda geçiyorsun. Haftalık raporda bu süre ve açtığın uygulamalar görünecek.", 30, force = true) {
+                Plan.logLoosen(from, to, r, until); go()
             }
         }
     }
