@@ -53,18 +53,25 @@ class YolPage(private val a: Activity) {
         })
         list.addView(head)
 
-        // günün tavsiyesi
-        val di = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % 10
+        // haftanın tavsiyesi (her hafta biri üzerinde durulur)
+        val di = Yol.focus()
         list.addView(card().apply {
+            addView(a.label("BU HAFTANIN TAVSİYESİ", 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, 0, 0, a.dp(6)) })
             addView(a.label(Yol.BENNA[di], 16f).apply { setLineSpacing(0f, 1.3f) })
-            addView(a.label("— ${Yol.BENNA_SRC}, ${di + 1}", 12f, Look.gray).apply { setPadding(0, a.dp(8), 0, 0) })
-            setOnClickListener { showBenna() }
+            addView(a.label("— ${Yol.BENNA_SRC}, ${di + 1} · dokun: başka birini seç", 12f, Look.gray).apply { setPadding(0, a.dp(8), 0, 0) })
+            setOnClickListener {
+                a.choose("Bu hafta hangi tavsiye?", Yol.BENNA.mapIndexed { i, t -> "${i + 1}. " + t.take(60) + if (t.length > 60) "…" else "" }) { i ->
+                    Yol.setFocus(i); refresh()
+                }
+            }
+            setOnLongClickListener { showBenna(); true }
         }, lp(12))
+
+        if (Yol.on("muhasebe")) niyetBlock(o)
 
         silenceBlock()
 
-        if (Yol.muhasebeOpen() && !Yol.muhasebeDone(o)) muhasebeBlock(o)
-        val muhasebeLater = Db.featYol && Yol.on("muhasebe") && !Yol.muhasebeOpen()
+        if (Yol.on("muhasebe") && Yol.muhasebeOpen() && !Yol.muhasebeDone(o)) muhasebeBlock(o)
 
         // öncelik: namaz, hal hatır, gelen kutusu
         if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat") || Yol.on("nafile")) namazBlock(o)
@@ -78,13 +85,15 @@ class YolPage(private val a: Activity) {
         if (Yol.on("ezber")) ezberBlock(o)
         if (Yol.on("kitap")) kitapBlock(o)
         if (Yol.on("spor")) sporBlock(o)
-        if (muhasebeLater) muhasebeBlock(o)
-        if (Yol.muhasebeOpen() && Yol.muhasebeDone(o)) {
+        if (Yol.on("muhasebe") && Yol.muhasebeOpen() && Yol.muhasebeDone(o)) {
             section("Gün sonu muhasebesi")
             list.addView(card().apply {
-                addView(a.label("Bugün ${Yol.muhasebeYes(o)} / ${Yol.activeQuestions().size} evet", 17f))
-                addView(a.label("Dokun: cevapları düzelt", 12f, Look.gray))
-                setOnClickListener { Yol.edit { for (i in 0 until 10) it.remove("m$i") }; refresh() }
+                val n = Yol.niyet(o)
+                if (n.isNotEmpty()) addView(a.label("Niyet: $n · " + arrayOf("tutmadım", "kısmen", "tuttum")[o.optInt("niyetOk").coerceIn(0, 2)], 15f))
+                addView(a.label("Tavsiye: " + if (o.optInt("tq") == 1) "evet" else "hayır", 15f))
+                o.optString("not").takeIf { it.isNotEmpty() }?.let { addView(a.label("“$it”", 14f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) }) }
+                addView(a.label("Dokun: düzelt", 12f, Look.dim).apply { setPadding(0, a.dp(6), 0, 0) })
+                setOnClickListener { Yol.edit { it.remove("niyetOk"); it.remove("tq") }; refresh() }
             }, lp(0))
         }
         streakBlock()
@@ -500,24 +509,80 @@ class YolPage(private val a: Activity) {
         b.show()
     }
 
+    /** Sabah: tek niyet (müşârata). Gün boyu görünür; seçilince tek satıra iner. */
+    private fun niyetBlock(o: org.json.JSONObject) {
+        val n = Yol.niyet(o)
+        if (n.isNotEmpty()) {
+            list.addView(a.label("Bugünün niyeti: $n", 15f, Look.accent).apply {
+                setPadding(0, a.dp(14), 0, 0)
+                setOnClickListener { a.ask("Bugünün niyeti", n) { t -> Yol.edit { it.put("niyet", t.trim()) }; refresh() } }
+            })
+            return
+        }
+        if (!header("niyet", "Bugünün niyeti", "tek bir şey", accent = true)) return
+        val c = card()
+        c.addView(a.label("Bugün için tek bir niyet seç. Akşam sadece onu soracağım.", 13f, Look.gray).apply { setPadding(0, 0, 0, a.dp(8)) })
+        for (sug in Yol.niyetSuggestions(a)) {
+            c.addView(a.label("○  $sug", 16f).apply {
+                setPadding(0, a.dp(8), 0, a.dp(8))
+                setOnClickListener { a.buzz(); Yol.edit { it.put("niyet", sug) }; refresh() }
+            })
+        }
+        c.addView(a.label("+ kendim yazayım", 15f, Look.gray).apply {
+            setPadding(0, a.dp(8), 0, a.dp(4))
+            setOnClickListener { a.ask("Bugünün niyeti", "") { t -> if (t.isNotBlank()) { Yol.edit { it.put("niyet", t.trim()) }; refresh() } } }
+        })
+        list.addView(c, lp(0))
+    }
+
+    /** Akşam: en çok 4 dokunuş (muhâsebe). */
     private fun muhasebeBlock(o: org.json.JSONObject) {
-        val act = Yol.activeQuestions()
-        val early = !Yol.muhasebeOpen()
-        if (!header(if (early) "muhasebeErken" else "muhasebe", "Gün sonu muhasebesi",
-                if (early) "yatsıdan sonra · ${PrayerTimes.hhmm(Yol.muhasebeStart())}" else "${act.count { o.has("m$it") }}/${act.size} cevaplandı",
-                accent = !early, closedByDefault = early)) return
+        if (!header("muhasebe", "Gün sonu muhasebesi", "en çok 4 dokunuş", accent = true)) return
         val c = card()
         c.addView(a.label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 12f, Look.gray).apply { setPadding(0, 0, 0, a.dp(6)) })
-        for (i in act) {
-            val q = Yol.QUESTIONS[i]
-            c.addView(a.label("${i + 1}. $q", 15f).apply { setPadding(0, a.dp(10), 0, a.dp(6)) })
+
+        // 1. niyet
+        val n = Yol.niyet(o)
+        if (n.isNotEmpty()) {
+            c.addView(a.label("Niyetin: $n", 15f).apply { setPadding(0, a.dp(10), 0, a.dp(6)) })
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-            val v = if (o.has("m$i")) o.optInt("m$i") else -1
-            row.addView(chip("Evet", v == 1) { Yol.edit { it.put("m$i", 1) }; refresh() }, chipLp())
-            row.addView(chip("Hayır", v == 0) { Yol.edit { it.put("m$i", 0) }; refresh() }, chipLp())
+            val v = o.optInt("niyetOk", -1)
+            listOf(2 to "Tuttum", 1 to "Kısmen", 0 to "Tutmadım").forEach { (k, t) ->
+                row.addView(chip(t, v == k) { Yol.edit { it.put("niyetOk", k) }; refresh() }, chipLp())
+            }
             c.addView(row)
         }
-        c.addView(a.label("Cevaplar yalnızca bu telefonda kalır.", 12f, Look.dim).apply { setPadding(0, a.dp(10), 0, 0) })
+
+        // 2. günün aynası: soru değil, veri
+        val mirror = mutableListOf<String>()
+        runCatching {
+            if (Usage.granted(a)) {
+                val dist = Auto.CATS.filter { it != Auto.AI }.sumOf { Stats.catTodayMs(a, it) } / 60_000
+                mirror += "dikkat dağıtıcılar $dist dk"
+            }
+        }
+        if (Yol.on("namaz")) mirror += "${(0..4).count { o.optBoolean("f$it") }}/5 vakit"
+        Db.logDay(Db.today()).optInt("cancel").takeIf { it > 0 }?.let { mirror += "$it kez vazgeçtin" }
+        if (mirror.isNotEmpty()) c.addView(a.label("Günün aynası: " + mirror.joinToString(" · "), 14f, Look.gray).apply { setPadding(0, a.dp(12), 0, 0) })
+
+        // 3. haftanın tavsiyesi
+        c.addView(a.label(Yol.focusQuestion(), 15f).apply { setPadding(0, a.dp(12), 0, a.dp(6)) })
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+        val tq = o.optInt("tq", -1)
+        row.addView(chip("Evet", tq == 1) { Yol.edit { it.put("tq", 1) }; refresh() }, chipLp())
+        row.addView(chip("Hayır", tq == 0) { Yol.edit { it.put("tq", 0) }; refresh() }, chipLp())
+        c.addView(row)
+
+        // 4. isteğe bağlı tek satır
+        val note = o.optString("not")
+        c.addView(a.label(if (note.isEmpty()) "+ Bir şükür ya da yarın düzelteceğim bir şey (isteğe bağlı)" else "“$note”", 14f,
+            if (note.isEmpty()) Look.gray else Look.fg).apply {
+            setPadding(0, a.dp(14), 0, 0)
+            setOnClickListener { a.ask("Şükür ya da yarın için", note) { t -> Yol.edit { it.put("not", t.trim()) }; refresh() } }
+        })
+        c.addView(a.label("Yarın düzelteceğini yazarsan sabah niyet önerisi olarak karşına çıkar. Cevaplar yalnızca bu telefonda.", 11.5f, Look.dim).apply {
+            setPadding(0, a.dp(8), 0, 0)
+        })
         list.addView(c, lp(0))
     }
 

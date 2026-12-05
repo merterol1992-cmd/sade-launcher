@@ -332,10 +332,10 @@ object Db {
         set(v) = putInt("dailyGoal", v.coerceIn(5, 600))
     // ---- kategori kuralları (Auto.SOCIAL / VIDEO / GAME)
     /** 0 serbest, 1 bekletmeli, 2 engelli */
-    fun catRule(k: Int): Int = int("catRule_$k", 1)
+    fun catRule(k: Int): Int = int("catRule_$k", if (k == Auto.AI) 0 else 1)
     fun setCatRule(k: Int, v: Int) = putInt("catRule_$k", v.coerceIn(0, 2))
     /** Günlük hak (dk), 0 = sınırsız */
-    fun catLimit(k: Int): Int = int("catLimit_$k", if (k == 3) 30 else 60)
+    fun catLimit(k: Int): Int = int("catLimit_$k", when (k) { 3 -> 30; Auto.AI -> 0; else -> 60 })
     fun setCatLimit(k: Int, v: Int) = putInt("catLimit_$k", v.coerceIn(0, 600))
     /** Bekleme ekranı temel süresi (sn) */
     fun catWait(k: Int): Int = int("catWait_$k", if (k == 3) 30 else 15)

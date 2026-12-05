@@ -86,7 +86,7 @@ object Yol {
         Triple("ezber", "Ezber", "Ezberlenenler ve aralıklı tekrar"),
         Triple("spor", "Spor", "Haftalık hedef"),
         Triple("ilgi", "Hal hatır listesi", "Kimi ne zamandır aramadın; tavsiye 9"),
-        Triple("muhasebe", "Gün sonu muhasebesi", "Yatsıdan sonra; sorular aşağıdan seçilir")
+        Triple("muhasebe", "Niyet ve muhasebe", "Sabah tek niyet, akşam en çok 4 dokunuş"),
     )
 
     fun on(k: String): Boolean = flag(k, k != "nafile")
@@ -383,9 +383,48 @@ object Yol {
         return m >= start
     }
 
-    fun activeQuestions(): List<Int> = (0 until 10).filter { flag("q$it", true) }.ifEmpty { listOf(0) }
-    fun muhasebeDone(o: JSONObject = day()): Boolean = activeQuestions().all { o.has("m$it") }
-    fun muhasebeYes(o: JSONObject): Int = activeQuestions().count { o.optInt("m$it") == 1 }
+    // ---- Gazâlî'nin sırası: sabah niyet (müşârata) · gün içi gözetme (murâkabe) · akşam hesap (muhâsebe)
+
+    /** Haftanın tavsiyesi (0..9): seçilmediyse haftaya göre sırayla */
+    fun weekKey(): String = Calendar.getInstance().let { "${it.get(Calendar.YEAR)}w${it.get(Calendar.WEEK_OF_YEAR)}" }
+    fun focus(): Int {
+        val saved = sp.getInt("focus_" + weekKey(), -1)
+        if (saved in 0..9) return saved
+        return Calendar.getInstance().get(Calendar.WEEK_OF_YEAR) % 10
+    }
+    fun setFocus(i: Int) = sp.edit().putInt("focus_" + weekKey(), i).apply()
+
+    /** Tavsiyeye göre akşam sorusu */
+    fun focusQuestion(i: Int = focus()): String = QUESTIONS[i]
+
+    /** Sabah niyeti için öneriler: dünün notu ve dünün verisinden */
+    fun niyetSuggestions(ctx: Context): List<String> {
+        val out = mutableListOf<String>()
+        val y = day(dayKey(1))
+        y.optString("not").trim().takeIf { it.isNotEmpty() }?.let { out += it }
+        runCatching {
+            if (Usage.granted(ctx)) {
+                val d = Plan.day(ctx, 1)
+                if (d.night >= 15) out += "Yatsıdan sonra telefona bakmamak"
+                val dist = d.byKind.filterKeys { it != Auto.AI }.values.sum()
+                if (dist >= 60) out += "Sosyal medyayı bugün yarıya indirmek"
+            }
+        }
+        if (on("namaz") && (0..4).count { y.optBoolean("f$it") } < 5) out += "Beş vakti vaktinde kılmak"
+        people().firstOrNull { due(it) }?.let { out += "${it.name}'i aramak" }
+        if (on("kuran") && y.optInt("kuran") == 0) out += "Bir sayfa Kur'an okumak"
+        out += listOf("Kimseyi çekiştirmemek", "Bir işi ertelemeden bitirmek", "Ailemle telefonsuz vakit geçirmek")
+        return out.distinct().take(4)
+    }
+
+    fun niyet(o: JSONObject = day()): String = o.optString("niyet")
+
+    /** Akşam muhasebesi bitti mi: niyet (varsa) ve haftanın tavsiyesi cevaplandı */
+    fun muhasebeDone(o: JSONObject = day()): Boolean =
+        (niyet(o).isEmpty() || o.has("niyetOk")) && o.has("tq")
+
+    /** Haftalık rapor için: niyet tutma ve tavsiye */
+    fun muhasebeYes(o: JSONObject): Int = (if (o.optInt("niyetOk", -1) == 2) 1 else 0) + (if (o.optInt("tq", -1) == 1) 1 else 0)
 
     fun collapsed(key: String, d: Boolean = false) = sp.getBoolean("fold_$key", d)
     fun setCollapsed(key: String, v: Boolean) = sp.edit().putBoolean("fold_$key", v).apply()

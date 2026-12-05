@@ -13,6 +13,17 @@ object Auto {
     const val VIDEO = 2
     const val GAME = 3
     const val COMM = 4
+    /** Yapay zekâ sohbet araçları (ChatGPT, Gemini, Claude…): varsayılan yalnızca ölçülür */
+    const val AI = 5
+
+    private val AI_PKGS = setOf(
+        "com.openai.chatgpt", "com.google.android.apps.bard", "com.anthropic.claude",
+        "com.microsoft.copilot", "ai.perplexity.app.android", "com.deepseek.chat",
+        "ai.x.grok", "com.quora.poe"
+    )
+
+    /** Yapay zekâ "arkadaş / karakter" uygulamaları: bağımlılık riski yüksek, sosyal medya gibi davranılır */
+    private val AI_COMPANION_PKGS = setOf("ai.character.app", "ai.replika.app")
 
     private val SOCIAL_PKGS = setOf(
         "com.instagram.android", "com.instagram.lite", "com.instagram.barcelona", // Threads
@@ -41,12 +52,14 @@ object Auto {
     )
 
     /** Rapor için: iletişim uygulamalarını da ayırır. */
-    val CATS = intArrayOf(SOCIAL, VIDEO, GAME)
+    val CATS = intArrayOf(SOCIAL, VIDEO, GAME, AI)
 
     fun reportKind(pkg: String): Int {
         val o = Db.cfg(pkg).cat
         if (o >= 0) return o
         if (pkg in NEVER) return COMM
+        if (pkg in AI_PKGS) return AI
+        if (pkg in AI_COMPANION_PKGS) return SOCIAL
         val e = Apps.cache.firstOrNull { it.pkg == pkg } ?: return if (pkg in SOCIAL_PKGS) SOCIAL else if (pkg in VIDEO_PKGS) VIDEO else NONE
         return kind(e)
     }
@@ -56,7 +69,8 @@ object Auto {
 
     fun kind(e: AppEntry): Int {
         if (e.pkg in NEVER) return NONE
-        if (e.pkg in SOCIAL_PKGS) return SOCIAL
+        if (e.pkg in AI_PKGS) return AI
+        if (e.pkg in SOCIAL_PKGS || e.pkg in AI_COMPANION_PKGS) return SOCIAL
         if (e.pkg in VIDEO_PKGS) return VIDEO
         return when (e.category) {
             ApplicationInfo.CATEGORY_GAME -> GAME
@@ -66,7 +80,7 @@ object Auto {
     }
 
     fun kindName(k: Int) = when (k) {
-        SOCIAL -> "Sosyal medya"; VIDEO -> "Video"; GAME -> "Oyun"; COMM -> "İletişim"; else -> "Diğer"
+        SOCIAL -> "Sosyal medya"; VIDEO -> "Video"; GAME -> "Oyun"; COMM -> "İletişim"; AI -> "Yapay zekâ"; else -> "Diğer"
     }
 
     /**
@@ -104,7 +118,7 @@ object Auto {
             // elle verilen kategori önceliklidir (ör. Telegram → sosyal medya, ya da bir oyunu "Diğer" yapmak)
             val o = Db.cfg(e.pkg).cat
             val k = if (o >= 0) (if (o == COMM) NONE else o) else kind(e)
-            if (k != NONE) { place(e.pkg, k); placed++ }
+            if (k != NONE && k != AI) { place(e.pkg, k); placed++ }
         }
         Db.autoSeen = seen + fresh.map { it.pkg }
         if (placed > 0) Db.saveModes()

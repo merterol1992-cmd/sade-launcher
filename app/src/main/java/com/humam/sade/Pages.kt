@@ -537,6 +537,28 @@ class TodayPage(private val a: Activity) {
         })
         list.addView(a.label("Dokun: aç · ×: sil", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
 
+        // ---- kademeli plan
+        if (Plan.active) {
+            section("Plan")
+            val pend = Plan.pending()
+            val c = card()
+            list.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            c.addView(a.label(Plan.summary(a), 15f).apply { setLineSpacing(0f, 1.25f) })
+            if (pend != null) c.addView(a.label("Haftalık öneri hazır  ›", 15f, Look.accent).apply {
+                setPadding(0, a.dp(8), 0, 0)
+            })
+            c.setOnClickListener {
+                if (Plan.pending() != null) a.planProposal { refresh() }
+                else a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "plan"))
+            }
+        } else if (Db.flagInt("planHint") < 3 && Usage.granted(a)) {
+            section("Plan")
+            val c = card()
+            list.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            c.addView(a.label("Kullanımına bakıp kademeli bir plan kurabilirim: her hafta küçük bir adım.  ›", 15f, Look.gray))
+            c.setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "plan")) }
+        }
+
         if (WeekActivity.due()) {
             list.addView(card().apply {
                 addView(a.label("Haftalık muhasebe hazır  ›", 17f))

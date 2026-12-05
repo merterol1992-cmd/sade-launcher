@@ -129,7 +129,7 @@ class WeekActivity : PageActivity() {
             val byKindPrev = HashMap<Int, Long>()
             perApp.forEach { (p, ms) -> val k = Auto.reportKind(p); byKind[k] = (byKind[k] ?: 0L) + ms }
             prevApp.forEach { (p, ms) -> val k = Auto.reportKind(p); byKindPrev[k] = (byKindPrev[k] ?: 0L) + ms }
-            val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.COMM, Auto.NONE)
+            val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.COMM, Auto.NONE)
             for (k in kinds) {
                 val ms = byKind[k] ?: 0L
                 if (ms < 60_000) continue
@@ -216,18 +216,17 @@ class WeekActivity : PageActivity() {
         if (Fikir.enabled) Fikir.inbox().size.takeIf { it > 0 }?.let { body.addView(pair("Gelen kutusu", "$it fikir ayıklanmayı bekliyor")) }
 
         if (Yol.on("muhasebe")) {
-            val answered = now.filter { Yol.muhasebeDone(it) }
-            sectionIn("Gün sonu muhasebeleri")
-            if (answered.isEmpty()) {
-                body.addView(hint("Bu hafta gün sonu muhasebesi yapılmadı. Yatsıdan sonra Dava Yolum sayfasında çıkar."))
-            } else {
-                body.addView(pair("Yapılan muhasebe", "${answered.size} / 7 gün"))
-                val yes = IntArray(10) { q -> answered.count { it.optInt("m$q") == 1 } }
-                val weakest = Yol.activeQuestions().sortedBy { yes[it] }.take(3).filter { yes[it] < answered.size }
-                for (q in weakest) body.addView(pair(Yol.QUESTIONS[q], "${yes[q]} / ${answered.size}"))
-                if (weakest.isNotEmpty()) body.addView(hint("En çok zorlandığın üç madde yukarıda. Gelecek hafta bunlardan birini seçip üzerine git."))
-                else body.addView(hint("Bütün sorulara her gün evet dedin. Kendine karşı dürüst olduğundan emin ol."))
-            }
+            sectionIn("Niyet ve muhasebe")
+            val withNiyet = now.filter { Yol.niyet(it).isNotEmpty() }
+            if (withNiyet.isNotEmpty()) {
+                val kept = withNiyet.count { it.optInt("niyetOk", -1) == 2 }
+                val part = withNiyet.count { it.optInt("niyetOk", -1) == 1 }
+                body.addView(pair("Niyet tutuldu", "$kept / ${withNiyet.size} gün" + if (part > 0) " · $part kısmen" else ""))
+            } else body.addView(hint("Bu hafta niyet seçilmedi. Sabah Dava Yolum'da tek bir niyet seç."))
+            val ans = now.filter { it.has("tq") }
+            if (ans.isNotEmpty()) body.addView(pair("Tavsiye ${Yol.focus() + 1}", "${ans.count { it.optInt("tq") == 1 }} / ${ans.size} gün"))
+            val notes = now.mapNotNull { it.optString("not").takeIf { n -> n.isNotEmpty() } }
+            if (notes.isNotEmpty()) body.addView(hint("Bu haftanın notları:\n" + notes.take(5).joinToString("\n") { "· $it" }))
         }
     }
 

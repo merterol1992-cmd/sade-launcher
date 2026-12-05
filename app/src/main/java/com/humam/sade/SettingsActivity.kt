@@ -90,6 +90,7 @@ class SettingsActivity : PageActivity() {
             "yol" -> yolPage()
             "backup" -> backupPage()
             "genc" -> gencPage()
+            "plan" -> planPage()
             "koc" -> kocPage()
             else -> hub()
         }
@@ -127,6 +128,11 @@ class SettingsActivity : PageActivity() {
         setupSub = navRow("Kurulum ve izinler", "", "setup")
 
         group("Kurallar")
+        navRow("Kademeli plan", when (Plan.phase) {
+            1 -> "Gözlem haftası · ${Plan.observationLeft()} gün kaldı"
+            2 -> "${Plan.week}. hafta · ${Plan.LEVELS[Plan.level]}" + if (Plan.pending() != null) " · öneri hazır" else ""
+            else -> "Kullanımına göre haftalık küçük adımlar"
+        }, "plan")
         navRow("Modlar ve takvim", "Hangi saatte hangi uygulama kapalı", "limits")
         navRow("Kategoriler", "Sosyal medya, video, oyun: kural ve günlük hak", "cats")
         navRow("Bekleme ekranı", "Zikir, niyet, sayaç, iş/ders oturumu, görev kilidi", "gate")
@@ -267,6 +273,66 @@ class SettingsActivity : PageActivity() {
         toggle("Kısıt gevşetirken geri sayım", Db.slowSettings) { Db.slowSettings = it }
         note("Açarsan engel kaldırma, hak artırma gibi işlemler 15–30 sn bekletir. Kapalıyken tek onay yeterli. Ana ekrandan daha serbest moda geçmek her durumda 30 sn bekletir.")
         note("Android, uygulamanın kaldırılmasını ya da erişilebilirlik servisinin kapatılmasını tam engellemeye izin vermez.")
+    }
+
+    // ================================================================ kademeli plan
+
+    private val planTargetEts = HashMap<Int, EditText>()
+
+    private fun planPage() {
+        title("Kademeli plan")
+        note("Kullanımını ölçer, şu anki halinin biraz ilerisinden başlar ve her hafta duruma göre bir adım ilerler, aynı hedefle tekrar dener ya da bir adım geri çekilir. Her öneriyi sen onaylarsın. Dava Yolum plana girmez.")
+
+        if (Plan.active) {
+            section("Durum")
+            note(Plan.summary(this))
+            if (Plan.pending() != null) action("Haftalık öneriyi gör  ›", 17f, Look.accent) { planProposal { recreate() } }
+        }
+
+        section("Seviye")
+        Plan.LEVELS.forEachIndexed { i, n ->
+            action((if (Plan.level == i) "● " else "○ ") + n, 17f, if (Plan.level == i) Look.accent else Look.fg) {
+                Plan.level = i; recreate()
+            }
+            note(Plan.LEVEL_DESC[i])
+        }
+
+        section("Varmak istediğin yer (günlük)")
+        note("Son hedefin. Plan buraya birden değil, haftalık adımlarla gider; hiçbir hak bunun altına inmez.")
+        for (k in Plan.KINDS) {
+            toggle("${Auto.kindName(k)} plana dahil", Plan.included(k)) { Plan.setIncluded(k, it) }
+            planTargetEts[k] = field("${Auto.kindName(k)} hedefi (dk)", Plan.target(k).toString(), InputType.TYPE_CLASS_NUMBER)
+        }
+        note("Yapay zekâ varsayılan olarak yalnızca ölçülür; iş için kullanıyorsan plana katma.")
+
+        section("Gece")
+        toggle("Gece sınırını kademeli öne çek", Db.flag("planNightInc", true)) { Db.setFlag("planNightInc", it) }
+        action("Hedef: ${Plan.hhmm(Plan.nightTarget)} sonrası telefon yok  ›", 17f) {
+            val opts = listOf(21 * 60 + 30, 22 * 60, 22 * 60 + 30, 23 * 60, 23 * 60 + 30)
+            choose("Gece hedefi", opts.map { Plan.hhmm(it) }) { Plan.nightTarget = opts[it]; recreate() }
+        }
+        note("Gece kullanımın varsa Uyku modu önce 23:30'dan başlar, iyi giden her hafta 30 dk öne gelir.")
+
+        section(if (Plan.active) "Plan" else "Başlat")
+        if (!Plan.active) {
+            val has = Plan.hasHistory(this)
+            note(if (has) "Telefonda son günlerin kullanımı var: ilk adım hemen önerilecek."
+                 else "Yeterli geçmiş veri yok: 7 günlük gözlem başlar. Bu sürede sosyal medya, video, oyun ve yapay zekâ serbest olur, yalnızca ölçülür.")
+            action("Planı başlat  ›", 18f, Look.accent) {
+                savePlan()
+                Plan.start(this, Plan.level)
+                if (Plan.pending() != null) planProposal { recreate() } else { toast("Gözlem haftası başladı"); recreate() }
+            }
+        } else {
+            action("Planı durdur", 16f, Look.gray) {
+                slowConfirm("Plan durdurulsun mu?", "Şu anki haklar olduğu gibi kalır; haftalık öneriler gelmez.", 0) { Plan.stop(); recreate() }
+            }
+        }
+        if (!Usage.granted(this)) note("Plan için Kullanım erişimi izni gerekli: Kurulum ve izinler.")
+    }
+
+    private fun savePlan() {
+        for ((k, et) in planTargetEts) et.text.toString().toIntOrNull()?.let { Plan.setTarget(k, it) }
     }
 
     // ================================================================ koç
@@ -417,7 +483,7 @@ class SettingsActivity : PageActivity() {
                     "Engelli — hiç açılmaz"
                 )) { w ->
                     val doIt = { Db.setCatRule(k, w); ruleTv.text = "Kural: ${ruleNames[w]}  ›"; FocusService.poke() }
-                    if (w < Db.catRule(k)) slowConfirm("${Auto.kindName(k)} gevşetilsin mi?", "Daha serbest bir kurala geçiyorsun.", quick = true) { doIt() }
+                    if (w < Db.catRule(k)) slowConfirm("${Auto.kindName(k)} gevşetilsin mi?", "Daha serbest bir kurala geçiyorsun.", quick = true) { Db.logInc("loosen"); doIt() }
                     else doIt()
                 }
             }
@@ -436,7 +502,8 @@ class SettingsActivity : PageActivity() {
                 val n = et.text.toString().toIntOrNull() ?: 0
                 val old = Db.catLimit(k)
                 val looser = (old > 0 && n == 0) || (old > 0 && n > old)
-                if (looser && Db.pinOn) { et.setText(old.toString()); reverted = true } else Db.setCatLimit(k, n)
+                if (looser && Db.pinOn) { et.setText(old.toString()); reverted = true }
+                else { if (looser) Db.logInc("loosen"); Db.setCatLimit(k, n) }
             }
             catWaitEts[k]?.let { et ->
                 val n = et.text.toString().toIntOrNull() ?: 15
@@ -809,9 +876,8 @@ class SettingsActivity : PageActivity() {
         }
         note("Bekleme ekranındaki zikir (${Db.zikrText}) bu listede aynı adla varsa sayısı buraya da eklenir.")
 
-        section("Gün sonu muhasebesi soruları")
-        note("Hangileri sorulsun? Az ama samimi sorulan soru, çok ama geçiştirilen sorudan iyidir.")
-        Yol.QUESTIONS.forEachIndexed { i, q -> toggle("${i + 1}. $q", Yol.flag("q$i", true)) { Yol.setFlag("q$i", it) } }
+        section("Niyet ve muhasebe")
+        note("Sabah tek bir niyet seçilir; yatsıdan sonra en çok 4 dokunuş: niyeti tuttun mu, günün aynası (veri), haftanın tavsiyesiyle ilgili tek soru ve isteğe bağlı bir satır. Her hafta On Tavsiye'den biri üzerinde durulur; Dava Yolum'daki karta dokunarak değiştirilir.")
 
         section("Hatırlatmalar")
         note("Ezan bildirimi ve \"kıldın mı\" sorusu: Ayarlar › Namaz.")
@@ -883,6 +949,7 @@ class SettingsActivity : PageActivity() {
     }
 
     private fun save() {
+        if (page == "plan") savePlan()
         if (page == "yol") saveYol()
         latEt?.let { Db.lat = it.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN }
         lonEt?.let { Db.lon = it.text.toString().replace(',', '.').toDoubleOrNull() ?: Double.NaN }

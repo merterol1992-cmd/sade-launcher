@@ -163,6 +163,7 @@ class MainActivity : BaseActivity() {
         refreshPage(pager.page)
         Yol.scheduleEzan(this)
         Backup.autoIfDue(this)
+        runCatching { Plan.tick(this) }
         if (Yol.refreshLocation(this)) toast("Konum değişti; namaz vakitleri güncellendi")
         intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goLogical(p) }
         handler.removeCallbacks(ticker)
@@ -930,7 +931,7 @@ class MainActivity : BaseActivity() {
 
     private fun categoryPick(e: AppEntry) {
         val opts = listOf(-1 to "Otomatik", Auto.SOCIAL to "Sosyal medya", Auto.VIDEO to "Video",
-            Auto.GAME to "Oyun", Auto.COMM to "İletişim", Auto.NONE to "Diğer")
+            Auto.GAME to "Oyun", Auto.AI to "Yapay zekâ", Auto.COMM to "İletişim", Auto.NONE to "Diğer")
         choose("Kategori", opts.map { it.second }) { w ->
             val v = opts[w].first
             val before = Auto.kindOf(e.pkg)
@@ -1053,7 +1054,7 @@ class MainActivity : BaseActivity() {
                 val target = Policy.scheduled()
                 val doIt = { Db.overrideMode = -1; FocusService.poke(); refreshStatus() }
                 if (Policy.strictness(target.mode) < Policy.strictness(now.mode))
-                    slowConfirm("Takvime dön", "Şu an daha serbest olan ${target.mode.name} moduna geçilecek.", 30, force = true) { doIt() }
+                    slowConfirm("Takvime dön", "Şu an daha serbest olan ${target.mode.name} moduna geçilecek.", 30, force = true) { Db.logInc("loosen"); doIt() }
                 else doIt()
                 return@choose
             }
@@ -1067,7 +1068,7 @@ class MainActivity : BaseActivity() {
                     FocusService.poke(); refreshStatus()
                 }
                 val loosening = Policy.strictness(m) < Policy.strictness(now.mode)
-                if (loosening) slowConfirm("${m.name} moduna geç", "Şu anki ${now.mode.name} modundan daha serbest bir moda geçiyorsun. Gerçekten gerekli mi?", 30, force = true) { doIt() }
+                if (loosening) slowConfirm("${m.name} moduna geç", "Şu anki ${now.mode.name} modundan daha serbest bir moda geçiyorsun. Gerçekten gerekli mi?", 30, force = true) { Db.logInc("loosen"); doIt() }
                 else doIt()
             }
         }
