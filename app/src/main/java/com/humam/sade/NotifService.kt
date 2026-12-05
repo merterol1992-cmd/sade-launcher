@@ -124,6 +124,7 @@ class NotifService : NotificationListenerService() {
         Db.init(this)
         connected = true
         instance = this
+        SetupActivity.bringBack(this)
         // uygulama yeniden başladıysa: sistemde ertelenmiş duran bildirimlerden listeyi yeniden kur
         runCatching {
             val sn = snoozedNotifications ?: emptyArray()

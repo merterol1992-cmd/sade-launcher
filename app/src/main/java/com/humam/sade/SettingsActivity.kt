@@ -193,6 +193,8 @@ class SettingsActivity : PageActivity() {
 
     private fun setupPage() {
         title("Kurulum")
+        action("Adım adım kurulum  ›", 18f, Look.accent) { startActivity(Intent(this, SetupActivity::class.java)) }
+        note("Her ekranda tek izin, ne yapacağın madde madde. Aşağıda bütün izinlerin listesi var.")
         note("● tamam, ○ eksik. Satıra dokununca ilgili ayar açılır. Zorunlu olanlar olmadan kısıtlar çalışmaz.")
         listBox = box()
         section("Sayaç ve servis testi")

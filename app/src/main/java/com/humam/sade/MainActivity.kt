@@ -207,8 +207,15 @@ class MainActivity : BaseActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    private var setupOffered = false
+
     override fun onResume() {
         super.onResume()
+        // ilk açılışta ya da zorunlu izin eksikken adım adım kurulum (oturum başına bir kez)
+        if (!setupOffered && !Db.flag("setupDone") && SetupActivity.needed(this)) {
+            setupOffered = true
+            startActivity(Intent(this, SetupActivity::class.java))
+        }
         if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
@@ -421,7 +428,7 @@ class MainActivity : BaseActivity() {
             setPadding(dp(4), dp(6), 0, 0)
         }
         warnTv = small(status, 13f, android.graphics.Color.rgb(229, 72, 77)) {
-            startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "setup"))
+            startActivity(Intent(this, SetupActivity::class.java))
         }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
         modeTv = small(status, 13f, Look.gray) { modeMenu() }

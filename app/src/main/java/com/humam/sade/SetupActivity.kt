@@ -1,0 +1,302 @@
+package com.humam.sade
+
+import android.app.Activity
+import android.app.AppOpsManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/**
+ * Adım adım kurulum: her ekranda tek izin, sade dil, ne yapılacağı madde madde.
+ * İzin verilince ekran kendiliğinden ✓ olur ve sonraki adıma geçer; ayarlardan geri dönmeyi
+ * unutan kullanıcı için servisler bağlanınca bu ekran öne getirilir.
+ */
+class SetupActivity : BaseActivity() {
+
+    private class Step(
+        val id: String,
+        val title: String,
+        val why: String,
+        val todo: List<String>,
+        val button: String,
+        val done: (Context) -> Boolean?,          // null: telefon söyleyemiyor (kullanıcı "Yaptım" der)
+        val open: (Activity) -> Unit,
+        val extra: ((SetupActivity) -> Unit)? = null
+    )
+
+    private lateinit var body: LinearLayout
+    private lateinit var progress: LinearLayout
+    private lateinit var stepTv: TextView
+    private lateinit var mainBtn: TextView
+    private lateinit var skipBtn: TextView
+    private var steps = listOf<Step>()
+    private var idx = 0
+    private var advancing = false
+    private val W = ViewGroup.LayoutParams.WRAP_CONTENT
+    private val M = ViewGroup.LayoutParams.MATCH_PARENT
+
+    companion object {
+        /** Kurulum sürüyor: servis bağlanınca bu ekran öne getirilir */
+        var active = false
+
+        fun bringBack(ctx: Context) {
+            if (!active) return
+            runCatching {
+                ctx.startActivity(Intent(ctx, SetupActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            }
+        }
+
+        /** Zorunlu izinlerden eksik var mı */
+        fun needed(ctx: Context): Boolean =
+            !Perms.isDefaultHome(ctx) || FocusService.instance == null || !Usage.granted(ctx) || !NotifService.granted(ctx)
+
+        /** Mağaza dışından kurulan uygulamada Erişilebilirlik kilitli mi (Android 13+) */
+        fun restricted(ctx: Context): Boolean {
+            if (Build.VERSION.SDK_INT < 33) return false
+            return runCatching {
+                val ao = ctx.getSystemService(AppOpsManager::class.java)
+                val m = ao.unsafeCheckOpNoThrow("android:access_restricted_settings", ctx.applicationInfo.uid, ctx.packageName)
+                m != AppOpsManager.MODE_ALLOWED
+            }.getOrDefault(false)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        steps = buildSteps()
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(14), dp(24), dp(16)) }
+        progress = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        root.addView(progress, LinearLayout.LayoutParams(M, dp(3)))
+        stepTv = label("", 12f, Look.gray).apply { letterSpacing = 0.12f; setPadding(0, dp(10), 0, 0) }
+        root.addView(stepTv)
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(18), 0, dp(24)) }
+        root.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(body) }, LinearLayout.LayoutParams(M, 0, 1f))
+        mainBtn = button("", true) {}
+        root.addView(mainBtn, LinearLayout.LayoutParams(M, dp(58)))
+        skipBtn = label("", 15f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(4)) }
+        root.addView(skipBtn, LinearLayout.LayoutParams(M, W))
+        setContentView(root)
+        // ilk eksik adımdan başla
+        idx = intent.getIntExtra("start", -1).takeIf { it >= 0 } ?: 0
+        render()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        active = true
+        if (::body.isInitialized) checkAndAdvance()
+    }
+
+    // Kullanım erişimi bağlanınca haber veren bir servis yok: ayarlardayken saniyede bir bak
+    private var polls = 0
+    private val poll = object : Runnable {
+        override fun run() {
+            if (isFinishing || idx >= steps.size || steps[idx].id != "usage") return
+            if (Usage.granted(this@SetupActivity)) { bringBack(this@SetupActivity); return }
+            if (++polls < 180) body.postDelayed(this, 1000)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::body.isInitialized && idx < steps.size && steps[idx].id == "usage") { polls = 0; body.removeCallbacks(poll); body.postDelayed(poll, 1000) }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) active = false
+        super.onDestroy()
+    }
+
+    override fun onBack() { if (idx > 0) { idx--; render() } else finish() }
+
+    // ================================================================ adımlar
+
+    private fun buildSteps(): List<Step> {
+        val xi = Perms.isXiaomi()
+        val samsung = Build.MANUFACTURER.lowercase().contains("samsung")
+        val list = mutableListOf<Step>()
+        list += Step("home", "Ana ekranın olsun",
+            "Telefonu açınca ilk Sadece Telefon karşılasın. İstediğin zaman eski ana ekranına dönebilirsin.",
+            listOf("Aşağıdaki düğmeye bas.", "Çıkan listede \"Sadece Telefon\"u seç.", if (samsung || xi) "\"Varsayılan olarak ayarla\" ya da \"Her zaman\"a bas." else "\"Varsayılan olarak ayarla\"ya bas."),
+            "Ana ekran yap", { Perms.isDefaultHome(it) }, { a -> Perms.items(a).first { it.id == "home" }.open(a) })
+        list += Step("a11y", "Odak servisini aç",
+            "Hangi uygulamanın açık olduğunu görüp bekleme ekranını, sayacı ve engelleri çalıştırır. Bu olmadan kurallar işlemez.\n\n" +
+                "Ekrandaki yazılarını, mesajlarını, şifrelerini okumaz. Uygulamanın internet izni yoktur; hiçbir veri telefondan çıkmaz.",
+            listOfNotNull(
+                "Aşağıdaki düğmeye bas.",
+                if (Build.VERSION.SDK_INT >= 33) "Açılan sayfada \"Sadece Telefon · Odak\" anahtarını aç." else
+                    (if (samsung) "\"Yüklü uygulamalar\"a gir, \"Sadece Telefon · Odak\"ı seç, anahtarı aç." else "Listede \"Sadece Telefon · Odak\"ı bul, gir, anahtarı aç."),
+                if (xi) "Xiaomi 10 saniyelik bir uyarı gösterir: süre bitince \"Tamam\"a bas." else null,
+                "\"İzin ver\"e bas. Bu ekran kendiliğinden geri gelir."
+            ),
+            "Kabul ediyorum, aç", { FocusService.instance != null },
+            { a -> Perms.openAccessibility(a) },
+            extra = { s -> s.restrictedHelp() })
+        list += Step("usage", "Kullanım süresini görsün",
+            "Hangi uygulamada ne kadar kaldığını sayar: günlük haklar, raporlar ve Akıllı planlama bununla çalışır. Bilgiler telefonda kalır.",
+            listOf("Aşağıdaki düğmeye bas.", "Listeden \"Sadece Telefon\"u bul ve dokun.", "\"Kullanım erişimine izin ver\" anahtarını aç.", "Bu ekran kendiliğinden geri gelir; gelmezse geri tuşuna bas."),
+            "Kabul ediyorum, aç", { Usage.granted(it) },
+            { a -> a.safeStart(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
+        list += Step("notif", "Bildirimleri bekletebilsin",
+            "Odak, namaz ve uyku saatlerinde bildirimleri sessizce bekletir; sonra Bugün sayfasında toplu gösterir. Öncelikli kişiler her zaman geçer.\n\nBildirim içerikleri kaydedilmez, hiçbir yere gönderilmez.",
+            listOf("Aşağıdaki düğmeye bas.", "\"Sadece Telefon\" anahtarını aç.", "\"İzin ver\"e bas. Bu ekran kendiliğinden geri gelir."),
+            "Kabul ediyorum, aç", { NotifService.granted(it) },
+            { a -> Perms.openNotifAccess(a) },
+            extra = { s -> s.restrictedHelp() })
+        list += Step("battery", "Arka planda kapanmasın",
+            "Telefon pil için uygulamaları kapatabilir; kapanırsa kurallar durur. Sadece Telefon çok az pil kullanır.",
+            listOf("Aşağıdaki düğmeye bas.", "Çıkan pencerede \"İzin ver\"e bas."),
+            "Kısıtlamayı kaldır", { Perms.ignoringBattery(it) }, { a -> Perms.items(a).first { it.id == "battery" }.open(a) })
+        if (xi) list += Step("xiaomi", "Xiaomi ayarları",
+            "Xiaomi, Android'in ayarlarından ayrı olarak uygulamaları kendisi kapatır. Üç kısa ayar; her birine dokun, açılan sayfada söyleneni yap, geri dön.",
+            listOf("Otomatik başlatma: anahtarı aç.", "Pil tasarrufu: \"Kısıtlama yok\"u seç.", "Diğer izinler: \"Arka planda açılır pencereler\" ve \"Kilit ekranında göster\": İzin ver."),
+            "Hepsini yaptım", { null }, { },
+            extra = { s -> s.xiaomiButtons() })
+        if (Build.VERSION.SDK_INT >= 33) list += Step("post", "Hatırlatmalar gelebilsin",
+            "Ezan, görev ve akıllı hatırlatmalar bildirim olarak gelsin.",
+            listOf("Aşağıdaki düğmeye bas.", "\"İzin ver\"e bas."),
+            "İzin ver", { Reminders.canNotify(it) },
+            { a -> a.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9) })
+        return list
+    }
+
+    // ================================================================ çizim
+
+    private fun render() {
+        advancing = false
+        body.removeAllViews()
+        body.alpha = 0f
+        progress.removeAllViews()
+        val total = steps.size + 2
+        val pos = idx + 1
+        for (i in 0 until total) progress.addView(View(this).apply { setBackgroundColor(if (i <= pos) Look.accent else Look.dim) },
+            LinearLayout.LayoutParams(0, M, 1f).apply { if (i < total - 1) rightMargin = dp(3) })
+
+        if (idx >= steps.size) { finishPage(); return }
+        val s = steps[idx]
+        val ok = s.done(this)
+        stepTv.text = "ADIM ${idx + 1} / ${steps.size}"
+        h1(s.title)
+        p(s.why)
+        space(18)
+        if (ok == true) {
+            body.addView(label("✓  Tamam", 22f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        } else {
+            label2("Ne yapacaksın")
+            s.todo.forEachIndexed { i, t -> numbered("${i + 1}", t) }
+            s.extra?.invoke(this)
+        }
+        mainBtn.text = if (ok == true) "Devam" else s.button
+        mainBtn.setOnClickListener {
+            buzz()
+            if (s.done(this) == true || s.done(this) == null && s.id == "xiaomi") next()
+            else { Db.setFlag("disclosed_${s.id}", true); s.open(this) }
+        }
+        skipBtn.text = if (ok == true) "" else "Bu adımı şimdilik atla"
+        skipBtn.setOnClickListener { next() }
+        body.animate().alpha(1f).setDuration(200).start()
+    }
+
+    private fun next() { idx++; render() }
+
+    private fun checkAndAdvance() {
+        if (idx >= steps.size || advancing) { if (idx >= steps.size) render(); return }
+        val s = steps[idx]
+        if (s.done(this) == true) {
+            advancing = true
+            render()
+            buzz()
+            body.postDelayed({ if (!isFinishing && idx < steps.size && steps[idx] === s) next() }, 900)
+        } else render()
+    }
+
+    private fun finishPage() {
+        stepTv.text = "HAZIR"
+        val missing = steps.filter { it.done(this) == false }
+        h1(if (missing.isEmpty()) "Kurulum tamam." else "Neredeyse tamam.")
+        if (missing.isNotEmpty()) {
+            p("Atlanan adımlar: " + missing.joinToString(", ") { it.title.lowercase(java.util.Locale("tr")) } +
+                ". Ana ekranda kırmızı satıra dokunarak ya da Ayarlar › Kurulum ve izinler'den tamamlayabilirsin.")
+        } else p("Telefonun artık seninle çalışıyor. Şimdi birkaç soruyla sana özel planı kuralım: hangi saatte neyin kapalı olacağına birlikte karar verelim.")
+        Db.setFlag("setupDone", true)
+        mainBtn.text = if (Smart.current == null) "Akıllı planlamaya geç" else "Ana ekrana dön"
+        mainBtn.setOnClickListener {
+            buzz()
+            if (Smart.current == null) startActivity(Intent(this, SmartActivity::class.java))
+            finish()
+        }
+        skipBtn.text = if (Smart.current == null) "Sonra" else ""
+        skipBtn.setOnClickListener { finish() }
+        body.animate().alpha(1f).setDuration(200).start()
+    }
+
+    /** Android 13+: mağaza dışı kurulumda anahtar gri ve "Kısıtlanmış ayar" uyarısı çıkar */
+    private fun restrictedHelp() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val r = restricted(this)
+        space(16)
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Look.card); setStroke(dp(1), if (r) Look.amber else Look.cardStroke) }
+        }
+        c.addView(label(if (r) "Önce bir kilit açılmalı" else "Anahtar gri mi, \"Kısıtlanmış ayar\" mı diyor?", 16f, if (r) Look.amber else Look.fg).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        c.addView(label("Mağaza dışından kurulan uygulamalarda Android bu izni kilitler. Bir kere açman yeter:\n\n" +
+            "1. Yukarıdaki düğmeyle anahtara dokun; uyarı çıkarsa \"Tamam\" de.\n" +
+            "2. Aşağıdaki \"Uygulama bilgisi\"ne bas.\n" +
+            "3. Sağ üstteki ⋮ (üç nokta) › \"Kısıtlanmış ayarlara izin ver\" › telefon şifren.\n" +
+            "4. Buraya dön ve yukarıdaki düğmeye tekrar bas.", 14f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, dp(10)) })
+        c.addView(label("Uygulama bilgisi  ›", 16f, Look.accent).apply {
+            setPadding(0, dp(6), 0, dp(4))
+            setOnClickListener { buzz(); Perms.openAppInfo(this@SetupActivity) }
+        })
+        body.addView(c)
+    }
+
+    private fun xiaomiButtons() {
+        space(12)
+        val items = Perms.items(this).filter { it.id in setOf("mi_auto", "mi_battery", "mi_popup") }
+        val names = mapOf("mi_auto" to "1. Otomatik başlatma", "mi_battery" to "2. Pil tasarrufu", "mi_popup" to "3. Diğer izinler")
+        for (it in items) {
+            val tapped = Db.flag("setupTap_${it.id}")
+            body.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(16), dp(16), dp(16)); background = cardBg(14)
+                addView(label(names[it.id] ?: it.title, 17f), LinearLayout.LayoutParams(0, W, 1f))
+                addView(label(if (tapped) "✓" else "›", 20f, Look.accent))
+                setOnClickListener { _ -> buzz(); Db.setFlag("setupTap_${it.id}", true); it.open(this@SetupActivity) }
+            }, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
+        }
+    }
+
+    // ================================================================ parçalar
+
+    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
+        text = t; gravity = Gravity.CENTER; textSize = 17f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD)
+        setTextColor(if (primary) Color.WHITE else Look.fg)
+        background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (primary) Look.accent else Look.card) }
+        setOnClickListener { onClick() }
+    }
+
+    private fun h1(t: String) = body.addView(label(t, 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+    private fun p(t: String) = body.addView(label(t, 16f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(10), 0, 0) })
+    private fun label2(t: String) = body.addView(label(t.uppercase(java.util.Locale("tr")), 12f, Look.accent).apply { letterSpacing = 0.12f; setPadding(0, 0, 0, dp(4)) })
+    private fun space(h: Int) = body.addView(View(this), LinearLayout.LayoutParams(1, dp(h)))
+    private fun numbered(n: String, t: String) {
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
+        r.addView(label(n, 20f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) }, LinearLayout.LayoutParams(dp(30), W))
+        r.addView(label(t, 17f).apply { setLineSpacing(0f, 1.25f) }, LinearLayout.LayoutParams(0, W, 1f))
+        body.addView(r)
+    }
+}
