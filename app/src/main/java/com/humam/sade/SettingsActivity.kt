@@ -138,7 +138,7 @@ class SettingsActivity : PageActivity() {
                 addView(label("${Plan.week}. hafta · kademe ${Smart.stage} / 3 · şu an: ${Policy.current().mode.name}" +
                     if (Plan.pending() != null) "\nHaftalık kontrol hazır  ›" else "  ›", 14f, if (Plan.pending() != null) Look.accent else Look.gray))
                 setOnClickListener { go("plan") }
-            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18) })
+            }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18) })
         }
 
         group("Kurallar")
