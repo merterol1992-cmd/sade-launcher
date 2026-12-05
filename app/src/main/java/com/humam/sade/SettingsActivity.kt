@@ -747,7 +747,8 @@ class SettingsActivity : PageActivity() {
         run {
             // hatırlatmaların durumu: neden gelmediğini görmek için
             val nm = getSystemService(android.app.NotificationManager::class.java)
-            val chOff = nm.getNotificationChannel("ezan")?.importance == android.app.NotificationManager.IMPORTANCE_NONE
+            val chOff = nm.getNotificationChannel(Yol.CH)?.importance == android.app.NotificationManager.IMPORTANCE_NONE
+            val dndOn = nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL
             val at = Yol.nextEzanAt()
             val lines = listOf(
                 (if (Db.hasLocation) "✓ Konum var" else "✕ Konum yok: önce aşağıdan konumu al"),
@@ -755,11 +756,12 @@ class SettingsActivity : PageActivity() {
                 (if (chOff) "✕ \"Ezan vakti\" bildirim kanalı kapalı" else "✓ Ezan kanalı açık"),
                 (if (Yol.flag("ezan", true) && at > System.currentTimeMillis()) "✓ Sonraki: " + java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale("tr")).format(java.util.Date(at)) else "✕ Sonraki ezan kurulu değil"),
                 (if (Koc.enabled) "✓ Akıllı bildirimler açık" else "◐ Akıllı bildirimler kapalı (\"Kıldın mı?\" yine gelir)"),
-                (if (FocusService.instance != null) "✓ Odak servisi çalışıyor" else "✕ Odak servisi kapalı: \"Kıldın mı?\" ve vakit uyarıları gelmez"))
+                (if (FocusService.instance != null) "✓ Odak servisi çalışıyor" else "✕ Odak servisi kapalı: \"Kıldın mı?\" ve vakit uyarıları gelmez"),
+                (if (dndOn) "◐ Rahatsız Etmeyin şu an açık: namaz bildirimleri yine de geçer" else "✓ Rahatsız Etmeyin kapalı"))
             note(lines.joinToString("\n"))
             action("Deneme bildirimi gönder  ›", 15f, Look.accent) {
                 if (!Reminders.canNotify(this)) { if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9); return@action }
-                if (chOff) { startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "ezan")); return@action }
+                if (chOff) { startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, Yol.CH)); return@action }
                 Yol.showEzan(this); Yol.scheduleEzan(this); toast("Gönderildi. Gelmediyse telefonun bildirim ayarlarına bak.")
             }
         }

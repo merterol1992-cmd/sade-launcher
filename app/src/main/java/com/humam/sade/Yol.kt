@@ -449,7 +449,8 @@ object Yol {
 
     // ---------------------------------------------------------------- ezan hatırlatması (tavsiye 1)
 
-    private const val CH = "ezan"
+    /** Yeni kanal: Rahatsız Etmeyin'i aşar (eski "ezan" kanalı bu özelliği alamaz, silinir) */
+    const val CH = "ezan2"
 
     fun scheduleEzan(ctx: Context) {
         init(ctx)
@@ -523,7 +524,8 @@ object Yol {
         val name = PrayerTimes.NAMES.getOrElse(idx) { "Namaz" }.let { if (it == "İmsak") "Sabah" else it }
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CH) == null) {
-            nm.createNotificationChannel(NotificationChannel(CH, "Ezan vakti", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CH, "Ezan vakti", NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
+            runCatching { nm.deleteNotificationChannel("ezan") }
         }
         val open = PendingIntent.getActivity(
             ctx, 78,
@@ -538,7 +540,7 @@ object Yol {
             .setStyle(Notification.BigTextStyle().bigText(ezanText(idx).let { "${it.first}\n— ${it.second}" }))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_REMINDER)
+            .setCategory(Notification.CATEGORY_ALARM)
             .addAction(Notification.Action.Builder(null, "Kıldım",
                 PendingIntent.getBroadcast(ctx, 7701, Intent(ctx, KocReceiver::class.java).setAction("kildim")
                     .putExtra("k", intArrayOf(0, 2, 3, 4, 5).indexOf(idx).coerceAtLeast(0)),

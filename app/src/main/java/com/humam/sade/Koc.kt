@@ -19,6 +19,7 @@ import java.util.Calendar
  */
 object Koc {
     private const val CH = "koc"
+    const val CH_NAMAZ = "koc_namaz"
     private const val NID = 7800
 
     val enabled: Boolean get() = Db.flag("koc", true)
@@ -256,6 +257,8 @@ object Koc {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         // aynı kimlikle yeniden oluşturmak yalnızca adı günceller (eski "Koç" adı düzelir)
         nm.createNotificationChannel(NotificationChannel(CH, "Akıllı bildirimler", NotificationManager.IMPORTANCE_DEFAULT))
+        // namaz soruları: Uyku/Namaz modunun açtığı Rahatsız Etmeyin'e takılmasın
+        nm.createNotificationChannel(NotificationChannel(CH_NAMAZ, "Namaz hatırlatmaları", NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
         return nm
     }
 
@@ -274,8 +277,9 @@ object Koc {
             ctx, 79, (open ?: Intent(ctx, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val b = Notification.Builder(ctx, CH)
+        val b = Notification.Builder(ctx, if (important) CH_NAMAZ else CH)
             .setSmallIcon(R.drawable.ic_bell)
+            .setCategory(if (important) Notification.CATEGORY_ALARM else Notification.CATEGORY_RECOMMENDATION)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))
@@ -295,7 +299,7 @@ object Koc {
             ctx, 80, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val n = Notification.Builder(ctx, CH)
+        val n = Notification.Builder(ctx, CH_NAMAZ).setCategory(Notification.CATEGORY_ALARM)
             .setSmallIcon(R.drawable.ic_bell)
             .setContentTitle("$name namazını kıldın mı?")
             .setContentText(pick(ASK))
