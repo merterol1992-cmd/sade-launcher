@@ -26,7 +26,7 @@ class IcerikActivity : BaseActivity() {
         col.removeAllViews()
         col.addView(label("‹ Ahiret Yolum", 15f, Look.gray).apply { setPadding(0, 0, 0, dp(10)); setOnClickListener { finish() } })
         when (intent.getStringExtra(TOPIC)) {
-            "dua" -> { h1("Dualar ve zikirler"); zikirMarks(); sections(Icerik.DUA) }
+            "dua" -> { h1("Dualar ve zikirler"); zikirMarks(); defter(); sections(Icerik.DUA) }
             "zaman" -> zamanlar()
             else -> { h1("Namaz nasıl kılınır"); p("Hanefî mezhebine göre. Sorun olursa bir hocaya danış."); sections(Icerik.NAMAZ) }
         }
@@ -48,6 +48,53 @@ class IcerikActivity : BaseActivity() {
             }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
         }
         col.addView(row)
+    }
+
+    /** Dua defteri: isteğe bağlı; yalnızca bu telefonda kalır */
+    private fun defter() {
+        col.addView(label("DUA DEFTERİM", 12f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, dp(24), 0, dp(4)) })
+        if (!Yol.flag("duaDefter", false)) {
+            col.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; background = cardBg(); setPadding(dp(18), dp(14), dp(18), dp(14))
+                addView(label("Kendi dualarını yaz: anne baban için, bir işin için, ümmet için. Kabul olunca işaretle; zamanla Rabbinin cevaplarını görürsün. Sadece bu telefonda kalır.", 14f, Look.gray).apply { setLineSpacing(0f, 1.3f) })
+                addView(label("Dua defterini başlat  ›", 15f, Look.accent).apply { setPadding(0, dp(10), 0, 0) })
+                setOnClickListener { buzz(); Yol.setFlag("duaDefter", true); draw() }
+            }, lp(6))
+            return
+        }
+        val l = duas()
+        val open = l.filter { !it.optBoolean("ok") }
+        val ok = l.filter { it.optBoolean("ok") }
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = cardBg(); setPadding(dp(18), dp(12), dp(18), dp(12))
+            if (open.isEmpty()) addView(label("Henüz dua yok.", 14f, Look.gray))
+            for (d in open) addView(label("•  " + d.optString("t"), 16f).apply {
+                setLineSpacing(0f, 1.25f); setPadding(0, dp(7), 0, dp(7))
+                setOnClickListener { duaMenu(d) }
+            })
+            addView(label("+ Dua ekle", 15f, Look.accent).apply { setPadding(0, dp(10), 0, dp(4)); setOnClickListener { buzz(); ask("Duan (kısa yaz)", "") { t -> if (t.isNotBlank()) { val a = duas(); a.add(org.json.JSONObject().put("id", System.currentTimeMillis()).put("t", t.take(200)).put("at", Yol.dayKey())); saveDuas(a); draw() } } } })
+            if (ok.isNotEmpty()) addView(label("Kabul olanlar: ${ok.size}  ›", 14f, Look.gray).apply {
+                setPadding(0, dp(6), 0, 0)
+                setOnClickListener { choose("Elhamdülillah", ok.map { "✓ " + it.optString("t") }) { } }
+            })
+        }, lp(6))
+    }
+
+    private fun duas(): MutableList<org.json.JSONObject> = runCatching {
+        val a = org.json.JSONArray(Yol.text("duaDefter", "[]")); (0 until a.length()).map { a.getJSONObject(it) }.toMutableList()
+    }.getOrDefault(mutableListOf())
+    private fun saveDuas(l: List<org.json.JSONObject>) { val a = org.json.JSONArray(); l.forEach { a.put(it) }; Yol.setText("duaDefter", a.toString()) }
+
+    private fun duaMenu(d: org.json.JSONObject) {
+        choose(d.optString("t"), listOf("Kabul oldu, elhamdülillah", "Düzenle", "Sil")) { w ->
+            val l = duas(); val i = l.indexOfFirst { it.optLong("id") == d.optLong("id") }
+            if (i < 0) return@choose
+            when (w) {
+                0 -> { l[i].put("ok", true).put("okAt", Yol.dayKey()); saveDuas(l); toast("Elhamdülillah"); draw() }
+                1 -> ask("Düzenle", d.optString("t")) { t -> if (t.isNotBlank()) { l[i].put("t", t.take(200)); saveDuas(l); draw() } }
+                else -> { l.removeAt(i); saveDuas(l); draw() }
+            }
+        }
     }
 
     private fun sections(list: List<Icerik.Section>) {
@@ -103,6 +150,22 @@ class IcerikActivity : BaseActivity() {
             addView(label("${z.gun} ${Yol.HIJRI_MONTHS[z.ay]}" + if (z.gece) " (önceki akşamdan itibaren gece)" else "", 13f, Look.accent).apply { setPadding(0, dp(2), 0, 0) })
             addView(label(z.not, 15f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, 0) })
             if (z.kaynak.isNotEmpty()) addView(label("— ${z.kaynak}", 12f, Look.gray).apply { setPadding(0, dp(6), 0, 0) })
+            if (z.ne.isNotEmpty() || z.yap.isNotEmpty()) {
+                val det = LinearLayout(this@IcerikActivity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+                fun head(t: String) = det.addView(label(t.uppercase(java.util.Locale("tr")), 11f, Look.gray).apply { letterSpacing = 0.12f; setPadding(0, dp(14), 0, dp(2)) })
+                if (z.ne.isNotEmpty()) { head("Peygamberimiz ne yapardı"); det.addView(label(z.ne, 15f).apply { setLineSpacing(0f, 1.3f) }); if (z.neKaynak.isNotEmpty()) det.addView(label("— ${z.neKaynak}", 12f, Look.gray).apply { setPadding(0, dp(4), 0, 0) }) }
+                if (z.yap.isNotEmpty()) { head("Bu günlerde"); z.yap.forEach { det.addView(label("• $it", 15f).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(3), 0, 0) }) } }
+                if (z.dua.isNotEmpty()) { head("Dua"); det.addView(label(z.dua, 15f, Look.accent).apply { setLineSpacing(0f, 1.3f) }); if (z.duaKaynak.isNotEmpty()) det.addView(label("— ${z.duaKaynak}", 12f, Look.gray).apply { setPadding(0, dp(4), 0, 0) }) }
+                if (z.dikkat.isNotEmpty()) { head("Dikkat"); det.addView(label(z.dikkat, 14f, Look.amber).apply { setLineSpacing(0f, 1.3f) }) }
+                if (z.plan.isNotEmpty()) det.addView(label("+ Plana ekle: ${z.planAd}", 15f, Look.accent).apply {
+                    setPadding(0, dp(14), 0, dp(4))
+                    setOnClickListener { buzz(); val msg = Ahiret.planAdd(z.plan); if (msg.isNotEmpty()) toast(msg); text = "✓ Plana eklendi" }
+                })
+                addView(det)
+                val more = label("Ayrıntı  ›", 14f, Look.accent).apply { setPadding(0, dp(10), 0, 0) }
+                addView(more)
+                setOnClickListener { buzz(); det.visibility = if (det.visibility == View.GONE) View.VISIBLE else View.GONE; more.text = if (det.visibility == View.VISIBLE) "Kapat" else "Ayrıntı  ›" }
+            }
         }, lp(10))
         if (y > 0) col.addView(label("Kandil geceleri hicri günden önceki akşam başlar.", 12f, Look.dim).apply { setPadding(0, dp(16), 0, 0) })
     }

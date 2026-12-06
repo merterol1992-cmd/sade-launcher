@@ -146,6 +146,27 @@ object Icerik {
     // ================================================================ DUA VE ZİKİR
 
     val DUA = listOf(
+        Section("Dua etmenin usulü", "\"Dua ibadetin ta kendisidir.\" (Tirmizî, Daavât 1; Ebû Dâvûd, Vitir 23) Allah'la bağ duayla kurulur; dua etmeyi bırakan, Rabbinden uzaklaşır.", listOf(
+            Item("Allah yakındır", anlam = "Kullarım beni sana sorduklarında, (bilsinler ki) ben yakınım. Bana dua ettiği zaman dua edenin duasına cevap veririm.", kaynak = "Bakara 2:186"),
+            Item("Adım adım", maddeler = listOf(
+                "Mümkünse abdestli ve kıbleye dönük ol; ellerini kaldır. Rabbiniz hayâ sahibidir, kerimdir; kulu ellerini kaldırınca onları boş çevirmekten hayâ eder. (Tirmizî, Daavât 104; Ebû Dâvûd, Vitir 23)",
+                "Allah'a hamd ve senâ ile başla, sonra Peygamberimize salavat getir, sonra dilediğini iste. (Tirmizî, Daavât 64; Ebû Dâvûd, Vitir 23)",
+                "Kesin bir dille iste: \"Dilersen bağışla\" deme; Allah'ı zorlayacak kimse yoktur. (Buhârî, Daavât 21; Müslim, Zikir 8)",
+                "Tekrar et: Peygamberimiz dua ettiğinde üç kez tekrar ederdi. (Müslim, Cihâd 107)",
+                "Acele etme: \"Dua ettim de kabul olmadı\" demedikçe dua kabul olunur. (Buhârî, Daavât 22; Müslim, Zikir 90)",
+                "Kardeşlerine de dua et: gıyabında dua edene melek \"sana da onun benzeri\" der. (Müslim, Zikir 86)",
+                "Kur'an'daki ve Peygamberimizin dualarıyla da dua et; kendi dilinle, içinden geldiği gibi de dua et.",
+                "Salavat ve \"Âmîn\" ile bitir.")),
+            Item("Kabulüne engel olan", anlam = "Peygamberimiz, uzun yolculuk yapmış, saçı başı dağınık, ellerini göğe kaldırıp \"Ya Rabbi! Ya Rabbi!\" diyen; fakat yediği, içtiği, giydiği haram olan, haramla beslenen birini anlattı ve \"Bunun duası nasıl kabul edilir?\" buyurdu.", kaynak = "Müslim, Zekât 65 (1015)"),
+        )),
+        Section("Duanın kabul vakitleri", "", listOf(
+            Item("Secde", anlam = "Kulun Rabbine en yakın olduğu an secde hâlidir; secdede duayı çoğaltın.", kaynak = "Müslim, Salât 215 (482)"),
+            Item("Gecenin son üçte biri", anlam = "Rabbimiz her gece, gecenin son üçte biri kalınca: \"Bana dua eden yok mu, kabul edeyim; benden isteyen yok mu, vereyim; bağışlanma dileyen yok mu, bağışlayayım\" buyurur.", kaynak = "Buhârî, Teheccüd 14; Müslim, Müsâfirîn 168"),
+            Item("Ezan ile kamet arası", anlam = "Ezan ile kamet arasında yapılan dua geri çevrilmez.", kaynak = "Ebû Dâvûd, Salât 35; Tirmizî, Salât 44"),
+            Item("Cuma günündeki saat", anlam = "Cuma gününde bir saat vardır ki Müslüman kul o saatte namaz kılarak Allah'tan bir hayır isterse Allah onu kendisine verir. Âlimlerin bir kısmı bu saati ikindiden sonra, akşama kadar arar.", kaynak = "Buhârî, Cuma 37; Müslim, Cuma 13; Ebû Dâvûd, Salât 207"),
+            Item("Kabulünde şüphe olmayan üç dua", anlam = "Mazlumun duası, yolcunun duası ve babanın çocuğuna duası.", kaynak = "Ebû Dâvûd, Vitir 29; Tirmizî, Birr 7"),
+            Item("Arefe günü", anlam = "Duaların en hayırlısı Arefe günü yapılan duadır.", kaynak = "Tirmizî, Daavât 122 (3585)"),
+        )),
         Section("Sabah ve akşam", "Sabah namazından sonra ve akşam vakti okunur. Okuduğunda işaretle.", listOf(
             Item("Seyyidü'l-istiğfâr", okunus = "Allâhümme ente rabbî, lâ ilâhe illâ ente, halaktenî ve ene abdük, ve ene alâ ahdike ve va'dike me'steta'tü. E'ûzü bike min şerri mâ sana'tü. Ebû'u leke bi-ni'metike aleyye ve ebû'u bi-zenbî, fağfirlî, fe innehû lâ yağfiru'z-zünûbe illâ ente.",
                 anlam = "Allah'ım! Sen benim Rabbimsin, senden başka ilah yoktur. Beni sen yarattın, ben senin kulunum. Gücüm yettiğince sana verdiğim söz ve ahdin üzerindeyim. Yaptıklarımın şerrinden sana sığınırım. Bana verdiğin nimetleri ikrar eder, günahımı itiraf ederim. Beni bağışla; çünkü günahları ancak sen bağışlarsın.",
@@ -189,22 +210,45 @@ object Icerik {
 
     // ================================================================ MÜBAREK ZAMANLAR (hicri ay 0: Muharrem … 11: Zilhicce)
 
-    class Zaman(val ay: Int, val gun: Int, val ad: String, val not: String, val kaynak: String, val gece: Boolean = false)
+    class Zaman(val ay: Int, val gun: Int, val ad: String, val not: String, val kaynak: String, val gece: Boolean = false,
+                /** Ayrıntı: Peygamberimiz ne yapardı, yapılacaklar, dua, dikkat, "Plana ekle" eylemi */
+                val ne: String = "", val neKaynak: String = "", val yap: List<String> = emptyList(),
+                val dua: String = "", val duaKaynak: String = "", val dikkat: String = "", val plan: String = "", val planAd: String = "")
 
     val ZAMAN = listOf(
-        Zaman(0, 1, "Hicri yılbaşı", "Hicret'i ve yeni yılı muhasebeyle karşıla.", ""),
+        Zaman(0, 1, "Muharrem ve hicri yılbaşı", "Hicret'i ve yeni yılı muhasebeyle karşıla.", "",
+            ne = "Ramazan'dan sonra en faziletli oruç, Allah'ın ayı Muharrem'de tutulan oruçtur.", neKaynak = "Müslim, Sıyâm 202 (1163)",
+            yap = listOf("Geçen yılın muhasebesi: neyi bıraktım, neyi kazandım", "Bu ay haftada iki gün oruç", "Aşûre orucu: 9 ve 10 Muharrem"),
+            plan = "oruc2", planAd = "Bu hafta 2 gün oruç hedefi"),
         Zaman(0, 9, "Aşûre orucu (9-10 Muharrem)", "Peygamberimiz Aşûre orucunun geçmiş bir yılın günahlarına kefaret olmasını umduğunu söylemiş, bir öncesindeki günü de tutmayı istemiştir.", "Müslim, Sıyâm 196 (1162); Müslim, Sıyâm 134 (1134)"),
         Zaman(2, 12, "Mevlid Kandili", "Peygamberimizin doğumunun yıldönümü. Siyerini okumak ve salavat getirmek güzeldir; bu geceye has bir ibadet şekli bildirilmemiştir.", "", gece = true),
-        Zaman(6, 1, "Üç aylar başlıyor", "Recep, Şaban ve Ramazan. Ramazan'a hazırlık: kaza orucu, Kur'an programı.", ""),
+        Zaman(6, 1, "Üç aylar başlıyor (Recep)", "Recep, Şaban ve Ramazan. Ramazan'a hazırlık: kaza orucu, Kur'an programı.", "",
+            ne = "Recep, haram aylardan biridir. Bu aylarda kendinize zulmetmeyin: günahtan sakınmak ve salih amel daha da önemlidir.", neKaynak = "Tevbe 9:36; Buhârî, Bedü'l-halk 2",
+            yap = listOf("Kaza orucun varsa şimdiden başla", "Kur'an programını kur: Ramazan'a kadar günlük sayfanı artır", "Tövbe ve istiğfarı çoğalt", "Kırgınlıkları ve kul hakkını gider"),
+            dua = "Allâhümme e'innî alâ zikrike ve şükrike ve husni ibâdetik. (Allah'ım! Seni anmak, sana şükretmek ve sana güzelce ibadet etmek için bana yardım et.)", duaKaynak = "Ebû Dâvûd, Vitir 26",
+            dikkat = "Recep'e özel oruç ve namaz rivayetlerinin çoğu zayıftır; Regaib namazı rivayeti uydurma kabul edilir. Bu ayda her zamanki nafile ibadetler yapılır.",
+            plan = "kuran5", planAd = "Ramazan'a hazırlık: haftada 5 gün Kur'an"),
         Zaman(6, 27, "Miraç Kandili", "İsrâ ve Miraç'ın yıldönümü; beş vakit namaz bu gecede farz kılınmıştır. Bu geceye has bir ibadet şekli bildirilmemiştir.", "İsrâ 17:1; Buhârî, Salât 1", gece = true),
-        Zaman(7, 1, "Şaban", "Peygamberimiz Ramazan dışında en çok Şaban ayında oruç tutardı.", "Buhârî, Savm 52; Müslim, Sıyâm 176"),
+        Zaman(7, 1, "Şaban", "Peygamberimiz Ramazan dışında en çok Şaban ayında oruç tutardı.", "Buhârî, Savm 52; Müslim, Sıyâm 176",
+            ne = "Ramazan dışında en çok Şaban'da oruç tutardı. \"Bu, Recep ile Ramazan arasında insanların gafil olduğu, amellerin Allah'a yükseltildiği bir aydır; amelimin oruçluyken yükseltilmesini isterim\" buyurdu.", neKaynak = "Buhârî, Savm 52; Nesâî, Sıyâm 70",
+            yap = listOf("Haftada iki gün oruç (pazartesi-perşembe)", "Kaza orucunu Ramazan'dan önce bitir", "Kur'an'ı her gün biraz daha artır"),
+            dua = "Allâhümme innî es'elüke'l-hüdâ ve't-tükâ ve'l-afâfe ve'l-ğınâ. (Allah'ım! Senden hidayet, takva, iffet ve gönül zenginliği isterim.)", duaKaynak = "Müslim, Zikir 72",
+            plan = "oruc2", planAd = "Bu hafta 2 gün oruç hedefi"),
         Zaman(7, 15, "Berat Kandili", "Bu geceyle ilgili rivayetlerin bir kısmı zayıftır ve âlimler farklı görüştedir. Genel olarak dua, istiğfar ve gece ibadeti.", "", gece = true),
-        Zaman(8, 1, "Ramazan", "Oruç, teravih, Kur'an ve infak ayı. Ahiret Yolum'da Ramazan kartı açılır.", "Bakara 2:183-185"),
+        Zaman(8, 1, "Ramazan", "Oruç, teravih, Kur'an ve infak ayı. Ahiret Yolum'da Ramazan kartı açılır.", "Bakara 2:183-185",
+            ne = "Ramazan'da Cebrâil ile Kur'an'ı karşılıklı okurdu; cömertliği esen rüzgârdan daha fazla olurdu. Son on günde itikâfa girer, gecelerini ihya eder, ailesini uyandırırdı.", neKaynak = "Buhârî, Bed'ü'l-vahy 5; Buhârî, Leyletü'l-Kadr 5; Müslim, İ'tikâf 7",
+            yap = listOf("Sahur yap: sahurda bereket vardır (Buhârî, Savm 20)", "Teravih", "Hatim: günde 20 sayfa", "Her gün bir infak, bir iftar ikramı", "Son on gecede gece ibadeti; imkânın varsa itikâf"),
+            dua = "Zehebe'z-zameü ve'btelleti'l-urûku ve sebete'l-ecru inşâallah. (Susuzluk gitti, damarlar ıslandı, inşallah ecir de sabit oldu.) İftarda.", duaKaynak = "Ebû Dâvûd, Savm 22",
+            plan = "ramazan", planAd = "Ramazan boyunca günde 20 sayfa"),
         Zaman(8, 21, "Ramazan'ın son on gecesi", "Kadir gecesini son on gecenin tek gecelerinde arayın. Dua: \"Allâhümme inneke afüvvün tühibbü'l-afve fa'fu annî.\"", "Buhârî, Leyletü'l-Kadr 3; Tirmizî, Daavât 84"),
         Zaman(8, 27, "Kadir Gecesi (27. gece)", "Bin aydan hayırlı gece. Türkiye'de 27. gece ihya edilir; son on gecenin hepsini değerlendirmek daha temkinlidir.", "Kadr 97:1-5", gece = true),
         Zaman(9, 1, "Ramazan Bayramı", "Fıtır sadakası bayram namazından önce verilir. Bayram günü oruç tutulmaz.", "Buhârî, Zekât 76"),
         Zaman(9, 2, "Şevval'in altı günü", "Ramazan'dan sonra Şevval'den altı gün oruç tutan, bütün yılı oruçlu geçirmiş gibidir.", "Müslim, Sıyâm 204 (1164)"),
-        Zaman(11, 1, "Zilhicce'nin ilk on günü", "Allah katında bu on günde yapılan salih amelden daha sevimli amel yoktur.", "Buhârî, İydeyn 11 (969)"),
+        Zaman(11, 1, "Zilhicce'nin ilk on günü", "Allah katında bu on günde yapılan salih amelden daha sevimli amel yoktur.", "Buhârî, İydeyn 11 (969)",
+            ne = "Bu günlerde tekbir, tehlil ve tahmidi çoğaltmayı tavsiye etti; sahabe çarşıya çıkıp tekbir getirir, insanlar da onlarla tekbir getirirdi.", neKaynak = "Ahmed b. Hanbel, Müsned; Buhârî, İydeyn 11 (talik)",
+            yap = listOf("Tekbir, tehlil, tahmid: Allâhu ekber, lâ ilâhe illallâh, elhamdülillâh", "İlk dokuz gün oruç; hiç değilse Arefe", "Kurban kesecek olan, Zilhicce girince saçını ve tırnağını kesmez (Müslim, Edâhî 39)", "İnfak ve kurban"),
+            dua = "Lâ ilâhe illallâhü vahdehû lâ şerîke leh, lehü'l-mülkü ve lehü'l-hamdü ve hüve alâ külli şey'in kadîr. (Arefe günü söylenen en hayırlı söz)", duaKaynak = "Tirmizî, Daavât 122",
+            plan = "tekbir", planAd = "Zikre tekbir-tehlil ekle (100)"),
         Zaman(11, 9, "Arefe günü", "Arefe orucunun geçmiş ve gelecek bir yılın günahlarına kefaret olmasını umarım. Teşrik tekbirleri arefe sabahından bayramın dördüncü günü ikindisine kadar her farzdan sonra.", "Müslim, Sıyâm 196 (1162)"),
         Zaman(11, 10, "Kurban Bayramı", "Kurban kesmek; bayram günlerinde oruç tutulmaz.", "Kevser 108:2"),
     )

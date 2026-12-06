@@ -192,6 +192,28 @@ object Ahiret {
 
     fun accept(s: Sug) { s.apply(); Yol.setText("ayLastStep", Yol.dayKey()) }
 
+    /** Mübarek zaman sayfasındaki "Plana ekle"; dönen metin kullanıcıya gösterilir */
+    fun planAdd(id: String): String = when (id) {
+        "oruc2" -> { Yol.setFlag("oruc", true); Rehber.setGoal(Rehber.Advice("oruc", "Bu hafta oruç", "", PZT.first, PZT.second, 2)); "Haftanın hedefi: 2 gün oruç. Ahiret Yolum'da görünür." }
+        "kuran5" -> { Yol.setFlag("kuran", true); Rehber.setGoal(Rehber.Advice("kuran", "Her gün Kur'an", "", KURAN.first, KURAN.second, 5)); "Haftanın hedefi: 5 gün Kur'an." }
+        "ramazan" -> {
+            Yol.setFlag("kuran", true)
+            if (!Yol.flag("ramGoal", false)) { Yol.setNum("kuranGoalOld", Yol.kuranGoal); Yol.setFlag("ramGoal", true) }
+            Yol.setNum("kuranGoal", 20); "Ramazan boyunca günde 20 sayfa; bayramda eski hedefine dönülür."
+        }
+        "tekbir" -> {
+            Yol.setFlag("zikir", true)
+            val line = "Allâhu ekber, lâ ilâhe illallâh, elhamdülillâh = 100"
+            val cur = Yol.text("zikir", Yol.zikirItems().joinToString("\n") { "${it.first} = ${it.second}" })
+            if (!cur.contains("Allâhu ekber, lâ ilâhe")) {
+                val lines = cur.lines().filter { it.isNotBlank() }.take(4) + line
+                Yol.setText("zikir", lines.joinToString("\n"))
+            }
+            "Zikrine tekbir-tehlil eklendi (100)."
+        }
+        else -> ""
+    }
+
     /** Henüz sırası gelmemiş adımlar (plan özeti için) */
     fun laterNames(): List<String> = queue().map { NAMES[it] ?: it }
     fun nameOf(k: String) = NAMES[k] ?: k

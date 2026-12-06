@@ -30,7 +30,8 @@ object Koc {
         "unlock" to "Çok kilit açma", "morning" to "Sabah: günün tavsiyesi ve 3 işi", "evening" to "Akşam: gün özeti ve muhasebe",
         "tesbih" to "Namaz sonrası: tesbihat", "cuma" to "Cuma sabahı", "held" to "Bekleyen bildirim özeti", "good" to "Olumlu geri bildirim",
         "ogut" to "Eksiğe göre: haftanın hedefi ve tavsiye", "mubarek" to "Mübarek günler (bir gün önce)",
-        "orucH" to "Pazartesi-perşembe orucu (bir akşam önce)", "infak" to "İnfak günü")
+        "orucH" to "Pazartesi-perşembe orucu (bir akşam önce)", "infak" to "İnfak günü",
+        "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 5 else it }
     private val dava: Boolean get() = Db.featYol
@@ -185,6 +186,24 @@ object Koc {
                 }
             }
             val dow = c.get(Calendar.DAY_OF_WEEK)
+            // ---- duanın kabul vakitleri
+            val defter = runCatching { org.json.JSONArray(Yol.text("duaDefter", "[]")) }.getOrNull()?.let { a -> (0 until a.length()).count { !a.getJSONObject(it).optBoolean("ok") } } ?: 0
+            val dEk = if (Yol.flag("duaDefter", false) && defter > 0) " Defterindeki $defter dua seni bekliyor." else ""
+            val duaIntent = Intent(ctx, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "dua")
+            if (!fired("duaEzan")) {
+                val idx2 = intArrayOf(0, 2, 3, 4, 5)
+                val k = (0..4).firstOrNull { min in (t[idx2[it]] + 1)..(t[idx2[it]] + 12) }
+                if (k != null && send(ctx, "duaEzan", false, "${Rehber.VAKIT[k]} ezanı okundu", "Ezan ile kamet arasında yapılan dua geri çevrilmez. (Ebû Dâvûd, Salât 35)$dEk", duaIntent)) return
+            }
+            if (dow == Calendar.FRIDAY && min in (t[4] - 60) until t[4] && !fired("duaCuma")) {
+                if (send(ctx, "duaCuma", false, "Cuma: duanın kabul saati", "Âlimlerin bir kısmı bu saati ikindiden sonra, akşama kadar arar. Ellerini kaldır.$dEk", duaIntent)) return
+            }
+            if (Yol.on("nafile") && !fired("duaGece")) {
+                val night = (t[0] + 24 * 60 - t[4])                      // akşamdan imsaka
+                val third = (t[0] - night / 3 + 24 * 60) % (24 * 60)
+                val inThird = if (third < t[0]) min in third until t[0] else (min >= third || min < t[0])
+                if (inThird && send(ctx, "duaGece", false, "Gecenin son üçte biri", "Rabbimiz: \"Bana dua eden yok mu, kabul edeyim\" buyurur. (Buhârî, Teheccüd 14)$dEk", duaIntent)) return
+            }
             if (evening && Yol.on("oruc") && (dow == Calendar.SUNDAY || dow == Calendar.WEDNESDAY) && !fired("orucH")) {
                 if (send(ctx, "orucH", false, "Yarın ${if (dow == Calendar.SUNDAY) "pazartesi" else "perşembe"}: sünnet oruç günü",
                         "Ameller pazartesi ve perşembe günleri arz edilir; amelimin oruçluyken arz edilmesini isterim. (Tirmizî, Savm 44) Sahur için alarmını kur.")) return

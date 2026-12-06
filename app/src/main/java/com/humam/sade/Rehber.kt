@@ -108,6 +108,7 @@ object Rehber {
         key == "kuran" -> KURAN_SOZ.random()
         key == "zikir" -> ZIKIR_SOZ.random()
         key == "hadis" -> ILIM_SOZ
+        key == "oruc" -> "Ameller pazartesi ve perşembe günleri arz edilir; amelimin oruçluyken arz edilmesini isterim." to "Tirmizî, Savm 44"
         else -> DEVAM_SOZ
     }
 
@@ -142,6 +143,7 @@ object Rehber {
         key == "zikir" -> Yol.met("zikir", o) == true
         key == "hadis" -> o.optBoolean("hadis")
         key == "kaza" -> o.optBoolean("kazaK")
+        key == "oruc" -> o.optBoolean("oruc") || o.optBoolean("kaza")
         else -> false
     }
 
