@@ -56,6 +56,8 @@ class MainActivity : BaseActivity() {
     /** Dokunuş bir pano yüzeyinde başladıysa sayfa kaydırma devre dışı */
     private var touchOnBoard = false
     private lateinit var yolPage: YolPage
+    private val quranPage by lazy { ReaderPage(this, quran = true) }
+    private val bookPage by lazy { ReaderPage(this, quran = false) }
     private var webMode = false
     private lateinit var contentCard: LinearLayout
     private lateinit var contentText: TextView
@@ -153,8 +155,8 @@ class MainActivity : BaseActivity() {
                 dragX = ev.rawX; dragY = ev.rawY; dragging = false; dragDone = false
                 val slot = slots.getOrNull(pager.page)
                 val edge = dp(48)
-                dragEdgeOnly = slot != null && slot.kind == P_PANO && boardEditors.getOrNull(slot.board)?.editing == true &&
-                    !(ev.rawX < edge || ev.rawX > root.width - edge)
+                @Suppress("UNUSED_VARIABLE") val unusedE = edge
+                dragEdgeOnly = false
                 vt?.recycle(); vt = android.view.VelocityTracker.obtain(); vt?.addMovement(ev)
             }
             MotionEvent.ACTION_MOVE -> {
@@ -206,7 +208,8 @@ class MainActivity : BaseActivity() {
                 val ed = boardEditors.getOrNull(slot.board)
                 val cv = ed?.canvasView
                 // düzenleme kapalıyken pano resim gibi: her yerinden sayfa kaydırılır
-                if (cv != null && !inEdge && ed.editing) {
+                @Suppress("UNUSED_VARIABLE") val unusedEdge = inEdge
+                if (cv != null && ed.editing) {
                     val loc = IntArray(2); cv.getLocationOnScreen(loc)
                     touchOnBoard = ev.rawX >= loc[0] && ev.rawX <= loc[0] + cv.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + cv.height
                 }
@@ -270,6 +273,8 @@ class MainActivity : BaseActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == ReaderPage.PICK_QURAN && resultCode == RESULT_OK) { data?.data?.let { quranPage.onPicked(it) }; return }
+        if (requestCode == ReaderPage.PICK_BOOK && resultCode == RESULT_OK) { data?.data?.let { bookPage.onPicked(it) }; return }
         if (requestCode == Pano.PICK && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             boardEditors.firstOrNull { it.board.id == Pano.pendingBoard }?.let { it.addImage(uri); return }
@@ -307,6 +312,8 @@ class MainActivity : BaseActivity() {
                 P_TASKS -> { pager.addPage(tasksPage.view); slots += Slot(P_TASKS) }
                 P_HOME -> { pager.addPage(home); slots += Slot(P_HOME) }
                 P_TODAY -> { pager.addPage(todayPage.view); slots += Slot(P_TODAY) }
+                P_KURAN -> { pager.addPage(quranPage.view); slots += Slot(P_KURAN) }
+                P_OKU -> { pager.addPage(bookPage.view); slots += Slot(P_OKU) }
                 P_PANO -> for ((i, b) in Boards.list.withIndex()) {
                     val e = BoardEditor(this, b, embedded = true, onBoardsChanged = { onBoardsChanged(b.id) })
                     boardEditors += e
@@ -335,7 +342,7 @@ class MainActivity : BaseActivity() {
     }
 
     /** Gizli (ya da kapatılmış) sayfalar: "+" ile geri eklenir */
-    private fun hiddenPages(): List<Int> = listOf(P_YOL, P_TASKS, P_TODAY, P_PANO).filter { Tips.pageOff(it) }
+    private fun hiddenPages(): List<Int> = listOf(P_KURAN, P_OKU, P_YOL, P_TASKS, P_TODAY, P_PANO).filter { Tips.pageOff(it) }
 
     // kenarda (sayfa yokken) iki kez kaydırınca: o tarafta kapalı bir sayfa varsa hatırlat
     private var bumpSide = 0; private var bumpCount = 0; private var bumpAt = 0L
@@ -352,7 +359,8 @@ class MainActivity : BaseActivity() {
             .ifEmpty { order.filter { Tips.pageOff(it) } }
         val k = candidates.firstOrNull() ?: return
         val what = mapOf(P_YOL to "Hasan el-Bennâ'nın 10 tavsiyesi, muhasebe, ezber", P_TASKS to "saatli hatırlatma ve alarmlı iş listesi",
-            P_TODAY to "bekletilen bildirimler ve kullanım özeti", P_PANO to "resim, not ve ders programı panosu")[k] ?: ""
+            P_TODAY to "bekletilen bildirimler ve kullanım özeti", P_PANO to "resim, not ve ders programı panosu",
+            P_KURAN to "mushafını aç, kaldığın yerden oku, hatmini takip et", P_OKU to "PDF kitaplarını oku, sayfalar Dava Yolum'a sayılır")[k] ?: ""
         choose("Burada ${Pages.NAMES[k]} olabilir\n$what. Sayfayı açayım mı?", listOf("Aç", "Şimdi değil")) { w ->
             if (w == 0) { Tips.enablePage(k); build() }
         }
@@ -384,6 +392,8 @@ class MainActivity : BaseActivity() {
             P_TASKS -> tasksPage.refresh()
             P_TODAY -> todayPage.refresh()
             P_PANO -> boardEditors.getOrNull(sl.board)?.refresh()
+            P_KURAN -> quranPage.refresh()
+            P_OKU -> bookPage.refresh()
         }
     }
 
@@ -1292,6 +1302,8 @@ class MainActivity : BaseActivity() {
         const val P_HOME = 2
         const val P_TODAY = 3
         const val P_PANO = 4
+        const val P_KURAN = 5
+        const val P_OKU = 6
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }

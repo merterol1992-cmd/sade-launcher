@@ -47,7 +47,8 @@ class TourActivity : BaseActivity() {
         Slide("Bugün, Görevler, Pano", "Gerisi düzenli.", listOf(
             "Bugün" to "Bekletilen bildirimler, kullanım özeti, haftalık rapor.",
             "Görevler" to "Saatli hatırlatma, istersen alarm; görev kilidi açılabilir.",
-            "Pano" to "Ders programı, hedef, resim ve notlar. Düzenlemek için 1,5 sn basılı tut.",
+            "Pano" to "Çiz, karala, resim ve not koy. Düzenlemek için iki kez dokun.",
+            "Kur'an ve Okuma" to "Dava Yolum'un solunda: mushafın ve PDF kitapların. Canın sıkılınca Reels yerine buraya.",
             "Geri bildirim" to "Ayarlar › Geri bildirim: hata ve önerini doğrudan gönder.")),
     )
 

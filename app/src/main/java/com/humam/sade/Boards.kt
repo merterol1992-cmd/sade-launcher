@@ -98,9 +98,11 @@ object Boards {
     val SIZE_NAMES = arrayOf("Küçük", "Normal", "Büyük", "Çok büyük")
     private val SIZE_F = floatArrayOf(0.75f, 1f, 1.4f, 1.9f)
     val BG_NAMES = arrayOf("Tema rengi", "Siyah", "Beyaz kâğıt", "Krem")
+    // yeni renkler sona eklenir (kayıtlı çizgiler renk sırasıyla saklanır)
     val PEN_COLORS = intArrayOf(0, Color.rgb(229, 72, 77), Color.rgb(62, 123, 250), Color.rgb(47, 163, 107), Color.rgb(255, 196, 0),
-        Color.rgb(20, 20, 20), Color.WHITE)
-    val PEN_NAMES = arrayOf("Zemine göre", "Kırmızı", "Mavi", "Yeşil", "Sarı", "Siyah", "Beyaz")
+        Color.rgb(20, 20, 20), Color.WHITE, Color.rgb(255, 140, 40), Color.rgb(150, 90, 220), Color.rgb(240, 110, 170),
+        Color.rgb(130, 90, 60), Color.rgb(140, 140, 140), Color.rgb(80, 200, 230))
+    val PEN_NAMES = arrayOf("Zemine göre", "Kırmızı", "Mavi", "Yeşil", "Sarı", "Siyah", "Beyaz", "Turuncu", "Mor", "Pembe", "Kahve", "Gri", "Turkuaz")
     const val PAPER = 0xFFFAFAF7.toInt()
 
     fun load(ctx: Context) {

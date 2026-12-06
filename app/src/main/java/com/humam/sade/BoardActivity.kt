@@ -50,10 +50,12 @@ class BoardEditor(
         editViews.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
         doneTv?.visibility = if (on) View.VISIBLE else View.GONE
         canvasView.locked = !on
-        hintTv?.text = if (on) "Düzenleme açık · iki parmakla büyüt · uzun bas: seçenekler" else "Düzenlemek için panoya 1,5 sn basılı tut"
+        hintTv?.text = if (on) "Düzenleme açık · iki parmakla büyüt · uzun bas: seçenekler" else "Çizmek ve düzenlemek için panoya iki kez dokun"
         if (on) a.buzz()
     }
     private val toolBtns = HashMap<Int, TextView>()
+    private lateinit var palette: LinearLayout
+    private lateinit var sizeBtn: TextView
     private lateinit var colorBtn: TextView
     private lateinit var nameTv: TextView
     val view: View = build()
@@ -118,11 +120,14 @@ class BoardEditor(
         tool(BoardView.ERASE, "Silgi")
         colorBtn = a.label("●", 22f).apply {
             setPadding(dp(12), dp(4), dp(12), dp(4))
-            setOnClickListener {
-                a.choose("Kalem rengi", Boards.PEN_NAMES.toList()) { canvasView.penColor = it; Db.setFlagInt("penColor", it); paintTools() }
-            }
+            setOnClickListener { palette.visibility = if (palette.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
         }
         tools.addView(colorBtn)
+        sizeBtn = a.label("", 15f).apply {
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setOnClickListener { canvasView.size = (canvasView.size + 1) % 4; Db.setFlagInt("penSize", canvasView.size + 1); paintTools() }
+        }
+        tools.addView(sizeBtn)
         tools.addView(a.label("↶", 22f).apply {
             setPadding(dp(14), dp(4), dp(10), dp(4))
             setOnClickListener { canvasView.undo() }
@@ -132,9 +137,22 @@ class BoardEditor(
             setOnClickListener { canvasView.redo() }
         })
         root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) }.also { editViews += it })
+        // renk paleti: renkli yuvarlaklar
+        palette = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(2), dp(12), dp(8)); visibility = View.GONE }
+        for (i in Boards.PEN_COLORS.indices) {
+            palette.addView(View(a).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(Boards.penColor(i, board.paper)); setStroke(dp(1), Look.cardStroke)
+                }
+                setOnClickListener { a.buzz(); canvasView.penColor = i; Db.setFlagInt("penColor", i); palette.visibility = View.GONE; if (canvasView.mode == BoardView.MOVE || canvasView.mode == BoardView.ERASE) setMode(BoardView.PEN); paintTools() }
+            }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(8) })
+        }
+        root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(palette) }.also { editViews += it })
 
         canvasView = BoardView(a, board).apply {
             penColor = Db.flagInt("penColor")
+            size = (Db.flagInt("penSize") - 1).takeIf { it >= 0 } ?: 1
             onChange = { Boards.save() }
             onEditNote = { editNote(it) }
             onOpenImage = { a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file)) }
@@ -167,6 +185,7 @@ class BoardEditor(
     }
 
     private fun paintTools() {
+        if (::sizeBtn.isInitialized) sizeBtn.text = arrayOf("İnce", "Orta", "Kalın", "Çok kalın")[canvasView.size.coerceIn(0, 3)]
         for ((id, v) in toolBtns) {
             val on = id == canvasView.mode
             v.setTextColor(if (on) Look.bg else Look.fg)
@@ -472,7 +491,10 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         }
     }
 
-    private fun strokeW() = if (mode == MARKER) 0.035f else 0.008f
+    /** Kalınlık: 0 ince · 1 orta · 2 kalın · 3 çok kalın */
+    var size = 1
+    private fun strokeW() = if (mode == MARKER) floatArrayOf(0.02f, 0.035f, 0.05f, 0.07f)[size.coerceIn(0, 3)]
+        else floatArrayOf(0.004f, 0.008f, 0.014f, 0.024f)[size.coerceIn(0, 3)]
     private fun strokeA() = if (mode == MARKER) 90 else 255
 
     // ---------------------------------------------------------------- dokunma
@@ -532,15 +554,20 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     /** Kilitliyken yalnızca basılı tutmayı dinler (düzenlemeyi açar); kaydırma sayfaya kalır */
     var locked = false
     var onUnlock: (() -> Unit)? = null
-    private var lockX = 0f; private var lockY = 0f
-    private val unlockRun = Runnable { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); onUnlock?.invoke() }
+    private var lockX = 0f; private var lockY = 0f; private var lockDown = 0L; private var lastTap = 0L
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (locked) {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { lockX = e.x; lockY = e.y; removeCallbacks(unlockRun); postDelayed(unlockRun, 1500) }
-                MotionEvent.ACTION_MOVE -> if (Math.abs(e.x - lockX) > 24 || Math.abs(e.y - lockY) > 24) removeCallbacks(unlockRun)
-                else -> removeCallbacks(unlockRun)
+                MotionEvent.ACTION_DOWN -> { lockX = e.x; lockY = e.y; lockDown = e.eventTime }
+                MotionEvent.ACTION_UP -> {
+                    // çift dokunma: düzenleme açılır
+                    val tap = e.eventTime - lockDown < 250 && Math.abs(e.x - lockX) < 30 && Math.abs(e.y - lockY) < 30
+                    if (tap) {
+                        if (e.eventTime - lastTap < 320) { lastTap = 0; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); onUnlock?.invoke() }
+                        else lastTap = e.eventTime
+                    }
+                }
             }
             return true
         }

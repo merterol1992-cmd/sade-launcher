@@ -7,13 +7,19 @@ object Pages {
         MainActivity.P_TASKS to "Görevler",
         MainActivity.P_HOME to "Ana ekran",
         MainActivity.P_TODAY to "Bugün",
-        MainActivity.P_PANO to "Panolar"
+        MainActivity.P_PANO to "Panolar",
+        MainActivity.P_KURAN to "Kur'an",
+        MainActivity.P_OKU to "Okuma"
     )
 
     fun order(): MutableList<Int> {
-        val all = listOf(0, 1, 2, 3, 4)
+        // varsayılan: Okuma, Kur'an, Dava Yolum, Görevler, Ana ekran, Bugün, Pano
+        val all = listOf(6, 5, 0, 1, 2, 3, 4)
         val saved = Db.flagStr("pageOrder").split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in all }.distinct()
-        return (saved + all.filter { it !in saved }).toMutableList()
+        // kayıtlı sırada olmayan yeni sayfalar (Kur'an, Okuma) en sola eklenir
+        val missing = all.filter { it !in saved }
+        val front = missing.filter { it == 6 || it == 5 }
+        return (front + saved + (missing - front.toSet())).toMutableList()
     }
 
     fun setOrder(o: List<Int>) = Db.setFlagStr("pageOrder", o.joinToString(","))
@@ -63,6 +69,7 @@ object Gestures {
         IDEA to "Fikir yakala", CAMERA to "Kamera",
         PAGE + MainActivity.P_TODAY to "Bugün sayfası", PAGE + MainActivity.P_TASKS to "Görevler sayfası",
         PAGE + MainActivity.P_YOL to "Dava Yolum sayfası", PAGE + MainActivity.P_PANO to "Panolar",
+        PAGE + MainActivity.P_KURAN to "Kur'an", PAGE + MainActivity.P_OKU to "Okuma",
         APP to "Bir uygulama aç…", NONE to "Hiçbir şey"
     )
 
