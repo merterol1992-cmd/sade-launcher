@@ -119,6 +119,17 @@ object Usage {
         }
     }
 
+    /** maxAgeMs: önbellek ne kadar eski olabilir */
+    fun today(ctx: Context, maxAgeMs: Long = 15_000): Today {
+        val now = System.currentTimeMillis()
+        cache?.let { if (now - it.at < maxAgeMs && it.at >= startOfDay()) return it }
+        val t = compute(ctx, now)
+        cache = t
+        return t
+    }
+
+    fun todayMs(ctx: Context, pkg: String): Long = today(ctx).perApp[pkg] ?: 0L
+
     @Volatile private var acc: Acc? = null
     private val accLock = Any()
 
