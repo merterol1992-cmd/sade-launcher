@@ -39,7 +39,11 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
         addView(strip, android.widget.FrameLayout.LayoutParams(WRAP, MATCH))
     }
 
-    fun addPage(v: View) = strip.addView(v, LinearLayout.LayoutParams(1, MATCH))
+    fun addPage(v: View) {
+        // önceki kurulumdan (eski şeritten) kalan sayfa önce oradan ayrılır
+        (v.parent as? android.view.ViewGroup)?.removeView(v)
+        strip.addView(v, LinearLayout.LayoutParams(1, MATCH))
+    }
 
     /** Sayfa sayısı değişince genişlikleri yeniden ayarlar. */
     fun relayoutPages() {
