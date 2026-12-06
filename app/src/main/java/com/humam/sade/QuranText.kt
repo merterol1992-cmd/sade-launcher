@@ -3,6 +3,7 @@ package com.humam.sade
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
@@ -115,12 +116,22 @@ object Quran {
 }
 
 /** Kur'an sayfasının metin görünümü */
+/**
+ * Kur'an sayfasının metin görünümü. Üç görünüm:
+ *  0 Mushaf: sadece Arapça, ayetler art arda akar (iki yana yaslı), ayet sonunda ﴿n﴾
+ *  1 Mealli: her ayet Arapça + altında Türkçe
+ *  2 Meal: sadece Türkçe
+ * Zemin: krem / siyah / uygulama teması. Ayete dokun: meali ve işlemler.
+ */
 class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
 
     companion object {
         /** Ezberden ya da başka yerden gelince açılacak ayet (genel sıra) */
         var jumpTo = -1
         private const val POS = "qtPos"
+        val MODES = listOf("Mushaf · sadece Arapça, ayetler art arda", "Mealli · Arapça ve altında Türkçe", "Meal · sadece Türkçe")
+        val MODE_SHORT = listOf("Mushaf", "Mealli", "Meal")
+        val BGS = listOf("Krem", "Siyah", "Uygulamanın teması")
     }
 
     val view = FrameLayout(a)
@@ -129,16 +140,32 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     private var list: ListView? = null
     private var titleTv: TextView? = null
     private var footTv: TextView? = null
+    private var modeTv: TextView? = null
     private var results: List<Int>? = null      // arama sonucu gösteriliyorsa
     private var lastQuery = ""
-    private val opened = HashSet<Int>()          // meali tek tek açılan ayetler
+    /** Listedeki her satırın kapsadığı ayetler (genel sıra); başlık satırı null */
+    private var items: List<IntRange?> = emptyList()
 
-    private var mealOn: Boolean
-        get() = Db.flag("qtMeal", true)
-        set(v) = Db.setFlag("qtMeal", v)
+    private var mode: Int
+        get() = Db.flagInt("qtMode").coerceIn(0, 2)
+        set(v) = Db.setFlagInt("qtMode", v)
+    /** 0 yok sayılır: 1 krem, 2 siyah, 3 tema; ilk açılışta temaya göre krem/siyah */
+    private var bgMode: Int
+        get() = Db.flagInt("qtBg").takeIf { it in 1..3 }?.minus(1) ?: if (Look.light) 0 else 1
+        set(v) = Db.setFlagInt("qtBg", v + 1)
     private var arSize: Int
         get() = Db.flagInt("qtSize").takeIf { it > 0 } ?: 26
         set(v) = Db.setFlagInt("qtSize", v)
+
+    // zemin renkleri
+    private var cBg = 0; private var cFg = 0; private var cSub = 0; private var cAcc = 0; private var cHl = 0
+    private fun palette() {
+        when (bgMode) {
+            0 -> { cBg = Color.rgb(246, 238, 218); cFg = Color.rgb(38, 30, 20); cSub = Color.rgb(112, 96, 72); cAcc = Color.rgb(150, 100, 40); cHl = Color.rgb(234, 216, 172) }
+            1 -> { cBg = Color.BLACK; cFg = Color.rgb(236, 228, 210); cSub = Color.rgb(150, 142, 126); cAcc = Color.rgb(204, 166, 98); cHl = Color.rgb(48, 40, 24) }
+            else -> { cBg = Look.bg; cFg = Look.fg; cSub = Look.gray; cAcc = Look.accent; cHl = Color.argb(60, Color.red(Look.accent), Color.green(Look.accent), Color.blue(Look.accent)) }
+        }
+    }
 
     init {
         view.addView(a.label("Kur'an yükleniyor…", 15f, Look.gray).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
@@ -161,24 +188,25 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     // ================================================================ kurulum
 
     private fun build() {
+        palette()
         view.removeAllViews()
+        view.setBackgroundColor(cBg)
         val root = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(16), a.dp(30), a.dp(8), a.dp(4)) }
-        titleTv = a.label("", 18f).apply {
+        titleTv = a.label("", 18f, cFg).apply {
             typeface = Typeface.create(Look.font, Typeface.BOLD); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, a.dp(8), a.dp(8), a.dp(8)); setOnClickListener { a.buzz(); if (results != null) { results = null; go(Quran.g(sure, 1)) } else sureList() }
         }
         bar.addView(titleTv, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(a.label("Ara", 15f, Look.gray).apply { setPadding(a.dp(10), a.dp(8), a.dp(10), a.dp(8)); setOnClickListener { a.buzz(); askSearch() } })
-        bar.addView(a.label("Tr", 16f, if (mealOn) Look.accent else Look.gray).apply {
-            setPadding(a.dp(10), a.dp(8), a.dp(10), a.dp(8))
-            setOnClickListener { a.buzz(); mealOn = !mealOn; opened.clear(); setTextColor(if (mealOn) Look.accent else Look.gray); notifyList() }
-        })
-        bar.addView(a.label("⋯", 20f, Look.gray).apply { setPadding(a.dp(10), a.dp(6), a.dp(8), a.dp(6)); setOnClickListener { menu() } })
+        bar.addView(a.label("Ara", 15f, cSub).apply { setPadding(a.dp(10), a.dp(8), a.dp(10), a.dp(8)); setOnClickListener { a.buzz(); askSearch() } })
+        modeTv = a.label(MODE_SHORT[mode], 15f, cAcc).apply { setPadding(a.dp(10), a.dp(8), a.dp(10), a.dp(8)); setOnClickListener { a.buzz(); viewMenu() } }
+        bar.addView(modeTv)
+        bar.addView(a.label("⋯", 20f, cSub).apply { setPadding(a.dp(10), a.dp(6), a.dp(8), a.dp(6)); setOnClickListener { menu() } })
         root.addView(bar)
 
         val lv = ListView(a).apply {
             divider = null; isVerticalScrollBarEnabled = false; selector = android.graphics.drawable.ColorDrawable(0)
+            cacheColorHint = cBg
             setOnScrollListener(object : AbsListView.OnScrollListener {
                 override fun onScrollStateChanged(v: AbsListView, s: Int) { if (s == AbsListView.OnScrollListener.SCROLL_STATE_IDLE) onIdle() }
                 override fun onScroll(v: AbsListView, f: Int, n: Int, t: Int) {}
@@ -188,86 +216,178 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         root.addView(lv, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val foot = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(14), a.dp(6), a.dp(14), a.dp(10)) }
-        foot.addView(a.label("‹ önceki", 15f, Look.gray).apply { setOnClickListener { if (sure > 1) { results = null; go(Quran.g(sure - 1, 1)) } } })
-        footTv = a.label("", 13f, Look.gray).apply { gravity = Gravity.CENTER; setOnClickListener { askSearch() } }
+        // mushaf sağdan sola: sonraki sure solda
+        foot.addView(a.label("‹ sonraki", 15f, cAcc).apply { setOnClickListener { if (sure < 114) { results = null; go(Quran.g(sure + 1, 1)) } } })
+        footTv = a.label("", 13f, cSub).apply { gravity = Gravity.CENTER; setOnClickListener { askSearch() } }
         foot.addView(footTv, LinearLayout.LayoutParams(0, -2, 1f))
-        foot.addView(a.label("sonraki ›", 15f, Look.accent).apply { setOnClickListener { if (sure < 114) { results = null; go(Quran.g(sure + 1, 1)) } } })
+        foot.addView(a.label("önceki ›", 15f, cSub).apply { setOnClickListener { if (sure > 1) { results = null; go(Quran.g(sure - 1, 1)) } } })
         root.addView(foot)
         view.addView(root, FrameLayout.LayoutParams(-1, -1))
     }
 
-    // ================================================================ liste
+    /** Görünüm/zemin değişince yerinde kal */
+    private fun rebuild() {
+        val g = visibleRange()?.first ?: Quran.sures[sure - 1].start
+        val r = results
+        build()
+        if (r != null) showResults(lastQuery, r) else go(g)
+    }
 
-    /** Liste satırları: sure görünümünde 0 = başlık, sonra ayetler; aramada sonuçlar */
+    // ================================================================ satırlar
+
+    private fun makeItems() {
+        val s = Quran.sures[sure - 1]
+        val out = ArrayList<IntRange?>()
+        out += null
+        if (mode == 0) {
+            // ~700 harflik paragraflar: akış bozulmadan liste hızlı kalır
+            var from = s.start; var len = 0
+            for (g in s.start until s.start + s.count) {
+                len += Quran.ar[g].length
+                if (len >= 700) { out += from..g; from = g + 1; len = 0 }
+            }
+            if (from < s.start + s.count) out += from until s.start + s.count
+        } else for (g in s.start until s.start + s.count) out += g..g
+        items = out
+    }
+
     private inner class Adapter : BaseAdapter() {
-        override fun getCount(): Int = results?.size ?: (Quran.sures[sure - 1].count + 1)
+        override fun getCount(): Int = results?.size ?: items.size
         override fun getItem(p: Int): Any = p
         override fun getItemId(p: Int): Long = p.toLong()
-        override fun getViewTypeCount(): Int = 2
-        override fun getItemViewType(p: Int): Int = if (results == null && p == 0) 0 else 1
-        override fun getView(p: Int, cv: View?, parent: ViewGroup): View {
-            if (getItemViewType(p) == 0) return header()
-            val row = (cv as? LinearLayout) ?: newRow()
-            val g = results?.get(p) ?: (Quran.sures[sure - 1].start + p - 1)
-            bind(row, g)
-            return row
+        override fun getViewTypeCount(): Int = 4
+        override fun getItemViewType(p: Int): Int = when {
+            results != null -> 1
+            p == 0 -> 0
+            mode == 0 -> 2
+            mode == 2 -> 3
+            else -> 1
         }
+        override fun getView(p: Int, cv: View?, parent: ViewGroup): View = when (getItemViewType(p)) {
+            0 -> header()
+            2 -> ((cv as? TextView) ?: flowView()).also { bindFlow(it, items[p]!!) }
+            3 -> ((cv as? TextView) ?: mealView()).also { bindMeal(it, items[p]!!.first) }
+            else -> ((cv as? LinearLayout) ?: newRow()).also { bind(it, results?.get(p) ?: items[p]!!.first) }
+        }
+    }
+
+    private fun arTv(): TextView = TextView(a).apply {
+        textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.RIGHT; setTextColor(cFg)
+        justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+        Quran.font?.let { typeface = it }
     }
 
     private fun header(): View {
         val s = Quran.sures[sure - 1]
         return LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(10))
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(18), a.dp(12), a.dp(18), a.dp(6))
+            // süslü sure başlığı: ince çerçeve
             addView(TextView(a).apply {
-                text = "سُورَةُ ${s.arName}"; textSize = 28f; setTextColor(Look.accent); gravity = Gravity.CENTER; Quran.font?.let { typeface = it }
+                text = "سُورَةُ ${s.arName}"; textSize = 26f; setTextColor(cAcc); gravity = Gravity.CENTER; Quran.font?.let { typeface = it }
+                setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(10))
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(10).toFloat(); setStroke(a.dp(1), cAcc); setColor(cHl) }
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(a.label("${s.no}. ${s.name} · ${s.count} ayet · cüz ${Quran.juz(s.start)}", 12f, cSub).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(6), 0, 0) })
+            if (s.no != 1 && s.no != 9 && mode != 2) addView(TextView(a).apply {
+                text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; textSize = arSize.toFloat(); setTextColor(cFg); gravity = Gravity.CENTER
+                Quran.font?.let { typeface = it }; setPadding(0, a.dp(10), 0, 0)
             })
-            addView(a.label("${s.no}. ${s.name} · ${s.count} ayet · cüz ${Quran.juz(s.start)}", 13f, Look.gray).apply { gravity = Gravity.CENTER })
-            if (s.no != 1 && s.no != 9) addView(TextView(a).apply {
-                text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ"; textSize = arSize.toFloat(); setTextColor(Look.fg); gravity = Gravity.CENTER
-                Quran.font?.let { typeface = it }; setPadding(0, a.dp(12), 0, 0)
-            })
+            if (s.no != 1 && s.no != 9 && mode == 2) addView(a.label("Rahmân ve Rahîm olan Allah'ın adıyla", 15f, cSub).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, 0) })
         }
     }
 
+    // ---- Mushaf: ayetler art arda
+    private var lastX = 0f; private var lastY = 0f
+    private fun flowView(): TextView = arTv().apply {
+        setPadding(a.dp(18), a.dp(2), a.dp(18), a.dp(2))
+        setLineSpacing(a.dp(4).toFloat(), 1.35f)
+        setOnTouchListener { _, e -> if (e.action == android.view.MotionEvent.ACTION_DOWN) { lastX = e.x; lastY = e.y }; false }
+        setOnClickListener { v -> ayetAt(v as TextView)?.let { ayetSheet(it, v) } }
+        setOnLongClickListener { v -> ayetAt(v as TextView)?.let { a.buzz(); ayetSheet(it, v) }; true }
+    }
+
+    private class Flow(val first: Int, val starts: IntArray, val ends: IntArray)
+
+    private fun bindFlow(tv: TextView, r: IntRange) {
+        tv.textSize = arSize.toFloat(); tv.setTextColor(cFg)
+        val sb = android.text.SpannableStringBuilder()
+        val starts = IntArray(r.count()); val ends = IntArray(r.count())
+        val s = Quran.sureOf(r.first)
+        for ((i, g) in r.withIndex()) {
+            starts[i] = sb.length
+            sb.append(Quran.ar[g])
+            sb.append(" ")
+            val m0 = sb.length
+            sb.append("﴿${Quran.arDigits(g - s.start + 1)}﴾")
+            sb.setSpan(android.text.style.ForegroundColorSpan(cAcc), m0, sb.length, 0)
+            ends[i] = sb.length
+            sb.append(" ")
+        }
+        tv.setText(sb, TextView.BufferType.SPANNABLE)
+        tv.tag = Flow(r.first, starts, ends)
+    }
+
+    private fun ayetAt(tv: TextView): Int? {
+        val f = tv.tag as? Flow ?: return null
+        val off = tv.getOffsetForPosition(lastX, lastY)
+        for (i in f.starts.indices) if (off <= f.ends[i]) return f.first + i
+        return f.first + f.starts.size - 1
+    }
+
+    // ---- Meal: sadece Türkçe
+    private fun mealView(): TextView = a.label("", 17f, cFg).apply {
+        setLineSpacing(0f, 1.35f); setPadding(a.dp(20), a.dp(8), a.dp(20), a.dp(8))
+    }
+    private fun bindMeal(tv: TextView, g: Int) {
+        val n = g - Quran.sureOf(g).start + 1
+        val sb = android.text.SpannableStringBuilder("$n  ")
+        sb.setSpan(android.text.style.ForegroundColorSpan(cAcc), 0, sb.length, 0)
+        sb.setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, sb.length, 0)
+        sb.append(Quran.tr[g])
+        tv.text = sb; tv.setTextColor(cFg); tv.textSize = 17f * Look.scale
+        tv.setOnClickListener { ayetSheet(g, null) }
+        tv.setOnLongClickListener { a.buzz(); ayetSheet(g, null); true }
+    }
+
+    // ---- Mealli: Arapça + Türkçe (ve arama sonuçları)
     private fun newRow(): LinearLayout = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(a.dp(18), a.dp(10), a.dp(18), a.dp(12))
-        addView(a.label("", 12f, Look.gray).apply { visibility = View.GONE })   // aramada yer bilgisi
-        addView(TextView(a).apply {
-            textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.END; setTextColor(Look.fg)
-            setLineSpacing(0f, 1.25f); Quran.font?.let { typeface = it }
-        })
-        addView(a.label("", 15f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(6), 0, 0) })
+        orientation = LinearLayout.VERTICAL; setPadding(a.dp(18), a.dp(10), a.dp(18), a.dp(14))
+        addView(a.label("", 12f, cSub).apply { visibility = View.GONE })   // aramada yer bilgisi
+        addView(arTv().apply { setLineSpacing(a.dp(2).toFloat(), 1.3f) })
+        addView(a.label("", 15f, cSub).apply { setLineSpacing(0f, 1.3f); setPadding(0, a.dp(6), 0, 0) })
     }
 
     private fun bind(row: LinearLayout, g: Int) {
         val s = Quran.sureOf(g); val n = g - s.start + 1
         val loc = row.getChildAt(0) as TextView
-        val arTv = row.getChildAt(1) as TextView
-        val trTv = row.getChildAt(2) as TextView
+        val arT = row.getChildAt(1) as TextView
+        val trT = row.getChildAt(2) as TextView
         if (results != null) { loc.visibility = View.VISIBLE; loc.text = "${s.name} $n · cüz ${Quran.juz(g)}" } else loc.visibility = View.GONE
-        arTv.textSize = arSize.toFloat()
-        arTv.text = "${Quran.ar[g]} ۝${Quran.arDigits(n)}".let { if (Quran.font != null) "${Quran.ar[g]} ﴿${Quran.arDigits(n)}﴾" else it }
-        val showTr = mealOn || g in opened || results != null
-        trTv.visibility = if (showTr) View.VISIBLE else View.GONE
-        trTv.textSize = 15f * Look.scale
-        if (showTr) trTv.text = "$n. ${Quran.tr[g]}"
+        arT.textSize = arSize.toFloat()
+        val sb = android.text.SpannableStringBuilder(Quran.ar[g]).append(" ")
+        val m0 = sb.length
+        sb.append("﴿${Quran.arDigits(n)}﴾")
+        sb.setSpan(android.text.style.ForegroundColorSpan(cAcc), m0, sb.length, 0)
+        arT.text = sb
+        trT.textSize = 15f * Look.scale
+        trT.text = "$n. ${Quran.tr[g]}"
         row.setOnClickListener {
-            if (results != null) { a.buzz(); results = null; go(g); return@setOnClickListener }
-            if (!mealOn) { if (!opened.add(g)) opened.remove(g); notifyList() }
+            if (results != null) { a.buzz(); results = null; go(g) } else ayetSheet(g, null)
         }
-        row.setOnLongClickListener { a.buzz(); ayetMenu(g); true }
+        row.setOnLongClickListener { a.buzz(); ayetSheet(g, null); true }
     }
 
-    private fun notifyList() { (list?.adapter as? BaseAdapter)?.notifyDataSetChanged() }
+    // ================================================================ gezinme
 
     /** Genel sıradaki ayete git (sure görünümü) */
     private fun go(g: Int) {
         val gg = g.coerceIn(0, Quran.ar.size - 1)
         val s = Quran.sureOf(gg)
-        sure = s.no; opened.clear()
+        sure = s.no
+        makeItems()
         list?.adapter = Adapter()
-        val idx = gg - s.start + 1
-        list?.setSelection(if (idx <= 1) 0 else idx)
+        val idx = if (gg == s.start) 0 else items.indexOfFirst { it != null && gg in it }.coerceAtLeast(0)
+        list?.setSelection(idx)
         titleTv?.text = "${s.no}. ${s.name}  ▾"
         lastFirst = -1
         updateFoot(gg)
@@ -282,8 +402,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     }
 
     private fun updateFoot(g: Int) {
-        val today = dayPages().size
-        footTv?.text = "cüz ${Quran.juz(g)} · s.≈${Quran.page(g)} · bugün $today sayfa"
+        footTv?.text = "cüz ${Quran.juz(g)} · s.≈${Quran.page(g)} · bugün ${dayPages().size} sayfa"
     }
 
     private fun savePos(g: Int) { val s = Quran.sureOf(g); Db.setFlagStr(POS, "${s.no}:${g - s.start + 1}") }
@@ -298,10 +417,11 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     private var idleGen = 0
     private fun visibleRange(): Pair<Int, Int>? {
         val lv = list ?: return null
-        if (results != null) return null
-        val st = Quran.sures[sure - 1].start
-        val f = (lv.firstVisiblePosition - 1).coerceAtLeast(0); val l = (lv.lastVisiblePosition - 1).coerceAtLeast(0)
-        return (st + f).coerceAtMost(st + Quran.sures[sure - 1].count - 1) to (st + l).coerceAtMost(st + Quran.sures[sure - 1].count - 1)
+        if (results != null || items.isEmpty()) return null
+        val s = Quran.sures[sure - 1]
+        val f = items.getOrNull(lv.firstVisiblePosition)?.first ?: s.start
+        val l = items.getOrNull(lv.lastVisiblePosition.coerceAtMost(items.size - 1))?.last ?: s.start
+        return f to l.coerceAtLeast(f)
     }
 
     private fun onIdle() {
@@ -335,24 +455,55 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         updateFoot(g0)
     }
 
-    // ================================================================ menüler
+    // ================================================================ ayet penceresi
 
-    private fun ayetMenu(g: Int) {
+    /** Ayete dokununca: Arapçası, meali ve işlemler; mushaf görünümünde ayet vurgulanır */
+    private fun ayetSheet(g: Int, flowTv: TextView?) {
         val ref = Quran.ref(g)
-        val full = "${Quran.ar[g]}\n\n${Quran.tr[g]}\n— $ref"
-        val opts = listOf("Türkçesi", "Favorilere ekle", "Paylaş", "Kopyala", "Ezbere ekle", "Buraya kadar okudum")
-        a.choose("$ref\ncüz ${Quran.juz(g)} · s.≈${Quran.page(g)}", opts) { w ->
-            when (w) {
-                0 -> android.app.AlertDialog.Builder(a, Look.dialogTheme).setTitle(ref).setMessage(Quran.tr[g] + "\n\n(Elmalılı Hamdi Yazır meali, sadeleştirilmiş)")
-                    .setPositiveButton("Tamam", null).show()
-                1 -> { Favs.addText("ayet", "${Quran.ar[g]}\n\n${Quran.tr[g]}", ref); a.toast("Favorilere eklendi") }
-                2 -> a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
-                3 -> { (a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                        .setPrimaryClip(android.content.ClipData.newPlainText("ayet", full)); a.toast("Kopyalandı") }
-                4 -> addEzber(g)
-                else -> { val s = Quran.sureOf(g); markRead(s.start.coerceAtLeast(g - 40).coerceAtLeast(s.start), g); a.toast("Sayıldı · bugün ${dayPages().size} sayfa") }
+        // vurgula
+        var hl: Any? = null
+        (flowTv?.tag as? Flow)?.let { f ->
+            val i = g - f.first
+            val sp = flowTv.text as? android.text.Spannable
+            if (sp != null && i in f.starts.indices) { hl = android.text.style.BackgroundColorSpan(cHl); sp.setSpan(hl, f.starts[i], f.ends[i], 0) }
+        }
+        val d = android.app.Dialog(a)
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val col = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(a.dp(22), a.dp(16), a.dp(22), a.dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                val r = a.dp(22).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setColor(cBg)
             }
         }
+        col.addView(a.label("$ref  ·  cüz ${Quran.juz(g)} · s.≈${Quran.page(g)}", 14f, cAcc))
+        val body = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        if (mode == 2) body.addView(arTv().apply { text = Quran.ar[g]; textSize = (arSize - 2).toFloat(); setLineSpacing(a.dp(2).toFloat(), 1.3f); setPadding(0, a.dp(10), 0, 0) })
+        body.addView(a.label(Quran.tr[g], 17f, cFg).apply { setLineSpacing(0f, 1.35f); setPadding(0, a.dp(10), 0, a.dp(4)) })
+        body.addView(a.label("Elmalılı Hamdi Yazır meali (sadeleştirilmiş)", 11f, cSub))
+        col.addView(android.widget.ScrollView(a).apply { addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        val acts = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(12), 0, a.dp(4)) }
+        fun act(t: String, f: () -> Unit) = acts.addView(a.label(t, 15f, cAcc).apply {
+            gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { a.buzz(); d.dismiss(); f() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        val full = "${Quran.ar[g]}\n\n${Quran.tr[g]}\n— $ref"
+        act("Favori") { Favs.addText("ayet", "${Quran.ar[g]}\n\n${Quran.tr[g]}", ref); a.toast("Favorilere eklendi") }
+        act("Paylaş") { a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş")) }
+        act("Kopyala") { (a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+            .setPrimaryClip(android.content.ClipData.newPlainText("ayet", full)); a.toast("Kopyalandı") }
+        act("Ezber") { addEzber(g) }
+        act("Okudum") { val s = Quran.sureOf(g); markRead((g - 40).coerceAtLeast(s.start), g); a.toast("Sayıldı · bugün ${dayPages().size} sayfa") }
+        col.addView(acts)
+        d.setContentView(col)
+        d.setOnDismissListener { hl?.let { (flowTv?.text as? android.text.Spannable)?.removeSpan(it) } }
+        d.window?.let { w ->
+            w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            w.setLayout(-1, -2); w.setGravity(Gravity.BOTTOM)
+            w.attributes = w.attributes.apply { dimAmount = 0.35f }
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            val maxH = (a.resources.displayMetrics.heightPixels * 0.6).toInt()
+            col.post { if (col.height > maxH) w.setLayout(-1, maxH) }
+        }
+        d.show()
     }
 
     private fun addEzber(g: Int) {
@@ -364,6 +515,16 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             l += Yol.Ezber(System.currentTimeMillis(), name, false, 0, "")
             Yol.saveEzber(l)
             a.toast("Ezbere eklendi · Dava Yolum › Ezber")
+        }
+    }
+
+    // ================================================================ menüler
+
+    private fun viewMenu() {
+        val opts = MODES.mapIndexed { i, t -> (if (i == mode) "✓ " else "    ") + t } + "Zemin: ${BGS[bgMode]}  ›"
+        a.choose("Görünüm", opts) { w ->
+            if (w < 3) { mode = w; rebuild() }
+            else a.choose("Zemin", BGS.mapIndexed { i, t -> (if (i == bgMode) "✓ " else "    ") + t }) { b -> bgMode = b; rebuild() }
         }
     }
 
@@ -382,17 +543,18 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     }
 
     private fun menu() {
-        val opts = listOf("Sureler", "Cüze git", "Ara / yere git", "Yazı büyüklüğü", "Favoriler", "PDF mushaf görünümü", "Bilgi")
+        val opts = listOf("Sureler", "Cüze git", "Ara / yere git", "Görünüm ve zemin", "Yazı büyüklüğü", "Favoriler", "PDF mushaf görünümü", "Bilgi")
         a.choose("Kur'an-ı Kerim", opts) { w ->
             when (w) {
                 0 -> sureList()
-                1 -> a.choose("Cüz", (1..30).map { "$it. cüz" }) { j -> results = null; go(Quran.parseRef(jStart(j + 1)) ?: 0) }
+                1 -> a.choose("Cüz", (1..30).map { "$it. cüz" }) { j -> results = null; go(Quran.parseRef(JUZ_REF[j]) ?: 0) }
                 2 -> askSearch()
-                3 -> a.choose("Arapça yazı", listOf("Küçük", "Orta", "Büyük", "Çok büyük")) { k -> arSize = listOf(22, 26, 31, 37)[k]; notifyList() }
-                4 -> a.startActivity(Intent(a, FavActivity::class.java))
-                5 -> toPdf()
+                3 -> viewMenu()
+                4 -> a.choose("Arapça yazı", listOf("Küçük", "Orta", "Büyük", "Çok büyük")) { k -> arSize = listOf(22, 26, 31, 37)[k]; rebuild() }
+                5 -> a.startActivity(Intent(a, FavActivity::class.java))
+                6 -> toPdf()
                 else -> android.app.AlertDialog.Builder(a, Look.dialogTheme).setTitle("Metin ve kaynak")
-                    .setMessage("Arapça metin: Türkiye mushafı yazımı (Muhammet Abay hazırlığı).\nMeal: Elmalılı Hamdi Yazır, sadeleştirilmiş.\nYazı tipi: Amiri Quran (SIL Open Font License).\n\nSayfa numaraları yaklaşıktır (her cüz 20 sayfa). Ekranda birkaç saniye kalan ya da ileri doğru kaydırarak geçtiğin sayfalar Dava Yolum'a sayılır, hatim de oradan ilerler.\n\nAyete uzun bas: Türkçesi, favori, paylaş, kopyala, ezber.")
+                    .setMessage("Arapça metin: Türkiye mushafı yazımı (Muhammet Abay hazırlığı).\nMeal: Elmalılı Hamdi Yazır, sadeleştirilmiş.\nYazı tipi: Amiri Quran (SIL Open Font License).\n\nSayfa numaraları yaklaşıktır (her cüz 20 sayfa). Ekranda birkaç saniye kalan ya da ileri doğru kaydırarak geçtiğin sayfalar Dava Yolum'a sayılır, hatim de oradan ilerler.\n\nAyete dokun: meali, favori, paylaş, kopyala, ezber.")
                     .setPositiveButton("Tamam", null).show()
             }
         }
@@ -400,5 +562,4 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
 
     private val JUZ_REF = listOf("1:1", "2:142", "2:253", "3:93", "4:24", "4:148", "5:82", "6:111", "7:88", "8:41", "9:93", "11:6", "12:53", "15:1", "17:1",
         "18:75", "21:1", "23:1", "25:21", "27:56", "29:46", "33:31", "36:28", "39:32", "41:47", "46:1", "51:31", "58:1", "67:1", "78:1")
-    private fun jStart(j: Int) = JUZ_REF[j - 1]
 }
