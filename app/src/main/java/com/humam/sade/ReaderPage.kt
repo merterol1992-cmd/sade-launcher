@@ -229,7 +229,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val cropBar = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
             setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12)); setBackgroundColor(Color.argb(230, 20, 20, 22))
-            addView(a.label("Ayeti / hadisi parmağınla çerçevele", 14f, Color.WHITE), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(a.label("Çerçevele · içinden tut: taşı · köşeden tut: boyutlandır", 13f, Color.WHITE), LinearLayout.LayoutParams(0, -2, 1f))
             addView(a.label("İptal", 15f, Color.LTGRAY).apply { setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6)); setOnClickListener { zv.cropMode = false; this@apply.visibility = View.GONE } })
             addView(a.label("Kaydet", 15f, Look.accent).apply { setPadding(a.dp(12), a.dp(6), 0, a.dp(6)); setOnClickListener { saveCrop() } })
         }
@@ -430,6 +430,9 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
         set(v) { field = v; crop = null; invalidate() }
     private var crop: android.graphics.RectF? = null
     private var cx0 = 0f; private var cy0 = 0f
+    private var dragMode = 0
+    private var startRect: android.graphics.RectF? = null
+    private val handlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Look.accent }
     private val cropPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 4f; color = Look.accent }
     private val dimPaint = android.graphics.Paint().apply { color = Color.argb(110, 0, 0, 0) }
 
@@ -482,9 +485,42 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         if (cropMode) {
             parent?.requestDisallowInterceptTouchEvent(true)
+            val r = crop
             when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> { cx0 = e.x; cy0 = e.y; crop = android.graphics.RectF(e.x, e.y, e.x, e.y) }
-                android.view.MotionEvent.ACTION_MOVE -> crop = android.graphics.RectF(minOf(cx0, e.x), minOf(cy0, e.y), maxOf(cx0, e.x), maxOf(cy0, e.y))
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    cx0 = e.x; cy0 = e.y
+                    val hs = 60f
+                    // var olan çerçeve: köşeden tut → boyutlandır, içinden tut → taşı, dışarıda → yeni çerçeve
+                    dragMode = when {
+                        r == null -> 0
+                        Math.hypot((e.x - r.left).toDouble(), (e.y - r.top).toDouble()) < hs -> 1
+                        Math.hypot((e.x - r.right).toDouble(), (e.y - r.top).toDouble()) < hs -> 2
+                        Math.hypot((e.x - r.left).toDouble(), (e.y - r.bottom).toDouble()) < hs -> 3
+                        Math.hypot((e.x - r.right).toDouble(), (e.y - r.bottom).toDouble()) < hs -> 4
+                        r.contains(e.x, e.y) -> 5
+                        else -> 0
+                    }
+                    startRect = r?.let { android.graphics.RectF(it) }
+                    if (dragMode == 0) crop = android.graphics.RectF(e.x, e.y, e.x, e.y)
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val sr = startRect
+                    val dx = e.x - cx0; val dy = e.y - cy0
+                    crop = when {
+                        dragMode == 0 || sr == null -> android.graphics.RectF(minOf(cx0, e.x), minOf(cy0, e.y), maxOf(cx0, e.x), maxOf(cy0, e.y))
+                        dragMode == 5 -> android.graphics.RectF(sr).apply {
+                            val ox = dx.coerceIn(-sr.left, width - sr.right); val oy = dy.coerceIn(-sr.top, height - sr.bottom)
+                            offset(ox, oy)
+                        }
+                        else -> {
+                            var l = sr.left; var t = sr.top; var rr = sr.right; var bb = sr.bottom
+                            when (dragMode) { 1 -> { l += dx; t += dy }; 2 -> { rr += dx; t += dy }; 3 -> { l += dx; bb += dy }; 4 -> { rr += dx; bb += dy } }
+                            android.graphics.RectF(minOf(l, rr), minOf(t, bb), maxOf(l, rr), maxOf(t, bb)).apply {
+                                left = left.coerceAtLeast(0f); top = top.coerceAtLeast(0f); right = right.coerceAtMost(width.toFloat()); bottom = bottom.coerceAtMost(height.toFloat())
+                            }
+                        }
+                    }
+                }
             }
             invalidate(); return true
         }
@@ -507,6 +543,7 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
                 c.drawRect(0f, 0f, width.toFloat(), r.top, dimPaint); c.drawRect(0f, r.bottom, width.toFloat(), height.toFloat(), dimPaint)
                 c.drawRect(0f, r.top, r.left, r.bottom, dimPaint); c.drawRect(r.right, r.top, width.toFloat(), r.bottom, dimPaint)
                 c.drawRect(r, cropPaint)
+                for ((x, y) in listOf(r.left to r.top, r.right to r.top, r.left to r.bottom, r.right to r.bottom)) c.drawCircle(x, y, 14f, handlePaint)
             }
         }
     }
