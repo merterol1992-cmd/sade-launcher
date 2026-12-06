@@ -372,7 +372,7 @@ class YolPage(private val a: Activity) {
         val due = all.filter { Yol.ezberDue(it) }
         for (e in learning) {
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(6), 0, a.dp(6)) }
-            row.addView(a.label(e.name, 16f).apply { setOnLongClickListener { ezberMenu(e); true } }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(a.label(e.name, 16f).apply { setOnLongClickListener { ezberMenu(e); true }; openKuranOnTap(this, e.name) }, LinearLayout.LayoutParams(0, WRAP, 1f))
             row.addView(chip("Çalıştım", o.optBoolean("ez_${e.id}")) { Yol.edit { it.put("ez_${e.id}", true); it.put("ezber", true) }; refresh() }, chipLp())
             row.addView(chip("Ezberledim", false) { Yol.markLearned(e.id); refresh() }, chipLp())
             c.addView(row)
@@ -381,7 +381,7 @@ class YolPage(private val a: Activity) {
             c.addView(a.label("Bugün tekrar", 13f, Look.accent).apply { setPadding(0, a.dp(if (learning.isEmpty()) 0 else 12), 0, a.dp(2)) })
             for (e in due) {
                 val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(6), 0, a.dp(6)) }
-                row.addView(a.label(e.name, 16f).apply { setOnLongClickListener { ezberMenu(e); true } }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                row.addView(a.label(e.name, 16f).apply { setOnLongClickListener { ezberMenu(e); true }; openKuranOnTap(this, e.name) }, LinearLayout.LayoutParams(0, WRAP, 1f))
                 row.addView(chip("Zorlandım", false) { Yol.reviewEzber(e.id, false); refresh() }, chipLp())
                 row.addView(chip("Tamam", false) { Yol.reviewEzber(e.id, true); refresh() }, chipLp())
                 c.addView(row)
@@ -390,6 +390,12 @@ class YolPage(private val a: Activity) {
         val done = all.count { it.learned }
         c.addView(a.label("Ezberde $done · tekrar bekleyen ${due.size} · uzun bas: düzenle", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
         list.addView(c, lp(0))
+    }
+
+    /** "Kur'an s.N" içeren ezbere dokununca mushaf o sayfada açılır */
+    private fun openKuranOnTap(v: android.widget.TextView, name: String) {
+        val m = Regex("Kur'an s\\.(\\d+)").find(name) ?: return
+        v.setOnClickListener { ReaderPage.jumpTo = m.groupValues[1].toInt() - 1; (a as? MainActivity)?.openKuran() }
     }
 
     private fun addEzber() {

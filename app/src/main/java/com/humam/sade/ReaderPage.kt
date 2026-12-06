@@ -36,6 +36,10 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         const val PICK_BOOK = 7102
         private const val KEY_Q = "readerQuran"
         private const val KEY_B = "readerBooks"
+        private const val KEY_M = "readerMeal"
+        const val PICK_MEAL = 7103
+        /** Dava Yolum'daki ezberden gelince açılacak mushaf sayfası */
+        var jumpTo = -1
     }
 
     val view = FrameLayout(a)
@@ -43,9 +47,11 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     private var doc: JSONObject? = null           // açık belge {u, n, p, c, max}
     private var renderer: PdfRenderer? = null
     private var pfd: ParcelFileDescriptor? = null
-    private var image: ImageView? = null
+    private var zoom: ZoomView? = null
     private var pageTv: TextView? = null
-    private var scroll: ScrollView? = null
+
+    /** Yakınlaştırılmışken ana ekranın yatay kaydırması devre dışı */
+    fun zoomed(): Boolean = (zoom?.scaleNow ?: 1f) > 1.02f
     private var night: Boolean
         get() = Db.flag("readerNight", !Look.light)
         set(v) = Db.setFlag("readerNight", v)
@@ -63,6 +69,13 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val arr = books()
         for (i in 0 until arr.length()) if (arr.getJSONObject(i).optString("u") == d.optString("u")) { arr.put(i, d); saveBooks(arr); return }
         arr.put(d); saveBooks(arr)
+    }
+
+    /** Seçilen meal PDF'i */
+    fun onMealPicked(uri: Uri) {
+        runCatching { a.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        Db.setFlagStr(KEY_M, JSONObject().put("u", uri.toString()).put("off", 0).toString())
+        a.toast("Meal bağlandı: sayfaya uzun bas › Türkçesi")
     }
 
     /** Seçilen PDF (MainActivity.onActivityResult'tan) */
@@ -84,7 +97,17 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
 
     // ================================================================ ekranlar
 
-    fun refresh() { if (doc == null) show() }
+    fun refresh() {
+        if (quran && jumpTo >= 0) {
+            val q = doc ?: quranDoc()
+            if (q != null) { q.put("p", jumpTo); persist(q); jumpTo = -1; if (doc == null) open(q) else render(); return }
+            jumpTo = -1
+        }
+        if (doc == null) show()
+    }
+
+    /** Ekran döndü: yeni genişliğe göre yeniden çiz */
+    fun onRotate() { if (doc != null) render() }
 
     private fun show() {
         close()
@@ -170,24 +193,15 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         bar.addView(a.label("⋯", 20f, Look.gray).apply { setPadding(a.dp(10), a.dp(6), a.dp(8), a.dp(6)); setOnClickListener { menu() } })
         root.addView(bar)
 
-        // sayfa: dikey kaydırılır, kenarlara dokununca sayfa döner
-        val iv = ImageView(a).apply { adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER }
-        image = iv
-        val sc = ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(iv) }
-        scroll = sc
-        val frame = FrameLayout(a)
-        frame.addView(sc, FrameLayout.LayoutParams(-1, -1))
-        // kenarlara dokununca sayfa döner (sol/sağ üçte bir); dikey kaydırma serbest
+        // sayfa: iki parmakla yakınlaştır, sürükleyerek gez; kenara dokun: sayfa çevir; uzun bas: ezber / meal
+        val zv = ZoomView(a)
+        zoom = zv
         // mushafta sayfalar sağdan sola ilerler: sola dokun = sonraki
         val leftDir = if (quran) 1 else -1
-        val gd = android.view.GestureDetector(a, object : android.view.GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapUp(e: android.view.MotionEvent): Boolean {
-                val w = sc.width.toFloat()
-                if (e.x < w / 3) turn(leftDir) else if (e.x > w * 2 / 3) turn(-leftDir)
-                return true
-            }
-        })
-        sc.setOnTouchListener { _, e -> gd.onTouchEvent(e); false }
+        zv.onTapX = { fx -> if (fx < 1f / 3) turn(leftDir) else if (fx > 2f / 3) turn(-leftDir) }
+        zv.onLong = { pageMenu() }
+        val frame = FrameLayout(a)
+        frame.addView(zv, FrameLayout.LayoutParams(-1, -1))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
 
         // alt şerit
@@ -224,7 +238,6 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         }
         persist(d)
         render()
-        scroll?.scrollTo(0, 0)
     }
 
     private fun goTo() {
@@ -239,13 +252,82 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
 
     private fun menu() {
         val d = doc ?: return
-        val opts = mutableListOf("Sayfaya git", if (quran) "Başka mushaf PDF'i seç" else "Kitaplara dön")
+        val opts = mutableListOf("Sayfaya git")
+        if (quran) { opts += "Bu sayfayı ezbere ekle"; opts += if (Db.flagStr(KEY_M).isEmpty()) "Meal PDF'i bağla" else "Türkçesi (meal)"; opts += "Meal sayfa farkı"; opts += "Başka mushaf PDF'i seç" }
+        else opts += "Kitaplara dön"
         a.choose(d.optString("n"), opts) { w ->
             when (opts[w]) {
                 "Sayfaya git" -> goTo()
                 "Başka mushaf PDF'i seç" -> pick()
                 "Kitaplara dön" -> { doc = null; show() }
+                "Bu sayfayı ezbere ekle" -> addEzber()
+                "Meal PDF'i bağla" -> pickMeal()
+                "Türkçesi (meal)" -> showMeal()
+                "Meal sayfa farkı" -> mealOffset()
             }
+        }
+    }
+
+    /** Sayfaya uzun basınca */
+    private fun pageMenu() {
+        if (!quran) { menu(); return }
+        val hasMeal = Db.flagStr(KEY_M).isNotEmpty()
+        val opts = listOf(if (hasMeal) "Türkçesi (meal)" else "Türkçesi: meal PDF'i bağla", "Bu sayfayı ezbere ekle", "Diğer…")
+        a.choose("Sayfa ${(doc?.optInt("p") ?: 0) + 1}", opts) { w ->
+            when (w) { 0 -> if (hasMeal) showMeal() else pickMeal(); 1 -> addEzber(); else -> menu() }
+        }
+    }
+
+    private fun pickMeal() {
+        a.toast("Mealli Kur'an PDF'ini seç (sayfa düzeni mushafınla aynı olan en iyisi)")
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf")
+        @Suppress("DEPRECATION")
+        try { a.startActivityForResult(i, PICK_MEAL) } catch (_: Exception) { a.toast("Dosya seçici açılamadı") }
+    }
+
+    private fun mealOffset() {
+        val m = runCatching { JSONObject(Db.flagStr(KEY_M)) }.getOrNull() ?: run { pickMeal(); return }
+        a.ask("Meal PDF'inde aynı sayfa kaç sayfa ileride? (geride ise eksi)", m.optInt("off").toString()) { t ->
+            m.put("off", t.trim().toIntOrNull() ?: 0); Db.setFlagStr(KEY_M, m.toString())
+        }
+    }
+
+    /** Mushaf sayfasının meal karşılığı, tam ekran pencerede */
+    private fun showMeal() {
+        val m = runCatching { JSONObject(Db.flagStr(KEY_M)) }.getOrNull() ?: run { pickMeal(); return }
+        val p = (doc?.optInt("p") ?: 0) + m.optInt("off")
+        val f = runCatching { a.contentResolver.openFileDescriptor(Uri.parse(m.optString("u")), "r") }.getOrNull()
+        if (f == null) { a.toast("Meal PDF'i açılamadı; yeniden bağla"); Db.setFlagStr(KEY_M, ""); return }
+        val r = runCatching { PdfRenderer(f) }.getOrNull() ?: run { f.close(); a.toast("Meal PDF'i açılamadı"); return }
+        val pg = p.coerceIn(0, r.pageCount - 1)
+        val zv = ZoomView(a)
+        val d = android.app.Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(if (Look.light) Color.WHITE else Color.BLACK) }
+        val bar = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(8)) }
+        bar.addView(a.label("Meal · sayfa ${pg + 1}", 15f, Look.gray), LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(a.label("Kapat", 16f, Look.accent).apply { setOnClickListener { d.dismiss() } })
+        col.addView(bar)
+        col.addView(zv, LinearLayout.LayoutParams(-1, 0, 1f))
+        d.setContentView(col)
+        d.setOnDismissListener { runCatching { r.close() }; runCatching { f.close() } }
+        d.show()
+        val w = (a.resources.displayMetrics.widthPixels * 1.6f).toInt().coerceAtMost(2600)
+        Thread {
+            val bmp = runCatching { synchronized(r) { r.openPage(pg).use { page ->
+                Bitmap.createBitmap(w, (w.toFloat() * page.height / page.width).toInt(), Bitmap.Config.ARGB_8888).also { b ->
+                    b.eraseColor(Color.WHITE); page.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) } } } }.getOrNull()
+            ui.post { zv.setBitmap(bmp) }
+        }.start()
+    }
+
+    /** Bu sayfayı Dava Yolum'daki ezber listesine ekler; oradan dokununca bu sayfa açılır */
+    private fun addEzber() {
+        val p = (doc?.optInt("p") ?: 0) + 1
+        a.ask("Ne ezberliyorsun? (ör. Bakara 255 / Âyetü'l-Kürsî)", "") { n ->
+            val l = Yol.ezberler()
+            l += Yol.Ezber(System.currentTimeMillis(), (if (n.isBlank()) "" else "$n · ") + "Kur'an s.$p", false, 0, "")
+            Yol.saveEzber(l)
+            a.toast("Ezbere eklendi · Dava Yolum › Ezber")
         }
     }
 
@@ -258,7 +340,8 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val todayN = if (d.optString("day") == Db.today()) d.optInt("today") else 0
         pageTv?.text = if (quran) "${p + 1} / $c · cüz ${p / 20 + 1} · bugün $todayN" else "${p + 1} / $c" + if (todayN > 0) " · bugün $todayN" else ""
         val gen = ++renderGen
-        val w = a.resources.displayMetrics.widthPixels
+        // yakınlaştırınca net görünsün diye ekran genişliğinin 1,6 katı
+        val w = (a.resources.displayMetrics.widthPixels * 1.6f).toInt().coerceAtMost(2600)
         val nightNow = night
         Thread {
             val bmp = runCatching {
@@ -274,10 +357,10 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
             }.getOrNull()
             ui.post {
                 if (gen != renderGen) return@post
-                image?.setImageBitmap(bmp)
                 // gece: renkleri ters çevir (siyah zemin, açık yazı)
-                image?.colorFilter = if (nightNow) ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+                zoom?.filter = if (nightNow) ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
                     -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f))) else null
+                zoom?.setBitmap(bmp)
             }
         }.start()
     }
@@ -285,6 +368,73 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     private fun close() {
         runCatching { renderer?.close() }; renderer = null
         runCatching { pfd?.close() }; pfd = null
-        image = null
+        zoom = null
+    }
+}
+
+
+/** Sayfa görüntüsü: genişliğe sığar, dikey gezilir; iki parmakla 1–5x yakınlaşır; çift dokun: 2,5x / geri. */
+class ZoomView(ctx: android.content.Context) : View(ctx) {
+    private var bmp: Bitmap? = null
+    private val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    var filter: android.graphics.ColorFilter? = null
+        set(v) { field = v; paint.colorFilter = v; invalidate() }
+    private var scale = 1f          // genişliğe sığdırmaya göre ek çarpan
+    private var tx = 0f; private var ty = 0f
+    val scaleNow get() = scale
+    var onTapX: ((Float) -> Unit)? = null
+    var onLong: (() -> Unit)? = null
+
+    fun setBitmap(b: Bitmap?) { bmp = b; scale = 1f; tx = 0f; ty = 0f; invalidate() }
+
+    private fun base(): Float { val b = bmp ?: return 1f; return width.toFloat() / b.width }
+
+    private fun clamp() {
+        val b = bmp ?: return
+        val s = base() * scale
+        val cw = b.width * s; val ch = b.height * s
+        tx = if (cw <= width) (width - cw) / 2 else tx.coerceIn(width - cw, 0f)
+        ty = if (ch <= height) (height - ch) / 2 else ty.coerceIn(height - ch, 0f)
+    }
+
+    private val sgd = android.view.ScaleGestureDetector(ctx, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+            val ns = (scale * d.scaleFactor).coerceIn(1f, 5f)
+            val f = ns / scale
+            tx = d.focusX - (d.focusX - tx) * f; ty = d.focusY - (d.focusY - ty) * f
+            scale = ns; clamp(); invalidate()
+            parent?.requestDisallowInterceptTouchEvent(true)
+            return true
+        }
+    })
+    private val gd = android.view.GestureDetector(ctx, object : android.view.GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: android.view.MotionEvent) = true
+        override fun onScroll(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, dx: Float, dy: Float): Boolean {
+            if (scale > 1.02f) tx -= dx
+            ty -= dy; clamp(); invalidate(); return true
+        }
+        override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean { if (scale <= 1.02f) onTapX?.invoke(e.x / width); return true }
+        override fun onDoubleTap(e: android.view.MotionEvent): Boolean {
+            val ns = if (scale > 1.02f) 1f else 2.5f
+            val f = ns / scale
+            tx = e.x - (e.x - tx) * f; ty = e.y - (e.y - ty) * f
+            scale = ns; clamp(); invalidate(); return true
+        }
+        override fun onLongPress(e: android.view.MotionEvent) { onLong?.invoke() }
+    })
+
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        sgd.onTouchEvent(e)
+        if (!sgd.isInProgress) gd.onTouchEvent(e)
+        return true
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { clamp() }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        val b = bmp ?: return
+        clamp()
+        val s = base() * scale
+        c.save(); c.translate(tx, ty); c.scale(s, s); c.drawBitmap(b, 0f, 0f, paint); c.restore()
     }
 }

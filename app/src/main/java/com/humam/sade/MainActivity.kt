@@ -160,6 +160,7 @@ class MainActivity : BaseActivity() {
                 vt?.recycle(); vt = android.view.VelocityTracker.obtain(); vt?.addMovement(ev)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (ev.pointerCount > 1 && !dragging) return false   // iki parmak: yakınlaştırma
                 vt?.addMovement(ev)
                 val dx = ev.rawX - dragX; val dy = ev.rawY - dragY
                 if (!dragging) {
@@ -202,6 +203,8 @@ class MainActivity : BaseActivity() {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             touchOnBoard = false
             val slot = if (::pager.isInitialized) slots.getOrNull(pager.page) else null
+            // okuyucu yakınlaştırılmışken sayfa kaymasın
+            if (slot != null && ((slot.kind == P_KURAN && quranPage.zoomed()) || (slot.kind == P_OKU && bookPage.zoomed()))) touchOnBoard = true
             if (slot != null && slot.kind == P_PANO) {
                 val edge = dp(48)
                 val inEdge = ev.rawX < edge || ev.rawX > root.width - edge
@@ -275,6 +278,7 @@ class MainActivity : BaseActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == ReaderPage.PICK_QURAN && resultCode == RESULT_OK) { data?.data?.let { quranPage.onPicked(it) }; return }
         if (requestCode == ReaderPage.PICK_BOOK && resultCode == RESULT_OK) { data?.data?.let { bookPage.onPicked(it) }; return }
+        if (requestCode == ReaderPage.PICK_MEAL && resultCode == RESULT_OK) { data?.data?.let { quranPage.onMealPicked(it) }; return }
         if (requestCode == Pano.PICK && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
             boardEditors.firstOrNull { it.board.id == Pano.pendingBoard }?.let { it.addImage(uri); return }
@@ -380,6 +384,19 @@ class MainActivity : BaseActivity() {
     }
 
     /** Bildirimlerden / dışarıdan gelen sayfa isteği (P_*). Gizliyse ana ekran. */
+    fun openKuran() {
+        if (Tips.pageOff(P_KURAN)) { Tips.enablePage(P_KURAN); build() }
+        goLogical(P_KURAN); quranPage.refresh()
+    }
+
+    // ekran dönünce etkinlik yeniden kurulmaz (manifest configChanges): sayfayı koru, düzeni yenile
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!::pager.isInitialized) return
+        val p = pager.page
+        pager.post { pager.relayoutPages(); pager.scrollTo(p * pager.width, 0); quranPage.onRotate(); bookPage.onRotate() }
+    }
+
     private fun goLogical(kind: Int) {
         val i = phys(kind)
         pager.go(if (i >= 0) i else homeIdx())
