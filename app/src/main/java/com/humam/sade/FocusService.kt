@@ -86,13 +86,17 @@ class FocusService : AccessibilityService() {
             runCatching { nudges() }
             runCatching { Koc.tick(this@FocusService, current, fgSince, (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) }
             current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
-            handler.postDelayed(this, 5000)
+            // ekran kapalıyken dakikada bir yeter (pil)
+            val on = runCatching { (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
+            handler.postDelayed(this, if (on) 5000 else 60_000)
         }
     }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
             if (i?.action == Intent.ACTION_SCREEN_ON) {
+                // döngü ekran açılınca yeniden başlar
+                handler.removeCallbacks(tick); handler.post(tick)
                 val now = System.currentTimeMillis()
                 // 2 dk'dan uzun kapalı kaldıysa mola sayılır, aralıksız süre sıfırlanır
                 if (now - screenOffAt > 2 * 60_000L) { screenOnSince = now; lastBreakNudge = 0L }
@@ -100,6 +104,8 @@ class FocusService : AccessibilityService() {
             }
             if (i?.action == Intent.ACTION_SCREEN_OFF) {
                 screenOffAt = System.currentTimeMillis()
+                // ekran kapalıyken sayaç durur, kontrol döngüsü dakikada bire iner (mod geçişleri, Rahatsız Etmeyin)
+                handler.removeCallbacks(counterTick); counterRunning = false
                 removeNudge()
                 current?.let { markLeft(it, System.currentTimeMillis()) }
                 current = null
