@@ -48,6 +48,28 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     private var renderer: PdfRenderer? = null
     private var pfd: ParcelFileDescriptor? = null
     private var zoom: ZoomView? = null
+    private var cropBarView: View? = null
+
+    private fun startCrop() {
+        zoom?.cropMode = true
+        cropBarView?.visibility = View.VISIBLE
+    }
+
+    private fun saveCrop() {
+        val z = zoom ?: return
+        val bmp = z.cropped() ?: run { a.toast("Önce bir bölge çerçevele"); return }
+        val d = doc
+        val page = d?.optInt("p") ?: 0
+        val src = if (quran) "Kur'an s.${page + 1}" else "${d?.optString("n") ?: ""} s.${page + 1}"
+        val keys = Favs.KINDS.keys.toList()
+        a.choose("Hangi favorilere?", Favs.KINDS.values.toList()) { k ->
+            a.ask("Not (ör. Bakara 255) · boş bırakabilirsin", "") { note ->
+                Favs.addImage(a, keys[k], bmp, src, note, if (quran) "kuran" else d?.optString("u") ?: "", page)
+                z.cropMode = false; cropBarView?.visibility = View.GONE
+                a.toast("Favorilere eklendi · Ayarlar › Yardım › Favoriler")
+            }
+        }
+    }
     private var pageTv: TextView? = null
 
     /** Yakınlaştırılmışken ana ekranın yatay kaydırması devre dışı */
@@ -155,6 +177,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(10) })
         }
         col.addView(a.label("+ PDF ekle", 17f, Look.accent).apply { setPadding(0, a.dp(20), 0, a.dp(10)); setOnClickListener { a.buzz(); pick() } })
+        col.addView(a.label("Favoriler  ›", 17f, Look.gray).apply { setPadding(0, a.dp(6), 0, a.dp(10)); setOnClickListener { a.buzz(); a.startActivity(Intent(a, FavActivity::class.java)) } })
         view.addView(ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(col) }, FrameLayout.LayoutParams(-1, -1))
     }
 
@@ -202,6 +225,16 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         zv.onLong = { pageMenu() }
         val frame = FrameLayout(a)
         frame.addView(zv, FrameLayout.LayoutParams(-1, -1))
+        // kesme modu şeridi
+        val cropBar = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+            setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12)); setBackgroundColor(Color.argb(230, 20, 20, 22))
+            addView(a.label("Ayeti / hadisi parmağınla çerçevele", 14f, Color.WHITE), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(a.label("İptal", 15f, Color.LTGRAY).apply { setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6)); setOnClickListener { zv.cropMode = false; this@apply.visibility = View.GONE } })
+            addView(a.label("Kaydet", 15f, Look.accent).apply { setPadding(a.dp(12), a.dp(6), 0, a.dp(6)); setOnClickListener { saveCrop() } })
+        }
+        cropBarView = cropBar
+        frame.addView(cropBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
 
         // alt şerit
@@ -270,11 +303,16 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
 
     /** Sayfaya uzun basınca */
     private fun pageMenu() {
-        if (!quran) { menu(); return }
+        if (!quran) {
+            a.choose("Sayfa ${(doc?.optInt("p") ?: 0) + 1}", listOf("Kes ve favorilere ekle", "Favoriler", "Diğer…")) { w ->
+                when (w) { 0 -> startCrop(); 1 -> a.startActivity(Intent(a, FavActivity::class.java)); else -> menu() }
+            }
+            return
+        }
         val hasMeal = Db.flagStr(KEY_M).isNotEmpty()
-        val opts = listOf(if (hasMeal) "Türkçesi (meal)" else "Türkçesi: meal PDF'i bağla", "Bu sayfayı ezbere ekle", "Diğer…")
+        val opts = listOf("Kes ve favorilere ekle", if (hasMeal) "Türkçesi (meal)" else "Türkçesi: meal PDF'i bağla", "Bu sayfayı ezbere ekle", "Favoriler", "Diğer…")
         a.choose("Sayfa ${(doc?.optInt("p") ?: 0) + 1}", opts) { w ->
-            when (w) { 0 -> if (hasMeal) showMeal() else pickMeal(); 1 -> addEzber(); else -> menu() }
+            when (w) { 0 -> startCrop(); 1 -> if (hasMeal) showMeal() else pickMeal(); 2 -> addEzber(); 3 -> a.startActivity(Intent(a, FavActivity::class.java)); else -> menu() }
         }
     }
 
@@ -385,7 +423,25 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     var onTapX: ((Float) -> Unit)? = null
     var onLong: (() -> Unit)? = null
 
-    fun setBitmap(b: Bitmap?) { bmp = b; scale = 1f; tx = 0f; ty = 0f; invalidate() }
+    fun setBitmap(b: Bitmap?) { bmp = b; scale = 1f; tx = 0f; ty = 0f; crop = null; invalidate() }
+
+    // ---- kesme: parmakla dikdörtgen çiz
+    var cropMode = false
+        set(v) { field = v; crop = null; invalidate() }
+    private var crop: android.graphics.RectF? = null
+    private var cx0 = 0f; private var cy0 = 0f
+    private val cropPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 4f; color = Look.accent }
+    private val dimPaint = android.graphics.Paint().apply { color = Color.argb(110, 0, 0, 0) }
+
+    /** Seçilen bölge, sayfa görüntüsünden kesilmiş olarak */
+    fun cropped(): Bitmap? {
+        val b = bmp ?: return null; val r = crop ?: return null
+        val s = base() * scale
+        val l = ((r.left - tx) / s).toInt().coerceIn(0, b.width - 1); val t = ((r.top - ty) / s).toInt().coerceIn(0, b.height - 1)
+        val rr = ((r.right - tx) / s).toInt().coerceIn(l + 1, b.width); val bb = ((r.bottom - ty) / s).toInt().coerceIn(t + 1, b.height)
+        if (rr - l < 20 || bb - t < 20) return null
+        return Bitmap.createBitmap(b, l, t, rr - l, bb - t)
+    }
 
     private fun base(): Float { val b = bmp ?: return 1f; return width.toFloat() / b.width }
 
@@ -424,6 +480,14 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     })
 
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (cropMode) {
+            parent?.requestDisallowInterceptTouchEvent(true)
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { cx0 = e.x; cy0 = e.y; crop = android.graphics.RectF(e.x, e.y, e.x, e.y) }
+                android.view.MotionEvent.ACTION_MOVE -> crop = android.graphics.RectF(minOf(cx0, e.x), minOf(cy0, e.y), maxOf(cx0, e.x), maxOf(cy0, e.y))
+            }
+            invalidate(); return true
+        }
         sgd.onTouchEvent(e)
         if (!sgd.isInProgress) gd.onTouchEvent(e)
         return true
@@ -436,5 +500,14 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
         clamp()
         val s = base() * scale
         c.save(); c.translate(tx, ty); c.scale(s, s); c.drawBitmap(b, 0f, 0f, paint); c.restore()
+        if (cropMode) {
+            val r = crop
+            if (r == null) c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
+            else {
+                c.drawRect(0f, 0f, width.toFloat(), r.top, dimPaint); c.drawRect(0f, r.bottom, width.toFloat(), height.toFloat(), dimPaint)
+                c.drawRect(0f, r.top, r.left, r.bottom, dimPaint); c.drawRect(r.right, r.top, width.toFloat(), r.bottom, dimPaint)
+                c.drawRect(r, cropPaint)
+            }
+        }
     }
 }

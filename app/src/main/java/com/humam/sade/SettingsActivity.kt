@@ -173,6 +173,8 @@ class SettingsActivity : PageActivity() {
             safeStart(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/merterol1992-cmd/sade-launcher/releases/latest")))
         }
         toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
+        toggle("Ana ekranda söz kartı (ayet, hadis, söz)", Db.flag("quoteCard", true)) { Db.setFlag("quoteCard", it) }
+        navRowAction("Favoriler", "Kaydettiğin ayetler, hadisler, sözler ve kesitler") { startActivity(Intent(this, FavActivity::class.java)) }
         group("Geri bildirim")
         navRowAction("Hata bildir / öneri gönder", "WhatsApp ile doğrudan geliştiriciye") { sendFeedback(ver) }
         note("Sadece Telefon $ver · deneme sürümü\nİDADER Teknoloji Merkezi · Tüm hakları saklıdır.")

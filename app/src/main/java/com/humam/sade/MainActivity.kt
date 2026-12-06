@@ -126,7 +126,7 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}"
         root.removeAllViews()
         root.setBackgroundColor(Look.bg)
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else P_HOME
@@ -224,9 +224,18 @@ class MainActivity : BaseActivity() {
     }
 
     private var setupOffered = false
+    private var crashAsked = false
 
     override fun onResume() {
         super.onResume()
+        if (!crashAsked) {
+            crashAsked = true
+            Crash.pending(this)?.let { txt ->
+                choose("Uygulama son kullanımda çöktü\nKaydı göndermen hatanın bulunmasını sağlar. Kişisel bilgi içermez.", listOf("Kaydı gönder", "Sil")) { w ->
+                    if (w == 0) Crash.send(this, txt) else Crash.clear(this)
+                }
+            }
+        }
         // ilk açılışta ya da zorunlu izin eksikken adım adım kurulum (oturum başına bir kez)
         // kurulum bir kez bitirilmiş olsa da zorunlu izin sonradan kapandıysa (güncelleme, Xiaomi vb.) günde bir kez yeniden açılır
         if (!setupOffered && SetupActivity.needed(this) &&
@@ -239,7 +248,7 @@ class MainActivity : BaseActivity() {
             setupOffered = true
             startActivity(Intent(this, TourActivity::class.java))
         }
-        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}") build()
+        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -370,6 +379,15 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun summaryMenu() {
+        val opts = mutableListOf("Mod değiştir")
+        if (!Tips.pageOff(P_TODAY)) opts += "Bildirimler ve Bugün"
+        if (!Tips.pageOff(P_YOL)) opts += "Dava Yolum"
+        choose(modeTv.text.toString().removeSuffix("  ›"), opts) { w ->
+            when (opts[w]) { "Mod değiştir" -> modeMenu(); "Bildirimler ve Bugün" -> goLogical(P_TODAY); "Dava Yolum" -> goLogical(P_YOL) }
+        }
+    }
+
     private fun addPageMenu() {
         val h = hiddenPages()
         if (h.isEmpty()) return
@@ -496,9 +514,10 @@ class MainActivity : BaseActivity() {
             startActivity(Intent(this, SetupActivity::class.java))
         }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
-        modeTv = small(status, 13f, Look.gray) { modeMenu() }
-        notifTv = small(status, 13f, Look.gray) { goLogical(P_TODAY) }
-        yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }
+        // tek özet satırı: mod · bildirim · Dava Yolum (dokununca seçenekler)
+        modeTv = small(status, 13f, Look.gray) { summaryMenu() }
+        notifTv = small(status, 13f, Look.gray) { goLogical(P_TODAY) }.apply { visibility = View.GONE }
+        yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }.apply { visibility = View.GONE }
         // keşif ipucu: dokun → ilgili yere git · uzun bas → bir daha gösterme
         tipTv = small(status, 13f, Look.accent) {
             val t = Tips.ALL.firstOrNull { it.id == tipId } ?: return@small
@@ -522,6 +541,22 @@ class MainActivity : BaseActivity() {
                 Db.contentShift = Db.contentShift + 1
                 showContent()
             }
+            setOnLongClickListener {
+                val (t, s) = Content.split(Content.today())
+                choose(s.ifEmpty { "Söz" }, listOf("Paylaş", "Favorilere ekle", "Kopyala")) { w ->
+                    val full = if (s.isEmpty()) t else "$t\n— $s"
+                    when (w) {
+                        0 -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
+                        1 -> { Favs.addText(Favs.guessKind(s), t, s); toast("Favorilere eklendi") }
+                        else -> {
+                            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("söz", full))
+                            toast("Kopyalandı")
+                        }
+                    }
+                }
+                true
+            }
+            visibility = if (Db.flag("quoteCard", true)) View.VISIBLE else View.GONE
         }
 
         // alt şerit: telefon · sayfa noktaları · kamera
@@ -655,28 +690,27 @@ class MainActivity : BaseActivity() {
             Smart.isPlanMode(a.mode.id) -> "Akıllı plan"
             else -> null
         }
-        modeTv.text = if (a.mode.id == 0 && !a.manual) (if (Smart.current != null) "Akıllı plan · Serbest saat" else "Serbest")
+        val modeText = if (a.mode.id == 0 && !a.manual) (if (Smart.current != null) "Akıllı plan · Serbest saat" else "Serbest")
         else listOfNotNull(src, a.mode.name, Policy.untilText(a.until).takeIf { it.isNotEmpty() }).joinToString(" · ")
-        // bildirim (yalnızca varsa)
+        // tek özet satırı: mod + (varsa) bildirim + (varsa) en önemli Dava Yolum bilgisi
+        val extra = mutableListOf<String>()
         val c = NotifService.count() + NotifService.active().size
-        notifTv.visibility = if (c > 0) View.VISIBLE else View.GONE
-        notifTv.text = "$c bildirim  ›"
-        if (WeekActivity.due()) { notifTv.visibility = View.VISIBLE; notifTv.text = (if (c > 0) "$c bildirim · " else "") + "haftalık muhasebe  ›" }
-        // Yol: tek satır özet (yalnızca açıksa)
+        if (c > 0) extra += "$c bildirim"
+        if (WeekActivity.due()) extra += "haftalık muhasebe"
         if (Db.featYol) {
             val (done, total) = Yol.todayScore()
             val due = Yol.dueCount()
-            // en önemli iki bilgi: muhasebe vakti > hal hatır > fikir > günlük skor
-            val parts = mutableListOf<String>()
-            if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) parts += "Gün sonu muhasebesi"
-            if (due > 0) parts += "$due hal hatır"
-            if (Fikir.enabled) Fikir.inbox().size.takeIf { it > 0 }?.let { parts += "$it fikir" }
-            // gece yarısından sabaha kadar yeni günün 0/8'i gösterilmez
-            if (total > 0 && java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) >= 5) parts += "Dava Yolum $done/$total"
-            while (parts.size > 2) parts.removeAt(parts.size - 1)
-            yolTv.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
-            yolTv.text = parts.joinToString(" · ") + "  ›"
-        } else yolTv.visibility = View.GONE
+            when {
+                Yol.muhasebeOpen() && !Yol.muhasebeDone() -> extra += "muhasebe"
+                due > 0 -> extra += "$due hal hatır"
+                Fikir.enabled && Fikir.inbox().isNotEmpty() -> extra += "${Fikir.inbox().size} fikir"
+                // gece yarısından sabaha kadar yeni günün 0/8'i gösterilmez
+                total > 0 && java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) >= 5 -> extra += "Dava Yolum $done/$total"
+            }
+        }
+        modeTv.text = (listOf(modeText) + extra).joinToString(" · ") + "  ›"
+        notifTv.visibility = View.GONE
+        yolTv.visibility = View.GONE
         val tip = runCatching { Tips.today(this) }.getOrNull()
         tipId = tip?.id
         tipTv.visibility = if (tip == null) View.GONE else View.VISIBLE

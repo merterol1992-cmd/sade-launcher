@@ -108,6 +108,7 @@ object Db {
 
     fun init(ctx: Context) {
         appCtx = ctx.applicationContext
+        Crash.install(ctx)
         if (::sp.isInitialized) return
         sp = ctx.applicationContext.getSharedPreferences("sade", Context.MODE_PRIVATE)
         load()

@@ -92,10 +92,20 @@ object Content {
         return parts.ifEmpty { DEFAULT + TOOL }
     }
 
+    private var permKey = ""
+    private var perm = IntArray(0)
+
+    /** Ayet, hadis, söz ve telefon tavsiyesi karışık gelsin: liste yıl başına sabit bir karışık sıraya dizilir */
     fun today(): String {
         val list = items()
-        val day = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-        return list[Math.floorMod(day + Db.contentShift, list.size)]
+        val cal = Calendar.getInstance()
+        val key = "${list.size}/${cal.get(Calendar.YEAR)}"
+        if (key != permKey) {
+            permKey = key
+            perm = (list.indices).shuffled(java.util.Random(cal.get(Calendar.YEAR) * 31L + list.size)).toIntArray()
+        }
+        val day = cal.get(Calendar.DAY_OF_YEAR)
+        return list[perm[Math.floorMod(day + Db.contentShift, list.size)]]
     }
 
     /** "metin\n— kaynak" → (metin, kaynak) */
