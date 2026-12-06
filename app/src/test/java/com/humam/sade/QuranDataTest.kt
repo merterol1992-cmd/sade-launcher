@@ -21,4 +21,16 @@ class QuranDataTest {
         assertTrue(lines("ar.txt").all { it.isNotBlank() })
         assertTrue(lines("tr.txt").all { it.length > 2 })
     }
+
+    @Test fun sayfaDuzeni() {
+        val p = lines("page.txt").map { it.trim().toInt() }
+        assertEquals(605, p.size)
+        assertEquals(0, p[0]); assertEquals(7, p[1])          // 1: Fâtiha, 2: Bakara 1-5
+        assertTrue((1 until p.size).all { p[it] > p[it - 1] })
+        assertTrue(p.last() < 6236)
+    }
+
+    @Test fun esreMedDikEsreOlarak() {
+        assertTrue(lines("ar.txt").none { it.contains('\u06EA') })
+    }
 }

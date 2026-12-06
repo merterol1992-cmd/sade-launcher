@@ -76,6 +76,8 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
 
     /** Yakınlaştırılmışken ana ekranın yatay kaydırması devre dışı */
     fun zoomed(): Boolean = (zoom?.scaleNow ?: 1f) > 1.02f
+    /** Ana ekran kaydırması burada mı tutulsun (yakınlaştırılmış PDF ya da mushaf sayfası) */
+    fun holdsTouch(rawX: Float): Boolean = zoomed() || (textMode && text?.holdsTouch(rawX) == true)
     private var night: Boolean
         get() = Db.flag("readerNight", !Look.light)
         set(v) = Db.setFlag("readerNight", v)
