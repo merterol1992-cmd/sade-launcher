@@ -39,6 +39,7 @@ object Ahiret {
         Triple("hadis", "Günün hadisi", "Her gün bir hadis"),
         Triple("sunnetler", "Unutulmuş sünnetler", "Her hafta bir sünneti ihya"),
         Triple("oruc", "Nafile oruç", "Pazartesi-perşembe, sünnet günleri"),
+        Triple("infak", "İnfak", "Seçtiğin günlerde yetime, mazluma, ihtiyaç sahibine"),
         Triple("kitap", "Kitap okuma", "Günlük sayfa"),
         Triple("ilgi", "Kardeşlik, hal hatır", "Kimi ne zamandır aramadın"),
         Triple("muhasebe", "Niyet ve muhasebe", "Sabah niyet, akşam kısa muhasebe"),
@@ -84,7 +85,7 @@ object Ahiret {
     /** Plan uygulanır: parçalar açılır/kapanır, hedefler kurulur, sıradakiler saklanır */
     fun apply(a: Answers) {
         val (start, later) = plan(a)
-        val managed = listOf("namaz", "sunnet", "tesbihat", "nafile", "kuran", "meal", "zikir", "hadis", "kitap", "arapca", "oruc", "ezber", "spor", "ilgi", "muhasebe", "benna", "sunnetler")
+        val managed = listOf("namaz", "sunnet", "tesbihat", "nafile", "kuran", "meal", "zikir", "hadis", "kitap", "arapca", "oruc", "ezber", "spor", "ilgi", "muhasebe", "benna", "sunnetler", "infak")
         for (k in managed) Yol.setFlag(k, k in start)
         Yol.setNum("namazSet", if (a.namaz >= 2 && !a.startAll) a.startSet.coerceIn(1, 31) else 31)
         val m = a.minutes
@@ -125,12 +126,12 @@ object Ahiret {
 
     private val NAMES = mapOf("sunnet" to "Sünnet namazları", "tesbihat" to "Tesbihat", "nafile" to "Gece namazı (haftada bir iki gece)",
         "meal" to "Kur'an meali", "kuran" to "Kur'an okuma", "ezber" to "Ezber", "zikir" to "Zikir ve dua", "hadis" to "Günün hadisi",
-        "sunnetler" to "Unutulmuş sünnetler", "oruc" to "Pazartesi-perşembe orucu", "kitap" to "Kitap okuma", "ilgi" to "Hal hatır listesi",
+        "sunnetler" to "Unutulmuş sünnetler", "oruc" to "Pazartesi-perşembe orucu", "infak" to "Haftalık infak", "kitap" to "Kitap okuma", "ilgi" to "Hal hatır listesi",
         "muhasebe" to "Niyet ve muhasebe", "benna" to "On Tavsiye", "arapca" to "Günün Arapçası", "spor" to "Spor")
     private fun sozOf(k: String) = when (k) {
         "sunnet" -> NAFILE; "tesbihat" -> TESBIHAT; "nafile" -> GECE; "oruc" -> PZT
         "kuran", "meal", "ezber" -> KURAN; "zikir" -> ZIKIR; "hadis", "kitap", "arapca" -> ILIM
-        "sunnetler" -> Sunnetler.IHYA; "ilgi" -> CEMAAT; else -> DEVAM
+        "sunnetler" -> Sunnetler.IHYA; "ilgi" -> CEMAAT; "infak" -> ("Sadaka malı eksiltmez." to "Müslim, Birr 69 (2588)"); else -> DEVAM
     }
 
     /** Bu haftanın önerisi: önce hafifletme, sonra bir adım. Yoksa null. */

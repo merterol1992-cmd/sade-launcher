@@ -90,9 +90,10 @@ object Yol {
         Triple("muhasebe", "Niyet ve muhasebe", "Sabah tek niyet, akşam en çok 4 dokunuş"),
         Triple("sunnetler", "Unutulmuş sünnetler", "Her hafta bir sünneti ihya"),
         Triple("benna", "On Tavsiye", "Hasan el-Bennâ'nın on tavsiyesi; her hafta biri"),
+        Triple("infak", "İnfak", "Seçtiğin günlerde; tutar sorulmaz"),
     )
 
-    fun on(k: String): Boolean = flag(k, k != "nafile")
+    fun on(k: String, d: Boolean = k != "nafile" && k != "infak"): Boolean = flag(k, d)
 
     val kuranGoal get() = num("kuranGoal", 1)
     val mealGoal get() = num("mealGoal", 1)

@@ -58,6 +58,9 @@ class RaporActivity : Activity() {
         val days = keys.map { Yol.day(it) }
         val rec = days.count { it.length() > 0 }
         list.addView(label("Dün dahil son $range gün · $rec gün kayıt var · bugün hariç", 12f, Look.gray).apply { setPadding(0, dp(8), 0, 0) })
+        list.addView(label("Haftalık karneyi paylaş (hoca, veli, arkadaş)  ›", 15f, Look.accent).apply {
+            setPadding(0, dp(12), 0, 0); setOnClickListener { buzz(); shareKarne() }
+        })
 
         // ---- tavsiye ve hedef
         rehberBlock()
@@ -129,6 +132,28 @@ class RaporActivity : Activity() {
             section("Geçmiş haftalık hedefler")
             list.addView(card().apply { past.forEach { addView(label(it, 14f).apply { setPadding(0, dp(3), 0, dp(3)) }) } }, lp(6))
         }
+    }
+
+    /** Son 7 günün özeti, düz metin; yalnızca kullanıcı paylaşırsa gider */
+    private fun shareKarne() {
+        val d = (1..7).map { Yol.day(Yol.dayKey(it)) }
+        val sb = StringBuilder("Ahiret Yolum · son 7 gün\n")
+        if (Yol.on("namaz")) {
+            val tot = d.sumOf { o -> (0..4).count { o.optBoolean("f$it") } }
+            sb.append("Namaz: $tot/35 vakit")
+            val weak = Rehber.namazStats(7).filter { it.rate < 0.7f && Ahiret.vakitOn(it.idx) }.joinToString(", ") { "${Rehber.VAKIT[it.idx]} ${it.done}/7" }
+            if (weak.isNotEmpty()) sb.append(" (eksik: $weak)")
+            sb.append("\n")
+        }
+        if (Yol.on("kuran")) sb.append("Kur'an: ${d.sumOf { it.optInt("kuran") }} sayfa · hatim s.${Yol.num("hatimPage", 0)}\n")
+        if (Yol.on("meal")) sb.append("Meal: ${d.sumOf { it.optInt("meal") }} sayfa\n")
+        if (Yol.on("zikir")) sb.append("Zikir: ${d.count { Yol.met("zikir", it) == true }}/7 gün\n")
+        if (Yol.on("hadis")) sb.append("Günün hadisi: ${d.count { it.optBoolean("hadis") }}/7 gün\n")
+        if (Yol.on("sunnetler")) sb.append("Haftanın sünneti (${Sunnetler.LIST[Sunnetler.weekIndex()][0]}): ${d.count { it.optString("sunY").isNotEmpty() }}/7 gün\n")
+        if (Yol.on("oruc")) d.count { it.optBoolean("oruc") }.takeIf { it > 0 }?.let { sb.append("Oruç: $it gün\n") }
+        if (Yol.on("infak", false)) sb.append("İnfak: ${d.count { it.optBoolean("infak") }} gün\n")
+        Rehber.goal()?.let { sb.append("Haftanın hedefi: ${it.title} ${Rehber.progress(it)}/${it.target}\n") }
+        safeStart(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, sb.toString().trim()), "Karneyi paylaş"))
     }
 
     private fun rehberBlock() {

@@ -52,6 +52,15 @@ class YolPage(private val a: Activity) {
             setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "yol")) }
         })
         list.addView(head)
+        // öğren: namaz, dualar, mübarek zamanlar
+        list.addView(LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for ((t, k) in listOf("Namaz nasıl kılınır" to "namaz", "Dualar" to "dua", "Mübarek günler" to "zaman"))
+                addView(a.label(t, 13f, Look.accent).apply {
+                    setPadding(0, a.dp(2), a.dp(16), a.dp(4))
+                    setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, k)) }
+                })
+        })
 
         // ilk açılışta anket (yeni kullanıcı); mevcut kullanıcıya davet kartı
         if (!Ahiret.done) {
@@ -70,7 +79,6 @@ class YolPage(private val a: Activity) {
 
         if (Yol.on("muhasebe")) niyetBlock(o)
 
-        silenceBlock()
 
         if (Yol.on("muhasebe") && Yol.muhasebeOpen() && !Yol.muhasebeDone(o)) muhasebeBlock(o)
 
@@ -84,6 +92,7 @@ class YolPage(private val a: Activity) {
         if (Yol.on("hadis")) hadisBlock(o)
         if (Yol.on("arapca")) arapcaBlock(o)
         if (Yol.on("oruc")) orucBlock(o)
+        if (Yol.on("infak", false)) infakBlock(o)
         if (Yol.on("ezber")) ezberBlock(o)
         if (Yol.on("kitap")) kitapBlock(o)
         if (Yol.on("spor")) sporBlock(o)
@@ -111,6 +120,16 @@ class YolPage(private val a: Activity) {
 
     /** Bu hafta: önce plan önerisi (ekle / hafiflet), yoksa haftalık hedef ya da eksiğe göre tavsiye; altında haftanın sünneti ve On Tavsiye */
     private fun buHaftaBlock() {
+        ramazanBlock()
+        runCatching { Icerik.yaklasan(3) }.getOrDefault(emptyList()).firstOrNull()?.let { (off, z) ->
+            list.addView(card().apply {
+                addView(a.label(if (off == 0) "BUGÜN" else if (off == 1) "YARIN" else "$off GÜN SONRA", 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, 0, 0, a.dp(6)) })
+                addView(a.label(z.ad, 18f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+                addView(a.label(z.not, 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(4), 0, 0) })
+                if (z.kaynak.isNotEmpty()) addView(a.label("— ${z.kaynak}", 12f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) })
+                setOnClickListener { a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "zaman")) }
+            }, lp(12))
+        }
         list.addView(a.label("BU HAFTA · rapor ›", 11f, Look.gray).apply {
             letterSpacing = 0.15f; setPadding(0, a.dp(18), 0, a.dp(6)); setOnClickListener { openRapor() }
         })
@@ -148,6 +167,48 @@ class YolPage(private val a: Activity) {
                 setOnLongClickListener { showBenna(); true }
             }, lp(10))
         }
+    }
+
+    /** Ramazan: sahur/iftar, oruç ve teravih işareti, hatim hedefi (Ramazan bitince eski hedefe dönülür) */
+    private fun ramazanBlock() {
+        val (_, m, _) = Yol.hijri()
+        if (m != 8) {
+            if (Yol.flag("ramGoal", false)) { Yol.setNum("kuranGoal", Yol.num("kuranGoalOld", 1)); Yol.setFlag("ramGoal", false) }
+            return
+        }
+        val o = Yol.day()
+        list.addView(card().apply {
+            addView(a.label("RAMAZAN · ${Yol.hijriText()}", 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, 0, 0, a.dp(6)) })
+            Yol.sahurIftar()?.let { addView(a.label(it, 20f, Look.accent)) }
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(10), 0, 0) }
+            row.addView(chip("Oruçluyum", o.optBoolean("oruc")) { Yol.toggle("oruc"); refresh() }, LinearLayout.LayoutParams(WRAP, WRAP))
+            row.addView(chip("Teravih", o.optBoolean("teravih")) { Yol.toggle("teravih"); refresh() }, chipLp())
+            addView(row)
+            if (Yol.on("kuran") && !Yol.flag("ramGoal", false) && Yol.kuranGoal < 20) addView(a.label("Ramazan'da hatim: günde 20 sayfa yap  ›", 14f, Look.accent).apply {
+                setPadding(0, a.dp(12), 0, 0)
+                setOnClickListener { Yol.setNum("kuranGoalOld", Yol.kuranGoal); Yol.setNum("kuranGoal", 20); Yol.setFlag("ramGoal", true); a.toast("Ramazan boyunca günde 20 sayfa; bayramda eski hedefe dönülür"); refresh() }
+            })
+            addView(a.label("“Kim inanarak ve sevabını Allah'tan umarak Ramazan orucunu tutarsa geçmiş günahları bağışlanır.” — Buhârî, Îmân 28; Müslim, Müsâfirîn 175", 12.5f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(10), 0, 0) })
+        }, lp(12))
+    }
+
+    /** İnfak: haftanın seçilen günlerinde; tutar sorulmaz, sadece yapıldı işareti */
+    private fun infakBlock(o: org.json.JSONObject) {
+        val days = Yol.num("infakDays", 0)
+        val dow = (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7   // Pazartesi = 0
+        val week = (0..dow).count { Yol.day(Yol.dayKey(it)).optBoolean("infak") }
+        if (!header("infak", "İnfak", "bu hafta $week / ${Integer.bitCount(days)} gün")) return
+        val c = card()
+        c.addView(a.label("Hangi günler?", 13f, Look.gray))
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(6), 0, a.dp(8)) }
+        listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz").forEachIndexed { i, t ->
+            row.addView(chip(t, days and (1 shl i) != 0) { Yol.setNum("infakDays", days xor (1 shl i)); refresh() }.apply { minWidth = 0; setPadding(a.dp(8), a.dp(7), a.dp(8), a.dp(7)) },
+                LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = a.dp(3) })
+        }
+        c.addView(row)
+        if (days and (1 shl dow) != 0 || o.optBoolean("infak")) c.addView(chip(if (o.optBoolean("infak")) "Bugün infak ettim ✓" else "Bugün infak ettim", o.optBoolean("infak")) { Yol.toggle("infak"); refresh() })
+        c.addView(a.label("“Sadaka malı eksiltmez.” — Müslim, Birr 69 · “Yetimi koruyup gözeten kimse ile ben cennette şöyle yan yanayız.” — Buhârî, Talâk 25", 12.5f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(10), 0, 0) })
+        list.addView(c, lp(0))
     }
 
     /** Haftanın unutulmuş sünneti: her gün "bugün yaptım"; listeden başkası seçilebilir */
@@ -307,6 +368,7 @@ class YolPage(private val a: Activity) {
             kr.addView(chip("+", false) { Db.setFlagInt("kaza", kaza + 1); refresh() }, chipLp())
             c.addView(kr)
             c.addView(a.label("Namaz raporu  ›", 15f, Look.accent).apply { setPadding(0, a.dp(12), 0, a.dp(2)); setOnClickListener { openRapor() } })
+            c.addView(a.label("Namaz nasıl kılınır  ›", 15f, Look.gray).apply { setPadding(0, a.dp(8), 0, a.dp(2)); setOnClickListener { a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "namaz")) } })
             val yk = Yol.day(Yol.dayKey(1))
             val missed = (0..4).count { Ahiret.vakitOn(it) && !yk.optBoolean("f$it") && !yk.optBoolean("q$it") }
             if (missed in 1..4 && Db.flagStr("kazaAsked") != Yol.dayKey()) {
@@ -382,6 +444,10 @@ class YolPage(private val a: Activity) {
         val zs = Yol.zikirItems().withIndex().joinToString(" · ") { (i, z) -> "${o.optInt("z$i")}/${z.second}" }
         if (!header("zikir", "Zikir", zs)) return
         val c = card()
+        c.addView(a.label("Sabah ve akşam zikirleri, dualar" + (if (o.optBoolean("zs")) " · sabah ✓" else "") + (if (o.optBoolean("za")) " · akşam ✓" else "") + "  ›", 14f, Look.accent).apply {
+            setPadding(0, 0, 0, a.dp(8))
+            setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "dua")) }
+        })
         Yol.zikirItems().forEachIndexed { i, (name, target) ->
             val n = o.optInt("z$i")
             val row = LinearLayout(a).apply {

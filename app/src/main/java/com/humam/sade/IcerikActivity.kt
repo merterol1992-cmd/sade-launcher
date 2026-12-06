@@ -1,0 +1,109 @@
+package com.humam.sade
+
+import android.content.Intent
+import android.graphics.Typeface
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/** Öğretici içerik ekranı: "namaz", "dua" ya da "zaman" */
+class IcerikActivity : BaseActivity() {
+    companion object { const val TOPIC = "topic" }
+    private lateinit var col: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(30), dp(22), dp(40)) }
+        setContentView(ScrollView(this).apply { setBackgroundColor(Look.bg); isVerticalScrollBarEnabled = false; addView(col) })
+        col.addView(label("Yükleniyor…", 15f, Look.gray))
+        Thread { Quran.load(this); runOnUiThread { draw() } }.start()
+    }
+
+    private fun draw() {
+        col.removeAllViews()
+        col.addView(label("‹ Ahiret Yolum", 15f, Look.gray).apply { setPadding(0, 0, 0, dp(10)); setOnClickListener { finish() } })
+        when (intent.getStringExtra(TOPIC)) {
+            "dua" -> { h1("Dualar ve zikirler"); zikirMarks(); sections(Icerik.DUA) }
+            "zaman" -> zamanlar()
+            else -> { h1("Namaz nasıl kılınır"); p("Hanefî mezhebine göre. Sorun olursa bir hocaya danış."); sections(Icerik.NAMAZ) }
+        }
+    }
+
+    private fun h1(t: String) = col.addView(label(t, 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+    private fun p(t: String) = col.addView(label(t, 14f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, 0) })
+    private fun lp(top: Int) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
+
+    /** Sabah ve akşam zikirlerini bugün okudum işareti */
+    private fun zikirMarks() {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, 0) }
+        for ((k, t) in listOf("zs" to "Sabah zikirleri", "za" to "Akşam zikirleri")) {
+            val on = Yol.day().optBoolean(k)
+            row.addView(label((if (on) "✓ " else "") + t, 14f, if (on) Look.bg else Look.fg).apply {
+                gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); if (on) setColor(Look.accent) else { setColor(0); setStroke(dp(1), Look.dim) } }
+                setOnClickListener { buzz(); Yol.toggle(k); draw() }
+            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
+        }
+        col.addView(row)
+    }
+
+    private fun sections(list: List<Icerik.Section>) {
+        for (s in list) {
+            col.addView(label(s.title.uppercase(java.util.Locale("tr")), 12f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, dp(26), 0, dp(4)) })
+            if (s.intro.isNotEmpty()) p(s.intro)
+            for (it in s.items) col.addView(item(it), lp(10))
+        }
+        col.addView(label(Icerik.OKUNUS_NOTU, 12f, Look.dim).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(20), 0, 0) })
+    }
+
+    private fun item(i: Icerik.Item): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; background = cardBg(); setPadding(dp(18), dp(14), dp(18), dp(14))
+        addView(label(i.title, 17f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        i.maddeler.forEachIndexed { n, m -> addView(label((if (i.title.contains("nasıl") || i.title.contains("Bozan")) "• " else "${n + 1}. ") + m, 15f).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(5), 0, 0) }) }
+        // Kur'an metni (sûre ya da ayet)
+        val gs: List<Int> = when {
+            i.sure > 0 -> Quran.sures[i.sure - 1].let { s -> (s.start until s.start + s.count).toList() }
+            i.ayet.isNotEmpty() -> listOfNotNull(Quran.parseRef(i.ayet))
+            else -> emptyList()
+        }
+        if (gs.isNotEmpty()) addView(TextView(this@IcerikActivity).apply {
+            text = gs.joinToString(" ") { g -> Quran.ar[g] + " ﴿" + Quran.arDigits(g - Quran.sureOf(g).start + 1) + "﴾" }
+            textSize = 24f; setTextColor(Look.fg); gravity = Gravity.RIGHT; textDirection = View.TEXT_DIRECTION_RTL
+            Quran.font?.let { typeface = it }; setLineSpacing(0f, 1.2f); setPadding(0, dp(10), 0, 0)
+        })
+        if (i.okunus.isNotEmpty()) addView(label(i.okunus, 15f, Look.accent).apply { setTypeface(typeface, Typeface.ITALIC); setLineSpacing(0f, 1.3f); setPadding(0, dp(8), 0, 0) })
+        val anlam = i.anlam.ifEmpty { if (gs.isNotEmpty()) gs.joinToString(" ") { Quran.tr[it] } else "" }
+        if (anlam.isNotEmpty()) addView(label(anlam, 15f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(8), 0, 0) })
+        if (i.kaynak.isNotEmpty()) addView(label("— ${i.kaynak}", 12f, Look.gray).apply { setPadding(0, dp(8), 0, 0) })
+        setOnLongClickListener {
+            val full = listOf(i.title, i.okunus, anlam, if (i.kaynak.isNotEmpty()) "— ${i.kaynak}" else "").filter { it.isNotEmpty() }.joinToString("\n\n")
+            choose(i.title, listOf("Paylaş", "Kopyala", "Favorilere ekle")) { w ->
+                when (w) {
+                    0 -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
+                    1 -> { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("dua", full)); toast("Kopyalandı") }
+                    else -> { Favs.addText(if (i.kaynak.contains(":") && !i.kaynak.contains(",")) "ayet" else "hadis", listOf(i.okunus, anlam).filter { it.isNotEmpty() }.joinToString("\n\n"), i.kaynak.ifEmpty { i.title }); toast("Favorilere eklendi") }
+                }
+            }
+            true
+        }
+    }
+
+    private fun zamanlar() {
+        h1("Mübarek zamanlar")
+        val (d, m, y) = Yol.hijri()
+        p("Bugün ${Yol.hijriText()}. Hicri tarih hesaplamadır; Diyanet takviminden bir gün farklı olabilir (Ahiret Yolum › Oruç kartından düzeltilir).")
+        // yıl içindeki sırayla, bugünden sonrakiler önce
+        val sorted = Icerik.ZAMAN.sortedBy { z -> val k = z.ay * 31 + z.gun; val t = m * 31 + d; if (k >= t) k - t else k - t + 400 }
+        for (z in sorted) col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = cardBg(); setPadding(dp(18), dp(14), dp(18), dp(14))
+            addView(label(z.ad, 17f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+            addView(label("${z.gun} ${Yol.HIJRI_MONTHS[z.ay]}" + if (z.gece) " (önceki akşamdan itibaren gece)" else "", 13f, Look.accent).apply { setPadding(0, dp(2), 0, 0) })
+            addView(label(z.not, 15f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, 0) })
+            if (z.kaynak.isNotEmpty()) addView(label("— ${z.kaynak}", 12f, Look.gray).apply { setPadding(0, dp(6), 0, 0) })
+        }, lp(10))
+        if (y > 0) col.addView(label("Kandil geceleri hicri günden önceki akşam başlar.", 12f, Look.dim).apply { setPadding(0, dp(16), 0, 0) })
+    }
+}

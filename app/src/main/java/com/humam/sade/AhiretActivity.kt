@@ -127,7 +127,8 @@ class AhiretActivity : BaseActivity() {
             LinearLayout.LayoutParams(0, W, 1f).apply { rightMargin = dp(4) })
         vakitBox.addView(row)
         body.addView(vakitBox)
-        note("Beş vakit de farzdır. Bu, alışmak için bir başlangıç adımıdır; kılamadıklarını kaza etmeye niyet et. Namaz kılmayı bilmiyorsan, yakında burada adım adım anlatılacak; o zamana kadar bir hocaya ya da yakınındaki caminin imamına sor.")
+        note("Beş vakit de farzdır. Bu, alışmak için bir başlangıç adımıdır; kılamadıklarını kaza etmeye niyet et. Namaz kılmayı bilmiyorsan Ahiret Yolum'da \"Namaz nasıl kılınır\" bölümünde adım adım anlatılıyor.")
+        body.addView(label("Namaz nasıl kılınır  ›", 16f, Look.accent).apply { setPadding(0, dp(12), 0, 0); setOnClickListener { buzz(); startActivity(Intent(this@AhiretActivity, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "namaz")) } })
     }
 
     private fun pRead() {

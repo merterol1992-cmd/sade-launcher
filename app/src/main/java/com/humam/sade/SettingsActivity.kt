@@ -126,6 +126,17 @@ class SettingsActivity : PageActivity() {
     private fun hub() {
         title("Ayarlar")
         setupSub = navRow("Kurulum ve izinler", "", "setup")
+        // sessizlik ve sohbet: mod menüsünde de var; burada en üstte
+        navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik ve Sohbet",
+            if (Db.silenceActive) "${Policy.untilText(Db.silenceUntil)} · dokun: bitir" else "Belirli bir süre her şey sussun; sohbet için kürsü ekranı") {
+            if (Db.silenceActive) slowConfirm("Bitsin mi?", "Takvimdeki moda dönülecek.", 0) { Policy.endSilence(); recreate() }
+            else choose("Ne kadar?", listOf("Sessizlik 30 dk", "Sessizlik 1 saat", "Sessizlik 2 saat", "Sohbet 1 saat", "Sohbet 2 saat")) { w ->
+                val (m, sohbet) = listOf(30 to false, 60 to false, 120 to false, 60 to true, 120 to true)[w]
+                Policy.startSilence(m, sohbet)
+                if (sohbet) startActivity(Intent(this, SohbetActivity::class.java))
+                recreate()
+            }
+        }
 
         val planned = Smart.current != null
         if (planned) {

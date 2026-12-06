@@ -29,7 +29,8 @@ object Koc {
         "burst" to "Son bir saatte çok sık giriş", "cat" to "Günlük hakkın %80'i", "night" to "Gece kullanımı",
         "unlock" to "Çok kilit açma", "morning" to "Sabah: günün tavsiyesi ve 3 işi", "evening" to "Akşam: gün özeti ve muhasebe",
         "tesbih" to "Namaz sonrası: tesbihat", "cuma" to "Cuma sabahı", "held" to "Bekleyen bildirim özeti", "good" to "Olumlu geri bildirim",
-        "ogut" to "Eksiğe göre: haftanın hedefi ve tavsiye")
+        "ogut" to "Eksiğe göre: haftanın hedefi ve tavsiye", "mubarek" to "Mübarek günler (bir gün önce)",
+        "orucH" to "Pazartesi-perşembe orucu (bir akşam önce)", "infak" to "İnfak günü")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 5 else it }
     private val dava: Boolean get() = Db.featYol
@@ -170,6 +171,28 @@ object Koc {
                     if (send(ctx, "ogut", false, "Eksiğine göre: ${ad.title}", "${ad.why} “${ad.text}” (${ad.src})\nAhiret Yolum'da haftalık hedef yapabilirsin.",
                             Intent(ctx, RaporActivity::class.java))) { Db.setFlagStr("ogutAdvAt", now.toString()); return }
                 }
+            }
+        }
+
+        // ---- Ahiret Yolum takvimi: mübarek gün, sünnet oruç, infak
+        if (dava && Db.hasLocation) {
+            val t = PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)
+            val evening = min in (t[5] + 20) until (23 * 60)
+            if (evening && !fired("mubarek")) {
+                Icerik.yaklasan(1).firstOrNull { it.first == 1 }?.let { (_, z) ->
+                    if (send(ctx, "mubarek", false, "Yarın: ${z.ad}", z.not + if (z.kaynak.isNotEmpty()) " (${z.kaynak})" else "",
+                            Intent(ctx, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "zaman"))) return
+                }
+            }
+            val dow = c.get(Calendar.DAY_OF_WEEK)
+            if (evening && Yol.on("oruc") && (dow == Calendar.SUNDAY || dow == Calendar.WEDNESDAY) && !fired("orucH")) {
+                if (send(ctx, "orucH", false, "Yarın ${if (dow == Calendar.SUNDAY) "pazartesi" else "perşembe"}: sünnet oruç günü",
+                        "Ameller pazartesi ve perşembe günleri arz edilir; amelimin oruçluyken arz edilmesini isterim. (Tirmizî, Savm 44) Sahur için alarmını kur.")) return
+            }
+            val di = (dow + 5) % 7
+            if (Yol.on("infak", false) && Yol.num("infakDays", 0) and (1 shl di) != 0 && min in (10 * 60) until (t[4]) && !Yol.day().optBoolean("infak") && !fired("infak")) {
+                if (send(ctx, "infak", false, "Bugün infak günün", "Sadaka malı eksiltmez. (Müslim, Birr 69) Bir yetime, bir ihtiyaç sahibine, küçük de olsa.",
+                        Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL))) return
             }
         }
 
