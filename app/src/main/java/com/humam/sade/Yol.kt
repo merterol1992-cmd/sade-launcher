@@ -78,6 +78,7 @@ object Yol {
         Triple("tesbihat", "Tesbihat", "Her vaktin ardından; isteğe bağlı"),
         Triple("nafile", "Teheccüd, kuşluk, evvâbîn", "Nafile namazlar; isteğe bağlı"),
         Triple("kuran", "Kur'an", "Sayfa ve hatim takibi; tavsiye 2"),
+        Triple("meal", "Kur'an meali", "Türkçe meal okuması: ayrı günlük hedef ve meal hatmi"),
         Triple("zikir", "Zikir", "Hedefli tesbihat; tavsiye 2"),
         Triple("hadis", "Günün hadisi", "Okudum işareti"),
         Triple("kitap", "Kitap", "Günlük sayfa"),
@@ -92,6 +93,9 @@ object Yol {
     fun on(k: String): Boolean = flag(k, k != "nafile")
 
     val kuranGoal get() = num("kuranGoal", 1)
+    val mealGoal get() = num("mealGoal", 1)
+    /** Mushaf sayfa sayısı (metin Kur'an'ın sayfa düzeni) */
+    const val HATIM = 605
     val kitapGoal get() = num("kitapGoal", 10)
     val sporGoal get() = num("sporGoal", 3)
 
@@ -144,7 +148,7 @@ object Yol {
         edit { it.put("kuran", (it.optInt("kuran") + n).coerceAtLeast(0)) }
         var h = num("hatimPage", 0) + n
         var c = num("hatimCount", 0)
-        while (h >= 604) { h -= 604; c++ }
+        while (h >= HATIM) { h -= HATIM; c++ }
         if (h < 0) h = 0
         setNum("hatimPage", h); setNum("hatimCount", c)
     }
@@ -154,9 +158,22 @@ object Yol {
         edit { it.put("meal", (it.optInt("meal") + n).coerceAtLeast(0)) }
         var h = num("hatimMPage", 0) + n
         var c = num("hatimMCount", 0)
-        while (h >= 604) { h -= 604; c++ }
+        while (h >= HATIM) { h -= HATIM; c++ }
         if (h < 0) h = 0
         setNum("hatimMPage", h); setNum("hatimMCount", c)
+    }
+
+    /**
+     * Ayraç: Kur'an ya da meal hatminde kaldığın sayfa. İleri taşınınca okunan sayfa bugüne eklenir;
+     * son sayfaya gelince hatim tamamlanır ve ayraç başa döner. Dönüş: hatim tamamlandı mı
+     */
+    fun setAyrac(meal: Boolean, page: Int, read: Int): Boolean {
+        val f = if (meal) "meal" else "kuran"
+        if (read > 0) edit { it.put(f, it.optInt(f) + read) }
+        val pk = if (meal) "hatimMPage" else "hatimPage"; val ck = if (meal) "hatimMCount" else "hatimCount"
+        if (page >= HATIM) { setNum(pk, 0); setNum(ck, num(ck, 0) + 1); return true }
+        setNum(pk, page.coerceIn(0, HATIM - 1))
+        return false
     }
 
     fun addZikir(i: Int, n: Int) = edit { it.put("z$i", (it.optInt("z$i") + n).coerceAtLeast(0)) }
@@ -179,6 +196,7 @@ object Yol {
         "namaz" -> (0..4).all { o.optBoolean("f$it") }
         "sunnet" -> (0..4).count { o.optBoolean("s$it") } >= 3
         "kuran" -> o.optInt("kuran") >= kuranGoal
+        "meal" -> o.optInt("meal") >= mealGoal
         "zikir" -> zikirItems().withIndex().all { (i, z) -> o.optInt("z$i") >= z.second }
         "hadis" -> o.optBoolean("hadis")
         "kitap" -> o.optInt("kitap") >= kitapGoal
@@ -187,7 +205,7 @@ object Yol {
         else -> null
     }
 
-    val STREAK_KEYS = listOf("namaz", "sunnet", "kuran", "zikir", "hadis", "kitap", "arapca", "ezber")
+    val STREAK_KEYS = listOf("namaz", "sunnet", "kuran", "meal", "zikir", "hadis", "kitap", "arapca", "ezber")
 
     fun streak(k: String): Int {
         var n = 0

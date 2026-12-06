@@ -115,9 +115,9 @@ class RaporActivity : Activity() {
         fun line(t: String) = c.addView(label(t, 15f).apply { setPadding(0, dp(3), 0, dp(3)) })
         if (Yol.on("kuran")) {
             line("Kur'an: ${days.sumOf { it.optInt("kuran") }} sayfa · ${days.count { it.optInt("kuran") > 0 }} gün")
-            line("Meal: ${days.sumOf { it.optInt("meal") }} sayfa · ${days.count { it.optInt("meal") > 0 }} gün")
-            line("Hatim: Kur'an s.${Yol.num("hatimPage", 0)} (${Yol.num("hatimCount", 0)} tamam) · Meal s.${Yol.num("hatimMPage", 0)} (${Yol.num("hatimMCount", 0)} tamam)")
+            line("Hatim ayracı: Kur'an s.${Yol.num("hatimPage", 0)} (${Yol.num("hatimCount", 0)} tamam) · Meal s.${Yol.num("hatimMPage", 0)} (${Yol.num("hatimMCount", 0)} tamam)")
         }
+        if (Yol.on("meal")) line("Meal: ${days.sumOf { it.optInt("meal") }} sayfa · ${days.count { it.optInt("meal") > 0 }} gün")
         if (Yol.on("zikir")) line("Zikir tamam: ${days.count { Yol.met("zikir", it) == true }} gün")
         if (Yol.on("hadis")) line("Günün hadisi okundu: ${days.count { it.optBoolean("hadis") }} gün")
         if (Yol.on("kitap")) line("Kitap: ${days.sumOf { it.optInt("kitap") }} sayfa")

@@ -158,14 +158,19 @@ class SwipeFrame(ctx: Context) : FrameLayout(ctx) {
  *  0 Mushaf: sayfa sabit bir resim gibi çizilir (ekran dönse de yazı akmaz); iki parmakla yakınlaşır, sürükleyerek gezilir
  *  1 Mealli: sayfadaki ayetler, Arapça ve altında Türkçe
  *  2 Meal: sayfadaki ayetlerin sadece Türkçesi
- * Ayete uzun bas: meali ve işlemler. Okunan sayfa otomatik sayılmaz: "Okudum" ile Kur'an ya da meal hatmine eklenir.
+ * Ayete uzun bas: meali ve işlemler. Sayfa yalnızca oklarla çevrilir. Okunan sayfa otomatik sayılmaz: ayraç ileri taşınınca sorulur.
  */
 class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
 
     companion object {
         /** Ezberden ya da başka yerden gelince açılacak ayet (genel sıra) */
         var jumpTo = -1
+        /** Dava Yolum'dan "kaldığın yerden oku": görünüm (0 mushaf, 2 meal) ve ayraç sayfası */
+        var openMode = -1
         private const val POS = "qtPage"
+        /** Serbest ayraç renkleri; Kur'an yeşil, meal turuncu */
+        val C_KURAN = Color.rgb(46, 160, 90); val C_MEAL = Color.rgb(235, 140, 40)
+        val C_FREE = intArrayOf(Color.rgb(60, 120, 220), Color.rgb(210, 60, 70), Color.rgb(150, 80, 200))
         val MODES = listOf("Mushaf · Arapça sayfa", "Mealli · Arapça ve altında Türkçe", "Meal · sadece Türkçe")
         val MODE_SHORT = listOf("Mushaf", "Mealli", "Meal")
         val BGS = listOf("Krem", "Siyah", "Uygulamanın teması")
@@ -216,9 +221,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     /** Ana ekranın sayfa kaydırmasını burada tut (sayfa çevirme/yakınlaştırma); ekranın kenarından kaydırma ana ekrana kalır */
     fun holdsTouch(rawX: Float): Boolean {
         if (!Quran.ready || body == null || results != null) return false
-        if ((zoom?.scaleNow ?: 1f) > 1.02f) return true
-        val edge = a.dp(28); val w = a.resources.displayMetrics.widthPixels
-        return rawX > edge && rawX < w - edge
+        return (zoom?.scaleNow ?: 1f) > 1.02f
     }
 
     init {
@@ -227,9 +230,12 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     }
 
     private fun start() {
+        if (openMode >= 0) { mode = openMode; openMode = -1 }
         build()
-        if (jumpTo >= 0) { val j = jumpTo; jumpTo = -1; go(j) }
-        else showPage((Db.flagInt(POS).takeIf { it > 0 } ?: legacyPage()).coerceIn(1, Quran.pages))
+        if (jumpTo >= 0) { val j = jumpTo; jumpTo = -1; go(j); return }
+        // açılışta hatimde kaldığın yer (görünüme göre Kur'an ya da meal ayracı)
+        val bm = ayrac(mode == 2)
+        showPage((if (bm > 0) bm else Db.flagInt(POS).takeIf { it > 0 } ?: legacyPage()).coerceIn(1, Quran.pages))
     }
 
     /** Eski sürümde kayıtlı "sure:ayet" yeri */
@@ -241,7 +247,100 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     /** Dışarıdan (ezber) gelen atlama */
     fun refresh() {
         if (!Quran.ready || body == null) return
+        if (openMode >= 0) {
+            mode = openMode; openMode = -1; build()
+            val bm = ayrac(mode == 2); showPage(if (bm > 0) bm else curPage); return
+        }
         if (jumpTo >= 0) { val j = jumpTo; jumpTo = -1; go(j) }
+    }
+
+    // ================================================================ ayraçlar
+
+    /** Kur'an/meal ayracının sayfası (0: yok). Dava Yolum'daki hatim sayfasıyla aynıdır. */
+    private fun ayrac(meal: Boolean): Int = Yol.num(if (meal) "hatimMPage" else "hatimPage", 0)
+
+    private class Free(val p: Int, val name: String)
+    private fun frees(): MutableList<Free> = runCatching {
+        val arr = org.json.JSONArray(Db.flagStr("qtFree").ifEmpty { "[]" })
+        (0 until arr.length()).map { arr.getJSONObject(it) }.map { Free(it.optInt("p"), it.optString("n")) }.toMutableList()
+    }.getOrDefault(mutableListOf())
+    private fun saveFrees(l: List<Free>) {
+        val arr = org.json.JSONArray(); l.forEach { arr.put(org.json.JSONObject().put("p", it.p).put("n", it.name)) }
+        Db.setFlagStr("qtFree", arr.toString())
+    }
+
+    /** Bu sayfadaki ayraçların renkleri */
+    private fun ribbons(p: Int): List<Int> {
+        val out = ArrayList<Int>()
+        if (ayrac(false) == p) out += C_KURAN
+        if (ayrac(true) == p) out += C_MEAL
+        frees().forEachIndexed { i, f -> if (f.p == p) out += C_FREE[i % C_FREE.size] }
+        return out
+    }
+
+    /** Sayfanın sağ üst köşesinde renkli kurdeleler */
+    private fun ribbonView(p: Int): View? {
+        val cols = ribbons(p)
+        if (cols.isEmpty()) return null
+        return object : View(a) {
+            val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(c: android.graphics.Canvas) {
+                val w = a.dp(14).toFloat(); val h = a.dp(40).toFloat(); val gap = a.dp(4).toFloat()
+                cols.forEachIndexed { i, col ->
+                    val x = width - (i + 1) * (w + gap)
+                    pt.color = col
+                    val path = android.graphics.Path().apply {
+                        moveTo(x, 0f); lineTo(x + w, 0f); lineTo(x + w, h); lineTo(x + w / 2, h - w / 2); lineTo(x, h); close()
+                    }
+                    c.drawPath(path, pt)
+                }
+            }
+        }.apply { layoutParams = FrameLayout.LayoutParams(a.dp(120), a.dp(44), Gravity.TOP or Gravity.END).apply { rightMargin = a.dp(10) } }
+    }
+
+    private fun ayracMenu() {
+        val p = curPage
+        val km = ayrac(false); val mm = ayrac(true)
+        val fl = frees()
+        val here = fl.indexOfFirst { it.p == p }
+        val opts = ArrayList<Pair<String, () -> Unit>>()
+        val kOpt = ("● Kur'an ayracını buraya koy" + (if (km > 0) "  (şu an s.$km)" else "")) to { moveAyrac(false) }
+        val mOpt = ("● Meal ayracını buraya koy" + (if (mm > 0) "  (şu an s.$mm)" else "")) to { moveAyrac(true) }
+        if (mode == 2) { opts += mOpt; opts += kOpt } else { opts += kOpt; opts += mOpt }
+        if (here >= 0) opts += "Serbest ayracı kaldır: ${fl[here].name.ifEmpty { "s.$p" }}" to { fl.removeAt(here); saveFrees(fl); showPage(p) }
+        else if (fl.size < 3) opts += "Serbest ayraç ekle (ezber, tefsir…)" to {
+            a.ask("Ayraç adı (boş bırakabilirsin)", "") { n -> fl += Free(p, n.take(24)); saveFrees(fl); a.toast("Ayraç kondu"); showPage(p) }
+        }
+        else opts += "Serbest ayraçlar dolu (3) · birini kaldır" to { gotoMenu() }
+        opts += "Ayraçlara git" to { gotoMenu() }
+        a.choose("Ayraç · sayfa $p", opts.map { it.first }) { opts[it].second() }
+    }
+
+    /** Ayracı bu sayfaya taşı; ileri gidildiyse okunan sayfa sayısı sayaçla onaylanır */
+    private fun moveAyrac(meal: Boolean) {
+        val p = curPage
+        val old = ayrac(meal)
+        val name = if (meal) "Meal" else "Kur'an"
+        if (p <= old) {
+            Yol.setAyrac(meal, p, 0); a.toast("$name ayracı s.$p · geri alındığı için sayılmadı"); showPage(p); return
+        }
+        val sug = (p - old).coerceIn(1, 100)
+        val last = p >= Quran.pages
+        a.stepper("$name ayracı: " + (if (old > 0) "s.$old → " else "") + "s.$p", "Bugün kaç sayfa okudun? Hatim ve Dava Yolum'a eklenir.", sug, 0, 200, "Kaydet") { n ->
+            val done = Yol.setAyrac(meal, if (last) Yol.HATIM else p, n)
+            a.toast(if (done) "$name hatmi tamamlandı. Allah kabul etsin." else "$name: bugün ${Yol.day().optInt(if (meal) "meal" else "kuran")} sayfa")
+            showPage(p)
+        }
+    }
+
+    private fun gotoMenu() {
+        val opts = ArrayList<Pair<String, () -> Unit>>()
+        ayrac(false).takeIf { it > 0 }?.let { opts += "● Kur'an ayracı · s.$it" to { showPage(it) } }
+        ayrac(true).takeIf { it > 0 }?.let { opts += "● Meal ayracı · s.$it" to { showPage(it) } }
+        val fl = frees()
+        fl.forEachIndexed { i, f -> opts += "● ${f.name.ifEmpty { "Ayraç ${i + 1}" }} · s.${f.p}" to { showPage(f.p) } }
+        if (opts.isEmpty()) { a.toast("Henüz ayraç yok"); return }
+        a.choose("Ayraçlar", opts.map { it.first }) { opts[it].second() }
     }
 
     // ================================================================ kurulum
@@ -266,13 +365,18 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         body = b; list = null; zoom = null
         root.addView(b, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val foot = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(14), a.dp(2), a.dp(14), a.dp(8)) }
+        val foot = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(6), 0, a.dp(6), a.dp(6)) }
         // mushaf sağdan sola: sonraki solda
-        foot.addView(a.label("‹ sonraki", 15f, cAcc).apply { setPadding(0, a.dp(8), a.dp(8), a.dp(8)); setOnClickListener { a.buzz(); step(1) } })
-        footTv = a.label("", 13f, cSub).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(8), 0, a.dp(8)); setOnClickListener { askGo() } }
+        fun arrow(t: String, dir: Int) = a.label(t, 34f, cAcc).apply {
+            gravity = Gravity.CENTER; setPadding(a.dp(22), a.dp(2), a.dp(22), a.dp(6))
+            setOnClickListener { a.buzz(); step(dir) }
+            setOnLongClickListener { a.buzz(); step(dir * 10); true }
+        }
+        foot.addView(arrow("‹", 1))
+        footTv = a.label("", 14f, cFg).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { a.buzz(); askGo() } }
         foot.addView(footTv, LinearLayout.LayoutParams(0, -2, 1f))
-        foot.addView(a.label("Okudum", 14f, cAcc).apply { setPadding(a.dp(8), a.dp(8), a.dp(10), a.dp(8)); setOnClickListener { a.buzz(); readDone() } })
-        foot.addView(a.label("önceki ›", 15f, cSub).apply { setPadding(a.dp(8), a.dp(8), 0, a.dp(8)); setOnClickListener { a.buzz(); step(-1) } })
+        foot.addView(a.label("Ayraç", 15f, cAcc).apply { setPadding(a.dp(10), a.dp(10), a.dp(10), a.dp(10)); setOnClickListener { a.buzz(); ayracMenu() } })
+        foot.addView(arrow("›", -1))
         root.addView(foot)
         view.addView(root, FrameLayout.LayoutParams(-1, -1))
     }
@@ -295,8 +399,12 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         val g0 = Quran.pageFirst(p); val g1 = Quran.pageLast(p)
         val s0 = Quran.sureOf(g0); val s1 = Quran.sureOf(g1)
         titleTv?.text = s0.name + (if (s1.no != s0.no) " – ${s1.name}" else "") + "  ▾"
-        footTv?.text = "s.$p · cüz ${Quran.juz(g0)}"
+        val rb = ribbons(p)
+        val ft = android.text.SpannableStringBuilder("s.$p · cüz ${Quran.juz(g0)}")
+        for (col in rb) { val i0 = ft.length; ft.append("  ●"); ft.setSpan(android.text.style.ForegroundColorSpan(col), i0, ft.length, 0) }
+        footTv?.text = ft
         if (mode == 0) showMushaf(p, mark) else showList(p, mark)
+        ribbonView(p)?.let { body?.addView(it) }
     }
 
     // ================================================================ mushaf: sabit sayfa resmi
@@ -353,14 +461,12 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     private fun showMushaf(p: Int, mark: Int) {
         val b = body ?: return
         list = null
-        val zv = zoom ?: ZoomView(a).also { z ->
+        b.removeAllViews()
+        val zv = (zoom ?: ZoomView(a).also { z ->
             zoom = z
-            b.removeAllViews(); b.addView(z, FrameLayout.LayoutParams(-1, -1))
-            // kenara dokun: sayfa çevir (sol: sonraki); yatay savur: sağa sonraki
-            z.onTapX = { fx -> if (fx < 0.22f) { a.buzz(); step(1) } else if (fx > 0.78f) { a.buzz(); step(-1) } }
-            z.onFlingX = { dir -> a.buzz(); step(dir) }
+            // sayfa yalnızca alttaki oklarla çevrilir; kaydırma ana ekranın
             z.onLongAt = { x, y -> pageAyetAt(x, y)?.let { g -> a.buzz(); markAyet(g); ayetSheet(g) { markAyet(-1) } } }
-        }
+        }).also { b.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         val content = pageView(p, mark)
         pageContent = content
         zv.setBitmap(drawPage(content))
@@ -421,16 +527,16 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     private fun ensureList(): ListView {
         list?.let { return it }
         val lv = ListView(a).apply { divider = null; isVerticalScrollBarEnabled = false; selector = android.graphics.drawable.ColorDrawable(0); cacheColorHint = cBg }
-        val frame = SwipeFrame(a).apply { onSwipe = { dir -> if (results == null) { a.buzz(); step(dir) } } }   // sağa kaydır: sonraki
-        frame.addView(lv, FrameLayout.LayoutParams(-1, -1))
         zoom = null; pageContent = null
         list = lv
-        body?.removeAllViews(); body?.addView(frame, FrameLayout.LayoutParams(-1, -1))
+        body?.removeAllViews(); body?.addView(lv, FrameLayout.LayoutParams(-1, -1))
         return lv
     }
 
     private var markG = -1
     private fun showList(p: Int, mark: Int) {
+        list?.let { lv -> if (lv.parent == null) list = null }
+        body?.removeAllViews(); list = null
         val g0 = Quran.pageFirst(p); val g1 = Quran.pageLast(p)
         val out = ArrayList<Int>()
         for (g in g0..g1) { val s = Quran.sureOf(g); if (g == s.start) out += -s.no; out += g }
@@ -533,30 +639,6 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         }
     }
 
-    // ================================================================ okuma kaydı (elle)
-
-    /**
-     * Okuduğun sayfa sayısını kendin girersin; Kur'an (Arapça) ve meal ayrı tutulur.
-     * Önerilen sayı: hatimde kaldığın sayfadan bu sayfaya kadar.
-     */
-    private fun readDone() {
-        val opts = listOf("Kur'an okudum (Arapça)", "Meal okudum")
-        val pick = { w: Int ->
-            val meal = w == 1
-            val hp = Yol.num(if (meal) "hatimMPage" else "hatimPage", 0)
-            val sug = (curPage - hp).takeIf { it in 1..60 } ?: 1
-            a.ask((if (meal) "Meal" else "Kur'an") + ": kaç sayfa okudun?\nHatimde kaldığın: s.$hp · şu an: s.$curPage", sug.toString()) { t ->
-                val n = t.trim().toIntOrNull()?.coerceIn(0, 604) ?: return@ask
-                if (n <= 0) return@ask
-                if (meal) Yol.addMeal(n) else Yol.addKuran(n)
-                val o = Yol.day()
-                a.toast((if (meal) "Meal" else "Kur'an") + ": bugün ${o.optInt(if (meal) "meal" else "kuran")} sayfa · hatim s.${Yol.num(if (meal) "hatimMPage" else "hatimPage", 0)}")
-            }
-        }
-        // görünüme göre öneri: Mushaf → Kur'an, Meal → meal; Mealli → sor
-        when (mode) { 0 -> a.choose("Okudum", opts) { pick(it) }; 2 -> a.choose("Okudum", opts.reversed()) { pick(1 - it) }; else -> a.choose("Okudum", opts) { pick(it) } }
-    }
-
     // ================================================================ ayet penceresi
 
     private fun ayetSheet(g: Int, onClose: (() -> Unit)?) {
@@ -625,13 +707,17 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         a.choose("Sureler", Quran.sures.map { "${it.no}. ${it.name}   ·  s.${Quran.page(it.start)}" }) { i -> go(Quran.sures[i].start) }
     }
 
+    /** Sayfaya git: sayaçla; ayraçlara, sure/cüze ve aramaya kısayol */
     private fun askGo() {
         if (results != null) return
-        a.ask("Sayfaya git (1–${Quran.pages}) · ya da 2:255, Bakara 255", curPage.toString()) { q ->
-            val t = q.trim()
-            val g = t.toIntOrNull()?.let { Quran.pageFirst(it.coerceIn(1, Quran.pages)) } ?: Quran.parseRef(t)
-            if (g == null) a.toast("Anlaşılmadı") else if (t.toIntOrNull() != null) showPage(Quran.page(g)) else go(g)
-        }
+        val ex = ArrayList<Pair<String, () -> Unit>>()
+        ayrac(false).takeIf { it > 0 }?.let { ex += "● Kur'an ayracı · s.$it" to { showPage(it) } }
+        ayrac(true).takeIf { it > 0 }?.let { ex += "● Meal ayracı · s.$it" to { showPage(it) } }
+        if (frees().isNotEmpty()) ex += "Diğer ayraçlar" to { gotoMenu() }
+        ex += "Sure seç" to { sureList() }
+        ex += "Cüz seç" to { a.choose("Cüz", (1..30).map { "$it. cüz" }) { j -> showPage(Quran.page(Quran.parseRef(JUZ_REF[j]) ?: 0)) } }
+        ex += "Ayet ara (2:255, Bakara 255)" to { askSearch() }
+        a.stepper("Sayfaya git", "1–${Quran.pages} · basılı tut: 5 kat", curPage, 1, Quran.pages, "Git", ex) { showPage(it) }
     }
 
     private fun askSearch() {
@@ -645,10 +731,10 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     }
 
     private fun menu() {
-        val opts = listOf("Okudum (Kur'an / meal hatmi)", "Sureler", "Cüze git", "Sayfaya git", "Ara", "Görünüm ve zemin", "Yazı büyüklüğü", "Favoriler", "PDF mushaf görünümü", "Bilgi")
+        val opts = listOf("Ayraç (Kur'an / meal hatmi)", "Sureler", "Cüze git", "Sayfaya git", "Ara", "Görünüm ve zemin", "Yazı büyüklüğü", "Favoriler", "PDF mushaf görünümü", "Bilgi")
         a.choose("Kur'an-ı Kerim", opts) { w ->
             when (w) {
-                0 -> readDone()
+                0 -> ayracMenu()
                 1 -> sureList()
                 2 -> a.choose("Cüz", (1..30).map { "$it. cüz" }) { j -> showPage(Quran.page(Quran.parseRef(JUZ_REF[j]) ?: 0)) }
                 3 -> askGo()
@@ -659,7 +745,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
                 7 -> a.startActivity(Intent(a, FavActivity::class.java))
                 8 -> toPdf()
                 else -> android.app.AlertDialog.Builder(a, Look.dialogTheme).setTitle("Kullanım ve kaynak")
-                    .setMessage("Mushaf: sayfa sabit bir resim gibidir. İki parmakla yakınlaş, sürükleyerek gez, çift dokun: yakınlaş/geri.\nSağa kaydır ya da sol kenara dokun: sonraki sayfa. Sola kaydır ya da sağ kenara dokun: önceki.\nAna ekrana geçmek için ekranın en kenarından kaydır.\n\nAyete uzun bas: meali, favori, paylaş, kopyala, ezber.\n\nOkuduğun sayfalar kendiliğinden sayılmaz: \"Okudum\" ile Kur'an ya da meal hatmine eklersin, ikisi ayrı tutulur (Dava Yolum › Kur'an).\n\nArapça metin ve sayfa düzeni: Türkiye mushafı (Muhammet Abay hazırlığı).\nMeal: Elmalılı Hamdi Yazır, sadeleştirilmiş.\nYazı tipi: Amiri Quran (SIL Open Font License).")
+                    .setMessage("Mushaf: sayfa sabit bir resim gibidir. İki parmakla yakınlaş, sürükleyerek gez, çift dokun: yakınlaş/geri.\nSayfa alttaki oklarla çevrilir (‹ sonraki, › önceki; basılı tut: 10 sayfa). Sayfa numarasına dokun: sayaçla git.\n\nAyraç: Kur'an (yeşil) ve meal (turuncu) hatmi ayrı; ayracı ileri taşıyınca okuduğun sayfa sayısı sorulur ve Dava Yolum'a eklenir. Kur'an açılınca ayracın olduğu sayfa gelir. 3 serbest ayraç da koyabilirsin.\n\nAyete uzun bas: meali, favori, paylaş, kopyala, ezber.\n\nArapça metin ve sayfa düzeni: Türkiye mushafı (Muhammet Abay hazırlığı).\nMeal: Elmalılı Hamdi Yazır, sadeleştirilmiş.\nYazı tipi: Amiri Quran (SIL Open Font License).")
                     .setPositiveButton("Tamam", null).show()
             }
         }

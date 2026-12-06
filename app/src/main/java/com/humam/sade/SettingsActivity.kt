@@ -907,6 +907,7 @@ class SettingsActivity : PageActivity() {
         section("Hedefler")
         note("Küçük başla; az ama devamlı olan amel daha sevimlidir. Hedefi tutturduğun günler seriye sayılır.")
         yolNums["kuranGoal"] = field("Kur'an: günlük sayfa", Yol.kuranGoal.toString(), InputType.TYPE_CLASS_NUMBER)
+        yolNums["mealGoal"] = field("Kur'an meali: günlük sayfa", Yol.mealGoal.toString(), InputType.TYPE_CLASS_NUMBER)
         yolNums["kitapGoal"] = field("Kitap: günlük sayfa", Yol.kitapGoal.toString(), InputType.TYPE_CLASS_NUMBER)
         yolNums["sporGoal"] = field("Spor: haftada kaç gün", Yol.sporGoal.toString(), InputType.TYPE_CLASS_NUMBER)
         yolZikrEt = field("Zikirler (her satır: isim = hedef, en çok 5)", Yol.text("zikir", Yol.zikirItems().joinToString("\n") { "${it.first} = ${it.second}" })).apply {

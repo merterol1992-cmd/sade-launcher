@@ -404,3 +404,58 @@ fun android.app.Activity.showWhy(pkg: String) {
         .setPositiveButton("Tamam", null)
         .show()
 }
+
+/**
+ * Sayaç penceresi: yazmadan sayı seçtirir. −10 −1 [sayı] +1 +10 ve isteğe bağlı kısayollar.
+ * extras: alttaki ek seçenekler (ör. "Kur'an ayracına git"); seçilince pencere kapanır.
+ */
+fun Activity.stepper(title: String, sub: String, value: Int, min: Int, max: Int, okText: String = "Tamam",
+                     extras: List<Pair<String, () -> Unit>> = emptyList(), onOk: (Int) -> Unit) {
+    val d = android.app.Dialog(this)
+    d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+    var v = value.coerceIn(min, max)
+    val col = android.widget.LinearLayout(this).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        setPadding(dp(22), dp(18), dp(22), dp(16))
+        background = GradientDrawable().apply {
+            val r = dp(22).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            setColor(if (Look.light) Color.WHITE else Color.rgb(22, 22, 24))
+        }
+    }
+    col.addView(label(title, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+    if (sub.isNotEmpty()) col.addView(label(sub, 13f, Look.gray).apply { setPadding(0, dp(4), 0, 0) })
+    val num = label("", 40f, Look.accent).apply { gravity = android.view.Gravity.CENTER; minWidth = dp(90) }
+    fun show() { num.text = v.toString() }
+    show()
+    val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(14), 0, dp(10)) }
+    fun btn(t: String, dv: Int) = label(t, 17f).apply {
+        gravity = android.view.Gravity.CENTER; setPadding(dp(4), dp(12), dp(4), dp(12))
+        background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0); setStroke(dp(1), Look.dim) }
+        setOnClickListener { buzz(); v = (v + dv).coerceIn(min, max); show() }
+        setOnLongClickListener { buzz(); v = (v + dv * 5).coerceIn(min, max); show(); true }
+    }
+    val lp = { android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(4); rightMargin = dp(4) } }
+    if (max - min > 20) row.addView(btn("−10", -10), lp())
+    row.addView(btn("−1", -1), lp())
+    row.addView(num, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+    row.addView(btn("+1", 1), lp())
+    if (max - min > 20) row.addView(btn("+10", 10), lp())
+    col.addView(row)
+    for ((t, f) in extras) col.addView(label("$t  ›", 15f, Look.gray).apply {
+        setPadding(0, dp(10), 0, dp(10)); setOnClickListener { buzz(); d.dismiss(); f() }
+    })
+    col.addView(label(okText, 17f, Look.bg).apply {
+        gravity = android.view.Gravity.CENTER; setPadding(0, dp(14), 0, dp(14))
+        background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Look.accent) }
+        setOnClickListener { buzz(); d.dismiss(); onOk(v) }
+    }, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+    d.setContentView(col)
+    d.window?.let { w ->
+        w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        w.setGravity(android.view.Gravity.BOTTOM)
+        w.attributes = w.attributes.apply { dimAmount = 0.5f }
+        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+    }
+    d.show()
+}

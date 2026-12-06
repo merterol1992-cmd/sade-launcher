@@ -81,6 +81,7 @@ class YolPage(private val a: Activity) {
         if (Yol.on("ilgi")) ilgiBlock()
         if (Fikir.enabled) inboxBlock()
         if (Yol.on("kuran")) kuranBlock(o)
+        if (Yol.on("meal")) mealBlock(o)
         if (Yol.on("zikir")) zikirBlock(o)
         if (Yol.on("hadis")) hadisBlock(o)
         if (Yol.on("arapca")) arapcaBlock(o)
@@ -268,38 +269,39 @@ class YolPage(private val a: Activity) {
 
     private fun openRapor() { a.buzz(); a.startActivity(android.content.Intent(a, RaporActivity::class.java)) }
 
-    private fun kuranBlock(o: org.json.JSONObject) {
-        val n = o.optInt("kuran")
-        if (!header("kuran", "Kur'an", "$n/${Yol.kuranGoal} sayfa")) return
+    private fun kuranBlock(o: org.json.JSONObject) = readBlock(o, false)
+    private fun mealBlock(o: org.json.JSONObject) = readBlock(o, true)
+
+    /** Kur'an ve meal ayrı kartlar: bugünkü sayfa (sayaçla), hatim ayracı, kaldığın yerden oku */
+    private fun readBlock(o: org.json.JSONObject, meal: Boolean) {
+        val f = if (meal) "meal" else "kuran"
+        val goal = if (meal) Yol.mealGoal else Yol.kuranGoal
+        val name = if (meal) "Kur'an meali" else "Kur'an"
+        val n = o.optInt(f)
+        if (!header(f, name, "$n/$goal sayfa")) return
         val c = card()
         val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        row.addView(a.label("$n / ${Yol.kuranGoal} sayfa", 20f, if (n >= Yol.kuranGoal) Look.accent else Look.fg).apply {
-            setOnClickListener { askNum("Bugün okunan sayfa", n) { v -> Yol.addKuran(v - n); refresh() } }
+        row.addView(a.label("$n / $goal sayfa", 20f, if (n >= goal) Look.accent else Look.fg).apply {
+            setOnClickListener {
+                a.stepper("$name: bugün okunan", "Hedef günde $goal sayfa", n, 0, 300, "Kaydet",
+                    listOf("Günlük hedefi değiştir" to { a.stepper("$name: günlük hedef", "Az ama devamlı", goal, 1, 100, "Kaydet") { v -> Yol.setNum(if (meal) "mealGoal" else "kuranGoal", v); refresh() } })) { v ->
+                    Yol.edit { it.put(f, v) }; refresh()
+                }
+            }
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(chip("+1", false) { Yol.addKuran(1); refresh() }, chipLp())
-        row.addView(chip("+5", false) { Yol.addKuran(5); refresh() }, chipLp())
+        row.addView(chip("Kaldığın yerden oku ›", false) {
+            Db.setFlag("kuranPdf", false)
+            QuranText.openMode = if (meal) 2 else 0
+            (a as? MainActivity)?.openKuran()
+        }, chipLp())
         c.addView(row)
-        val hp = Yol.num("hatimPage", 0); val hc = Yol.num("hatimCount", 0)
-        c.addView(a.label("Hatim: sayfa $hp / 604" + (if (hc > 0) " · $hc hatim tamam" else ""), 13f, Look.gray).apply {
+        val pk = if (meal) "hatimMPage" else "hatimPage"; val ck = if (meal) "hatimMCount" else "hatimCount"
+        val hp = Yol.num(pk, 0); val hc = Yol.num(ck, 0)
+        c.addView(a.label("Hatim ayracı: " + (if (hp > 0) "sayfa $hp / ${Yol.HATIM}" else "konmadı") + (if (hc > 0) " · $hc hatim tamam" else ""), 13f, Look.gray).apply {
             setPadding(0, a.dp(8), 0, 0)
-            setOnClickListener { askNum("Hatimde kaldığın sayfa", hp) { v -> Yol.setNum("hatimPage", v.coerceIn(0, 603)); refresh() } }
+            setOnClickListener { a.stepper("$name hatmi: kaldığın sayfa", "Ayracı elle düzelt (sayım yapılmaz)", hp, 0, Yol.HATIM - 1, "Kaydet") { v -> Yol.setNum(pk, v); refresh() } }
         })
-        c.addView(progress(hp / 604f))
-        // meal okuması ayrı: kimi Kur'an hatmi, kimi meal hatmi yapar
-        val mn = o.optInt("meal")
-        val mp = Yol.num("hatimMPage", 0); val mc = Yol.num("hatimMCount", 0)
-        val mrow = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(14), 0, 0) }
-        mrow.addView(a.label("Meal: bugün $mn sayfa", 16f).apply {
-            setOnClickListener { askNum("Bugün okunan meal sayfası", mn) { v -> Yol.addMeal(v - mn); refresh() } }
-        }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        mrow.addView(chip("+1", false) { Yol.addMeal(1); refresh() }, chipLp())
-        mrow.addView(chip("+5", false) { Yol.addMeal(5); refresh() }, chipLp())
-        c.addView(mrow)
-        c.addView(a.label("Meal hatmi: sayfa $mp / 604" + (if (mc > 0) " · $mc hatim tamam" else ""), 13f, Look.gray).apply {
-            setPadding(0, a.dp(8), 0, 0)
-            setOnClickListener { askNum("Meal hatminde kaldığın sayfa", mp) { v -> Yol.setNum("hatimMPage", v.coerceIn(0, 603)); refresh() } }
-        })
-        c.addView(progress(mp / 604f))
+        c.addView(progress(hp / Yol.HATIM.toFloat()))
         list.addView(c, lp(0))
     }
 
