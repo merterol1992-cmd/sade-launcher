@@ -1052,6 +1052,7 @@ class MainActivity : BaseActivity() {
             val tv = (convertView as? TextView) ?: label("", 21f)
             when (val r = items[position]) {
                 is Header -> {
+                    tv.setCompoundDrawablesRelative(null, null, null, null) // geri dönüştürülen satırdan simge kalmasın
                     tv.text = r.text.uppercase(java.util.Locale("tr"))
                     tv.textSize = 11f * Look.scale
                     tv.letterSpacing = 0.15f
@@ -1069,9 +1070,11 @@ class MainActivity : BaseActivity() {
                     } else tv.setCompoundDrawablesRelative(null, null, null, null) // geri dönüştürülen satırda eski simge kalmasın
                 }
                 is WebSearch -> {
+                    tv.setCompoundDrawablesRelative(null, null, null, null)
                     style(tv); tv.text = "Google'da ara: \u201C${r.q}\u201D"; tv.setTextColor(Look.accent)
                 }
                 is String -> {
+                    tv.setCompoundDrawablesRelative(null, null, null, null)
                     style(tv); tv.text = "$r ›"; tv.setTextColor(Look.fg)
                 }
             }

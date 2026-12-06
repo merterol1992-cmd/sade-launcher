@@ -65,14 +65,36 @@ object Stats {
     }
 
     /** O gün hedefler içinde kalındı mı? Kategori hakkı tanımlıysa her biri kendi hakkına, yoksa genel hedefe bakılır. */
-    private fun dayOk(perApp: Map<String, Long>): Boolean {
+    private fun dayOk(perApp: Map<String, Long>): Boolean = overs(null, perApp).isEmpty()
+
+    /**
+     * O gün aşılan sınırlar: kategori hakları, uygulama/plan sınırları; hiçbiri tanımlı değilse
+     * genel hedef (yapay zekâ hariç: iş için kullanılıyor olabilir).
+     */
+    fun overs(ctx: Context?, perApp: Map<String, Long>): List<String> {
+        val out = ArrayList<String>()
         val m = byCat(perApp)
         val limited = Auto.CATS.filter { Db.catLimit(it) > 0 }
-        if (limited.isEmpty()) return m.values.sum() <= Db.dailyGoal * 60_000L
-        return limited.all { (m[it] ?: 0L) <= Db.catLimit(it) * 60_000L }
+        for (k in limited) { val u = (m[k] ?: 0L) / 60_000; if (u > Db.catLimit(k)) out += "${Auto.kindName(k)} $u/${Db.catLimit(k)} dk" }
+        var appLimits = 0
+        for ((pkg, ms) in perApp) {
+            val lim = runCatching { Policy.limitOf(pkg) }.getOrDefault(0)
+            if (lim <= 0) continue
+            appLimits++
+            val u = ms / 60_000
+            if (u > lim) out += "${ctx?.let { Apps.labelOf(it, pkg) } ?: pkg} $u/$lim dk"
+        }
+        if (limited.isEmpty() && appLimits == 0) {
+            val t = m.filterKeys { it != Auto.AI }.values.sum() / 60_000
+            if (t > Db.dailyGoal) out += "Toplam $t/${Db.dailyGoal} dk"
+        }
+        return out
     }
 
-    private fun limitsKey(): String = Auto.CATS.joinToString(",") { "${Db.catLimit(it)}" } + "/" + Db.dailyGoal
+    /** Bugün seriyi bozan sınırlar (arka planda çağır) */
+    fun oversToday(ctx: Context): List<String> = overs(ctx, Usage.today(ctx).perApp)
+
+    private fun limitsKey(): String = "v2/" + Auto.CATS.joinToString(",") { "${Db.catLimit(it)}" } + "/" + Db.dailyGoal
 
     /**
      * Dünden geriye ardışık "hedef altında" gün sayısı; günde bir kez hesaplanıp saklanır.

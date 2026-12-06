@@ -40,8 +40,30 @@ object Policy {
     fun scheduled(now: Long = System.currentTimeMillis()): Active {
         val cal = Calendar.getInstance().apply { timeInMillis = now }
         val m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-        val d = dayIndex(cal)
         prayerWindow(cal, m)?.let { end -> Db.mode(Db.PRAYER_MODE)?.let { return Active(it, at(cal, 0, end), false) } }
+        val (u0, p0) = slotsAt(now)
+        // aynı mod hemen ardından devam ediyorsa (ör. 23:00–00:00 ve 00:00–06:30) bitiş sonraki dilimin sonu
+        fun extend(x: Pair<Mode, Long>?, plan: Boolean): Pair<Mode, Long>? {
+            var cur = x ?: return null
+            repeat(4) {
+                val nx = slotsAt(cur.second).let { if (plan) it.second else it.first } ?: return cur
+                if (nx.first.id != cur.first.id || nx.second <= cur.second) return cur
+                cur = cur.first to nx.second
+            }
+            return cur
+        }
+        val u = extend(u0, false); val p = extend(p0, true)
+        if (u != null && p != null) return Active(merge(p.first, u.first), minOf(u.second, p.second), false)
+        if (u != null) return Active(u.first, u.second, false)
+        if (p != null) return Active(p.first, p.second, false)
+        return Active(Db.freeMode, null, false)
+    }
+
+    /** O anda geçerli kullanıcı dilimi ve plan dilimi (mod, bitiş) */
+    private fun slotsAt(now: Long): Pair<Pair<Mode, Long>?, Pair<Mode, Long>?> {
+        val cal = Calendar.getInstance().apply { timeInMillis = now }
+        val m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        val d = dayIndex(cal)
         // Kademeli planın dilimleri kullanıcının dilimleriyle birleşir: ikisinin kısıtları birlikte geçerli.
         var user: Pair<Mode, Long>? = null
         var plan: Pair<Mode, Long>? = null
@@ -57,11 +79,7 @@ object Policy {
             if (Smart.isPlanMode(s.mode)) { if (plan == null) plan = mode to end } else if (user == null) user = mode to end
             if (user != null && plan != null) break
         }
-        val u = user; val p = plan
-        if (u != null && p != null) return Active(merge(p.first, u.first), minOf(u.second, p.second), false)
-        if (u != null) return Active(u.first, u.second, false)
-        if (p != null) return Active(p.first, p.second, false)
-        return Active(Db.freeMode, null, false)
+        return user to plan
     }
 
     /** Plan modu + kullanıcının modu: engeller ve beklemeler birleşir; kullanıcının mod kimliği korunur. */

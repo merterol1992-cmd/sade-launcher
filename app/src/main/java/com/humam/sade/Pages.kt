@@ -582,9 +582,11 @@ class TodayPage(private val a: Activity) {
                 val sv = Stats.savedMinutes(1)
                 val sv7 = Stats.savedMinutes(7)
                 val cancels = Stats.cancelsToday()
+                val over = runCatching { Stats.oversToday(a) }.getOrDefault(emptyList())
                 a.runOnUiThread {
                     big.text = if (st > 0) "$st gün" else "Bugün yeniden başla"
-                    sub.text = "Seri: her kategori günlük hakkının içinde kaldığı günler"
+                    sub.text = if (over.isNotEmpty()) "Bugün aşılan: " + over.take(3).joinToString(" · ")
+                        else "Seri: bütün sınırların içinde kaldığın günler"
                     saved.text = if (cancels > 0) "Bugün $cancels kez vazgeçtin · ~$sv dk kazandın (7 günde ~$sv7 dk)"
                     else "Bekleme ekranında vazgeçtiğin her giriş burada vakit olarak birikir."
                 }
