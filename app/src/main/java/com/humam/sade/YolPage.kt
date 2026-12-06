@@ -394,6 +394,15 @@ class YolPage(private val a: Activity) {
 
     /** "Kur'an s.N" içeren ezbere dokununca mushaf o sayfada açılır */
     private fun openKuranOnTap(v: android.widget.TextView, name: String) {
+        Regex("Kur'an (\\d+):(\\d+)").find(name)?.let { m ->
+            v.setOnClickListener {
+                Db.setFlag("kuranPdf", false)
+                if (Quran.ready) QuranText.jumpTo = Quran.g(m.groupValues[1].toInt(), m.groupValues[2].toInt())
+                else Db.setFlagStr("qtPos", "${m.groupValues[1]}:${m.groupValues[2]}")
+                (a as? MainActivity)?.openKuran()
+            }
+            return
+        }
         val m = Regex("Kur'an s\\.(\\d+)").find(name) ?: return
         v.setOnClickListener { ReaderPage.jumpTo = m.groupValues[1].toInt() - 1; (a as? MainActivity)?.openKuran() }
     }

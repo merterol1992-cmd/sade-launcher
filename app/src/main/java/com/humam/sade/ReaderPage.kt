@@ -49,6 +49,8 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     private var pfd: ParcelFileDescriptor? = null
     private var zoom: ZoomView? = null
     private var cropBarView: View? = null
+    /** Kur'an: metin (mealli) görünüm varsayılan; PDF mushaf isteğe bağlı */
+    private var text: QuranText? = null
 
     private fun startCrop() {
         zoom?.cropMode = true
@@ -120,6 +122,9 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     // ================================================================ ekranlar
 
     fun refresh() {
+        // eski (PDF sayfası) ezberden geliyorsa PDF görünümüne geç
+        if (textMode && jumpTo >= 0 && quranDoc() != null) { Db.setFlag("kuranPdf", true); text = null; show() }
+        if (textMode) { if (text == null || text?.view?.parent == null) showText(); text?.refresh(); return }
         if (quran && jumpTo >= 0) {
             val q = doc ?: quranDoc()
             if (q != null) { q.put("p", jumpTo); persist(q); jumpTo = -1; if (doc == null) open(q) else render(); return }
@@ -131,13 +136,25 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     /** Ekran döndü: yeni genişliğe göre yeniden çiz */
     fun onRotate() { if (doc != null) render() }
 
+    private val textMode get() = quran && !Db.flag("kuranPdf")
+
+    private fun showText() {
+        close(); doc = null
+        view.removeAllViews()
+        val t = text ?: QuranText(a) { Db.setFlag("kuranPdf", true); text = null; show() }.also { text = it }
+        (t.view.parent as? android.view.ViewGroup)?.removeView(t.view)
+        view.addView(t.view, FrameLayout.LayoutParams(-1, -1))
+    }
+
     private fun show() {
+        if (textMode) { showText(); return }
         close()
         view.removeAllViews()
         if (quran) {
             val q = quranDoc()
             if (q != null) { open(q); return }
             empty("Kur'an-ı Kerim", "Elindeki mushaf PDF'ini bir kez seç: kaldığın sayfa, günlük okuman ve hatmin takip edilir; okuduğun her sayfa Dava Yolum'a sayılır.\n\nMushaf PDF'in yoksa Diyanet'in Kur'an-ı Kerim sitesinden indirebilirsin.", "Mushaf PDF'ini seç")
+            view.getChildAt(0)?.let { col -> (col as? LinearLayout)?.addView(a.label("Metin görünümüne dön  ›", 16f, Look.gray).apply { setPadding(0, a.dp(6), 0, a.dp(10)); setOnClickListener { Db.setFlag("kuranPdf", false); show() } }) }
         } else library()
     }
 
@@ -286,12 +303,13 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     private fun menu() {
         val d = doc ?: return
         val opts = mutableListOf("Sayfaya git")
-        if (quran) { opts += "Bu sayfayı ezbere ekle"; opts += if (Db.flagStr(KEY_M).isEmpty()) "Meal PDF'i bağla" else "Türkçesi (meal)"; opts += "Meal sayfa farkı"; opts += "Başka mushaf PDF'i seç" }
+        if (quran) { opts += "Bu sayfayı ezbere ekle"; opts += if (Db.flagStr(KEY_M).isEmpty()) "Meal PDF'i bağla" else "Türkçesi (meal)"; opts += "Meal sayfa farkı"; opts += "Başka mushaf PDF'i seç"; opts += "Metin görünümü (mealli)" }
         else opts += "Kitaplara dön"
         a.choose(d.optString("n"), opts) { w ->
             when (opts[w]) {
                 "Sayfaya git" -> goTo()
                 "Başka mushaf PDF'i seç" -> pick()
+                "Metin görünümü (mealli)" -> { Db.setFlag("kuranPdf", false); show() }
                 "Kitaplara dön" -> { doc = null; show() }
                 "Bu sayfayı ezbere ekle" -> addEzber()
                 "Meal PDF'i bağla" -> pickMeal()
