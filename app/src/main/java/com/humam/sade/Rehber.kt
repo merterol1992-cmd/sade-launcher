@@ -3,7 +3,7 @@ package com.humam.sade
 import org.json.JSONObject
 
 /**
- * Rehber: Dava Yolum kayıtlarına bakıp eksiğe göre tavsiye ve haftalık hedef önerir.
+ * Rehber: Ahiret Yolum kayıtlarına bakıp eksiğe göre tavsiye ve haftalık hedef önerir.
  * Telefonda çalışan basit kurallardır; kaynaklı ayet/hadislerle konuşur.
  */
 object Rehber {
@@ -69,7 +69,7 @@ object Rehber {
         val day = (System.currentTimeMillis() / 86_400_000L).toInt()
         if (Yol.on("namaz")) {
             for (st in namazStats(14)) {
-                if (st.total < 4 || st.rate >= 0.86f) continue
+                if (!Ahiret.vakitOn(st.idx) || st.total < 4 || st.rate >= 0.86f) continue
                 val soz = NAMAZ_SOZ[st.idx][day % NAMAZ_SOZ[st.idx].size]
                 val target = (Math.ceil(st.rate * 7.0).toInt() + 2).coerceIn(3, 7)
                 out += st.rate to Advice("namaz${st.idx}", "${VAKIT[st.idx]} namazı",

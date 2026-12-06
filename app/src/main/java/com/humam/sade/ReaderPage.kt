@@ -27,7 +27,7 @@ import org.json.JSONObject
  * Okuma sayfaları: Kur'an (kendi mushaf PDF'in, hatim takibiyle) ve Okuma (PDF kitaplığı).
  * Telefonla oyalanma isteği geldiğinde Reels yerine buraya geçilsin diye ana ekranın bir kaydırma ötesinde.
  * Sayfa çevirme dokunarak: yatay kaydırma ana ekranın sayfa geçişine ayrılmıştır.
- * Okunan her yeni sayfa Dava Yolum'a (Kur'an / Kitap) sayılır.
+ * Okunan her yeni sayfa Ahiret Yolum'a (Kur'an / Kitap) sayılır.
  */
 class ReaderPage(private val a: Activity, private val quran: Boolean) {
 
@@ -38,7 +38,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         private const val KEY_B = "readerBooks"
         private const val KEY_M = "readerMeal"
         const val PICK_MEAL = 7103
-        /** Dava Yolum'daki ezberden gelince açılacak mushaf sayfası */
+        /** Ahiret Yolum'daki ezberden gelince açılacak mushaf sayfası */
         var jumpTo = -1
     }
 
@@ -155,7 +155,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         if (quran) {
             val q = quranDoc()
             if (q != null) { open(q); return }
-            empty("Kur'an-ı Kerim", "Elindeki mushaf PDF'ini bir kez seç: kaldığın sayfa, günlük okuman ve hatmin takip edilir; okuduğun her sayfa Dava Yolum'a sayılır.\n\nMushaf PDF'in yoksa Diyanet'in Kur'an-ı Kerim sitesinden indirebilirsin.", "Mushaf PDF'ini seç")
+            empty("Kur'an-ı Kerim", "Elindeki mushaf PDF'ini bir kez seç: kaldığın sayfa, günlük okuman ve hatmin takip edilir; okuduğun her sayfa Ahiret Yolum'a sayılır.\n\nMushaf PDF'in yoksa Diyanet'in Kur'an-ı Kerim sitesinden indirebilirsin.", "Mushaf PDF'ini seç")
             view.getChildAt(0)?.let { col -> (col as? LinearLayout)?.addView(a.label("Metin görünümüne dön  ›", 16f, Look.gray).apply { setPadding(0, a.dp(6), 0, a.dp(10)); setOnClickListener { Db.setFlag("kuranPdf", false); show() } }) }
         } else library()
     }
@@ -171,7 +171,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     private fun library() {
         val list = books()
         if (list.length() == 0) {
-            empty("Okuma", "Kitaplarını PDF olarak ekle. Telefonu elinde boş boş çevirmek istediğinde Reels yerine buraya geç: kaldığın sayfadan devam edersin, okuduğun sayfalar Dava Yolum'a sayılır.", "PDF ekle")
+            empty("Okuma", "Kitaplarını PDF olarak ekle. Telefonu elinde boş boş çevirmek istediğinde Reels yerine buraya geç: kaldığın sayfadan devam edersin, okuduğun sayfalar Ahiret Yolum'a sayılır.", "PDF ekle")
             return
         }
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(24), a.dp(36), a.dp(24), a.dp(24)) }
@@ -378,14 +378,14 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         }.start()
     }
 
-    /** Bu sayfayı Dava Yolum'daki ezber listesine ekler; oradan dokununca bu sayfa açılır */
+    /** Bu sayfayı Ahiret Yolum'daki ezber listesine ekler; oradan dokununca bu sayfa açılır */
     private fun addEzber() {
         val p = (doc?.optInt("p") ?: 0) + 1
         a.ask("Ne ezberliyorsun? (ör. Bakara 255 / Âyetü'l-Kürsî)", "") { n ->
             val l = Yol.ezberler()
             l += Yol.Ezber(System.currentTimeMillis(), (if (n.isBlank()) "" else "$n · ") + "Kur'an s.$p", false, 0, "")
             Yol.saveEzber(l)
-            a.toast("Ezbere eklendi · Dava Yolum › Ezber")
+            a.toast("Ezbere eklendi · Ahiret Yolum › Ezber")
         }
     }
 

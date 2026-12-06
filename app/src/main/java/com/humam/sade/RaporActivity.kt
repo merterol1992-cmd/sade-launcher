@@ -12,7 +12,7 @@ import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Locale
 
-/** Namaz ve Dava Yolum raporu: vakit vakit oranlar, gün gün çizelge, eksiğe göre tavsiye ve haftalık hedef */
+/** Namaz ve Ahiret Yolum raporu: vakit vakit oranlar, gün gün çizelge, eksiğe göre tavsiye ve haftalık hedef */
 class RaporActivity : Activity() {
     private lateinit var list: LinearLayout
     private var range = 14
@@ -47,7 +47,7 @@ class RaporActivity : Activity() {
 
     private fun draw() {
         list.removeAllViews()
-        list.addView(label("‹ Dava Yolum", 15f, Look.gray).apply { setPadding(0, 0, 0, dp(10)); setOnClickListener { finish() } })
+        list.addView(label("‹ Ahiret Yolum", 15f, Look.gray).apply { setPadding(0, 0, 0, dp(10)); setOnClickListener { finish() } })
         list.addView(label("Rapor", 32f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
         list.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0)
@@ -150,7 +150,7 @@ class RaporActivity : Activity() {
     }
 
     companion object {
-        /** Tavsiye kartı (Dava Yolum ve raporda ortak) */
+        /** Tavsiye kartı (Ahiret Yolum ve raporda ortak) */
         fun adviceCard(a: Activity, ad: Rehber.Advice, canSet: Boolean, changed: () -> Unit): View = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL; background = a.cardBg(); setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))
             addView(a.label(ad.title, 17f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })

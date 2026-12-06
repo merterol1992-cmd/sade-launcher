@@ -260,6 +260,20 @@ class SetupActivity : BaseActivity() {
                 ". Ana ekranda kırmızı satıra dokunarak ya da Ayarlar › Kurulum ve izinler'den tamamlayabilirsin.")
         } else p("Telefonun artık seninle çalışıyor. Şimdi birkaç soruyla sana özel planı kuralım: hangi saatte neyin kapalı olacağına birlikte karar verelim.")
         Db.setFlag("setupDone", true)
+        // ana ekranın sayfaları: kurulumda seçilir, sonra "+" ile değiştirilebilir
+        space(16)
+        body.addView(label("Hangi sayfalar olsun?", 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        body.addView(label("Ana ekranın yanında kaydırarak açılır. Sonra da değiştirebilirsin.", 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
+        for ((k, t) in listOf(MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel", MainActivity.P_KURAN to "Kur'an: mushaf ve meal",
+                MainActivity.P_OKU to "Okuma: PDF kitapların", MainActivity.P_PANO to "Pano: not ve çizim")) {
+            fun on() = !Tips.pageOff(k)
+            val v = label("", 16f).apply { setPadding(dp(14), dp(13), dp(14), dp(13)) }
+            fun paint() { v.text = (if (on()) "✓  " else "    ") + t
+                v.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (on()) Look.card else 0); setStroke(dp(1), if (on()) Look.accent else Look.dim) } }
+            paint()
+            v.setOnClickListener { buzz(); if (on()) { Pages.setHidden(k, true); if (k == MainActivity.P_YOL) Db.featYol = false } else Tips.enablePage(k); paint() }
+            body.addView(v, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
+        }
         mainBtn.text = if (Smart.current == null) "Akıllı planlamaya geç" else "Ana ekrana dön"
         mainBtn.setOnClickListener {
             buzz()

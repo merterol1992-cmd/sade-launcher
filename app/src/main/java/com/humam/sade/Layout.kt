@@ -3,7 +3,7 @@ package com.humam.sade
 /** Ana ekranın sayfa düzeni: sıra ve gizlenen sayfalar. Ana ekran her zaman görünür. */
 object Pages {
     val NAMES = mapOf(
-        MainActivity.P_YOL to "Dava Yolum",
+        MainActivity.P_YOL to "Ahiret Yolum",
         MainActivity.P_TASKS to "Görevler",
         MainActivity.P_HOME to "Ana ekran",
         MainActivity.P_TODAY to "Bugün",
@@ -13,7 +13,7 @@ object Pages {
     )
 
     fun order(): MutableList<Int> {
-        // varsayılan: Okuma, Kur'an, Dava Yolum, Görevler, Ana ekran, Bugün, Pano
+        // varsayılan: Okuma, Kur'an, Ahiret Yolum, Görevler, Ana ekran, Bugün, Pano
         val all = listOf(6, 5, 0, 1, 2, 3, 4)
         val saved = Db.flagStr("pageOrder").split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in all }.distinct()
         // kayıtlı sırada olmayan yeni sayfalar (Kur'an, Okuma) en sola eklenir
@@ -68,7 +68,7 @@ object Gestures {
         APPS to "Uygulama listesi", SEARCH to "Arama", NOTIF to "Bildirim paneli", LOCK to "Ekranı kilitle",
         IDEA to "Fikir yakala", CAMERA to "Kamera",
         PAGE + MainActivity.P_TODAY to "Bugün sayfası", PAGE + MainActivity.P_TASKS to "Görevler sayfası",
-        PAGE + MainActivity.P_YOL to "Dava Yolum sayfası", PAGE + MainActivity.P_PANO to "Panolar",
+        PAGE + MainActivity.P_YOL to "Ahiret Yolum sayfası", PAGE + MainActivity.P_PANO to "Panolar",
         PAGE + MainActivity.P_KURAN to "Kur'an", PAGE + MainActivity.P_OKU to "Okuma",
         APP to "Bir uygulama aç…", NONE to "Hiçbir şey"
     )

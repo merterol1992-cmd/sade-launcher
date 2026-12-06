@@ -165,7 +165,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     companion object {
         /** Ezberden ya da başka yerden gelince açılacak ayet (genel sıra) */
         var jumpTo = -1
-        /** Dava Yolum'dan "kaldığın yerden oku": görünüm (0 mushaf, 2 meal) ve ayraç sayfası */
+        /** Ahiret Yolum'dan "kaldığın yerden oku": görünüm (0 mushaf, 2 meal) ve ayraç sayfası */
         var openMode = -1
         private const val POS = "qtPage"
         /** Serbest ayraç renkleri; Kur'an yeşil, meal turuncu */
@@ -256,7 +256,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
 
     // ================================================================ ayraçlar
 
-    /** Kur'an/meal ayracının sayfası (0: yok). Dava Yolum'daki hatim sayfasıyla aynıdır. */
+    /** Kur'an/meal ayracının sayfası (0: yok). Ahiret Yolum'daki hatim sayfasıyla aynıdır. */
     private fun ayrac(meal: Boolean): Int = Yol.num(if (meal) "hatimMPage" else "hatimPage", 0)
 
     private class Free(val p: Int, val name: String)
@@ -326,7 +326,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         }
         val sug = (p - old).coerceIn(1, 100)
         val last = p >= Quran.pages
-        a.stepper("$name ayracı: " + (if (old > 0) "s.$old → " else "") + "s.$p", "Bugün kaç sayfa okudun? Hatim ve Dava Yolum'a eklenir.", sug, 0, 200, "Kaydet") { n ->
+        a.stepper("$name ayracı: " + (if (old > 0) "s.$old → " else "") + "s.$p", "Bugün kaç sayfa okudun? Hatim ve Ahiret Yolum'a eklenir.", sug, 0, 200, "Kaydet") { n ->
             val done = Yol.setAyrac(meal, if (last) Yol.HATIM else p, n)
             a.toast(if (done) "$name hatmi tamamlandı. Allah kabul etsin." else "$name: bugün ${Yol.day().optInt(if (meal) "meal" else "kuran")} sayfa")
             showPage(p)
@@ -765,7 +765,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
                     else -> {
                         val l = Yol.ezberler()
                         l += Yol.Ezber(System.currentTimeMillis(), "${rangeRef(g, g1)} · Kur'an ${s.no}:$n", false, 0, "")
-                        Yol.saveEzber(l); a.toast("Ezbere eklendi · Dava Yolum › Ezber")
+                        Yol.saveEzber(l); a.toast("Ezbere eklendi · Ahiret Yolum › Ezber")
                     }
                 }
             }
@@ -781,13 +781,13 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             orientation = LinearLayout.VERTICAL; setPadding(80, 90, 80, 70); setBackgroundColor(bg)
             addView(TextView(a).apply {
                 text = textOf(g0, g1, true, false).substringBefore("\n—"); setTextSize(unit, if (g1 - g0 > 3) 46f else 58f); setTextColor(fg)
-                textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.RIGHT; justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+                textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER
                 Quran.font?.let { typeface = it }; setLineSpacing(0f, 1.15f)
             })
             addView(View(a).apply { setBackgroundColor(acc) }, LinearLayout.LayoutParams(160, 3).apply { topMargin = 40; bottomMargin = 40; gravity = Gravity.CENTER_HORIZONTAL })
-            addView(TextView(a).apply { text = textOf(g0, g1, false, true).substringBefore("\n—"); setTextSize(unit, if (g1 - g0 > 3) 34f else 40f); setTextColor(fg); setLineSpacing(0f, 1.3f) })
-            addView(TextView(a).apply { text = rangeRef(g0, g1); setTextSize(unit, 36f); setTextColor(acc); setPadding(0, 36, 0, 0); typeface = Typeface.DEFAULT_BOLD })
-            addView(TextView(a).apply { text = "Elmalılı Hamdi Yazır meali"; setTextSize(unit, 26f); setTextColor(Color.rgb(140, 125, 100)); setPadding(0, 8, 0, 0) })
+            addView(TextView(a).apply { text = textOf(g0, g1, false, true).substringBefore("\n—"); setTextSize(unit, if (g1 - g0 > 3) 34f else 40f); setTextColor(fg); setLineSpacing(0f, 1.3f); gravity = Gravity.CENTER })
+            addView(TextView(a).apply { text = rangeRef(g0, g1); setTextSize(unit, 36f); setTextColor(acc); setPadding(0, 36, 0, 0); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+            addView(TextView(a).apply { text = "Elmalılı Hamdi Yazır meali"; setTextSize(unit, 26f); setTextColor(Color.rgb(140, 125, 100)); setPadding(0, 8, 0, 0); gravity = Gravity.CENTER })
         }
         v.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         v.layout(0, 0, W, v.measuredHeight)
@@ -809,7 +809,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             val l = Yol.ezberler()
             l += Yol.Ezber(System.currentTimeMillis(), name, false, 0, "")
             Yol.saveEzber(l)
-            a.toast("Ezbere eklendi · Dava Yolum › Ezber")
+            a.toast("Ezbere eklendi · Ahiret Yolum › Ezber")
         }
     }
 
@@ -865,7 +865,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
                 7 -> a.startActivity(Intent(a, FavActivity::class.java))
                 8 -> toPdf()
                 else -> android.app.AlertDialog.Builder(a, Look.dialogTheme).setTitle("Kullanım ve kaynak")
-                    .setMessage("Mushaf: sayfa sabit bir resim gibidir. İki parmakla yakınlaş, sürükleyerek gez, çift dokun: yakınlaş/geri.\nSayfa alttaki oklarla çevrilir (‹ sonraki, › önceki; basılı tut: 10 sayfa). Sayfa numarasına dokun: sayaçla git.\n\nAyraç: Kur'an (yeşil) ve meal (turuncu) hatmi ayrı; ayracı ileri taşıyınca okuduğun sayfa sayısı sorulur ve Dava Yolum'a eklenir. Kur'an açılınca ayracın olduğu sayfa gelir. 3 serbest ayraç da koyabilirsin.\n\nAyete uzun bas: meali, favori, paylaş, kopyala, ezber.\n\nArapça metin ve sayfa düzeni: Türkiye mushafı (Muhammet Abay hazırlığı).\nMeal: Elmalılı Hamdi Yazır, sadeleştirilmiş.\nYazı tipi: Amiri Quran (SIL Open Font License).")
+                    .setMessage("Mushaf: sayfa sabit bir resim gibidir. İki parmakla yakınlaş, sürükleyerek gez, çift dokun: yakınlaş/geri.\nSayfa alttaki oklarla çevrilir (‹ sonraki, › önceki; basılı tut: 10 sayfa). Sayfa numarasına dokun: sayaçla git.\n\nAyraç: Kur'an (yeşil) ve meal (turuncu) hatmi ayrı; ayracı ileri taşıyınca okuduğun sayfa sayısı sorulur ve Ahiret Yolum'a eklenir. Kur'an açılınca ayracın olduğu sayfa gelir. 3 serbest ayraç da koyabilirsin.\n\nAyete uzun bas: meali, favori, paylaş, kopyala, ezber.\n\nArapça metin ve sayfa düzeni: Türkiye mushafı (Muhammet Abay hazırlığı).\nMeal: Elmalılı Hamdi Yazır, sadeleştirilmiş.\nYazı tipi: Amiri Quran (SIL Open Font License).")
                     .setPositiveButton("Tamam", null).show()
             }
         }

@@ -23,7 +23,7 @@ class TourActivity : BaseActivity() {
             "Bilinçli" to "Dikkat dağıtan uygulamalar açılmadan önce kısa bir duraklama.",
             "Sana göre" to "Kullanımına bakıp her hafta biraz daha iyiye giden bir plan.")),
         Slide("Ana ekran", "Kaydır, dokun, basılı tut.", listOf(
-            "Sağa / sola" to "Sayfalar arasında geç: Dava Yolum, Görevler, Bugün, Pano.",
+            "Sağa / sola" to "Sayfalar arasında geç: Ahiret Yolum, Görevler, Bugün, Pano.",
             "Alttaki noktalar" to "Uygulama listesi. Yanındaki + gizli sayfayı ekler.",
             "Yukarı kaydır" to "Uygulama listesi · aşağı kaydır: bildirimler · çift dokun: kilitle (Ayarlar'dan değişir).",
             "Uygulamaya uzun bas" to "Günlük hak, bildirim ayarı ve \"Durumu\": neden açık ya da kapalı olduğu.")),
@@ -38,17 +38,17 @@ class TourActivity : BaseActivity() {
             "Plan" to "Sana özel modlar ve haftalık takvim; her hafta tutarsa bir adım ilerler, zorlanırsan geri çekilir.",
             "Dönem" to "Ramazan, tatil, sınav için geçici saatler."),
             "Planımı kur", { it.startActivity(Intent(it, SmartActivity::class.java)) }),
-        Slide("Namaz ve Dava Yolum", "Günün ekseni namaz.", listOf(
+        Slide("Namaz ve Ahiret Yolum", "Günün ekseni namaz.", listOf(
             "Vakit" to "Ezan bildirimi, vakte 10 dk kala uyarı, \"Kıldın mı?\", kaza sayacı, cuma ve seferîlik.",
             "Namaz modu" to "Vakit girince telefon sadeleşir.",
-            "Dava Yolum" to "Hasan el-Bennâ'nın 10 tavsiyesi, sabah niyeti, akşam muhasebesi, ezber, hal hatır.",
-            "Fikir yakala" to "Aklına gelen fikir kaybolmasın; Dava Yolum'da toplanır."),
-            "Dava Yolum'u aç", { Tips.enablePage(MainActivity.P_YOL); it.toast("Dava Yolum açıldı") }),
+            "Ahiret Yolum" to "Hasan el-Bennâ'nın 10 tavsiyesi, sabah niyeti, akşam muhasebesi, ezber, hal hatır.",
+            "Fikir yakala" to "Aklına gelen fikir kaybolmasın; Ahiret Yolum'da toplanır."),
+            "Ahiret Yolum'u aç", { Tips.enablePage(MainActivity.P_YOL); it.toast("Ahiret Yolum açıldı") }),
         Slide("Bugün, Görevler, Pano", "Gerisi düzenli.", listOf(
             "Bugün" to "Bekletilen bildirimler, kullanım özeti, haftalık rapor.",
             "Görevler" to "Saatli hatırlatma, istersen alarm; görev kilidi açılabilir.",
             "Pano" to "Çiz, karala, resim ve not koy. Düzenlemek için iki kez dokun.",
-            "Kur'an ve Okuma" to "Dava Yolum'un solunda: mushafın ve PDF kitapların. Canın sıkılınca Reels yerine buraya.",
+            "Kur'an ve Okuma" to "Ahiret Yolum'un solunda: mushafın ve PDF kitapların. Canın sıkılınca Reels yerine buraya.",
             "Geri bildirim" to "Ayarlar › Geri bildirim: hata ve önerini doğrudan gönder.")),
     )
 

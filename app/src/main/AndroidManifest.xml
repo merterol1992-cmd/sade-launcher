@@ -75,6 +75,7 @@
         <activity android:name=".TourActivity" android:exported="false" />
         <activity android:name=".FavActivity" android:exported="false" />
         <activity android:name=".RaporActivity" android:exported="false" />
+        <activity android:name=".AhiretActivity" android:exported="false" />
         <provider android:name=".FavProvider" android:authorities="com.humam.sade.fav"
             android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".UsageActivity" android:exported="false" />

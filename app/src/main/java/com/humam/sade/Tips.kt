@@ -27,7 +27,7 @@ object Tips {
     val ALL = listOf(
         Tip("smart", "Akıllı planlama: birkaç soru ve kullanımına göre sana özel takvim kurar",
             { Smart.current == null && Usage.granted(it) }, { a -> a.startActivity(Intent(a, SmartActivity::class.java)) }),
-        Tip("yol", "Dava Yolum: Hasan el-Bennâ'nın 10 tavsiyesi, muhasebe ve ezber takibi. Açmak için dokun",
+        Tip("yol", "Ahiret Yolum: Hasan el-Bennâ'nın 10 tavsiyesi, muhasebe ve ezber takibi. Açmak için dokun",
             { pageOff(MainActivity.P_YOL) }, { a -> enablePage(MainActivity.P_YOL); a.recreate() }),
         Tip("tasks", "Görevler: saatli hatırlatma ve alarmlı iş listesi. Açmak için dokun",
             { pageOff(MainActivity.P_TASKS) }, { a -> enablePage(MainActivity.P_TASKS); a.recreate() }),
@@ -35,7 +35,7 @@ object Tips {
             { pageOff(MainActivity.P_PANO) }, { a -> enablePage(MainActivity.P_PANO); a.recreate() }),
         Tip("kuran", "Kur'an sayfası: mushaf PDF'ini aç, kaldığın yerden oku; hatmin ve günlük okuman takip edilir",
             { Db.flagStr("readerQuran").isEmpty() }, { a -> enablePage(MainActivity.P_KURAN); a.recreate() }),
-        Tip("oku", "Canın sıkılınca Reels yerine: Okuma sayfasına PDF kitaplarını ekle, okuduğun sayfalar Dava Yolum'a sayılır",
+        Tip("oku", "Canın sıkılınca Reels yerine: Okuma sayfasına PDF kitaplarını ekle, okuduğun sayfalar Ahiret Yolum'a sayılır",
             { Db.flagStr("readerBooks").length < 5 }, { a -> enablePage(MainActivity.P_OKU); a.recreate() }),
         Tip("namaz", "Namaz vakitleri için konumu bir kez al: ezan, \"Kıldın mı?\" ve kaza takibi açılır",
             { !Db.hasLocation }, { a -> settings(a, "prayer") }),

@@ -42,10 +42,10 @@ class YolPage(private val a: Activity) {
 
         // başlık
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(a.label("Dava Yolum", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        head.addView(a.label("On Tavsiye", 14f, Look.gray).apply {
+        head.addView(a.label("Ahiret Yolum", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.label("Rapor", 14f, Look.gray).apply {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
-            setOnClickListener { showBenna() }
+            setOnClickListener { openRapor() }
         })
         head.addView(a.label("  ⚙", 16f, Look.gray).apply {
             setPadding(a.dp(8), a.dp(12), 0, a.dp(12))
@@ -53,22 +53,20 @@ class YolPage(private val a: Activity) {
         })
         list.addView(head)
 
-        // haftanın tavsiyesi (her hafta biri üzerinde durulur)
-        val di = Yol.focus()
-        list.addView(card().apply {
-            addView(a.label("BU HAFTANIN TAVSİYESİ", 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, 0, 0, a.dp(6)) })
-            addView(a.label(Yol.BENNA[di], 16f).apply { setLineSpacing(0f, 1.3f) })
-            addView(a.label("— ${Yol.BENNA_SRC}, ${di + 1} · dokun: başka birini seç", 12f, Look.gray).apply { setPadding(0, a.dp(8), 0, 0) })
-            setOnClickListener {
-                a.choose("Bu hafta hangi tavsiye?", Yol.BENNA.mapIndexed { i, t -> "${i + 1}. " + t.take(60) + if (t.length > 60) "…" else "" }) { i ->
-                    Yol.setFocus(i); refresh()
-                }
-            }
-            setOnLongClickListener { showBenna(); true }
-        }, lp(12))
+        // ilk açılışta anket (yeni kullanıcı); mevcut kullanıcıya davet kartı
+        if (!Ahiret.done) {
+            val fresh = (1..14).none { Yol.day(Yol.dayKey(it)).length() > 0 }
+            if (fresh && !Yol.flag("ayAuto", false)) { Yol.setFlag("ayAuto", true); a.startActivity(Intent(a, AhiretActivity::class.java)) }
+            list.addView(card().apply {
+                addView(a.label("Ahiret Yolum'u sana göre kuralım", 17f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+                addView(a.label("Birkaç soru: namaz, Kur'an, vaktin ve istediklerin. Plan yavaş yavaş artar, senin onayınla değişir.", 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(4), 0, a.dp(8)) })
+                addView(a.label("Başla  ›", 16f, Look.accent))
+                setOnClickListener { a.buzz(); a.startActivity(Intent(a, AhiretActivity::class.java)) }
+            }, lp(12))
+        }
 
-        // eksiğe göre: haftanın hedefi ya da tavsiye
-        rehberBlock()
+        // bu hafta: tek kart (öneri / hedef / tavsiye) + haftanın sünneti + On Tavsiye
+        buHaftaBlock()
 
         if (Yol.on("muhasebe")) niyetBlock(o)
 
@@ -105,6 +103,81 @@ class YolPage(private val a: Activity) {
             setPadding(0, a.dp(24), 0, a.dp(8))
             setOnClickListener { a.startActivity(Intent(a, WeekActivity::class.java)) }
         })
+        if (Ahiret.done) list.addView(a.label("Planı yeniden kur  ›", 15f, Look.gray).apply {
+            setPadding(0, a.dp(8), 0, a.dp(8))
+            setOnClickListener { a.startActivity(Intent(a, AhiretActivity::class.java)) }
+        })
+    }
+
+    /** Bu hafta: önce plan önerisi (ekle / hafiflet), yoksa haftalık hedef ya da eksiğe göre tavsiye; altında haftanın sünneti ve On Tavsiye */
+    private fun buHaftaBlock() {
+        list.addView(a.label("BU HAFTA · rapor ›", 11f, Look.gray).apply {
+            letterSpacing = 0.15f; setPadding(0, a.dp(18), 0, a.dp(6)); setOnClickListener { openRapor() }
+        })
+        val sug = runCatching { Ahiret.suggestion() }.getOrNull()
+        val g = Rehber.goal()
+        when {
+            sug != null -> list.addView(card().apply {
+                addView(a.label(sug.title, 18f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+                addView(a.label(sug.body, 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(4), 0, a.dp(8)) })
+                addView(a.label("“${sug.soz.first}”", 14f).apply { setLineSpacing(0f, 1.3f) })
+                addView(a.label("— ${sug.soz.second}", 12f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(10)) })
+                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+                row.addView(chip(if (sug.up) "Evet, ekle" else "Evet, hafiflet", true) { Ahiret.accept(sug); a.toast("Planın güncellendi"); refresh() }, LinearLayout.LayoutParams(WRAP, WRAP))
+                row.addView(chip("Şimdi değil", false) { Ahiret.reject(sug.id); refresh() }, chipLp())
+                addView(row)
+            }, lp(0))
+            g != null -> list.addView(RaporActivity.goalCard(a, g) { refresh() }.apply { setOnClickListener { openRapor() } }, lp(0))
+            else -> Rehber.advices().firstOrNull()?.takeIf { Db.flagStr("rehberHide") != Yol.dayKey() }?.let { ad ->
+                list.addView(RaporActivity.adviceCard(a, ad, true) { refresh() }.apply {
+                    setOnClickListener { openRapor() }
+                    setOnLongClickListener { a.choose(ad.title, listOf("Bugün gösterme")) { Db.setFlagStr("rehberHide", Yol.dayKey()); refresh() }; true }
+                }, lp(0))
+            }
+        }
+        if (Yol.on("sunnetler")) sunnetBlock()
+        if (Yol.on("benna")) {
+            val di = Yol.focus()
+            list.addView(card().apply {
+                addView(a.label("ON TAVSİYE · ${di + 1}", 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, 0, 0, a.dp(6)) })
+                addView(a.label(Yol.BENNA[di], 15f).apply { setLineSpacing(0f, 1.3f) })
+                addView(a.label("— ${Yol.BENNA_SRC} · dokun: başka birini seç", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
+                setOnClickListener {
+                    a.choose("Bu hafta hangi tavsiye?", Yol.BENNA.mapIndexed { i, t -> "${i + 1}. " + t.take(60) + if (t.length > 60) "…" else "" }) { i -> Yol.setFocus(i); refresh() }
+                }
+                setOnLongClickListener { showBenna(); true }
+            }, lp(10))
+        }
+    }
+
+    /** Haftanın unutulmuş sünneti: her gün "bugün yaptım"; listeden başkası seçilebilir */
+    private fun sunnetBlock() {
+        val i = Sunnetler.weekIndex()
+        val s = Sunnetler.LIST[i]
+        val o = Yol.day()
+        val week = (0..6).count { Yol.day(Yol.dayKey(it)).optString("sunY") == s[0] }
+        list.addView(card().apply {
+            addView(a.label("HAFTANIN SÜNNETİ", 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, 0, 0, a.dp(6)) })
+            addView(a.label(s[0], 18f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+            addView(a.label(s[1], 14f, Look.gray).apply { setPadding(0, a.dp(2), 0, a.dp(8)) })
+            addView(a.label("“${s[2]}”", 14f).apply { setLineSpacing(0f, 1.3f) })
+            addView(a.label("— ${s[3]}", 12f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(10)) })
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val doneToday = o.optString("sunY") == s[0]
+            row.addView(chip(if (doneToday) "Bugün yaptım ✓" else "Bugün yaptım", doneToday) {
+                Yol.edit { if (doneToday) it.remove("sunY") else it.put("sunY", s[0]) }; refresh()
+            }, LinearLayout.LayoutParams(WRAP, WRAP))
+            row.addView(a.label("  bu hafta $week gün", 13f, Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(a.label("Başka", 14f, Look.accent).apply {
+                setPadding(a.dp(10), a.dp(6), 0, a.dp(6))
+                setOnClickListener {
+                    a.choose("Unutulmuş sünnetler\n“${Sunnetler.IHYA.first}” (${Sunnetler.IHYA.second})", Sunnetler.LIST.map { it[0] }) { k ->
+                        Yol.setNum("sunShift", Yol.num("sunShift", 0) + (k - i)); refresh()
+                    }
+                }
+            })
+            addView(row)
+        }, lp(10))
     }
 
     // ---------------------------------------------------------------- parçalar
@@ -235,7 +308,7 @@ class YolPage(private val a: Activity) {
             c.addView(kr)
             c.addView(a.label("Namaz raporu  ›", 15f, Look.accent).apply { setPadding(0, a.dp(12), 0, a.dp(2)); setOnClickListener { openRapor() } })
             val yk = Yol.day(Yol.dayKey(1))
-            val missed = (0..4).count { !yk.optBoolean("f$it") }
+            val missed = (0..4).count { Ahiret.vakitOn(it) && !yk.optBoolean("f$it") && !yk.optBoolean("q$it") }
             if (missed in 1..4 && Db.flagStr("kazaAsked") != Yol.dayKey()) {
                 c.addView(a.label("Dün $missed vakit işaretlenmedi.", 13f, Look.gray).apply { setPadding(0, a.dp(8), 0, 0) })
                 val r2 = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }

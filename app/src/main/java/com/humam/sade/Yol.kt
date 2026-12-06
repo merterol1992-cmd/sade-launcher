@@ -88,6 +88,8 @@ object Yol {
         Triple("spor", "Spor", "Haftalık hedef"),
         Triple("ilgi", "Hal hatır listesi", "Kimi ne zamandır aramadın; tavsiye 9"),
         Triple("muhasebe", "Niyet ve muhasebe", "Sabah tek niyet, akşam en çok 4 dokunuş"),
+        Triple("sunnetler", "Unutulmuş sünnetler", "Her hafta bir sünneti ihya"),
+        Triple("benna", "On Tavsiye", "Hasan el-Bennâ'nın on tavsiyesi; her hafta biri"),
     )
 
     fun on(k: String): Boolean = flag(k, k != "nafile")
@@ -110,7 +112,7 @@ object Yol {
     // ---------------------------------------------------------------- günlük kayıt
 
     /**
-     * Dava Yolum günü imsakla başlar: gece yarısından sonra kılınan yatsı (ve o gecenin okuması) önceki güne yazılır.
+     * Ahiret Yolum günü imsakla başlar: gece yarısından sonra kılınan yatsı (ve o gecenin okuması) önceki güne yazılır.
      * Konum yoksa gün 04:00'te döner.
      */
     fun dayKey(offset: Int = 0): String {
@@ -193,7 +195,7 @@ object Yol {
 
     /** Gün içinde bir sütunun hedefi tutturuldu mu? null = ölçülmez / kapalı */
     fun met(k: String, o: JSONObject): Boolean? = when (k) {
-        "namaz" -> (0..4).all { o.optBoolean("f$it") }
+        "namaz" -> (0..4).filter { Ahiret.vakitOn(it) }.all { o.optBoolean("f$it") }
         "sunnet" -> (0..4).count { o.optBoolean("s$it") } >= 3
         "kuran" -> o.optInt("kuran") >= kuranGoal
         "meal" -> o.optInt("meal") >= mealGoal
@@ -207,12 +209,20 @@ object Yol {
 
     val STREAK_KEYS = listOf("namaz", "sunnet", "kuran", "meal", "zikir", "hadis", "kitap", "arapca", "ezber")
 
+    /**
+     * Esnek seri: tek bir kaçırma seriyi hemen bozmaz; 7 günde bir telafi hakkı var.
+     * Kayıt hiç girilmemiş gün ya da 7 gün içinde ikinci kaçırma seriyi bitirir.
+     */
     fun streak(k: String): Int {
         var n = 0
+        var lastMiss = -100
         val today = met(k, day()) == true
         val start = if (today) 0 else 1
         for (d in start until 400) {
-            if (met(k, day(dayKey(d))) == true) n++ else break
+            val o = day(dayKey(d))
+            if (met(k, o) == true) { n++; continue }
+            if (o.length() > 0 && n > 0 && d - lastMiss > 7) { lastMiss = d; continue }
+            break
         }
         return n
     }

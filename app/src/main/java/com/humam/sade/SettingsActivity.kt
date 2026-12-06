@@ -151,7 +151,7 @@ class SettingsActivity : PageActivity() {
 
         group("Namaz ve dava")
         navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
-        navRow("Dava Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
+        navRow("Ahiret Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
         navRow("Akıllı bildirimler", "Çok kullanım, gece, mola ve gün özeti uyarıları", "koc")
 
         group("Görünüm")
@@ -349,13 +349,13 @@ class SettingsActivity : PageActivity() {
             choose("Günde en çok", opts.map { "$it bildirim" }) { Db.setFlagInt("kocMax", opts[it]); recreate() }
         }
         section("Ne zaman konuşur")
-        note("• Son bir saatte dikkat dağıtan uygulamalara 8 kez ya da daha çok girdiysen\n• Bir kategoride günlük hakkının %80'ine geldiysen (hak yoksa 90 dk)\n• Gece 23:30'dan sonra sosyal medya, video ya da oyundaysan\n• Gün içinde 50'den çok kilit açtıysan\n• Sabah bir kez (günün tavsiyesi / niyet) ve akşam bir kez (gün özeti)\n• Dava Yolum açıksa: vakit girmeden 10 dk önce dikkat dağıtıcıdaysan, vakit girdikten 40 dk sonra namaz işaretlenmediyse \"Kıldın mı?\" (Kıldım düğmesiyle)")
+        note("• Son bir saatte dikkat dağıtan uygulamalara 8 kez ya da daha çok girdiysen\n• Bir kategoride günlük hakkının %80'ine geldiysen (hak yoksa 90 dk)\n• Gece 23:30'dan sonra sosyal medya, video ya da oyundaysan\n• Gün içinde 50'den çok kilit açtıysan\n• Sabah bir kez (günün tavsiyesi / niyet) ve akşam bir kez (gün özeti)\n• Ahiret Yolum açıksa: vakit girmeden 10 dk önce dikkat dağıtıcıdaysan, vakit girdikten 40 dk sonra namaz işaretlenmediyse \"Kıldın mı?\" (Kıldım düğmesiyle)")
         section("Ne zaman susar")
         note("• Ekran kapalıyken\n• Sessizlik ve Sohbet sırasında\n• İki bildirim arasında 30 dakikadan az varsa (namaz soruları hariç)\n• Günlük sınıra ulaşınca\n• Bildirimdeki \"Bugün sus\" düğmesine basınca")
         section("Türler")
         Koc.TYPES.forEach { (k, t) -> toggle(t, Koc.typeOn(k)) { Db.setFlag("kocT_$k", it) } }
         section("Ses")
-        note(if (Db.featYol) "Dava Yolum açık: hatırlatmalar ayet, hadis ve On Tavsiye eksenli." else "Dava Yolum kapalı: sade, dijital denge dili. Dava Yolum'u açınca ses değişir.")
+        note(if (Db.featYol) "Ahiret Yolum açık: hatırlatmalar ayet, hadis ve On Tavsiye eksenli." else "Ahiret Yolum kapalı: sade, dijital denge dili. Ahiret Yolum'u açınca ses değişir.")
 
         section("Uygulama içindeki kısa uyarılar")
         note("Bildirim değil; açık uygulamanın üstünde birkaç saniye görünen yazılar. Kural konmamış uygulamalarda da çalışır.")
@@ -396,7 +396,7 @@ class SettingsActivity : PageActivity() {
                 append("Uyku ${h(p.sleepStart)}–${h(p.sleepEnd)}. ")
                 if (p.school) append("Hafta içi 08:30–15:30 okul saatinde sosyal medya kapalı. ")
                 if (p.taskGate) append("Günün işleri bitmeden sosyal medya, video ve oyun açılmaz. ")
-                append("Dava Yolum düşük hedeflerle açık.")
+                append("Ahiret Yolum düşük hedeflerle açık.")
             })
         }
         section("Sorumlu")
@@ -417,7 +417,7 @@ class SettingsActivity : PageActivity() {
     }
 
     private fun applyPreset(p: Preset) {
-        slowConfirm(p.name, "Kategori kuralları, uyku ve okul saatleri, görev kilidi ve Dava Yolum ayarları bu profile göre değişecek. Mevcut takvim silinip yerine bu profilin takvimi konacak.", 5, quick = false) {
+        slowConfirm(p.name, "Kategori kuralları, uyku ve okul saatleri, görev kilidi ve Ahiret Yolum ayarları bu profile göre değişecek. Mevcut takvim silinip yerine bu profilin takvimi konacak.", 5, quick = false) {
             Db.setCatRule(Auto.SOCIAL, 1); Db.setCatLimit(Auto.SOCIAL, p.social); Db.setCatWait(Auto.SOCIAL, 30)
             Db.setCatRule(Auto.VIDEO, 1); Db.setCatLimit(Auto.VIDEO, p.video); Db.setCatWait(Auto.VIDEO, 30)
             Db.setCatRule(Auto.GAME, 1); Db.setCatLimit(Auto.GAME, p.game); Db.setCatWait(Auto.GAME, 30)
@@ -778,7 +778,7 @@ class SettingsActivity : PageActivity() {
                 Yol.showEzan(this); Yol.scheduleEzan(this); toast("Gönderildi. Gelmediyse telefonun bildirim ayarlarına bak.")
             }
         }
-        note("Bildirimdeki \"Kıldım\" düğmesi namazı Dava Yolum'a işler; \"20 dk sonra sor\" erteler. Yalnızca ekran açıkken sorar. Bildirim gönderme izni gerekir.")
+        note("Bildirimdeki \"Kıldım\" düğmesi namazı Ahiret Yolum'a işler; \"20 dk sonra sor\" erteler. Yalnızca ekran açıkken sorar. Bildirim gönderme izni gerekir.")
         toggle("Vakte 10 dk kala uyar (dikkat dağıtıcıdaysan)", Db.flag("namazSoon", true)) { Db.setFlag("namazSoon", it) }
 
         section("Namaz modu")
@@ -805,7 +805,7 @@ class SettingsActivity : PageActivity() {
         if (Db.hasLocation) action("Ev konumu: şu anki konum" + (if (Db.flag("seferi")) " (şu an seferi, ~${Db.flagInt("seferKm")} km)" else "") + "  ›", 15f, Look.gray) {
             Db.setFlagStr("homeLat", Db.lat.toString()); Db.setFlagStr("homeLon", Db.lon.toString()); Db.setFlag("seferi", false); toast("Ev konumu kaydedildi"); recreate()
         }
-        note("Evden 90 km'den uzaktaysan Dava Yolum'da seferîlik notu çıkar.")
+        note("Evden 90 km'den uzaktaysan Ahiret Yolum'da seferîlik notu çıkar.")
         note("Varsayılan ${Db.DEFAULT_OFFSETS}. Birkaç gün Diyanet takvimiyle karşılaştır; fark varsa buradan düzelt.")
         previewTv = label("", 14f, Look.gray).apply { setPadding(0, dp(8), 0, 0) }
         col.addView(previewTv)
@@ -894,9 +894,10 @@ class SettingsActivity : PageActivity() {
     // ================================================================ kaydet
 
     private fun yolPage() {
-        title("Dava Yolum")
-        note("Hasan el-Bennâ'nın On Tavsiyesi etrafında günlük takip. Ana ekranın en solundaki sayfa. Her parça ayrı açılıp kapanır; veriler yalnızca bu telefonda kalır.")
-        toggle("Dava Yolum modu", Db.featYol) { Db.featYol = it; Yol.scheduleEzan(this) }
+        title("Ahiret Yolum")
+        note("Namaz, Kur'an ve günlük amellerin takibi: sana göre kurulan ve onayınla yavaş yavaş artan plan. Her parça ayrı açılıp kapanır; veriler yalnızca bu telefonda kalır.")
+        toggle("Ahiret Yolum modu", Db.featYol) { Db.featYol = it; Yol.scheduleEzan(this) }
+        navRowAction("Planı yeniden kur", if (Ahiret.done) "Birkaç soruyla sana göre plan" else "Henüz kurulmadı: birkaç soruyla başla") { startActivity(Intent(this, AhiretActivity::class.java)) }
 
         section("Parçalar")
         for ((k, t, sub) in Yol.PILLARS) {
@@ -917,7 +918,7 @@ class SettingsActivity : PageActivity() {
         note("Bekleme ekranındaki zikir (${Db.zikrText}) bu listede aynı adla varsa sayısı buraya da eklenir.")
 
         section("Niyet ve muhasebe")
-        note("Sabah tek bir niyet seçilir; yatsıdan sonra en çok 4 dokunuş: niyeti tuttun mu, günün aynası (veri), haftanın tavsiyesiyle ilgili tek soru ve isteğe bağlı bir satır. Her hafta On Tavsiye'den biri üzerinde durulur; Dava Yolum'daki karta dokunarak değiştirilir.")
+        note("Sabah tek bir niyet seçilir; yatsıdan sonra en çok 4 dokunuş: niyeti tuttun mu, günün aynası (veri), haftanın tavsiyesiyle ilgili tek soru ve isteğe bağlı bir satır. Her hafta On Tavsiye'den biri üzerinde durulur; Ahiret Yolum'daki karta dokunarak değiştirilir.")
 
         section("Hatırlatmalar")
         note("Ezan bildirimi ve \"kıldın mı\" sorusu: Ayarlar › Namaz.")
@@ -929,7 +930,7 @@ class SettingsActivity : PageActivity() {
 
     private fun backupPage() {
         title("Yedekleme")
-        note("Ayarlar, modlar, görevler, panolar (resimleriyle), Dava Yolum kayıtları ve muhasebeler tek bir .zip dosyasına yazılır. Yedekler telefondaki İndirilenler › ${Backup.FOLDER} klasöründe durur; uygulama silinse de kalır. Telefon değiştirirken bu dosyayı yeni telefona taşıman yeterli.")
+        note("Ayarlar, modlar, görevler, panolar (resimleriyle), Ahiret Yolum kayıtları ve muhasebeler tek bir .zip dosyasına yazılır. Yedekler telefondaki İndirilenler › ${Backup.FOLDER} klasöründe durur; uygulama silinse de kalır. Telefon değiştirirken bu dosyayı yeni telefona taşıman yeterli.")
         backupInfo = note(Backup.lastText())
         toggle("Her gün otomatik yedekle", Db.autoBackup) { Db.autoBackup = it }
         note("Günde bir kez, ana ekran açıldığında arka planda. Son 7 yedek tutulur.")

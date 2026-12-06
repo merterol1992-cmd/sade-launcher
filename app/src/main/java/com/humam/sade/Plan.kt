@@ -6,7 +6,7 @@ import java.util.Calendar
 
 /**
  * Plan durumu (hafta sayacı, tempo) ve gevşetme kayıtları. Planın kendisi Akıllı planlamadadır (Smart).
- * Plan yalnızca sosyal medya, video, oyun ve yapay zekâ için çalışır; Dava Yolum plana girmez.
+ * Plan yalnızca sosyal medya, video, oyun ve yapay zekâ için çalışır; Ahiret Yolum plana girmez.
  */
 object Plan {
     val LEVELS = arrayOf("Yumuşak", "Dengeli", "Kararlı")

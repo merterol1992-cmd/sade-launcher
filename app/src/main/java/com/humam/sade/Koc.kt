@@ -13,7 +13,7 @@ import java.util.Calendar
  * Koç: telefon kullanımına bakarak yerinde ve az bildirim gönderir.
  * Yapay zekâ değil, telefonda çalışan kurallardır; internete veri gitmez.
  *
- * İki ses: Dava Yolum açıkken İslami ve dava eksenli; kapalıyken sade dijital denge dili.
+ * İki ses: Ahiret Yolum açıkken İslami ve dava eksenli; kapalıyken sade dijital denge dili.
  * Kurallar: yalnızca ekran açıkken, günde en çok N bildirim, iki bildirim arası en az 30 dk,
  * her tür günde bir (namaz soruları vakit başına bir), Sessizlik/Sohbet sırasında susar.
  */
@@ -99,12 +99,13 @@ object Koc {
         val distracting = current != null && Auto.kindOf(current) != Auto.NONE &&
             Policy.decide(ctx, current, now) is Policy.Decision.Allow
 
-        // ---- namaz (yalnızca Dava Yolum)
+        // ---- namaz (yalnızca Ahiret Yolum)
         if (namazOn && Db.hasLocation) {
             val t = PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)
             val idx = intArrayOf(0, 2, 3, 4, 5)
             val names = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")
             for (k in 0..4) {
+                if (!Ahiret.vakitOn(k)) continue
                 val start = t[idx[k]]
                 val end = if (k == 0) t[1] else if (k == 4) 24 * 60 else t[idx[k + 1]]
                 // vakit yaklaşırken dikkat dağıtan uygulamadaysa
@@ -121,7 +122,21 @@ object Koc {
             }
         }
 
-        // ---- yatsı gece yarısından sonra da kılınabilir (imsaka kadar): Dava Yolum günü imsakla döner
+        // ---- sabah: dün işaretlenmemiş vakitler (kıldıysan bir dokunuşla işaretle; değilse kazaya yaz)
+        if (namazOn && Db.flag("namazAsk", true) && Db.hasLocation && Yol.on("namaz") && !fired("dun")) {
+            val t0 = PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)
+            if (min in (t0[1] + 30) until (12 * 60)) {
+                val y = Yol.day(Yol.dayKey(1))
+                var bits = 0
+                for (i in 0..4) if (Ahiret.vakitOn(i) && !y.optBoolean("f$i") && !y.optBoolean("q$i")) bits = bits or (1 shl i)
+                markFired("dun")
+                if (bits != 0 && Db.flagStr("kazaAsked") != Yol.dayKey()) {
+                    if (sendYesterday(ctx, bits)) return
+                }
+            }
+        }
+
+        // ---- yatsı gece yarısından sonra da kılınabilir (imsaka kadar): Ahiret Yolum günü imsakla döner
         if (namazOn && Db.flag("namazAsk", true) && Db.hasLocation && min < Yol.dayStartMin(c) - 20 && min >= 30 &&
             !Yol.day().optBoolean("f4") && !fired("ask4late")) {
             val snooze = Db.flagStr("kocSnooze4").toLongOrNull() ?: 0L
@@ -152,7 +167,7 @@ object Koc {
             } else if (min in (t[4] + 30) until (t[5]) && now - (Db.flagStr("ogutAdvAt").toLongOrNull() ?: 0L) > 3 * 86_400_000L) {
                 // hedef yokken üç günde bir: en belirgin eksik
                 Rehber.advices().firstOrNull()?.let { ad ->
-                    if (send(ctx, "ogut", false, "Eksiğine göre: ${ad.title}", "${ad.why} “${ad.text}” (${ad.src})\nDava Yolum'da haftalık hedef yapabilirsin.",
+                    if (send(ctx, "ogut", false, "Eksiğine göre: ${ad.title}", "${ad.why} “${ad.text}” (${ad.src})\nAhiret Yolum'da haftalık hedef yapabilirsin.",
                             Intent(ctx, RaporActivity::class.java))) { Db.setFlagStr("ogutAdvAt", now.toString()); return }
                 }
             }
@@ -224,7 +239,7 @@ object Koc {
             if (dava) {
                 val (done, total) = Yol.todayScore()
                 val body = buildString {
-                    append("Dava Yolum bugün $done/$total. ")
+                    append("Ahiret Yolum bugün $done/$total. ")
                     if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) append("Gün bitmeden muhasebe: hesaba çekilmeden önce kendini hesaba çek.")
                     else append(pick(EVENING_D))
                 }
@@ -342,10 +357,29 @@ object Koc {
             .setContentIntent(content)
             .setAutoCancel(true)
             .addAction(Notification.Action.Builder(null, "Kıldım", pi(ctx, "kildim", k)).build())
-            .addAction(Notification.Action.Builder(null, "20 dk sonra sor", pi(ctx, "snooze", k)).build())
+            .addAction(Notification.Action.Builder(null, "Kaza ederim", pi(ctx, "kaza", k)).build())
+            .addAction(Notification.Action.Builder(null, "20 dk sonra", pi(ctx, "snooze", k)).build())
             .build()
         try { nm.notify(NID + 1, n) } catch (_: SecurityException) { return false }
         recordSent("ask$k")
+        return true
+    }
+
+    private fun sendYesterday(ctx: Context, bits: Int): Boolean {
+        if (!canSend(true) || !Reminders.canNotify(ctx)) return false
+        val names = (0..4).filter { bits and (1 shl it) != 0 }.joinToString(", ") { Rehber.VAKIT[it] }
+        val content = PendingIntent.getActivity(ctx, 81, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(ctx, CH_NAMAZ).setCategory(Notification.CATEGORY_REMINDER)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle("Dün işaretlenmeyen: $names")
+            .setContentText("Kıldıysan işaretle; kılamadıysan kazaya yaz, telafisi var.")
+            .setContentIntent(content).setAutoCancel(true)
+            .addAction(Notification.Action.Builder(null, "Kıldım, işaretlemedim", pi(ctx, "dunKildim", bits)).build())
+            .addAction(Notification.Action.Builder(null, "Kazaya yaz", pi(ctx, "dunKaza", bits)).build())
+            .build()
+        try { channel(ctx).notify(NID + 2, n) } catch (_: SecurityException) { return false }
+        Db.setFlagStr("kazaAsked", Yol.dayKey())
         return true
     }
 
@@ -360,6 +394,13 @@ object Koc {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         when (action) {
             "kildim" -> { Yol.edit { it.put("f$k", true) }; nm.cancel(NID + 1); nm.cancel(7700); markPrayed() }
+            "kaza" -> { Yol.edit { it.put("q$k", true) }; Db.setFlagInt("kaza", Db.flagInt("kaza") + 1); nm.cancel(NID + 1) }
+            // dünün boş vakitleri: k = vakit bitleri
+            "dunKildim" -> { Yol.edit(Yol.dayKey(1)) { o -> for (i in 0..4) if (k and (1 shl i) != 0) o.put("f$i", true) }; nm.cancel(NID + 2) }
+            "dunKaza" -> {
+                Yol.edit(Yol.dayKey(1)) { o -> for (i in 0..4) if (k and (1 shl i) != 0) o.put("q$i", true) }
+                Db.setFlagInt("kaza", Db.flagInt("kaza") + Integer.bitCount(k)); nm.cancel(NID + 2)
+            }
             "snooze" -> {
                 Db.setFlagStr("kocSnooze$k", (System.currentTimeMillis() + 20 * 60_000L).toString())
                 // tekrar sorulabilmesi için işareti kaldır
@@ -386,7 +427,7 @@ object Koc {
         "Vakit giriyor; ekranı kapat, abdest tazele."
     )
     private val ASK = listOf(
-        "İşaretlersen Dava Yolum'a yazılır.",
+        "İşaretlersen Ahiret Yolum'a yazılır.",
         "Kıldıysan işaretle; kılmadıysan vakit daha çıkmadı.",
         "Vakit çıkmadan."
     )

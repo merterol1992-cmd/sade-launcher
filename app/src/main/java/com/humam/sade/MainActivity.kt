@@ -373,7 +373,7 @@ class MainActivity : BaseActivity() {
         val k = candidates.firstOrNull() ?: return
         val what = mapOf(P_YOL to "Hasan el-Bennâ'nın 10 tavsiyesi, muhasebe, ezber", P_TASKS to "saatli hatırlatma ve alarmlı iş listesi",
             P_TODAY to "bekletilen bildirimler ve kullanım özeti", P_PANO to "resim, not ve ders programı panosu",
-            P_KURAN to "mushafını aç, kaldığın yerden oku, hatmini takip et", P_OKU to "PDF kitaplarını oku, sayfalar Dava Yolum'a sayılır")[k] ?: ""
+            P_KURAN to "mushafını aç, kaldığın yerden oku, hatmini takip et", P_OKU to "PDF kitaplarını oku, sayfalar Ahiret Yolum'a sayılır")[k] ?: ""
         choose("Burada ${Pages.NAMES[k]} olabilir\n$what. Sayfayı açayım mı?", listOf("Aç", "Şimdi değil")) { w ->
             if (w == 0) { Tips.enablePage(k); build() }
         }
@@ -382,9 +382,9 @@ class MainActivity : BaseActivity() {
     private fun summaryMenu() {
         val opts = mutableListOf("Mod değiştir")
         if (!Tips.pageOff(P_TODAY)) opts += "Bildirimler ve Bugün"
-        if (!Tips.pageOff(P_YOL)) opts += "Dava Yolum"
+        if (!Tips.pageOff(P_YOL)) opts += "Ahiret Yolum"
         choose(modeTv.text.toString().removeSuffix("  ›"), opts) { w ->
-            when (opts[w]) { "Mod değiştir" -> modeMenu(); "Bildirimler ve Bugün" -> goLogical(P_TODAY); "Dava Yolum" -> goLogical(P_YOL) }
+            when (opts[w]) { "Mod değiştir" -> modeMenu(); "Bildirimler ve Bugün" -> goLogical(P_TODAY); "Ahiret Yolum" -> goLogical(P_YOL) }
         }
     }
 
@@ -514,7 +514,7 @@ class MainActivity : BaseActivity() {
             startActivity(Intent(this, SetupActivity::class.java))
         }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
-        // tek özet satırı: mod · bildirim · Dava Yolum (dokununca seçenekler)
+        // tek özet satırı: mod · bildirim · Ahiret Yolum (dokununca seçenekler)
         modeTv = small(status, 13f, Look.gray) { summaryMenu() }
         notifTv = small(status, 13f, Look.gray) { goLogical(P_TODAY) }.apply { visibility = View.GONE }
         yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }.apply { visibility = View.GONE }
@@ -693,7 +693,7 @@ class MainActivity : BaseActivity() {
         }
         val modeText = if (a.mode.id == 0 && !a.manual) (if (Smart.current != null) "Akıllı plan · Serbest saat" else "Serbest")
         else listOfNotNull(src, a.mode.name, Policy.untilText(a.until).takeIf { it.isNotEmpty() }).joinToString(" · ")
-        // tek özet satırı: mod + (varsa) bildirim + (varsa) en önemli Dava Yolum bilgisi
+        // tek özet satırı: mod + (varsa) bildirim + (varsa) en önemli Ahiret Yolum bilgisi
         val extra = mutableListOf<String>()
         val c = NotifService.count() + NotifService.active().size
         if (c > 0) extra += "$c bildirim"
@@ -706,7 +706,7 @@ class MainActivity : BaseActivity() {
                 due > 0 -> extra += "$due hal hatır"
                 Fikir.enabled && Fikir.inbox().isNotEmpty() -> extra += "${Fikir.inbox().size} fikir"
                 // gece yarısından sabaha kadar yeni günün 0/8'i gösterilmez
-                total > 0 && java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) >= 5 -> extra += "Dava Yolum $done/$total"
+                total > 0 && java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) >= 5 -> extra += "Ahiret Yolum $done/$total"
             }
         }
         modeTv.text = (listOf(modeText) + extra).joinToString(" · ") + "  ›"

@@ -36,7 +36,7 @@ class WeekActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title("Haftalık muhasebe")
-        note("Son 7 gün, önceki 7 günle karşılaştırılır: ekran süresi, Dava Yolum ve gün sonu muhasebeleri bir arada.")
+        note("Son 7 gün, önceki 7 günle karşılaştırılır: ekran süresi, Ahiret Yolum ve gün sonu muhasebeleri bir arada.")
         body = box()
         Db.weeklySeen = weekKey()
         if (!Usage.granted(this)) {
@@ -200,7 +200,7 @@ class WeekActivity : PageActivity() {
 
     /** Yol: son 7 gün, önceki 7 günle; muhasebe sorularında en zayıf olanlar. */
     private fun yolSection() {
-        sectionIn("Dava Yolum")
+        sectionIn("Ahiret Yolum")
         val now = (0 until 7).map { Yol.day(Yol.dayKey(it)) }
         val prev = (7 until 14).map { Yol.day(Yol.dayKey(it)) }
         fun cmp(a: Int, b: Int) = when { a > b -> "  ↑"; a < b -> "  ↓"; else -> "" }
@@ -227,7 +227,7 @@ class WeekActivity : PageActivity() {
                 val kept = withNiyet.count { it.optInt("niyetOk", -1) == 2 }
                 val part = withNiyet.count { it.optInt("niyetOk", -1) == 1 }
                 body.addView(pair("Niyet tutuldu", "$kept / ${withNiyet.size} gün" + if (part > 0) " · $part kısmen" else ""))
-            } else body.addView(hint("Bu hafta niyet seçilmedi. Sabah Dava Yolum'da tek bir niyet seç."))
+            } else body.addView(hint("Bu hafta niyet seçilmedi. Sabah Ahiret Yolum'da tek bir niyet seç."))
             val ans = now.filter { it.has("tq") }
             if (ans.isNotEmpty()) body.addView(pair("Tavsiye ${Yol.focus() + 1}", "${ans.count { it.optInt("tq") == 1 }} / ${ans.size} gün"))
             val notes = now.mapNotNull { it.optString("not").takeIf { n -> n.isNotEmpty() } }
