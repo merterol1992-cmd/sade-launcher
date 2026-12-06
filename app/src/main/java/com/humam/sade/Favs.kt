@@ -68,3 +68,12 @@ object Favs {
 
     fun update(f: Fav) { val l = all(); val i = l.indexOfFirst { it.id == f.id }; if (i >= 0) { l[i] = f; save(l) } }
 }
+
+/** İlk favori eklenince bir kez: ana ekrandaki söz kartında favoriler de çıksın mı? */
+fun android.app.Activity.offerFavOnHome() {
+    if (Db.flag("favHomeAsked") || Db.flagInt("quoteSrc") != 0) return
+    Db.setFlag("favHomeAsked", true)
+    choose("Favorilerin ana ekrandaki kartta da çıksın mı?\nAna ekrandaki karta uzun basarak sonra değiştirebilirsin.", listOf("Evet, favorilerim + seçki karışık", "Sadece favorilerim", "Hayır, şimdilik kalsın")) { k ->
+        if (k < 2) Db.setFlagInt("quoteSrc", if (k == 0) 2 else 1)
+    }
+}

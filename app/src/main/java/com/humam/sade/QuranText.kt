@@ -580,7 +580,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { a.buzz(); d.dismiss(); f() }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         val full = "${Quran.ar[g]}\n\n${Quran.tr[g]}\n— $ref"
-        act("Favori") { Favs.addText("ayet", "${Quran.ar[g]}\n\n${Quran.tr[g]}", ref); a.toast("Favorilere eklendi") }
+        act("Favori") { Favs.addText("ayet", "${Quran.ar[g]}\n\n${Quran.tr[g]}", ref); a.toast("Favorilere eklendi"); a.offerFavOnHome() }
         act("Paylaş") { a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş")) }
         act("Kopyala") { (a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
             .setPrimaryClip(android.content.ClipData.newPlainText("ayet", full)); a.toast("Kopyalandı") }

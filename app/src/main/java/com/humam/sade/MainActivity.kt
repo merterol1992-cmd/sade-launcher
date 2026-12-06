@@ -543,11 +543,12 @@ class MainActivity : BaseActivity() {
             }
             setOnLongClickListener {
                 val (t, s) = Content.split(Content.today())
-                choose(s.ifEmpty { "Söz" }, listOf("Paylaş", "Favorilere ekle", "Kopyala")) { w ->
+                choose(s.ifEmpty { "Söz" }, listOf("Paylaş", "Favorilere ekle", "Kopyala", "Kartta ne çıksın? · " + Content.SRC_NAMES[Db.flagInt("quoteSrc").coerceIn(0, 2)].substringBefore(" ("))) { w ->
                     val full = if (s.isEmpty()) t else "$t\n— $s"
                     when (w) {
                         0 -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
-                        1 -> { Favs.addText(Favs.guessKind(s), t, s); toast("Favorilere eklendi") }
+                        1 -> { Favs.addText(Favs.guessKind(s), t, s); toast("Favorilere eklendi"); offerFavOnHome() }
+                        3 -> choose("Ana ekrandaki kartta", Content.SRC_NAMES) { k -> Db.setFlagInt("quoteSrc", k); showContent() }
                         else -> {
                             (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("söz", full))
                             toast("Kopyalandı")

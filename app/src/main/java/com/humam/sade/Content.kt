@@ -86,11 +86,32 @@ object Content {
     fun randomTool(): String = split(TOOL.random()).first
 
     fun items(): List<String> {
+        val base = baseItems()
+        val fav = favItems()
+        return when (Db.flagInt("quoteSrc")) {
+            1 -> fav.ifEmpty { base }
+            2 -> fav + base
+            else -> base
+        }
+    }
+
+    private fun baseItems(): List<String> {
         val custom = Db.customContent.trim()
         if (custom.isEmpty()) return DEFAULT + TOOL
         val parts = custom.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }
         return parts.ifEmpty { DEFAULT + TOOL }
     }
+
+    val SRC_NAMES = listOf("Uygulamanın seçkisi (ayet, hadis, söz)", "Sadece favorilerim", "Favorilerim + seçki karışık")
+
+    /** Yazı olan favoriler kartta; Kur'an'dan eklenen ayetlerde sadece Türkçesi */
+    private fun favItems(): List<String> = runCatching {
+        Favs.all().filter { it.text.isNotBlank() && it.img.isEmpty() }.map { f ->
+            val parts = f.text.split("\n\n")
+            val t = if (parts.size >= 2 && parts[0].any { it in '\u0600'..'\u06FF' }) parts.drop(1).joinToString("\n\n") else f.text
+            if (f.src.isEmpty()) t else "$t\n— ${f.src}"
+        }
+    }.getOrDefault(emptyList())
 
     private var permKey = ""
     private var perm = IntArray(0)

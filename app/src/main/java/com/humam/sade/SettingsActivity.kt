@@ -174,6 +174,9 @@ class SettingsActivity : PageActivity() {
         }
         toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
         toggle("Ana ekranda söz kartı (ayet, hadis, söz)", Db.flag("quoteCard", true)) { Db.setFlag("quoteCard", it) }
+        navRowAction("Söz kartında", Content.SRC_NAMES[Db.flagInt("quoteSrc").coerceIn(0, 2)]) {
+            choose("Ana ekrandaki kartta", Content.SRC_NAMES) { k -> Db.setFlagInt("quoteSrc", k); recreate() }
+        }
         navRowAction("Favoriler", "Kaydettiğin ayetler, hadisler, sözler ve kesitler") { startActivity(Intent(this, FavActivity::class.java)) }
         group("Geri bildirim")
         navRowAction("Hata bildir / öneri gönder", "WhatsApp ile doğrudan geliştiriciye") { sendFeedback(ver) }

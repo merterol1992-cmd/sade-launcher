@@ -67,6 +67,9 @@ class YolPage(private val a: Activity) {
             setOnLongClickListener { showBenna(); true }
         }, lp(12))
 
+        // eksiğe göre: haftanın hedefi ya da tavsiye
+        rehberBlock()
+
         if (Yol.on("muhasebe")) niyetBlock(o)
 
         silenceBlock()
@@ -226,9 +229,10 @@ class YolPage(private val a: Activity) {
             val kaza = Db.flagInt("kaza")
             val kr = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(10), 0, 0) }
             kr.addView(a.label("Kaza: $kaza vakit", 15f, if (kaza > 0) Look.fg else Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
-            kr.addView(chip("−  kıldım", false) { if (kaza > 0) { Db.setFlagInt("kaza", kaza - 1); a.buzz() }; refresh() }, chipLp())
+            kr.addView(chip("−  kıldım", false) { if (kaza > 0) { Db.setFlagInt("kaza", kaza - 1); Yol.edit { it.put("kazaK", true) }; a.buzz() }; refresh() }, chipLp())
             kr.addView(chip("+", false) { Db.setFlagInt("kaza", kaza + 1); refresh() }, chipLp())
             c.addView(kr)
+            c.addView(a.label("Namaz raporu  ›", 15f, Look.accent).apply { setPadding(0, a.dp(12), 0, a.dp(2)); setOnClickListener { openRapor() } })
             val yk = Yol.day(Yol.dayKey(1))
             val missed = (0..4).count { !yk.optBoolean("f$it") }
             if (missed in 1..4 && Db.flagStr("kazaAsked") != Yol.dayKey()) {
@@ -241,6 +245,28 @@ class YolPage(private val a: Activity) {
         }
         list.addView(c, lp(0))
     }
+
+    private fun rehberBlock() {
+        val g = Rehber.goal()
+        if (g != null) {
+            list.addView(a.label("HAFTANIN HEDEFİ · rapor ›", 11f, Look.gray).apply {
+                letterSpacing = 0.15f; setPadding(0, a.dp(18), 0, a.dp(6)); setOnClickListener { openRapor() }
+            })
+            list.addView(RaporActivity.goalCard(a, g) { refresh() }.apply { setOnClickListener { openRapor() } }, lp(0))
+            return
+        }
+        val ad = Rehber.advices().firstOrNull() ?: return
+        if (Db.flagStr("rehberHide") == Yol.dayKey()) return
+        list.addView(a.label("EKSİĞİNE GÖRE · rapor ›", 11f, Look.gray).apply {
+            letterSpacing = 0.15f; setPadding(0, a.dp(18), 0, a.dp(6)); setOnClickListener { openRapor() }
+        })
+        list.addView(RaporActivity.adviceCard(a, ad, true) { refresh() }.apply {
+            setOnClickListener { openRapor() }
+            setOnLongClickListener { a.choose(ad.title, listOf("Bugün gösterme")) { Db.setFlagStr("rehberHide", Yol.dayKey()); refresh() }; true }
+        }, lp(0))
+    }
+
+    private fun openRapor() { a.buzz(); a.startActivity(android.content.Intent(a, RaporActivity::class.java)) }
 
     private fun kuranBlock(o: org.json.JSONObject) {
         val n = o.optInt("kuran")

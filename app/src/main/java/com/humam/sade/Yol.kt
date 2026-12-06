@@ -105,8 +105,28 @@ object Yol {
 
     // ---------------------------------------------------------------- günlük kayıt
 
-    fun dayKey(offset: Int = 0): String =
-        dayFmt.format(Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -offset) }.time)
+    /**
+     * Dava Yolum günü imsakla başlar: gece yarısından sonra kılınan yatsı (ve o gecenin okuması) önceki güne yazılır.
+     * Konum yoksa gün 04:00'te döner.
+     */
+    fun dayKey(offset: Int = 0): String {
+        val c = Calendar.getInstance()
+        if (c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE) < dayStartMin(c)) c.add(Calendar.DAY_OF_MONTH, -1)
+        c.add(Calendar.DAY_OF_MONTH, -offset)
+        return dayFmt.format(c.time)
+    }
+
+    private var imsakKey = ""; private var imsakMin = 4 * 60
+    /** Bugünün imsak dakikası (günde bir hesaplanır) */
+    fun dayStartMin(c: Calendar = Calendar.getInstance()): Int {
+        if (!Db.featPrayer || !Db.hasLocation) return 4 * 60
+        val k = dayFmt.format(c.time) + Db.lat + Db.lon + Db.offsetsText
+        if (k != imsakKey) {
+            imsakMin = runCatching { PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)[0] }.getOrDefault(4 * 60).coerceIn(2 * 60, 7 * 60)
+            imsakKey = k
+        }
+        return imsakMin
+    }
 
     fun day(key: String = dayKey()): JSONObject =
         runCatching { JSONObject(sp.getString("d_$key", "{}") ?: "{}") }.getOrDefault(JSONObject())

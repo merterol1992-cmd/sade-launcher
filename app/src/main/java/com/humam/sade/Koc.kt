@@ -28,7 +28,8 @@ object Koc {
     val TYPES = listOf(
         "burst" to "Son bir saatte çok sık giriş", "cat" to "Günlük hakkın %80'i", "night" to "Gece kullanımı",
         "unlock" to "Çok kilit açma", "morning" to "Sabah: günün tavsiyesi ve 3 işi", "evening" to "Akşam: gün özeti ve muhasebe",
-        "tesbih" to "Namaz sonrası: tesbihat", "cuma" to "Cuma sabahı", "held" to "Bekleyen bildirim özeti", "good" to "Olumlu geri bildirim")
+        "tesbih" to "Namaz sonrası: tesbihat", "cuma" to "Cuma sabahı", "held" to "Bekleyen bildirim özeti", "good" to "Olumlu geri bildirim",
+        "ogut" to "Eksiğe göre: haftanın hedefi ve tavsiye")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 5 else it }
     private val dava: Boolean get() = Db.featYol
@@ -120,7 +121,42 @@ object Koc {
             }
         }
 
+        // ---- yatsı gece yarısından sonra da kılınabilir (imsaka kadar): Dava Yolum günü imsakla döner
+        if (namazOn && Db.flag("namazAsk", true) && Db.hasLocation && min < Yol.dayStartMin(c) - 20 && min >= 30 &&
+            !Yol.day().optBoolean("f4") && !fired("ask4late")) {
+            val snooze = Db.flagStr("kocSnooze4").toLongOrNull() ?: 0L
+            if (now > snooze && sendPrayerAsk(ctx, 4, "Yatsı")) { markFired("ask4late"); return }
+        }
+
         if (!enabled) return
+
+        // ---- eksiğe göre: haftanın hedefi
+        if (dava && typeOn("ogut") && !fired("ogut") && Db.hasLocation) {
+            val t = PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)
+            val g = Rehber.goal()
+            if (g != null) {
+                val p = Rehber.progress(g)
+                val soz = Rehber.sozFor(g.key)
+                val head = "Haftanın hedefi: ${g.title} $p/${g.target}"
+                val vk = if (g.key.startsWith("namaz")) g.key.removePrefix("namaz").toIntOrNull() else null
+                val idx = intArrayOf(0, 2, 3, 4, 5)
+                val due = when {
+                    vk == 0 -> min in (t[5] + 45) until (23 * 60 + 30)                       // sabah: bir gece önce
+                    vk != null -> min in (t[idx[vk]] + 15) until (if (vk == 4) 23 * 60 + 30 else t[idx[vk + 1]]) && !Yol.day().optBoolean("f$vk")
+                    else -> min in (t[4] + 30) until (23 * 60) && !Rehber.doneOn(g.key, Yol.day())
+                }
+                if (due) {
+                    val body = (if (vk == 0) "Yarın sabah namazı. Erken yat, alarmını kur.\n" else "") + "“${soz.first}” (${soz.second})"
+                    if (send(ctx, "ogut", false, head, body, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL))) return
+                }
+            } else if (min in (t[4] + 30) until (t[5]) && now - (Db.flagStr("ogutAdvAt").toLongOrNull() ?: 0L) > 3 * 86_400_000L) {
+                // hedef yokken üç günde bir: en belirgin eksik
+                Rehber.advices().firstOrNull()?.let { ad ->
+                    if (send(ctx, "ogut", false, "Eksiğine göre: ${ad.title}", "${ad.why} “${ad.text}” (${ad.src})\nDava Yolum'da haftalık hedef yapabilirsin.",
+                            Intent(ctx, RaporActivity::class.java))) { Db.setFlagStr("ogutAdvAt", now.toString()); return }
+                }
+            }
+        }
 
         // ---- namaz sonrası: kıldım dedikten sonraki 3 dk içinde dikkat dağıtıcıya döndüyse
         val kat = Db.flagStr("kildimAt").toLongOrNull() ?: 0L
