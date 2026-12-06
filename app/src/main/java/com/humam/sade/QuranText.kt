@@ -641,33 +641,57 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
 
     // ================================================================ ayet penceresi
 
+    /**
+     * Ayete uzun basınca. Görünüme göre: Meal'de Arapça gösterilmez (istenirse açılır), Mushaf'ta meali gösterilir,
+     * Mealli'de ikisi zaten ekranda. Öne çıkanlar: paylaş, kopyala, favori; sonra ezber, ayet aralığı, diğer görünüm.
+     */
     private fun ayetSheet(g: Int, onClose: (() -> Unit)?) {
         val ref = Quran.ref(g)
         val d = android.app.Dialog(a)
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val col = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(a.dp(22), a.dp(16), a.dp(22), a.dp(12))
+            orientation = LinearLayout.VERTICAL; setPadding(a.dp(22), a.dp(16), a.dp(22), a.dp(14))
             background = android.graphics.drawable.GradientDrawable().apply {
                 val r = a.dp(22).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setColor(cBg)
             }
         }
         col.addView(a.label("$ref  ·  sayfa ${Quran.page(g)} · cüz ${Quran.juz(g)}", 14f, cAcc))
+        val showAr = results != null
         val bodyCol = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        if (mode == 2 || results != null) bodyCol.addView(arTv().apply { text = Quran.ar[g]; textSize = (arSize - 2).toFloat(); setLineSpacing(a.dp(2).toFloat(), 1.3f); setPadding(0, a.dp(10), 0, 0) })
-        if (mode != 1 || results != null) bodyCol.addView(a.label(Quran.tr[g], 17f, cFg).apply { setLineSpacing(0f, 1.35f); setPadding(0, a.dp(10), 0, a.dp(4)) })
-        if (mode != 1) bodyCol.addView(a.label("Elmalılı Hamdi Yazır meali (sadeleştirilmiş)", 11f, cSub))
-        col.addView(android.widget.ScrollView(a).apply { addView(bodyCol) }, LinearLayout.LayoutParams(-1, -2))
-        val acts = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(12), 0, a.dp(4)) }
-        fun act(t: String, f: () -> Unit) = acts.addView(a.label(t, 15f, cAcc).apply {
-            gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { a.buzz(); d.dismiss(); f() }
+        val arTv = arTv().apply { text = Quran.ar[g]; textSize = minOf(arSize - 4, 24).toFloat(); setLineSpacing(a.dp(2).toFloat(), 1.3f); setPadding(0, a.dp(10), 0, 0); visibility = if (showAr) View.VISIBLE else View.GONE }
+        when (mode) {
+            0 -> bodyCol.addView(a.label(Quran.tr[g], 17f, cFg).apply { setLineSpacing(0f, 1.35f); setPadding(0, a.dp(10), 0, a.dp(2)) })
+            2 -> bodyCol.addView(a.label(Quran.tr[g], 16f, cSub).apply { setLineSpacing(0f, 1.3f); maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, a.dp(8), 0, 0) })
+        }
+        bodyCol.addView(arTv)
+        val scroll = android.widget.ScrollView(a).apply { addView(bodyCol) }
+        col.addView(scroll, LinearLayout.LayoutParams(-1, -2))
+
+        // ana işlemler: büyük
+        val main = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(14), 0, 0) }
+        fun big(t: String, f: () -> Unit) = main.addView(a.label(t, 16f, cFg).apply {
+            gravity = Gravity.CENTER; setPadding(0, a.dp(13), 0, a.dp(13))
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(14).toFloat(); setColor(cHl) }
+            setOnClickListener { a.buzz(); d.dismiss(); f() }
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = a.dp(4); rightMargin = a.dp(4) })
+        big("Paylaş") { shareMenu(g, g) }
+        big("Kopyala") { copyMenu(g, g) }
+        big("Favori") { Favs.addText("ayet", "${Quran.ar[g]}\n\n${Quran.tr[g]}", ref); a.toast("Favorilere eklendi"); a.offerFavOnHome() }
+        col.addView(main)
+
+        // ikincil: küçük
+        val more = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(8), 0, 0) }
+        fun small(t: String, keepOpen: Boolean = false, f: (TextView) -> Unit) = more.addView(a.label(t, 14f, cAcc).apply {
+            gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, a.dp(10))
+            setOnClickListener { a.buzz(); if (!keepOpen) d.dismiss(); f(this) }
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        val full = "${Quran.ar[g]}\n\n${Quran.tr[g]}\n— $ref"
-        act("Favori") { Favs.addText("ayet", "${Quran.ar[g]}\n\n${Quran.tr[g]}", ref); a.toast("Favorilere eklendi"); a.offerFavOnHome() }
-        act("Paylaş") { a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş")) }
-        act("Kopyala") { (a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-            .setPrimaryClip(android.content.ClipData.newPlainText("ayet", full)); a.toast("Kopyalandı") }
-        act("Ezber") { addEzber(g) }
-        col.addView(acts)
+        small("Ezbere ekle") { addEzber(g) }
+        small("Ayet aralığı") { rangeMenu(g) }
+        if (mode == 2 && !showAr) small("Arapçası", keepOpen = true) { tv -> arTv.visibility = if (arTv.visibility == View.VISIBLE) View.GONE else View.VISIBLE; tv.text = if (arTv.visibility == View.VISIBLE) "Gizle" else "Arapçası" }
+        if (mode != 0) small("Mushafta") { mode = 0; build(); go(g) }
+        else small("Mealli") { mode = 1; build(); go(g) }
+        col.addView(more)
+
         d.setContentView(col)
         d.setOnDismissListener { onClose?.invoke() }
         d.window?.let { w ->
@@ -675,10 +699,106 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             w.setLayout(-1, -2); w.setGravity(Gravity.BOTTOM)
             w.attributes = w.attributes.apply { dimAmount = 0.25f }
             w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            val maxH = (a.resources.displayMetrics.heightPixels * 0.6).toInt()
-            col.post { if (col.height > maxH) w.setLayout(-1, maxH) }
         }
+        // uzun metinde düğmeler ekranın dışına düşmesin: metin alanı en çok ekranın %40'ı
+        val maxBody = (a.resources.displayMetrics.heightPixels * 0.4).toInt()
+        scroll.post { if (bodyCol.height > maxBody) scroll.layoutParams = scroll.layoutParams.apply { height = maxBody } }
         d.show()
+    }
+
+    // ---------------------------------------------------------------- paylaşım
+
+    private fun rangeRef(g0: Int, g1: Int): String {
+        val s = Quran.sureOf(g0); val a0 = g0 - s.start + 1; val a1 = g1 - s.start + 1
+        return if (g1 > g0) "${s.name} $a0–$a1" else "${s.name} $a0"
+    }
+
+    /** ar/tr: hangi dil; birden çok ayette numaralar eklenir */
+    private fun textOf(g0: Int, g1: Int, ar: Boolean, tr: Boolean): String {
+        val s = Quran.sureOf(g0); val multi = g1 > g0
+        val sb = StringBuilder()
+        if (ar) { sb.append((g0..g1).joinToString(" ") { Quran.ar[it] + " ﴿" + Quran.arDigits(it - s.start + 1) + "﴾" }) }
+        if (ar && tr) sb.append("\n\n")
+        if (tr) sb.append((g0..g1).joinToString(if (multi) "\n" else "") { (if (multi) "${it - s.start + 1}. " else "") + Quran.tr[it] })
+        sb.append("\n— ${rangeRef(g0, g1)}" + if (tr) " (Elmalılı meali)" else "")
+        return sb.toString()
+    }
+
+    /** Meal görünümünde önce Türkçe; diğerlerinde önce Arapça + Türkçe */
+    private fun formats(): List<Pair<String, Int>> {
+        val l = listOf("Türkçesi" to 0, "Arapçası ve Türkçesi" to 1, "Sadece Arapçası" to 2)
+        return if (mode == 2) l else listOf(l[1], l[0], l[2])
+    }
+
+    private fun shareMenu(g0: Int, g1: Int) {
+        val f = formats() + ("Resim kartı olarak" to 3)
+        a.choose("Paylaş · ${rangeRef(g0, g1)}", f.map { it.first }) { w ->
+            when (val k = f[w].second) {
+                3 -> shareImage(g0, g1)
+                else -> a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, textOf(g0, g1, k != 0, k != 2)), "Paylaş"))
+            }
+        }
+    }
+
+    private fun copyMenu(g0: Int, g1: Int) {
+        val f = formats()
+        a.choose("Kopyala · ${rangeRef(g0, g1)}", f.map { it.first }) { w ->
+            val k = f[w].second
+            (a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                .setPrimaryClip(android.content.ClipData.newPlainText("ayet", textOf(g0, g1, k != 0, k != 2)))
+            a.toast("Kopyalandı")
+        }
+    }
+
+    /** Aynı surede birden çok ayet: kaçıncı ayete kadar, sonra paylaş/kopyala/favori */
+    private fun rangeMenu(g: Int) {
+        val s = Quran.sureOf(g); val n = g - s.start + 1
+        if (n >= s.count) { a.toast("Surenin son ayeti"); return }
+        a.stepper("${s.name} $n'den itibaren", "Kaçıncı ayete kadar?", (n + 4).coerceAtMost(s.count), n + 1, s.count, "Seç") { e ->
+            val g1 = s.start + e - 1
+            a.choose(rangeRef(g, g1), listOf("Paylaş", "Kopyala", "Favorilere ekle", "Ezbere ekle")) { w ->
+                when (w) {
+                    0 -> shareMenu(g, g1)
+                    1 -> copyMenu(g, g1)
+                    2 -> { Favs.addText("ayet", textOf(g, g1, true, false).substringBefore("\n—") + "\n\n" + textOf(g, g1, false, true).substringBefore("\n—"), rangeRef(g, g1)); a.toast("Favorilere eklendi") }
+                    else -> {
+                        val l = Yol.ezberler()
+                        l += Yol.Ezber(System.currentTimeMillis(), "${rangeRef(g, g1)} · Kur'an ${s.no}:$n", false, 0, "")
+                        Yol.saveEzber(l); a.toast("Ezbere eklendi · Dava Yolum › Ezber")
+                    }
+                }
+            }
+        }
+    }
+
+    /** Ayet(ler)i krem zeminli bir kart resmi olarak paylaş */
+    private fun shareImage(g0: Int, g1: Int) {
+        val W = 1080
+        val unit = android.util.TypedValue.COMPLEX_UNIT_PX
+        val bg = Color.rgb(246, 238, 218); val fg = Color.rgb(38, 30, 20); val acc = Color.rgb(150, 100, 40)
+        val v = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(80, 90, 80, 70); setBackgroundColor(bg)
+            addView(TextView(a).apply {
+                text = textOf(g0, g1, true, false).substringBefore("\n—"); setTextSize(unit, if (g1 - g0 > 3) 46f else 58f); setTextColor(fg)
+                textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.RIGHT; justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
+                Quran.font?.let { typeface = it }; setLineSpacing(0f, 1.15f)
+            })
+            addView(View(a).apply { setBackgroundColor(acc) }, LinearLayout.LayoutParams(160, 3).apply { topMargin = 40; bottomMargin = 40; gravity = Gravity.CENTER_HORIZONTAL })
+            addView(TextView(a).apply { text = textOf(g0, g1, false, true).substringBefore("\n—"); setTextSize(unit, if (g1 - g0 > 3) 34f else 40f); setTextColor(fg); setLineSpacing(0f, 1.3f) })
+            addView(TextView(a).apply { text = rangeRef(g0, g1); setTextSize(unit, 36f); setTextColor(acc); setPadding(0, 36, 0, 0); typeface = Typeface.DEFAULT_BOLD })
+            addView(TextView(a).apply { text = "Elmalılı Hamdi Yazır meali"; setTextSize(unit, 26f); setTextColor(Color.rgb(140, 125, 100)); setPadding(0, 8, 0, 0) })
+        }
+        v.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        v.layout(0, 0, W, v.measuredHeight)
+        val f = runCatching {
+            val bmp = android.graphics.Bitmap.createBitmap(W, v.measuredHeight, android.graphics.Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(bmp))
+            java.io.File(Favs.dir(a), "paylas_ayet.png").also { out -> out.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        }.getOrNull() ?: run { a.toast("Resim oluşturulamadı"); return }
+        val i = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, FavProvider.uriFor(a, f))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        a.safeStart(Intent.createChooser(i, "Paylaş"))
     }
 
     private fun addEzber(g: Int) {
