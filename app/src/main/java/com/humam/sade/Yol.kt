@@ -129,6 +129,16 @@ object Yol {
         setNum("hatimPage", h); setNum("hatimCount", c)
     }
 
+    /** Meal okuması: Kur'an hatminden ayrı günlük sayı ve meal hatmi */
+    fun addMeal(n: Int) {
+        edit { it.put("meal", (it.optInt("meal") + n).coerceAtLeast(0)) }
+        var h = num("hatimMPage", 0) + n
+        var c = num("hatimMCount", 0)
+        while (h >= 604) { h -= 604; c++ }
+        if (h < 0) h = 0
+        setNum("hatimMPage", h); setNum("hatimMCount", c)
+    }
+
     fun addZikir(i: Int, n: Int) = edit { it.put("z$i", (it.optInt("z$i") + n).coerceAtLeast(0)) }
 
     /** Bekleme ekranındaki zikir, adı eşleşirse ilgili hedefe eklenir. */

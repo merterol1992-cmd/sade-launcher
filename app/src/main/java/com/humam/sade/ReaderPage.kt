@@ -283,7 +283,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         // ilk kez ulaşılan sayfa okunmuş sayılır
         if (dir > 0 && np > d.optInt("max", -1)) {
             d.put("max", np)
-            runCatching { if (quran) Yol.addKuran(1) else Yol.addKitap(1) }
+            if (!quran) runCatching { Yol.addKitap(1) }
             val today = Db.today()
             if (d.optString("day") != today) d.put("day", today).put("today", 0)
             d.put("today", d.optInt("today") + 1)
@@ -442,8 +442,14 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     val scaleNow get() = scale
     var onTapX: ((Float) -> Unit)? = null
     var onLong: (() -> Unit)? = null
+    /** Uzun basılan nokta, görüntü koordinatında */
+    var onLongAt: ((Float, Float) -> Unit)? = null
+    /** Yakınlaştırılmamışken yatay savurma: +1 sağa, -1 sola */
+    var onFlingX: ((Int) -> Unit)? = null
 
     fun setBitmap(b: Bitmap?) { bmp = b; scale = 1f; tx = 0f; ty = 0f; crop = null; invalidate() }
+    /** Görüntüyü yakınlaştırma ve konumu koruyarak değiştirir (vurgulama için) */
+    fun swapBitmap(b: Bitmap?) { bmp = b; invalidate() }
 
     // ---- kesme: parmakla dikdörtgen çiz
     var cropMode = false
@@ -499,7 +505,15 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
             tx = e.x - (e.x - tx) * f; ty = e.y - (e.y - ty) * f
             scale = ns; clamp(); invalidate(); return true
         }
-        override fun onLongPress(e: android.view.MotionEvent) { onLong?.invoke() }
+        override fun onLongPress(e: android.view.MotionEvent) {
+            onLong?.invoke()
+            val s = base() * scale
+            onLongAt?.invoke((e.x - tx) / s, (e.y - ty) / s)
+        }
+        override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+            if (scale <= 1.02f && Math.abs(vx) > 700 && Math.abs(vx) > Math.abs(vy) * 1.3f) { onFlingX?.invoke(if (vx > 0) 1 else -1); return true }
+            return false
+        }
     })
 
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
