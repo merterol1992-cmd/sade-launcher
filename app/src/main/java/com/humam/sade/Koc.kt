@@ -529,7 +529,7 @@ object Koc {
     private var pendKey: String? = null
     private var pendAt = 0L
 
-    private fun stats(): JSONObject = runCatching { JSONObject(Db.flagStr("nudgeStats").ifEmpty { "{}" }) }.getOrDefault(JSONObject())
+    private fun stats(): org.json.JSONObject = runCatching { org.json.JSONObject(Db.flagStr("nudgeStats").ifEmpty { "{}" }) }.getOrDefault(org.json.JSONObject())
 
     private fun pickSmart(tag: String, l: List<String>): String {
         val st = stats()
