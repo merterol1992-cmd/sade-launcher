@@ -533,7 +533,7 @@ class MainActivity : BaseActivity() {
         contentSrc = label("", 12f, Look.gray).apply { setPadding(0, dp(8), 0, 0) }
         contentCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = cardBg()
+            background = areaBg("ilim")
             setPadding(dp(20), dp(16), dp(20), dp(16))
             addView(contentText)
             addView(contentSrc)

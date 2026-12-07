@@ -27,11 +27,32 @@ object Look {
         "Daktilo" to "monospace"
     )
     val SIZES = arrayOf("Küçük", "Normal", "Büyük")
-    val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık")
+    val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık", "Bahar", "Bahar açık")
 
     /** Renkli temalarda uygulama ikonları gösterilir. */
     val icons: Boolean get() = when (Db.flagInt("iconMode")) { 1 -> true; 2 -> false; else -> Db.theme >= 2 }
-    val light: Boolean get() = Db.theme == 1 || Db.theme == 3
+    val light: Boolean get() = Db.theme == 1 || Db.theme == 3 || Db.theme == 5
+    /** Bahar teması: her alanın kartı kendi açık tonunda (çerçeve ve hafif dolgu) */
+    val pastel: Boolean get() = Db.theme >= 4
+
+    /** Alanlar ve varsayılan tonları (SWATCH sırası) */
+    val AREAS = listOf("ibadet" to "Namaz, ibadet", "kuran" to "Kur'an, meal", "dua" to "Dua, zikir", "ilim" to "İlim, hadis, kitap",
+        "kardes" to "Kardeşlik, infak", "gorev" to "Görevler", "uyari" to "Hatırlatma, uyarı", "genel" to "Diğer kartlar")
+    private val AREA_DEFAULT = mapOf("ibadet" to 0, "kuran" to 1, "dua" to 2, "ilim" to 3, "kardes" to 4, "gorev" to 5, "uyari" to 6, "genel" to 7)
+    val SWATCH = listOf("Yeşil" to Color.rgb(110, 200, 150), "Mavi" to Color.rgb(110, 170, 240), "Mor" to Color.rgb(175, 145, 235),
+        "Sarı" to Color.rgb(235, 200, 95), "Pembe" to Color.rgb(240, 130, 150), "Turkuaz" to Color.rgb(80, 195, 200),
+        "Turuncu" to Color.rgb(245, 160, 90), "Gri mavi" to Color.rgb(140, 160, 200), "Kırmızı" to Color.rgb(235, 105, 105), "Nane" to Color.rgb(120, 220, 190))
+    fun areaIndex(area: String): Int = Db.flagInt("pc_$area").let { if (it > 0) it - 1 else AREA_DEFAULT[area] ?: 7 }.coerceIn(0, SWATCH.size - 1)
+    private fun mix(a: Int, b: Int, t: Float) = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt())
+    /** Alanın yazı/vurgu rengi: Bahar'da alanın tonu, diğer temalarda vurgu */
+    fun areaColor(area: String): Int {
+        if (!pastel) return accent
+        val c = SWATCH[areaIndex(area)].second
+        return if (light) mix(c, Color.BLACK, 0.35f) else c
+    }
+    fun areaFill(area: String): Int { val c = SWATCH[areaIndex(area)].second; return if (light) mix(Color.WHITE, c, 0.13f) else Color.argb(32, Color.red(c), Color.green(c), Color.blue(c)) }
+    fun areaStroke(area: String): Int { val c = SWATCH[areaIndex(area)].second; return if (light) mix(Color.WHITE, c, 0.55f) else Color.argb(120, Color.red(c), Color.green(c), Color.blue(c)) }
     val colored: Boolean get() = Db.theme >= 2
 
     /** Favori görünümü: 0 kartlar, 1 simge ızgarası, 2 liste. Seçilmediyse temaya göre. */
@@ -110,6 +131,18 @@ object Look {
                 gray = Color.rgb(95, 102, 112); dim = Color.rgb(181, 186, 194)
                 card = Color.WHITE; cardStroke = Color.rgb(227, 230, 234)
                 accent = Color.rgb(26, 102, 232)
+            }
+            4 -> { // Bahar (koyu zemin, alanlar açık tonlarda)
+                bg = Color.rgb(17, 18, 23); fg = Color.rgb(240, 241, 245)
+                gray = Color.rgb(158, 162, 175); dim = Color.rgb(78, 82, 95)
+                card = Color.rgb(26, 28, 34); cardStroke = Color.rgb(44, 47, 56)
+                accent = Color.rgb(120, 175, 245)
+            }
+            5 -> { // Bahar açık
+                bg = Color.rgb(250, 248, 245); fg = Color.rgb(30, 30, 36)
+                gray = Color.rgb(102, 102, 114); dim = Color.rgb(192, 190, 198)
+                card = Color.WHITE; cardStroke = Color.rgb(230, 228, 224)
+                accent = Color.rgb(64, 118, 214)
             }
             else -> { // Siyah
                 bg = Color.BLACK; fg = Color.WHITE
@@ -203,12 +236,29 @@ fun Context.label(s: String, size: Float, color: Int = Look.fg): TextView =
         typeface = Look.font
     }
 
-/** Koyu, ikonsuz kart zemini. */
-fun Context.cardBg(radiusDp: Int = 14): GradientDrawable = GradientDrawable().apply {
+/** Kart zemini; Bahar temasında "diğer kartlar" tonunda. */
+fun Context.cardBg(radiusDp: Int = 14): GradientDrawable = if (Look.pastel) areaBg("genel", radiusDp) else GradientDrawable().apply {
     shape = GradientDrawable.RECTANGLE
     cornerRadius = dp(radiusDp).toFloat()
     setColor(Look.card)
     setStroke(dp(1), Look.cardStroke)
+}
+
+/** Alanın kartı: Bahar'da kendi açık tonunda çerçeve ve hafif dolgu; diğer temalarda normal kart */
+fun Context.areaBg(area: String, radiusDp: Int = 14): GradientDrawable {
+    if (!Look.pastel) return cardBg(radiusDp)
+    return GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(if (Look.light) Look.areaFill(area) else blend(Look.card, Look.areaFill(area)))
+        setStroke(dp(1), Look.areaStroke(area))
+    }
+}
+
+/** Saydam rengi kart zemininin üstüne yerleştirir */
+private fun blend(base: Int, over: Int): Int {
+    val a = Color.alpha(over) / 255f
+    return Color.rgb((Color.red(base) * (1 - a) + Color.red(over) * a).toInt(), (Color.green(base) * (1 - a) + Color.green(over) * a).toInt(), (Color.blue(base) * (1 - a) + Color.blue(over) * a).toInt())
 }
 
 /** Kısa dokunuş titreşimi (Ayarlar › Görünüm › Titreşim açıksa). */

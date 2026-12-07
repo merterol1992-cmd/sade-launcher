@@ -290,7 +290,7 @@ class TasksPage(private val a: Activity) {
     private fun cardBox(): LinearLayout {
         val c = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            background = a.cardBg(16)
+            background = a.areaBg("gorev", 16)
             setPadding(a.dp(16), a.dp(6), a.dp(16), a.dp(6))
         }
         list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))

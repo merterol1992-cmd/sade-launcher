@@ -33,7 +33,9 @@ class YolPage(private val a: Activity) {
 
     // ---- Ahiret Yolum'a özel açık yeşil, saydam görünüm; yeşil = tamam
     private val G get() = Look.accent
-    private fun greenBg(r: Int = 18): android.graphics.drawable.Drawable = a.cardBg(r)
+    /** Şu an çizilen alan (Bahar temasında kart tonu) */
+    private var area = "genel"
+    private fun greenBg(r: Int = 18): android.graphics.drawable.Drawable = a.areaBg(area, r)
 
     /** "Bu hafta" şeridi: dokunulduğunda ana ekran sayfası kaymasın */
     private var strip: android.widget.HorizontalScrollView? = null
@@ -88,6 +90,7 @@ class YolPage(private val a: Activity) {
         }
 
         // en üstte: bugün
+        area = "genel"
         bugunBlock(o)
 
         // bu hafta: yana kayan kartlar (öneri / hedef / mübarek gün / sünnet / On Tavsiye)
@@ -103,7 +106,9 @@ class YolPage(private val a: Activity) {
                 if (Yol.on("namaz")) "farz $farz/5" else null,
                 if (o.optBoolean("dua")) "dua ✓" else "dua",
                 if (Yol.on("zikir")) "zikir $zs/${Yol.zikirItems().size}" else null).joinToString(" · "), true)) {
+            area = "ibadet"
             if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat") || Yol.on("nafile")) namazBlock(o)
+            area = "dua"
             duaBlock(o)
             if (Yol.on("zikir")) zikirBlock(o)
         }
@@ -111,6 +116,7 @@ class YolPage(private val a: Activity) {
                 if (Yol.on("kuran")) "${o.optInt("kuran")}/${Yol.kuranGoal} sayfa" else null,
                 if (Yol.on("meal")) "meal ${o.optInt("meal")}/${Yol.mealGoal}" else null,
                 if (Yol.on("ezber")) Yol.ezberler().count { Yol.ezberDue(it) }.takeIf { it > 0 }?.let { "ezber $it tekrar" } else null).joinToString(" · "), false)) {
+            area = "kuran"
             if (Yol.on("kuran")) kuranBlock(o)
             if (Yol.on("meal")) mealBlock(o)
             if (Yol.on("ezber")) ezberBlock(o)
@@ -118,6 +124,7 @@ class YolPage(private val a: Activity) {
         if ((Yol.on("hadis") || Yol.on("arapca") || Yol.on("kitap")) && group("g_ilim", "İlim", listOfNotNull(
                 if (Yol.on("hadis")) (if (o.optBoolean("hadis")) "hadis ✓" else "hadis") else null,
                 if (Yol.on("kitap")) "kitap ${o.optInt("kitap")}/${Yol.kitapGoal}" else null).joinToString(" · "), false)) {
+            area = "ilim"
             if (Yol.on("hadis")) hadisBlock(o)
             if (Yol.on("arapca")) arapcaBlock(o)
             if (Yol.on("kitap")) kitapBlock(o)
@@ -127,9 +134,12 @@ class YolPage(private val a: Activity) {
                 if (Yol.on("ilgi") && dueP > 0) "$dueP kişi aranacak" else null,
                 if (Yol.on("oruc") && o.optBoolean("oruc")) "oruçlu" else null,
                 if (Yol.on("spor")) "spor ${Yol.sporThisWeek()}/${Yol.sporGoal}" else null).joinToString(" · "), false)) {
+            area = "kardes"
             if (Yol.on("ilgi")) ilgiBlock()
-            if (Yol.on("oruc")) orucBlock(o)
             if (Yol.on("infak", false)) infakBlock(o)
+            area = "ibadet"
+            if (Yol.on("oruc")) orucBlock(o)
+            area = "genel"
             if (Yol.on("spor")) sporBlock(o)
         }
         if (Yol.on("muhasebe") && Yol.muhasebeOpen() && Yol.muhasebeDone(o)) {
@@ -156,13 +166,14 @@ class YolPage(private val a: Activity) {
     /** Grup başlığı: büyük yeşil başlık, kapalıyken tek satır özet. Döndürür: açık mı */
     private fun group(key: String, title: String, summary: String, defaultOpen: Boolean): Boolean {
         val open = !Yol.collapsed(key, !defaultOpen)
+        val ga = when (key) { "g_ibadet" -> "ibadet"; "g_kuran" -> "kuran"; "g_ilim" -> "ilim"; else -> "kardes" }
         list.addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(14))
-            background = greenBg(16)
-            addView(a.label(title, 18f, G).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+            background = a.areaBg(ga, 16)
+            addView(a.label(title, 18f, if (Look.pastel) Look.areaColor(ga) else G).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
             addView(a.label(if (summary.isNotEmpty()) "  $summary" else "", 13f, Look.gray).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(a.label(if (open) "−" else "+", 20f, G))
+            addView(a.label(if (open) "−" else "+", 20f, if (Look.pastel) Look.areaColor(ga) else G))
             setOnClickListener { a.buzz(); Yol.setCollapsed(key, open); refresh() }
         }, lp(22))
         return open
@@ -210,6 +221,7 @@ class YolPage(private val a: Activity) {
 
     /** Bu hafta kartlarını yana kayan bir şeride toplar */
     private fun buHaftaStrip() {
+        area = "genel"
         val before = list.childCount
         buHaftaBlock()
         val added = (before until list.childCount).map { list.getChildAt(it) }
@@ -394,6 +406,7 @@ class YolPage(private val a: Activity) {
 
     /** Haftanın unutulmuş sünneti: hayatında olmayanlardan; her gün "bugün yaptım", yerleşince "hayatımda var" */
     private fun sunnetBlock() {
+        val prevArea = area; area = "ibadet"
         val s = Sunnetler.current()
         val o = Yol.day()
         val week = (0..6).count { Yol.day(Yol.dayKey(it)).optString("sunY") == s[0] }
@@ -432,6 +445,7 @@ class YolPage(private val a: Activity) {
                 })
             })
         }, lp(10))
+        area = prevArea
     }
 
     // ---------------------------------------------------------------- parçalar
@@ -1096,7 +1110,7 @@ class YolPage(private val a: Activity) {
 
     private fun card(): LinearLayout = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
-        background = greenBg()
+        background = a.areaBg(area, 18)
         setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))
     }
 
