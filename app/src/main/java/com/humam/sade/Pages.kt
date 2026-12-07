@@ -139,6 +139,23 @@ class TasksPage(private val a: Activity) {
             list.addView(a.label("Bugünün işleri bitti. Sosyal medya serbest (modun izin verdiği kadar).", 12f, Look.accent).apply { setPadding(0, a.dp(6), 0, 0) })
         }
 
+        // gelen kutusu: yakalanan fikirler burada ayıklanır (göreve, nota ya da silinir)
+        if (Fikir.enabled) {
+            val items = Fikir.inbox()
+            val ih = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6)) }
+            ih.addView(a.label("GELEN KUTUSU" + if (items.isNotEmpty()) "  ${items.size}" else "", 12f, if (items.isNotEmpty()) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            ih.addView(a.label("+", 22f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { FikirActivity.open(a) } })
+            list.addView(ih)
+            val ic = cardBox()
+            if (items.isEmpty()) ic.addView(a.label("Aklına geleni ana ekrandaki ampulle ya da bildirim panelindeki \"Fikir\" kutucuğuyla yakala; burada ayıkla.", 14f, Look.dim).apply {
+                setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { FikirActivity.open(a) }
+            })
+            else {
+                for (it in items.take(5)) ic.addView(a.label("•  " + it.text, 15f).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, a.dp(8), 0, a.dp(8)); setOnClickListener { FikirActivity.open(a) } })
+                ic.addView(a.label(if (items.size > 5) "Tümü (${items.size}) · ayıkla  ›" else "Ayıkla  ›", 14f, Look.accent).apply { setPadding(0, a.dp(6), 0, a.dp(6)); setOnClickListener { FikirActivity.open(a) } })
+            }
+        }
+
         // yaklaşan hatırlatıcılar
         val up = Goals.upcoming().take(5)
         if (up.isNotEmpty()) {

@@ -32,12 +32,8 @@ class YolPage(private val a: Activity) {
     private val VAKIT = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")
 
     // ---- Ahiret Yolum'a özel açık yeşil, saydam görünüm; yeşil = tamam
-    private val G = android.graphics.Color.rgb(76, 175, 122)
-    private fun greenBg(r: Int = 18): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = a.dp(r).toFloat()
-        if (Look.light) { setColor(android.graphics.Color.rgb(238, 247, 241)); setStroke(a.dp(1), android.graphics.Color.rgb(207, 233, 216)) }
-        else { setColor(android.graphics.Color.argb(26, 76, 175, 122)); setStroke(a.dp(1), android.graphics.Color.argb(60, 76, 175, 122)) }
-    }
+    private val G get() = Look.accent
+    private fun greenBg(r: Int = 18): android.graphics.drawable.Drawable = a.cardBg(r)
 
     /** "Bu hafta" şeridi: dokunulduğunda ana ekran sayfası kaymasın */
     private var strip: android.widget.HorizontalScrollView? = null
@@ -127,13 +123,11 @@ class YolPage(private val a: Activity) {
             if (Yol.on("kitap")) kitapBlock(o)
         }
         val dueP = Yol.people().count { Yol.due(it) }
-        if ((Yol.on("oruc") || Yol.on("infak", false) || Yol.on("ilgi") || Fikir.enabled || Yol.on("spor")) && group("g_hayat", "Hayat", listOfNotNull(
+        if ((Yol.on("oruc") || Yol.on("infak", false) || Yol.on("ilgi") || Yol.on("spor")) && group("g_hayat", "Hayat", listOfNotNull(
                 if (Yol.on("ilgi") && dueP > 0) "$dueP kişi aranacak" else null,
-                if (Fikir.enabled && Fikir.inbox().isNotEmpty()) "${Fikir.inbox().size} fikir" else null,
                 if (Yol.on("oruc") && o.optBoolean("oruc")) "oruçlu" else null,
                 if (Yol.on("spor")) "spor ${Yol.sporThisWeek()}/${Yol.sporGoal}" else null).joinToString(" · "), false)) {
             if (Yol.on("ilgi")) ilgiBlock()
-            if (Fikir.enabled) inboxBlock()
             if (Yol.on("oruc")) orucBlock(o)
             if (Yol.on("infak", false)) infakBlock(o)
             if (Yol.on("spor")) sporBlock(o)
@@ -231,7 +225,7 @@ class YolPage(private val a: Activity) {
         val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
         cards.forEachIndexed { i, v ->
             v.layoutParams = LinearLayout.LayoutParams(w, WRAP).apply { if (i > 0) leftMargin = a.dp(10) }
-            if (v.background !is GradientDrawable || v.background == null) v.background = greenBg()
+            if (v.background == null) v.background = greenBg()
             row.addView(v)
         }
         val dots = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, a.dp(8), 0, 0) }
@@ -242,17 +236,38 @@ class YolPage(private val a: Activity) {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (i == sel) G else Look.dim) }
             }, LinearLayout.LayoutParams(a.dp(6), a.dp(6)).apply { leftMargin = a.dp(3); rightMargin = a.dp(3) })
         }
+        var cur = 0
         val sv = object : android.widget.HorizontalScrollView(a) {
+            var x0 = 0f; var y0 = 0f; var horiz = false
+            override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
+                // küçük yatay hareketi hemen sahiplen: dikey kaydırma çalmasın
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; horiz = false }
+                    android.view.MotionEvent.ACTION_MOVE -> if (!horiz && Math.abs(e.x - x0) > a.dp(6) && Math.abs(e.x - x0) > Math.abs(e.y - y0)) {
+                        horiz = true; parent?.requestDisallowInterceptTouchEvent(true); return true
+                    }
+                }
+                return super.onInterceptTouchEvent(e)
+            }
             override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+                if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { x0 = e.x; y0 = e.y }
+                if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) parent?.requestDisallowInterceptTouchEvent(true)
                 val r = super.onTouchEvent(e)
                 if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
-                    // en yakın karta yapış
+                    // kısa bir kaydırma (kart genişliğinin %12'si) bile sonraki/önceki karta geçirir
                     val step = w + a.dp(10)
-                    val i = ((scrollX + step / 2) / step).coerceIn(0, cards.size - 1)
+                    val dx = e.x - x0
+                    val i = when {
+                        dx < -w * 0.12f -> cur + 1
+                        dx > w * 0.12f -> cur - 1
+                        else -> ((scrollX + step / 2) / step)
+                    }.coerceIn(0, cards.size - 1)
+                    cur = i
                     post { smoothScrollTo(i * step, 0); paintDots(i) }
                 }
                 return r
             }
+            override fun fling(velocityX: Int) { /* yapışma kendimiz */ }
         }.apply { isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(row) }
         strip = sv
         // kartlar aynı yükseklikte: en uzunu belirler
