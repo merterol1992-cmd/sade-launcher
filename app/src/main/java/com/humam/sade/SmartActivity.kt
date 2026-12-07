@@ -89,6 +89,8 @@ class SmartActivity : BaseActivity() {
         pages += { pGoals() }
         pages += { pTempo() }
         pages += { pAI() }
+        pages += { pTrigger() }
+        pages += { pBed() }
         if (Auto.telegramInstalled().isNotEmpty()) pages += { pTelegram() }
         pages += { pNeeded() }
         pages += { pAnalyze() }
@@ -137,7 +139,9 @@ class SmartActivity : BaseActivity() {
         setNext(true)
         pages[idx]()
         drawProgress()
-        scroll.scrollTo(0, 0)
+        // aynı sayfada seçim yapınca başa kaymasın; yalnızca sayfa değişince başa
+        if (idx != lastIdx || pages.size != lastSize) scroll.scrollTo(0, 0)
+        lastIdx = idx; lastSize = pages.size
         body.animate().alpha(1f).setDuration(220).start()
     }
 
@@ -248,6 +252,33 @@ class SmartActivity : BaseActivity() {
                 override fun afterTextChanged(e: android.text.Editable?) { Db.setFlagStr("myWhy", e?.toString()?.take(140) ?: "") }
             })
         }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private var lastIdx = -1
+    private var lastSize = -1
+
+    private fun pTrigger() {
+        step("Soru · Seni ne çekiyor")
+        h1("Telefonu çoğu zaman neden açıyorsun?")
+        p("Dürüst cevap, doğru çözümü getirir. Birden fazla seçebilirsin.")
+        space(6)
+        Smart.TRIGGERS.forEachIndexed { i, (t, d) ->
+            val on = Db.flagInt("trig") and (1 shl i) != 0
+            option(t, d, on, multi = true) { Db.setFlagInt("trig", Db.flagInt("trig") xor (1 shl i)); render() }
+        }
+    }
+
+    private fun pBed() {
+        step("Soru · Gece ve sabah")
+        h1("Gece telefon nerede duruyor?")
+        listOf("Yatağın yanında, elimin altında", "Odada ama uzakta", "Başka odada").forEachIndexed { i, t ->
+            option(t, null, Db.flagInt("bed") == i + 1) { Db.setFlagInt("bed", i + 1); render() }
+        }
+        space(16)
+        label2("Sabah uyanınca ilk iş telefona mı bakıyorsun?")
+        listOf("Evet, çoğu zaman", "Bazen", "Hayır").forEachIndexed { i, t ->
+            option(t, null, Db.flagInt("morn") == i + 1) { Db.setFlagInt("morn", i + 1); render() }
+        }
     }
 
     private fun pTelegram() {

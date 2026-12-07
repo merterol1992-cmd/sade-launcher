@@ -254,7 +254,7 @@ class TasksPage(private val a: Activity) {
     /** Grubun tonu: seçilen renk; seçilmediyse Bahar temasında sıradaki pastel, diğer temalarda yok */
     private fun groupTone(g: Goal, i: Int): Int? = when {
         g.color >= 0 -> Look.SWATCH[g.color.coerceIn(0, Look.SWATCH.size - 1)].second
-        Look.colored -> Look.SWATCH[Math.floorMod(i, Look.SWATCH.size)].second
+        Look.colored -> Look.SWATCH[Math.floorMod(i, 10)].second
         else -> null
     }
 

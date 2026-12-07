@@ -195,6 +195,14 @@ object Smart {
         if (s.ybMiss >= 3) f += Finding("Ahiret Yolu kilidi tutmuyor", "Son 7 günde ${s.ybMiss} kez kilitli iş gün bitmeden yapılmadı. Daha az iş ya da \"saate kadar\" kilit daha gerçekçi olabilir.", 1)
         else if (s.ybOk >= 5) f += Finding("Ahiret Yolu kilidi tuttu", "Bu hafta ${s.ybOk} kilitli işin tamamı sosyal medyadan önce yapıldı.", 0)
         Koc.bestNudge()?.let { (t, r) -> if (r >= 30) f += Finding("Seni en çok durduran söz", "\u201c$t\u201d · gösterildiğinde %$r oranında bıraktın. Bildirimler bu sözü daha sık seçiyor.", 0) }
+        val tr = Db.flagInt("trig")
+        TRIGGERS.indices.filter { tr and (1 shl it) != 0 }.take(2).forEach { i -> f += Finding("Seni çeken: ${TRIGGERS[i].first.lowercase(java.util.Locale("tr"))}", TRIGGER_TIP[i], 1) }
+        if (Db.flagInt("bed") == 1) f += Finding("Telefon yatağın yanında", "Gece kaydırmasının en kolay çaresi telefonu yatak odası dışında şarj etmek. Alarm için ucuz bir çalar saat yeter.", 1)
+        if (Db.flagInt("morn") == 1) f += Finding("Sabah ilk iş telefon", "Güne ekranla başlamak bütün günün dikkatini dağıtır. Sabah namazından sonraki ilk yarım saati telefonsuz geçirmeyi dene.", 1)
+        val bt = Reels.sum("blockTry", 7); val ac = Reels.sum("acil", 7); val ea = Reels.sum("earn", 7)
+        if (bt >= 20) f += Finding("Engele çarpma", "Bu hafta engel ekranına $bt kez geldin. Kapalı saatlerde el alışkanlıkla uzanıyor; o saatlerde telefonu uzağa koymak işe yarar.", 1)
+        if (ac >= 5) f += Finding("Acil izin sık", "Bu hafta $ac kez \"acil işim var\" dedin. Gerçekten acilse plan saatlerini birlikte gözden geçirelim.", 2)
+        if (ea > 0) f += Finding("Hakkını hayırla kazandın", "Bu hafta $ea kez zikir ya da Kur'an karşılığında izin aldın. Allah kabul etsin.", 0)
         val pl = periodLog()
         if (pl.size >= 2) f += Finding("Sık dönem", "Son 30 günde ${pl.size} dönem açıldı (${pl.joinToString { it.second }}). Dönem istisnadır; sık açılınca plan kendi kurallarını kaybeder.", 2)
         else if (pl.isNotEmpty() && Reels.sum("period", 7) > 0) f += Finding("Bu hafta dönem açıldı", "${pl.last().second}. Bitince plan normal saatlerine döner.", 0)
@@ -681,6 +689,22 @@ object Smart {
         if (m.dnd || m.mute) parts += "bildirimler susar"
         return parts.joinToString(" · ").ifEmpty { "kısıt yok" }
     }
+
+    /** Telefonu açtıran sebepler (kişinin kendi beyanı) ve her birine göre tavsiye */
+    val TRIGGERS = listOf(
+        "Can sıkıntısı" to "boş kalınca elim gidiyor",
+        "Yorgunluk, kaçış" to "dinlenmek ya da bir şeyden kaçmak için",
+        "Yalnızlık" to "biriyle bağ kurmak için",
+        "Bildirim gelince" to "bir bildirim beni içeri çekiyor",
+        "Alışkanlık" to "farkında olmadan açıyorum",
+        "İş ve ders" to "gerçekten iş için, sonra takılıyorum")
+    private val TRIGGER_TIP = listOf(
+        "Can sıkıntısı için hazır bir yedek belirle: bir sayfa Kur'an, kısa bir yürüyüş, bir kitap. Bekleme ekranında \"Boş vakit\" seçince önce bunlar önerilir.",
+        "Yorgunken açılan ekran dinlendirmez; 10 dakika göz kapamak ya da abdest tazelemek daha çok dinlendirir.",
+        "Yalnız hissettiğinde ekran yerine bir kardeşini ara. Ahiret Yolu'ndaki hal hatır listesi tam bunun için.",
+        "Seni bildirimler çekiyorsa, öncelikli olmayanları bekletmek yeterli: Ayarlar › Gelişmiş › Bildirimler.",
+        "Farkında olmadan açıyorsan bekleme ekranı tam sana göre: her açılışta bir an durdurur. Dikkat dağıtıcıları ana ekrandan kaldırmak da işe yarar.",
+        "İş için açıp takılıyorsan bekleme ekranında \"iş/ders\" seç: kısa videoya geçince uyarır, sürerse kapatır.")
 
     /** Kişinin kendi cümlesi: "Bunu neden istiyorum?" (bildirimlerde ve engel ekranında hatırlatılır) */
     fun myWhy(): String = Db.flagStr("myWhy").trim()

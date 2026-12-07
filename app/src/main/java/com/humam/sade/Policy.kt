@@ -152,6 +152,17 @@ object Policy {
         val c = Db.cfg(pkg)
         val a = current(now)
         if (c.block) return Decision.Block("Bu uygulama her zaman engelli.", null)
+        // engel ekranından kazanılan izin: bir sayfa Kur'an okunduysa 15 dk
+        runCatching {
+            val e = Db.flagStr("earnK").split('|')
+            if (e.size == 3 && e[0] == pkg && e[2] == Db.today()) {
+                Yol.init(ctx)
+                if (Yol.day().optInt("kuran") > (e[1].toIntOrNull() ?: 0)) {
+                    Db.setFlagStr("earnK", ""); Db.logInc("earn"); Db.setFlagInt("earnTotal", Db.flagInt("earnTotal") + 1); Db.setGrant(pkg, now + 15 * 60_000L)
+                }
+            }
+        }
+        if (Db.grantUntil(pkg) > now) return Decision.Allow
         val kind = Auto.kindOf(pkg)
         // İş/ders istisnası: dernek hesabı, ders videosu gibi işler için mod engeli ve görev kilidi
         // "yalnızca iş/ders niyetiyle" açılmaya döner. Namaz, Uyku ve Sessizlik'te geçerli değildir

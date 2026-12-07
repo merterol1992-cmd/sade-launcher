@@ -35,7 +35,7 @@ object Koc {
         "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)",
         "duaHatir" to "Dua: üç gündür dua işaretlenmediyse",
         "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı",
-        "risk" to "Zor saatin yaklaşırken önceden hatırlatma")
+        "risk" to "Zor saatin yaklaşırken önceden hatırlatma", "basari" to "Başarılar: rozet ve tebrik")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
     /** Telefon kullanımı uyarıları için günlük sınır; SINIRSIZ = sınır yok */
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 8 else it }
@@ -261,6 +261,16 @@ object Koc {
             if (open.isNotEmpty() && send(ctx, "ybKilit", false, "Önce: " + open.joinToString { YolBugun.name(it.k) },
                     "Bugüne kilitle aldığın iş bekliyor. Bitince sosyal medya, video ve oyun açılır.",
                     Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TASKS))) return
+        }
+
+        // ---- başarılar: yeni rozet kutlaması (saatte bir bakılır)
+        if (now - lastBadgeCheck > 3_600_000L && min in 8 * 60 until 22 * 60) {
+            lastBadgeCheck = now
+            val neu = runCatching { Basari.check(ctx) }.getOrDefault(emptyList())
+            neu.firstOrNull()?.let { r ->
+                val reward = if (r.reward >= 0) " Ödül: yeni renk \u201c${Basari.EXTRA[r.reward].first}\u201d açıldı (Ayarlar › Tema › Alan renkleri)." else ""
+                if (send(ctx, "basari", false, "Maşallah! Rozet: ${r.title}", r.desc + ". " + listOf("Allah bereket versin.", "Böyle devam.", "Gurur duydum.", "Bu emeğin karşılığını Allah versin.").random() + reward)) return
+            }
         }
 
         // ---- zor saat: en çok kaydırdığın saatten 15 dk önce, önceden bir niyet (bir kez)
@@ -526,6 +536,7 @@ object Koc {
      * Sonraki seçimlerde çoğunlukla en çok işe yarayan söz seçilir (arada bir yenileri de denenir).
      * Kişinin kendi cümlesi ("neden istiyorum") de bir söz gibi yarışır. Hepsi telefonda, kişinin kendi davranışından.
      */
+    private var lastBadgeCheck = 0L
     private var pendKey: String? = null
     private var pendAt = 0L
 

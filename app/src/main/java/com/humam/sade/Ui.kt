@@ -39,7 +39,8 @@ object Look {
     val AREAS = listOf("ibadet" to "Namaz, ibadet", "kuran" to "Kur'an, meal", "dua" to "Dua, zikir", "ilim" to "İlim, hadis, kitap",
         "kardes" to "Kardeşlik, infak", "gorev" to "Görevler", "uyari" to "Hatırlatma, uyarı", "genel" to "Diğer kartlar")
     private val AREA_DEFAULT = mapOf("ibadet" to 0, "kuran" to 1, "dua" to 2, "ilim" to 3, "kardes" to 4, "gorev" to 5, "uyari" to 6, "genel" to 7)
-    val SWATCH = listOf("Yeşil" to Color.rgb(110, 200, 150), "Mavi" to Color.rgb(110, 170, 240), "Mor" to Color.rgb(175, 145, 235),
+    val SWATCH: List<Pair<String, Int>> get() = BASE_SWATCH + runCatching { Basari.unlocked() }.getOrDefault(emptyList())
+    private val BASE_SWATCH = listOf("Yeşil" to Color.rgb(110, 200, 150), "Mavi" to Color.rgb(110, 170, 240), "Mor" to Color.rgb(175, 145, 235),
         "Sarı" to Color.rgb(235, 200, 95), "Pembe" to Color.rgb(240, 130, 150), "Turkuaz" to Color.rgb(80, 195, 200),
         "Turuncu" to Color.rgb(245, 160, 90), "Gri mavi" to Color.rgb(140, 160, 200), "Kırmızı" to Color.rgb(235, 105, 105), "Nane" to Color.rgb(120, 220, 190))
     fun areaIndex(area: String): Int = Db.flagInt("pc_$area").let { if (it > 0) it - 1 else AREA_DEFAULT[area] ?: 7 }.coerceIn(0, SWATCH.size - 1)

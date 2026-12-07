@@ -135,10 +135,15 @@ class GateActivity : BaseActivity() {
         if (reason != null) {
             col.addView(label(name, 34f).apply { typeface = Look.thin })
             col.addView(label(reason, 18f, Look.gray).apply { setPadding(0, dp(16), 0, dp(4)) })
-            // sebebe göre bir kardeş nasihati
+            // kaçıncı deneme (her giriş sayılır)
+            val tries = Db.incBlockTry(pkg)
+            if (tries > 1) col.addView(label("Bugün bu uygulamayı $tries. kez denedin.", 14f, Look.amber).apply { setPadding(0, dp(6), 0, 0) })
+            // sebebe göre bir kardeş nasihati: sakin, renkli bir kartta
             col.addView(label(Texts.blockAdvice(reason, intent.getBooleanExtra(TASKS, false)), 21f, Look.fg).apply {
-                setLineSpacing(0f, 1.25f); setPadding(0, dp(18), 0, dp(24))
-            })
+                setLineSpacing(0f, 1.3f); setPadding(dp(20), dp(22), dp(20), dp(22))
+                background = tintBg(Look.SWATCH[if (reason.contains("Uyku") || reason.contains("uyku")) 7 else 0].second, 20, force = true)
+            }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18); bottomMargin = dp(18) })
+            earnOptions(col, reason, intent.getBooleanExtra(TASKS, false))
             if (intent.getBooleanExtra(TASKS, false)) {
                 col.addView(label("Görevlere git  ›", 22f).apply {
                     setPadding(0, dp(12), 0, dp(12))
@@ -218,7 +223,7 @@ class GateActivity : BaseActivity() {
         }
 
         // durup düşündüren soru (her açılışta farklı)
-        col.addView(label(Texts.QUESTIONS[(System.currentTimeMillis() / 1000 % Texts.QUESTIONS.size).toInt()], 19f, Look.fg).apply {
+        col.addView(label(Texts.question(), 19f, Look.fg).apply {
             gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(dp(8), dp(4), dp(8), dp(8))
             typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.ITALIC)
         })
@@ -402,12 +407,104 @@ class GateActivity : BaseActivity() {
         // Bekleme ekranında vazgeçmek haftalık muhasebede sayılır (engel ekranı hariç)
         if (!cancelled && ::countTv.isInitialized) {
             Db.logInc("cancel"); cancelled = true
+            Db.setFlagInt("cancelTotal", Db.flagInt("cancelTotal") + 1)
             // vazgeçmek en değerli davranış: kısa bir teşekkür
             val n = Db.logDay(Db.today()).optInt("cancel")
-            android.widget.Toast.makeText(this, (if (n > 1) "Bugün $n. vazgeçiş. " else "") + Texts.LEAVE.random(), android.widget.Toast.LENGTH_LONG).show()
+            thanks(Texts.LEAVE.random(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
+            return
         }
         goHome()
         finish()
+    }
+
+    /**
+     * Engel ekranında "bir şey mi lazım?": 33 zikir ya da bir sayfa Kur'an karşılığı 15 dk (günde en çok 3),
+     * gerçekten acil iş için bekleyerek 5 dk (günde en çok 2). Uyku ve namaz vaktinde yalnızca acil.
+     * Kilit ve görev engellerinde yok: orada çözüm işin kendisi. Hepsi haftalık kontrolde görünür.
+     */
+    private fun earnOptions(col: LinearLayout, reason: String, tasks: Boolean) {
+        if (tasks || reason.startsWith("Önce:") || reason.contains("her zaman engelli")) return
+        val m = runCatching { Policy.current().mode }.getOrNull()
+        val strict = m != null && (Policy.isSleep(m) || m.id == Db.PRAYER_MODE)
+        val day = Db.logDay(Db.today())
+        val earnLeft = 3 - day.optInt("earn"); val acilLeft = 2 - day.optInt("acil")
+        if ((strict || earnLeft <= 0) && acilLeft <= 0) return
+        col.addView(label("Bir şey mi lazım?", 15f, Look.gray).apply { setPadding(0, dp(6), 0, dp(4)) })
+        if (!strict && earnLeft > 0) {
+            col.addView(label("33 zikir çek, 15 dk açılsın  ›", 18f, Look.areaColor("dua")).apply {
+                setPadding(0, dp(10), 0, dp(10)); setOnClickListener { buzz(); earnByZikir() }
+            })
+            if (Db.featYol && Yol.on("kuran")) col.addView(label("Bir sayfa Kur'an oku, 15 dk açılsın  ›", 18f, Look.areaColor("kuran")).apply {
+                setPadding(0, dp(10), 0, dp(10))
+                setOnClickListener {
+                    buzz()
+                    Yol.init(this@GateActivity)
+                    Db.setFlagStr("earnK", "$pkg|${Yol.day().optInt("kuran")}|${Db.today()}")
+                    toast("Bir sayfa oku; döndüğünde 15 dk açık olacak")
+                    startActivity(Intent(this@GateActivity, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_KURAN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    finish()
+                }
+            })
+        }
+        if (acilLeft > 0) col.addView(label("Acil işim var · 5 dk  ›", 16f, Look.gray).apply {
+            setPadding(0, dp(10), 0, dp(10))
+            setOnClickListener {
+                looseConfirm("Gerçekten acil mi?", "5 dakika açılır; kısa videoya kayarsan kapanır. Haftalık kontrolde görünür. Bugün $acilLeft hakkın var.") {
+                    Db.logInc("acil"); grantAndOpen(5)
+                }
+            }
+        })
+    }
+
+    private fun grantAndOpen(min: Int) {
+        Db.setGrant(pkg, System.currentTimeMillis() + min * 60_000L)
+        FocusService.poke()
+        toast("$min dk açık")
+        Apps.start(this, key, pkg)
+        finish()
+    }
+
+    /** 33 zikir: her dokunuş bir; bitince 15 dk */
+    private fun earnByZikir() {
+        var n = 0
+        val zk = listOf("Sübhânallah", "Elhamdülillah", "Allahu ekber")
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+            setPadding(dp(32), dp(32), dp(32), dp(32)); setBackgroundColor(Look.bg)
+        }
+        val name = label(zk[0], 30f, Look.fg).apply { gravity = android.view.Gravity.CENTER }
+        val cnt = label("0 / 33", 56f, Look.areaColor("dua")).apply { gravity = android.view.Gravity.CENTER; typeface = Look.thin; setPadding(0, dp(12), 0, dp(12)) }
+        box.addView(name); box.addView(cnt)
+        box.addView(label("ekrana dokun · her dokunuş bir zikir", 14f, Look.gray).apply { gravity = android.view.Gravity.CENTER })
+        box.setOnClickListener {
+            if (n >= 33) return@setOnClickListener
+            n++; buzz()
+            name.text = zk[((n - 1) / 11).coerceAtMost(2)]
+            cnt.text = "$n / 33"
+            if (n == 33) {
+                Db.logInc("earn"); Db.setFlagInt("earnTotal", Db.flagInt("earnTotal") + 1)
+                cnt.text = "✓"
+                box.postDelayed({ grantAndOpen(15) }, 700)
+            }
+        }
+        setContentView(box)
+    }
+
+    /** Vazgeçince: sözü tam ekranda, rahat okunur biçimde birkaç saniye göster; dokununca kapanır */
+    private fun thanks(text: String, sub: String) {
+        handler.removeCallbacksAndMessages(null)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+            setPadding(dp(36), dp(36), dp(36), dp(36)); setBackgroundColor(Look.bg)
+        }
+        box.addView(label("✓", 54f, Look.areaColor("ibadet")).apply { gravity = android.view.Gravity.CENTER; typeface = Look.thin })
+        box.addView(label(text, 26f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.3f); setPadding(0, dp(18), 0, dp(14)) })
+        box.addView(label(sub, 15f, Look.gray).apply { gravity = android.view.Gravity.CENTER })
+        val close = { if (!isFinishing) { goHome(); finish() } }
+        box.setOnClickListener { close() }
+        setContentView(box)
+        box.alpha = 0f; box.animate().alpha(1f).setDuration(250).start()
+        box.postDelayed({ close() }, 4500)
     }
 
     override fun onBack() = leave()
@@ -450,6 +547,20 @@ class GateActivity : BaseActivity() {
             // kendi sözün varsa bazen onu hatırlat
             Smart.myWhy().takeIf { it.isNotEmpty() && Math.random() < 0.35 }?.let { return "Kendi sözün: \u201c$it\u201d" }
             return pool.random()
+        }
+
+        /** Kişinin beyan ettiği sebebe göre soru (yarı yarıya), yoksa genel */
+        fun question(): String {
+            val tr = Db.flagInt("trig")
+            val own = listOf(
+                "Canın mı sıkıldı? Sıkıntının ilacı ekran değil; bir sayfa Kur'an?",
+                "Yorgun musun? Ekran dinlendirmez; beş dakika göz kapat.",
+                "Biriyle konuşmak mı istiyorsun? Bir kardeşini ara.",
+                "Bir bildirim mi çekti seni? Önce ona bak, sonra çık.",
+                "El alışkanlıkla mı uzandı? Fark ettin; bu bile bir kazanç.",
+                "İş için mi açıyorsun? O zaman iş bitince çık; söz mü?")
+            val mine = own.indices.filter { tr and (1 shl it) != 0 }
+            return if (mine.isNotEmpty() && Math.random() < 0.5) own[mine.random()] else QUESTIONS.random()
         }
 
         /** Durup düşündüren sorular */

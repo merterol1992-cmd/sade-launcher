@@ -373,6 +373,16 @@ object Db {
         get() = int("workCap", 180)
         set(v) = putInt("workCap", v.coerceIn(0, 600))
 
+    /** Engel ekranından kazanılan/acil kısa izin */
+    fun grantUntil(pkg: String): Long = sp.getLong("grant_$pkg", 0L)
+    fun setGrant(pkg: String, until: Long) = sp.edit().putLong("grant_$pkg", until).apply()
+
+    /** Engel ekranına bugün kaçıncı geliş */
+    fun incBlockTry(pkg: String): Int {
+        logInc("blockTry"); logInc("blk:$pkg")
+        return logDay(today()).optInt("blk:$pkg")
+    }
+
     fun isWork(pkg: String): Boolean = sp.getBoolean("sessW_$pkg", false) && sessionEnd(pkg) > System.currentTimeMillis()
     fun setWork(pkg: String, v: Boolean) = sp.edit().putBoolean("sessW_$pkg", v).apply()
 

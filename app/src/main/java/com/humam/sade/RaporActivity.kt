@@ -134,6 +134,17 @@ class RaporActivity : Activity() {
             list.addView(card().apply { seri.forEach { addView(label(it, 15f).apply { setPadding(0, dp(3), 0, dp(3)) }) } }, lp(6))
         }
 
+        // başarılar: kazanılanlar renkli, kalanlar soluk (hedef olsun)
+        section("Başarılar")
+        val got = Basari.earned()
+        list.addView(card().apply {
+            for (r in Basari.ALL) {
+                val have = r.id in got
+                addView(label((if (have) "★  " else "☆  ") + r.title, 16f, if (have) Look.areaColor("ilim") else Look.dim).apply { setPadding(0, dp(5), 0, 0) })
+                addView(label(r.desc + if (r.reward >= 0) " · ödül: ${Basari.EXTRA[r.reward].first} rengi" else "", 13f, if (have) Look.gray else Look.dim).apply { setPadding(dp(22), 0, 0, dp(4)) })
+            }
+        }, lp(6))
+
         val past = Rehber.past()
         if (past.isNotEmpty()) {
             section("Geçmiş haftalık hedefler")
