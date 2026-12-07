@@ -18,6 +18,8 @@ class GateActivity : BaseActivity() {
         private const val KEY = "key"
         private const val EXPIRED = "expired"
         private const val REASON = "reason"
+        /** Bekleme ekranının açıklaması: engel ekranının REASON'ı ile aynı anahtar olursa bekleme ekranı engel ekranı gibi açılır */
+        private const val F_REASON = "fReason"
         private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 
         val INTENTS = arrayOf("Mesaj / paylaşım", "Dernek / okul işi", "Ders / sohbet", "Boş vakit")
@@ -30,7 +32,7 @@ class GateActivity : BaseActivity() {
         fun friction(ctx: Context, pkg: String, key: String?, expired: Boolean, workOnly: Boolean = false, reason: String? = null, over: String? = null): Intent =
             Intent(ctx, GateActivity::class.java)
                 .putExtra(PKG, pkg).putExtra(KEY, key).putExtra(EXPIRED, expired).putExtra(WORK_ONLY, workOnly)
-                .putExtra("reason", reason).putExtra("over", over)
+                .putExtra(F_REASON, reason).putExtra("over", over)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         private const val TASKS = "tasks"
@@ -132,7 +134,11 @@ class GateActivity : BaseActivity() {
 
         if (reason != null) {
             col.addView(label(name, 34f).apply { typeface = Look.thin })
-            col.addView(label(reason, 18f, Look.gray).apply { setPadding(0, dp(16), 0, dp(24)) })
+            col.addView(label(reason, 18f, Look.gray).apply { setPadding(0, dp(16), 0, dp(4)) })
+            // sebebe göre bir kardeş nasihati
+            col.addView(label(Texts.blockAdvice(reason, intent.getBooleanExtra(TASKS, false)), 21f, Look.fg).apply {
+                setLineSpacing(0f, 1.25f); setPadding(0, dp(18), 0, dp(24))
+            })
             if (intent.getBooleanExtra(TASKS, false)) {
                 col.addView(label("Görevlere git  ›", 22f).apply {
                     setPadding(0, dp(12), 0, dp(12))
@@ -164,12 +170,12 @@ class GateActivity : BaseActivity() {
 
         col.addView(label(if (expired) "Süre doldu." else name, 34f).apply { typeface = Look.thin })
         over?.let {
-            col.addView(label((intent.getStringExtra("reason") ?: "") +
+            col.addView(label((intent.getStringExtra(F_REASON) ?: "") +
                 " Gerçekten gerekiyorsa bekleyip niyetini seç: iş/ders oturumu sayılmaz, diğerleri kısa ek süre açar ve haftalık kontrolde görünür.", 16f, Look.accent).apply {
                 setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.2f)
             })
         }
-        if (workOnly) col.addView(label((intent.getStringExtra("reason")
+        if (workOnly) col.addView(label((intent.getStringExtra(F_REASON)
                 ?: "Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu.") +
                 " Yalnızca dernek/okul işi ya da ders için açabilirsin.", 16f, Look.accent).apply {
             setPadding(0, dp(10), 0, 0)
@@ -407,6 +413,45 @@ class GateActivity : BaseActivity() {
     override fun onBack() = leave()
 
     private object Texts {
+        /** Engel ekranı: sebebe göre vakarlı, samimi bir nasihat */
+        fun blockAdvice(reason: String, tasks: Boolean): String {
+            val m = runCatching { Policy.current().mode }.getOrNull()
+            val pool = when {
+                reason.startsWith("Önce:") -> listOf(
+                    "Önce o iş. Bitince her şey serbest; söz.",
+                    "Günün ilk hakkı Rabbimizin. Sonrası zaten bekliyor.",
+                    "Birkaç dakikalık iş; bitirince içinin rahatlığı da cabası.")
+                tasks -> listOf(
+                    "Önce işlerimizi bitirelim, sonra rahat rahat bakarsın.",
+                    "İş bitmeden açılan uygulama işi bitirmez, uzatır. Hadi, az kaldı.",
+                    "Bir iş bitince gelen huzur, bir saatlik kaydırmadan iyidir.")
+                m != null && m.id == Db.PRAYER_MODE -> listOf(
+                    "Kardeşim, namaz vakti. Önce secde, sonra her şey.",
+                    "Ezan okundu; ekran bekler, vakit beklemez.",
+                    "Namazdan sonra hepsi yerinde olacak. Önce O'nun huzuruna.")
+                m != null && Policy.isSleep(m) -> listOf(
+                    "Kardeşim, uyku vakti. Bu saatte açılan hiçbir şey sabah namazından kıymetli değil.",
+                    "Yarınki sana bir iyilik yap: telefonu bırak, gözlerini kapat.",
+                    "Gece kaydırması sabahın bereketini yer. Hadi, yatağa.",
+                    "Uyku da ibadete hazırlıktır; niyet et, yat.")
+                m != null && m.id == Db.SILENCE_MODE -> listOf(
+                    "Sessizlik zamanı. Bu birkaç saat sana ait; kimse seni çekmesin.",
+                    "Şu an kalbin dinlensin. Ekran sonra da orada.")
+                reason.contains("hakkın doldu") -> listOf(
+                    "Bugünlük bu kadar. Yarın yine buradayız.",
+                    "Hakkını kullandın; geri kalan vakit artık senin.",
+                    "Az olsun, öz olsun. Yarın görüşürüz.")
+                else -> listOf(
+                    "Önce işlerimizi bitirelim; serbest saatin zaten geliyor.",
+                    "Şu an odak zamanı. Serbest vaktimiz var, onu bekleyelim.",
+                    "Bu saati kendine ayırdın; kendine verdiğin sözü tut.",
+                    "Az sonra gelecek serbest saat, şimdi çalınan dakikadan tatlıdır.")
+            }
+            // kendi sözün varsa bazen onu hatırlat
+            Smart.myWhy().takeIf { it.isNotEmpty() && Math.random() < 0.35 }?.let { return "Kendi sözün: \u201c$it\u201d" }
+            return pool.random()
+        }
+
         /** Durup düşündüren sorular */
         val QUESTIONS = listOf(
             "Gerçekten işin var mı, yoksa el alışkanlıkla mı uzandı?",

@@ -254,28 +254,41 @@ class SettingsActivity : PageActivity() {
             }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18) })
         }
 
-        group("Kurallar")
-        if (!planned) navRow("Akıllı planlama", "Sorular + kullanım analizi → sana özel takvim ve modlar", "plan")
-        navRow("Bekleme ekranı", "Zikir, niyet, sayaç, iş/ders oturumu, görev kilidi", "gate")
-        navRow("Bildirimler", "Öncelikli uygulamalar, bekletme", "notif")
-        if (planned) group("Elle ayarlar · plan yönetiyor")
-        navRow("Modlar ve takvim", if (planned) "Planın modları ve takvimi; kendi modların" else "Hangi saatte hangi uygulama kapalı", "limits")
-        navRow("Kategoriler", if (planned) "Plan açıkken kategori hakları kapalı; uygulama hakları geçerli" else "Sosyal medya, video, oyun: kural ve günlük hak", "cats")
+        // basit görünüm: çoğu kişinin ihtiyacı olanlar; gerisi "Gelişmiş ayarlar"da (arama her şeyi bulur)
+        val adv = Db.flag("advSettings")
+        if (!adv) {
+            group("Temel")
+            if (!planned) navRow("Akıllı planlama", "Birkaç soru ve kullanım analizi: sana özel plan", "plan")
+            navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
+            navRow("Ahiret Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
+            navRow("Tema ve ana ekran", "Renkler, düzen, yazı", "look")
+            navRow("Yedekleme", Backup.lastText(), "backup")
+            navRowAction("Gelişmiş ayarlar", "Bekleme ekranı, modlar, kategoriler, bildirimler, PIN, gizlilik…") { Db.setFlag("advSettings", true); recreate() }
+        } else {
+            group("Kurallar")
+            if (!planned) navRow("Akıllı planlama", "Sorular + kullanım analizi → sana özel takvim ve modlar", "plan")
+            navRow("Bekleme ekranı", "Zikir, niyet, sayaç, iş/ders oturumu, görev kilidi", "gate")
+            navRow("Bildirimler", "Öncelikli uygulamalar, bekletme", "notif")
+            if (planned) group("Elle ayarlar · plan yönetiyor")
+            navRow("Modlar ve takvim", if (planned) "Planın modları ve takvimi; kendi modların" else "Hangi saatte hangi uygulama kapalı", "limits")
+            navRow("Kategoriler", if (planned) "Plan açıkken kategori hakları kapalı; uygulama hakları geçerli" else "Sosyal medya, video, oyun: kural ve günlük hak", "cats")
 
-        group("Namaz ve dava")
-        navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
-        navRow("Ahiret Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
-        navRow("Akıllı bildirimler", "Çok kullanım, gece, mola ve gün özeti uyarıları", "koc")
+            group("Namaz ve dava")
+            navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
+            navRow("Ahiret Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
+            navRow("Akıllı bildirimler", "Çok kullanım, gece, mola ve gün özeti uyarıları", "koc")
 
-        group("Görünüm")
-        navRow("Tema ve ana ekran", "Renkler, düzen, yazı, titreşim", "look")
-        navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
+            group("Görünüm")
+            navRow("Tema ve ana ekran", "Renkler, düzen, yazı, titreşim", "look")
+            navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
 
-        group("Güvenlik ve veri")
-        navRow("Gençler için kurulum", "Yaşa göre hazır ayar ve sorumlu PIN'i", "genc")
-        navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Kısıt gevşetmeyi PIN'e bağla", "security")
-        navRow("Yedekleme", Backup.lastText(), "backup")
-        navRow("Gizlilik", "Hangi veri ne için kullanılıyor", "privacy")
+            group("Güvenlik ve veri")
+            navRow("Gençler için kurulum", "Yaşa göre hazır ayar ve sorumlu PIN'i", "genc")
+            navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Kısıt gevşetmeyi PIN'e bağla", "security")
+            navRow("Yedekleme", Backup.lastText(), "backup")
+            navRow("Gizlilik", "Hangi veri ne için kullanılıyor", "privacy")
+            navRowAction("Basit görünüme dön", "Yalnızca temel ayarlar görünsün") { Db.setFlag("advSettings", false); recreate() }
+        }
         note("\nİpucu: bir uygulamaya uzun basarak ona özel kategori, limit ve bildirim ayarı yapabilirsin.")
         val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         group("Yardım")
@@ -600,6 +613,15 @@ class SettingsActivity : PageActivity() {
 
     private fun catsPage() {
         title("Kategoriler")
+        if (Auto.telegramInstalled().isNotEmpty()) {
+            lateinit var tg: TextView
+            tg = action("Telegram: ${Auto.TG_USES.getOrNull(Auto.tgUse)?.first ?: "seçilmedi (mesajlaşma)"}  ›") {
+                choose("Telegram'ı ne için kullanıyorsun?", Auto.TG_USES.map { "${it.first} · ${it.second}" }) { i ->
+                    val doIt = { Auto.setTelegramUse(i); tg.text = "Telegram: ${Auto.TG_USES[i].first}  ›" }
+                    if (i < Auto.tgUse || (Auto.tgUse == 1 && i != 1)) looseConfirm("Telegram gevşetilsin mi?", "Kısıtı azaltıyorsun.") { doIt() } else doIt()
+                }
+            }
+        }
         note("Modlardan bağımsız, her zaman geçerli temel kurallar. Modlar (Odak, Namaz, Uyku…) bunların üstüne ek kısıt koyar. Bir uygulamanın kategorisini değiştirmek için uygulama listesinde ona uzun bas.")
         for (k in Auto.CATS) {
             section(Auto.kindName(k))

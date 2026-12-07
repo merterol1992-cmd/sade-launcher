@@ -34,7 +34,8 @@ object Koc {
         "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)",
         "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)",
         "duaHatir" to "Dua: üç gündür dua işaretlenmediyse",
-        "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı")
+        "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı",
+        "risk" to "Zor saatin yaklaşırken önceden hatırlatma")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
     /** Telefon kullanımı uyarıları için günlük sınır; SINIRSIZ = sınır yok */
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 8 else it }
@@ -262,6 +263,17 @@ object Koc {
                     Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TASKS))) return
         }
 
+        // ---- zor saat: en çok kaydırdığın saatten 15 dk önce, önceden bir niyet (bir kez)
+        runCatching {
+            val peak = Smart.current?.optJSONObject("m")?.optInt("peak", -1) ?: -1
+            if (peak in 1..23 && min in (peak * 60 - 15) until (peak * 60) && !fired("risk") &&
+                Auto.kindOf(current ?: "") == Auto.NONE) {
+                val why = Smart.myWhy()
+                if (send(ctx, "risk", false, "Birazdan zor saatin", "Saat ${PrayerTimes.hhmm(peak * 60)} genelde en çok kaydırdığın saat. Şimdiden bir iş belirle; o saat seni değil, sen onu yönet." +
+                        if (why.isNotEmpty()) " Kendi sözün: \u201c$why\u201d" else "")) return
+            }
+        }
+
         // ---- kısa video: gün içinde 40 ve 80
         val rn = Reels.today()
         if (rn >= 80 && !fired("reels80")) {
@@ -288,7 +300,7 @@ object Koc {
         val lastBurst = Db.flagStr("kocBurst").toLongOrNull() ?: 0L
         if (opens.size >= 8 && now - lastBurst > 2 * 3_600_000L) {
             val app = current?.let { Apps.labelOf(ctx, it) } ?: "bu uygulamalar"
-            if (send(ctx, "burst${now / 7_200_000L}", false, "Son bir saatte ${opens.size} kez", fill(pick(if (dava) BURST_D else BURST_S), "n" to "${opens.size}", "app" to app))) {
+            if (send(ctx, "burst${now / 7_200_000L}", false, "Son bir saatte ${opens.size} kez", fill(pickSmart(if (dava) "bd" else "bs", if (dava) BURST_D else BURST_S), "n" to "${opens.size}", "app" to app))) {
                 Db.setFlagStr("kocBurst", now.toString()); return
             }
         }
@@ -296,7 +308,7 @@ object Koc {
         // ---- gece
         val night = min >= 23 * 60 + 30 || min < 4 * 60
         if (night && distracting && !fired("night")) {
-            if (send(ctx, "night", false, "Saat ${PrayerTimes.hhmm(min)}", pick(if (dava) NIGHT_D else NIGHT_S))) return
+            if (send(ctx, "night", false, "Saat ${PrayerTimes.hhmm(min)}", pickSmart(if (dava) "nd" else "ns", if (dava) NIGHT_D else NIGHT_S))) return
         }
 
         // ---- ağır kontroller (5 dk'da bir)
@@ -313,7 +325,7 @@ object Koc {
             if (high) {
                 val kat = Auto.kindName(k).lowercase(java.util.Locale("tr"))
                 if (send(ctx, "cat$k", false, "Bugün $kat: ${Usage.fmt(used * 60_000L)}",
-                        fill(pick(if (dava) CAT_D else CAT_S), "kat" to kat, "dk" to Usage.fmt(used * 60_000L)))) return
+                        fill(pickSmart(if (dava) "cd" else "cs", if (dava) CAT_D else CAT_S), "kat" to kat, "dk" to Usage.fmt(used * 60_000L)))) return
             }
         }
 
@@ -371,7 +383,7 @@ object Koc {
 
     // ---------------------------------------------------------------- uygulama içi kısa uyarılar (FocusService)
 
-    fun nudgeBreak(min: Long): String = if (dava) pick(listOf(
+    fun nudgeBreak(min: Long): String = if (dava) pickSmart("brd", listOf(
         "$min dk'dır ekrandasın. Gözünün de üzerinde hakkı var; kısa bir mola.",
         "$min dk oldu. Kalk, bir abdest tazele, sonra devam et.",
         "$min dk'dır ekrandasın. Vakit sermayedir; nereye harcadığına bak."
@@ -381,7 +393,7 @@ object Koc {
         "$min dk'dır ekrandasın. Telefon bekleyebilir, sen değil."
     ))
 
-    fun nudgeSession(app: String, min: Long): String = if (dava) pick(listOf(
+    fun nudgeSession(app: String, min: Long): String = if (dava) pickSmart("ssd", listOf(
         "$app'da $min dk oldu. Bu vakit seni davana mı yaklaştırdı?",
         "$app'da $min dk. \"Kişinin kendisini ilgilendirmeyeni terk etmesi...\" (Tirmizî)",
         "$app'da $min dk oldu. Kalk; vazifeler vakitten fazla."
@@ -507,6 +519,55 @@ object Koc {
     // ---------------------------------------------------------------- metinler
 
     private fun pick(l: List<String>) = l.random()
+
+    // ---------------------------------------------------------------- hangi söz işe yarıyor?
+    /*
+     * Her uyarı sözünün etkisi ölçülür: söz gösterildikten sonraki 3 dakika içinde dikkat dağıtıcıdan çıkıldıysa "işe yaradı".
+     * Sonraki seçimlerde çoğunlukla en çok işe yarayan söz seçilir (arada bir yenileri de denenir).
+     * Kişinin kendi cümlesi ("neden istiyorum") de bir söz gibi yarışır. Hepsi telefonda, kişinin kendi davranışından.
+     */
+    private var pendKey: String? = null
+    private var pendAt = 0L
+
+    private fun stats(): JSONObject = runCatching { JSONObject(Db.flagStr("nudgeStats").ifEmpty { "{}" }) }.getOrDefault(JSONObject())
+
+    private fun pickSmart(tag: String, l: List<String>): String {
+        val st = stats()
+        val why = Smart.myWhy()
+        val cands = l.indices.map { "$tag:$it" to l[it] } + (if (why.isNotEmpty()) listOf("why" to "Kendi sözün: \u201c$why\u201d") else emptyList())
+        val score = { k: String -> st.optJSONArray(k).let { a -> ((a?.optInt(1) ?: 0) + 1.0) / ((a?.optInt(0) ?: 0) + 2.0) } }
+        val (key, text) = if (Math.random() < 0.25) cands.random() else cands.maxByOrNull { score(it.first) + Math.random() * 0.05 }!!
+        val a = st.optJSONArray(key) ?: org.json.JSONArray().put(0).put(0).put(text.take(160))
+        a.put(0, a.optInt(0) + 1); a.put(2, text.take(160))
+        st.put(key, a)
+        Db.setFlagStr("nudgeStats", st.toString())
+        pendKey = key; pendAt = System.currentTimeMillis()
+        return text
+    }
+
+    /** Her uygulama geçişinde: son sözden sonra 3 dk içinde dikkat dağıtıcıdan çıkıldıysa söz işe yaramıştır */
+    fun onSwitch(pkg: String) {
+        val k = pendKey ?: return
+        val now = System.currentTimeMillis()
+        if (now - pendAt > 3 * 60_000L) { pendKey = null; return }
+        if (Auto.kindOf(pkg) != Auto.NONE) return
+        val st = stats(); val a = st.optJSONArray(k) ?: return
+        a.put(1, a.optInt(1) + 1); st.put(k, a); Db.setFlagStr("nudgeStats", st.toString())
+        Db.logInc("nudgeOk")
+        pendKey = null
+    }
+
+    /** En çok işe yarayan söz (en az 5 kez gösterilmiş) */
+    fun bestNudge(): Pair<String, Int>? {
+        val st = stats(); var best: Pair<String, Int>? = null
+        for (k in st.keys()) {
+            val a = st.optJSONArray(k) ?: continue
+            val sent = a.optInt(0); if (sent < 5) continue
+            val rate = a.optInt(1) * 100 / sent
+            if (best == null || rate > best.second) best = a.optString(2) to rate
+        }
+        return best
+    }
     private fun fill(s: String, vararg kv: Pair<String, String>): String {
         var r = s
         for ((k, v) in kv) r = r.replace("{$k}", v)

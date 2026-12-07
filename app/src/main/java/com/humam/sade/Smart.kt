@@ -194,6 +194,10 @@ object Smart {
         if (s.workMin >= 600 && s.reelsWork >= 10) f += Finding("İş/ders bahanesi", "Bu hafta iş/ders oturumlarında ${dur(s.workMin)}; bunların içinde ${s.reelsWork} kısa video. \"İş/ders\" seçeneği bir kaçış kapısına dönüşüyor olabilir.", 2)
         if (s.ybMiss >= 3) f += Finding("Ahiret Yolu kilidi tutmuyor", "Son 7 günde ${s.ybMiss} kez kilitli iş gün bitmeden yapılmadı. Daha az iş ya da \"saate kadar\" kilit daha gerçekçi olabilir.", 1)
         else if (s.ybOk >= 5) f += Finding("Ahiret Yolu kilidi tuttu", "Bu hafta ${s.ybOk} kilitli işin tamamı sosyal medyadan önce yapıldı.", 0)
+        Koc.bestNudge()?.let { (t, r) -> if (r >= 30) f += Finding("Seni en çok durduran söz", "\u201c$t\u201d · gösterildiğinde %$r oranında bıraktın. Bildirimler bu sözü daha sık seçiyor.", 0) }
+        val pl = periodLog()
+        if (pl.size >= 2) f += Finding("Sık dönem", "Son 30 günde ${pl.size} dönem açıldı (${pl.joinToString { it.second }}). Dönem istisnadır; sık açılınca plan kendi kurallarını kaybeder.", 2)
+        else if (pl.isNotEmpty() && Reels.sum("period", 7) > 0) f += Finding("Bu hafta dönem açıldı", "${pl.last().second}. Bitince plan normal saatlerine döner.", 0)
         if (s.ybMan >= 4) f += Finding("Elle tamamlama sık", "Bu hafta ${s.ybMan} kez \"başka yerde yaptım\" dedin. Doğruysa sorun yok; değilse kilit anlamını yitirir.", 1)
         return f
     }
@@ -635,7 +639,55 @@ object Smart {
         apply(ctx, pl, profile, newWeek = false)
     }
 
+    /** Son 30 günde açılan dönemler (zaman damgası, ad): sınav dönemi kaçış kapısına dönüşmesin */
+    fun periodLog(): List<Pair<Long, String>> = Db.flagStr("periodLog").split(';').mapNotNull { e ->
+        val p = e.split('|'); p.getOrNull(0)?.toLongOrNull()?.let { it to p.getOrElse(1) { "" } } }
+        .filter { System.currentTimeMillis() - it.first < 30 * 86_400_000L }
+
+    /** Bugünün planı sade bir dille: [başlangıç dk, bitiş dk, mod adı, ne oluyor] */
+    class Seg(val from: Int, val to: Int, val name: String, val what: String, val now: Boolean)
+
+    fun todayPlan(): List<Seg> {
+        val start = Gun.startMs(); val now = System.currentTimeMillis()
+        val startMin = Gun.startMin()
+        val out = ArrayList<Seg>()
+        var segFrom = 0; var cur: Mode? = null
+        fun close(toStep: Int) {
+            val m = cur ?: return
+            val f = (startMin + segFrom * 15) % (24 * 60); val t = (startMin + toStep * 15) % (24 * 60)
+            val inNow = now >= start + segFrom * 15 * 60_000L && now < start + toStep * 15 * 60_000L
+            out += Seg(f, t, m.name, describe(m), inNow)
+        }
+        for (i in 0..96) {
+            val m = if (i < 96) runCatching { Policy.current(start + i * 15 * 60_000L).mode }.getOrNull() else null
+            if (i == 96 || m == null || cur == null || m.id != cur!!.id) {
+                if (cur != null) close(i)
+                cur = m; segFrom = i
+            }
+        }
+        return out
+    }
+
+    /** Bir modun dikkat dağıtıcılara etkisi: "sosyal medya kapalı · video bekletmeli" */
+    fun describe(m: Mode): String {
+        val parts = ArrayList<String>()
+        for (k in listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME)) {
+            val apps = Apps.cache.map { it.pkg }.distinct().filter { Auto.kindOf(it) == k }
+            if (apps.isEmpty()) continue
+            val b = apps.count { it in m.block }; val fr = apps.count { it in m.friction }
+            val st = when { b * 2 > apps.size -> "kapalı"; (b + fr) * 2 > apps.size -> "bekletmeli"; else -> "serbest" }
+            parts += "${Auto.kindName(k).lowercase(java.util.Locale("tr"))} $st"
+        }
+        if (m.dnd || m.mute) parts += "bildirimler susar"
+        return parts.joinToString(" · ").ifEmpty { "kısıt yok" }
+    }
+
+    /** Kişinin kendi cümlesi: "Bunu neden istiyorum?" (bildirimlerde ve engel ekranında hatırlatılır) */
+    fun myWhy(): String = Db.flagStr("myWhy").trim()
+
     fun startPeriod(ctx: Context, name: String, wake: Int, sleep: Int, workOff: Boolean, days: Int) {
+        Db.setFlagStr("periodLog", (periodLog().map { "${it.first}|${it.second}" } + "${System.currentTimeMillis()}|$name").joinToString(";"))
+        Db.logInc("period")
         Db.setFlagStr("smartPeriod", JSONObject().put("n", name).put("wk", wake).put("sl", sleep).put("wo", workOff)
             .put("end", System.currentTimeMillis() + days * 86_400_000L).toString())
         rebuild(ctx)

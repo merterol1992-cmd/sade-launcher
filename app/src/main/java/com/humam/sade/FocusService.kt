@@ -151,6 +151,7 @@ class FocusService : AccessibilityService() {
             current = pkg
             reelN = 0; reelWarnAt = 0L; reelIdx = -1; ytIn = false; ytSeen.clear(); ytSig = emptySet()
             watchScroll(Db.featReels && Reels.watched(pkg), Db.featReels && pkg.contains("youtube"))
+            runCatching { Koc.onSwitch(pkg) }
             Koc.onForeground(pkg)
             warnPkg = null
             fgSince = now

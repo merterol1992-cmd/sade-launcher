@@ -147,7 +147,20 @@ object Yol {
         if (!Db.featYol || !on("namaz") || !Db.hasLocation) return
         val today = dayKey()
         var from = Db.flagStr("kazaAutoFrom")
-        if (from.isEmpty()) { from = today; Db.setFlagStr("kazaAutoFrom", today) }   // geçmiş günlere dokunma
+        // 1.0.48'de özellik kurulduğu günü de işliyordu: o günün kendiliğinden kazalarını geri al
+        if (!Db.flag("kazaFix1")) {
+            Db.setFlag("kazaFix1", true)
+            if (from.isNotEmpty()) {
+                var undo = 0
+                edit(from) { o -> for (i in 0..4) if (o.optBoolean("qa$i")) { o.remove("qa$i"); o.remove("q$i"); undo++ } }
+                if (undo > 0) Db.setFlagInt("kaza", (Db.flagInt("kaza") - undo).coerceAtLeast(0))
+                val c0 = Calendar.getInstance().apply { time = dayFmt.parse(from) ?: time; add(Calendar.DAY_OF_MONTH, 1) }
+                from = dayFmt.format(c0.time); Db.setFlagStr("kazaAutoFrom", from)
+            }
+        }
+        // ilk kez: yarından başla (kurulduğu günün geçmiş vakitleri ve önceki günler kazaya yazılmaz)
+        if (from.isEmpty()) { from = dayKey(-1); Db.setFlagStr("kazaAutoFrom", from) }
+        if (today < from) return
         var added = 0
         val y = dayKey(1)
         if (y >= from) added += markKaza(y, 0..4)

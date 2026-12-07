@@ -65,6 +65,29 @@ object Auto {
     }
 
     /** Sayaç ve raporlar için: paket adından tür. */
+    /** Telegram: kimi için mesajlaşma, kimi için kanal/grup/video. Kişiye sorulur. */
+    val TELEGRAM = listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram", "org.telegram.plus")
+    val TG_USES = listOf("Mesajlaşma ve iş" to "kısıtlanmaz", "Kanallar, gruplar, videolar" to "sosyal medya gibi: modlarda kapalı ya da bekletmeli, günlük hak",
+        "İkisi de" to "her açılışta bekleme ekranı ve sayaç; kapanmaz")
+    fun telegramInstalled(): List<String> = Apps.cache.map { it.pkg }.filter { it in TELEGRAM }.distinct()
+    val tgUse: Int get() = Db.flagInt("tgUse") - 1
+    fun setTelegramUse(use: Int) {
+        Db.setFlagInt("tgUse", use + 1)
+        for (p in telegramInstalled()) {
+            when (use) {
+                1 -> { Db.edit(p) { it.cat = SOCIAL; it.friction = false }; placeManual(p, SOCIAL) }
+                2 -> { Db.edit(p) { it.cat = COMM; it.friction = true }; unplace(p) }
+                else -> { Db.edit(p) { it.cat = COMM; it.friction = false }; unplace(p) }
+            }
+        }
+        FocusService.poke()
+    }
+
+    private fun unplace(pkg: String) {
+        for (m in Db.modes) { m.friction.remove(pkg); m.block.remove(pkg) }
+        Db.saveModes()
+    }
+
     fun kindOf(pkg: String): Int = reportKind(pkg).let { if (it == COMM) NONE else it }
 
     fun kind(e: AppEntry): Int {

@@ -89,6 +89,7 @@ class SmartActivity : BaseActivity() {
         pages += { pGoals() }
         pages += { pTempo() }
         pages += { pAI() }
+        if (Auto.telegramInstalled().isNotEmpty()) pages += { pTelegram() }
         pages += { pNeeded() }
         pages += { pAnalyze() }
         pages += { pDiagnosis(plan!!) }
@@ -234,6 +235,27 @@ class SmartActivity : BaseActivity() {
         p("Birden fazla seçebilirsin. Haftalık kontrollerde sana bunu hatırlatırım.")
         space(6)
         Smart.GOALS.forEachIndexed { i, g -> option(g, null, prof.goals and (1 shl i) != 0, multi = true) { prof.goals = prof.goals xor (1 shl i); render() } }
+        space(16)
+        label2("Kendi cümlenle: bunu neden istiyorsun?")
+        note("Zorlandığın anlarda bildirimlerde ve engel ekranında sana kendi sözünü hatırlatırım. Başkasının nasihatinden çok kendi sözün tutar.", Look.gray)
+        body.addView(android.widget.EditText(this).apply {
+            setText(Db.flagStr("myWhy")); hint = "ör. Çocuklarıma daha çok vakit ayırmak istiyorum"
+            setHintTextColor(Look.dim); setTextColor(Look.fg); textSize = 16f
+            background = cardBg(14); setPadding(dp(14), dp(12), dp(14), dp(12))
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(e: android.text.Editable?) { Db.setFlagStr("myWhy", e?.toString()?.take(140) ?: "") }
+            })
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun pTelegram() {
+        step("Soru · Telegram")
+        h1("Telegram'ı ne için kullanıyorsun?")
+        p("Kimi için mesajlaşma, kimi için kanallar, gruplar ve videolarla geçen saatler. Ona göre davranırım.")
+        space(6)
+        Auto.TG_USES.forEachIndexed { i, (t, d) -> option(t, d, Auto.tgUse == i) { Auto.setTelegramUse(i); render() } }
     }
 
     private fun pTempo() {
@@ -455,6 +477,19 @@ class SmartActivity : BaseActivity() {
         h1("Planım")
         p("${Plan.week}. hafta · kademe ${cur.optInt("stage")} / 3 · şu an: ${Policy.current().mode.name}")
         space(10)
+        // sade gösterge: bugün hangi saatte ne oluyor
+        label2("Bugün plan ne yapıyor?")
+        runCatching { Smart.todayPlan() }.getOrDefault(emptyList()).forEach { sg ->
+            body.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                if (sg.now) background = cardBg(12)
+                addView(label("${Smart.hh(sg.from)}–${Smart.hh(sg.to)}  ·  ${sg.name}" + if (sg.now) "  (şimdi)" else "", 16f, if (sg.now) Look.accent else Look.fg))
+                addView(label(sg.what, 13f, Look.gray))
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        }
+        Smart.myWhy().takeIf { it.isNotEmpty() }?.let { note("Kendi sözün: \u201c$it\u201d", Look.accent) }
+        space(14)
         if (Smart.pendingPlan != null) {
             bigAction("Haftalık kontrol hazır", "Geçen haftanın sonucu ve yeni plan") { startWeekly() }
         } else {
@@ -481,6 +516,14 @@ class SmartActivity : BaseActivity() {
     }
 
     private fun periodSetup() {
+        // ayda birden fazla dönem: gevşetme gibi bekletir ve haftalık kontrolde görünür
+        val recent = Smart.periodLog()
+        if (recent.isNotEmpty()) {
+            looseConfirm("Bu ay ${recent.size}. dönem", "Son 30 günde \"${recent.last().second}\" dönemi açtın. Sık açılan dönem planı boşa çıkarır; gerçekten gerekiyorsa devam et.") { periodPick() }
+        } else periodPick()
+    }
+
+    private fun periodPick() {
         choose("Hangi dönem?", Smart.PERIODS.toList()) { w ->
             val name = Smart.PERIODS[w]
             val base = Smart.profile
@@ -490,8 +533,10 @@ class SmartActivity : BaseActivity() {
                 val wake = h1 * 60 + m1
                 TimePickerDialog(this, Look.dialogTheme, { _, h2, m2 ->
                     val sleep = h2 * 60 + m2
-                    choose("Kaç gün?", listOf(7, 14, 21, 30).map { "$it gün" }) { di ->
-                        val d = intArrayOf(7, 14, 21, 30)[di]
+                    // sınav: en fazla bir hafta (sınav haftası); tatil ve Ramazan daha uzun olabilir
+                    val opts = if (w == 2) intArrayOf(3, 5, 7) else intArrayOf(7, 14, 21, 30)
+                    choose("Kaç gün?", opts.map { "$it gün" }) { di ->
+                        val d = opts[di]
                         toast("Plan $name saatlerine göre kuruluyor…")
                         Thread {
                             runCatching { Smart.startPeriod(applicationContext, name, wake, sleep, workOff = w == 1, days = d) }
