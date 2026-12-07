@@ -185,10 +185,17 @@ class GateActivity : BaseActivity() {
 
         // zikir: her dokunuşta bir; tamamlanmadan devam edilemez
         if (Db.featZikr) {
-            val z = label("", 24f).apply {
-                gravity = android.view.Gravity.CENTER
-                background = cardBg(20)
-                setPadding(dp(16), dp(22), dp(16), dp(22))
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+                background = areaBg("dua", 24)
+                setPadding(dp(16), dp(26), dp(16), dp(24))
+            }
+            zikrName = label(nice(zText), 30f, Look.fg).apply { gravity = android.view.Gravity.CENTER }
+            zikrCountTv = label("", 52f, Look.areaColor("dua")).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER; setPadding(0, dp(6), 0, 0) }
+            zikrDots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
+            zikrHint = label("dokun", 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
+            box.addView(zikrName); box.addView(zikrCountTv); box.addView(zikrDots); box.addView(zikrHint)
+            val z = box.apply {
                 setOnClickListener {
                     if (zikr < Db.zikrCount) {
                         zikr++
@@ -200,23 +207,35 @@ class GateActivity : BaseActivity() {
                     }
                 }
             }
-            zikrTv = z
-            col.addView(z, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(24) })
+            col.addView(z, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(20) })
             paintZikr()
         }
 
-        countTv = label("", 64f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER }
+        // durup düşündüren soru (her açılışta farklı)
+        col.addView(label(Texts.QUESTIONS[(System.currentTimeMillis() / 1000 % Texts.QUESTIONS.size).toInt()], 19f, Look.fg).apply {
+            gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(dp(8), dp(4), dp(8), dp(8))
+            typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.ITALIC)
+        })
+
+        countTv = label("", 72f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER }
         // nefes halkası: 4 sn al, 4 sn ver
         val ring = object : android.view.View(this) {
-            val rp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(2).toFloat(); color = Look.accent }
+            val tone = Look.areaColor("ibadet").takeIf { Look.pastel } ?: Look.accent
+            val rp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(3).toFloat(); color = tone }
+            val fp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL; color = tone }
+            val gp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(1).toFloat(); color = tone; alpha = 50 }
             var f = 0f
             override fun onDraw(c: android.graphics.Canvas) {
-                val r = (minOf(width, height) / 2f - dp(4)) * (0.62f + 0.38f * f)
-                rp.alpha = (90 + 120 * f).toInt()
+                val max = minOf(width, height) / 2f - dp(4)
+                val r = max * (0.55f + 0.45f * f)
+                c.drawCircle(width / 2f, height / 2f, max, gp)          // dış sınır: nefesin varacağı yer
+                fp.alpha = (18 + 40 * f).toInt()
+                c.drawCircle(width / 2f, height / 2f, r, fp)
+                rp.alpha = (110 + 120 * f).toInt()
                 c.drawCircle(width / 2f, height / 2f, r, rp)
             }
         }
-        val breathTv = label("nefes al", 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER }
+        val breathTv = label("nefes al", 17f, Look.gray).apply { gravity = android.view.Gravity.CENTER; letterSpacing = 0.08f }
         android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 4000; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
             addUpdateListener { ring.f = it.animatedValue as Float; ring.invalidate() }
@@ -226,10 +245,11 @@ class GateActivity : BaseActivity() {
             start()
         }
         val frame = android.widget.FrameLayout(this)
-        frame.addView(ring, android.widget.FrameLayout.LayoutParams(dp(190), dp(190), android.view.Gravity.CENTER))
-        frame.addView(countTv, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP, android.view.Gravity.CENTER))
-        col.addView(frame, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(200)))
-        col.addView(breathTv)
+        frame.addView(ring, android.widget.FrameLayout.LayoutParams(dp(270), dp(270), android.view.Gravity.CENTER))
+        val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER }
+        inner.addView(countTv); inner.addView(breathTv)
+        frame.addView(inner, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP, android.view.Gravity.CENTER))
+        col.addView(frame, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(285)).apply { topMargin = dp(8) })
 
         if (Db.featIntent || workOnly || over != null) {
             col.addView(label("Ne için açıyorsun?", 14f, Look.gray).apply { setPadding(0, dp(28), 0, dp(10)) })
@@ -307,12 +327,29 @@ class GateActivity : BaseActivity() {
     private val zNow by lazy { runCatching { Yol.gateZikirNow() }.getOrDefault(Db.zikrText to "") }
     private val zText get() = zNow.first
 
+    private var zikrName: TextView? = null
+    private var zikrCountTv: TextView? = null
+    private var zikrDots: LinearLayout? = null
+    private var zikrHint: TextView? = null
+
+    /** "estağfirullah" → "Estağfirullah" (Türkçe büyük harf) */
+    private fun nice(t: String) = t.trim().replaceFirstChar { it.titlecase(java.util.Locale("tr")) }
+
     private fun paintZikr() {
-        val z = zikrTv ?: return
+        val c = zikrCountTv ?: return
         val done = zikrDone()
-        val today = runCatching { Yol.gateZikirNow().second }.getOrDefault("")
-        z.text = "$zText\n" + (if (done) "tamam" else "$zikr / ${Db.zikrCount}  ·  dokun") + if (today.isNotEmpty()) "\n$today" else ""
-        z.setTextColor(if (done) Look.accent else Look.fg)
+        val n = Db.zikrCount
+        c.text = if (done) "✓" else "$zikr"
+        zikrHint?.text = if (done) "Allah kabul etsin" else if (zikr == 0) "her dokunuş bir zikir" else "$n'e kadar"
+        zikrHint?.setTextColor(if (done) Look.areaColor("dua") else Look.gray)
+        val dots = zikrDots ?: return
+        dots.removeAllViews()
+        if (n in 1..15) for (i in 0 until n) dots.addView(android.view.View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                if (i < zikr) setColor(Look.areaColor("dua")) else { setColor(0); setStroke(dp(1), Look.dim) }
+            }
+        }, LinearLayout.LayoutParams(dp(9), dp(9)).apply { leftMargin = dp(3); rightMargin = dp(3) })
     }
 
     /** Çıkınca biten ama süresi dolmamış oturum: yeniden girişte süre baştan verilmez, kalan kadar devam eder. */
@@ -361,11 +398,42 @@ class GateActivity : BaseActivity() {
             Db.logInc("cancel"); cancelled = true
             // vazgeçmek en değerli davranış: kısa bir teşekkür
             val n = Db.logDay(Db.today()).optInt("cancel")
-            toast("Vazgeçtin · bugün $n. kez. Allah bereket versin.")
+            android.widget.Toast.makeText(this, (if (n > 1) "Bugün $n. vazgeçiş. " else "") + Texts.LEAVE.random(), android.widget.Toast.LENGTH_LONG).show()
         }
         goHome()
         finish()
     }
 
     override fun onBack() = leave()
+
+    private object Texts {
+        /** Durup düşündüren sorular */
+        val QUESTIONS = listOf(
+            "Gerçekten işin var mı, yoksa el alışkanlıkla mı uzandı?",
+            "Telefonu eline alırken aslında ne arıyordun?",
+            "Beş dakika sonra bu kararından memnun olacak mısın?",
+            "Az önce ne yapıyordun? Belki ona dönmek daha hayırlı.",
+            "Canın mı sıkıldı, işin mi var? İkisi de olur; yeter ki bil.",
+            "Bunu açmasan ne kaybedersin?",
+            "Şu an seni bekleyen daha güzel bir iş var mı?",
+            "Kalbin şu an neye ihtiyaç duyuyor: ekrana mı, sükûnete mi?",
+            "Bu vakit sana emanet. Nereye harcamak istersin?",
+            "Açtıktan sonra ne yapacağını biliyor musun?"
+        )
+        /** Vazgeçince: vakarlı ama samimi, biraz da tebessüm ettiren */
+        val LEAVE = listOf(
+            "Allah bereket versin. Vaktine sahip çıktın.",
+            "Aferin. Bence çok iyi bir tercihti.",
+            "Ben de olsam böyle yapardım.",
+            "Maşallah, irade sağlam.",
+            "Telefon kaybetti, sen kazandın.",
+            "Sosyal medya bir şey kaçırmadı; sen de kaçırmadın.",
+            "Nefis şaşırdı, sen gülümse.",
+            "Güzel. Şimdi bir bardak su iç, bir de dua et.",
+            "Boşa gitmeyen her dakika hayra yazılır inşallah.",
+            "Vazgeçmek de bir ibadet: vakti korumak.",
+            "Helal olsun. Bu kararın tadı o videolardan uzun sürer.",
+            "Seni tebrik ediyorum; bu kolay değildi."
+        )
+    }
 }

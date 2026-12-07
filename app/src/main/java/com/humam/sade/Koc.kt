@@ -349,7 +349,7 @@ object Koc {
             val today = Stats.distractToday(ctx) / 60_000
             val y = runCatching { Plan.day(ctx, 1).byKind.filterKeys { it in Plan.KINDS }.values.sum() }.getOrDefault(0)
             if (y >= 30 && today <= y * 0.8) {
-                if (send(ctx, "good", false, "Dünden ${y - today} dk az", if (dava) "Kazandığın vakit emanet; akşamın kalanı ailene ve kendine." else "Akşamın kalanı senin.")) return
+                if (send(ctx, "good", false, "Dünden ${y - today} dk az", if (dava) listOf("Aferin. Kazandığın vakit emanet; akşamın kalanı ailene ve kendine.", "Maşallah, dünden iyisin. Allah bereket versin.", "Ben de olsam böyle yapardım. Akşamın hayırlı olsun.").random() else "Aferin. Akşamın kalanı senin.")) return
             }
         }
 
@@ -514,57 +514,62 @@ object Koc {
     }
 
     private val SOON = listOf(
-        "Toparlanma vakti. Ezanı duyduğunda hangi halde olursan ol, namaza kalk.",
-        "Şimdi bırakırsan abdestli yetişirsin.",
-        "Vakit giriyor; ekranı kapat, abdest tazele."
+        "Toparlanma vakti. Ezan okunurken nerede olursan ol, namaza kalk.",
+        "Şimdi bırakırsan abdestli yetişirsin. Ekran bekler, vakit beklemez.",
+        "Vakit giriyor. Abdest tazele; gerisini sonra konuşuruz."
     )
     private val ASK = listOf(
-        "İşaretlersen Ahiret Yolum'a yazılır.",
-        "Kıldıysan işaretle; kılmadıysan vakit daha çıkmadı.",
-        "Vakit çıkmadan."
+        "Kıldıysan işaretle, Ahiret Yolum'a yazılsın.",
+        "Kıldıysan bir dokunuş yeter; kılmadıysan vakit daha çıkmadı.",
+        "Vakit çıkmadan. Seni bekliyor."
     )
     private val BURST_D = listOf(
-        "Son bir saatte {n} kez dikkat dağıtan uygulamalara girdin. \"Onlar boş ve yararsız şeylerden yüz çevirirler.\" (Mü'minûn, 3)",
-        "{n} kez açtın, {n} kez aynı yere döndün. Vakit dava adamının sermayesi; nereye gidiyor?",
-        "Son bir saatte {n} giriş. Kalp neyle meşgulse ona döner; biraz zikirle meşgul etsek?"
+        "Son bir saatte {n} kez girdin. \"Onlar boş ve yararsız şeylerden yüz çevirirler.\" (Mü'minûn, 3) Biz de çevirelim mi?",
+        "{n} kez açtın, {n} kez aynı yere döndün. Aradığın orada değil gibi.",
+        "Son bir saatte {n} giriş. Kalp neyle meşgulse ona döner; biraz zikirle meşgul edelim mi?",
+        "{n} kez mi? Kardeşim, telefon seni özledi ama sen onu özleme. Biraz ara verelim."
     )
     private val BURST_S = listOf(
         "Son bir saatte {n} kez girdin. Aradığın şey orada değil gibi; biraz ara ver.",
         "{app} seni yoruyor gibi. Telefonu 10 dakika ters çevir, sonra karar ver.",
-        "Sence artık yeter değil mi? Son bir saatte {n} kez açtın."
+        "{n} kez açtın. Bence artık yeter; sen de biliyorsun."
     )
     private val CAT_D = listOf(
-        "Bugün {kat} için {dk} oldu. İnsanların çoğunun aldandığı iki nimetten biri boş vakittir (Buhârî). Kalanını iyi kullan.",
-        "{kat}: {dk}. Kul, ömrünü nerede tükettiği sorulmadıkça yerinden ayrılamaz (Tirmizî).",
-        "Bugün {kat} {dk}. Vazifeler vakitten fazla; bu vakti bir kardeşinin halini sormaya ayırsan?"
+        "Bugün {kat} {dk} oldu. İnsanların çoğunun aldandığı iki nimetten biri boş vakittir (Buhârî). Kalanını güzel kullanalım.",
+        "{kat}: {dk}. Kul, ömrünü nerede tükettiği sorulmadıkça yerinden ayrılamaz (Tirmizî). Hafif bir hatırlatma, o kadar.",
+        "Bugün {kat} {dk}. Bu vakti bir kardeşinin halini sormaya ayırsan, ikiniz de kazanırsınız.",
+        "{kat} bugün {dk}. Fena değil ama daha iyisini yapabilirsin; ben sana güveniyorum."
     )
     private val CAT_S = listOf(
-        "Bugün {kat} {dk}. Günlük hakkının çoğu gitti; kalanını bilinçli kullan.",
+        "Bugün {kat} {dk}. Günlük hakkının çoğu gitti; kalanını bilerek kullan.",
         "{kat} bugün {dk} aldı. Daha özgür olmak, daha az bağlı olmaktır.",
         "Bugün {kat} {dk}. Bu uygulama sana mı hizmet ediyor, sen ona mı?"
     )
     private val NIGHT_D = listOf(
-        "Gece ilerledi. Resûlullah yatsıdan sonra sohbeti hoş görmezdi (Buhârî). Sabah namazı için şimdi bırak.",
-        "Uyku da ibadete hazırlıktır. Telefonu bırak; teheccüde ya da sabaha kalk.",
-        "Gece kimseye görünmeyen amellerin vaktidir; kaydırmanın değil."
+        "Gece ilerledi. Resûlullah yatsıdan sonra sohbeti hoş görmezdi (Buhârî). Sabah namazı için şimdi bırakalım.",
+        "Uyku da ibadete hazırlıktır. Telefonu bırak; sabah seni bekliyor.",
+        "Gece, kimsenin görmediği amellerin vaktidir; kaydırmanın değil.",
+        "Yarın sabah \"iyi ki erken yatmışım\" diyeceksin. Söz."
     )
     private val NIGHT_S = listOf(
-        "Saat geç oldu. Ekran ışığı uykunu kaçırır; yarınki sana iyilik yap.",
-        "Bu kaydırma yarın sabah sana pahalıya patlayacak. Telefonu bırak.",
+        "Saat geç oldu. Ekran ışığı uykunu kaçırır; yarınki sana bir iyilik yap.",
+        "Bu kaydırma yarın sabah pahalıya patlayacak. Telefonu bırak.",
         "Gece en çok kaybettiren saat. Yarın daha dinç ol."
     )
     private val UNLOCK_D = listOf(
-        "Bugün telefonu {n} kez açtın. Her açılış bir dikkat bölünmesi; niyetsiz açmamaya gayret et.",
-        "{n} kez açtın. Bir dahakine açmadan önce sor: neden açıyorum?"
+        "Bugün telefonu {n} kez açtın. Her açılış küçük bir dikkat kaybı; niyetsiz açmamaya gayret edelim.",
+        "{n} kez açtın. Bir dahakine açmadan önce sor: neden açıyorum?",
+        "{n} kez! Telefonun ekranı parlamaktan yoruldu. Ona da biraz izin ver."
     )
     private val UNLOCK_S = listOf(
-        "Bugün {n} kez kilit açtın. Telefona değil, telefon sana hizmet etsin.",
+        "Bugün {n} kez kilit açtın. Telefon sana hizmet etsin, sen ona değil.",
         "{n} kez açtın. Bir sonrakinde açmadan 5 saniye bekle; gerçekten gerekli mi?"
     )
     private val EVENING_D = listOf(
         "Yarın için bir niyet: tek bir amel, ama devamlı.",
         "Gün nasıl geçti? Yarın bir kardeşinin halini sormayı unutma.",
-        "Az ama devamlı olan amel Allah'a daha sevimlidir (Buhârî)."
+        "Az ama devamlı olan amel Allah'a daha sevimlidir (Buhârî).",
+        "Bugün de bitti. Güzel geçen anları şükürle, eksikleri tevbeyle kapatalım."
     )
     private val MORNING_S = listOf(
         "Bugün telefonu açmadan önce bir niyet: neye ihtiyacın var?",
