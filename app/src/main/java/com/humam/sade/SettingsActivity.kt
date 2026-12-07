@@ -356,7 +356,7 @@ class SettingsActivity : PageActivity() {
             note("Bu izin olmadan akıllı bildirimler, ezan ve görev hatırlatmaları gelmez. Uygulama içindeki kısa uyarılar (sayacın altındaki yazılar) yine çalışır.")
         } else note("Bildirim gönderme izni açık ✓")
         action("Günde en çok: ${Koc.maxPerDay} bildirim  ›") {
-            val opts = listOf(2, 3, 5, 8)
+            val opts = listOf(3, 5, 8, 10, 12, 15)
             choose("Günde en çok", opts.map { "$it bildirim" }) { Db.setFlagInt("kocMax", opts[it]); recreate() }
         }
         section("Ne zaman konuşur")

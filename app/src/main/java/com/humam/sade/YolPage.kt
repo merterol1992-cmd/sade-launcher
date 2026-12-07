@@ -503,7 +503,24 @@ class YolPage(private val a: Activity) {
             addView(a.label("— ${h.second}", 12f, Look.gray).apply { setPadding(0, a.dp(8), 0, a.dp(8)) })
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(chip(if (o.optBoolean("hadis")) "Okudum ✓" else "Okudum", o.optBoolean("hadis")) { Yol.toggle("hadis"); refresh() }, chipLp())
+            row.addView(chip("Paylaş", false) {
+                a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${h.first}\n— ${h.second}"), "Paylaş"))
+            }, chipLp())
+            row.addView(chip("Favori", false) {
+                Favs.addText(Favs.guessKind(h.second), h.first, h.second); a.toast("Favorilere eklendi"); a.offerFavOnHome()
+            }, chipLp())
             addView(row)
+            setOnLongClickListener {
+                a.choose("Günün hadisi", listOf("Paylaş", "Kopyala", "Favorilere ekle")) { w ->
+                    val full = "${h.first}\n— ${h.second}"
+                    when (w) {
+                        0 -> a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
+                        1 -> { (a.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("hadis", full)); a.toast("Kopyalandı") }
+                        else -> { Favs.addText(Favs.guessKind(h.second), h.first, h.second); a.toast("Favorilere eklendi") }
+                    }
+                }
+                true
+            }
         }, lp(0))
     }
 

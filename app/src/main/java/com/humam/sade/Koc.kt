@@ -34,7 +34,7 @@ object Koc {
         "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)",
         "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
-    val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 5 else it }
+    val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 10 else it.coerceAtMost(15) }
     private val dava: Boolean get() = Db.featYol
     private val namazOn: Boolean get() = Db.flag("namazAsk", true) || Db.flag("namazSoon", true)
 

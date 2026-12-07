@@ -192,7 +192,7 @@ class GateActivity : BaseActivity() {
                 setOnClickListener {
                     if (zikr < Db.zikrCount) {
                         zikr++
-                        Yol.gateZikr(this@GateActivity, Db.zikrText)
+                        Yol.gateZikr(this@GateActivity, zText)
                         buzz()
                         paintZikr()
                         if (zikrDone() && countdownDone) countTv.text = if (Db.featIntent && choice < 0) "Niyetini seç." else "Ne kadar?"
@@ -302,10 +302,15 @@ class GateActivity : BaseActivity() {
         col.addView(whyLink())
     }
 
+    /** Gösterilen zikir: Estağfirullah hedefi dolunca Ahiret Yolum'daki kalan zikirler */
+    private val zNow by lazy { runCatching { Yol.gateZikirNow() }.getOrDefault(Db.zikrText to "") }
+    private val zText get() = zNow.first
+
     private fun paintZikr() {
         val z = zikrTv ?: return
         val done = zikrDone()
-        z.text = "${Db.zikrText}\n" + if (done) "tamam" else "$zikr / ${Db.zikrCount}  ·  dokun"
+        val today = runCatching { Yol.gateZikirNow().second }.getOrDefault("")
+        z.text = "$zText\n" + (if (done) "tamam" else "$zikr / ${Db.zikrCount}  ·  dokun") + if (today.isNotEmpty()) "\n$today" else ""
         z.setTextColor(if (done) Look.accent else Look.fg)
     }
 

@@ -182,6 +182,24 @@ object Yol {
     fun addZikir(i: Int, n: Int) = edit { it.put("z$i", (it.optInt("z$i") + n).coerceAtLeast(0)) }
 
     /** Bekleme ekranındaki zikir, adı eşleşirse ilgili hedefe eklenir. */
+    /**
+     * Bekleme ekranındaki zikir: önce ayarlardaki zikir (Estağfirullah); onun bugünkü hedefi dolduysa
+     * Ahiret Yolum'daki sıradaki tamamlanmamış zikir. Dönüş: (zikir, "bugün x/y" ya da boş)
+     */
+    fun gateZikirNow(): Pair<String, String> {
+        val base = Db.zikrText
+        if (!Db.featYol || !on("zikir")) return base to ""
+        val items = zikirItems(); val o = day()
+        val norm = { t: String -> t.trim().lowercase(Locale("tr")) }
+        val bi = items.indexOfFirst { norm(it.first) == norm(base) }
+        val pick = if (bi >= 0 && o.optInt("z$bi") < items[bi].second) bi
+            else items.indices.firstOrNull { o.optInt("z$it") < items[it].second } ?: bi
+        if (pick < 0) return base to ""
+        val z = items[pick]
+        val n = o.optInt("z$pick")
+        return z.first to if (n >= z.second) "bugünkü zikirler tamam" else "bugün $n / ${z.second}"
+    }
+
     fun gateZikr(ctx: Context, text: String) {
         init(ctx)
         if (!Db.featYol || !on("zikir")) return
