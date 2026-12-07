@@ -203,6 +203,10 @@ class SmartActivity : BaseActivity() {
         space(8)
         timeRow("Kalkış", prof.wake) { prof.wake = it; render() }
         timeRow("Yatış", prof.sleep) { prof.sleep = it; render() }
+        space(18)
+        label2("Yeni gün ne zaman başlasın?")
+        note("Günlük haklar, Bugün'ün işleri, Ahiret Yolu kayıtları ve kilitler bu saatte yenilenir. Geç yatıyorsan gece yarısında her şeyin sıfırlanıp yeni günün kilitlerinin başlaması gerekmez.", Look.gray)
+        for ((v, t) in Gun.OPTIONS) option(t, null, Db.dayStart == v) { Db.dayStart = v; FocusService.poke(); render() }
     }
 
     private fun pSocial() {

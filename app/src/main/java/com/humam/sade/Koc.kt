@@ -108,6 +108,7 @@ object Koc {
 
     private fun evaluate(ctx: Context, current: String?, fgSince: Long, now: Long) {
         stateDay()
+        runCatching { Yol.init(ctx); Yol.autoKaza() }
         val c = Calendar.getInstance()
         val min = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
         // dikkat dağıtıcıda ve uygulama gerçekten açık kalabiliyorsa (mod onu zaten kapatıyorsa uyarı gereksiz)
@@ -141,9 +142,10 @@ object Koc {
         if (namazOn && Db.flag("namazAsk", true) && Db.hasLocation && Yol.on("namaz") && !fired("dun")) {
             val t0 = PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)
             if (min in (t0[1] + 30) until (12 * 60)) {
+                runCatching { Yol.autoKaza() }
                 val y = Yol.day(Yol.dayKey(1))
                 var bits = 0
-                for (i in 0..4) if (Ahiret.vakitOn(i) && !y.optBoolean("f$i") && !y.optBoolean("q$i")) bits = bits or (1 shl i)
+                for (i in 0..4) if (y.optBoolean("qa$i")) bits = bits or (1 shl i)
                 markFired("dun")
                 if (bits != 0 && Db.flagStr("kazaAsked") != Yol.dayKey()) {
                     if (sendYesterday(ctx, bits)) return
@@ -448,7 +450,6 @@ object Koc {
             .setContentIntent(content)
             .setAutoCancel(true)
             .addAction(Notification.Action.Builder(null, "Kıldım", pi(ctx, "kildim", k)).build())
-            .addAction(Notification.Action.Builder(null, "Kaza ederim", pi(ctx, "kaza", k)).build())
             .addAction(Notification.Action.Builder(null, "20 dk sonra", pi(ctx, "snooze", k)).build())
             .build()
         try { nm.notify(NID + 1, n) } catch (_: SecurityException) { return false }
@@ -463,11 +464,10 @@ object Koc {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, CH_NAMAZ).setCategory(Notification.CATEGORY_REMINDER)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle("Dün işaretlenmeyen: $names")
-            .setContentText("Kıldıysan işaretle; kılamadıysan kazaya yaz, telafisi var.")
+            .setContentTitle("Dün maalesef kazaya kalan: $names")
+            .setContentText("Kıldıysan ve işaretlemeyi unuttuysan düzelt. Kılamadıysan kazası var; Allah kolaylık versin.")
             .setContentIntent(content).setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "Kıldım, işaretlemedim", pi(ctx, "dunKildim", bits)).build())
-            .addAction(Notification.Action.Builder(null, "Kazaya yaz", pi(ctx, "dunKaza", bits)).build())
+            .addAction(Notification.Action.Builder(null, "Kılmıştım, düzelt", pi(ctx, "dunKildim", bits)).build())
             .build()
         try { channel(ctx).notify(NID + 2, n) } catch (_: SecurityException) { return false }
         Db.setFlagStr("kazaAsked", Yol.dayKey())
@@ -488,7 +488,7 @@ object Koc {
             "kildim" -> { Yol.edit { it.put("f$k", true) }; nm.cancel(NID + 1); nm.cancel(7700); markPrayed() }
             "kaza" -> { Yol.edit { it.put("q$k", true) }; Db.setFlagInt("kaza", Db.flagInt("kaza") + 1); nm.cancel(NID + 1) }
             // dünün boş vakitleri: k = vakit bitleri
-            "dunKildim" -> { Yol.edit(Yol.dayKey(1)) { o -> for (i in 0..4) if (k and (1 shl i) != 0) o.put("f$i", true) }; nm.cancel(NID + 2) }
+            "dunKildim" -> { for (i in 0..4) if (k and (1 shl i) != 0) Yol.unKaza(Yol.dayKey(1), i); Db.setFlagStr("kazaAsked", Yol.dayKey()); nm.cancel(NID + 2) }
             "dunKaza" -> {
                 Yol.edit(Yol.dayKey(1)) { o -> for (i in 0..4) if (k and (1 shl i) != 0) o.put("q$i", true) }
                 Db.setFlagInt("kaza", Db.flagInt("kaza") + Integer.bitCount(k)); nm.cancel(NID + 2)

@@ -125,7 +125,9 @@ object Yol {
 
     private var imsakKey = ""; private var imsakMin = 4 * 60
     /** Bugünün imsak dakikası (günde bir hesaplanır) */
-    fun dayStartMin(c: Calendar = Calendar.getInstance()): Int {
+    fun dayStartMin(c: Calendar = Calendar.getInstance()): Int = Gun.startMin(c)
+
+    private fun imsakOld(c: Calendar = Calendar.getInstance()): Int {
         if (!Db.featPrayer || !Db.hasLocation) return 4 * 60
         val k = dayFmt.format(c.time) + Db.lat + Db.lon + Db.offsetsText
         if (k != imsakKey) {
@@ -133,6 +135,45 @@ object Yol {
             imsakKey = k
         }
         return imsakMin
+    }
+
+    // ---------------------------------------------------------------- kendiliğinden kaza
+    /**
+     * Vakti çıkan ve işaretlenmemiş farz kendiliğinden kazaya yazılır (q = kaza, qa = kendiliğinden).
+     * "Kaza ederim" diye bilerek bırakma seçeneği yoktur. Kılıp işaretlemeyi unuttuysa düzeltir (kaza geri alınır).
+     * Vakit sonları: sabah → güneş, öğle → ikindi, ikindi → akşam, akşam → yatsı, yatsı → gün dönümü.
+     */
+    fun autoKaza() {
+        if (!Db.featYol || !on("namaz") || !Db.hasLocation) return
+        val today = dayKey()
+        var from = Db.flagStr("kazaAutoFrom")
+        if (from.isEmpty()) { from = today; Db.setFlagStr("kazaAutoFrom", today) }   // geçmiş günlere dokunma
+        var added = 0
+        val y = dayKey(1)
+        if (y >= from) added += markKaza(y, 0..4)
+        val c = Calendar.getInstance()
+        val t = runCatching { PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets) }.getOrNull() ?: return
+        // gece yarısını geçtiyse (gün henüz dönmedi) yatsı dışındaki bütün vakitler çıkmıştır
+        val nowMin = if (dayFmt.format(c.time) == today) c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE) else 24 * 60
+        val ends = intArrayOf(1, 3, 4, 5)
+        val gone = (0..3).filter { nowMin >= t[ends[it]] }
+        if (gone.isNotEmpty()) added += markKaza(today, gone)
+        if (added > 0) Db.setFlagInt("kaza", Db.flagInt("kaza") + added)
+    }
+
+    private fun markKaza(key: String, idx: Iterable<Int>): Int {
+        val d = day(key)
+        val todo = idx.filter { Ahiret.vakitOn(it) && !d.optBoolean("f$it") && !d.optBoolean("q$it") }
+        if (todo.isEmpty()) return 0
+        edit(key) { o -> for (i in todo) { o.put("q$i", true); o.put("qa$i", true) } }
+        return todo.size
+    }
+
+    /** Kıldı ama işaretlememişti: kazayı geri al */
+    fun unKaza(key: String, i: Int) {
+        var was = false
+        edit(key) { o -> if (o.optBoolean("q$i")) { was = true; o.remove("q$i"); o.remove("qa$i") }; o.put("f$i", true) }
+        if (was) Db.setFlagInt("kaza", (Db.flagInt("kaza") - 1).coerceAtLeast(0))
     }
 
     fun day(key: String = dayKey()): JSONObject =

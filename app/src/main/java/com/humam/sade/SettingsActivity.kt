@@ -665,6 +665,18 @@ class SettingsActivity : PageActivity() {
 
     private fun limitsPage() {
         title("Modlar ve takvim")
+        lateinit var dayRow: TextView
+        dayRow = action("Yeni gün: ${Gun.label()}  ›") {
+            choose("Yeni gün ne zaman başlasın?", Gun.OPTIONS.map { it.second }) { i ->
+                val v = Gun.OPTIONS[i].first
+                if (v == Db.dayStart) return@choose
+                // gün sınırını değiştirmek o anki günlük hakkı yenileyebilir: gevşetme kapısı gibi bekletir
+                looseConfirm("Gün başlangıcı değişsin mi?", "Günlük haklar, Bugün'ün işleri, Ahiret Yolu kayıtları ve kilitler ${Gun.label(v).lowercase(Locale("tr"))} yenilenecek.") {
+                    Db.dayStart = v; FocusService.poke(); dayRow.text = "Yeni gün: ${Gun.label()}  ›"
+                }
+            }
+        }
+        note("Günlük haklar, görevler, Ahiret Yolu ve kilitler bu saatte yenilenir. Geç yatanlar için gece 03:00 ya da imsak uygun olur.")
         action("Modlar  ›") { startActivity(Intent(this, ModesActivity::class.java)) }
         note("Her modda hangi uygulamalar engelli ya da bekletmeli.")
         action("Haftalık takvim  ›") { startActivity(Intent(this, ScheduleActivity::class.java)) }
@@ -1080,14 +1092,14 @@ class SettingsActivity : PageActivity() {
 
     private fun backupPage() {
         title("Yedekleme")
-        note("Ayarlar, modlar, görevler, panolar (resimleriyle), Ahiret Yolum kayıtları ve muhasebeler tek bir .zip dosyasına yazılır. Yedekler telefondaki İndirilenler › ${Backup.FOLDER} klasöründe durur; uygulama silinse de kalır. Telefon değiştirirken bu dosyayı yeni telefona taşıman yeterli.")
+        note("Her şey tek bir .zip dosyasına yazılır: ayarlar, tema ve renkler, modlar ve takvim, görevler ve gelen kutusu, panolar (resimleriyle), favoriler, Ahiret Yolum kayıtları, kaza, muhasebeler, akıllı plan (kademe ve haftalık geçmiş dahil) ve 60 günlük kullanım ritmi. Geri yükleyince plan kaldığı yerden devam eder; yeniden kurmak gerekmez. Kitap ve mushaf PDF'leri yalnızca \"Şimdi yedekle\" ve \"Başka bir yere kaydet\" ile alınır (otomatik günlük yedek küçük kalsın diye almaz). Yedekler telefondaki İndirilenler › ${Backup.FOLDER} klasöründe durur; uygulama silinse de kalır. Telefon değiştirirken bu dosyayı yeni telefona taşıman yeterli.")
         backupInfo = note(Backup.lastText())
         toggle("Her gün otomatik yedekle", Db.autoBackup) { Db.autoBackup = it }
         note("Günde bir kez, ana ekran açıldığında arka planda. Son 7 yedek tutulur.")
         section("Elle")
         action("Şimdi yedekle  ›") {
             Thread {
-                val n = Backup.toDownloads(applicationContext)
+                val n = Backup.toDownloads(applicationContext, withDocs = true)
                 runOnUiThread {
                     backupInfo?.text = Backup.lastText()
                     if (n != null) toast("İndirilenler/${Backup.FOLDER}/$n") else saveAs()
@@ -1116,7 +1128,7 @@ class SettingsActivity : PageActivity() {
         if (resultCode != RESULT_OK || uri == null) return
         when (requestCode) {
             REQ_SAVE -> Thread {
-                val ok = runCatching { contentResolver.openOutputStream(uri)?.use { Backup.write(applicationContext, it) } != null }.getOrDefault(false)
+                val ok = runCatching { contentResolver.openOutputStream(uri)?.use { Backup.write(applicationContext, it, withDocs = true) } != null }.getOrDefault(false)
                 if (ok) Db.lastBackup = System.currentTimeMillis()
                 runOnUiThread { backupInfo?.text = Backup.lastText(); toast(if (ok) "Yedek kaydedildi" else "Kaydedilemedi") }
             }.start()

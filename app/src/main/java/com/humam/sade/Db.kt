@@ -551,7 +551,13 @@ object Db {
 
     // ---------------------------------------------------------------- günlük açılış sayacı
 
-    fun today(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+    /** Mantıksal gün (Gun: imsak ya da seçilen saatte başlar) */
+    fun today(): String = Gun.key()
+
+    /** Gün başlangıcı: -1 imsak, yoksa gece yarısından dakika */
+    var dayStart: Int
+        get() = sp.getInt("dayStart", -1)
+        set(v) { sp.edit().putInt("dayStart", v).apply() }
 
     fun openCount(pkg: String): Int =
         if (str("cnt_day") != today()) 0 else sp.getInt("cnt_$pkg", 0)

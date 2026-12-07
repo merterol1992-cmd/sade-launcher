@@ -130,18 +130,18 @@ class YolPage(private val a: Activity) {
             if (Yol.on("kitap")) { key = "kitap"; kitapBlock(o); key = "" }
         }
         val dueP = Yol.people().count { Yol.due(it) }
-        if ((Yol.on("oruc") || Yol.on("infak", false) || Yol.on("ilgi") || Yol.on("spor")) && group("g_hayat", "Hayat", listOfNotNull(
-                if (Yol.on("ilgi") && dueP > 0) "$dueP kişi aranacak" else null,
+        if ((Yol.on("oruc") || Yol.on("infak", false) || Yol.on("spor")) && group("g_hayat", "Hayat", listOfNotNull(
                 if (Yol.on("oruc") && o.optBoolean("oruc")) "oruçlu" else null,
                 if (Yol.on("spor")) "spor ${Yol.sporThisWeek()}/${Yol.sporGoal}" else null).joinToString(" · "), false)) {
             area = "kardes"
-            if (Yol.on("ilgi")) ilgiBlock()
             if (Yol.on("infak", false)) infakBlock(o)
             area = "ibadet"
             if (Yol.on("oruc")) orucBlock(o)
             area = "genel"
             if (Yol.on("spor")) sporBlock(o)
         }
+        // hal hatır: bir görev gibi, en altta ve hep açık
+        if (Yol.on("ilgi")) { area = "kardes"; ilgiBlock(); area = "genel" }
         if (Yol.on("muhasebe") && Yol.muhasebeOpen() && Yol.muhasebeDone(o)) {
             section("Gün sonu muhasebesi")
             list.addView(card().apply {
@@ -533,7 +533,9 @@ class YolPage(private val a: Activity) {
         }
     }
 
-    private fun namazBlock(o: org.json.JSONObject) {
+    private fun namazBlock(o0: org.json.JSONObject) {
+        runCatching { Yol.autoKaza() }
+        val o = Yol.day()
         if (!header("namaz", "Namaz", "${(0..4).count { o.optBoolean("f$it") }}/5 farz" +
                 if (Yol.on("sunnet")) " · ${(0..4).count { o.optBoolean("s$it") }}/5 sünnet" else "")) return
         val c = card()
@@ -544,7 +546,7 @@ class YolPage(private val a: Activity) {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, a.dp(4), 0, a.dp(4))
             }
-            val t = times?.let { " " + PrayerTimes.hhmm(it[VAKIT_IDX[i]]) } ?: ""
+            val t = (times?.let { " " + PrayerTimes.hhmm(it[VAKIT_IDX[i]]) } ?: "") + if (o.optBoolean("q$i") && !o.optBoolean("f$i")) "  · maalesef kaza" else ""
             row.addView(a.label(VAKIT[i], 16f).apply {
                 append(android.text.SpannableString(t).apply {
                     setSpan(android.text.style.ForegroundColorSpan(Look.gray), 0, length, 0)
@@ -553,7 +555,15 @@ class YolPage(private val a: Activity) {
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             if (Yol.on("sunnet")) row.addView(chip("Sünnet", o.optBoolean("s$i")) { Yol.toggle("s$i"); refresh() }, chipLp())
             if (Yol.on("tesbihat")) row.addView(chip("Tesbihat", o.optBoolean("t$i")) { Yol.toggle("t$i"); refresh() }, chipLp())
-            if (Yol.on("namaz")) row.addView(chip("Farz", o.optBoolean("f$i")) { val was = o.optBoolean("f$i"); Yol.toggle("f$i"); if (!was) Koc.markPrayed(); refresh() }, chipLp())
+            if (Yol.on("namaz")) row.addView(chip("Farz", o.optBoolean("f$i")) {
+                val was = o.optBoolean("f$i")
+                when {
+                    // kazaya yazılmıştı: kıldıysan düzelt
+                    !was && o.optBoolean("q$i") -> { Yol.unKaza(Yol.dayKey(), i); Koc.markPrayed(); a.toast("Kaza geri alındı, Allah kabul etsin") }
+                    else -> { Yol.toggle("f$i"); if (!was) Koc.markPrayed() }
+                }
+                refresh()
+            }, chipLp())
             c.addView(row)
         }
         if (Yol.on("nafile")) {
@@ -577,13 +587,14 @@ class YolPage(private val a: Activity) {
             c.addView(kr)
             c.addView(a.label("Namaz raporu  ›", 15f, G).apply { setPadding(0, a.dp(12), 0, a.dp(2)); setOnClickListener { openRapor() } })
             c.addView(a.label("Namaz nasıl kılınır  ›", 15f, Look.gray).apply { setPadding(0, a.dp(8), 0, a.dp(2)); setOnClickListener { a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "namaz")) } })
+            // dün kendiliğinden kazaya yazılanlar: kıldıysan düzelt
             val yk = Yol.day(Yol.dayKey(1))
-            val missed = (0..4).count { Ahiret.vakitOn(it) && !yk.optBoolean("f$it") && !yk.optBoolean("q$it") }
-            if (missed in 1..4 && Db.flagStr("kazaAsked") != Yol.dayKey()) {
-                c.addView(a.label("Dün $missed vakit işaretlenmedi.", 13f, Look.gray).apply { setPadding(0, a.dp(8), 0, 0) })
+            val auto = (0..4).filter { yk.optBoolean("qa$it") }
+            if (auto.isNotEmpty() && Db.flagStr("kazaAsked") != Yol.dayKey()) {
+                c.addView(a.label("Dün maalesef kazaya kalan: " + auto.joinToString { VAKIT[it] } + ". Kıldıysan ve işaretlemeyi unuttuysan düzelt.", 13f, Look.gray).apply { setPadding(0, a.dp(8), 0, 0); setLineSpacing(0f, 1.2f) })
                 val r2 = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-                r2.addView(chip("Kazaya ekle", false) { Db.setFlagInt("kaza", kaza + missed); Db.setFlagStr("kazaAsked", Yol.dayKey()); refresh() }, chipLp())
-                r2.addView(chip("Kıldım, işaretlemedim", false) { Db.setFlagStr("kazaAsked", Yol.dayKey()); refresh() }, chipLp())
+                r2.addView(chip("Kılmıştım, düzelt", false) { auto.forEach { Yol.unKaza(Yol.dayKey(1), it) }; Db.setFlagStr("kazaAsked", Yol.dayKey()); a.toast("Düzeltildi"); refresh() }, chipLp())
+                r2.addView(chip("Doğru", false) { Db.setFlagStr("kazaAsked", Yol.dayKey()); refresh() }, chipLp())
                 c.addView(r2)
             }
         }

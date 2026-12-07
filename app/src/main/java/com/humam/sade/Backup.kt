@@ -30,7 +30,24 @@ object Backup {
     const val FOLDER = "SadeceTelefon"
     private const val KEEP = 7
 
-    fun write(ctx: Context, out: OutputStream) {
+    /** Okunan PDF'ler (Kur'an, meal, kitaplar): ayarlarda yalnızca bağlantıları durur */
+    private val DOC_KEYS = listOf("readerQuran", "readerMeal", "readerBooks")
+
+    private fun docUris(ctx: Context): List<String> {
+        val sp = ctx.getSharedPreferences("sade", Context.MODE_PRIVATE)
+        val out = LinkedHashSet<String>()
+        for (k in DOC_KEYS) {
+            val raw = sp.getString(k, null) ?: continue
+            runCatching {
+                if (raw.trim().startsWith("[")) { val a = JSONArray(raw); for (i in 0 until a.length()) a.optJSONObject(i)?.optString("u")?.let { if (it.isNotEmpty()) out += it } }
+                else JSONObject(raw).optString("u").let { if (it.isNotEmpty()) out += it }
+            }
+        }
+        return out.toList()
+    }
+
+    /** withDocs: PDF'leri de içine alır (elle yedekte; otomatik günlük yedek küçük kalsın diye almaz) */
+    fun write(ctx: Context, out: OutputStream, withDocs: Boolean = false) {
         ZipOutputStream(out).use { zip ->
             val meta = JSONObject().put("app", "SadeceTelefon").put("v", 1).put("at", System.currentTimeMillis())
             zip.putNextEntry(ZipEntry("meta.json")); zip.write(meta.toString().toByteArray()); zip.closeEntry()
@@ -48,10 +65,22 @@ object Backup {
                 zip.putNextEntry(ZipEntry("prefs/$name.json")); zip.write(o.toString().toByteArray()); zip.closeEntry()
             }
             val base = ctx.filesDir
-            base.walkTopDown().filter { it.isFile }.forEach { f ->
+            base.walkTopDown().filter { it.isFile && !it.relativeTo(base).path.startsWith("docs") }.forEach { f ->
                 zip.putNextEntry(ZipEntry("files/" + f.relativeTo(base).path))
                 f.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
+            }
+            if (withDocs) {
+                val map = JSONObject()
+                docUris(ctx).forEachIndexed { i, u ->
+                    val ok = runCatching {
+                        ctx.contentResolver.openInputStream(android.net.Uri.parse(u))?.use { inp ->
+                            zip.putNextEntry(ZipEntry("docs/$i.pdf")); inp.copyTo(zip); zip.closeEntry(); true
+                        } ?: false
+                    }.getOrDefault(false)
+                    if (ok) map.put(u, "$i.pdf")
+                }
+                zip.putNextEntry(ZipEntry("docs.json")); zip.write(map.toString().toByteArray()); zip.closeEntry()
             }
         }
     }
@@ -60,6 +89,8 @@ object Backup {
     fun restore(ctx: Context, input: InputStream): Boolean {
         val prefs = mutableMapOf<String, JSONObject>()
         val tmp = File(ctx.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
+        val tmpDocs = File(ctx.cacheDir, "restoreDocs").apply { deleteRecursively(); mkdirs() }
+        var docMap = JSONObject()
         var ok = false
         ZipInputStream(input).use { zip ->
             while (true) {
@@ -70,6 +101,8 @@ object Backup {
                     name == "meta.json" -> ok = runCatching { JSONObject(zip.readBytes().decodeToString()).optString("app") == "SadeceTelefon" }.getOrDefault(false)
                     name.startsWith("prefs/") && name.endsWith(".json") ->
                         prefs[name.removePrefix("prefs/").removeSuffix(".json")] = JSONObject(zip.readBytes().decodeToString())
+                    name == "docs.json" -> docMap = runCatching { JSONObject(zip.readBytes().decodeToString()) }.getOrDefault(JSONObject())
+                    name.startsWith("docs/") && !e.isDirectory -> File(tmpDocs, name.removePrefix("docs/")).outputStream().use { zip.copyTo(it) }
                     name.startsWith("files/") && !e.isDirectory -> {
                         val f = File(tmp, name.removePrefix("files/"))
                         f.parentFile?.mkdirs()
@@ -103,13 +136,32 @@ object Backup {
             f.copyTo(dst, overwrite = true)
         }
         tmp.deleteRecursively()
+        // PDF'ler: uygulamanın kendi klasörüne konur, bağlantılar yeni dosyalara çevrilir (eski telefonun izinleri burada geçmez)
+        if (docMap.length() > 0) {
+            val dir = File(base, "docs").apply { mkdirs() }
+            val sp = ctx.getSharedPreferences("sade", Context.MODE_PRIVATE)
+            val ed = sp.edit()
+            for (old in docMap.keys()) {
+                val src = File(tmpDocs, docMap.getString(old))
+                if (!src.exists()) continue
+                val dst = File(dir, src.name); src.copyTo(dst, overwrite = true)
+                val neu = android.net.Uri.fromFile(dst).toString()
+                for (k in DOC_KEYS + sp.all.keys.filter { it.startsWith("fav") }) {
+                    val v = sp.getString(k, null) ?: continue
+                    val r = v.replace(old, neu).replace(old.replace("/", "\\/"), neu.replace("/", "\\/"))
+                    if (r != v) ed.putString(k, r)
+                }
+            }
+            ed.commit()
+        }
+        tmpDocs.deleteRecursively()
         return true
     }
 
     fun fileName(): String = "SadeceTelefon-yedek-" + SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date()) + ".zip"
 
     /** İndirilenler/SadeceTelefon klasörüne yazar (Android 10+). Döndürür: dosya adı ya da null. */
-    fun toDownloads(ctx: Context): String? {
+    fun toDownloads(ctx: Context, withDocs: Boolean = false): String? {
         if (Build.VERSION.SDK_INT < 29) return null
         val name = fileName()
         val cr = ctx.contentResolver
@@ -121,7 +173,7 @@ object Backup {
         }
         val uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
         return try {
-            cr.openOutputStream(uri)?.use { write(ctx, it) } ?: throw IllegalStateException()
+            cr.openOutputStream(uri)?.use { write(ctx, it, withDocs) } ?: throw IllegalStateException()
             cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             prune(ctx)
             Db.lastBackup = System.currentTimeMillis()
