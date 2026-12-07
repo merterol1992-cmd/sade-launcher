@@ -128,6 +128,12 @@ class RaporActivity : Activity() {
         if (Yol.on("ezber")) line("Ezber çalışılan: ${days.count { it.optBoolean("ezber") }} gün")
         list.addView(c, lp(6))
 
+        val seri = Yol.STREAK_KEYS.filter { Yol.on(it) }.mapNotNull { k -> Yol.streak(k).takeIf { it > 0 }?.let { "${Yol.PILLARS.firstOrNull { p -> p.first == k }?.second ?: k}: $it gün" } }
+        if (seri.isNotEmpty()) {
+            section("Seriler")
+            list.addView(card().apply { seri.forEach { addView(label(it, 15f).apply { setPadding(0, dp(3), 0, dp(3)) }) } }, lp(6))
+        }
+
         val past = Rehber.past()
         if (past.isNotEmpty()) {
             section("Geçmiş haftalık hedefler")
