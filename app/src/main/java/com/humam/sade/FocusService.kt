@@ -149,7 +149,7 @@ class FocusService : AccessibilityService() {
             val left = Db.sessionLeft(pkg)
             if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
             current = pkg
-            reelN = 0; reelWarnAt = 0L; reelIdx = -1
+            reelN = 0; reelWarnAt = 0L; reelIdx = -1; ytIn = false; ytMax = -1; ytSig = emptySet()
             watchScroll(Db.featReels && Reels.watched(pkg), Db.featReels && pkg.contains("youtube"))
             Koc.onForeground(pkg)
             warnPkg = null
@@ -183,39 +183,57 @@ class FocusService : AccessibilityService() {
     }
 
     private var ytCheckAt = 0L
+    private var ytMax = -1                       // Shorts'ta görülen en ileri sıra
     private var ytSig: Set<String> = emptySet()
+    private var ytIn = false
+    private val ytRecheck = Runnable { ytPoll() }
 
-    /** YouTube Shorts: ekran ağacında Shorts oynatıcısı varsa, ekrandaki yazılar büyük ölçüde değişince yeni video sayılır */
+    /** YouTube Shorts: kaydırma bildirmediği için ekran değişimlerinde Shorts listesinin sırasına bakılır */
     private fun onYtContent(e: AccessibilityEvent) {
         val pkg = e.packageName?.toString() ?: return
         if (pkg != current || !Db.featReels || !pkg.contains("youtube")) return
         val now = System.currentTimeMillis()
-        if (now - ytCheckAt < 800) return
+        if (now - ytCheckAt < 250) {
+            // sık olayları birleştir: kısa süre sonra bir kez daha bak (hızlı geçişler kaçmasın)
+            handler.removeCallbacks(ytRecheck); handler.postDelayed(ytRecheck, 300); return
+        }
+        ytPoll()
+    }
+
+    private fun ytPoll() {
+        val pkg = current ?: return
+        if (!pkg.contains("youtube")) return
+        val now = System.currentTimeMillis()
         ytCheckAt = now
         val root = rootInActiveWindow ?: return
-        val scan = Reels.scanYoutube(root, resources.displayMetrics.heightPixels)
-        if (Build.VERSION.SDK_INT < 33) @Suppress("DEPRECATION") root.recycle()
-        if (!scan.shorts) { ytSig = emptySet(); return }
+        val page = Reels.youtubePage(pkg, root, resources.displayMetrics.heightPixels)
+        if (page == null) { ytIn = false; ytMax = -1; ytSig = emptySet(); return }
+        if (page.index >= 0) {
+            if (!ytIn) { ytIn = true; ytMax = page.index; countReel(pkg, now); return }   // Shorts'a girildi: ilk video
+            // yalnızca ileri gidilen yeni videolar sayılır (geri dönüp tekrar izlemek sayılmaz); hızlı geçişte atlananlar da
+            if (page.index > ytMax) { repeat(minOf(page.index - ytMax, 3)) { countReel(pkg, now) }; ytMax = page.index }
+            return
+        }
+        if (page.sig.isEmpty()) return
         val old = ytSig
-        ytSig = scan.sig
-        if (old.isEmpty()) { countReel(pkg, now); return }   // Shorts'a girildi: ilk video
-        val common = old.intersect(scan.sig).size
-        val base = maxOf(old.size, scan.sig.size)
-        // yazıların yarısından fazlası değiştiyse yeni video
-        if (base >= 3 && common * 2 < base && now - reelLast > 1200) countReel(pkg, now)
+        ytSig = page.sig
+        if (!ytIn) { ytIn = true; countReel(pkg, now); return }
+        val common = old.intersect(page.sig).size
+        val base = maxOf(old.size, page.sig.size)
+        if (base >= 2 && common * 2 < base) countReel(pkg, now)
     }
 
     private fun onScroll(e: AccessibilityEvent) {
         val pkg = e.packageName?.toString() ?: return
         if (pkg != current || !Db.featReels) return
+        if (pkg.contains("youtube")) return   // YouTube Shorts ayrı yolla sayılır (ytPoll)
         val src = e.source
         val r = android.graphics.Rect(); src?.getBoundsInScreen(r)
         val screenH = resources.displayMetrics.heightPixels
         // içerik okunamıyorsa boy bilinmez: tam ekran sayılır, karar tek öğe ölçütüne kalır
         val h = if (src != null) r.height() else screenH
         // YouTube: kaydırılan liste adsız olabilir; tam ekran kaydırmada Shorts oynatıcısı ekranda mı diye bakılır
-        val yt = pkg.contains("youtube") && h >= screenH * 0.6 && runCatching { Reels.youtubeShorts(pkg, rootInActiveWindow) }.getOrDefault(false)
-        val short = Reels.isShort(pkg, src, h, screenH, e.fromIndex, e.toIndex, yt)
+        val short = Reels.isShort(pkg, src, h, screenH, e.fromIndex, e.toIndex)
         if (src != null && Build.VERSION.SDK_INT < 33) @Suppress("DEPRECATION") src.recycle()
         if (!short) return
         val now = System.currentTimeMillis()

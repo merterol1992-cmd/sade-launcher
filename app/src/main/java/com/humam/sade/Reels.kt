@@ -49,6 +49,48 @@ object Reels {
         pkg.startsWith("com.twitter") -> "X"; pkg == "com.snapchat.android" -> "Snapchat"; pkg in TIKTOK -> "TikTok"; else -> pkg.substringAfterLast('.')
     }
 
+    /**
+     * YouTube Shorts sayfası: Shorts listesi (reel_recycler) görünür ve ekranın çoğunu kaplıyorsa,
+     * ekranı en çok kaplayan sayfanın liste sırası (rowIndex). Sıra yoksa o sayfadaki yazılar.
+     * null = Shorts ekranında değil (uzun video, ana sayfa…).
+     */
+    class YtPage(val index: Int, val sig: Set<String>)
+
+    fun youtubePage(pkg: String, root: AccessibilityNodeInfo, screenH: Int): YtPage? {
+        val list = runCatching { root.findAccessibilityNodeInfosByViewId("$pkg:id/reel_recycler") }.getOrNull().orEmpty()
+        val rv = list.firstOrNull { n ->
+            val r = android.graphics.Rect(); n.getBoundsInScreen(r)
+            n.isVisibleToUser && r.height() >= screenH * 0.6
+        }
+        if (rv == null) {
+            diags["YouTube"] = "YouTube  ·  Shorts değil" + if (list.isNotEmpty()) " (liste arkada, görünmüyor)" else ""
+            return null
+        }
+        // ekranı en çok kaplayan sayfa
+        var best: AccessibilityNodeInfo? = null; var bestH = 0
+        val r = android.graphics.Rect()
+        for (i in 0 until rv.childCount) {
+            val c = rv.getChild(i) ?: continue
+            c.getBoundsInScreen(r)
+            val vis = minOf(r.bottom, screenH) - maxOf(r.top, 0)
+            if (c.isVisibleToUser && vis > bestH) { bestH = vis; best = c }
+        }
+        val page = best ?: run { diags["YouTube"] = "YouTube  ·  SHORTS  ·  sayfa bulunamadı"; return YtPage(-1, emptySet()) }
+        val idx = page.collectionItemInfo?.rowIndex ?: -1
+        val sig = HashSet<String>()
+        if (idx < 0) {
+            // sıra yoksa yalnızca bu sayfanın yazıları (başlık, kanal…): yorumlar, üst çubuk karışmaz
+            val q = ArrayDeque<AccessibilityNodeInfo>(); q.add(page); var seen = 0
+            while (q.isNotEmpty() && seen < 120) {
+                val n = q.removeFirst(); seen++
+                for (t in listOf(n.text, n.contentDescription)) t?.toString()?.trim()?.let { if (it.length in 3..80 && !it.any { ch -> ch == ':' } && sig.size < 25) sig += it }
+                for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+            }
+        }
+        diags["YouTube"] = "YouTube  ·  SHORTS  ·  " + if (idx >= 0) "sıra $idx" else "sırasız, ${sig.size} yazı"
+        return YtPage(idx, sig)
+    }
+
     class YtScan(val shorts: Boolean, val sig: Set<String>)
 
     /**
