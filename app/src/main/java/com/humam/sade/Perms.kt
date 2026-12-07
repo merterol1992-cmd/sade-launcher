@@ -36,7 +36,7 @@ object Perms {
                 { if (isDefaultHome(it)) State.OK else State.MISSING }, { openHome(it) }),
             Item("a11y", "Odak servisi", "Engelleme, bekleme ekranı, sayaç, oturum süresi, gri ton, çift dokunla kilit.", true,
                 { if (FocusService.instance != null) State.OK else State.MISSING },
-                { a -> disclose(a, "a11y", ACCESSIBILITY_TEXT) { openAccessibility(a) } }),
+                { a -> disclose(a, "a11y", ACCESSIBILITY_TEXT) { openAccessibilityDirect(a) } }),
             Item("usage", "Kullanım erişimi", "Ekran süresi, günlük limitler, raporlar, son kullanılanlar.", true,
                 { if (Usage.granted(it)) State.OK else State.MISSING },
                 { a -> disclose(a, "usage", USAGE_TEXT) { a.safeStart(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } }),
@@ -85,6 +85,8 @@ object Perms {
         list += Item("gray", "Gri ton", "Ekranı siyah-beyaz yapma. Yalnızca bilgisayardan (adb) verilebilir.", false,
             { if (SystemCtl.canGray(it)) State.OK else State.MISSING },
             { a -> showGrayHelp(a) })
+        list += Item("recents", "Son uygulamalarda kilitle", "\"Tümünü temizle\" ana ekranı kapatmasın: kilit kartını aç, son uygulamalarda kilitle.", false,
+            { if (Db.flag("recentLock")) State.OK else State.UNKNOWN }, { a -> LockActivity.open(a) })
         if (isXiaomi()) {
             list += Item("mi_auto", "Xiaomi: Otomatik başlatma", "Kapalıysa Xiaomi servisleri arka planda durdurur.", true,
                 { State.UNKNOWN }, { openAutostart(it) })
@@ -112,8 +114,9 @@ object Perms {
             "• O an hangi uygulamanın önde olduğunu öğrenmek\n" +
             "• Engellediğin ya da süre koyduğun uygulamada seni ana ekrana döndürmek ve bekleme ekranını göstermek\n" +
             "• Sayaç ve ilerleme çubuğunu ekranın üstünde göstermek\n" +
-            "• Çift dokunuşla kilitleme ve bildirim paneli kısayolu\n\n" +
-            "Ekrandaki içeriği, yazdıklarını, mesajlarını veya şifrelerini OKUMAZ. Hiçbir veri toplanmaz ve telefondan çıkmaz; uygulamanın internet izni yoktur.\n\n" +
+            "• Çift dokunuşla kilitleme ve bildirim paneli kısayolu\n" +
+            "• Instagram, YouTube, Facebook, X gibi uygulamalarda kısa video (Reels, Shorts) bölümüne geçildiğini, o bölümün ekrandaki iç adından ve sırasından anlamak; kısa videoları saymak\n\n" +
+            "Yazdıklarını, mesajlarını veya şifrelerini okumaz, kaydetmez. Hiçbir veri toplanmaz ve telefondan çıkmaz; uygulamanın internet izni yoktur.\n\n" +
             "Devam edersen Android ayarları açılır; \"Sadece Telefon · Odak\" hizmetini açman gerekir."
 
     private const val USAGE_TEXT =
@@ -179,8 +182,11 @@ object Perms {
      * Google Play'in istediği belirgin açıklama: erişilebilirlik izni istenmeden önce, ayrı bir ekranda,
      * neden gerektiği ve ne yapıldığı. Kabul edilmeden ayarlar açılmaz.
      */
+    /** Açıklama başka yerde gösterilip kabul edildiyse (kurulum adımı, izin listesi) */
+    fun openAccessibilityDirect(a: Activity) { Db.setFlag("a11yConsent", true); openAccessibilityNow(a) }
+
     fun openAccessibility(a: Activity) {
-        if (Db.flag("a11yConsent")) { openAccessibilityNow(a); return }
+        if (Db.flag("a11yConsent") || Db.flag("disclosed_a11y")) { openAccessibilityNow(a); return }
         android.app.AlertDialog.Builder(a, Look.dialogTheme)
             .setTitle("Erişilebilirlik izni")
             .setMessage("Sadece Telefon, erişilebilirlik iznini (AccessibilityService API) şunlar için kullanır:\n\n" +

@@ -157,8 +157,8 @@ class SetupActivity : BaseActivity() {
             { a -> Perms.openAppInfo(a) },
             extra = { s -> s.tryButton() })
         list += Step("a11y", "Odak servisini aç",
-            "Hangi uygulamanın açık olduğunu görüp bekleme ekranını, sayacı ve engelleri çalıştırır. Bu olmadan kurallar işlemez.\n\n" +
-                "Ekrandaki yazılarını, mesajlarını, şifrelerini okumaz. Uygulamanın internet izni yoktur; hiçbir veri telefondan çıkmaz.",
+            "Erişilebilirlik iznini (AccessibilityService) şunlar için kullanır: hangi uygulamanın açık olduğunu görüp bekleme ekranını, sayacı ve engelleri çalıştırmak; Instagram, YouTube gibi uygulamalarda kısa video (Reels, Shorts) bölümüne geçildiğini o bölümün ekrandaki iç adından anlayıp saymak. Bu olmadan kurallar işlemez.\n\n" +
+                "Yazdıklarını, mesajlarını, şifrelerini okumaz, kaydetmez. Uygulamanın internet izni yoktur; hiçbir veri telefondan çıkmaz.",
             listOfNotNull(
                 "Aşağıdaki düğmeye bas.",
                 if (Build.VERSION.SDK_INT >= 33) "Açılan sayfada \"Sadece Telefon · Odak\" anahtarını aç." else
@@ -167,7 +167,7 @@ class SetupActivity : BaseActivity() {
                 "\"İzin ver\"e bas. Bu ekran kendiliğinden geri gelir."
             ),
             "Kabul ediyorum, aç", { FocusService.instance != null },
-            { a -> Perms.openAccessibility(a) },
+            { a -> Perms.openAccessibilityDirect(a) },
             extra = { s -> s.restrictedHelp() })
         list += Step("usage", "Kullanım süresini görsün",
             "Hangi uygulamada ne kadar kaldığını sayar: günlük haklar, raporlar ve Akıllı planlama bununla çalışır. Bilgiler telefonda kalır.",
@@ -189,6 +189,13 @@ class SetupActivity : BaseActivity() {
             listOf("Otomatik başlatma: anahtarı aç.", "Pil tasarrufu: \"Kısıtlama yok\"u seç.", "Diğer izinler: \"Arka planda açılır pencereler\" ve \"Kilit ekranında göster\": İzin ver."),
             "Hepsini yaptım", { null }, { },
             extra = { s -> s.xiaomiButtons() })
+        list += Step("recents", "Son uygulamalarda kilitle",
+            "Son uygulamalar ekranında \"Tümünü temizle\"ye basınca telefon Sadece Telefon'u da kapatıyor; ana ekran kapanıp yeniden açılıyor ve kurallar bir süre duruyor. Kartı kilitlersen temizlemede kapanmaz.",
+            if (xi) listOf("Aşağıdaki düğmeye bas: \"Sadece Telefon · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas (kare tuş ya da alttan yukarı kaydırıp bekle).",
+                "\"Sadece Telefon\" kartını basılı tut (ya da aşağı çek) ve kilit simgesine dokun.", "Buraya dön, \"Yaptım\"a bas.")
+            else listOf("Aşağıdaki düğmeye bas: \"Sadece Telefon · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas.",
+                "\"Sadece Telefon\" kartının simgesine ya da kartın kendisine basılı tut; \"Kilitle\" ya da \"Açık tut\" seçeneğini seç (telefonunda varsa).", "Buraya dön, \"Yaptım\"a bas."),
+            "Kilit kartını aç", { if (Db.flag("recentLock")) true else null }, { a -> LockActivity.open(a) })
         if (Build.VERSION.SDK_INT >= 33) list += Step("post", "Hatırlatmalar gelebilsin",
             "Ezan, görev ve akıllı hatırlatmalar bildirim olarak gelsin.",
             listOf("Aşağıdaki düğmeye bas.", "\"İzin ver\"e bas."),

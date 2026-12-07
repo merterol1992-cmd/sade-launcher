@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
+import android.widget.ScrollView
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -48,8 +50,105 @@ class SettingsActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         page = intent.getStringExtra(PAGE) ?: ""
-        if (locked()) { unlockThen { buildPage() }; return }
+        if (locked()) { unlockThen { buildPage(); findLater() }; return }
         buildPage()
+        findLater()
+    }
+
+    // ================================================================ arama
+
+    private val PAGE_TITLES = listOf(
+        "setup" to "Kurulum ve izinler", "gate" to "Bekleme ekranı", "notif" to "Bildirimler", "limits" to "Modlar ve takvim",
+        "cats" to "Kategoriler", "prayer" to "Namaz", "yol" to "Ahiret Yolum", "koc" to "Akıllı bildirimler",
+        "look" to "Tema ve ana ekran", "content" to "Ayet, hadis ve sözler", "genc" to "Gençler için kurulum",
+        "security" to "PIN ve kilit", "backup" to "Yedekleme", "privacy" to "Gizlilik")
+
+    private class Hit(val text: String, val page: String, val pageTitle: String)
+    private var index: List<Hit>? = null
+
+    private fun norm(s: String) = s.lowercase(java.util.Locale("tr")).replace('ı', 'i').replace('ş', 's').replace('ğ', 'g')
+        .replace('ü', 'u').replace('ö', 'o').replace('ç', 'c').replace('â', 'a').replace('î', 'i').replace('û', 'u')
+
+    /** Her sayfayı görünmeden kurup içindeki yazıları toplar (bir kez) */
+    private fun buildIndex(): List<Hit> {
+        index?.let { return it }
+        val out = ArrayList<Hit>()
+        val saved = col; val savedPage = page
+        for ((p, t) in PAGE_TITLES) {
+            val tmp = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            col = tmp; page = p
+            runCatching { buildPageFor(p) }
+            fun walk(v: View) {
+                if (v is TextView && v !is EditText) v.text?.toString()?.trim()?.let { if (it.length in 2..160 && !it.startsWith("›")) out += Hit(it, p, t) }
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+            walk(tmp)
+        }
+        col = saved; page = savedPage
+        // görünmeden kurulan sayfaların alanları kaydedilmesin
+        latEt = null; lonEt = null; offEt = null; waitEt = null; remindEt = null; contentEt = null; prayerMinEt = null; previewTv = null
+        listBox = null; hiddenBox = null; pinSwitch = null; zikrEt = null; zikrCountEt = null; goalEt = null; workCapEt = null
+        breakEt = null; sessWarnEt = null; dailyWarnEt = null; yolNums.clear(); yolZikrEt = null; catLimitEts.clear(); catWaitEts.clear()
+        pagesBox = null; backupInfo = null
+        runCatching { Perms.items(this).forEach { out += Hit(it.title, "setup", "Kurulum ve izinler"); out += Hit(it.why, "setup", "Kurulum ve izinler") } }
+        out += Hit("Akıllı planlama: sorular, kullanım analizi, haftalık kontrol, gerekli uygulamalar", "plan", "Akıllı planlama")
+        return out.distinctBy { it.page + "|" + it.text }.also { index = it }
+    }
+
+    private fun searchBox() {
+        val et = EditText(this).apply {
+            hint = "Ayarlarda ara (ör. kısa video, PIN, tema, ezan)"
+            setHintTextColor(Look.dim); setTextColor(Look.fg); textSize = 16f * Look.scale; isSingleLine = true
+            background = cardBg(14); setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        col.addView(et, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(8); bottomMargin = dp(4) })
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(results)
+        val start = col.childCount
+        et.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(e: android.text.Editable?) {
+                val q = norm(e?.toString()?.trim() ?: "")
+                for (i in start until col.childCount) col.getChildAt(i).visibility = if (q.length < 2) View.VISIBLE else View.GONE
+                results.removeAllViews()
+                if (q.length < 2) return
+                val words = q.split(' ').filter { it.isNotEmpty() }
+                val hits = buildIndex().filter { h -> val n = norm(h.text + " " + h.pageTitle); words.all { n.contains(it) } }
+                    .sortedBy { if (norm(it.text).startsWith(words[0])) 0 else 1 }.take(40)
+                if (hits.isEmpty()) { results.addView(label("Bulunamadı.", 15f, Look.gray).apply { setPadding(0, dp(14), 0, 0) }); return }
+                for (h in hits) results.addView(LinearLayout(this@SettingsActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(12), 0, dp(10))
+                    addView(label(h.text.lineSequence().first(), 17f).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    addView(label("${h.pageTitle}  ›", 13f, Look.accent))
+                    setOnClickListener {
+                        buzz()
+                        if (h.page == "plan") go("plan")
+                        else startActivity(Intent(this@SettingsActivity, SettingsActivity::class.java).putExtra(PAGE, h.page).putExtra(FIND, h.text))
+                    }
+                })
+            }
+        })
+    }
+
+    /** Aramadan gelindiyse: aranan satıra kaydır ve kısa süre vurgula */
+    private fun findLater() {
+        val f = intent.getStringExtra(FIND) ?: return
+        col.postDelayed({
+            fun find(v: View): TextView? {
+                if (v is TextView && v !is EditText && v.text?.toString()?.trim() == f) return v
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }
+                return null
+            }
+            val tv = find(col) ?: return@postDelayed
+            var y = 0; var v: View = tv
+            while (v !== col) { y += v.top; v = (v.parent as? View) ?: break }
+            (col.parent as? ScrollView)?.smoothScrollTo(0, (y - dp(80)).coerceAtLeast(0))
+            val bg = tv.background
+            tv.setBackgroundColor(android.graphics.Color.argb(70, android.graphics.Color.red(Look.accent), android.graphics.Color.green(Look.accent), android.graphics.Color.blue(Look.accent)))
+            tv.postDelayed({ tv.background = bg }, 1800)
+        }, 350)
     }
 
     /** Ayar kilidi: PIN varsa ve kilit açıksa ayarlara girmek PIN ister (10 dk geçerli). */
@@ -75,8 +174,10 @@ class SettingsActivity : PageActivity() {
             .show()
     }
 
-    private fun buildPage() {
-        when (page) {
+    private fun buildPage() = buildPageFor(page)
+
+    private fun buildPageFor(p: String) {
+        when (p) {
             "setup" -> setupPage()
             "features", "gate" -> gatePage()
             "security" -> securityPage()
@@ -125,6 +226,7 @@ class SettingsActivity : PageActivity() {
 
     private fun hub() {
         title("Ayarlar")
+        searchBox()
         setupSub = navRow("Kurulum ve izinler", "", "setup")
         // sessizlik ve sohbet: mod menüsünde de var; burada en üstte
         navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik ve Sohbet",
@@ -929,7 +1031,7 @@ class SettingsActivity : PageActivity() {
         section("Kısaca")
         note("Sadece Telefon'un internet izni yoktur. Hiçbir veri toplanmaz, hiçbir sunucuya gönderilmez, reklam veya analiz aracı yoktur. Her şey yalnızca bu telefonda işlenir ve uygulamayı silince silinir.")
         section("İzinler ne için")
-        note("• Erişilebilirlik: yalnızca önde hangi uygulamanın olduğunu öğrenir; engelleme, bekleme ekranı, sayaç ve kilitleme için. Ekran içeriğini, yazdıklarını ve şifreleri okumaz.")
+        note("• Erişilebilirlik: önde hangi uygulamanın olduğunu öğrenir; engelleme, bekleme ekranı, sayaç ve kilitleme için. Kısa video uyarısı açıksa Instagram, YouTube gibi uygulamalarda kaydırılan bölümün ekrandaki iç adını ve sırasını okur (Reels/Shorts'ta mısın diye); yazdıklarını, mesajlarını ve şifreleri okumaz, hiçbirini kaydetmez.")
         note("• Kullanım erişimi: hangi uygulamada ne kadar süre geçtiği; ekran süresi, limitler ve raporlar için.")
         note("• Bildirim okuma: bildirimleri bekletmek ve Bugün sayfasında göstermek için. İçerikler kaydedilmez, telefon yeniden başlayınca silinir.")
         note("• Konum (yaklaşık): yalnızca namaz vakti hesabı için, \"Konumumu al\" dediğinde bir kez okunur.")
@@ -1075,6 +1177,7 @@ class SettingsActivity : PageActivity() {
         /** Ayar kilidi açıldıktan sonraki 10 dk (süreç içinde) */
         private var unlockedAt = 0L
         const val PAGE = "page"
+        const val FIND = "find"
         private const val REQ_SAVE = 51
         private const val REQ_RESTORE = 52
         private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
