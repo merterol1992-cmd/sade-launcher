@@ -83,6 +83,34 @@ object Fikir {
     }
 
     val enabled: Boolean get() = Db.featYol && Yol.on("fikir")
+
+    /** Ayıklama: fikri bir yere taşı (görev, bugün, pano, sohbet konusu), düzenle ya da sil */
+    fun menu(a: android.app.Activity, it: Item, done: () -> Unit) {
+        val opts = listOf("Bugünün işi yap", "Görev grubuna taşı", "Panoya taşı", "Sohbet konularına taşı", "Düzenle", "Sil")
+        a.choose(it.text.take(60), opts) { w ->
+            when (w) {
+                0, 1 -> {
+                    Goals.load(a)
+                    val names = Goals.groups.map { g -> g.name } + "+ Yeni grup: Gelen kutusu"
+                    a.choose(if (w == 0) "Bugünün işi · hangi grupta dursun?" else "Hangi grup?", names) { g ->
+                        toTask(a, it, if (g < Goals.groups.size) g else -1, w == 0)
+                        a.toast(if (w == 0) "Bugünün işlerine eklendi" else "Göreve taşındı"); done()
+                    }
+                }
+                2 -> {
+                    Boards.load(a)
+                    if (Boards.list.isEmpty()) { a.toast("Henüz pano yok"); return@choose }
+                    a.choose("Hangi pano?", Boards.list.map { b -> b.name }) { b -> toBoard(a, it, b); a.toast("Panoya not olarak eklendi"); done() }
+                }
+                3 -> { toTopics(it); a.toast("Sohbet konularına taşındı"); done() }
+                4 -> a.ask("Düzenle", it.text) { t -> if (t.isNotBlank()) update(it.id, t.trim(), it.kind); done() }
+                5 -> {
+                    remove(it.id); done()
+                    a.toast("Silindi")
+                }
+            }
+        }
+    }
 }
 
 /** Yakalama ekranı: yaz ya da söyle, tür seç, kaydet. */
@@ -145,7 +173,7 @@ class FikirActivity : BaseActivity() {
             setPadding(dp(24), dp(10), 0, dp(10)); setOnClickListener { save() }
         })
         col.addView(bottom)
-        col.addView(label("Sonra Ahiret Yolum sayfasındaki gelen kutusundan görevlere, panoya ya da sohbet konularına taşırsın.", 12f, Look.dim).apply {
+        col.addView(label("Sonra Görevler sayfasının altındaki gelen kutusunda fikre dokunup görevlere, bugüne, panoya ya da sohbet konularına taşırsın.", 12f, Look.dim).apply {
             setPadding(0, dp(12), 0, 0)
         })
         if (intent.getBooleanExtra("voice", false)) et.post { voice() }

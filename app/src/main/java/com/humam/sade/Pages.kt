@@ -98,6 +98,7 @@ class TasksPage(private val a: Activity) {
     private val fmtTime = SimpleDateFormat("d MMM HH:mm", Locale("tr"))
     private val collapsed = mutableSetOf<Long>()
     private var archiveOpen = false
+    private var inboxAll = false
 
     fun refresh() {
         Goals.load(a)
@@ -220,15 +221,27 @@ class TasksPage(private val a: Activity) {
             val items = Fikir.inbox()
             val ih = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6)) }
             ih.addView(a.label("GELEN KUTUSU" + if (items.isNotEmpty()) "  ${items.size}" else "", 12f, if (items.isNotEmpty()) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            ih.addView(a.label("+", 22f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { FikirActivity.open(a) } })
+            ih.addView(a.label("+ fikir", 15f, Look.gray).apply { setPadding(a.dp(14), a.dp(6), a.dp(4), a.dp(6)); setOnClickListener { FikirActivity.open(a) } })
             list.addView(ih)
             val ic = cardBox()
             if (items.isEmpty()) ic.addView(a.label("Aklına geleni ana ekrandaki ampulle ya da bildirim panelindeki \"Fikir\" kutucuğuyla yakala; burada ayıkla.", 14f, Look.dim).apply {
                 setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { FikirActivity.open(a) }
             })
             else {
-                for (it in items.take(5)) ic.addView(a.label("•  " + it.text, 15f).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, a.dp(8), 0, a.dp(8)); setOnClickListener { FikirActivity.open(a) } })
-                ic.addView(a.label(if (items.size > 5) "Tümü (${items.size}) · ayıkla  ›" else "Ayıkla  ›", 14f, Look.accent).apply { setPadding(0, a.dp(6), 0, a.dp(6)); setOnClickListener { FikirActivity.open(a) } })
+                // her fikre dokun: göreve, bugüne, panoya ya da sohbet konularına taşı; düzenle; sil
+                val old = System.currentTimeMillis() - 7 * 86_400_000L
+                val shown = if (inboxAll) items else items.take(5)
+                for (it in shown) ic.addView(LinearLayout(a).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = a.dp(44)
+                    setOnClickListener { _ -> Fikir.menu(a, it) { refresh() } }
+                    addView(a.label(it.text, 16f, if (it.at < old) Look.gray else Look.fg).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    addView(a.label(Fikir.KINDS[it.kind.coerceIn(0, 2)].lowercase(Locale("tr")) + "  ›", 12f, Look.dim).apply { setPadding(a.dp(10), 0, 0, 0) })
+                })
+                if (items.size > 5) ic.addView(a.label(if (inboxAll) "Daha az göster" else "Tümünü göster (${items.size})", 14f, Look.accent).apply {
+                    setPadding(0, a.dp(6), 0, a.dp(6)); setOnClickListener { inboxAll = !inboxAll; refresh() }
+                })
+                ic.addView(a.label("Dokun: göreve, bugüne, panoya ya da sohbet konularına taşı" + if (items.any { it.at < old }) " · gri olanlar bir haftadan eski" else "", 12f, Look.dim).apply { setPadding(0, a.dp(4), 0, a.dp(6)) })
             }
         }
 
@@ -241,7 +254,7 @@ class TasksPage(private val a: Activity) {
     /** Grubun tonu: seçilen renk; seçilmediyse Bahar temasında sıradaki pastel, diğer temalarda yok */
     private fun groupTone(g: Goal, i: Int): Int? = when {
         g.color >= 0 -> Look.SWATCH[g.color.coerceIn(0, Look.SWATCH.size - 1)].second
-        Look.pastel -> Look.SWATCH[Math.floorMod(i, Look.SWATCH.size)].second
+        Look.colored -> Look.SWATCH[Math.floorMod(i, Look.SWATCH.size)].second
         else -> null
     }
 
@@ -250,7 +263,7 @@ class TasksPage(private val a: Activity) {
 
     private fun groupBlock(g: Goal, idx: Int) {
         val tone = groupTone(g, idx)
-        val color = tone?.let { Look.textFor(it) } ?: if (Look.colored) Look.paletteColor(idx) else Look.gray
+        val color = tone?.let { Look.textFor(it) } ?: Look.gray
         val open = g.tasks.count { !it.done && !it.archived }
         val isCollapsed = g.id in collapsed
         val head = LinearLayout(a).apply {

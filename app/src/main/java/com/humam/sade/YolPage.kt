@@ -522,30 +522,7 @@ class YolPage(private val a: Activity) {
         list.addView(c, lp(0))
     }
 
-    private fun inboxMenu(it: Fikir.Item) {
-        val opts = listOf("Bugünün işi yap", "Görev grubuna taşı", "Panoya taşı", "Sohbet konularına taşı", "Düzenle", "Sil")
-        a.choose(it.text.take(40), opts) { w ->
-            when (w) {
-                0 -> { Goals.load(a); Fikir.toTask(a, it, if (Goals.groups.isEmpty()) -1 else 0, true); a.toast("Bugünün işlerine eklendi") }
-                1 -> {
-                    Goals.load(a)
-                    val names = Goals.groups.map { g -> g.name } + "+ Yeni grup: Gelen kutusu"
-                    a.choose("Hangi grup?", names) { g -> Fikir.toTask(a, it, if (g < Goals.groups.size) g else -1, false); refresh() }
-                    return@choose
-                }
-                2 -> {
-                    Boards.load(a)
-                    if (Boards.list.isEmpty()) { a.toast("Henüz pano yok"); return@choose }
-                    a.choose("Hangi pano?", Boards.list.map { b -> b.name }) { b -> Fikir.toBoard(a, it, b); a.toast("Panoya not olarak eklendi"); refresh() }
-                    return@choose
-                }
-                3 -> Fikir.toTopics(it)
-                4 -> { a.ask("Düzenle", it.text) { t -> if (t.isNotBlank()) Fikir.update(it.id, t.trim(), it.kind); refresh() }; return@choose }
-                5 -> Fikir.remove(it.id)
-            }
-            refresh()
-        }
-    }
+    private fun inboxMenu(it: Fikir.Item) = Fikir.menu(a, it) { refresh() }
 
     private fun startSilence(sohbet: Boolean) {
         val durs = intArrayOf(30, 60, 90, 120, 180)
