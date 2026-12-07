@@ -34,7 +34,14 @@ object Koc {
         "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)",
         "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
-    val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 10 else it.coerceAtMost(15) }
+    /** Telefon kullanımı uyarıları için günlük sınır; SINIRSIZ = sınır yok */
+    val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 8 else it }
+    /** Ahiret Yolu bildirimleri (dua, sünnet, hedef, mübarek gün…) için ayrı sınır */
+    val maxYol: Int get() = Db.flagInt("kocMaxY").let { if (it <= 0) 10 else it }
+    const val SINIRSIZ = 999
+    /** Ahiret Yolu türleri: kullanım uyarılarından ayrı sayılır */
+    private val YOL_TYPES = listOf("ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
+    private fun isYol(key: String) = YOL_TYPES.any { key.startsWith(it) }
     private val dava: Boolean get() = Db.featYol
     private val namazOn: Boolean get() = Db.flag("namazAsk", true) || Db.flag("namazSoon", true)
 
@@ -64,7 +71,7 @@ object Koc {
     private fun stateDay(): String {
         val d = Db.today()
         if (Db.flagStr("kocDay") != d) {
-            Db.setFlagStr("kocDay", d); Db.setFlagInt("kocCount", 0); Db.setFlagStr("kocFired", "")
+            Db.setFlagStr("kocDay", d); Db.setFlagInt("kocCount", 0); Db.setFlagInt("kocCountY", 0); Db.setFlagStr("kocFired", "")
         }
         return d
     }
@@ -73,13 +80,16 @@ object Koc {
     private fun markFired(key: String) = Db.setFlagStr("kocFired", Db.flagStr("kocFired") + "," + key)
     private val mutedToday: Boolean get() = Db.flagStr("kocMute") == Db.today()
 
-    private fun canSend(important: Boolean): Boolean {
+    private fun canSend(important: Boolean, key: String = ""): Boolean {
         stateDay()
         if (mutedToday || Db.silenceActive) return false
         if (important) return true // namaz hatırlatıcıları kendi ayarına bağlı, günlük sınıra takılmaz
-        if (!enabled || Db.flagInt("kocCount") >= maxPerDay) return false
-        val last = Db.flagStr("kocLast").toLongOrNull() ?: 0L
-        return important || System.currentTimeMillis() - last >= 30 * 60_000L
+        if (!enabled) return false
+        // iki grup ayrı sayılır ve ayrı aralıklanır: Ahiret Yolu / telefon kullanımı
+        val y = isYol(key)
+        if (Db.flagInt(if (y) "kocCountY" else "kocCount") >= (if (y) maxYol else maxPerDay)) return false
+        val last = Db.flagStr(if (y) "kocLastY" else "kocLast").toLongOrNull() ?: 0L
+        return System.currentTimeMillis() - last >= (if (y) 20 else 30) * 60_000L
     }
 
     // ---------------------------------------------------------------- değerlendirme
@@ -379,7 +389,7 @@ object Koc {
 
     private fun send(ctx: Context, key: String, important: Boolean, title: String, body: String, open: Intent? = null): Boolean {
         TYPES.firstOrNull { key.startsWith(it.first) }?.let { if (!typeOn(it.first)) { markFired(key); return false } }
-        if (!canSend(important) || !Reminders.canNotify(ctx)) return false
+        if (!canSend(important, key) || !Reminders.canNotify(ctx)) return false
         val nm = channel(ctx)
         val content = PendingIntent.getActivity(
             ctx, 79, (open ?: Intent(ctx, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -395,7 +405,7 @@ object Koc {
             .setAutoCancel(true)
             .addAction(Notification.Action.Builder(null, "30 dk Sessizlik", pi(ctx, "sessiz")).build())
             .addAction(Notification.Action.Builder(null, "Bugün sus", pi(ctx, "mute")).build())
-        try { nm.notify(NID, b.build()) } catch (_: SecurityException) { return false }
+        try { nm.notify(if (isYol(key)) NID + 5 else NID, b.build()) } catch (_: SecurityException) { return false }
         recordSent(key)
         return true
     }
@@ -442,8 +452,9 @@ object Koc {
 
     private fun recordSent(key: String) {
         markFired(key)
-        Db.setFlagInt("kocCount", Db.flagInt("kocCount") + 1)
-        Db.setFlagStr("kocLast", System.currentTimeMillis().toString())
+        val y = isYol(key)
+        Db.setFlagInt(if (y) "kocCountY" else "kocCount", Db.flagInt(if (y) "kocCountY" else "kocCount") + 1)
+        Db.setFlagStr(if (y) "kocLastY" else "kocLast", System.currentTimeMillis().toString())
     }
 
     fun handle(ctx: Context, action: String?, k: Int) {

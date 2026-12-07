@@ -355,10 +355,17 @@ class SettingsActivity : PageActivity() {
             }
             note("Bu izin olmadan akıllı bildirimler, ezan ve görev hatırlatmaları gelmez. Uygulama içindeki kısa uyarılar (sayacın altındaki yazılar) yine çalışır.")
         } else note("Bildirim gönderme izni açık ✓")
-        action("Günde en çok: ${Koc.maxPerDay} bildirim  ›") {
-            val opts = listOf(3, 5, 8, 10, 12, 15)
-            choose("Günde en çok", opts.map { "$it bildirim" }) { Db.setFlagInt("kocMax", opts[it]); recreate() }
+        // iki ayrı sınır: Ahiret Yolu ve telefon kullanımı; "Sınırsız" seçilebilir
+        val lim = { n: Int -> if (n >= Koc.SINIRSIZ) "sınırsız" else "$n" }
+        val opts = listOf(3, 5, 8, 10, 15, Koc.SINIRSIZ)
+        val names = opts.map { if (it >= Koc.SINIRSIZ) "Sınırsız" else "$it bildirim" }
+        action("Ahiret Yolu bildirimleri: günde ${lim(Koc.maxYol)}  ›") {
+            choose("Ahiret Yolu: dua, sünnet, hedef, mübarek gün, tesbihat, sabah ve akşam", names) { Db.setFlagInt("kocMaxY", opts[it]); recreate() }
         }
+        action("Telefon kullanımı uyarıları: günde ${lim(Koc.maxPerDay)}  ›") {
+            choose("Telefon kullanımı: sık giriş, kategori hakkı, gece, kilit açma, bekleyenler", names) { Db.setFlagInt("kocMax", opts[it]); recreate() }
+        }
+        note("İki grup ayrı sayılır; biri diğerinin yerini yemez. Ahiret Yolu bildirimleri arasında en az 20 dk, kullanım uyarıları arasında en az 30 dk olur. Namaz ve ezan bildirimleri bu sınırlara takılmaz.")
         section("Ne zaman konuşur")
         note("• Son bir saatte dikkat dağıtan uygulamalara 8 kez ya da daha çok girdiysen\n• Bir kategoride günlük hakkının %80'ine geldiysen (hak yoksa 90 dk)\n• Gece 23:30'dan sonra sosyal medya, video ya da oyundaysan\n• Gün içinde 50'den çok kilit açtıysan\n• Sabah bir kez (günün tavsiyesi / niyet) ve akşam bir kez (gün özeti)\n• Ahiret Yolum açıksa: vakit girmeden 10 dk önce dikkat dağıtıcıdaysan, vakit girdikten 40 dk sonra namaz işaretlenmediyse \"Kıldın mı?\" (Kıldım düğmesiyle)")
         section("Ne zaman susar")
