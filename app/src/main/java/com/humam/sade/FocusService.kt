@@ -149,7 +149,7 @@ class FocusService : AccessibilityService() {
             val left = Db.sessionLeft(pkg)
             if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
             current = pkg
-            reelN = 0; reelWarnAt = 0L; reelIdx = -1; ytIn = false; ytMax = -1; ytSig = emptySet()
+            reelN = 0; reelWarnAt = 0L; reelIdx = -1; ytIn = false; ytSeen.clear(); ytSig = emptySet()
             watchScroll(Db.featReels && Reels.watched(pkg), Db.featReels && pkg.contains("youtube"))
             Koc.onForeground(pkg)
             warnPkg = null
@@ -183,7 +183,7 @@ class FocusService : AccessibilityService() {
     }
 
     private var ytCheckAt = 0L
-    private var ytMax = -1                       // Shorts'ta görülen en ileri sıra
+    private val ytSeen = HashMap<Int, Int>()      // Shorts listesi → görülen en ileri sıra
     private var ytSig: Set<String> = emptySet()
     private var ytIn = false
     private val ytRecheck = Runnable { ytPoll() }
@@ -207,11 +207,14 @@ class FocusService : AccessibilityService() {
         ytCheckAt = now
         val root = rootInActiveWindow ?: return
         val page = Reels.youtubePage(pkg, root, resources.displayMetrics.heightPixels)
-        if (page == null) { ytIn = false; ytMax = -1; ytSig = emptySet(); return }
+        if (page == null) { ytIn = false; ytSig = emptySet(); return }
         if (page.index >= 0) {
-            if (!ytIn) { ytIn = true; ytMax = page.index; countReel(pkg, now); return }   // Shorts'a girildi: ilk video
-            // yalnızca ileri gidilen yeni videolar sayılır (geri dönüp tekrar izlemek sayılmaz); hızlı geçişte atlananlar da
-            if (page.index > ytMax) { repeat(minOf(page.index - ytMax, 3)) { countReel(pkg, now) }; ytMax = page.index }
+            // her Shorts listesinin kendi en ileri sırası: listeler arası geçişte, geri dönüşte ve ekran geçişindeki
+            // titremelerde aynı video yeniden sayılmaz; yalnızca o listede daha önce görülmemiş ileri videolar sayılır
+            ytIn = true
+            val max = ytSeen[page.list]
+            if (max == null) { ytSeen[page.list] = page.index; countReel(pkg, now); return }
+            if (page.index > max) { repeat(minOf(page.index - max, 3)) { countReel(pkg, now) }; ytSeen[page.list] = page.index }
             return
         }
         if (page.sig.isEmpty()) return
@@ -225,7 +228,7 @@ class FocusService : AccessibilityService() {
 
     private fun onScroll(e: AccessibilityEvent) {
         val pkg = e.packageName?.toString() ?: return
-        if (pkg != current || !Db.featReels) return
+        if (pkg != current || !Db.featReels || pkg == packageName) return
         if (pkg.contains("youtube")) return   // YouTube Shorts ayrı yolla sayılır (ytPoll)
         val src = e.source
         val r = android.graphics.Rect(); src?.getBoundsInScreen(r)

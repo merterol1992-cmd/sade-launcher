@@ -54,7 +54,7 @@ object Reels {
      * ekranı en çok kaplayan sayfanın liste sırası (rowIndex). Sıra yoksa o sayfadaki yazılar.
      * null = Shorts ekranında değil (uzun video, ana sayfa…).
      */
-    class YtPage(val index: Int, val sig: Set<String>)
+    class YtPage(val index: Int, val sig: Set<String>, val list: Int = 0)
 
     fun youtubePage(pkg: String, root: AccessibilityNodeInfo, screenH: Int): YtPage? {
         val list = runCatching { root.findAccessibilityNodeInfosByViewId("$pkg:id/reel_recycler") }.getOrNull().orEmpty()
@@ -75,7 +75,9 @@ object Reels {
             val vis = minOf(r.bottom, screenH) - maxOf(r.top, 0)
             if (c.isVisibleToUser && vis > bestH) { bestH = vis; best = c }
         }
-        val page = best ?: run { diags["YouTube"] = "YouTube  ·  SHORTS  ·  sayfa bulunamadı"; return YtPage(-1, emptySet()) }
+        // ana sayfadan açılan Shorts ile alttaki Shorts sekmesi ayrı listelerdir: her birinin sırası ayrı tutulur
+        val listKey = rv.hashCode()
+        val page = best ?: run { diags["YouTube"] = "YouTube  ·  SHORTS  ·  sayfa bulunamadı"; return YtPage(-1, emptySet(), listKey) }
         val idx = page.collectionItemInfo?.rowIndex ?: -1
         val sig = HashSet<String>()
         if (idx < 0) {
@@ -87,8 +89,8 @@ object Reels {
                 for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
             }
         }
-        diags["YouTube"] = "YouTube  ·  SHORTS  ·  " + if (idx >= 0) "sıra $idx" else "sırasız, ${sig.size} yazı"
-        return YtPage(idx, sig)
+        diags["YouTube"] = "YouTube  ·  SHORTS  ·  liste ${Integer.toHexString(listKey).takeLast(4)}  ·  " + if (idx >= 0) "sıra $idx" else "sırasız, ${sig.size} yazı"
+        return YtPage(idx, sig, listKey)
     }
 
     class YtScan(val shorts: Boolean, val sig: Set<String>)
