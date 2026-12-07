@@ -84,6 +84,7 @@ class YolPage(private val a: Activity) {
 
         // öncelik: namaz, hal hatır, gelen kutusu
         if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat") || Yol.on("nafile")) namazBlock(o)
+        duaBlock(o)
         if (Yol.on("ilgi")) ilgiBlock()
         if (Fikir.enabled) inboxBlock()
         if (Yol.on("kuran")) kuranBlock(o)
@@ -167,6 +168,29 @@ class YolPage(private val a: Activity) {
                 setOnLongClickListener { showBenna(); true }
             }, lp(10))
         }
+    }
+
+    /** Dua: hafif işaret; seriye ve puana girmez, eksik diye gösterilmez */
+    private fun duaBlock(o: org.json.JSONObject) {
+        val done = o.optBoolean("dua")
+        val week = (0..6).count { Yol.day(Yol.dayKey(it)).optBoolean("dua") }
+        val defter = runCatching { org.json.JSONArray(Yol.text("duaDefter", "[]")) }.getOrNull()?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { !it.optBoolean("ok") } } ?: emptyList()
+        list.addView(card().apply {
+            addView(a.label("Bugün Rabbinle konuştun mu?", 15f, Look.gray))
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(8), 0, 0) }
+            row.addView(chip(if (done) "Bugün dua ettim ✓" else "Bugün dua ettim", done) {
+                Yol.toggle("dua")
+                if (!done && Yol.flag("duaDefter", false) && defter.isNotEmpty())
+                    a.choose("Defterindeki dualar", defter.map { "• " + it.optString("t") }) { }
+                refresh()
+            }, LinearLayout.LayoutParams(WRAP, WRAP))
+            row.addView(a.label("  bu hafta $week gün", 13f, Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(a.label("Dualar ›", 14f, Look.accent).apply {
+                setPadding(a.dp(10), a.dp(6), 0, a.dp(6))
+                setOnClickListener { a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "dua")) }
+            })
+            addView(row)
+        }, lp(10))
     }
 
     /** Ramazan: sahur/iftar, oruç ve teravih işareti, hatim hedefi (Ramazan bitince eski hedefe dönülür) */

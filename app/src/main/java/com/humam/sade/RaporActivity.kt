@@ -121,6 +121,7 @@ class RaporActivity : Activity() {
             line("Hatim ayracı: Kur'an s.${Yol.num("hatimPage", 0)} (${Yol.num("hatimCount", 0)} tamam) · Meal s.${Yol.num("hatimMPage", 0)} (${Yol.num("hatimMCount", 0)} tamam)")
         }
         if (Yol.on("meal")) line("Meal: ${days.sumOf { it.optInt("meal") }} sayfa · ${days.count { it.optInt("meal") > 0 }} gün")
+        line("Dua: ${days.count { it.optBoolean("dua") }} gün")
         if (Yol.on("zikir")) line("Zikir tamam: ${days.count { Yol.met("zikir", it) == true }} gün")
         if (Yol.on("hadis")) line("Günün hadisi okundu: ${days.count { it.optBoolean("hadis") }} gün")
         if (Yol.on("kitap")) line("Kitap: ${days.sumOf { it.optInt("kitap") }} sayfa")

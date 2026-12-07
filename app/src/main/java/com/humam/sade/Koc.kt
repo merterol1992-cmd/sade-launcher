@@ -32,7 +32,8 @@ object Koc {
         "ogut" to "Eksiğe göre: haftanın hedefi ve tavsiye", "mubarek" to "Mübarek günler (bir gün önce)",
         "orucH" to "Pazartesi-perşembe orucu (bir akşam önce)", "infak" to "İnfak günü",
         "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)",
-        "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)")
+        "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)",
+        "duaHatir" to "Dua: üç gündür dua işaretlenmediyse")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
     /** Telefon kullanımı uyarıları için günlük sınır; SINIRSIZ = sınır yok */
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 8 else it }
@@ -40,7 +41,7 @@ object Koc {
     val maxYol: Int get() = Db.flagInt("kocMaxY").let { if (it <= 0) 10 else it }
     const val SINIRSIZ = 999
     /** Ahiret Yolu türleri: kullanım uyarılarından ayrı sayılır */
-    private val YOL_TYPES = listOf("ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
+    private val YOL_TYPES = listOf("duaHatir", "ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
     private fun isYol(key: String) = YOL_TYPES.any { key.startsWith(it) }
     private val dava: Boolean get() = Db.featYol
     private val namazOn: Boolean get() = Db.flag("namazAsk", true) || Db.flag("namazSoon", true)
@@ -206,6 +207,10 @@ object Koc {
                 val k = (0..4).firstOrNull { min in (t[idx2[it]] + 1)..(t[idx2[it]] + 12) }
                 if (k != null && send(ctx, "duaEzan", false, "${Rehber.VAKIT[k]} ezanı okundu", "Ezan ile kamet arasında yapılan dua geri çevrilmez. (Ebû Dâvûd, Salât 35)$dEk", duaIntent)) return
             }
+            // üç gündür dua işaretlenmediyse: ikindiden sonra yumuşak hatırlatma
+            if (min in (t[3] + 30) until (23 * 60) && !fired("duaHatir") && (0..2).none { Yol.day(Yol.dayKey(it)).optBoolean("dua") }) {
+                if (send(ctx, "duaHatir", false, "Bugün Rabbinle konuştun mu?", "“Kullarım beni sana sorduklarında, (bilsinler ki) ben yakınım. Bana dua edince dua edenin duasına cevap veririm.” (Bakara 2:186) Bugün iki dakika ayır.$dEk", duaIntent)) return
+            }
             // haftanın sünneti: her sabah, bugün henüz yapılmadıysa
             if (Yol.on("sunnetler") && min in (t[1] + 30) until (11 * 60) && !fired("sunGun")) {
                 val sn = Sunnetler.current()
@@ -307,6 +312,7 @@ object Koc {
                 val (done, total) = Yol.todayScore()
                 val body = buildString {
                     append("Ahiret Yolum bugün $done/$total. ")
+                    if (!Yol.day().optBoolean("dua")) append("Bugün dua ettin mi? ")
                     if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) append("Gün bitmeden muhasebe: hesaba çekilmeden önce kendini hesaba çek.")
                     else append(pick(EVENING_D))
                 }
