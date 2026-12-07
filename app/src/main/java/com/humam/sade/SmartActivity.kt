@@ -273,7 +273,33 @@ class SmartActivity : BaseActivity() {
         for ((pkg, sub) in list) option(Apps.labelOf(this, pkg), sub, pkg in prof.needed, multi = true) {
             if (pkg in prof.needed) prof.needed.remove(pkg) else prof.needed.add(pkg); render()
         }
+        // az kullanılsa da çoğu kişinin iş/ders için açtığı uygulamalar (tarayıcı, YouTube, mesajlaşma…)
+        val shown = list.map { it.first }.toSet()
+        val installed = Apps.cache.map { it.pkg }.toSet()
+        val common = WORK_APPS.filter { it in installed && it !in shown }
+        if (common.isNotEmpty()) {
+            space(10)
+            note("Genelde iş ve ders için kullanılanlar", Look.gray)
+            for (pkg in common) option(Apps.labelOf(this, pkg), "iş / ders", pkg in prof.needed, multi = true) {
+                if (pkg in prof.needed) prof.needed.remove(pkg) else prof.needed.add(pkg); render()
+            }
+        }
+        // gerekli ama kısa video içeren uygulamalar: üçüncü durum
+        val guard = prof.needed.filter { it in Reels.PKGS }
+        if (guard.isNotEmpty()) {
+            space(10)
+            note("Gerekli ama kısa videosu olanlar: işaretlersen serbest zaman dışında Reels/Shorts'a geçince uyarılır, sürerse kapanır.", Look.gray)
+            for (pkg in guard) option("${Apps.labelOf(this, pkg)} · kısa videoya karşı koru", null, pkg in Reels.strict(), multi = true) {
+                Reels.setStrict(pkg, pkg !in Reels.strict()); render()
+            }
+        }
     }
+
+    private val WORK_APPS = listOf(
+        "com.android.chrome", "org.mozilla.firefox", "com.microsoft.emmx", "com.brave.browser", "com.opera.browser", "com.sec.android.app.sbrowser",
+        "com.google.android.youtube", "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.google.android.gm",
+        "com.google.android.apps.docs", "com.google.android.apps.classroom", "us.zoom.videomeetings", "com.microsoft.teams",
+        "com.google.android.apps.tachyon", "com.linkedin.android", "com.instagram.android", "com.facebook.katana")
 
     private fun pAnalyze() {
         step("Analiz")
@@ -406,7 +432,7 @@ class SmartActivity : BaseActivity() {
             // yeni hafta yalnızca ilk kurulumda ve haftalık kontrolde başlar; soruları yeniden yanıtlamak haftayı değiştirmez
             val first = Smart.current == null
             val doIt = { Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first); buzz(); toast(if (weekly || first) "Plan başladı" else "Plan güncellendi"); showHome() }
-            if (loosen) slowConfirm("Bazı kısıtlar gevşiyor", "Geçen haftaya göre bir adım geri çekiliyor.", 0) { doIt() } else doIt()
+            if (loosen) looseConfirm("Bazı kısıtlar gevşiyor", "Geçen haftaya göre bir adım geri çekiliyor.") { doIt() } else doIt()
         }
     }
 
@@ -439,14 +465,14 @@ class SmartActivity : BaseActivity() {
         if (per != null) {
             val left = ((per.end - System.currentTimeMillis()) / 86_400_000L + 1).toInt()
             bigAction("Dönem: ${per.name} · $left gün", "Uyku ${Smart.hh(per.sleep)}–${Smart.hh(per.wake)}. Bitirmek için dokun") {
-                slowConfirm("${per.name} dönemi bitsin mi?", "Normal planına dönülür.", 0) {
+                looseConfirm("${per.name} dönemi bitsin mi?", "Normal planına dönülür.", 15) {
                     Thread { runCatching { Smart.endPeriod(applicationContext) }; runOnUiThread { toast("Normal plana dönüldü"); render() } }.start()
                 }
             }
         } else bigAction("Dönem başlat", "Ramazan, tatil ya da sınav: geçici saatler, sonra eski plana dönüş") { periodSetup() }
         space(20)
         textLink("Planı durdur, eski takvime dön") {
-            slowConfirm("Plan durdurulsun mu?", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir.", 0) { Smart.stop(); finish() }
+            looseConfirm("Plan durdurulsun mu?", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir.") { Smart.stop(); finish() }
         }
     }
 

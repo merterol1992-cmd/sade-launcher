@@ -129,7 +129,7 @@ class SettingsActivity : PageActivity() {
         // sessizlik ve sohbet: mod menüsünde de var; burada en üstte
         navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik ve Sohbet",
             if (Db.silenceActive) "${Policy.untilText(Db.silenceUntil)} · dokun: bitir" else "Belirli bir süre her şey sussun; sohbet için kürsü ekranı") {
-            if (Db.silenceActive) slowConfirm("Bitsin mi?", "Takvimdeki moda dönülecek.", 0) { Policy.endSilence(); recreate() }
+            if (Db.silenceActive) looseConfirm("Bitsin mi?", "Takvimdeki moda dönülecek.", 10) { Policy.endSilence(); recreate() }
             else choose("Ne kadar?", listOf("Sessizlik 30 dk", "Sessizlik 1 saat", "Sessizlik 2 saat", "Sohbet 1 saat", "Sohbet 2 saat")) { w ->
                 val (m, sohbet) = listOf(30 to false, 60 to false, 120 to false, 60 to true, 120 to true)[w]
                 Policy.startSilence(m, sohbet)
@@ -313,6 +313,8 @@ class SettingsActivity : PageActivity() {
 
         section("Açıkken")
         guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
+        guardedToggle("Kısa video uyarısı (Reels, Shorts)", Db.featReels) { Db.featReels = it; FocusService.poke() }
+        note("Odak saatinde ya da iş/ders oturumunda kısa videoya geçince uyarır, sürerse uygulamayı kapatıp bekleme ekranı açar. Serbest zamanda yalnızca sayar. Ekranda yalnızca kaydırılan bölümün adı okunur; hiçbir şey kaydedilmez, cihazdan çıkmaz.")
         guardedToggle("Çıkıp dönünce yeniden beklet", Db.endOnLeave) { Db.endOnLeave = it }
         note("Uygulamadan çıkıp 30 saniyeden sonra dönersen bekleme ekranı yeniden gelir.")
         remindEt = field("Açıkken hatırlatma aralığı (dk, 0 = kapalı)", Db.reminderEvery.toString(), InputType.TYPE_CLASS_NUMBER)
@@ -499,7 +501,7 @@ class SettingsActivity : PageActivity() {
                     "Engelli — hiç açılmaz"
                 )) { w ->
                     val doIt = { Db.setCatRule(k, w); ruleTv.text = "Kural: ${ruleNames[w]}  ›"; FocusService.poke() }
-                    if (w < Db.catRule(k)) slowConfirm("${Auto.kindName(k)} gevşetilsin mi?", "Daha serbest bir kurala geçiyorsun.", quick = true) { Db.logInc("loosen"); doIt() }
+                    if (w < Db.catRule(k)) looseConfirm("${Auto.kindName(k)} gevşetilsin mi?", "Daha serbest bir kurala geçiyorsun.") { doIt() }
                     else doIt()
                 }
             }
@@ -519,14 +521,16 @@ class SettingsActivity : PageActivity() {
                 val old = Db.catLimit(k)
                 val looser = (old > 0 && n == 0) || (old > 0 && n > old)
                 if (looser && Db.pinOn) { et.setText(old.toString()); reverted = true }
-                else { if (looser) Db.logInc("loosen"); Db.setCatLimit(k, n) }
+                else if (looser) {
+                    if (Db.catLimitPending(k) != n) { Db.logInc("loosen"); Db.setCatLimitTomorrow(k, n); reverted = true }
+                } else { Db.setCatLimit(k, n); Db.clearCatLimitPending(k) }
             }
             catWaitEts[k]?.let { et ->
                 val n = et.text.toString().toIntOrNull() ?: 15
                 if (n < Db.catWait(k) && Db.pinOn) { et.setText(Db.catWait(k).toString()); reverted = true } else Db.setCatWait(k, n)
             }
         }
-        if (reverted) toast("PIN açıkken hak artırılamaz, bekleme kısaltılamaz")
+        if (reverted) toast(if (Db.pinOn) "PIN açıkken hak artırılamaz, bekleme kısaltılamaz" else "Hakkı artırmak yarın geçerli olacak")
     }
 
     // ================================================================ bildirimler

@@ -15,7 +15,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Hedef grubu (Dernek, Okul, Kişisel...) ve içindeki işler. */
-class Goal(val id: Long, var name: String) {
+class Goal(val id: Long, var name: String, var color: Int = -1) {
     val tasks = mutableListOf<GoalTask>()
 }
 
@@ -62,7 +62,7 @@ object Goals {
             val a = JSONArray(raw)
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                val g = Goal(o.getLong("id"), o.getString("n"))
+                val g = Goal(o.getLong("id"), o.getString("n"), o.optInt("c", -1))
                 val ta = o.optJSONArray("t") ?: JSONArray()
                 for (j in 0 until ta.length()) {
                     val t = ta.getJSONObject(j)
@@ -92,7 +92,7 @@ object Goals {
             g.tasks.forEach { t ->
                 ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day).put("ar", t.archived).put("dd", t.doneDay).put("at", t.at).put("ld", t.lead).put("al", t.alarm))
             }
-            a.put(JSONObject().put("id", g.id).put("n", g.name).put("t", ta))
+            a.put(JSONObject().put("id", g.id).put("n", g.name).put("c", g.color).put("t", ta))
         }
         Db.goalsJson = a.toString()
     }

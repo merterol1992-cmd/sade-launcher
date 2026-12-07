@@ -175,7 +175,27 @@ object Perms {
         a.safeStart(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
 
+    /**
+     * Google Play'in istediği belirgin açıklama: erişilebilirlik izni istenmeden önce, ayrı bir ekranda,
+     * neden gerektiği ve ne yapıldığı. Kabul edilmeden ayarlar açılmaz.
+     */
     fun openAccessibility(a: Activity) {
+        if (Db.flag("a11yConsent")) { openAccessibilityNow(a); return }
+        android.app.AlertDialog.Builder(a, Look.dialogTheme)
+            .setTitle("Erişilebilirlik izni")
+            .setMessage("Sadece Telefon, erişilebilirlik iznini (AccessibilityService API) şunlar için kullanır:\n\n" +
+                "• Hangi uygulamanın açıldığını görüp senin kurduğun engel, bekleme ekranı ve sürelerini uygulamak\n" +
+                "• Açık uygulamanın üstünde süre sayacını ve uyarıları göstermek\n" +
+                "• Instagram, YouTube gibi uygulamalarda kısa video (Reels, Shorts) bölümüne geçildiğini, kaydırılan bölümün adından anlamak\n" +
+                "• Engellenen uygulamadan ana ekrana dönmek ve ekranı kilitlemek\n\n" +
+                "Ekrandaki yazılar, mesajlar ya da şifreler okunmaz ve kaydedilmez. Uygulamanın internet izni yoktur; hiçbir bilgi cihazdan çıkmaz.\n\n" +
+                "İzni vermezsen engelleme ve sayaç çalışmaz; uygulamanın geri kalanı kullanılabilir.")
+            .setNegativeButton("Kabul etmiyorum", null)
+            .setPositiveButton("Kabul ediyorum") { _, _ -> Db.setFlag("a11yConsent", true); openAccessibilityNow(a) }
+            .show()
+    }
+
+    private fun openAccessibilityNow(a: Activity) {
         if (Build.VERSION.SDK_INT >= 33) {
             try {
                 a.startActivity(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")

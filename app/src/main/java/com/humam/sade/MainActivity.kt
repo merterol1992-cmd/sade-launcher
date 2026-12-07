@@ -415,7 +415,7 @@ class MainActivity : BaseActivity() {
         pager.post { pager.relayoutPages(); pager.scrollTo(p * pager.width, 0); quranPage.onRotate(); bookPage.onRotate() }
     }
 
-    private fun goLogical(kind: Int) {
+    fun goLogical(kind: Int) {
         val i = phys(kind)
         pager.go(if (i >= 0) i else homeIdx())
     }
@@ -452,6 +452,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun onPageShown(p: Int) {
+        if (slots.getOrNull(p)?.kind != P_KURAN && slots.any { it.kind == P_KURAN }) quranPage.onLeave()
         updateDots()
         refreshPage(p)
     }
@@ -486,9 +487,20 @@ class MainActivity : BaseActivity() {
             setOnClickListener { openCalendar() }
         }
         top.addView(date, LinearLayout.LayoutParams(0, WRAP, 1f))
-        if (Fikir.enabled) top.addView(icon(R.drawable.ic_idea, Look.gray) { FikirActivity.open(this) }.apply {
-            setOnLongClickListener { FikirActivity.open(this@MainActivity, voice = true); true }
-        })
+        if (Fikir.enabled) {
+            // ampul: gelen kutusundaki fikir sayısı küçük, soluk bir sayı olarak (kırmızı rozet değil)
+            val fr = android.widget.FrameLayout(this)
+            fr.addView(icon(R.drawable.ic_idea, Look.gray) { FikirActivity.open(this) }.apply {
+                setOnLongClickListener { FikirActivity.open(this@MainActivity, voice = true); true }
+            })
+            ideaBadge = TextView(this).apply {
+                textSize = 10f; setTextColor(Look.gray); typeface = Look.font
+                isClickable = false
+            }
+            fr.addView(ideaBadge, android.widget.FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { topMargin = dp(6); rightMargin = dp(8) })
+            top.addView(fr)
+            updateIdeaBadge()
+        }
         top.addView(icon(R.drawable.ic_search, Look.gray) { openDrawer(web = true) })
         top.addView(icon(R.drawable.ic_tune, Look.gray) { openSettings() })
 
@@ -659,7 +671,15 @@ class MainActivity : BaseActivity() {
         refreshFavorites()
     }
 
+    private var ideaBadge: TextView? = null
+    private fun updateIdeaBadge() {
+        val b = ideaBadge ?: return
+        val n = runCatching { Fikir.inbox().size }.getOrDefault(0)
+        b.text = when { n <= 0 -> ""; n > 9 -> "9+"; else -> "$n" }
+    }
+
     private fun refreshStatus() {
+        updateIdeaBadge()
         // Odak servisi kapalıysa hiçbir kural çalışmaz: göze batan tek satır
         val a11yOff = FocusService.instance == null
         warnTv.visibility = if (a11yOff) View.VISIBLE else View.GONE
@@ -1111,12 +1131,12 @@ class MainActivity : BaseActivity() {
         acts += "Günlük limit: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" + (if (pl > 0) " · plan: $pl dk" else "") to { limitPick(e) }
         acts += "Durumu: neden açık / kapalı?" to { showWhy(e.pkg) }
         acts += (if (c.friction) "Bekleme ekranını kaldır" else "Her açılışta bekleme ekranı") to {
-            if (c.friction) slowConfirm("${e.label}", "Bekleme ekranı kaldırılsın mı?") {
+            if (c.friction) looseConfirm("${e.label}", "Bekleme ekranı kaldırılsın mı?") {
                 Db.edit(e.pkg) { it.friction = false }; refreshAll()
             } else { Db.edit(e.pkg) { it.friction = true }; refreshAll() }
         }
         acts += (if (c.block) "Engeli kaldır" else "Tamamen engelle") to {
-            if (c.block) slowConfirm("${e.label}", "Engel kaldırılsın mı?", 30) {
+            if (c.block) looseConfirm("${e.label}", "Engel kaldırılsın mı?") {
                 Db.edit(e.pkg) { it.block = false }; refreshAll()
             } else { Db.edit(e.pkg) { it.block = true }; refreshAll() }
         }
@@ -1161,7 +1181,7 @@ class MainActivity : BaseActivity() {
                 refreshAll()
             }
             val after = when (v) { -1 -> Auto.kind(e); Auto.COMM -> Auto.NONE; else -> v }
-            if (before != Auto.NONE && after == Auto.NONE) slowConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() }
+            if (before != Auto.NONE && after == Auto.NONE) looseConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() }
             else doIt()
         }
     }
@@ -1173,7 +1193,7 @@ class MainActivity : BaseActivity() {
         choose("Günlük limit", opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
             val v = opts[w]
             if (cur > 0 && (v == 0 || v > cur)) {
-                slowConfirm(e.label, "Limiti gevşetmek istediğine emin misin?") {
+                looseConfirm(e.label, "Limiti gevşetmek istediğine emin misin?") {
                     Db.edit(e.pkg) { it.limit = v }; refreshAll()
                 }
             } else { Db.edit(e.pkg) { it.limit = v }; refreshAll() }
@@ -1248,7 +1268,7 @@ class MainActivity : BaseActivity() {
             if (Db.silenceSohbet) opts.add(0, "Kürsü ekranı")
             choose("$name · ${Policy.untilText(Db.silenceUntil)}", opts) { w ->
                 if (opts[w] == "Kürsü ekranı") startActivity(Intent(this, SohbetActivity::class.java))
-                else slowConfirm("$name bitsin mi?", "Takvimdeki moda dönülecek.", 0) {
+                else looseConfirm("$name bitsin mi?", "Takvimdeki moda dönülecek.", 10) {
                     Policy.endSilence(); refreshStatus()
                 }
             }

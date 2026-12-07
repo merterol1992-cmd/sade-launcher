@@ -51,8 +51,12 @@ object Look {
         val c = SWATCH[areaIndex(area)].second
         return if (light) mix(c, Color.BLACK, 0.35f) else c
     }
-    fun areaFill(area: String): Int { val c = SWATCH[areaIndex(area)].second; return if (light) mix(Color.WHITE, c, 0.13f) else Color.argb(32, Color.red(c), Color.green(c), Color.blue(c)) }
-    fun areaStroke(area: String): Int { val c = SWATCH[areaIndex(area)].second; return if (light) mix(Color.WHITE, c, 0.55f) else Color.argb(120, Color.red(c), Color.green(c), Color.blue(c)) }
+    fun areaFill(area: String): Int = fillFor(SWATCH[areaIndex(area)].second)
+    fun areaStroke(area: String): Int = strokeFor(SWATCH[areaIndex(area)].second)
+    fun fillFor(c: Int): Int = if (light) mix(Color.WHITE, c, 0.13f) else Color.argb(32, Color.red(c), Color.green(c), Color.blue(c))
+    fun strokeFor(c: Int): Int = if (light) mix(Color.WHITE, c, 0.55f) else Color.argb(120, Color.red(c), Color.green(c), Color.blue(c))
+    /** Tondan okunur yazı rengi (açık temada koyulaştırılır) */
+    fun textFor(c: Int): Int = if (light) mix(c, Color.BLACK, 0.35f) else c
     val colored: Boolean get() = Db.theme >= 2
 
     /** Favori görünümü: 0 kartlar, 1 simge ızgarası, 2 liste. Seçilmediyse temaya göre. */
@@ -255,6 +259,17 @@ fun Context.areaBg(area: String, radiusDp: Int = 14): GradientDrawable {
     }
 }
 
+/** Verilen tondan kart: Bahar'da açık dolgu + çerçeve; diğer temalarda normal kart */
+fun Context.tintBg(c: Int, radiusDp: Int = 14): GradientDrawable {
+    if (!Look.pastel) return cardBg(radiusDp)
+    return GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(if (Look.light) Look.fillFor(c) else blend(Look.card, Look.fillFor(c)))
+        setStroke(dp(1), Look.strokeFor(c))
+    }
+}
+
 /** Saydam rengi kart zemininin üstüne yerleştirir */
 private fun blend(base: Int, over: Int): Int {
     val a = Color.alpha(over) / 255f
@@ -416,6 +431,13 @@ fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: B
     }
     h.post(r)
 }
+
+/**
+ * Kısıtı o an gevşeten her kapı: ayardaki bekleme seçeneğinden bağımsız 30 sn bekler (PIN açıksa PIN),
+ * gevşetme olarak kaydedilir.
+ */
+fun Activity.looseConfirm(title: String, msg: String, seconds: Int = 30, onOk: () -> Unit) =
+    slowConfirm(title, msg, seconds, force = true) { Db.logInc("loosen"); onOk() }
 
 fun Activity.askPin(title: String, onOk: (String) -> Unit) {
     val et = EditText(this).apply {

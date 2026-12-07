@@ -107,27 +107,27 @@ class YolPage(private val a: Activity) {
                 if (o.optBoolean("dua")) "dua ✓" else "dua",
                 if (Yol.on("zikir")) "zikir $zs/${Yol.zikirItems().size}" else null).joinToString(" · "), true)) {
             area = "ibadet"
-            if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat") || Yol.on("nafile")) namazBlock(o)
+            if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat") || Yol.on("nafile")) { key = "namaz"; namazBlock(o); key = "" }
             area = "dua"
-            duaBlock(o)
-            if (Yol.on("zikir")) zikirBlock(o)
+            run { key = "dua"; duaBlock(o); key = "" }
+            if (Yol.on("zikir")) { key = "zikir"; zikirBlock(o); key = "" }
         }
         if ((Yol.on("kuran") || Yol.on("meal") || Yol.on("ezber")) && group("g_kuran", "Kur'an", listOfNotNull(
                 if (Yol.on("kuran")) "${o.optInt("kuran")}/${Yol.kuranGoal} sayfa" else null,
                 if (Yol.on("meal")) "meal ${o.optInt("meal")}/${Yol.mealGoal}" else null,
                 if (Yol.on("ezber")) Yol.ezberler().count { Yol.ezberDue(it) }.takeIf { it > 0 }?.let { "ezber $it tekrar" } else null).joinToString(" · "), false)) {
             area = "kuran"
-            if (Yol.on("kuran")) kuranBlock(o)
-            if (Yol.on("meal")) mealBlock(o)
-            if (Yol.on("ezber")) ezberBlock(o)
+            if (Yol.on("kuran")) { key = "kuran"; kuranBlock(o); key = "" }
+            if (Yol.on("meal")) { key = "meal"; mealBlock(o); key = "" }
+            if (Yol.on("ezber")) { key = "ezber"; ezberBlock(o); key = "" }
         }
         if ((Yol.on("hadis") || Yol.on("arapca") || Yol.on("kitap")) && group("g_ilim", "İlim", listOfNotNull(
                 if (Yol.on("hadis")) (if (o.optBoolean("hadis")) "hadis ✓" else "hadis") else null,
                 if (Yol.on("kitap")) "kitap ${o.optInt("kitap")}/${Yol.kitapGoal}" else null).joinToString(" · "), false)) {
             area = "ilim"
-            if (Yol.on("hadis")) hadisBlock(o)
-            if (Yol.on("arapca")) arapcaBlock(o)
-            if (Yol.on("kitap")) kitapBlock(o)
+            if (Yol.on("hadis")) { key = "hadis"; hadisBlock(o); key = "" }
+            if (Yol.on("arapca")) { key = "arapca"; arapcaBlock(o); key = "" }
+            if (Yol.on("kitap")) { key = "kitap"; kitapBlock(o); key = "" }
         }
         val dueP = Yol.people().count { Yol.due(it) }
         if ((Yol.on("oruc") || Yol.on("infak", false) || Yol.on("ilgi") || Yol.on("spor")) && group("g_hayat", "Hayat", listOfNotNull(
@@ -248,7 +248,20 @@ class YolPage(private val a: Activity) {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (i == sel) G else Look.dim) }
             }, LinearLayout.LayoutParams(a.dp(6), a.dp(6)).apply { leftMargin = a.dp(3); rightMargin = a.dp(3) })
         }
-        var cur = 0
+        var cur = stripIdx.coerceIn(0, cards.size - 1)
+        // eşit kartlar: en uzunu belirler (en çok 280 dp); kısa kartlar dikeyde ortalanır, çok uzun metin kısalır
+        val cap = a.dp(280)
+        val hs = cards.map { v ->
+            v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            v.measuredHeight
+        }
+        val tall = hs.maxOrNull() ?: 0
+        val H = minOf(tall, cap)
+        cards.forEachIndexed { i, v ->
+            if (hs[i] > H) shorten(v)
+            (v as? LinearLayout)?.gravity = Gravity.CENTER_VERTICAL
+            v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply { height = H }
+        }
         val sv = object : android.widget.HorizontalScrollView(a) {
             var x0 = 0f; var y0 = 0f; var horiz = false
             override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean {
@@ -274,7 +287,7 @@ class YolPage(private val a: Activity) {
                         dx > w * 0.12f -> cur - 1
                         else -> ((scrollX + step / 2) / step)
                     }.coerceIn(0, cards.size - 1)
-                    cur = i
+                    cur = i; stripIdx = i
                     post { smoothScrollTo(i * step, 0); paintDots(i) }
                 }
                 return r
@@ -284,8 +297,18 @@ class YolPage(private val a: Activity) {
         strip = sv
         // kartlar aynı yükseklikte: en uzunu belirler
         list.addView(sv, lp(0))
-        paintDots(0)
+        paintDots(cur)
+        if (cur > 0) sv.post { sv.scrollTo(cur * (w + a.dp(10)), 0) }
         list.addView(dots)
+    }
+
+    /** Şeritte kaldığı kart (yeniden çizimde başa dönmesin) */
+    private var stripIdx = 0
+
+    /** Kartın uzun metinlerini kısalt (dokununca ayrıntı açılır) */
+    private fun shorten(v: View) {
+        if (v is TextView) { if (v.text.length > 90) { v.maxLines = 4; v.ellipsize = android.text.TextUtils.TruncateAt.END }; return }
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) shorten(v.getChildAt(i))
     }
 
     /** Bu hafta: önce plan önerisi (ekle / hafiflet), yoksa haftalık hedef ya da eksiğe göre tavsiye; altında haftanın sünneti ve On Tavsiye */
@@ -461,7 +484,7 @@ class YolPage(private val a: Activity) {
                 val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(10), 0, 0) }
                 if (Db.silenceSohbet) row.addView(chip("Kürsü ekranı", false) { a.startActivity(Intent(a, SohbetActivity::class.java)) }, chipLp())
                 row.addView(chip("Bitir", false) {
-                    a.slowConfirm("${m.name} bitsin mi?", "Takvimdeki moda dönülecek.", 0) { Policy.endSilence(); refresh() }
+                    a.looseConfirm("${m.name} bitsin mi?", "Takvimdeki moda dönülecek.", 10) { Policy.endSilence(); refresh() }
                 }, chipLp())
                 addView(row)
             }, lp(12))
@@ -1108,10 +1131,19 @@ class YolPage(private val a: Activity) {
         })
     }
 
+    /** Şu an çizilen bloğun Ahiret Yolu anahtarı: kartına uzun basınca "Bugüne ekle" */
+    private var key = ""
     private fun card(): LinearLayout = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
         background = a.areaBg(area, 18)
         setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))
+        val k = if (key == "namaz") "sabah" else key
+        if (k.isNotEmpty() && Db.featYol && YolBugun.pickable(k)) setOnLongClickListener {
+            a.choose(YolBugun.name(k), listOf("Bugüne ekle (Görevler › Bugün)") + if (key == "namaz") listOf("Beş vakti bugüne ekle") else emptyList()) { w ->
+                YolBugun.pickFlow(a, if (w == 0) k else "namaz") { a.toast("Bugüne eklendi") }
+            }
+            true
+        }
     }
 
     private fun lp(top: Int) = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(top) }

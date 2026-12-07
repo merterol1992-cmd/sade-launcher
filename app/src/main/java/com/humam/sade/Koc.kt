@@ -33,7 +33,8 @@ object Koc {
         "orucH" to "Pazartesi-perşembe orucu (bir akşam önce)", "infak" to "İnfak günü",
         "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)",
         "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)",
-        "duaHatir" to "Dua: üç gündür dua işaretlenmediyse")
+        "duaHatir" to "Dua: üç gündür dua işaretlenmediyse",
+        "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
     /** Telefon kullanımı uyarıları için günlük sınır; SINIRSIZ = sınır yok */
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 8 else it }
@@ -41,7 +42,7 @@ object Koc {
     val maxYol: Int get() = Db.flagInt("kocMaxY").let { if (it <= 0) 10 else it }
     const val SINIRSIZ = 999
     /** Ahiret Yolu türleri: kullanım uyarılarından ayrı sayılır */
-    private val YOL_TYPES = listOf("duaHatir", "ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
+    private val YOL_TYPES = listOf("ybKilit", "duaHatir", "ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
     private fun isYol(key: String) = YOL_TYPES.any { key.startsWith(it) }
     private val dava: Boolean get() = Db.featYol
     private val namazOn: Boolean get() = Db.flag("namazAsk", true) || Db.flag("namazSoon", true)
@@ -249,6 +250,23 @@ object Koc {
         val kat = Db.flagStr("kildimAt").toLongOrNull() ?: 0L
         if (distracting && now - kat in 0..3 * 60_000L && !fired("tesbih$kat")) {
             if (send(ctx, "tesbih$kat", false, "Tesbihat", if (dava) "Namazdan sonra 33 sübhânallah, 33 elhamdülillah, 33 Allahu ekber. Üç dakika daha." else "Namazın huzurunu birkaç dakika daha koru.")) return
+        }
+
+        // ---- Ahiret Yolu kilidi: öğleden sonra hâlâ bekleyen iş
+        if (dava && min in 13 * 60 until 17 * 60 && !fired("ybKilit")) {
+            val open = runCatching { YolBugun.openLocks(ctx) }.getOrDefault(emptyList())
+            if (open.isNotEmpty() && send(ctx, "ybKilit", false, "Önce: " + open.joinToString { YolBugun.name(it.k) },
+                    "Bugüne kilitle aldığın iş bekliyor. Bitince sosyal medya, video ve oyun açılır.",
+                    Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TASKS))) return
+        }
+
+        // ---- kısa video: gün içinde 40 ve 80
+        val rn = Reels.today()
+        if (rn >= 80 && !fired("reels80")) {
+            markFired("reels40")
+            if (send(ctx, "reels80", false, "Bugün $rn kısa video", "Yaklaşık ${rn / 3} dakika, birbirine bağlanmayan parçalar. Bir mola, birkaç adım yürümek dikkatini geri getirir.")) return
+        } else if (rn >= 40 && !fired("reels40")) {
+            if (send(ctx, "reels40", false, "Bugün $rn kısa video", "Kaydırdıkça bırakmak zorlaşır. Şimdi bırakmak, birazdan bırakmaktan kolaydır.")) return
         }
 
         // ---- cuma sabahı

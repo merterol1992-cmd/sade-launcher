@@ -172,6 +172,15 @@ object Policy {
             if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
             return Decision.Block(why, a.until)
         }
+        // Ahiret Yolu kilidi: kişinin bugüne kilitle aldığı işler bitmeden dikkat dağıtıcılar kapalı
+        if (kind != Auto.NONE || c.friction || pkg in a.mode.friction) {
+            val yl = runCatching { YolBugun.openLocks(ctx) }.getOrDefault(emptyList())
+            if (yl.isNotEmpty()) {
+                val why = "Önce: " + yl.joinToString { YolBugun.name(it.k) } + "."
+                if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why)
+                return Decision.Block(why, null, tasks = true)
+            }
+        }
         // Görev kilidi: bugünün işleri bitmeden dikkat dağıtıcılar kapalı (iş/ders hariç)
         if (Db.featTaskGate && (kind != Auto.NONE || c.friction || pkg in a.mode.friction)) {
             val left = Goals.todayOpen(ctx)
@@ -275,6 +284,10 @@ object Policy {
         out += ("Mod: ${a.mode.name} ($src)" + untilText(a.until).let { if (it.isEmpty()) "" else ", $it" } +
             " · bu uygulama " + arrayOf("serbest", "bekletmeli", "kapalı")[inMode] + ".") to inMode
         if (a.mode.id == Db.SILENCE_MODE && k != Auto.NONE) out += "Sessizlik/Sohbet: dikkat dağıtıcılar kapalı." to 2
+        if (k != Auto.NONE || c.friction || pkg in a.mode.friction) {
+            val yl = runCatching { YolBugun.openLocks(ctx) }.getOrDefault(emptyList())
+            if (yl.isNotEmpty()) out += ("Ahiret Yolu kilidi: önce " + yl.joinToString { YolBugun.name(it.k) } + ".") to 2
+        }
         if (Db.featTaskGate && (k != Auto.NONE || c.friction || pkg in a.mode.friction)) {
             val left = Goals.todayOpen(ctx)
             out += (if (left > 0) "Görev kilidi: bugün $left iş kaldı." else "Görev kilidi: bugünün işleri bitti.") to (if (left > 0) 2 else 0)

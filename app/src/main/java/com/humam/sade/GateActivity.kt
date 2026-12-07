@@ -291,6 +291,7 @@ class GateActivity : BaseActivity() {
             row.addView(b)
         }
         col.addView(row)
+        resumeEnd().let { e -> if (e > 0) col.addView(label("Önceki oturumundan ${((e - System.currentTimeMillis()) / 60_000 + 1)} dk kaldı; çıkıp girmek süreyi yenilemez.", 13f, Look.gray).apply { setPadding(0, dp(4), 0, 0) }) }
         workInfo = label("", 13f, Look.gray).apply { setPadding(0, dp(4), 0, 0); visibility = android.view.View.GONE }
         col.addView(workInfo)
         col.addView(label("Vazgeç", 22f).apply {
@@ -314,9 +315,18 @@ class GateActivity : BaseActivity() {
         z.setTextColor(if (done) Look.accent else Look.fg)
     }
 
-    private fun proceed(minutes: Int, work: Boolean = false) {
-        if (minutes <= 0) return
+    /** Çıkınca biten ama süresi dolmamış oturum: yeniden girişte süre baştan verilmez, kalan kadar devam eder. */
+    private fun resumeEnd(): Long {
         val now = System.currentTimeMillis()
+        val end = Db.sessionEnd(pkg)
+        return if (end > now + 30_000 && Db.sessionLeft(pkg) > 0 && !Db.isWork(pkg)) end else 0L
+    }
+
+    private fun proceed(minutes0: Int, work: Boolean = false) {
+        if (minutes0 <= 0) return
+        val now = System.currentTimeMillis()
+        val re = if (work) 0L else resumeEnd()
+        val minutes = if (re > 0) minOf(minutes0, ((re - now) / 60_000L + 1).toInt()) else minutes0
         Db.closeWorkSession(pkg, now)
         Db.setSession(pkg, now, now + minutes * 60_000L)
         if (work) {

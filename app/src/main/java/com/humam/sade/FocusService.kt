@@ -129,7 +129,9 @@ class FocusService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event == null) return
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) { runCatching { onScroll(event) }; return }
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == "com.android.systemui" || pkg == "android" || pkg == imePackage()) return
         // Yalnızca gerçek uygulama ekranları: sayacın kendi penceresi, açılır menüler,
@@ -142,12 +144,68 @@ class FocusService : AccessibilityService() {
             val left = Db.sessionLeft(pkg)
             if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
             current = pkg
+            reelN = 0; reelWarnAt = 0L; reelIdx = -1
+            watchScroll(Db.featReels && pkg in Reels.PKGS)
             Koc.onForeground(pkg)
             warnPkg = null
             fgSince = now
             lastReminder = fgSince
         }
         check()
+    }
+
+    // ---------------------------------------------------------------- kısa video
+
+    private var reelN = 0           // bu girişteki kısa video sayısı
+    private var reelWarnAt = 0L     // odakta ilk uyarı zamanı
+    private var reelWarnN = 0
+    private var reelIdx = -1
+    private var reelLast = 0L
+    private var scrollWatch = false
+
+    /** Kaydırma olayları yalnızca kısa video uygulamaları öndeyken dinlenir (pil). */
+    private fun watchScroll(on: Boolean) {
+        if (on == scrollWatch) return
+        val info = serviceInfo ?: return
+        info.eventTypes = if (on) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_VIEW_SCROLLED
+            else AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        info.flags = info.flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        runCatching { serviceInfo = info; scrollWatch = on }
+    }
+
+    private fun onScroll(e: AccessibilityEvent) {
+        val pkg = e.packageName?.toString() ?: return
+        if (pkg != current || !Db.featReels) return
+        val src = e.source ?: return
+        val r = android.graphics.Rect(); src.getBoundsInScreen(r)
+        val short = Reels.isShort(pkg, src, r.height(), resources.displayMetrics.heightPixels)
+        if (Build.VERSION.SDK_INT < 33) @Suppress("DEPRECATION") src.recycle()
+        if (!short) return
+        val now = System.currentTimeMillis()
+        // yeni video: dizin değişti ya da (dizin yoksa) son sayımdan 1,5 sn geçti
+        val newItem = if (e.fromIndex >= 0) e.fromIndex != reelIdx else now - reelLast > 1500
+        if (e.fromIndex >= 0) reelIdx = e.fromIndex
+        if (!newItem || now - reelLast < 700) return
+        reelLast = now
+        reelN++
+        Db.logInc("reels"); Db.logInc("rl:$pkg")
+        val work = Db.isWork(pkg)
+        val m = Policy.current().mode
+        val focus = work || (m.id != 0 && (pkg in m.friction || pkg in m.block || pkg in Reels.strict()))
+        if (!focus) return
+        if (work) Db.logInc("reelsWork") else Db.logInc("reelsFocus")
+        if (reelWarnAt == 0L) {
+            reelWarnAt = now; reelWarnN = reelN
+            showNudge(if (work) "Kısa videoya geçtin. Bu uygulamayı iş/ders için açmıştın." else "Kısa videoya geçtin. Şu an odak zamanı.")
+            return
+        }
+        if (reelN - reelWarnN >= Db.reelsAfter || now - reelWarnAt >= 60_000L) {
+            Db.logInc("reelsKick")
+            Db.setSession(pkg, now - 1, now - 1)
+            if (work) Db.setWork(pkg, false)
+            reelWarnAt = 0L
+            kick(GateActivity.friction(this, pkg, null, false, reason = Reels.advice(work)))
+        }
     }
 
     /** Aktif oturumu olan uygulamadan çıkıldığını kaydeder. */
@@ -331,13 +389,17 @@ class FocusService : AccessibilityService() {
         val start = Db.sessionStart(pkg)
         val limit = if (end > now && start in 1 until end) "  /  ${((end - start) / 60_000)} dk" else ""
         val work = Db.isWork(pkg)
+        // oturum varsa kalan süre gösterilir (çıkıp girince sayaç sıfırdan başlıyor gibi görünmesin)
+        val rem = if (end > now && start in 1 until end) (end - now) / 1000 else -1L
+        val remText = if (rem >= 0) String.format(java.util.Locale.US, "%d:%02d kaldı", rem / 60, rem % 60) else ""
         val text = when {
             warning -> "${((warnUntil - now) / 1000) + 1} sn sonra kapanacak"
+            rem >= 0 && !work -> remText + today
             work -> "iş/ders  ·  " + String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit
             else -> String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
         }.let { full ->
             // dokununca kısa görünüm: yalnızca süre
-            if (Db.flag("counterCompact") && !warning) String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) else full
+            if (Db.flag("counterCompact") && !warning) (if (rem >= 0 && !work) remText else String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)) else full
         }
         val tv = counter ?: try {
             val v = android.widget.TextView(this).apply {

@@ -173,8 +173,42 @@ object Smart {
     fun dur(m: Int) = if (m >= 60) "${m / 60} sa ${m % 60} dk" else "$m dk"
     private fun name(ctx: Context, p: String) = Apps.labelOf(ctx, p)
 
+    /** Son 7 günün davranış kayıtları: kısa video, iş/ders bahanesi, Ahiret Yolu kilidi */
+    class Signals(val reels: Int, val reelsWork: Int, val reelsFocus: Int, val kicks: Int, val top: Pair<String, Int>?,
+                  val workMin: Int, val ybOk: Int, val ybMiss: Int, val ybMan: Int) {
+        val reelsOff get() = reelsWork + reelsFocus
+    }
+
+    fun signals(): Signals = Signals(Reels.sum("reels", 7), Reels.sum("reelsWork", 7), Reels.sum("reelsFocus", 7), Reels.sum("reelsKick", 7),
+        Reels.topApp(7), Reels.sum("workmin", 7), Reels.sum("ybOk", 7), Reels.sum("ybMiss", 7), Reels.sum("ybMan", 7))
+
+    private fun signalFindings(ctx: Context, p: Profile): List<Finding> {
+        val s = signals()
+        val f = ArrayList<Finding>()
+        if (s.reels >= 70) f += Finding("Kısa video", "Son 7 günde ${s.reels} kısa video (günde ~${s.reels / 7})" +
+            (s.top?.let { ". En çok: ${name(ctx, it.first)}" } ?: "") + ". Kısa videolar dikkat süresini kısaltır; her kaydırma küçük bir ödül, bırakmayı zorlaştırır.", if (s.reels >= 140) 2 else 1)
+        if (s.reelsOff >= 15) f += Finding("Odakta kısa videoya kayma", "İş/ders oturumunda ya da odak saatinde ${s.reelsOff} kısa video" +
+            (if (s.kicks > 0) ", ${s.kicks} kez uygulama kapatıldı" else "") + ". Uyarı eşiği sıkılaşıyor.", 2)
+        s.top?.let { (pkg, n) -> if (pkg in p.needed && n >= 50) f += Finding("Gerekli ama kısa videoya kayıyor: ${name(ctx, pkg)}",
+            "İş için gerekli dedin; bu hafta içinde $n kısa video izlendi. İş için açtığında bekleme ekranında \"iş/ders\" seç ki kısa videoya geçince uyarı gelsin.", 1) }
+        if (s.workMin >= 600 && s.reelsWork >= 10) f += Finding("İş/ders bahanesi", "Bu hafta iş/ders oturumlarında ${dur(s.workMin)}; bunların içinde ${s.reelsWork} kısa video. \"İş/ders\" seçeneği bir kaçış kapısına dönüşüyor olabilir.", 2)
+        if (s.ybMiss >= 3) f += Finding("Ahiret Yolu kilidi tutmuyor", "Son 7 günde ${s.ybMiss} kez kilitli iş gün bitmeden yapılmadı. Daha az iş ya da \"saate kadar\" kilit daha gerçekçi olabilir.", 1)
+        else if (s.ybOk >= 5) f += Finding("Ahiret Yolu kilidi tuttu", "Bu hafta ${s.ybOk} kilitli işin tamamı sosyal medyadan önce yapıldı.", 0)
+        if (s.ybMan >= 4) f += Finding("Elle tamamlama sık", "Bu hafta ${s.ybMan} kez \"başka yerde yaptım\" dedin. Doğruysa sorun yok; değilse kilit anlamını yitirir.", 1)
+        return f
+    }
+
+    /** Odakta uyarıdan sonra kaç kısa videoda kapanacağı: kayma arttıkça sıkılaşır */
+    private fun reelsAfterFor(s: Signals, prev: Int): Int = when {
+        s.reelsOff >= 30 || s.kicks >= 10 -> 2
+        s.reelsOff >= 15 -> 3
+        s.reelsOff <= 3 -> minOf(5, prev + 1)
+        else -> prev
+    }
+
     private fun findings(ctx: Context, a: Analysis, p: Profile): List<Finding> {
         val f = ArrayList<Finding>()
+        runCatching { f += signalFindings(ctx, p) }
         if (a.days < 5) {
             f += Finding("Yeterli veri yok", "Telefonda yalnızca ${a.days} günlük kayıt bulundu. Bu plan senin cevaplarına göre kuruldu; kullandıkça analiz edilip her hafta isabetlenecek.", 1)
             return f
@@ -376,6 +410,7 @@ object Smart {
             appsJ.put(JSONObject().put("p", st.pkg).put("from", c).put("to", to).put("v", v).put("avg", st.avg).put("ok", ok))
         }
         out.put("apps", appsJ)
+        out.put("reelsAfter", reelsAfterFor(signals(), prev?.optInt("reelsAfter", 5) ?: 5))
         out.put("diff", diff(ctx, prev, out, p))
         return out
     }
@@ -410,6 +445,12 @@ object Smart {
             if (o.optInt("from") > 0 && o.optInt("from") != o.optInt("to"))
                 out.put("${Apps.labelOf(ctx, o.getString("p"))} hakkı ${o.optInt("from")} → ${o.optInt("to")} dk (${o.optInt("ok")}/7 gün tuttu)")
         }
+        // kısa video eşiği ve haftanın davranış kayıtları
+        val ra = prev.optInt("reelsAfter", 5); val rb = cur.optInt("reelsAfter", 5)
+        if (ra != rb) out.put("Kısa video: odakta uyarıdan sonra $ra → $rb videoda uygulama kapanır.")
+        val s = signals()
+        if (s.reels > 0) out.put("Bu hafta ${s.reels} kısa video" + (if (s.reelsOff > 0) ", ${s.reelsOff} tanesi odakta/iş sırasında" else "") + ".")
+        if (s.ybOk + s.ybMiss > 0) out.put("Ahiret Yolu kilidi: ${s.ybOk} tuttu, ${s.ybMiss} kaçtı.")
         // ek süreler (hak dolunca / plan engelinde)
         val ext = Plan.loosens(7).filter { it.from == "Hak/engel" }
         if (ext.isNotEmpty()) {
@@ -436,7 +477,10 @@ object Smart {
         }
         val ratio = if (all == 0) 1.0 else ok.toDouble() / all
         val esc = a.escapes.count { System.currentTimeMillis() - it.at < 7 * 86_400_000L }
-        return when { ratio >= 0.7 && esc <= 1 -> cur + 1; ratio < 0.4 || esc >= 4 -> cur - 1; else -> cur }.coerceIn(0, 3)
+        // odakta kısa videoya kayma sürüyorsa kademe ilerlemez
+        val s = runCatching { signals() }.getOrNull()
+        val held = s != null && (s.kicks >= 10 || s.reelsOff >= 30)
+        return when { ratio >= 0.7 && esc <= 1 && !held -> cur + 1; ratio < 0.4 || esc >= 4 -> cur - 1; else -> cur }.coerceIn(0, 3)
     }
 
     // ================================================================ uygulama
@@ -506,6 +550,7 @@ object Smart {
 
     /** Planı uygular: eski takvim bir kez saklanır, takvim ve plan modları tamamen planınkiyle değişir. */
     fun apply(ctx: Context, plan: JSONObject, p: Profile, newWeek: Boolean = true) {
+        Db.setFlagInt("reelsAfter", plan.optInt("reelsAfter", 5))
         if (Db.flagStr("smartBackup").isEmpty()) {
             val sch = JSONArray(); Db.schedule.forEach { sch.put(it.toJson()) }
             Db.setFlagStr("smartBackup", JSONObject().put("schedule", sch).toString())

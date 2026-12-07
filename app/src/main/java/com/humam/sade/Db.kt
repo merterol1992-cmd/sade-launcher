@@ -317,6 +317,13 @@ object Db {
     var featIntent: Boolean
         get() = bool("featIntent", true)
         set(v) = putBool("featIntent", v)
+    /** Kısa video (Reels, Shorts) algılama */
+    var featReels: Boolean
+        get() = bool("featReels", true)
+        set(v) = putBool("featReels", v)
+    /** Odakta uyarıdan sonra kaç kısa videoda kapatılır (haftalık planla değişir) */
+    val reelsAfter: Int get() = flagInt("reelsAfter").let { if (it <= 0) 5 else it }
+
     var featCounter: Boolean
         get() = bool("featCounter", true)
         set(v) = putBool("featCounter", v)
@@ -341,7 +348,16 @@ object Db {
     fun catRule(k: Int): Int = int("catRule_$k", if (k == Auto.AI) 0 else 1)
     fun setCatRule(k: Int, v: Int) = putInt("catRule_$k", v.coerceIn(0, 2))
     /** Günlük hak (dk), 0 = sınırsız */
-    fun catLimit(k: Int): Int = int("catLimit_$k", when (k) { 3 -> 30; Auto.AI -> 0; else -> 60 })
+    fun catLimit(k: Int): Int {
+        // ertesi güne bırakılan gevşetme günü gelince uygulanır
+        val pd = str("catLimPD_$k")
+        if (pd.isNotEmpty() && pd < today()) { putInt("catLimit_$k", int("catLimP_$k", 0).coerceIn(0, 600)); putStr("catLimPD_$k", "") }
+        return int("catLimit_$k", when (k) { 3 -> 30; Auto.AI -> 0; else -> 60 })
+    }
+    /** Günlük hakkı artırmak ertesi gün geçerli olur (anlık kaçış kapısı olmasın) */
+    fun setCatLimitTomorrow(k: Int, v: Int) { putInt("catLimP_$k", v); putStr("catLimPD_$k", today()) }
+    fun clearCatLimitPending(k: Int) = putStr("catLimPD_$k", "")
+    fun catLimitPending(k: Int): Int? = if (str("catLimPD_$k").isNotEmpty()) int("catLimP_$k", 0) else null
     fun setCatLimit(k: Int, v: Int) = putInt("catLimit_$k", v.coerceIn(0, 600))
     /** Bekleme ekranı temel süresi (sn) */
     fun catWait(k: Int): Int = int("catWait_$k", if (k == 3) 30 else 15)

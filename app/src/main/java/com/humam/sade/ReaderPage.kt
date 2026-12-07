@@ -113,7 +113,43 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     /** Yakınlaştırılmışken ana ekranın yatay kaydırması devre dışı */
     fun zoomed(): Boolean = (zoom?.scaleNow ?: 1f) > 1.02f
     /** Ana ekran kaydırması burada mı tutulsun (yakınlaştırılmış PDF ya da mushaf sayfası) */
-    fun holdsTouch(rawX: Float): Boolean = zoomed() || zoom?.cropMode == true || (textMode && text?.holdsTouch(rawX) == true)
+    fun holdsTouch(rawX: Float): Boolean = (!quran || entered) && (zoomed() || zoom?.cropMode == true || (textMode && text?.holdsTouch(rawX) == true))
+
+    /** Kur'an sayfasına her girişte önce seçim ekranı: "Devam et" ya da görünüm seçimi */
+    private var entered = false
+    fun onLeave() { if (quran) entered = false }
+
+    private fun startScreen() {
+        view.removeAllViews()
+        val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(28), a.dp(32), a.dp(28), a.dp(32)) }
+        col.addView(a.label("Kur'an-ı Kerim", 30f).apply { typeface = Look.thin; setPadding(0, 0, 0, a.dp(20)) })
+        val pdf = Db.flag("kuranPdf") && quranDoc() != null
+        val m = Db.flagInt("qtMode").coerceIn(0, 2)
+        val p = Db.flagInt("qtPage").coerceAtLeast(1)
+        val sure = if (Quran.ready) runCatching { " · " + Quran.sureOf(Quran.pageStart[(p - 1).coerceIn(0, Quran.pages - 1)]).name }.getOrDefault("") else ""
+        val sub = if (pdf) "PDF mushaf · s. ${(quranDoc()?.optInt("p") ?: 0) + 1}" else "${QuranText.MODE_SHORT[m]} · s. $p$sure"
+        col.addView(LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            background = a.areaBg("kuran", 18)
+            setPadding(a.dp(20), a.dp(18), a.dp(20), a.dp(18))
+            addView(a.label("Kaldığın yerden devam et", 20f, Look.areaColor("kuran")))
+            addView(a.label(sub, 14f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) })
+            setOnClickListener { a.buzz(); entered = true; show() ; if (textMode) text?.refresh() }
+        }, LinearLayout.LayoutParams(-1, -2))
+        col.addView(a.label("YA DA", 11f, Look.dim).apply { letterSpacing = 0.15f; setPadding(0, a.dp(24), 0, a.dp(4)) })
+        fun opt(t: String, d: String, go: () -> Unit) = col.addView(LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, a.dp(10), 0, a.dp(10))
+            addView(a.label("$t  ›", 18f))
+            addView(a.label(d, 13f, Look.gray))
+            setOnClickListener { a.buzz(); entered = true; go() }
+        })
+        QuranText.MODES.forEachIndexed { i, d ->
+            opt(QuranText.MODE_SHORT[i], d.substringAfter("· ")) { Db.setFlag("kuranPdf", false); QuranText.openMode = i; show(); text?.refresh() }
+        }
+        opt("PDF mushaf", if (quranDoc() != null) "kendi yüklediğin mushaf" else "kendi mushaf PDF'ini seç") { Db.setFlag("kuranPdf", true); text = null; show() }
+        view.addView(ScrollView(a).apply { isFillViewport = true; addView(col) }, FrameLayout.LayoutParams(-1, -1))
+    }
     private var night: Boolean
         get() = Db.flag("readerNight", !Look.light)
         set(v) = Db.setFlag("readerNight", v)
@@ -160,6 +196,11 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     // ================================================================ ekranlar
 
     fun refresh() {
+        if (quran && !entered) {
+            // dışarıdan belirli bir yere gidiliyorsa (ezber, Ahiret Yolu) seçim ekranı atlanır
+            if (jumpTo >= 0 || QuranText.jumpTo >= 0 || QuranText.openMode >= 0) entered = true
+            else { if (!Quran.ready) Thread { Quran.load(a); ui.post { if (!entered) startScreen() } }.start(); startScreen(); return }
+        }
         // eski (PDF sayfası) ezberden geliyorsa PDF görünümüne geç
         if (textMode && jumpTo >= 0 && quranDoc() != null) { Db.setFlag("kuranPdf", true); text = null; show() }
         if (textMode) { if (text == null || text?.view?.parent == null) showText(); text?.refresh(); return }
