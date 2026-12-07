@@ -31,7 +31,8 @@ object Koc {
         "tesbih" to "Namaz sonrası: tesbihat", "cuma" to "Cuma sabahı", "held" to "Bekleyen bildirim özeti", "good" to "Olumlu geri bildirim",
         "ogut" to "Eksiğe göre: haftanın hedefi ve tavsiye", "mubarek" to "Mübarek günler (bir gün önce)",
         "orucH" to "Pazartesi-perşembe orucu (bir akşam önce)", "infak" to "İnfak günü",
-        "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)")
+        "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)",
+        "gunDua" to "Günün duası (Peygamberimizin dualarından)")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 5 else it }
     private val dava: Boolean get() = Db.featYol
@@ -194,6 +195,14 @@ object Koc {
                 val idx2 = intArrayOf(0, 2, 3, 4, 5)
                 val k = (0..4).firstOrNull { min in (t[idx2[it]] + 1)..(t[idx2[it]] + 12) }
                 if (k != null && send(ctx, "duaEzan", false, "${Rehber.VAKIT[k]} ezanı okundu", "Ezan ile kamet arasında yapılan dua geri çevrilmez. (Ebû Dâvûd, Salât 35)$dEk", duaIntent)) return
+            }
+            // günün duası: ikindiden sonra, her gün sırayla bir dua
+            if (min in (t[3] + 20) until t[4] && !fired("gunDua")) {
+                val pool = Icerik.DUA.filter { it.title == "Peygamberimizin duaları" || it.title == "Günlük dualar" }.flatMap { it.items }
+                if (pool.isNotEmpty()) {
+                    val d = pool[(c.get(Calendar.DAY_OF_YEAR)) % pool.size]
+                    if (send(ctx, "gunDua", false, "Günün duası: ${d.title}", "${d.okunus}\n\n${d.anlam}\n— ${d.kaynak}", duaIntent)) return
+                }
             }
             if (dow == Calendar.FRIDAY && min in (t[4] - 60) until t[4] && !fired("duaCuma")) {
                 if (send(ctx, "duaCuma", false, "Cuma: duanın kabul saati", "Âlimlerin bir kısmı bu saati ikindiden sonra, akşama kadar arar. Ellerini kaldır.$dEk", duaIntent)) return
