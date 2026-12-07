@@ -85,8 +85,6 @@ object Perms {
         list += Item("gray", "Gri ton", "Ekranı siyah-beyaz yapma. Yalnızca bilgisayardan (adb) verilebilir.", false,
             { if (SystemCtl.canGray(it)) State.OK else State.MISSING },
             { a -> showGrayHelp(a) })
-        list += Item("recents", "Son uygulamalarda kilitle", "\"Tümünü temizle\" ana ekranı kapatmasın: kilit kartını aç, son uygulamalarda kilitle.", false,
-            { if (Db.flag("recentLock")) State.OK else State.UNKNOWN }, { a -> LockActivity.open(a) })
         if (isXiaomi()) {
             list += Item("mi_auto", "Xiaomi: Otomatik başlatma", "Kapalıysa Xiaomi servisleri arka planda durdurur.", true,
                 { State.UNKNOWN }, { openAutostart(it) })

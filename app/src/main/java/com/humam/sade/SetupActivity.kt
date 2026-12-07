@@ -189,13 +189,6 @@ class SetupActivity : BaseActivity() {
             listOf("Otomatik başlatma: anahtarı aç.", "Pil tasarrufu: \"Kısıtlama yok\"u seç.", "Diğer izinler: \"Arka planda açılır pencereler\" ve \"Kilit ekranında göster\": İzin ver."),
             "Hepsini yaptım", { null }, { },
             extra = { s -> s.xiaomiButtons() })
-        list += Step("recents", "Son uygulamalarda kilitle",
-            "Son uygulamalar ekranında \"Tümünü temizle\"ye basınca telefon Sadece Telefon'u da kapatıyor; ana ekran kapanıp yeniden açılıyor ve kurallar bir süre duruyor. Kartı kilitlersen temizlemede kapanmaz.",
-            if (xi) listOf("Aşağıdaki düğmeye bas: \"Sadece Telefon · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas (kare tuş ya da alttan yukarı kaydırıp bekle).",
-                "\"Sadece Telefon\" kartını basılı tut (ya da aşağı çek) ve kilit simgesine dokun.", "Buraya dön, \"Yaptım\"a bas.")
-            else listOf("Aşağıdaki düğmeye bas: \"Sadece Telefon · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas.",
-                "\"Sadece Telefon\" kartının simgesine ya da kartın kendisine basılı tut; \"Kilitle\" ya da \"Açık tut\" seçeneğini seç (telefonunda varsa).", "Buraya dön, \"Yaptım\"a bas."),
-            "Kilit kartını aç", { if (Db.flag("recentLock")) true else null }, { a -> LockActivity.open(a) })
         if (Build.VERSION.SDK_INT >= 33) list += Step("post", "Hatırlatmalar gelebilsin",
             "Ezan, görev ve akıllı hatırlatmalar bildirim olarak gelsin.",
             listOf("Aşağıdaki düğmeye bas.", "\"İzin ver\"e bas."),
