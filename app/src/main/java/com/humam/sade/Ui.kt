@@ -260,8 +260,8 @@ fun Context.areaBg(area: String, radiusDp: Int = 14): GradientDrawable {
 }
 
 /** Verilen tondan kart: Bahar'da açık dolgu + çerçeve; diğer temalarda normal kart */
-fun Context.tintBg(c: Int, radiusDp: Int = 14): GradientDrawable {
-    if (!Look.pastel) return cardBg(radiusDp)
+fun Context.tintBg(c: Int, radiusDp: Int = 14, force: Boolean = false): GradientDrawable {
+    if (!Look.pastel && !force) return cardBg(radiusDp)
     return GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(radiusDp).toFloat()

@@ -53,6 +53,10 @@ class FocusService : AccessibilityService() {
 
         /** Ayar değişince hemen yeniden değerlendir. */
         fun poke() { instance?.let { s -> s.handler.post { s.check() } } }
+        /** Ekran içeriğini okuma yetkisi (kısa video algılaması için). null = servis kapalı */
+        fun canRead(): Boolean? = instance?.serviceInfo?.let {
+            it.capabilities and android.accessibilityservice.AccessibilityServiceInfo.CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT != 0
+        }
     }
 
     val handler = Handler(Looper.getMainLooper())
@@ -176,10 +180,12 @@ class FocusService : AccessibilityService() {
     private fun onScroll(e: AccessibilityEvent) {
         val pkg = e.packageName?.toString() ?: return
         if (pkg != current || !Db.featReels) return
-        val src = e.source ?: return
-        val r = android.graphics.Rect(); src.getBoundsInScreen(r)
-        val short = Reels.isShort(pkg, src, r.height(), resources.displayMetrics.heightPixels)
-        if (Build.VERSION.SDK_INT < 33) @Suppress("DEPRECATION") src.recycle()
+        val src = e.source
+        val r = android.graphics.Rect(); src?.getBoundsInScreen(r)
+        val screenH = resources.displayMetrics.heightPixels
+        // içerik okunamıyorsa boy bilinmez: tam ekran sayılır, karar tek öğe ölçütüne kalır
+        val short = Reels.isShort(pkg, src, if (src != null) r.height() else screenH, screenH, e.fromIndex, e.toIndex)
+        if (src != null && Build.VERSION.SDK_INT < 33) @Suppress("DEPRECATION") src.recycle()
         if (!short) return
         val now = System.currentTimeMillis()
         // yeni video: dizin değişti ya da (dizin yoksa) son sayımdan 1,5 sn geçti
@@ -392,14 +398,16 @@ class FocusService : AccessibilityService() {
         // oturum varsa kalan süre gösterilir (çıkıp girince sayaç sıfırdan başlıyor gibi görünmesin)
         val rem = if (end > now && start in 1 until end) (end - now) / 1000 else -1L
         val remText = if (rem >= 0) String.format(java.util.Locale.US, "%d:%02d kaldı", rem / 60, rem % 60) else ""
+        val reelTxt = if (pkg in Reels.PKGS && Db.featReels) Reels.today().let { if (it > 0) "  ·  $it kısa video" else "" } else ""
         val text = when {
             warning -> "${((warnUntil - now) / 1000) + 1} sn sonra kapanacak"
             rem >= 0 && !work -> remText + today
+            rem >= 0 && work -> "iş/ders  ·  $remText"
             work -> "iş/ders  ·  " + String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit
             else -> String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
-        }.let { full ->
+        }.let { it + if (!warning) reelTxt else "" }.let { full ->
             // dokununca kısa görünüm: yalnızca süre
-            if (Db.flag("counterCompact") && !warning) (if (rem >= 0 && !work) remText else String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)) else full
+            if (Db.flag("counterCompact") && !warning) (if (rem >= 0) remText else String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)) else full
         }
         val tv = counter ?: try {
             val v = android.widget.TextView(this).apply {

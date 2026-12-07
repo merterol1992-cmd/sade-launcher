@@ -167,7 +167,7 @@ class TasksPage(private val a: Activity) {
             }
         }
 
-        Goals.groups.forEachIndexed { i, g -> groupBlock(g, if (g.color >= 0) Look.textFor(Look.SWATCH[g.color.coerceIn(0, Look.SWATCH.size - 1)].second) else Look.paletteColor(i)) }
+        Goals.groups.forEachIndexed { i, g -> groupBlock(g, i) }
 
         if (Goals.groups.isEmpty()) {
             list.addView(a.label("Grup yok. Sağ üstten ekle.", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
@@ -238,7 +238,19 @@ class TasksPage(private val a: Activity) {
         })
     }
 
-    private fun groupBlock(g: Goal, color: Int = Look.gray) {
+    /** Grubun tonu: seçilen renk; seçilmediyse Bahar temasında sıradaki pastel, diğer temalarda yok */
+    private fun groupTone(g: Goal, i: Int): Int? = when {
+        g.color >= 0 -> Look.SWATCH[g.color.coerceIn(0, Look.SWATCH.size - 1)].second
+        Look.pastel -> Look.SWATCH[Math.floorMod(i, Look.SWATCH.size)].second
+        else -> null
+    }
+
+    private fun pickColor(g: Goal) =
+        a.choose("${g.name} rengi", listOf("Renksiz") + Look.SWATCH.map { it.first }) { c -> g.color = c - 1; Goals.save(); refresh() }
+
+    private fun groupBlock(g: Goal, idx: Int) {
+        val tone = groupTone(g, idx)
+        val color = tone?.let { Look.textFor(it) } ?: if (Look.colored) Look.paletteColor(idx) else Look.gray
         val open = g.tasks.count { !it.done && !it.archived }
         val isCollapsed = g.id in collapsed
         val head = LinearLayout(a).apply {
@@ -248,11 +260,18 @@ class TasksPage(private val a: Activity) {
             setOnClickListener { if (!collapsed.add(g.id)) collapsed.remove(g.id); refresh() }
             setOnLongClickListener { groupMenu(g); true }
         }
-        val tint = g.color >= 0
-        if (Look.colored || tint) head.addView(View(a).apply {
-            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(color) }
-        }, LinearLayout.LayoutParams(a.dp(8), a.dp(8)).apply { rightMargin = a.dp(10) })
-        head.addView(a.label((if (isCollapsed) "›  " else "") + g.name.uppercase(Locale("tr")), 12f, if (Look.colored || tint) color else Look.gray).apply {
+        // renk noktası: dokununca grubun rengi seçilir (her temada)
+        head.addView(android.widget.FrameLayout(a).apply {
+            setPadding(0, a.dp(8), a.dp(12), a.dp(8))
+            addView(View(a).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    if (tone != null) setColor(tone) else { setColor(0); setStroke(a.dp(1), Look.gray) }
+                }
+            }, android.widget.FrameLayout.LayoutParams(a.dp(12), a.dp(12)))
+            setOnClickListener { pickColor(g) }
+        })
+        head.addView(a.label((if (isCollapsed) "›  " else "") + g.name.uppercase(Locale("tr")), 12f, color).apply {
             letterSpacing = 0.15f
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(a.label(if (open > 0) "$open" else "", 12f, Look.dim).apply { setPadding(0, 0, a.dp(14), 0) })
@@ -263,7 +282,7 @@ class TasksPage(private val a: Activity) {
         list.addView(head)
         if (isCollapsed) return
 
-        val card = cardBox(if (tint) a.tintBg(Look.SWATCH[g.color.coerceIn(0, Look.SWATCH.size - 1)].second, 16) else null)
+        val card = cardBox(tone?.let { a.tintBg(it, 16, force = true) })
         val ordered = g.tasks.filter { !it.done && !it.archived } + g.tasks.filter { it.done && !it.archived }
         if (ordered.isEmpty()) {
             card.addView(a.label("İş ekle  +", 16f, Look.dim).apply {
@@ -334,7 +353,7 @@ class TasksPage(private val a: Activity) {
 
     private fun newGroup() = a.ask("Grup adı (ör. Dernek hedefleri)", "") { n ->
         if (n.isEmpty()) return@ask
-        a.choose("$n · renk", listOf("Otomatik") + Look.SWATCH.map { it.first }) { c ->
+        a.choose("$n · renk", listOf("Renksiz") + Look.SWATCH.map { it.first }) { c ->
             Goals.groups += Goal(Goals.newId(), n, c - 1)
             Goals.save(); refresh()
         }
@@ -394,7 +413,7 @@ class TasksPage(private val a: Activity) {
     private fun groupMenu(g: Goal) {
         a.choose(g.name, listOf("Yeniden adlandır", "Tamamlananları arşive taşı", "Yukarı taşı", "Grubu sil", "Renk")) { w ->
             when (w) {
-                4 -> a.choose("${g.name} rengi", listOf("Otomatik") + Look.SWATCH.map { it.first }) { c -> g.color = c - 1; Goals.save(); refresh() }
+                4 -> pickColor(g)
                 0 -> a.ask("Grup adı", g.name) { n -> if (n.isNotEmpty()) { g.name = n; Goals.save(); refresh() } }
                 1 -> { g.tasks.filter { it.done }.forEach { it.archived = true }; Goals.save(); refresh() }
                 2 -> {

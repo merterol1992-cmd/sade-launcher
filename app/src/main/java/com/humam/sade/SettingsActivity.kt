@@ -314,7 +314,17 @@ class SettingsActivity : PageActivity() {
         section("Açıkken")
         guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
         guardedToggle("Kısa video uyarısı (Reels, Shorts)", Db.featReels) { Db.featReels = it; FocusService.poke() }
-        note("Odak saatinde ya da iş/ders oturumunda kısa videoya geçince uyarır, sürerse uygulamayı kapatıp bekleme ekranı açar. Serbest zamanda yalnızca sayar. Ekranda yalnızca kaydırılan bölümün adı okunur; hiçbir şey kaydedilmez, cihazdan çıkmaz.")
+        note("Her zaman sayar; sayı sayaçta görünür. Odak saatinde ya da iş/ders oturumunda kısa videoya geçince uyarır, sürerse uygulamayı kapatıp bekleme ekranı açar. Ekranda yalnızca kaydırılan bölümün adı okunur; hiçbir şey kaydedilmez, cihazdan çıkmaz.")
+        lateinit var rt: TextView
+        fun paintReels() {
+            val cr = FocusService.canRead()
+            rt.text = "Kısa video testi  ›\nBugün ${Reels.today()} kısa video sayıldı.\n" +
+                (when (cr) { null -> "Odak servisi kapalı."; false -> "İçerik okuma yetkisi yok: Erişilebilirlik › Sadece Telefon iznini kapatıp yeniden aç."; else -> "Yetki tamam." }) +
+                (if (Reels.diag.isNotEmpty()) "\nSon kaydırma: ${Reels.diag}" else "\nInstagram Reels ya da YouTube Shorts'ta birkaç video kaydırıp buraya dön.")
+        }
+        rt = label("", 13f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(8), 0, dp(8)); setOnClickListener { paintReels() } }
+        col.addView(rt)
+        paintReels()
         guardedToggle("Çıkıp dönünce yeniden beklet", Db.endOnLeave) { Db.endOnLeave = it }
         note("Uygulamadan çıkıp 30 saniyeden sonra dönersen bekleme ekranı yeniden gelir.")
         remindEt = field("Açıkken hatırlatma aralığı (dk, 0 = kapalı)", Db.reminderEvery.toString(), InputType.TYPE_CLASS_NUMBER)

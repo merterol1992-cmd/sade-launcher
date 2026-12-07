@@ -319,13 +319,14 @@ class GateActivity : BaseActivity() {
     private fun resumeEnd(): Long {
         val now = System.currentTimeMillis()
         val end = Db.sessionEnd(pkg)
-        return if (end > now + 30_000 && Db.sessionLeft(pkg) > 0 && !Db.isWork(pkg)) end else 0L
+        // iş/ders oturumu da dahil: çıkıp girmek süreyi baştan başlatmaz
+        return if (end > now + 30_000 && Db.sessionLeft(pkg) > 0) end else 0L
     }
 
     private fun proceed(minutes0: Int, work: Boolean = false) {
         if (minutes0 <= 0) return
         val now = System.currentTimeMillis()
-        val re = if (work) 0L else resumeEnd()
+        val re = resumeEnd()
         val minutes = if (re > 0) minOf(minutes0, ((re - now) / 60_000L + 1).toInt()) else minutes0
         Db.closeWorkSession(pkg, now)
         Db.setSession(pkg, now, now + minutes * 60_000L)
