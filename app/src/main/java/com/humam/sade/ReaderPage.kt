@@ -55,6 +55,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     private fun startCrop() {
         zoom?.cropMode = true
         cropBarView?.visibility = View.VISIBLE
+        a.toast("Tek parmak: seç, köşe ve kenarlardan boyutlandır, içinden taşı · İki parmak: yakınlaş ve kaydır")
     }
 
     private var undoView: View? = null
@@ -112,7 +113,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     /** Yakınlaştırılmışken ana ekranın yatay kaydırması devre dışı */
     fun zoomed(): Boolean = (zoom?.scaleNow ?: 1f) > 1.02f
     /** Ana ekran kaydırması burada mı tutulsun (yakınlaştırılmış PDF ya da mushaf sayfası) */
-    fun holdsTouch(rawX: Float): Boolean = zoomed() || (textMode && text?.holdsTouch(rawX) == true)
+    fun holdsTouch(rawX: Float): Boolean = zoomed() || zoom?.cropMode == true || (textMode && text?.holdsTouch(rawX) == true)
     private var night: Boolean
         get() = Db.flag("readerNight", !Look.light)
         set(v) = Db.setFlag("readerNight", v)
@@ -492,15 +493,22 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     private val cropPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 4f; color = Look.accent }
     private val dimPaint = android.graphics.Paint().apply { color = Color.argb(110, 0, 0, 0) }
 
-    /** Seçilen bölge, sayfa görüntüsünden kesilmiş olarak */
+    /** Seçilen bölge, sayfa görüntüsünden kesilmiş olarak (seçim görüntü koordinatında tutulur) */
     fun cropped(): Bitmap? {
         val b = bmp ?: return null; val r = crop ?: return null
-        val s = base() * scale
-        val l = ((r.left - tx) / s).toInt().coerceIn(0, b.width - 1); val t = ((r.top - ty) / s).toInt().coerceIn(0, b.height - 1)
-        val rr = ((r.right - tx) / s).toInt().coerceIn(l + 1, b.width); val bb = ((r.bottom - ty) / s).toInt().coerceIn(t + 1, b.height)
+        val l = r.left.toInt().coerceIn(0, b.width - 1); val t = r.top.toInt().coerceIn(0, b.height - 1)
+        val rr = r.right.toInt().coerceIn(l + 1, b.width); val bb = r.bottom.toInt().coerceIn(t + 1, b.height)
         if (rr - l < 20 || bb - t < 20) return null
         return Bitmap.createBitmap(b, l, t, rr - l, bb - t)
     }
+
+    // ekran <-> görüntü
+    private fun ix(x: Float) = (x - tx) / (base() * scale)
+    private fun iy(y: Float) = (y - ty) / (base() * scale)
+    private fun sx(x: Float) = tx + x * base() * scale
+    private fun sy(y: Float) = ty + y * base() * scale
+    private var multi = false
+    private var fx0 = 0f; private var fy0 = 0f
 
     private fun base(): Float { val b = bmp ?: return 1f; return width.toFloat() / b.width }
 
@@ -546,47 +554,78 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
         }
     })
 
+    /**
+     * Kesme: tek parmak seçer, köşeden/kenardan boyutlandırır, içinden taşır;
+     * iki parmak yakınlaştırır ve kaydırır (seçim görüntüye bağlı kalır).
+     */
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         if (cropMode) {
             parent?.requestDisallowInterceptTouchEvent(true)
+            val b = bmp ?: return true
+            // iki parmak: yakınlaştır ve kaydır
+            if (e.pointerCount >= 2 || multi) {
+                if (!multi) { multi = true; dragMode = -1 }
+                sgd.onTouchEvent(e)
+                if (e.pointerCount >= 2) {
+                    val fx = (e.getX(0) + e.getX(1)) / 2; val fy = (e.getY(0) + e.getY(1)) / 2
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_POINTER_DOWN) { fx0 = fx; fy0 = fy }
+                    else if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) { tx += fx - fx0; ty += fy - fy0; fx0 = fx; fy0 = fy; clamp() }
+                }
+                if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) multi = false
+                invalidate(); return true
+            }
             val r = crop
+            val s = base() * scale
+            val bx = ix(e.x).coerceIn(0f, b.width.toFloat()); val by = iy(e.y).coerceIn(0f, b.height.toFloat())
             when (e.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
-                    cx0 = e.x; cy0 = e.y
-                    val hs = 60f
-                    // var olan çerçeve: köşeden tut → boyutlandır, içinden tut → taşı, dışarıda → yeni çerçeve
+                    cx0 = bx; cy0 = by
+                    val hs = 64f / s            // tutma payı: ekranda ~64 px
+                    fun near(a: Float, b2: Float) = Math.abs(a - b2) < hs
                     dragMode = when {
                         r == null -> 0
-                        Math.hypot((e.x - r.left).toDouble(), (e.y - r.top).toDouble()) < hs -> 1
-                        Math.hypot((e.x - r.right).toDouble(), (e.y - r.top).toDouble()) < hs -> 2
-                        Math.hypot((e.x - r.left).toDouble(), (e.y - r.bottom).toDouble()) < hs -> 3
-                        Math.hypot((e.x - r.right).toDouble(), (e.y - r.bottom).toDouble()) < hs -> 4
-                        r.contains(e.x, e.y) -> 5
-                        else -> 0
+                        near(bx, r.left) && near(by, r.top) -> 1
+                        near(bx, r.right) && near(by, r.top) -> 2
+                        near(bx, r.left) && near(by, r.bottom) -> 3
+                        near(bx, r.right) && near(by, r.bottom) -> 4
+                        near(bx, r.left) && by in r.top..r.bottom -> 6
+                        near(bx, r.right) && by in r.top..r.bottom -> 7
+                        near(by, r.top) && bx in r.left..r.right -> 8
+                        near(by, r.bottom) && bx in r.left..r.right -> 9
+                        r.contains(bx, by) -> 5
+                        else -> 10               // dışarı: sürüklenirse yeni seçim, dokunmaysa eskisi kalır
                     }
                     startRect = r?.let { android.graphics.RectF(it) }
-                    if (dragMode == 0) crop = android.graphics.RectF(e.x, e.y, e.x, e.y)
+                    if (dragMode == 0) crop = android.graphics.RectF(bx, by, bx, by)
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     val sr = startRect
-                    val dx = e.x - cx0; val dy = e.y - cy0
+                    val dx = bx - cx0; val dy = by - cy0
+                    if (dragMode == 10) {
+                        if (Math.hypot(dx.toDouble(), dy.toDouble()) * s < 24) return true
+                        dragMode = 0
+                    }
                     crop = when {
-                        dragMode == 0 || sr == null -> android.graphics.RectF(minOf(cx0, e.x), minOf(cy0, e.y), maxOf(cx0, e.x), maxOf(cy0, e.y))
+                        dragMode == 0 || sr == null -> android.graphics.RectF(minOf(cx0, bx), minOf(cy0, by), maxOf(cx0, bx), maxOf(cy0, by))
                         dragMode == 5 -> android.graphics.RectF(sr).apply {
-                            val ox = dx.coerceIn(-sr.left, width - sr.right); val oy = dy.coerceIn(-sr.top, height - sr.bottom)
-                            offset(ox, oy)
+                            offset(dx.coerceIn(-sr.left, b.width - sr.right), dy.coerceIn(-sr.top, b.height - sr.bottom))
                         }
                         else -> {
                             var l = sr.left; var t = sr.top; var rr = sr.right; var bb = sr.bottom
-                            when (dragMode) { 1 -> { l += dx; t += dy }; 2 -> { rr += dx; t += dy }; 3 -> { l += dx; bb += dy }; 4 -> { rr += dx; bb += dy } }
+                            when (dragMode) {
+                                1 -> { l += dx; t += dy }; 2 -> { rr += dx; t += dy }; 3 -> { l += dx; bb += dy }; 4 -> { rr += dx; bb += dy }
+                                6 -> l += dx; 7 -> rr += dx; 8 -> t += dy; 9 -> bb += dy
+                            }
                             android.graphics.RectF(minOf(l, rr), minOf(t, bb), maxOf(l, rr), maxOf(t, bb)).apply {
-                                left = left.coerceAtLeast(0f); top = top.coerceAtLeast(0f); right = right.coerceAtMost(width.toFloat()); bottom = bottom.coerceAtMost(height.toFloat())
+                                left = left.coerceAtLeast(0f); top = top.coerceAtLeast(0f); right = right.coerceAtMost(b.width.toFloat()); bottom = bottom.coerceAtMost(b.height.toFloat())
                             }
                         }
                     }
+                    // seçim ekran kenarına gelince sayfa kendiliğinden kaysın (uzun bölge seçerken)
+                    if (e.y > height - 60) { ty -= 18f; clamp() } else if (e.y < 60) { ty += 18f; clamp() }
                 }
             }
-            invalidate(); return true
+            postInvalidateOnAnimation(); return true
         }
         sgd.onTouchEvent(e)
         if (!sgd.isInProgress) gd.onTouchEvent(e)
@@ -601,13 +640,16 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
         val s = base() * scale
         c.save(); c.translate(tx, ty); c.scale(s, s); c.drawBitmap(b, 0f, 0f, paint); c.restore()
         if (cropMode) {
-            val r = crop
+            val r0 = crop
+            val r = r0?.let { android.graphics.RectF(sx(it.left), sy(it.top), sx(it.right), sy(it.bottom)) }
             if (r == null) c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
             else {
                 c.drawRect(0f, 0f, width.toFloat(), r.top, dimPaint); c.drawRect(0f, r.bottom, width.toFloat(), height.toFloat(), dimPaint)
                 c.drawRect(0f, r.top, r.left, r.bottom, dimPaint); c.drawRect(r.right, r.top, width.toFloat(), r.bottom, dimPaint)
                 c.drawRect(r, cropPaint)
-                for ((x, y) in listOf(r.left to r.top, r.right to r.top, r.left to r.bottom, r.right to r.bottom)) c.drawCircle(x, y, 14f, handlePaint)
+                for ((x, y) in listOf(r.left to r.top, r.right to r.top, r.left to r.bottom, r.right to r.bottom)) c.drawCircle(x, y, 20f, handlePaint)
+                // kenar ortalarında küçük tutamaklar
+                for ((x, y) in listOf(r.centerX() to r.top, r.centerX() to r.bottom, r.left to r.centerY(), r.right to r.centerY())) c.drawCircle(x, y, 12f, handlePaint)
             }
         }
     }

@@ -204,7 +204,7 @@ class MainActivity : BaseActivity() {
             touchOnBoard = false
             val slot = if (::pager.isInitialized) slots.getOrNull(pager.page) else null
             // okuyucu yakınlaştırılmışken sayfa kaymasın
-            if (slot != null && ((slot.kind == P_KURAN && quranPage.holdsTouch(ev.rawX)) || (slot.kind == P_OKU && bookPage.zoomed()))) touchOnBoard = true
+            if (slot != null && ((slot.kind == P_KURAN && quranPage.holdsTouch(ev.rawX)) || (slot.kind == P_OKU && bookPage.holdsTouch(ev.rawX)))) touchOnBoard = true
             if (slot != null && slot.kind == P_PANO) {
                 val edge = dp(48)
                 val inEdge = ev.rawX < edge || ev.rawX > root.width - edge
