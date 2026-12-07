@@ -667,7 +667,10 @@ object Smart {
             out += Seg(f, t, m.name, describe(m), inNow)
         }
         for (i in 0..96) {
-            val m = if (i < 96) runCatching { Policy.current(start + i * 15 * 60_000L).mode }.getOrNull() else null
+            // geçici seçim (elle mod, sessizlik) yalnızca şimdiki ana aittir; diğer saatler takvime göre
+            val t = start + i * 15 * 60_000L
+            val inNow = now >= t && now < t + 15 * 60_000L
+            val m = if (i < 96) runCatching { (if (inNow) Policy.current(now) else Policy.scheduled(t)).mode }.getOrNull() else null
             if (i == 96 || m == null || cur == null || m.id != cur!!.id) {
                 if (cur != null) close(i)
                 cur = m; segFrom = i
