@@ -358,13 +358,13 @@ object Koc {
                     if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) append("Gün bitmeden muhasebe: hesaba çekilmeden önce kendini hesaba çek.")
                     else append(pick(EVENING_D))
                 }
-                if (send(ctx, "evening", false, "Gün biterken", body, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL))) return
+                if (send(ctx, "evening", false, "Günün hikâyesi hazır", body + " Dokun, birlikte bakalım.", Intent(ctx, StoryActivity::class.java))) return
             } else {
                 val today = Stats.distractToday(ctx) / 60_000
                 val saved = Stats.savedMinutes(1)
                 val body = if (today <= 30) "Bugün sosyal medya, video ve oyun sadece $today dk. İyi gidiyorsun; bu özgürlüğün tadını çıkar."
                     else "Bugün dikkat dağıtıcılarda $today dk." + (if (saved > 0) " Vazgeçtiğin anlarla ~$saved dk kazandın." else "") + " Yarın biraz daha az?"
-                if (send(ctx, "evening", false, "Gün biterken", body)) return
+                if (send(ctx, "evening", false, "Günün hikâyesi hazır", body + " Dokun, birlikte bakalım.", Intent(ctx, StoryActivity::class.java))) return
             }
         }
 
@@ -385,7 +385,10 @@ object Koc {
                 Yol.BENNA[di] + (if (due > 0) "\nHal hatır: bugün $due kardeşin seni bekliyor." else "")
             } else pick(MORNING_S)
             val tasks = Goals.today().filter { !it.done }.take(3).joinToString("\n") { "• " + it.text }
-            val body2 = if (tasks.isNotEmpty()) "$body\n\nBugünün işleri:\n$tasks" else body
+            // dün akşam hikâyede seçilen niyet
+            val ny = Db.flagStr("niyetYarin").split('|').takeIf { it.size == 2 && it[0] == Db.today() }?.get(1)
+            val body1 = if (ny != null) "Dün gece niyet ettin: $ny. Bismillah.\n\n$body" else body
+            val body2 = if (tasks.isNotEmpty()) "$body1\n\nBugünün işleri:\n$tasks" else body1
             send(ctx, "morning", false, if (dava) "Günün tavsiyesi" else "Günaydın", body2,
                 if (dava) Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL) else null)
         }
