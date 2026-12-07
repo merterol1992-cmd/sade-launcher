@@ -22,56 +22,72 @@ class IcerikActivity : BaseActivity() {
         Thread { Quran.load(this); runOnUiThread { draw() } }.start()
     }
 
-    /** Sekme kısa adları */
-    private val SHORT = mapOf("Sabah ve akşam" to "Sabah-akşam", "Peygamberimizin duaları" to "Peygamberimizin duaları", "Günlük dualar" to "Günlük",
-        "Dua etmenin usulü" to "Dua usulü", "Duanın kabul vakitleri" to "Kabul vakitleri", "Namazın farzları" to "Farzlar",
-        "Vakitler ve rekâtlar" to "Rekâtlar", "İki rekâtlı namaz nasıl kılınır" to "Kılınışı", "Üç ve dört rekâtlı namazlar" to "3-4 rekât",
-        "Namazda okunanlar" to "Okunanlar", "Kısa sûreler" to "Sûreler", "Namazı bozanlar" to "Bozanlar")
-
     private fun draw() {
         col.removeAllViews()
         col.addView(label("‹ Ahiret Yolum", 15f, Look.gray).apply { setPadding(0, 0, 0, dp(10)); setOnClickListener { finish() } })
-        when (val topic = intent.getStringExtra(TOPIC)) {
+        when (intent.getStringExtra(TOPIC)) {
             "dua" -> {
-                h1("Dualar ve zikirler")
-                // sabah-akşam önce; usul ve vakitler sonra; defter en sonda
-                val order = listOf("Sabah ve akşam", "Peygamberimizin duaları", "Günlük dualar", "Dua etmenin usulü", "Duanın kabul vakitleri")
-                val secs = order.mapNotNull { t -> Icerik.DUA.firstOrNull { it.title == t } }
-                tabs("dua", secs.map { SHORT[it.title] ?: it.title } + "Defterim") { i ->
-                    if (i < secs.size) { if (secs[i].title == "Sabah ve akşam") zikirMarks(); section(secs[i]) } else defter()
-                }
+                // başlık ve sağda defter
+                col.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    addView(label("Dualar", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(label("Defterim ›", 15f, Look.accent).apply { setPadding(dp(10), dp(8), 0, dp(8)); setOnClickListener { buzz(); startActivity(Intent(this@IcerikActivity, IcerikActivity::class.java).putExtra(TOPIC, "defter")) } })
+                })
+                val tabs = listOf("Zikir" to "Sabah ve akşam", "Nebevî" to "Peygamberimizin duaları", "Günlük" to "Günlük dualar",
+                    "Usul" to "Dua etmenin usulü", "Vakit" to "Duanın kabul vakitleri")
+                val sel = Db.flagInt("ic_dua").coerceIn(0, tabs.size - 1)
+                segmented(tabs.map { it.first }, sel) { Db.setFlagInt("ic_dua", it); draw() }
+                val sec = Icerik.DUA.firstOrNull { it.title == tabs[sel].second } ?: return
+                col.addView(label(sec.title, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(0, dp(16), 0, 0) })
+                if (sel == 0) zikirMarks()
+                section(sec, collapsed = sel <= 2)
+            }
+            "defter" -> {
+                col.addView(label("Dua defterim", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+                defter()
             }
             "zaman" -> zamanlar()
             else -> {
-                h1("Namaz nasıl kılınır"); p("Hanefî mezhebine göre. Sorun olursa bir hocaya danış.")
-                tabs(topic ?: "namaz", Icerik.NAMAZ.map { SHORT[it.title] ?: it.title }) { i -> section(Icerik.NAMAZ[i]) }
+                col.addView(label("Namaz nasıl kılınır", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+                p("Hanefî mezhebine göre. Başlığa dokun, açılsın.")
+                // akordeon: bir anda tek bölüm açık
+                val open = Db.flagInt("ic_namaz")
+                Icerik.NAMAZ.forEachIndexed { i, sec ->
+                    val on = open == i + 1
+                    col.addView(LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(16), 0, dp(14))
+                        addView(label(sec.title, 17f, if (on) Look.accent else Look.fg), LinearLayout.LayoutParams(0, -2, 1f))
+                        addView(label(if (on) "−" else "+", 20f, Look.gray))
+                        setOnClickListener { buzz(); Db.setFlagInt("ic_namaz", if (on) 0 else i + 1); draw() }
+                    })
+                    if (on) section(sec, collapsed = false)
+                    col.addView(View(this).apply { setBackgroundColor(Look.dim) }, LinearLayout.LayoutParams(-1, 1))
+                }
+                col.addView(label(Icerik.OKUNUS_NOTU, 12f, Look.dim).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(20), 0, 0) })
             }
         }
     }
 
-    /** Yatay kaydırılan sekmeler; seçili sekme hatırlanır */
-    private fun tabs(key: String, names: List<String>, show: (Int) -> Unit) {
-        val sel = Db.flagInt("ic_$key").coerceIn(0, names.size - 1)
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, dp(4)) }
+    /** Eşit genişlikte, kaydırma gerektirmeyen sekmeler */
+    private fun segmented(names: List<String>, sel: Int, pick: (Int) -> Unit) {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; setPadding(dp(3), dp(3), dp(3), dp(3))
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Look.card) }
+        }
         names.forEachIndexed { i, n ->
             val on = i == sel
             bar.addView(label(n, 14f, if (on) Look.bg else Look.fg).apply {
-                gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); if (on) setColor(Look.accent) else { setColor(0); setStroke(dp(1), Look.dim) } }
-                setOnClickListener { buzz(); Db.setFlagInt("ic_$key", i); draw() }
-            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(6) })
+                gravity = Gravity.CENTER; setPadding(0, dp(9), 0, dp(9)); maxLines = 1
+                if (on) background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(Look.accent) }
+                setOnClickListener { buzz(); pick(i) }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        val hs = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) }
-        col.addView(hs)
-        // seçili sekme görünür olsun
-        hs.post { bar.getChildAt(sel)?.let { hs.scrollTo((it.left - dp(20)).coerceAtLeast(0), 0) } }
-        show(sel)
-        col.addView(label(Icerik.OKUNUS_NOTU, 12f, Look.dim).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(20), 0, 0) })
+        col.addView(bar, lp(14))
     }
 
-    private fun section(s: Icerik.Section) {
+    private fun section(s: Icerik.Section, collapsed: Boolean) {
         if (s.intro.isNotEmpty()) p(s.intro)
-        for (it in s.items) col.addView(item(it), lp(10))
+        for (it in s.items) col.addView(item(it, collapsed), lp(10))
     }
 
     private fun h1(t: String) = col.addView(label(t, 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
@@ -166,9 +182,25 @@ class IcerikActivity : BaseActivity() {
         col.addView(label(Icerik.OKUNUS_NOTU, 12f, Look.dim).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(20), 0, 0) })
     }
 
-    private fun item(i: Icerik.Item): View = LinearLayout(this).apply {
+    private fun item(i: Icerik.Item, collapsed: Boolean = false): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; background = cardBg(); setPadding(dp(18), dp(14), dp(18), dp(14))
         addView(label(i.title, 17f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        if (collapsed) {
+            // kısa görünüm: okunuşun ilk satırı; dokununca tamamı
+            val short = label(i.okunus.ifEmpty { i.anlam }, 14f, Look.gray).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0) }
+            addView(short)
+            val full = LinearLayout(this@IcerikActivity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+            fillItem(full, i)
+            addView(full)
+            setOnClickListener { buzz(); val o = full.visibility == View.VISIBLE; full.visibility = if (o) View.GONE else View.VISIBLE; short.visibility = if (o) View.VISIBLE else View.GONE }
+            setOnLongClickListener { itemMenu(i); true }
+            return@apply
+        }
+        fillItem(this, i)
+        setOnLongClickListener { itemMenu(i); true }
+    }
+
+    private fun fillItem(host: LinearLayout, i: Icerik.Item) = host.apply {
         i.maddeler.forEachIndexed { n, m -> addView(label((if (i.title.contains("nasıl") || i.title.contains("Bozan")) "• " else "${n + 1}. ") + m, 15f).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(5), 0, 0) }) }
         // Kur'an metni (sûre ya da ayet)
         val gs: List<Int> = when {
@@ -185,7 +217,15 @@ class IcerikActivity : BaseActivity() {
         val anlam = i.anlam.ifEmpty { if (gs.isNotEmpty()) gs.joinToString(" ") { Quran.tr[it] } else "" }
         if (anlam.isNotEmpty()) addView(label(anlam, 15f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(8), 0, 0) })
         if (i.kaynak.isNotEmpty()) addView(label("— ${i.kaynak}", 12f, Look.gray).apply { setPadding(0, dp(8), 0, 0) })
-        setOnLongClickListener {
+    }
+
+    private fun itemMenu(i: Icerik.Item) {
+        val gs: List<Int> = when {
+            i.sure > 0 -> Quran.sures[i.sure - 1].let { s -> (s.start until s.start + s.count).toList() }
+            i.ayet.isNotEmpty() -> listOfNotNull(Quran.parseRef(i.ayet))
+            else -> emptyList()
+        }
+        val anlam = i.anlam.ifEmpty { if (gs.isNotEmpty()) gs.joinToString(" ") { Quran.tr[it] } else "" }
             val full = listOf(i.title, i.okunus, anlam, if (i.kaynak.isNotEmpty()) "— ${i.kaynak}" else "").filter { it.isNotEmpty() }.joinToString("\n\n")
             val isDua = intent.getStringExtra(TOPIC) == "dua" && i.okunus.isNotEmpty()
             choose(i.title, listOf("Paylaş", "Kopyala", "Favorilere ekle") + if (isDua) listOf("Dua defterime ekle") else emptyList()) { w ->
@@ -196,8 +236,6 @@ class IcerikActivity : BaseActivity() {
                     else -> { Favs.addText(if (i.kaynak.contains(":") && !i.kaynak.contains(",")) "ayet" else "hadis", listOf(i.okunus, anlam).filter { it.isNotEmpty() }.joinToString("\n\n"), i.kaynak.ifEmpty { i.title }); toast("Favorilere eklendi") }
                 }
             }
-            true
-        }
     }
 
     private fun zamanlar() {

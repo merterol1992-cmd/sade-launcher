@@ -55,7 +55,7 @@ class YolPage(private val a: Activity) {
         // öğren: namaz, dualar, mübarek zamanlar
         list.addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
-            for ((t, k) in listOf("Namaz nasıl kılınır" to "namaz", "Dualar" to "dua", "Mübarek günler" to "zaman"))
+            for ((t, k) in listOf("Dualar" to "dua", "Mübarek günler" to "zaman") + if (Yol.flag("duaDefter", false)) listOf("Dua defterim" to "defter") else emptyList())
                 addView(a.label(t, 13f, Look.accent).apply {
                     setPadding(0, a.dp(2), a.dp(16), a.dp(4))
                     setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, k)) }

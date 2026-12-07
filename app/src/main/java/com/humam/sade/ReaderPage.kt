@@ -57,6 +57,41 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         cropBarView?.visibility = View.VISIBLE
     }
 
+    private var undoView: View? = null
+    /** Favoriye ekledikten sonra 8 sn: geri al ya da favorilere git */
+    private fun undoBar(id: Long) {
+        val frame = cropBarView?.parent as? FrameLayout ?: run { a.toast("Favorilere eklendi"); return }
+        undoView?.let { frame.removeView(it) }
+        val bar = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12)); setBackgroundColor(Color.argb(235, 20, 20, 22))
+            addView(a.label("Favorilere eklendi", 14f, Color.WHITE), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(a.label("Geri al", 15f, Look.accent).apply { setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6)); setOnClickListener { a.buzz(); Favs.remove(a, id); frame.removeView(this@apply); undoView = null; a.toast("Geri alındı") } })
+            addView(a.label("Favoriler", 15f, Color.LTGRAY).apply { setPadding(a.dp(12), a.dp(6), 0, a.dp(6)); setOnClickListener { frame.removeView(this@apply); undoView = null; a.startActivity(Intent(a, FavActivity::class.java)) } })
+        }
+        undoView = bar
+        frame.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        bar.postDelayed({ if (undoView === bar) { frame.removeView(bar); undoView = null } }, 8000)
+    }
+
+    /** Kitapta okunan sayfa kendiliğinden sayılmaz: "Okudum" ile Ahiret Yolum'a eklenir */
+    private fun markRead() {
+        val d = doc ?: return
+        val p = d.optInt("p") + 1
+        val last = d.optInt("cnt", 0)
+        val sug = (p - last).takeIf { it in 1..100 } ?: 1
+        a.stepper("Okudum", "${d.optString("n")} · s.$p" + (if (last > 0) " · son işaret s.$last" else "") + "\nAhiret Yolum › Kitap'a eklenir", sug, 0, 300, "Kaydet") { n ->
+            if (n > 0) {
+                runCatching { Yol.addKitap(n) }
+                val today = Db.today()
+                if (d.optString("day") != today) d.put("day", today).put("today", 0)
+                d.put("today", d.optInt("today") + n)
+            }
+            d.put("cnt", p); persist(d); render()
+            if (n > 0) a.toast("Bugün ${d.optInt("today")} sayfa")
+        }
+    }
+
     private fun saveCrop() {
         val z = zoom ?: return
         val bmp = z.cropped() ?: run { a.toast("Önce bir bölge çerçevele"); return }
@@ -66,9 +101,9 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val keys = Favs.KINDS.keys.toList()
         a.choose("Hangi favorilere?", Favs.KINDS.values.toList()) { k ->
             a.ask("Not (ör. Bakara 255) · boş bırakabilirsin", "") { note ->
-                Favs.addImage(a, keys[k], bmp, src, note, if (quran) "kuran" else d?.optString("u") ?: "", page)
+                val id = Favs.addImage(a, keys[k], bmp, src, note, if (quran) "kuran" else d?.optString("u") ?: "", page)
                 z.cropMode = false; cropBarView?.visibility = View.GONE
-                a.toast("Favorilere eklendi · Ayarlar › Yardım › Favoriler")
+                undoBar(id)
             }
         }
     }
@@ -280,14 +315,8 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         if (np == p) return
         a.buzz()
         d.put("p", np)
-        // ilk kez ulaşılan sayfa okunmuş sayılır
-        if (dir > 0 && np > d.optInt("max", -1)) {
-            d.put("max", np)
-            if (!quran) runCatching { Yol.addKitap(1) }
-            val today = Db.today()
-            if (d.optString("day") != today) d.put("day", today).put("today", 0)
-            d.put("today", d.optInt("today") + 1)
-        }
+        // sayfa çevirmek okunmuş saymaz (atlanan sayfalar olur); kitapta "Okudum" ile sayılır
+        if (np > d.optInt("max", -1)) d.put("max", np)
         persist(d)
         render()
     }
@@ -306,10 +335,11 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val d = doc ?: return
         val opts = mutableListOf("Sayfaya git")
         if (quran) { opts += "Bu sayfayı ezbere ekle"; opts += if (Db.flagStr(KEY_M).isEmpty()) "Meal PDF'i bağla" else "Türkçesi (meal)"; opts += "Meal sayfa farkı"; opts += "Başka mushaf PDF'i seç"; opts += "Metin görünümü (mealli)" }
-        else opts += "Kitaplara dön"
+        else { opts.add(0, "Okudum (Ahiret Yolum'a say)"); opts += "Kitaplara dön" }
         a.choose(d.optString("n"), opts) { w ->
             when (opts[w]) {
                 "Sayfaya git" -> goTo()
+                "Okudum (Ahiret Yolum'a say)" -> markRead()
                 "Başka mushaf PDF'i seç" -> pick()
                 "Metin görünümü (mealli)" -> { Db.setFlag("kuranPdf", false); show() }
                 "Kitaplara dön" -> { doc = null; show() }
@@ -324,8 +354,8 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     /** Sayfaya uzun basınca */
     private fun pageMenu() {
         if (!quran) {
-            a.choose("Sayfa ${(doc?.optInt("p") ?: 0) + 1}", listOf("Kes ve favorilere ekle", "Favoriler", "Diğer…")) { w ->
-                when (w) { 0 -> startCrop(); 1 -> a.startActivity(Intent(a, FavActivity::class.java)); else -> menu() }
+            a.choose("Sayfa ${(doc?.optInt("p") ?: 0) + 1}", listOf("Okudum (Ahiret Yolum'a say)", "Kes ve favorilere ekle", "Favoriler", "Diğer…")) { w ->
+                when (w) { 0 -> markRead(); 1 -> startCrop(); 2 -> a.startActivity(Intent(a, FavActivity::class.java)); else -> menu() }
             }
             return
         }

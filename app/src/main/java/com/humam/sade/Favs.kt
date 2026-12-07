@@ -51,13 +51,14 @@ object Favs {
         save(l)
     }
 
-    fun addImage(ctx: Context, kind: String, bmp: Bitmap, src: String, note: String, doc: String, page: Int) {
+    fun addImage(ctx: Context, kind: String, bmp: Bitmap, src: String, note: String, doc: String, page: Int): Long {
         val id = System.currentTimeMillis()
         val name = "$id.png"
         runCatching { File(dir(ctx), name).outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         val l = all()
         l.add(0, Fav(id, kind, "", src, name, note, doc, page, id))
         save(l)
+        return id
     }
 
     fun remove(ctx: Context, id: Long) {
