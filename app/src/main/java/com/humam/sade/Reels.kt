@@ -27,7 +27,11 @@ object Reels {
      * Uygulamaya göre kısa video bölümünün iç adları. Dikkat: Instagram'da "reel" hikâyeler (story) demektir;
      * Instagram Reels'in iç adı "clips".
      */
+    /** Kaydırması dinlenen uygulamalar (YouTube'un farklı paketleri dahil) */
+    fun watched(pkg: String) = pkg in PKGS || pkg.contains("youtube")
+
     private fun keys(pkg: String): List<String> = when {
+        pkg.startsWith("com.twitter") -> listOf("videotab", "immersive", "video_player")
         pkg.startsWith("com.instagram") -> listOf("clips")
         pkg.contains("youtube") -> listOf("reel", "shorts")
         pkg.startsWith("com.facebook") -> listOf("reel", "short", "fb_shorts")
@@ -43,6 +47,32 @@ object Reels {
     private fun app(pkg: String) = when {
         pkg.startsWith("com.instagram") -> "Instagram"; pkg.contains("youtube") -> "YouTube"; pkg.startsWith("com.facebook") -> "Facebook"
         pkg.startsWith("com.twitter") -> "X"; pkg == "com.snapchat.android" -> "Snapchat"; pkg in TIKTOK -> "TikTok"; else -> pkg.substringAfterLast('.')
+    }
+
+    class YtScan(val shorts: Boolean, val sig: Set<String>)
+
+    /**
+     * YouTube ekran ağacını tarar (en çok 500 öğe): Shorts oynatıcısına ait ad var mı ve ekrandaki kısa yazılar.
+     * Yazılar videoya özgüdür (başlık, kanal, beğeni sayısı); büyük kısmı değişince yeni video demektir.
+     */
+    fun scanYoutube(root: AccessibilityNodeInfo, screenH: Int): YtScan {
+        val rect = android.graphics.Rect()
+        val q = ArrayDeque<AccessibilityNodeInfo>(); q.add(root)
+        val sig = HashSet<String>(); val ids = LinkedHashSet<String>()
+        var shorts = false; var seen = 0
+        while (q.isNotEmpty() && seen < 500) {
+            val n = q.removeFirst(); seen++
+            val id = n.viewIdResourceName?.substringAfter(":id/")?.lowercase()
+            if (id != null) { if (ids.size < 8 && (id.contains("reel") || id.contains("short"))) ids += id; if ((id.contains("reel") || id.contains("shorts")) && !shorts) {
+                // ana sayfadaki Shorts rafı sayılmasın: oynatıcı ekranın çoğunu kaplamalı
+                n.getBoundsInScreen(rect); if (rect.height() >= screenH * 0.6) shorts = true
+            } }
+            for (t in listOf(n.text, n.contentDescription)) t?.toString()?.trim()?.let { if (it.length in 2..80 && sig.size < 40) sig += it }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+            if (n !== root && Build.VERSION.SDK_INT < 33) @Suppress("DEPRECATION") n.recycle()
+        }
+        diags["YouTube"] = "YouTube  ·  ${if (shorts) "SHORTS EKRANI" else "Shorts değil"}  ·  $seen öğe\n" + ids.joinToString(" › ").ifEmpty { "ad yok" }
+        return YtScan(shorts, sig)
     }
 
     /** YouTube Shorts oynatıcısının ekranda olup olmadığı (kaydırılan liste adsızsa) */

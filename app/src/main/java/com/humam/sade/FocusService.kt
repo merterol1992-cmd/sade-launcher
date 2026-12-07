@@ -135,6 +135,7 @@ class FocusService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) { runCatching { onScroll(event) }; return }
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) { runCatching { onYtContent(event) }; return }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == "com.android.systemui" || pkg == "android" || pkg == imePackage()) return
@@ -149,7 +150,7 @@ class FocusService : AccessibilityService() {
             if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
             current = pkg
             reelN = 0; reelWarnAt = 0L; reelIdx = -1
-            watchScroll(Db.featReels && pkg in Reels.PKGS)
+            watchScroll(Db.featReels && Reels.watched(pkg), Db.featReels && pkg.contains("youtube"))
             Koc.onForeground(pkg)
             warnPkg = null
             fgSince = now
@@ -168,13 +169,40 @@ class FocusService : AccessibilityService() {
     private var scrollWatch = false
 
     /** Kaydırma olayları yalnızca kısa video uygulamaları öndeyken dinlenir (pil). */
-    private fun watchScroll(on: Boolean) {
-        if (on == scrollWatch) return
+    private var contentWatch = false
+    /** content: YouTube kaydırma bildirmediği için ekran değişimleri de dinlenir (yalnızca YouTube öndeyken) */
+    private fun watchScroll(on: Boolean, content: Boolean = false) {
+        if (on == scrollWatch && content == contentWatch) return
         val info = serviceInfo ?: return
-        info.eventTypes = if (on) AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_VIEW_SCROLLED
-            else AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        var t = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        if (on) t = t or AccessibilityEvent.TYPE_VIEW_SCROLLED
+        if (content) t = t or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        info.eventTypes = t
         info.flags = info.flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-        runCatching { serviceInfo = info; scrollWatch = on }
+        runCatching { serviceInfo = info; scrollWatch = on; contentWatch = content }
+    }
+
+    private var ytCheckAt = 0L
+    private var ytSig: Set<String> = emptySet()
+
+    /** YouTube Shorts: ekran ağacında Shorts oynatıcısı varsa, ekrandaki yazılar büyük ölçüde değişince yeni video sayılır */
+    private fun onYtContent(e: AccessibilityEvent) {
+        val pkg = e.packageName?.toString() ?: return
+        if (pkg != current || !Db.featReels || !pkg.contains("youtube")) return
+        val now = System.currentTimeMillis()
+        if (now - ytCheckAt < 800) return
+        ytCheckAt = now
+        val root = rootInActiveWindow ?: return
+        val scan = Reels.scanYoutube(root, resources.displayMetrics.heightPixels)
+        if (Build.VERSION.SDK_INT < 33) @Suppress("DEPRECATION") root.recycle()
+        if (!scan.shorts) { ytSig = emptySet(); return }
+        val old = ytSig
+        ytSig = scan.sig
+        if (old.isEmpty()) { countReel(pkg, now); return }   // Shorts'a girildi: ilk video
+        val common = old.intersect(scan.sig).size
+        val base = maxOf(old.size, scan.sig.size)
+        // yazıların yarısından fazlası değiştiyse yeni video
+        if (base >= 3 && common * 2 < base && now - reelLast > 1200) countReel(pkg, now)
     }
 
     private fun onScroll(e: AccessibilityEvent) {
@@ -195,6 +223,10 @@ class FocusService : AccessibilityService() {
         val newItem = if (e.fromIndex >= 0) e.fromIndex != reelIdx else now - reelLast > 1500
         if (e.fromIndex >= 0) reelIdx = e.fromIndex
         if (!newItem || now - reelLast < 700) return
+        countReel(pkg, now)
+    }
+
+    private fun countReel(pkg: String, now: Long) {
         reelLast = now
         reelN++
         Db.logInc("reels"); Db.logInc("rl:$pkg")
