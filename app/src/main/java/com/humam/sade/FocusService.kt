@@ -184,7 +184,10 @@ class FocusService : AccessibilityService() {
         val r = android.graphics.Rect(); src?.getBoundsInScreen(r)
         val screenH = resources.displayMetrics.heightPixels
         // içerik okunamıyorsa boy bilinmez: tam ekran sayılır, karar tek öğe ölçütüne kalır
-        val short = Reels.isShort(pkg, src, if (src != null) r.height() else screenH, screenH, e.fromIndex, e.toIndex)
+        val h = if (src != null) r.height() else screenH
+        // YouTube: kaydırılan liste adsız olabilir; tam ekran kaydırmada Shorts oynatıcısı ekranda mı diye bakılır
+        val yt = pkg.contains("youtube") && h >= screenH * 0.6 && runCatching { Reels.youtubeShorts(pkg, rootInActiveWindow) }.getOrDefault(false)
+        val short = Reels.isShort(pkg, src, h, screenH, e.fromIndex, e.toIndex, yt)
         if (src != null && Build.VERSION.SDK_INT < 33) @Suppress("DEPRECATION") src.recycle()
         if (!short) return
         val now = System.currentTimeMillis()

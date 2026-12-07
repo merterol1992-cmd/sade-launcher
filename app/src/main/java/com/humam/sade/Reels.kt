@@ -15,7 +15,8 @@ object Reels {
         "com.instagram.android", "com.instagram.lite",
         "com.google.android.youtube", "app.revanced.android.youtube",
         "com.facebook.katana", "com.facebook.lite",
-        "com.snapchat.android"
+        "com.snapchat.android",
+        "com.twitter.android", "com.twitter.android.lite"
     ) + TIKTOK
 
     /** Gerekli ama kısa videoya karşı korunan uygulamalar (serbest zaman dışında uyarı) */
@@ -34,15 +35,36 @@ object Reels {
         else -> listOf("reel", "clips", "shorts")
     }
 
-    /** Son görülen kaydırma (Ayarlar'daki test satırı için) */
-    @Volatile var diag = ""
+    /** Uygulama başına son görülen kaydırma (Ayarlar'daki test satırı için) */
+    val diags = java.util.concurrent.ConcurrentHashMap<String, String>()
+    var diag: String
+        get() = diags.values.joinToString("\n")
+        set(v) { }
+    private fun app(pkg: String) = when {
+        pkg.startsWith("com.instagram") -> "Instagram"; pkg.contains("youtube") -> "YouTube"; pkg.startsWith("com.facebook") -> "Facebook"
+        pkg.startsWith("com.twitter") -> "X"; pkg == "com.snapchat.android" -> "Snapchat"; pkg in TIKTOK -> "TikTok"; else -> pkg.substringAfterLast('.')
+    }
+
+    /** YouTube Shorts oynatıcısının ekranda olup olmadığı (kaydırılan liste adsızsa) */
+    private val YT_IDS = listOf("reel_recycler", "reel_player_page_container", "reel_watch_player", "reel_progress_bar", "shorts_player_container", "reel_time_bar")
+    fun youtubeShorts(pkg: String, root: AccessibilityNodeInfo?): Boolean {
+        root ?: return false
+        for (id in YT_IDS) {
+            val found = runCatching { root.findAccessibilityNodeInfosByViewId("$pkg:id/$id") }.getOrNull()
+            if (!found.isNullOrEmpty()) {
+                if (Build.VERSION.SDK_INT < 33) found.forEach { @Suppress("DEPRECATION") it.recycle() }
+                return true
+            }
+        }
+        return false
+    }
 
     /**
      * Kaydırılan bölüm kısa video mu?
      * 1) İç ad eşleşmesi (en güvenilir; içerik okuma izni gerekir)
      * 2) Yedek: ekranın tamamını kaplayan listede aynı anda tek öğe görünüyor (tam ekran video sayfası)
      */
-    fun isShort(pkg: String, src: AccessibilityNodeInfo?, h: Int, screenH: Int, from: Int, to: Int): Boolean {
+    fun isShort(pkg: String, src: AccessibilityNodeInfo?, h: Int, screenH: Int, from: Int, to: Int, extra: Boolean = false): Boolean {
         val ids = ArrayList<String>()
         var hit = false
         if (src != null) {
@@ -57,6 +79,7 @@ object Reels {
             }
         }
         val full = screenH > 0 && h >= screenH * 0.6
+        if (extra) hit = true
         val single = from >= 0 && to == from
         val short = when {
             pkg in TIKTOK -> full
@@ -65,7 +88,7 @@ object Reels {
             !pkg.startsWith("com.instagram") && single && full -> true
             else -> false
         }
-        diag = "${pkg.substringAfterLast('.')}  ·  ${if (short) "KISA VİDEO" else "değil"}  ·  boy %${if (screenH > 0) h * 100 / screenH else 0}  ·  öğe $from–$to\n" +
+        diags[app(pkg)] = "${app(pkg)}  ·  ${if (short) "KISA VİDEO" else "değil"}  ·  boy %${if (screenH > 0) h * 100 / screenH else 0}  ·  öğe $from–$to\n" +
             (if (src == null) "içerik okunamıyor: erişilebilirlik iznini kapatıp aç" else ids.joinToString(" › ").ifEmpty { "ad yok" })
         return short
     }

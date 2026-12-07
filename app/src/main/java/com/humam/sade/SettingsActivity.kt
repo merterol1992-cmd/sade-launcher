@@ -320,7 +320,7 @@ class SettingsActivity : PageActivity() {
             val cr = FocusService.canRead()
             rt.text = "Kısa video testi  ›\nBugün ${Reels.today()} kısa video sayıldı.\n" +
                 (when (cr) { null -> "Odak servisi kapalı."; false -> "İçerik okuma yetkisi yok: Erişilebilirlik › Sadece Telefon iznini kapatıp yeniden aç."; else -> "Yetki tamam." }) +
-                (if (Reels.diag.isNotEmpty()) "\nSon kaydırma: ${Reels.diag}" else "\nInstagram Reels ya da YouTube Shorts'ta birkaç video kaydırıp buraya dön.")
+                (if (Reels.diag.isNotEmpty()) "\nSon kaydırmalar:\n${Reels.diag}" else "\nInstagram Reels ya da YouTube Shorts'ta birkaç video kaydırıp buraya dön.")
         }
         rt = label("", 13f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(8), 0, dp(8)); setOnClickListener { paintReels() } }
         col.addView(rt)
