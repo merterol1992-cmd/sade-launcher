@@ -211,16 +211,23 @@ class YolPage(private val a: Activity) {
         list.addView(c, lp(0))
     }
 
-    /** Haftanın unutulmuş sünneti: her gün "bugün yaptım"; listeden başkası seçilebilir */
+    /** Haftanın unutulmuş sünneti: hayatında olmayanlardan; her gün "bugün yaptım", yerleşince "hayatımda var" */
     private fun sunnetBlock() {
-        val i = Sunnetler.weekIndex()
-        val s = Sunnetler.LIST[i]
+        val s = Sunnetler.current()
         val o = Yol.day()
         val week = (0..6).count { Yol.day(Yol.dayKey(it)).optString("sunY") == s[0] }
+        val hasN = Sunnetler.has().size
         list.addView(card().apply {
-            addView(a.label("HAFTANIN SÜNNETİ", 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, 0, 0, a.dp(6)) })
+            addView(LinearLayout(a).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(a.label("HAFTANIN SÜNNETİ", 11f, Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(a.label("Haritam $hasN/${Sunnetler.LIST.size} ›", 12f, Look.accent).apply {
+                    setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "sunnet")) }
+                })
+                setPadding(0, 0, 0, a.dp(6))
+            })
             addView(a.label(s[0], 18f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
-            addView(a.label(s[1], 14f, Look.gray).apply { setPadding(0, a.dp(2), 0, a.dp(8)) })
+            addView(a.label(s[1], 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(2), 0, a.dp(8)) })
             addView(a.label("“${s[2]}”", 14f).apply { setLineSpacing(0f, 1.3f) })
             addView(a.label("— ${s[3]}", 12f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(10)) })
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -229,15 +236,20 @@ class YolPage(private val a: Activity) {
                 Yol.edit { if (doneToday) it.remove("sunY") else it.put("sunY", s[0]) }; refresh()
             }, LinearLayout.LayoutParams(WRAP, WRAP))
             row.addView(a.label("  bu hafta $week gün", 13f, Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
-            row.addView(a.label("Başka", 14f, Look.accent).apply {
-                setPadding(a.dp(10), a.dp(6), 0, a.dp(6))
-                setOnClickListener {
-                    a.choose("Unutulmuş sünnetler\n“${Sunnetler.IHYA.first}” (${Sunnetler.IHYA.second})", Sunnetler.LIST.map { it[0] }) { k ->
-                        Yol.setNum("sunShift", Yol.num("sunShift", 0) + (k - i)); refresh()
-                    }
-                }
-            })
             addView(row)
+            addView(LinearLayout(a).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(10), 0, 0)
+                addView(a.label("Hayatımda var, sıradaki ›", 14f, Look.accent).apply {
+                    setOnClickListener { a.buzz(); Sunnetler.adopt(); a.toast("Elhamdülillah · sıradaki sünnet"); refresh() }
+                }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(a.label("Başka", 14f, Look.gray).apply {
+                    setPadding(a.dp(10), 0, 0, 0)
+                    setOnClickListener {
+                        val pool = Sunnetler.LIST.filter { it[0] !in Sunnetler.has() }
+                        a.choose("Bu hafta hangi sünnet?", pool.map { it[0] }) { k -> Sunnetler.setCurrent(pool[k][0]); refresh() }
+                    }
+                })
+            })
         }, lp(10))
     }
 

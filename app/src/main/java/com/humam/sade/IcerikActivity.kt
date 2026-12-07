@@ -33,15 +33,19 @@ class IcerikActivity : BaseActivity() {
                     addView(label("Dualar", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
                     addView(label("Defterim ›", 15f, Look.accent).apply { setPadding(dp(10), dp(8), 0, dp(8)); setOnClickListener { buzz(); startActivity(Intent(this@IcerikActivity, IcerikActivity::class.java).putExtra(TOPIC, "defter")) } })
                 })
-                val tabs = listOf("Zikir" to "Sabah ve akşam", "Nebevî" to "Peygamberimizin duaları", "Günlük" to "Günlük dualar",
-                    "Usul" to "Dua etmenin usulü", "Vakit" to "Duanın kabul vakitleri")
-                val sel = Db.flagInt("ic_dua").coerceIn(0, tabs.size - 1)
-                segmented(tabs.map { it.first }, sel) { Db.setFlagInt("ic_dua", it); draw() }
-                val sec = Icerik.DUA.firstOrNull { it.title == tabs[sel].second } ?: return
-                col.addView(label(sec.title, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(0, dp(16), 0, 0) })
-                if (sel == 0) zikirMarks()
-                section(sec, collapsed = sel <= 2)
+                // günün saatlerine göre; hâller ve Peygamberimizin duaları ayrı; usul en sonda
+                val tabs = listOf("Sabah" to listOf("Sabah ve akşam"), "Gün içi" to listOf("Gün içinde"), "Gece" to listOf("Akşam ve gece"),
+                    "Hâller" to listOf("Sıkıntı ve hâller"), "Nebevî" to listOf("Peygamberimizin duaları"), "Usul" to listOf("Dua etmenin usulü", "Duanın kabul vakitleri"))
+                val sel = Db.flagInt("ic_dua2").coerceIn(0, tabs.size - 1)
+                segmented(tabs.map { it.first }, sel) { Db.setFlagInt("ic_dua2", it); draw() }
+                for (t in tabs[sel].second) {
+                    val sec = Icerik.DUA.firstOrNull { it.title == t } ?: continue
+                    col.addView(label(sec.title, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(0, dp(16), 0, 0) })
+                    if (sel == 0) zikirMarks()
+                    section(sec, collapsed = sel < 5)
+                }
             }
+            "sunnet" -> sunnetHarita()
             "defter" -> {
                 col.addView(label("Dua defterim", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
                 defter()
@@ -76,7 +80,7 @@ class IcerikActivity : BaseActivity() {
         }
         names.forEachIndexed { i, n ->
             val on = i == sel
-            bar.addView(label(n, 14f, if (on) Look.bg else Look.fg).apply {
+            bar.addView(label(n, if (names.size > 5) 13f else 14f, if (on) Look.bg else Look.fg).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(9), 0, dp(9)); maxLines = 1
                 if (on) background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(11).toFloat(); setColor(Look.accent) }
                 setOnClickListener { buzz(); pick(i) }
@@ -205,7 +209,7 @@ class IcerikActivity : BaseActivity() {
         // Kur'an metni (sûre ya da ayet)
         val gs: List<Int> = when {
             i.sure > 0 -> Quran.sures[i.sure - 1].let { s -> (s.start until s.start + s.count).toList() }
-            i.ayet.isNotEmpty() -> listOfNotNull(Quran.parseRef(i.ayet))
+            i.ayet.isNotEmpty() -> ayetler(i.ayet)
             else -> emptyList()
         }
         if (gs.isNotEmpty()) addView(TextView(this@IcerikActivity).apply {
@@ -222,7 +226,7 @@ class IcerikActivity : BaseActivity() {
     private fun itemMenu(i: Icerik.Item) {
         val gs: List<Int> = when {
             i.sure > 0 -> Quran.sures[i.sure - 1].let { s -> (s.start until s.start + s.count).toList() }
-            i.ayet.isNotEmpty() -> listOfNotNull(Quran.parseRef(i.ayet))
+            i.ayet.isNotEmpty() -> ayetler(i.ayet)
             else -> emptyList()
         }
         val anlam = i.anlam.ifEmpty { if (gs.isNotEmpty()) gs.joinToString(" ") { Quran.tr[it] } else "" }
@@ -236,6 +240,65 @@ class IcerikActivity : BaseActivity() {
                     else -> { Favs.addText(if (i.kaynak.contains(":") && !i.kaynak.contains(",")) "ayet" else "hadis", listOf(i.okunus, anlam).filter { it.isNotEmpty() }.joinToString("\n\n"), i.kaynak.ifEmpty { i.title }); toast("Favorilere eklendi") }
                 }
             }
+    }
+
+    /** "2:255" ya da "2:285-286" */
+    private fun ayetler(ref: String): List<Int> {
+        val m = Regex("^(\\d+):(\\d+)(?:-(\\d+))?$").find(ref.trim()) ?: return listOfNotNull(Quran.parseRef(ref))
+        val s = m.groupValues[1].toInt(); val a0 = m.groupValues[2].toInt(); val a1 = m.groupValues[3].toIntOrNull() ?: a0
+        return (a0..a1).mapNotNull { runCatching { Quran.g(s, it) }.getOrNull() }
+    }
+
+    /** Sünnet haritası: günün akışına göre; "hayatımda var" işareti; dokun: ayrıntı ve "bu hafta bunu" */
+    private fun sunnetHarita() {
+        col.addView(label("Sünnet haritam", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        val has = Sunnetler.has()
+        val total = Sunnetler.LIST.size
+        col.addView(label("${has.size} / $total sünnet hayatında", 18f, Look.accent).apply { setPadding(0, dp(8), 0, 0) })
+        col.addView(object : View(this) {
+            val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(c: android.graphics.Canvas) {
+                val h = height.toFloat(); pt.color = Look.dim; c.drawRoundRect(0f, 0f, width.toFloat(), h, h / 2, h / 2, pt)
+                pt.color = Look.accent; c.drawRoundRect(0f, 0f, (width * has.size / total.toFloat()).coerceAtLeast(h), h, h / 2, h / 2, pt)
+            }
+        }, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(8) })
+        p("Zaten yaptıklarını işaretle (○ → ●). Haftanın sünneti işaretlemediklerinin arasından seçilir. Dokun: hadisi ve \"bu hafta bunu ihya et\".")
+        p("“${Sunnetler.IHYA.first}” — ${Sunnetler.IHYA.second}")
+        val open = Db.flagInt("ic_sun")
+        val cur = Sunnetler.current()[0]
+        Sunnetler.KATEGORI.forEachIndexed { ci, kat ->
+            val items = Sunnetler.LIST.filter { it[4] == ci.toString() }
+            val n = items.count { it[0] in has }
+            val on = open == ci + 1
+            col.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(16), 0, dp(14))
+                addView(label(kat, 17f, if (on) Look.accent else Look.fg), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(label("$n/${items.size}  " + if (on) "−" else "+", 15f, Look.gray))
+                setOnClickListener { buzz(); Db.setFlagInt("ic_sun", if (on) 0 else ci + 1); draw() }
+            })
+            if (on) for (it in items) {
+                val got = it[0] in has
+                val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
+                val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                top.addView(label(if (got) "●" else "○", 20f, if (got) Look.accent else Look.gray).apply {
+                    setPadding(0, dp(4), dp(12), dp(4))
+                    setOnClickListener { _ -> buzz(); Sunnetler.setHas(it[0], !got); draw() }
+                })
+                top.addView(label(it[0] + if (it[0] == cur) "  · bu hafta" else "", 16f, if (got) Look.gray else Look.fg), LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(top)
+                val det = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(dp(32), dp(4), 0, dp(6)) }
+                det.addView(label(it[1], 14f).apply { setLineSpacing(0f, 1.25f) })
+                det.addView(label("“${it[2]}”", 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(6), 0, 0) })
+                det.addView(label("— ${it[3]}", 12f, Look.gray).apply { setPadding(0, dp(4), 0, 0) })
+                if (!got) det.addView(label("Bu hafta bunu ihya et  ›", 14f, Look.accent).apply {
+                    setPadding(0, dp(8), 0, 0); setOnClickListener { _ -> buzz(); Sunnetler.setCurrent(it[0]); toast("Haftanın sünneti: ${it[0]}"); draw() }
+                })
+                row.addView(det)
+                row.setOnClickListener { buzz(); det.visibility = if (det.visibility == View.GONE) View.VISIBLE else View.GONE }
+                col.addView(row)
+            }
+            col.addView(View(this).apply { setBackgroundColor(Look.dim) }, LinearLayout.LayoutParams(-1, 1))
+        }
     }
 
     private fun zamanlar() {

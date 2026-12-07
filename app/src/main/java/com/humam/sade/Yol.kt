@@ -245,8 +245,9 @@ object Yol {
 
     private val HADIS_SRC = Regex("Buhârî|Müslim|Tirmizî|Ebû Dâvûd|İbn Mâce|Nesâî|Ahmed|Hâkim|Beyhakî|Taberânî")
 
+    /** Günün hadisi: dünya-ahiret dengesi üzerine ayet ve hadisler, seçkideki hadislerle karışık */
     fun hadisToday(): Pair<String, String>? {
-        val list = Content.items().map { Content.split(it) }.filter { HADIS_SRC.containsMatchIn(it.second) && !it.second.contains("Hz. ") }
+        val list = Icerik.AHIRET_HADIS + Content.items().map { Content.split(it) }.filter { HADIS_SRC.containsMatchIn(it.second) && !it.second.contains("Hz. ") }
         if (list.isEmpty()) return null
         val d = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         return list[(d + 3) % list.size]

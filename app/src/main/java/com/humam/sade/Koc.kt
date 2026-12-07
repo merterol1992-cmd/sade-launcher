@@ -32,7 +32,7 @@ object Koc {
         "ogut" to "Eksiğe göre: haftanın hedefi ve tavsiye", "mubarek" to "Mübarek günler (bir gün önce)",
         "orucH" to "Pazartesi-perşembe orucu (bir akşam önce)", "infak" to "İnfak günü",
         "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)",
-        "gunDua" to "Günün duası (Peygamberimizin dualarından)")
+        "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 5 else it }
     private val dava: Boolean get() = Db.featYol
@@ -196,9 +196,15 @@ object Koc {
                 val k = (0..4).firstOrNull { min in (t[idx2[it]] + 1)..(t[idx2[it]] + 12) }
                 if (k != null && send(ctx, "duaEzan", false, "${Rehber.VAKIT[k]} ezanı okundu", "Ezan ile kamet arasında yapılan dua geri çevrilmez. (Ebû Dâvûd, Salât 35)$dEk", duaIntent)) return
             }
+            // haftanın sünneti: her sabah, bugün henüz yapılmadıysa
+            if (Yol.on("sunnetler") && min in (t[1] + 30) until (11 * 60) && !fired("sunGun")) {
+                val sn = Sunnetler.current()
+                if (Yol.day().optString("sunY") != sn[0] && send(ctx, "sunGun", false, "Haftanın sünneti: ${sn[0]}", "${sn[1]}\n“${sn[2]}” (${sn[3]})",
+                        Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL))) return
+            }
             // günün duası: ikindiden sonra, her gün sırayla bir dua
             if (min in (t[3] + 20) until t[4] && !fired("gunDua")) {
-                val pool = Icerik.DUA.filter { it.title == "Peygamberimizin duaları" || it.title == "Günlük dualar" }.flatMap { it.items }
+                val pool = Icerik.DUA.filter { it.title == "Peygamberimizin duaları" || it.title == "Sıkıntı ve hâller" }.flatMap { it.items }
                 if (pool.isNotEmpty()) {
                     val d = pool[(c.get(Calendar.DAY_OF_YEAR)) % pool.size]
                     if (send(ctx, "gunDua", false, "Günün duası: ${d.title}", "${d.okunus}\n\n${d.anlam}\n— ${d.kaynak}", duaIntent)) return

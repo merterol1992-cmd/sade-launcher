@@ -149,7 +149,8 @@ class RaporActivity : Activity() {
         if (Yol.on("meal")) sb.append("Meal: ${d.sumOf { it.optInt("meal") }} sayfa\n")
         if (Yol.on("zikir")) sb.append("Zikir: ${d.count { Yol.met("zikir", it) == true }}/7 gün\n")
         if (Yol.on("hadis")) sb.append("Günün hadisi: ${d.count { it.optBoolean("hadis") }}/7 gün\n")
-        if (Yol.on("sunnetler")) sb.append("Haftanın sünneti (${Sunnetler.LIST[Sunnetler.weekIndex()][0]}): ${d.count { it.optString("sunY").isNotEmpty() }}/7 gün\n")
+        if (Yol.on("sunnetler")) sb.append("Haftanın sünneti (${Sunnetler.current()[0]}): ${d.count { it.optString("sunY").isNotEmpty() }}/7 gün\n")
+        sb.append("Sünnet haritası: ${Sunnetler.has().size}/${Sunnetler.LIST.size}\n")
         if (Yol.on("oruc")) d.count { it.optBoolean("oruc") }.takeIf { it > 0 }?.let { sb.append("Oruç: $it gün\n") }
         if (Yol.on("infak", false)) sb.append("İnfak: ${d.count { it.optBoolean("infak") }} gün\n")
         Rehber.goal()?.let { sb.append("Haftanın hedefi: ${it.title} ${Rehber.progress(it)}/${it.target}\n") }
