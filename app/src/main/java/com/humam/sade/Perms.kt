@@ -110,8 +110,10 @@ object Perms {
             "• Sınır koyduğun uygulamada bekleme ekranını göstermek ya da seni ana ekrana döndürmek\n" +
             "• Sayaç ve ilerleme çubuğunu ekranın üstünde göstermek\n" +
             "• Ana ekrana çift dokununca telefonu kilitlemek\n" +
-            "• Kısa video bölümlerinde (Reels, Shorts gibi) izlediğin videoları saymak\n\n" +
-            "Bunun için yalnızca öndeki uygulamanın adını ve sınır koyduğun uygulamalarda ekrandaki bölümlerin teknik iç adlarını okur. " +
+            "• Kısa video bölümlerinde (Reels, Shorts gibi) izlediğin videoları saymak\n" +
+            "• Tarayıcıda odak saatinde dikkat dağıtıcı bir siteye (youtube.com, instagram.com gibi) girildiğini anlamak\n" +
+            "• Gerekli uygulamalarda süre dolunca \"hâlâ işin için mi?\" diye sormak\n\n" +
+            "Bunun için yalnızca öndeki uygulamanın adını, sınır koyduğun uygulamalarda ekrandaki bölümlerin teknik iç adlarını ve tarayıcıda adres çubuğundaki site adını okur. " +
             "Yazdıklarını, mesajlarını, şifrelerini ve ekrandaki yazıları okumaz, kaydetmez.\n\n" +
             "Telefonda yalnızca günlük sayaçlar tutulur. Hiçbir veri telefondan çıkmaz; uygulamanın internet izni yoktur.\n\n" +
             "Kabul edersen Android ayarları açılır; \"Sadece Telefon · Odak\" hizmetini açman gerekir."

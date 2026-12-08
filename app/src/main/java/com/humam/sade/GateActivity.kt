@@ -24,6 +24,10 @@ class GateActivity : BaseActivity() {
         fun reelsInfo(ctx: Context, pkg: String, work: Boolean): Intent = Intent(ctx, GateActivity::class.java)
             .putExtra(PKG, pkg).putExtra(KICK, true).putExtra("kickWork", work)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        /** Tarayıcıda dikkat dağıtıcı site yüzünden kapatma bilgisi */
+        fun webInfo(ctx: Context, browser: String, site: String): Intent = Intent(ctx, GateActivity::class.java)
+            .putExtra(PKG, browser).putExtra(KICK, true).putExtra("kickSite", site)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         /** Bekleme ekranının açıklaması: engel ekranının REASON'ı ile aynı anahtar olursa bekleme ekranı engel ekranı gibi açılır */
         private const val F_REASON = "fReason"
         private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -131,7 +135,7 @@ class GateActivity : BaseActivity() {
         key = intent.getStringExtra(KEY)
         val name = Apps.labelOf(this, pkg)
         val reason = intent.getStringExtra(REASON)
-        if (intent.getBooleanExtra(KICK, false)) { kickInfo(name, intent.getBooleanExtra("kickWork", false)); return }
+        if (intent.getBooleanExtra(KICK, false)) { kickInfo(name, intent.getBooleanExtra("kickWork", false), intent.getStringExtra("kickSite")); return }
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -172,6 +176,8 @@ class GateActivity : BaseActivity() {
         val expired = intent.getBooleanExtra(EXPIRED, false)
         workOnly = intent.getBooleanExtra(WORK_ONLY, false)
         over = intent.getStringExtra("over")
+        // gerekli ama dikkat dağıtıcı: geri sayım yok, tek dokunuşla niyet (akıllı oturum)
+        if (over == null && !workOnly && !intent.getBooleanExtra("full", false) && Oturum.risky(pkg) && !Oturum.strictNow()) { lightGate(name); return }
         val count = Db.openCount(pkg)
         val usedToday = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
         val kind = Auto.kindOf(pkg)
@@ -344,6 +350,50 @@ class GateActivity : BaseActivity() {
         setContentView(pager)
         updateButtons()
         handler.post(tick)
+    }
+
+    /**
+     * Akıllı oturum girişi: gerekli işaretlenen uygulama. Geri sayım yok; niyet tek dokunuş.
+     * İş/ders: T dk (iş/ders hakkından düşer) · Kısa bakış: 5 dk · Boş vakit: olağan bekleme ekranı.
+     * T dolunca oturumun içinde "hâlâ işin için mi?" diye sorulur.
+     */
+    private fun lightGate(name: String) {
+        val t = Oturum.tFor(pkg)
+        val workLeft = if (Db.workCap > 0) workLeftMin() else 0
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(32), dp(48), dp(32), dp(40)); setBackgroundColor(Look.bg)
+        }
+        box.addView(label(name, 34f).apply { typeface = Look.thin })
+        box.addView(label("Gerekli uygulaman. Ne için açıyorsun?", 17f, Look.gray).apply { setPadding(0, dp(10), 0, dp(22)) })
+        fun opt(title: String, sub: String, on: Boolean, act: () -> Unit) = box.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(14))
+            background = cardBg(18); alpha = if (on) 1f else 0.45f
+            addView(label(title, 19f))
+            addView(label(sub, 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
+            setOnClickListener { if (on) { buzz(); act() } }
+        }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(10) })
+        val wm = minOf(t, workLeft)
+        opt("İş / ders", if (workLeft > 0) "$wm dk · günlük haktan düşmez · sonra sorarım" else "Bugünkü iş/ders hakkın doldu", workLeft > 0) {
+            Oturum.start(pkg, wm, work = true, link = false); Db.logInc("i1")
+            toast("$wm dk · iş/ders"); Apps.start(this, key, pkg); finish()
+        }
+        opt("Kısa bakış", "5 dk · günlük haktan düşer", true) {
+            Oturum.start(pkg, 5, work = false, link = false); Db.logInc("i0")
+            toast("5 dk"); Apps.start(this, key, pkg); finish()
+        }
+        opt("Boş vakit", "Olağan bekleme ekranı", true) {
+            startActivity(friction(this, pkg, key, false).putExtra("full", true)); finish()
+        }
+        box.addView(label("Vazgeç", 20f).apply {
+            setPadding(0, dp(16), dp(24), dp(8))
+            setOnClickListener {
+                Db.logInc("cancel"); Db.setFlagInt("cancelTotal", Db.flagInt("cancelTotal") + 1)
+                val n = Db.logDay(Db.today()).optInt("cancel")
+                thanks(Texts.LEAVE.random(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
+            }
+        })
+        setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
     }
 
     /** Gösterilen zikir: Estağfirullah hedefi dolunca Ahiret Yolum'daki kalan zikirler */
@@ -520,14 +570,14 @@ class GateActivity : BaseActivity() {
      * Kısa video yüzünden kapatıldı: bekleme ekranı ve geri sayım yok, yalnızca bilgi ve nasihat.
      * Serbest zamanı hatırlatır; "Tamam" ana ekrana döner.
      */
-    private fun kickInfo(name: String, work: Boolean) {
+    private fun kickInfo(name: String, work: Boolean, site: String? = null) {
         val m = runCatching { Policy.current().mode }.getOrNull()
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(32), dp(40), dp(32), dp(40)); setBackgroundColor(Look.bg)
         }
         box.addView(label("$name kapandı", 30f).apply { typeface = Look.thin })
-        box.addView(label("Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.", 18f, Look.gray).apply { setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.2f) })
+        box.addView(label(if (site != null) "Tarayıcıda $site açtın; bu yüzden kapattım. Gerekiyorsa uygulamasından aç, orada bekleme ekranı ve iş/ders seçeneği var." else "Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.", 18f, Look.gray).apply { setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.2f) })
         val why = when {
             work -> "Bu uygulamayı iş ya da ders için açmıştın. İşin bitince kısa videolara serbest zamanında bakarsın."
             m != null && Policy.isSleep(m) -> "Şu an uyku zamanı. Lütfen bu saatte kaydırma yapma; yarın sabah daha dinç olursun."
@@ -538,7 +588,7 @@ class GateActivity : BaseActivity() {
             setLineSpacing(0f, 1.3f); setPadding(dp(20), dp(22), dp(20), dp(22))
             background = tintBg(Look.SWATCH[7].second, 20, force = true)
         }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(22); bottomMargin = dp(14) })
-        box.addView(label(Reels.advice(work).substringAfter("\n\n"), 15f, Look.gray).apply { setLineSpacing(0f, 1.2f) })
+        if (site == null) box.addView(label(Reels.advice(work).substringAfter("\n\n"), 15f, Look.gray).apply { setLineSpacing(0f, 1.2f) })
         box.addView(label("Tamam", 22f).apply {
             setPadding(0, dp(28), dp(24), dp(10))
             setOnClickListener { goHome(); finish() }

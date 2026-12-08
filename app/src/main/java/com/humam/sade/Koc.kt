@@ -572,6 +572,28 @@ object Koc {
         pendKey = null
     }
 
+    private val CHECKIN = listOf(
+        "{n}: hâlâ işin için mi buradasın?",
+        "{n} açılalı epey oldu. Aradığını buldun mu?",
+        "Bir an dur: {n}'da hâlâ niyet ettiğin işi mi yapıyorsun?",
+        "İşin bittiyse burada bırakmak en güzeli. {n}'a devam mı?",
+        "Vakit sermayedir. {n}'da harcadığın şu dakikalar işine mi gidiyor?"
+    )
+    private val CHECKIN_WORK = listOf(
+        "İş/ders için açmıştın. Hâlâ o iş mi?",
+        "Ders/iş oturumun doldu. İş sürüyorsa devam; bittiyse kapatalım.",
+        "İşin bitti mi? Bittiyse önerilere kapılmadan çıkalım."
+    )
+    private val CHECKIN_WEB = listOf(
+        "Tarayıcıda epey vakit geçti. Aradığını buldun mu?",
+        "Odak saatindesin. Tarayıcıda hâlâ işin için mi geziniyorsun?"
+    )
+
+    /** Akıllı oturum yoklaması: hangi sözden sonra gerçekten bırakıldığı öğrenilir (aynı etkinlik ölçüsü) */
+    fun checkinText(name: String, work: Boolean, browser: Boolean): String = fill(
+        when { browser -> pickSmart("ciw", CHECKIN_WEB); work -> pickSmart("cii", CHECKIN_WORK); else -> pickSmart("ci", CHECKIN) },
+        "n" to name)
+
     /** En çok işe yarayan söz (en az 5 kez gösterilmiş) */
     fun bestNudge(): Pair<String, Int>? {
         val st = stats(); var best: Pair<String, Int>? = null

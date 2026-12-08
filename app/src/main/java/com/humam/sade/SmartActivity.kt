@@ -341,6 +341,14 @@ class SmartActivity : BaseActivity() {
                 if (pkg in prof.needed) prof.needed.remove(pkg) else prof.needed.add(pkg); render()
             }
         }
+        // gerekli ama dikkat dağıtıcı ya da tarayıcı: ilk yoklamanın süresi (akıllı oturum)
+        val risky = prof.needed.filter { Auto.kindOf(it) in intArrayOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME) || it in Oturum.BROWSERS }
+        if (risky.isNotEmpty()) {
+            space(10)
+            note("Bunlarda (${risky.take(3).joinToString { Apps.labelOf(this, it) }}${if (risky.size > 3) "…" else ""}) işin genelde ne kadar sürer? Bağlantıdan açınca hiç sormam, ana ekrandan açınca tek dokunuşla niyet sorarım; bu süre dolunca \"hâlâ işin için mi?\" diye yoklarım. Cevaplarına göre süre kendini ayarlar.", Look.gray)
+            val cur = Db.flagInt("ntT").takeIf { it > 0 } ?: 30
+            for (m in intArrayOf(10, 20, 30, 45)) option("$m dakika", null, cur == m) { Db.setFlagInt("ntT", m); render() }
+        }
         // gerekli ama kısa video içeren uygulamalar: üçüncü durum
         val guard = prof.needed.filter { it in Reels.PKGS }
         if (guard.isNotEmpty()) {

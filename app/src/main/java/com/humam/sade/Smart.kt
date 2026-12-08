@@ -206,6 +206,16 @@ object Smart {
         val pl = periodLog()
         if (pl.size >= 2) f += Finding("Sık dönem", "Son 30 günde ${pl.size} dönem açıldı (${pl.joinToString { it.second }}). Dönem istisnadır; sık açılınca plan kendi kurallarını kaybeder.", 2)
         else if (pl.isNotEmpty() && Reels.sum("period", 7) > 0) f += Finding("Bu hafta dönem açıldı", "${pl.last().second}. Bitince plan normal saatlerine döner.", 0)
+        // akıllı oturum: gerekli uygulamalarda yoklama cevapları ve tarayıcı
+        Oturum.weekly().let { o ->
+            val dv = o.optInt("devam"); val bt = o.optInt("bitir"); val su = o.optInt("sure"); val wk = o.optInt("web")
+            if (dv + bt + su >= 5) {
+                if (dv >= 2 * maxOf(1, bt)) f += Finding("Gerekli uygulamada sürükleniyorsun", "Bu hafta yoklamada $dv kez \"devam\", $bt kez \"bitir\" dedin" +
+                    (if (su > 0) ", $su kez cevap vermedin" else "") + ". İş genelde sandığından kısa sürüyor; ilk yoklama kendiliğinden öne alındı.", 2)
+                else f += Finding("Gerekli uygulamayı işin kadar kullandın", "Bu hafta yoklamada $bt kez \"bitir\" dedin. Akıllı oturum tutuyor.", 0)
+            }
+            if (wk >= 3) f += Finding("Tarayıcıdan kaçış", "Bu hafta $wk kez tarayıcıdan dikkat dağıtıcı bir siteye girip kapatıldın. Uygulama kapalıyken site de kapalı sayılır.", 1)
+        }
         if (s.ybMan >= 4) f += Finding("Elle tamamlama sık", "Bu hafta ${s.ybMan} kez \"başka yerde yaptım\" dedin. Doğruysa sorun yok; değilse kilit anlamını yitirir.", 1)
         return f
     }
