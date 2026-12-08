@@ -223,8 +223,13 @@ class MainActivity : BaseActivity() {
             val bar = designBar
             val r = android.graphics.Rect()
             if (bar != null && bar.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())) return super.dispatchTouchEvent(ev)
-            return Design.filter(root, ev) { e -> super.dispatchTouchEvent(e) }
+            // kaydırma olarak iletilen olaylar normal yoldan geçer (sayfa kaydırma da burada)
+            return Design.filter(root, ev) { e -> dispatchNormal(e) }
         }
+        return dispatchNormal(ev)
+    }
+
+    private fun dispatchNormal(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             touchOnBoard = false
             val slot = if (::pager.isInitialized) slots.getOrNull(pager.page) else null
