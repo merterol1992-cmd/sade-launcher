@@ -392,6 +392,7 @@ class GateActivity : BaseActivity() {
         over?.let { key ->
             if (!work) {
                 Smart.addExt(key, minutes)
+                Db.setOverPass(pkg, now + minutes * 60_000L)
                 // gevşetme kaydı: niyet → sebep (iletişim/iş/ders cezalandırılmaz)
                 val r = when (choice) { 0 -> 2; 1 -> 0; 2 -> 1; else -> 4 }
                 Plan.logLoosen("Hak/engel", Apps.labelOf(this, pkg), r, now + minutes * 60_000L)

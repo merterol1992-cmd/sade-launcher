@@ -176,7 +176,8 @@ object Policy {
             if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
             return Decision.Block(why, a.until)
         }
-        if (pkg in a.mode.block && !(Smart.isPlanMode(a.mode.id) && Smart.extUntil("mode:$pkg") > now)) {
+        val pass = Db.overPass(pkg) > now
+        if (pkg in a.mode.block && !(Smart.isPlanMode(a.mode.id) && (pass || Smart.extUntil("mode:$pkg") > now))) {
             val why = "${a.mode.name} modu. ${untilText(a.until)}".trim()
             // akıllı planın engeli (uyku hariç): acil durumda bekleyerek kısa süre açılabilir
             if (Smart.isPlanMode(a.mode.id) && !a.mode.dnd) return Decision.Friction(false, reason = "$why Plan bu saatte kapalı tutuyor.", over = "mode:$pkg")
@@ -205,7 +206,7 @@ object Policy {
             val used = Usage.todayMs(ctx, pkg) / 60_000
             val ext = Smart.extMin(pkg)
             // hak dolunca tamamen kilitlemez: bekleyip iş/ders oturumu ya da kısa ek süre (haftalık raporda görünür)
-            if (used >= lim + ext) return Decision.Friction(false,
+            if (used >= lim + ext && !pass) return Decision.Friction(false,
                 reason = "Bugünkü hakkın doldu ($lim dk" + (if (ext > 0) " + $ext dk ek" else "") + ").", over = pkg)
         }
         // kategori kuralları: sosyal medya / video / oyun
@@ -218,7 +219,7 @@ object Policy {
             if (lim > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
                 val used = Stats.catTodayMs(ctx, k) / 60_000
                 val ext = Smart.extMin("cat$k")
-                if (used >= lim + ext) return Decision.Friction(false,
+                if (used >= lim + ext && !pass) return Decision.Friction(false,
                     reason = "Bugünkü ${Auto.kindName(k).lowercase(java.util.Locale("tr"))} hakkın doldu ($lim dk" + (if (ext > 0) " + $ext dk ek" else "") + ").",
                     over = "cat$k")
             }

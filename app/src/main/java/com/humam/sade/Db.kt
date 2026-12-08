@@ -373,6 +373,13 @@ object Db {
         get() = int("workCap", 180)
         set(v) = putInt("workCap", v.coerceIn(0, 600))
 
+    /**
+     * Bekleme ekranından alınan ek süre: o süre boyunca plan engeli ve günlük hak kontrollerinin hiçbiri
+     * aynı uygulamayı yeniden bekleme ekranına atmaz (yoksa biri izin verir, öbürü geri atar).
+     */
+    fun overPass(pkg: String): Long = sp.getLong("opass_$pkg", 0L)
+    fun setOverPass(pkg: String, until: Long) = sp.edit().putLong("opass_$pkg", until).apply()
+
     /** Engel ekranından kazanılan/acil kısa izin */
     fun grantUntil(pkg: String): Long = sp.getLong("grant_$pkg", 0L)
     fun setGrant(pkg: String, until: Long) = sp.edit().putLong("grant_$pkg", until).apply()
