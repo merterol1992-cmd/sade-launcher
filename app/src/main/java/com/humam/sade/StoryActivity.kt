@@ -297,18 +297,33 @@ class StoryActivity : BaseActivity() {
         // 11 · niyet: seçili olan görünür, değiştirilebilir
         val niyet = listOf("Daha erken yatmak", "Güne telefonsuz başlamak", "Sosyal medyayı yarıya indirmek", "Bir kardeşimin halini sormak", "Kur'an'a sabah başlamak")
         val nKey = Gun.key(if (off == 0) -1 else 0)
-        val curNiyet = Db.flagStr("niyetYarin").split('|').takeIf { it.size == 2 && it[0] == nKey }?.get(1)
+        // tek kaynak: Ahiret Yolum'daki günün niyeti (eski kayıt yedek olarak okunur)
+        val curNiyet = Yol.niyet(Yol.day(nKey)).ifEmpty { null }
+            ?: Db.flagStr("niyetYarin").split('|').takeIf { it.size == 2 && it[0] == nKey }?.get(1)
+        val setNiyet = { t: String -> Yol.edit(nKey) { it.put("niyet", t); it.remove("niyetOk") }; Db.setFlagStr("niyetYarin", "$nKey|$t") }
         slides += Slide(c(5), if (off == 0) "YARIN" else "BUGÜN", "", (Smart.myWhy().takeIf { it.isNotEmpty() }?.let { "Kendi sözün: “$it”\n\n" } ?: "") +
             (if (curNiyet != null) "Niyetin: $curNiyet. İstersen değiştir." else if (off == 0) "Yarın için tek bir niyet seç; sabah sana hatırlatayım." else "Bugün için tek bir niyet seç.")) { col ->
             val chips = ArrayList<TextView>()
+            var ownChip: TextView? = null
             for (t in niyet) {
                 val ch = chip((if (t == curNiyet) "●  " else "○  ") + t) { b ->
-                    Db.setFlagStr("niyetYarin", "$nKey|$t"); buzz()
+                    setNiyet(t); buzz()
                     chips.forEach { x -> x.text = "○  " + x.tag }
+                    ownChip?.text = "✎  Kendim yazayım"
                     b.text = "●  $t"; toast("Niyet: $t · inşallah")
                 }.apply { tag = t; (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(8) }
                 chips += ch; col.addView(ch)
             }
+            val own = curNiyet?.takeIf { it !in niyet }
+            ownChip = chip(if (own != null) "●  $own" else "✎  Kendim yazayım") { b ->
+                ask("Niyetin", own ?: "") { t ->
+                    val v = t.trim(); if (v.isEmpty()) return@ask
+                    setNiyet(v); buzz()
+                    chips.forEach { x -> x.text = "○  " + x.tag }
+                    b.text = "●  $v"; toast("Niyet: $v · inşallah")
+                }
+            }.apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(8) }
+            col.addView(ownChip)
         }
         if (off == 0) Db.setFlagStr("storySeen", Db.today())
     }

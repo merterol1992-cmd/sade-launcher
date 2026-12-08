@@ -179,7 +179,7 @@ object Koc {
                 Reels.today().takeIf { it > 0 }?.let { append("$it kısa video. ") }
                 append("Dokun, günü birlikte kapatalım.")
             }
-            if (send(ctx, "hikaye", true, "Bugünün hikâyesi hazır", body, Intent(ctx, StoryActivity::class.java).putExtra(StoryActivity.OFF, 0))) { markFired("hikaye"); return }
+            if (send(ctx, "hikaye", true, "Hikâyem hazır", body, Intent(ctx, StoryActivity::class.java).putExtra(StoryActivity.OFF, 0))) { markFired("hikaye"); return }
         }
 
         if (!enabled) return
@@ -387,8 +387,8 @@ object Koc {
             } else pick(MORNING_S)
             val tasks = Goals.today().filter { !it.done }.take(3).joinToString("\n") { "• " + it.text }
             // dün akşam hikâyede seçilen niyet
-            val ny = Db.flagStr("niyetYarin").split('|').takeIf { it.size == 2 && it[0] == Db.today() }?.get(1)
-            val body1 = if (ny != null) "Dün gece niyet ettin: $ny. Bismillah.\n\n$body" else body
+            val ny = Yol.niyet(Yol.day()).ifEmpty { null } ?: Db.flagStr("niyetYarin").split('|').takeIf { it.size == 2 && it[0] == Db.today() }?.get(1)
+            val body1 = if (ny != null) "Bugünün niyeti: $ny. Bismillah.\n\n$body" else body
             val body2 = if (tasks.isNotEmpty()) "$body1\n\nBugünün işleri:\n$tasks" else body1
             send(ctx, "morning", false, if (dava) "Günün tavsiyesi" else "Günaydın", body2,
                 if (dava) Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL) else null)
