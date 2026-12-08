@@ -325,7 +325,7 @@ class StoryActivity : BaseActivity() {
             }.apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(8) }
             col.addView(ownChip)
         }
-        if (off == 0) Db.setFlagStr("storySeen", Db.today())
+        if (off == 0) Db.setFlagStr("storySeen", Db.today()) else Db.setFlagStr("storySeenPrev", Gun.key(1))
     }
 
     private val VAKIT = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")

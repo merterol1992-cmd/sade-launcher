@@ -529,7 +529,12 @@ class MainActivity : BaseActivity() {
                 background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Look.accent) }
             }, android.widget.FrameLayout.LayoutParams(dp(10), dp(10), Gravity.CENTER))
             contentDescription = "Hikâyem"
-            setOnClickListener { buzz(); startActivity(Intent(this@MainActivity, StoryActivity::class.java).putExtra(StoryActivity.OFF, 0)) }
+            setOnClickListener {
+                buzz()
+                val i = Intent(this@MainActivity, StoryActivity::class.java)
+                if (storyRingOff >= 0) i.putExtra(StoryActivity.OFF, storyRingOff)   // görülmemiş olan; yoksa saate göre
+                startActivity(i)
+            }
         }
         top.addView(storyRing, LinearLayout.LayoutParams(dp(44), dp(44)))
         updateStoryRing()
@@ -716,13 +721,25 @@ class MainActivity : BaseActivity() {
     }
 
     private var storyRing: View? = null
-    /** Akşam hikâye hazır (hikâye saatinden 1 sa önce) ve bugün henüz açılmadıysa görünür */
+    private var storyRingOff = -1
+    /**
+     * Hikâyem halkası hep yerinde: görülmemiş hikâye varsa renkli, yoksa soluk.
+     * Akşam (hikâye saatinden 1 sa önce) bugünün, gündüz görülmemişse dünün hikâyesi.
+     */
     private fun updateStoryRing() {
-        val r = storyRing ?: return
+        val r = storyRing as? android.widget.FrameLayout ?: return
         val c = java.util.Calendar.getInstance()
         val m = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
-        val ready = runCatching { m >= Koc.storyMin() - 60 || m < Gun.startMin() }.getOrDefault(false)
-        r.visibility = if (ready && Db.flagStr("storySeen") != Db.today()) View.VISIBLE else View.GONE
+        val evening = runCatching { m >= Koc.storyMin() - 60 || m < Gun.startMin() }.getOrDefault(false)
+        val y = Gun.key(1)
+        val newToday = evening && Db.flagStr("storySeen") != Db.today()
+        val newYesterday = !evening && Db.flagStr("storySeen") != y && Db.flagStr("storySeenPrev") != y
+        storyRingOff = when { newToday -> 0; newYesterday -> 1; else -> -1 }
+        val fresh = storyRingOff >= 0
+        (r.getChildAt(0).background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(2), if (fresh) Look.accent else Look.dim)
+        r.getChildAt(1).visibility = if (fresh) View.VISIBLE else View.GONE
+        r.alpha = if (fresh) 1f else 0.6f
+        r.visibility = View.VISIBLE
     }
 
     private var ideaBadge: TextView? = null
