@@ -292,7 +292,7 @@ class SettingsActivity : PageActivity() {
         note("\nİpucu: bir uygulamaya uzun basarak ona özel kategori, limit ve bildirim ayarı yapabilirsin.")
         val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         group("Yardım")
-        navRowAction("Tanıtım", "Uygulamanın neler yaptığı, 1 dakikada") { startActivity(Intent(this, TourActivity::class.java)) }
+        navRowAction("Uygulama turu", "Tüm özellikler sayfa sayfa: ne işe yarar, nerede") { startActivity(Intent(this, TourActivity::class.java)) }
         navRowAction("Kurulum", "İzinleri adım adım yeniden kontrol et") { startActivity(Intent(this, SetupActivity::class.java)) }
         navRowAction("Güncelleme", "Yüklü: ${runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""} · en son sürümü indir") {
             // uygulamanın internet izni yok: indirme tarayıcıda yapılır, üzerine kurulunca veriler korunur
