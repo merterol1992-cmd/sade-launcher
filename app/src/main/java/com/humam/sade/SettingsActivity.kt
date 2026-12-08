@@ -876,8 +876,12 @@ class SettingsActivity : PageActivity() {
         note("Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: uygulama simgeleri ve kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…).")
         if (Look.colored) {
             section("Özel tasarım")
-            toggle("Özel tasarım modu", Db.flag("designMode")) { Db.setFlag("designMode", it) }
-            note("Açıkken ana ekranda, Ahiret Yolum'da ve Görevler'de kartlara dokundukça renk değişir (yeşil, mavi, mor, pembe…); basılı tutunca rengi listeden seçersin. Bu sırada kartlardaki düğmeler çalışmaz; tasarım bitince buradan kapat. Görev gruplarının rengi adlarının yanındaki noktadan.")
+            action("Özel tasarımı başlat  ›") {
+                Db.setFlag("designMode", true)
+                startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                finish()
+            }
+            note("Ana ekrana, Ahiret Yolum'a ve Görevler'e dönersin; her karta dokundukça rengi değişir (yeşil, mavi, mor, pembe… sonra varsayılan). Bu sırada dokunmak yalnızca renk değiştirir. Bitince üstteki \"Bitir\"e bas; renkler kaydedilir ve yedeğe girer.")
             action("Kart renklerini sıfırla  ›") {
                 slowConfirm("Kart renkleri sıfırlansın mı?", "Bütün kartlar temanın varsayılan rengine döner.", 0) {
                     val sp = getSharedPreferences("sade", MODE_PRIVATE)

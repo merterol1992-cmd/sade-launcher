@@ -126,7 +126,7 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}"
         root.removeAllViews()
         root.setBackgroundColor(Look.bg)
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else P_HOME
@@ -138,6 +138,19 @@ class MainActivity : BaseActivity() {
         drawer = buildDrawer().apply { visibility = View.GONE }
         root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
+        // özel tasarım açıkken her sayfanın üstünde: bitir
+        if (Look.paintMode) root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(36), dp(18), dp(12))
+            setBackgroundColor(Look.accent)
+            addView(label("Özel tasarım · karta dokun, rengi değişsin", 14f, Look.bg), LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(label("Bitir ✓", 16f, Look.bg).apply { setPadding(dp(14), dp(6), 0, dp(6)) })
+            setOnClickListener {
+                buzz(); Db.setFlag("designMode", false)
+                toast("Renkler kaydedildi")
+                build()
+            }
+        }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         buildPages()
         pager.post { pager.go(phys(keepKind).takeIf { it >= 0 } ?: homeIdx(), false) }
     }
@@ -248,7 +261,7 @@ class MainActivity : BaseActivity() {
             setupOffered = true
             startActivity(Intent(this, TourActivity::class.java))
         }
-        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}") build()
+        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -543,7 +556,7 @@ class MainActivity : BaseActivity() {
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         contentText = label("", 16f, Look.fg).apply { setLineSpacing(0f, 1.3f) }
         contentSrc = label("", 12f, Look.gray).apply { setPadding(0, dp(8), 0, 0) }
-        contentCard = PCard(this, "h", 14) { areaBg("ilim") }.apply {
+        contentCard = PCard(this, "h", 14, null) { areaBg("ilim") }.apply {
             setPadding(dp(20), dp(16), dp(20), dp(16))
             addView(contentText)
             addView(contentSrc)

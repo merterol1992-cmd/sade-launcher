@@ -295,7 +295,11 @@ class TasksPage(private val a: Activity) {
         list.addView(head)
         if (isCollapsed) return
 
-        val card = cardBox(tone?.let { a.tintBg(it, 16, force = true) })
+        // özel tasarımda gruba dokunmak grubun rengini değiştirir
+        val card = cardBox(tone?.let { a.tintBg(it, 16, force = true) }) {
+            g.color = if (g.color + 1 >= Look.SWATCH.size) -1 else g.color + 1
+            Goals.save(); refresh()
+        }
         val ordered = g.tasks.filter { !it.done && !it.archived } + g.tasks.filter { it.done && !it.archived }
         if (ordered.isEmpty()) {
             card.addView(a.label("İş ekle  +", 16f, Look.dim).apply {
@@ -336,10 +340,10 @@ class TasksPage(private val a: Activity) {
         return row
     }
 
-    private fun cardBox(bg: android.graphics.drawable.Drawable? = null): LinearLayout {
+    private fun cardBox(bg: android.graphics.drawable.Drawable? = null, cycle: (() -> Unit)? = null): LinearLayout {
         // grup kartının kendi rengi var (renk noktası); diğer kartlar (Bugün, gelen kutusu) tek tek boyanabilir
-        val c = (if (bg != null) LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = bg }
-            else PCard(a, "t", 16) { a.areaBg("gorev", 16) }).apply {
+        val c = (if (bg != null || cycle != null) PCard(a, "tg", 16, cycle) { bg ?: a.areaBg("gorev", 16) }
+            else PCard(a, "t", 16, null) { a.areaBg("gorev", 16) }).apply {
             setPadding(a.dp(16), a.dp(6), a.dp(16), a.dp(6))
         }
         list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))

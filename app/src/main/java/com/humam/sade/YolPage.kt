@@ -171,10 +171,9 @@ class YolPage(private val a: Activity) {
     private fun group(key: String, title: String, summary: String, defaultOpen: Boolean): Boolean {
         val open = !Yol.collapsed(key, !defaultOpen)
         val ga = when (key) { "g_ibadet" -> "ibadet"; "g_kuran" -> "kuran"; "g_ilim" -> "ilim"; else -> "kardes" }
-        list.addView(LinearLayout(a).apply {
+        list.addView(PCard(a, "yg", 16, null) { a.areaBg(ga, 16) }.apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(14))
-            background = a.areaBg(ga, 16)
             addView(a.label(title, 18f, if (Look.pastel) Look.areaColor(ga) else G).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
             addView(a.label(if (summary.isNotEmpty()) "  $summary" else "", 13f, Look.gray).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(a.label(if (open) "−" else "+", 20f, if (Look.pastel) Look.areaColor(ga) else G))
@@ -1125,7 +1124,7 @@ class YolPage(private val a: Activity) {
 
     /** Şu an çizilen bloğun Ahiret Yolu anahtarı: kartına uzun basınca "Bugüne ekle" */
     private var key = ""
-    private fun card(): LinearLayout = PCard(a, "y", 18, area.let { ar -> { a.areaBg(ar, 18) } }).apply {
+    private fun card(): LinearLayout = PCard(a, "y", 18, null, area.let { ar -> { a.areaBg(ar, 18) } }).apply {
         setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))
         val k = if (key == "namaz") "sabah" else key
         if (k.isNotEmpty() && Db.featYol && YolBugun.pickable(k)) setOnLongClickListener {

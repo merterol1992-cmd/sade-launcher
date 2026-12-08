@@ -539,7 +539,9 @@ fun Activity.stepper(title: String, sub: String, value: Int, min: Int, max: Int,
  * Rengi kişiye göre değiştirilebilen kart. Renk düzenleme açıkken (Look.paintMode) karta dokunmak renk seçtirir;
  * renk, kartın başlığına göre saklanır (yeniden çizimde aynı karta gelir). Renkli temalarda görünür.
  */
-class PCard(private val act: android.app.Activity, private val scope: String, private val radius: Int, private val defBg: () -> android.graphics.drawable.Drawable) :
+class PCard(private val act: android.app.Activity, private val scope: String, private val radius: Int,
+            /** Kendi rengini başka yerde tutan kart (ör. görev grubu): dokununca bu çağrılır */
+            private val cycle: (() -> Unit)? = null, private val defBg: () -> android.graphics.drawable.Drawable) :
     android.widget.LinearLayout(act) {
     init { orientation = VERTICAL; background = defBg(); post { tone() } }
 
@@ -557,30 +559,22 @@ class PCard(private val act: android.app.Activity, private val scope: String, pr
 
     override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean = Look.paintMode || super.onInterceptTouchEvent(e)
 
-    private var downAt = 0L
-    private var longDone = false
-    private val longPress = Runnable {
-        longDone = true
-        act.buzz()
-        act.choose("Kart rengi", listOf("Varsayılan") + Look.SWATCH.map { it.first }) { c -> set(c) }
-    }
-
     private fun set(c: Int) {
         Db.setFlagInt(key(), c)
         if (c == 0) background = defBg() else tone()
     }
 
-    /** Özel tasarımda: dokun → sıradaki renk, basılı tut → renk seç */
+    /**
+     * Özel tasarımda: dokunmak yalnızca rengi değiştirir (sıradaki renk → … → varsayılan).
+     * Kartın düğmeleri, uzun basma menüleri çalışmaz; tasarım bitince her şey eskisi gibi.
+     */
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         if (!Look.paintMode) return super.onTouchEvent(e)
-        when (e.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN -> { downAt = e.eventTime; longDone = false; postDelayed(longPress, 450) }
-            android.view.MotionEvent.ACTION_UP -> {
-                removeCallbacks(longPress)
-                if (!longDone) { set((Db.flagInt(key()) + 1) % (Look.SWATCH.size + 1)); act.buzz() }
-            }
-            android.view.MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) {
+            act.buzz()
+            val cy = cycle
+            if (cy != null) cy() else set((Db.flagInt(key()) + 1) % (Look.SWATCH.size + 1))
         }
         return true
     }
