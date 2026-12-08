@@ -18,6 +18,12 @@ class GateActivity : BaseActivity() {
         private const val KEY = "key"
         private const val EXPIRED = "expired"
         private const val REASON = "reason"
+        private const val KICK = "kick"
+
+        /** Kısa video yüzünden kapatma bilgisi (bekleme ekranı değil) */
+        fun reelsInfo(ctx: Context, pkg: String, work: Boolean): Intent = Intent(ctx, GateActivity::class.java)
+            .putExtra(PKG, pkg).putExtra(KICK, true).putExtra("kickWork", work)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         /** Bekleme ekranının açıklaması: engel ekranının REASON'ı ile aynı anahtar olursa bekleme ekranı engel ekranı gibi açılır */
         private const val F_REASON = "fReason"
         private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -125,6 +131,7 @@ class GateActivity : BaseActivity() {
         key = intent.getStringExtra(KEY)
         val name = Apps.labelOf(this, pkg)
         val reason = intent.getStringExtra(REASON)
+        if (intent.getBooleanExtra(KICK, false)) { kickInfo(name, intent.getBooleanExtra("kickWork", false)); return }
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -173,62 +180,37 @@ class GateActivity : BaseActivity() {
         // ek süre: her seferinde daha uzun bekleme (30, 60, 90 … sn)
         over?.let { left = (30 + Smart.extCount(it) * 30).coerceAtMost(180) }
 
-        col.addView(label(if (expired) "Süre doldu." else name, 34f).apply { typeface = Look.thin })
-        over?.let {
-            col.addView(label((intent.getStringExtra(F_REASON) ?: "") +
-                " Gerçekten gerekiyorsa bekleyip niyetini seç: iş/ders oturumu sayılmaz, diğerleri kısa ek süre açar ve haftalık kontrolde görünür.", 16f, Look.accent).apply {
-                setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.2f)
-            })
+        // iki sayfa, sağa-sola: 1) dur, nefes al, zikir, niyet, süre  2) nasihat ve bilgiler
+        val pager = HPager(this)
+        fun page(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_HORIZONTAL
+            setPadding(dp(28), dp(48), dp(28), dp(44))
         }
-        if (workOnly) col.addView(label((intent.getStringExtra(F_REASON)
-                ?: "Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu.") +
-                " Yalnızca dernek/okul işi ya da ders için açabilirsin.", 16f, Look.accent).apply {
-            setPadding(0, dp(10), 0, 0)
-        })
+        fun scroll(v: android.view.View) = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(v) }
+        val main = page()
+        val side = page().apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+
+        main.addView(label(if (expired) "Süre doldu." else name, 32f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER })
         val info = buildString {
-            append(if (count == 0) "Bugün ilk kez açıyorsun." else "Bugün $count kez açtın.")
-            if (usedToday >= 0) append("  Toplam ${Usage.fmt(usedToday)}.")
+            append(if (count == 0) "Bugün ilk kez" else "Bugün $count. kez")
+            if (usedToday >= 0) append("  ·  toplam ${Usage.fmt(usedToday)}")
         }
-        col.addView(label(info, 16f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
-        Stats.gateLine(this, pkg)?.let { col.addView(label(it, 14f, Look.accent).apply { setPadding(0, dp(4), 0, 0) }) }
-        col.addView(label(Yol.gateAdvice(kind) ?: Content.randomTool(), 16f, Look.fg)
-            .apply { setPadding(0, dp(8), 0, dp(28)); setLineSpacing(0f, 1.2f) })
+        main.addView(label(info, 14f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(6), 0, 0) })
+        (over ?: if (workOnly) "" else null)?.let {
+            val t = if (workOnly) (intent.getStringExtra(F_REASON) ?: "Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu.") + " Yalnızca iş ya da ders için."
+                else (intent.getStringExtra(F_REASON) ?: "") + " Gerekiyorsa bekleyip niyetini seç."
+            main.addView(label(t.trim(), 14f, Look.accent).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(8), 0, 0); setLineSpacing(0f, 1.15f) })
+        }
 
-        // zikir: her dokunuşta bir; tamamlanmadan devam edilemez
+        // zikir: halkaya dokunarak (ayrı kart yok); adı ve ilerlemesi halkanın üstünde
         if (Db.featZikr) {
-            val box = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
-                background = areaBg("dua", 24)
-                setPadding(dp(16), dp(26), dp(16), dp(24))
-            }
-            zikrName = label(nice(zText), 30f, Look.fg).apply { gravity = android.view.Gravity.CENTER }
-            zikrCountTv = label("", 52f, Look.areaColor("dua")).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER; setPadding(0, dp(6), 0, 0) }
-            zikrDots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
-            zikrHint = label("dokun", 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
-            box.addView(zikrName); box.addView(zikrCountTv); box.addView(zikrDots); box.addView(zikrHint)
-            val z = box.apply {
-                setOnClickListener {
-                    if (zikr < Db.zikrCount) {
-                        zikr++
-                        Yol.gateZikr(this@GateActivity, zText)
-                        buzz()
-                        paintZikr()
-                        if (zikrDone() && countdownDone) countTv.text = if (Db.featIntent && choice < 0) "Niyetini seç." else "Ne kadar?"
-                        updateButtons()
-                    }
-                }
-            }
-            col.addView(z, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(20) })
-            paintZikr()
+            zikrName = label(nice(zText), 20f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(18), 0, 0) }
+            zikrCountTv = label("", 14f, Look.areaColor("dua")).apply { gravity = android.view.Gravity.CENTER }
+            zikrDots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(6), 0, 0) }
+            main.addView(zikrName); main.addView(zikrDots); main.addView(zikrCountTv)
         }
 
-        // durup düşündüren soru (her açılışta farklı)
-        col.addView(label(Texts.question(), 19f, Look.fg).apply {
-            gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(dp(8), dp(4), dp(8), dp(8))
-            typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.ITALIC)
-        })
-
-        countTv = label("", 72f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER }
+        countTv = label("", 64f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER }
         // nefes halkası: 4 sn al, 4 sn ver
         val ring = object : android.view.View(this) {
             val tone = Look.areaColor("ibadet").takeIf { Look.pastel } ?: Look.accent
@@ -239,14 +221,15 @@ class GateActivity : BaseActivity() {
             override fun onDraw(c: android.graphics.Canvas) {
                 val max = minOf(width, height) / 2f - dp(4)
                 val r = max * (0.55f + 0.45f * f)
-                c.drawCircle(width / 2f, height / 2f, max, gp)          // dış sınır: nefesin varacağı yer
+                c.drawCircle(width / 2f, height / 2f, max, gp)
                 fp.alpha = (18 + 40 * f).toInt()
                 c.drawCircle(width / 2f, height / 2f, r, fp)
                 rp.alpha = (110 + 120 * f).toInt()
                 c.drawCircle(width / 2f, height / 2f, r, rp)
             }
         }
-        val breathTv = label("nefes al", 17f, Look.gray).apply { gravity = android.view.Gravity.CENTER; letterSpacing = 0.08f }
+        val breathTv = label("nefes al", 15f, Look.gray).apply { gravity = android.view.Gravity.CENTER; letterSpacing = 0.08f }
+        zikrHint = label(if (Db.featZikr) "dokun · zikir" else "", 12f, Look.dim).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(4), 0, 0) }
         android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 4000; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
             addUpdateListener { ring.f = it.animatedValue as Float; ring.invalidate() }
@@ -255,42 +238,58 @@ class GateActivity : BaseActivity() {
             })
             start()
         }
-        val frame = android.widget.FrameLayout(this)
-        frame.addView(ring, android.widget.FrameLayout.LayoutParams(dp(270), dp(270), android.view.Gravity.CENTER))
+        val frame = android.widget.FrameLayout(this).apply {
+            setOnClickListener {
+                if (Db.featZikr && zikr < Db.zikrCount) {
+                    zikr++
+                    Yol.gateZikr(this@GateActivity, zText)
+                    buzz(); paintZikr()
+                    if (zikrDone() && countdownDone) countTv.text = if (Db.featIntent && choice < 0) "Niyetini seç." else "Ne kadar?"
+                    updateButtons()
+                }
+            }
+        }
+        frame.addView(ring, android.widget.FrameLayout.LayoutParams(dp(230), dp(230), android.view.Gravity.CENTER))
         val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER }
-        inner.addView(countTv); inner.addView(breathTv)
+        inner.addView(countTv); inner.addView(breathTv); inner.addView(zikrHint)
         frame.addView(inner, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP, android.view.Gravity.CENTER))
-        col.addView(frame, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(285)).apply { topMargin = dp(8) })
+        main.addView(frame, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(240)).apply { topMargin = dp(4) })
+        if (Db.featZikr) paintZikr()
+
+        // durup düşündüren soru
+        main.addView(label(Texts.question(), 17f, Look.fg).apply {
+            gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.15f); setPadding(dp(4), dp(2), dp(4), dp(10))
+            typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.ITALIC)
+        })
 
         if (Db.featIntent || workOnly || over != null) {
-            col.addView(label("Ne için açıyorsun?", 14f, Look.gray).apply { setPadding(0, dp(28), 0, dp(10)) })
             val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             for (r in 0 until 2) {
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 for (c in 0 until 2) {
                     val idx = r * 2 + c
-                    val b = label(INTENTS[idx], 15f).apply {
+                    val b = label(INTENTS[idx], 14f).apply {
                         gravity = android.view.Gravity.CENTER
-                        setPadding(dp(8), dp(12), dp(8), dp(12))
+                        setPadding(dp(6), dp(10), dp(6), dp(10))
                         setOnClickListener {
                             buzz()
                             choice = idx
-                            if (countdownDone) countTv.text = "Ne kadar?"
+                            if (countdownDone && zikrDone()) countTv.text = "Ne kadar?"
                             bosHint?.visibility = if (idx == 3) android.view.View.VISIBLE else android.view.View.GONE
                             updateButtons()
                         }
                     }
                     intentBtns += b
                     row.addView(b, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
-                        setMargins(if (c == 0) 0 else dp(5), dp(5), if (c == 0) dp(5) else 0, dp(5))
+                        setMargins(if (c == 0) 0 else dp(4), dp(4), if (c == 0) dp(4) else 0, dp(4))
                     })
                 }
                 grid.addView(row)
             }
-            col.addView(grid)
+            main.addView(grid, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP))
             if (Db.featYol && Yol.flag("gateBenna", true)) {
-                bosHint = label("Vaktinin hiçbir parçasını faydasız şeylere harcama. Önce bir sayfa Kur'an ya da biraz zikir?  ›", 15f, Look.accent).apply {
-                    setPadding(0, dp(12), 0, 0)
+                bosHint = label("Önce bir sayfa Kur'an ya da biraz zikir?  ›", 14f, Look.accent).apply {
+                    gravity = android.view.Gravity.CENTER; setPadding(0, dp(8), 0, 0)
                     visibility = android.view.View.GONE
                     setOnClickListener {
                         if (!cancelled) { Db.logInc("cancel"); cancelled = true }
@@ -299,19 +298,15 @@ class GateActivity : BaseActivity() {
                         finish()
                     }
                 }
-                col.addView(bosHint)
+                main.addView(bosHint)
             }
         }
 
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(36), 0, 0)
-        }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(14), 0, 0) }
         for (min in intArrayOf(2, 5, 15)) {
-            val b = label("$min dk", 22f, Look.dim).apply {
-                isEnabled = false
-                tag = min
-                setPadding(0, dp(12), dp(32), dp(12))
+            val b = label("$min dk", 20f, Look.dim).apply {
+                isEnabled = false; tag = min; gravity = android.view.Gravity.CENTER
+                setPadding(dp(16), dp(10), dp(16), dp(10))
             }
             b.setOnClickListener { v ->
                 val m = v.tag as Int
@@ -321,17 +316,29 @@ class GateActivity : BaseActivity() {
             durationBtns.add(b)
             row.addView(b)
         }
-        col.addView(row)
-        resumeEnd().let { e -> if (e > 0) col.addView(label("Önceki oturumundan ${((e - System.currentTimeMillis()) / 60_000 + 1)} dk kaldı; çıkıp girmek süreyi yenilemez.", 13f, Look.gray).apply { setPadding(0, dp(4), 0, 0) }) }
-        workInfo = label("", 13f, Look.gray).apply { setPadding(0, dp(4), 0, 0); visibility = android.view.View.GONE }
-        col.addView(workInfo)
-        col.addView(label("Vazgeç", 22f).apply {
-            setPadding(0, dp(24), 0, dp(12))
+        main.addView(row)
+        workInfo = label("", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(2), 0, 0); visibility = android.view.View.GONE }
+        main.addView(workInfo)
+        main.addView(label("Vazgeç", 20f).apply {
+            gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(14), dp(24), dp(6))
             setOnClickListener { leave() }
         })
+        main.addView(label("nasihat ve bilgiler  ›", 12f, Look.dim).apply {
+            gravity = android.view.Gravity.CENTER; setPadding(0, dp(4), 0, 0); setOnClickListener { pager.go(1) }
+        })
+
+        // ikinci sayfa: nasihat, seri, önceki oturum, neden
+        side.addView(label("Bir an dur", 28f).apply { typeface = Look.thin })
+        side.addView(label(Yol.gateAdvice(kind) ?: Content.randomTool(), 20f, Look.fg).apply { setPadding(0, dp(18), 0, dp(14)); setLineSpacing(0f, 1.3f) })
+        Stats.gateLine(this, pkg)?.let { side.addView(label(it, 15f, Look.accent).apply { setPadding(0, dp(6), 0, 0) }) }
+        resumeEnd().let { e -> if (e > 0) side.addView(label("Önceki oturumundan ${((e - System.currentTimeMillis()) / 60_000 + 1)} dk kaldı; çıkıp girmek süreyi yenilemez.", 14f, Look.gray).apply { setPadding(0, dp(10), 0, 0) }) }
+        Smart.myWhy().takeIf { it.isNotEmpty() }?.let { side.addView(label("Kendi sözün: \u201c$it\u201d", 16f, Look.areaColor("dua")).apply { setPadding(0, dp(16), 0, 0) }) }
+        side.addView(whyLink().apply { setPadding(0, dp(20), 0, 0) })
+
+        pager.add(scroll(main)); pager.add(scroll(side))
+        setContentView(pager)
         updateButtons()
         handler.post(tick)
-        col.addView(whyLink())
     }
 
     /** Gösterilen zikir: Estağfirullah hedefi dolunca Ahiret Yolum'daki kalan zikirler */
@@ -350,9 +357,8 @@ class GateActivity : BaseActivity() {
         val c = zikrCountTv ?: return
         val done = zikrDone()
         val n = Db.zikrCount
-        c.text = if (done) "✓" else "$zikr"
-        zikrHint?.text = if (done) "Allah kabul etsin" else if (zikr == 0) "her dokunuş bir zikir" else "$n'e kadar"
-        zikrHint?.setTextColor(if (done) Look.areaColor("dua") else Look.gray)
+        c.text = if (done) "Allah kabul etsin" else if (n > 15) "$zikr / $n" else ""
+        zikrHint?.text = if (done) "" else "dokun · zikir"
         val dots = zikrDots ?: return
         dots.removeAllViews()
         if (n in 1..15) for (i in 0 until n) dots.addView(android.view.View(this).apply {
@@ -360,7 +366,7 @@ class GateActivity : BaseActivity() {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
                 if (i < zikr) setColor(Look.areaColor("dua")) else { setColor(0); setStroke(dp(1), Look.dim) }
             }
-        }, LinearLayout.LayoutParams(dp(9), dp(9)).apply { leftMargin = dp(3); rightMargin = dp(3) })
+        }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { leftMargin = dp(3); rightMargin = dp(3) })
     }
 
     /** Çıkınca biten ama süresi dolmamış oturum: yeniden girişte süre baştan verilmez, kalan kadar devam eder. */
@@ -487,6 +493,36 @@ class GateActivity : BaseActivity() {
                 box.postDelayed({ grantAndOpen(15) }, 700)
             }
         }
+        setContentView(box)
+    }
+
+    /**
+     * Kısa video yüzünden kapatıldı: bekleme ekranı ve geri sayım yok, yalnızca bilgi ve nasihat.
+     * Serbest zamanı hatırlatır; "Tamam" ana ekrana döner.
+     */
+    private fun kickInfo(name: String, work: Boolean) {
+        val m = runCatching { Policy.current().mode }.getOrNull()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(32), dp(40), dp(32), dp(40)); setBackgroundColor(Look.bg)
+        }
+        box.addView(label("$name kapandı", 30f).apply { typeface = Look.thin })
+        box.addView(label("Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.", 18f, Look.gray).apply { setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.2f) })
+        val why = when {
+            work -> "Bu uygulamayı iş ya da ders için açmıştın. İşin bitince kısa videolara serbest zamanında bakarsın."
+            m != null && Policy.isSleep(m) -> "Şu an uyku zamanı. Lütfen bu saatte kaydırma yapma; yarın sabah daha dinç olursun."
+            m != null && m.id == Db.PRAYER_MODE -> "Şu an namaz vakti. Önce namaz; kaydırma bekleyebilir."
+            else -> "Şu an ${m?.name?.lowercase(java.util.Locale("tr")) ?: "odak"} zamanı. Lütfen bu saatlerde kaydırma yapma; serbest zamanın zaten var, kısa videoları oraya ayır."
+        }
+        box.addView(label(why, 21f, Look.fg).apply {
+            setLineSpacing(0f, 1.3f); setPadding(dp(20), dp(22), dp(20), dp(22))
+            background = tintBg(Look.SWATCH[7].second, 20, force = true)
+        }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(22); bottomMargin = dp(14) })
+        box.addView(label(Reels.advice(work).substringAfter("\n\n"), 15f, Look.gray).apply { setLineSpacing(0f, 1.2f) })
+        box.addView(label("Tamam", 22f).apply {
+            setPadding(0, dp(28), dp(24), dp(10))
+            setOnClickListener { goHome(); finish() }
+        })
         setContentView(box)
     }
 

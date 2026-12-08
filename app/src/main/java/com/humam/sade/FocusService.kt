@@ -267,7 +267,7 @@ class FocusService : AccessibilityService() {
             Db.setSession(pkg, now - 1, now - 1)
             if (work) Db.setWork(pkg, false)
             reelWarnAt = 0L
-            kick(GateActivity.friction(this, pkg, null, false, reason = Reels.advice(work)))
+            kick(GateActivity.reelsInfo(this, pkg, work))
         }
     }
 
