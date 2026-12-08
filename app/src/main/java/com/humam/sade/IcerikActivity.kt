@@ -51,6 +51,7 @@ class IcerikActivity : BaseActivity() {
                 defter()
             }
             "zaman" -> zamanlar()
+            "benna" -> benna()
             else -> {
                 col.addView(label("Namaz nasıl kılınır", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
                 p("Hanefî mezhebine göre. Başlığa dokun, açılsın.")
@@ -331,5 +332,66 @@ class IcerikActivity : BaseActivity() {
             }
         }, lp(10))
         if (y > 0) col.addView(label("Kandil geceleri hicri günden önceki akşam başlar.", 12f, Look.dim).apply { setPadding(0, dp(16), 0, 0) })
+    }
+
+    // ---------------------------------------------------------------- On Tavsiye
+
+    private val BENNA_NOTE = arrayOf(
+        "Ezan bir davettir; işini bırakıp kalkmak, önceliğinin ne olduğunu gösterir. Telefonda: ezan okununca elindekini bırak, ekranı kapat.",
+        "\"İki nimet vardır ki insanların çoğu onlarda aldanmıştır: sağlık ve boş vakit.\" (Buhârî, Rikâk 1). Boş kalan her dakika ya Kur'an'a, ya zikre, ya faydalı bir işe gitsin.",
+        "Arapça Kur'an'ın dilidir. Her gün birkaç kelime öğrenmek, namazda okuduğunu anlamanın yoludur.",
+        "\"Haklı olduğu hâlde tartışmayı bırakana cennetin kenarında bir köşk garantisi veriyorum.\" (Ebû Dâvûd, Edeb 7). Fikrini bir kez güzelce söyle, sonra bırak.",
+        "\"Çok gülmeyin; çok gülmek kalbi öldürür.\" (Tirmizî, Zühd 2). Tebessüm sünnettir; ölçüsüzlük kalbi gafil eder.",
+        "Peygamberimiz (s.a.v.) şaka yapardı ama yalnızca doğruyu söylerdi (Tirmizî, Birr 57). Tavsiye şakayı yasaklamaz; âdet hâline getirmeyi yasaklar.",
+        "\"Sesini alçalt; seslerin en çirkini eşeklerin sesidir.\" (Lokmân 31:19). Evde, sınıfta, toplantıda: duyulacak kadar konuş.",
+        "\"Biriniz diğerinin gıybetini yapmasın.\" (Hucurât 49:12). Bir kişiyi ya da bir cemaati kötülemek yerine ya hayır söyle ya sus.",
+        "\"Sizi tanışasınız diye kavimlere ve kabilelere ayırdık.\" (Hucurât 49:13). Selamı yay, adını sor, hâlini sor; kardeşlik tanışmakla başlar.",
+        "\"Kişinin Müslümanlığının güzelliği, kendisini ilgilendirmeyeni bırakmasıdır.\" (Tirmizî, Zühd 11). İşini kısa yoldan bitir, başkasının vaktini de koru.")
+
+    private fun benna() {
+        h1("On Tavsiye")
+        p("Hasan el-Bennâ'nın kardeşlerine bıraktığı on kısa tavsiye. Anlam olarak aktarılmıştır; altındaki açıklama ve deliller bize aittir. Başlığa dokun, açılsın.")
+        val wk = "bn_" + Yol.weekKey()
+        val marks = Db.flagInt(wk)
+        val focus = Yol.focus()
+        col.addView(label("Bu hafta uyguladıklarım: ${Integer.bitCount(marks)}/10", 13f, Look.gray).apply { setPadding(0, dp(12), 0, 0) })
+        val open = Db.flagInt("ic_benna")
+        Yol.BENNA.forEachIndexed { i, t ->
+            val on = open == i + 1
+            val done = marks and (1 shl i) != 0
+            col.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, dp(12))
+                addView(label("${i + 1}", 15f, if (i == focus) Look.accent else Look.gray).apply { setPadding(0, 0, dp(12), 0); typeface = Typeface.create(Look.font, Typeface.BOLD) })
+                addView(label(t, 16f, if (on) Look.accent else Look.fg).apply { setLineSpacing(0f, 1.25f) }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(label(if (done) "✓" else if (on) "−" else "+", 18f, if (done) Look.accent else Look.gray).apply { setPadding(dp(10), 0, 0, 0) })
+                setOnClickListener { buzz(); Db.setFlagInt("ic_benna", if (on) 0 else i + 1); draw() }
+            })
+            if (on) {
+                if (i == focus) col.addView(label("Bu haftanın tavsiyesi", 12f, Look.accent).apply { letterSpacing = 0.1f })
+                col.addView(label(BENNA_NOTE[i], 14f, Look.gray).apply { setLineSpacing(0f, 1.35f); setPadding(0, dp(4), 0, 0) })
+                col.addView(label("Akşam sorusu: " + Yol.focusQuestion(i), 13f, Look.dim).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(8), 0, 0) })
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, dp(12)) }
+                fun chip(txt: String, sel: Boolean, act: () -> Unit) = row.addView(label(txt, 13f, if (sel) Look.bg else Look.fg).apply {
+                    gravity = Gravity.CENTER; setPadding(dp(12), dp(7), dp(12), dp(7))
+                    background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(15).toFloat(); if (sel) setColor(Look.accent) else { setColor(0); setStroke(dp(1), Look.dim) } }
+                    setOnClickListener { buzz(); act() }
+                }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
+                chip(if (done) "Uyguladım ✓" else "Bu hafta uyguladım", done) { Db.setFlagInt(wk, marks xor (1 shl i)); draw() }
+                if (i != focus) chip("Bu hafta bunu yaşa", false) { Yol.setFocus(i); android.widget.Toast.makeText(this, "Bu haftanın tavsiyesi: ${i + 1}", android.widget.Toast.LENGTH_SHORT).show(); draw() }
+                chip("Paylaş", false) {
+                    val txt = "${i + 1}. $t\n\n— ${Yol.BENNA_SRC}"
+                    runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Paylaş")) }
+                }
+                col.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+            }
+            col.addView(View(this).apply { setBackgroundColor(Look.dim) }, LinearLayout.LayoutParams(-1, 1))
+        }
+        col.addView(label("Tümünü paylaş", 14f, Look.accent).apply {
+            setPadding(0, dp(18), 0, 0)
+            setOnClickListener {
+                val txt = "On Tavsiye — Hasan el-Bennâ\n\n" + Yol.BENNA.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n\n") + "\n\n(Anlam olarak aktarılmıştır.)"
+                runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Paylaş")) }
+            }
+        })
     }
 }

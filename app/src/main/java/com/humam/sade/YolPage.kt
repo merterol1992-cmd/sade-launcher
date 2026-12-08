@@ -72,14 +72,14 @@ class YolPage(private val a: Activity) {
         })
         list.addView(head)
         // öğren: namaz, dualar, mübarek zamanlar
-        list.addView(LinearLayout(a).apply {
+        list.addView(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
-            for ((t, k) in listOf("Dualar" to "dua", "Mübarek günler" to "zaman") + if (Yol.flag("duaDefter", false)) listOf("Dua defterim" to "defter") else emptyList())
+            for ((t, k) in listOf("Dualar" to "dua", "Mübarek günler" to "zaman", "On Tavsiye" to "benna") + if (Yol.flag("duaDefter", false)) listOf("Dua defterim" to "defter") else emptyList())
                 addView(a.label(t, 13f, G).apply {
                     setPadding(0, a.dp(2), a.dp(16), a.dp(4))
                     setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, k)) }
                 })
-        })
+        }) })
 
         // ilk açılışta anket (yeni kullanıcı); mevcut kullanıcıya davet kartı
         if (!Ahiret.done) {
@@ -357,10 +357,14 @@ class YolPage(private val a: Activity) {
                 addView(a.label("ON TAVSİYE · ${di + 1}", 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, 0, 0, a.dp(6)) })
                 addView(a.label(Yol.BENNA[di], 15f).apply { setLineSpacing(0f, 1.3f) })
                 addView(a.label("— ${Yol.BENNA_SRC} · dokun: başka birini seç", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
+                addView(a.label("Tümünü oku ›", 14f, Look.accent).apply {
+                    setPadding(0, a.dp(8), 0, 0)
+                    setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "benna")) }
+                })
                 setOnClickListener {
                     a.choose("Bu hafta hangi tavsiye?", Yol.BENNA.mapIndexed { i, t -> "${i + 1}. " + t.take(60) + if (t.length > 60) "…" else "" }) { i -> Yol.setFocus(i); refresh() }
                 }
-                setOnLongClickListener { showBenna(); true }
+                setOnLongClickListener { a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "benna")); true }
             }, lp(10))
         }
     }
