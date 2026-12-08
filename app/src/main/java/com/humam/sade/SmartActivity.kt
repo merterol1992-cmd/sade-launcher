@@ -320,7 +320,7 @@ class SmartActivity : BaseActivity() {
     private fun pNeeded() {
         step("Soru 8 · Gerekli olanlar")
         h1("Hangileri senin için gerekli?")
-        p("Ders, iş ya da iletişim için gerçekten kullandıklarını işaretle: bunlar engellenmez, yalnızca ölçülür. Dürüst ol; çok kullanılırsa raporda görünür.")
+        p("Ders, iş ya da iletişim için gerçekten kullandıklarını işaretle: bunlar engellenmez. İletişim uygulamaları serbest kalır. Sosyal medya ve video gibi dikkat dağıtanlar ise serbest saat dışında bekleme ekranıyla açılır; orada \"iş/ders\" seçersen süre günlük haktan düşmez.")
         space(6)
         val a = analysis
         if (a == null) { p("Kullanım verilerin okunuyor…"); setNext(false); return }

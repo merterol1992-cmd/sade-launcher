@@ -76,6 +76,8 @@ object Plan {
             runCatching { Rhythm.collect(app) }
             // bu sürümle plan kullanılmayan uygulamaları da kapsıyor: mevcut planı bir kez yeniden kur
             if (Smart.current != null && Db.flagStr("planKnown").isEmpty()) runCatching { Apps.load(app); Smart.rebuild(app) }
+            // gerekli ama dikkat dağıtıcı uygulamalar artık serbest değil: mevcut planı bir kez yeniden kur
+            if (Smart.current != null && !Db.flag("neededFix1")) { Db.setFlag("neededFix1", true); runCatching { Apps.load(app); Smart.rebuild(app) } }
             runCatching { Smart.periodTick(app) }
             runCatching { Smart.weeklyIfDue(app) }
         }.start()

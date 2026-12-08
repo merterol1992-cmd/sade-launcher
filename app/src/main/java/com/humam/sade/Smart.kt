@@ -248,7 +248,7 @@ object Smart {
             val top = a.escapes.groupBy { it.pkg }.maxByOrNull { it.value.size }!!
             f += Finding("Kaçış", "Son 30 günde ${a.escapes.size} kez bir engelden sonra daha serbest moda geçip aynı uygulamayı açtın (toplam ${dur(a.escapes.sumOf { it.minutes })}). En çok: ${name(ctx, top.key)}. Engel burada tutmuyor; önce bekleme ile başlanacak.", 2)
         }
-        a.apps.filter { it.pkg in p.needed && it.avg >= 120 }.forEach {
+        a.apps.filter { it.pkg in p.needed && it.avg >= 120 && Auto.kindOf(it.pkg) == Auto.NONE }.forEach {
             f += Finding("Gerekli ama çok: ${name(ctx, it.pkg)}", "Gerekli olarak işaretledin ve kısıt konmadı; yine de günde ${dur(it.avg)}. İş/ders dışı kullanımı bekleme ekranında \"iş/ders\" seçmeden aç ki ayrışsın.", 1)
         }
         if (f.none { it.level == 2 }) f += Finding("Güçlü yanın", "Belirgin bir sorun örüntüsü yok. Plan düzenini korumaya odaklanacak.", 0)
@@ -301,8 +301,17 @@ object Smart {
     private fun rule(a: Analysis, p: Profile, st: AppStat?, pkg: String, type: Int, stg: Int, ctx: Context): Rule {
         val noData = a.days < 5
         val esc = st?.escapes ?: 0
-        if (pkg in p.needed) return if (type == T_SLEEP) Rule(pkg, type, 1, "gerekli; uykuda yalnızca bekleme")
-            else Rule(pkg, type, 0, "gerekli olarak işaretledin")
+        if (pkg in p.needed) {
+            // gerekli ama dikkat dağıtıcı (YouTube, Instagram…): işe yarar ama en çok da oyalar.
+            // Serbest saat dışında her açılışta bekleme; "iş/ders" seçilirse süre günlük haktan düşmez.
+            val k = Auto.kindOf(pkg)
+            if (k == Auto.SOCIAL || k == Auto.VIDEO || k == Auto.GAME) return when (type) {
+                T_SOCIAL -> Rule(pkg, type, 0, "gerekli; serbest saatte günlük hak geçerli")
+                else -> Rule(pkg, type, 1, "gerekli ama dikkat dağıtıcı: bekleme; iş/ders seçersen haktan düşmez")
+            }
+            return if (type == T_SLEEP) Rule(pkg, type, 1, "gerekli; uykuda yalnızca bekleme")
+                else Rule(pkg, type, 0, "gerekli olarak işaretledin")
+        }
         // hiç ya da çok az kullanılan (günde 3 dk altı): kapatmanın bedeli yok, kaçış yeri olmasın
         if (!noData && (st == null || st.avg < 3)) return when (type) {
             T_SOCIAL -> Rule(pkg, type, 0, "kendi seçtiğin kullanım saati")
@@ -407,8 +416,9 @@ object Smart {
         val week7 = a.raw.filter { it.ago <= 7 }
         val appsJ = JSONArray()
         for (st in a.apps) {
-            if (st.avg < 15 || st.pkg in p.needed) continue
             val k = Auto.kindOf(st.pkg)
+            // gerekli iletişim uygulamalarına hak konmaz; gerekli ama dikkat dağıtıcı olanlara konur (iş/ders oturumu haktan düşmez)
+            if (st.avg < 15 || (st.pkg in p.needed && k != Auto.SOCIAL && k != Auto.VIDEO && k != Auto.GAME)) continue
             val tgt = if (k == Auto.SOCIAL || k == Auto.VIDEO) p.socialMin else Plan.target(k)
             val floor = max(Plan.MIN_FLOOR, r5(tgt * st.avg.toDouble() / maxOf(1, kindAvg[k] ?: 1)))
             val c = prevLim[st.pkg] ?: 0
