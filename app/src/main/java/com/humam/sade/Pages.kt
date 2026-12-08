@@ -178,14 +178,28 @@ class TasksPage(private val a: Activity) {
         Goals.groups.forEachIndexed { i, g -> sections["g:${g.id}"] = { groupBlock(g, i) } }
         if (Arama.callsGroup) sections["calls"] = { callsSection() }
         if (Arama.halGroup) sections["hal"] = { halSection() }
-        if (Fikir.enabled) sections["inbox"] = {
+        if (Fikir.enabled && inboxShown) sections["inbox"] = inbox@{
                 // gelen kutusu (en altta): yakalanan fikirler burada ayıklanır (göreve, nota ya da silinir)
                 if (Fikir.enabled) {
                     val items = Fikir.inbox()
-                    val ih = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6)); setOnLongClickListener { a.buzz(); sortSections("inbox"); true } }
-                    ih.addView(a.label("GELEN KUTUSU" + if (items.isNotEmpty()) "  ${items.size}" else "", 12f, if (items.isNotEmpty()) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    val col = Db.flag("tgCol_inbox")
+                    val ih = LinearLayout(a).apply {
+                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6))
+                        setOnClickListener { Db.setFlag("tgCol_inbox", !col); refresh() }
+                        setOnLongClickListener { a.buzz(); sortSections("inbox"); true }
+                    }
+                    ih.addView(a.label((if (col) "›  " else "") + "GELEN KUTUSU" + if (items.isNotEmpty()) "  ${items.size}" else "", 12f, if (items.isNotEmpty()) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
                     ih.addView(a.label("+ fikir", 15f, Look.gray).apply { setPadding(a.dp(14), a.dp(6), a.dp(4), a.dp(6)); setOnClickListener { FikirActivity.open(a) } })
+                    ih.addView(a.label("⋯", 20f, Look.gray).apply {
+                        setPadding(a.dp(10), 0, a.dp(4), 0)
+                        setOnClickListener {
+                            a.choose("Gelen kutusu", listOf(if (col) "Aç" else "Kapat", "Bölümleri sırala", "Görevler'den kaldır (ampulden görünür)")) { w ->
+                                when (w) { 0 -> { Db.setFlag("tgCol_inbox", !col); refresh() }; 1 -> sortSections("inbox"); else -> { inboxShown = false; refresh() } }
+                            }
+                        }
+                    })
                     list.addView(ih)
+                    if (col) return@inbox
                     val ic = cardBox()
                     if (items.isEmpty()) ic.addView(a.label("Aklına geleni ana ekrandaki ampulle ya da bildirim panelindeki \"Fikir\" kutucuğuyla yakala; burada ayıkla.", 14f, Look.dim).apply {
                         setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { FikirActivity.open(a) }
@@ -384,11 +398,13 @@ class TasksPage(private val a: Activity) {
         val opts = mutableListOf("Görev grubu")
         if (!Arama.callsGroup) opts += "Arayacaklarım (bir kez aranacaklar)"
         if (!Arama.halGroup) opts += "Hal hatır (düzenli aranacaklar)"
+        if (Fikir.enabled && !inboxShown) opts += "Gelen kutusu (fikirler)"
         if (opts.size == 1) { newTaskGroup(); return }
         a.choose("Yeni grup", opts) { w ->
             when {
                 opts[w].startsWith("Arayacaklarım") -> { Arama.callsGroup = true; refresh() }
                 opts[w].startsWith("Hal hatır") -> { Arama.halGroup = true; Yol.init(a); refresh() }
+                opts[w].startsWith("Gelen kutusu") -> { inboxShown = true; refresh() }
                 else -> newTaskGroup()
             }
         }
@@ -397,22 +413,23 @@ class TasksPage(private val a: Activity) {
     /** Arayacaklarım ve Hal hatır grupları (kaldırılınca kayıtlar silinmez) */
     private fun callsSection() {
         val n = Arama.dueCalls()
-        specialHead("calls", "ARAYACAKLARIM" + if (n > 0) "  $n" else "", n > 0) {
+        val open = specialHead("calls", "ARAYACAKLARIM" + if (n > 0) "  $n" else "", n > 0) {
             a.choose("Arayacaklarım", listOf("Kişi ekle", "Bölümleri sırala", "Grubu Görevler'den kaldır")) { w ->
                 when (w) { 0 -> Arama.editCall(a, null) { refresh() }; 1 -> sortSections("calls"); else -> { Arama.callsGroup = false; refresh() } }
             }
         }
-        Arama.callsBlock(a, cardBox()) { refresh() }
+        if (open) Arama.callsBlock(a, cardBox()) { refresh() }
     }
 
     private fun halSection() {
         Yol.init(a)
         val n = Yol.people().count { Yol.due(it) }
-        specialHead("hal", "HAL HATIR" + if (n > 0) "  $n" else "", n > 0) {
+        val open = specialHead("hal", "HAL HATIR" + if (n > 0) "  $n" else "", n > 0) {
             a.choose("Hal hatır", listOf("Kişi ekle", "Bölümleri sırala", "Grubu Görevler'den kaldır")) { w ->
                 when (w) { 0 -> Arama.editPerson(a, null) { refresh() }; 1 -> sortSections("hal"); else -> { Arama.halGroup = false; refresh() } }
             }
         }
+        if (!open) return
         Arama.halBlock(a, cardBox()) { refresh() }
         if (Db.featYol && Yol.on("ilgi")) list.addView(a.label("Bu liste Ahiret Yolum'daki hal hatır listesiyle aynıdır.", 12f, Look.dim).apply { setPadding(0, a.dp(6), 0, 0) })
     }
@@ -424,7 +441,7 @@ class TasksPage(private val a: Activity) {
         Goals.groups.forEach { names["g:${it.id}"] = it.name }
         if (Arama.callsGroup) names["calls"] = "Arayacaklarım"
         if (Arama.halGroup) names["hal"] = "Hal hatır"
-        if (Fikir.enabled) names["inbox"] = "Gelen kutusu"
+        if (Fikir.enabled && inboxShown) names["inbox"] = "Gelen kutusu"
         val all = linkedMapOf<String, String>().apply { put("today", ""); put("remind", ""); Goals.groups.forEach { put("g:${it.id}", "") }; put("calls", ""); put("hal", ""); put("inbox", "") }
         val ord = Sirala.order("tgOrder", all.keys.toList()).filter { it in names }
         Sirala.sheet(a, "Bölümleri sırala", ord.map { it to names[it]!! }, lifted) { res ->
@@ -440,13 +457,21 @@ class TasksPage(private val a: Activity) {
         }
     }
 
-    private fun specialHead(key: String, t: String, hot: Boolean, menu: () -> Unit) {
+    private var inboxShown: Boolean
+        get() = Db.flag("tgInbox", true)
+        set(v) = Db.setFlag("tgInbox", v)
+
+    /** Özel grup başlığı: dokun aç/kapat, basılı tut sırala, ⋯ menü. Döndürür: açık mı */
+    private fun specialHead(key: String, t: String, hot: Boolean, menu: () -> Unit): Boolean {
+        val col = Db.flag("tgCol_$key")
         list.addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6))
+            setOnClickListener { Db.setFlag("tgCol_$key", !col); refresh() }
             setOnLongClickListener { a.buzz(); sortSections(key); true }
-            addView(a.label(t, 12f, if (hot) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(a.label((if (col) "›  " else "") + t, 12f, if (hot) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(a.label("⋯", 20f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { menu() } })
         })
+        return !col
     }
 
     private fun newTaskGroup() = a.ask("Grup adı (ör. Dernek hedefleri)", "") { n ->

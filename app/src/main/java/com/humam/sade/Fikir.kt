@@ -173,10 +173,30 @@ class FikirActivity : BaseActivity() {
             setPadding(dp(24), dp(10), 0, dp(10)); setOnClickListener { save() }
         })
         col.addView(bottom)
-        col.addView(label("Sonra Görevler sayfasının altındaki gelen kutusunda fikre dokunup görevlere, bugüne, panoya ya da sohbet konularına taşırsın.", 12f, Look.dim).apply {
-            setPadding(0, dp(12), 0, 0)
-        })
+        // gelen kutusu: Görevler'de gösterilmiyorsa (ya da hep) buradan ayıklanır
+        inboxBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(inboxBox) }, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        drawInbox()
         if (intent.getBooleanExtra("voice", false)) et.post { voice() }
+    }
+
+    private lateinit var inboxBox: LinearLayout
+    private fun drawInbox() {
+        inboxBox.removeAllViews()
+        val items = Fikir.inbox()
+        val inTasks = Db.flag("tgInbox", true) && Db.featTasks
+        inboxBox.addView(label(if (items.isEmpty()) "Gelen kutusu boş." else "GELEN KUTUSU  ${items.size}", 12f, if (items.isEmpty()) Look.dim else Look.gray).apply {
+            letterSpacing = if (items.isEmpty()) 0f else 0.15f; setPadding(0, dp(18), 0, dp(4))
+        })
+        for (it in items) inboxBox.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(44)
+            setOnClickListener { _ -> Fikir.menu(this@FikirActivity, it) { drawInbox() } }
+            setOnLongClickListener { _ -> Fikir.menu(this@FikirActivity, it) { drawInbox() }; true }
+            addView(label(it.text, 15f).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(label("›", 16f, Look.dim).apply { setPadding(dp(10), 0, 0, 0) })
+        })
+        if (items.isNotEmpty()) inboxBox.addView(label("Dokun: göreve, bugüne, panoya ya da sohbet konularına taşı, düzenle, sil." +
+            if (inTasks) " Görevler sayfasının altında da görünür." else "", 12f, Look.dim).apply { setPadding(0, dp(8), 0, 0) })
     }
 
     private fun paintKinds() {
