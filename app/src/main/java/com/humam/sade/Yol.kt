@@ -650,6 +650,13 @@ object Yol {
     /** Sonraki ezan bildiriminin saati (0 = kurulu değil) */
     fun nextEzanAt(): Long = sp.getLong("ezanAt", 0L)
 
+    /** Ezan bildiriminde cemaate davet */
+    private val CEMAAT = listOf(
+        "Cemaatle kılınan namaz, tek başına kılınandan yirmi yedi derece daha faziletlidir. (Buhârî, Ezan 30)",
+        "Fırsatın varsa camiye, yoksa evdekilerle cemaat ol. Cemaat, namazın bereketidir.",
+        "Mescide giden her adım için bir derece yükselir, bir hata silinir. (Buhârî, Ezan 30)",
+        "Ezanı duyunca karşılık ver, abdestini al; mümkünse cemaate yetiş.")
+
     fun showEzan(ctx: Context) {
         init(ctx)
         val idx = sp.getInt("ezanIdx", 2)
@@ -669,14 +676,11 @@ object Yol {
             .setSmallIcon(R.drawable.ic_bell)
             .setContentTitle("$name vakti girdi")
             .setContentText(ezanText(idx).first)
-            .setStyle(Notification.BigTextStyle().bigText(ezanText(idx).let { "${it.first}\n— ${it.second}" }))
+            // vakit girer girmez "kıldın mı" sorulmaz: önce cemaate davet; soru ~40 dk sonra ayrı gelir
+            .setStyle(Notification.BigTextStyle().bigText(ezanText(idx).let { "${it.first}\n— ${it.second}" } + "\n\n" + CEMAAT.random()))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_ALARM)
-            .addAction(Notification.Action.Builder(null, "Kıldım",
-                PendingIntent.getBroadcast(ctx, 7701, Intent(ctx, KocReceiver::class.java).setAction("kildim")
-                    .putExtra("k", intArrayOf(0, 2, 3, 4, 5).indexOf(idx).coerceAtLeast(0)),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
             .build()
         try { nm.notify(7700, n) } catch (_: SecurityException) { }
     }
