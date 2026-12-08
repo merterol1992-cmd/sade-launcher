@@ -268,11 +268,16 @@ class GateActivity : BaseActivity() {
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 for (c in 0 until 2) {
                     val idx = r * 2 + c
-                    val b = label(INTENTS[idx], 14f).apply {
+                    // odak saatinde ya da hak doluyken boş vakit bedelsiz değil: önce 33 zikir (günde en çok 3)
+                    val paid = idx == 3 && over != null
+                    val earnLeft = 3 - Db.logDay(Db.today()).optInt("earn")
+                    val b = label(if (paid) (if (earnLeft > 0) "Boş vakit · önce 33 zikir" else "Boş vakit · bugünlük bitti") else INTENTS[idx], if (paid) 13f else 14f).apply {
                         gravity = android.view.Gravity.CENTER
                         setPadding(dp(6), dp(10), dp(6), dp(10))
+                        if (paid && earnLeft <= 0) { isEnabled = false; alpha = 0.4f }
                         setOnClickListener {
                             buzz()
+                            if (paid) { if (countdownDone) earnByZikir(passOnly = true) else toast("Önce geri sayım bitsin"); return@setOnClickListener }
                             choice = idx
                             if (countdownDone && zikrDone()) countTv.text = "Ne kadar?"
                             bosHint?.visibility = if (idx == 3) android.view.View.VISIBLE else android.view.View.GONE
@@ -472,7 +477,7 @@ class GateActivity : BaseActivity() {
     }
 
     /** 33 zikir: her dokunuş bir; bitince 15 dk */
-    private fun earnByZikir() {
+    private fun earnByZikir(passOnly: Boolean = false) {
         var n = 0
         val zk = listOf("Sübhânallah", "Elhamdülillah", "Allahu ekber")
         val box = LinearLayout(this).apply {
@@ -491,7 +496,17 @@ class GateActivity : BaseActivity() {
             if (n == 33) {
                 Db.logInc("earn"); Db.setFlagInt("earnTotal", Db.flagInt("earnTotal") + 1)
                 cnt.text = "✓"
-                box.postDelayed({ grantAndOpen(15) }, 700)
+                box.postDelayed({
+                    if (passOnly) {
+                        // bekleme ekranından: yalnızca plan engeli ve günlük hakkı aşar (kilitler yine geçerli)
+                        val now = System.currentTimeMillis()
+                        Db.setOverPass(pkg, now + 15 * 60_000L)
+                        over?.let { Plan.logLoosen("Hak/engel", Apps.labelOf(this, pkg), 4, now + 15 * 60_000L) }
+                        Db.logInc("i3"); Db.incOpen(pkg); Db.logInc("open")
+                        FocusService.poke(); toast("15 dk · Allah kabul etsin")
+                        Apps.start(this, key, pkg); finish()
+                    } else grantAndOpen(15)
+                }, 700)
             }
         }
         setContentView(box)
