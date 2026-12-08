@@ -1173,7 +1173,7 @@ class MainActivity : BaseActivity() {
         if (requestCode != 41) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) loadKisiler()
         else if (!shouldShowRequestPermissionRationale(android.Manifest.permission.READ_CONTACTS)) Db.setFlag("kisiRed", true)
-        filter(search.text.toString(), false)
+        if (::search.isInitialized) filter(search.text.toString(), false)
     }
 
     inner class RowAdapter : BaseAdapter() {

@@ -170,7 +170,9 @@ class TasksPage(private val a: Activity) {
 
         Goals.groups.forEachIndexed { i, g -> groupBlock(g, i) }
 
-        if (Goals.groups.isEmpty()) {
+        callGroups()
+
+        if (Goals.groups.isEmpty() && !Arama.callsGroup && !Arama.halGroup) {
             list.addView(a.label("Grup yok. Sağ üstten ekle.", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
         }
         val arch = Goals.archived()
@@ -368,7 +370,54 @@ class TasksPage(private val a: Activity) {
 
     // ---- işlemler
 
-    private fun newGroup() = a.ask("Grup adı (ör. Dernek hedefleri)", "") { n ->
+    private fun newGroup() {
+        val opts = mutableListOf("Görev grubu")
+        if (!Arama.callsGroup) opts += "Arayacaklarım (bir kez aranacaklar)"
+        if (!Arama.halGroup) opts += "Hal hatır (düzenli aranacaklar)"
+        if (opts.size == 1) { newTaskGroup(); return }
+        a.choose("Yeni grup", opts) { w ->
+            when {
+                opts[w].startsWith("Arayacaklarım") -> { Arama.callsGroup = true; refresh() }
+                opts[w].startsWith("Hal hatır") -> { Arama.halGroup = true; Yol.init(a); refresh() }
+                else -> newTaskGroup()
+            }
+        }
+    }
+
+    /** Arayacaklarım ve Hal hatır grupları (kaldırılınca kayıtlar silinmez) */
+    private fun callGroups() {
+        if (Arama.callsGroup) {
+            val n = Arama.dueCalls()
+            specialHead("ARAYACAKLARIM" + if (n > 0) "  $n" else "", n > 0) {
+                a.choose("Arayacaklarım", listOf("Kişi ekle", "Grubu Görevler'den kaldır")) { w ->
+                    if (w == 0) Arama.editCall(a, null) { refresh() } else { Arama.callsGroup = false; refresh() }
+                }
+            }
+            Arama.callsBlock(a, cardBox()) { refresh() }
+        }
+        if (Arama.halGroup) {
+            Yol.init(a)
+            val n = Yol.people().count { Yol.due(it) }
+            specialHead("HAL HATIR" + if (n > 0) "  $n" else "", n > 0) {
+                a.choose("Hal hatır", listOf("Kişi ekle", "Grubu Görevler'den kaldır")) { w ->
+                    if (w == 0) Arama.editPerson(a, null) { refresh() } else { Arama.halGroup = false; refresh() }
+                }
+            }
+            Arama.halBlock(a, cardBox()) { refresh() }
+            if (!Db.featYol || !Yol.on("ilgi")) Unit
+            else list.addView(a.label("Bu liste Ahiret Yolum'daki hal hatır listesiyle aynıdır.", 12f, Look.dim).apply { setPadding(0, a.dp(6), 0, 0) })
+        }
+    }
+
+    private fun specialHead(t: String, hot: Boolean, menu: () -> Unit) {
+        list.addView(LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6))
+            addView(a.label(t, 12f, if (hot) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(a.label("⋯", 20f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { menu() } })
+        })
+    }
+
+    private fun newTaskGroup() = a.ask("Grup adı (ör. Dernek hedefleri)", "") { n ->
         if (n.isEmpty()) return@ask
         a.choose("$n · renk", listOf("Renksiz") + Look.SWATCH.map { it.first }) { c ->
             Goals.groups += Goal(Goals.newId(), n, c - 1)

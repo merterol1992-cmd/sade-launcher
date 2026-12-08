@@ -460,7 +460,7 @@ object Yol {
 
     // ---------------------------------------------------------------- hal hatır (tavsiye 9)
 
-    class Person(var name: String, var phone: String, var every: Int, var last: String)
+    class Person(var name: String, var phone: String, var every: Int, var last: String, var note: String = "")
 
     fun people(): MutableList<Person> {
         val out = mutableListOf<Person>()
@@ -468,7 +468,7 @@ object Yol {
             val a = JSONArray(text("people", "[]"))
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                out += Person(o.optString("n"), o.optString("p"), o.optInt("e", 14), o.optString("l"))
+                out += Person(o.optString("n"), o.optString("p"), o.optInt("e", 14), o.optString("l"), o.optString("o"))
             }
         }
         return out
@@ -476,7 +476,7 @@ object Yol {
 
     fun savePeople(list: List<Person>) {
         val a = JSONArray()
-        list.forEach { a.put(JSONObject().put("n", it.name).put("p", it.phone).put("e", it.every).put("l", it.last)) }
+        list.forEach { a.put(JSONObject().put("n", it.name).put("p", it.phone).put("e", it.every).put("l", it.last).put("o", it.note)) }
         setText("people", a.toString())
     }
 

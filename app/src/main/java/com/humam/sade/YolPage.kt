@@ -900,87 +900,12 @@ class YolPage(private val a: Activity) {
 
     private fun ilgiBlock() {
         val people = Yol.people()
-        if (people.isEmpty()) { emptyRow("Hal hatır", "kardeş ekle") { editPerson(null) }; return }
+        if (people.isEmpty()) { emptyRow("Hal hatır", "kardeş ekle") { Arama.editPerson(a, null) { refresh() } }; return }
         val dueN = people.count { Yol.due(it) }
-        if (!header("ilgi", "Hal hatır", if (dueN > 0) "$dueN kişi bekliyor" else "", { editPerson(null) }, accent = dueN > 0)) return
+        if (!header("ilgi", "Hal hatır", if (dueN > 0) "$dueN kişi bekliyor" else "", { Arama.editPerson(a, null) { refresh() } }, accent = dueN > 0)) return
         val c = card()
-        if (people.isEmpty()) {
-            c.addView(a.label("Halini sormak istediğin kardeşlerini ekle; kaç günde bir aranacağını yaz. Vakti gelenler burada ve ana ekranda görünür.", 14f, Look.dim).apply {
-                setOnClickListener { editPerson(null) }
-            })
-        } else {
-            val sorted = people.sortedWith(compareByDescending<Yol.Person> { Yol.due(it) }.thenByDescending { Yol.daysSince(it) })
-            for (p in sorted) {
-                val ds = Yol.daysSince(p)
-                val due = Yol.due(p)
-                val row = LinearLayout(a).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, a.dp(8), 0, a.dp(8))
-                    setOnClickListener { personMenu(p) }
-                    setOnLongClickListener { editPerson(p); true }
-                }
-                row.addView(a.label(p.name, 16f, if (due) Look.fg else Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
-                row.addView(a.label(when { ds < 0 -> "hiç"; ds == 0 -> "bugün"; else -> "$ds gün" }, 14f, if (due) G else Look.dim))
-                c.addView(row)
-            }
-            c.addView(a.label("Dokun: aradım / ara · uzun bas: düzenle", 12f, Look.dim).apply { setPadding(0, a.dp(4), 0, 0) })
-        }
+        Arama.halBlock(a, c) { refresh() }
         list.addView(c, lp(0))
-    }
-
-    private fun personMenu(p: Yol.Person) {
-        val items = mutableListOf("Görüştüm (bugün)", "Bugünün işlerine ekle")
-        if (p.phone.isNotBlank()) items += "Ara"
-        a.choose(p.name, items) { w ->
-            when (items[w]) {
-                "Görüştüm (bugün)" -> {
-                    val all = Yol.people()
-                    all.firstOrNull { it.name == p.name }?.last = Yol.dayKey()
-                    Yol.savePeople(all)
-                    refresh()
-                }
-                "Bugünün işlerine ekle" -> {
-                    Goals.load(a)
-                    val g = Goals.groups.firstOrNull { it.name == "Hal hatır" } ?: Goal(Goals.newId(), "Hal hatır").also { Goals.groups += it }
-                    g.tasks += GoalTask(Goals.newId(), "${p.name} — halini sor", day = Db.today())
-                    Goals.save()
-                    a.toast("Görevlere eklendi")
-                }
-                else -> Yol.dial(a, p.phone)
-            }
-        }
-    }
-
-    private fun editPerson(p: Yol.Person?) {
-        val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(20), a.dp(8), a.dp(20), 0) }
-        fun et(hint: String, v: String, type: Int) = EditText(a).apply {
-            this.hint = hint; setText(v); inputType = type; setTextColor(Look.fg); setHintTextColor(Look.dim)
-            box.addView(this)
-        }
-        val name = et("İsim", p?.name ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
-        val phone = et("Telefon (isteğe bağlı)", p?.phone ?: "", InputType.TYPE_CLASS_PHONE)
-        val every = et("Kaç günde bir", (p?.every ?: 14).toString(), InputType.TYPE_CLASS_NUMBER)
-        val b = AlertDialog.Builder(a, Look.dialogTheme)
-            .setTitle(if (p == null) "Kişi ekle" else "Düzenle")
-            .setView(box)
-            .setPositiveButton("Kaydet") { _, _ ->
-                val n = name.text.toString().trim()
-                if (n.isEmpty()) return@setPositiveButton
-                val all = Yol.people()
-                val e = (every.text.toString().toIntOrNull() ?: 14).coerceIn(1, 365)
-                val cur = p?.let { old -> all.firstOrNull { it.name == old.name } }
-                if (cur != null) { cur.name = n; cur.phone = phone.text.toString().trim(); cur.every = e }
-                else all += Yol.Person(n, phone.text.toString().trim(), e, "")
-                Yol.savePeople(all)
-                refresh()
-            }
-            .setNegativeButton("İptal", null)
-        if (p != null) b.setNeutralButton("Sil") { _, _ ->
-            Yol.savePeople(Yol.people().filter { it.name != p.name })
-            refresh()
-        }
-        b.show()
     }
 
     /** Sabah: tek niyet (müşârata). Gün boyu görünür; seçilince tek satıra iner. */
