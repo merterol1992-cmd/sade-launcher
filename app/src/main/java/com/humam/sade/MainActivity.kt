@@ -1038,7 +1038,7 @@ class MainActivity : BaseActivity() {
                     compareBy<AppEntry> { if (normalize(it.label).startsWith(n)) 0 else 1 }
                         .thenByDescending { last[it.pkg] ?: 0L }
                 ))
-                if (!webMode && Db.flag("kisiAra", true)) {
+                if (Db.flag("kisiAra", true)) {
                     val ks = Kisiler.find(n)
                     if (ks.isNotEmpty()) { rows.add(Header("Kişiler")); rows.addAll(ks) }
                     else if (n.length >= 2 && Kisiler.offer(this)) rows.add(KisiIzin)
@@ -1049,7 +1049,7 @@ class MainActivity : BaseActivity() {
         adapter.notifyDataSetChanged()
         if (webMode && q.isBlank()) rows.clear()
         if (q.isNotBlank()) { if (webMode) rows.add(0, WebSearch(q.trim())) else rows.add(WebSearch(q.trim())) }
-        search.hint = if (webMode) "Google'da ara" else if (f != null) "$f ›" else "ara"
+        search.hint = if (webMode) if (Db.flag("kisiAra", true)) "Google'da ya da kişilerde ara" else "Google'da ara" else if (f != null) "$f ›" else "ara"
         val appRows = rows.filterIsInstance<AppEntry>()
         // kişi de eşleşiyorsa otomatik açma: kullanıcı kişiyi seçmek istiyor olabilir
         if (typed && !webMode && n.isNotEmpty() && Db.autoOpen && appRows.size == 1 && rows.none { it is Kisiler.Kisi }) open(appRows[0])
