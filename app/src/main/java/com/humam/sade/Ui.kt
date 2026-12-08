@@ -568,14 +568,16 @@ class PCard(private val act: android.app.Activity, private val scope: String, pr
      * Özel tasarımda: dokunmak yalnızca rengi değiştirir (sıradaki renk → … → varsayılan).
      * Kartın düğmeleri, uzun basma menüleri çalışmaz; tasarım bitince her şey eskisi gibi.
      */
+    /** Özel tasarımda dokunulunca (Design süzgeci çağırır) */
+    fun paintTap() {
+        val cy = cycle
+        if (cy != null) cy() else set((Db.flagInt(key()) + 1) % (Look.SWATCH.size + 1))
+    }
+
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         if (!Look.paintMode) return super.onTouchEvent(e)
-        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) {
-            act.buzz()
-            val cy = cycle
-            if (cy != null) cy() else set((Db.flagInt(key()) + 1) % (Look.SWATCH.size + 1))
-        }
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) { act.buzz(); paintTap() }
         return true
     }
 }

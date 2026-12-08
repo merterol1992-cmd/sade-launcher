@@ -885,7 +885,7 @@ class SettingsActivity : PageActivity() {
             action("Kart renklerini sıfırla  ›") {
                 slowConfirm("Kart renkleri sıfırlansın mı?", "Bütün kartlar temanın varsayılan rengine döner.", 0) {
                     val sp = getSharedPreferences("sade", MODE_PRIVATE)
-                    val ed = sp.edit(); sp.all.keys.filter { it.startsWith("fi_cc_") }.forEach { k -> ed.remove(k) }; ed.apply()
+                    val ed = sp.edit(); sp.all.keys.filter { it.startsWith("fi_cc_") || it.startsWith("fi_dc_") }.forEach { k -> ed.remove(k) }; ed.apply()
                     toast("Sıfırlandı")
                 }
             }

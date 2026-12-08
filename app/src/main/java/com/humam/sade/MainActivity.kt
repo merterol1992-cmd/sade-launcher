@@ -37,6 +37,8 @@ import kotlin.math.abs
 class MainActivity : BaseActivity() {
 
     private lateinit var root: FrameLayout
+    private var designBar: View? = null
+    private val designApply = android.view.ViewTreeObserver.OnGlobalLayoutListener { if (Look.colored) Design.apply(root) }
     private lateinit var home: LinearLayout
     private lateinit var drawer: LinearLayout
     private lateinit var favBox: LinearLayout
@@ -85,6 +87,7 @@ class MainActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         root = FrameLayout(this)
         setContentView(root)
+        root.viewTreeObserver.addOnGlobalLayoutListener(designApply)
         build()
 
         gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -139,7 +142,9 @@ class MainActivity : BaseActivity() {
         root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
         // özel tasarım açıkken her sayfanın üstünde: bitir
+        designBar = null
         if (Look.paintMode) root.addView(LinearLayout(this).apply {
+            designBar = this
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(36), dp(18), dp(12))
             setBackgroundColor(Look.accent)
@@ -213,6 +218,13 @@ class MainActivity : BaseActivity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // özel tasarım: dokunuş yalnızca renk değiştirir (üstteki "Bitir" şeridi hariç)
+        if (Look.paintMode) {
+            val bar = designBar
+            val r = android.graphics.Rect()
+            if (bar != null && bar.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())) return super.dispatchTouchEvent(ev)
+            return Design.filter(root, ev) { e -> super.dispatchTouchEvent(e) }
+        }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             touchOnBoard = false
             val slot = if (::pager.isInitialized) slots.getOrNull(pager.page) else null
