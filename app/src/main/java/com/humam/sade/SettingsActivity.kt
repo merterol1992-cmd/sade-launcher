@@ -738,6 +738,7 @@ class SettingsActivity : PageActivity() {
         toggle("Görevler sayfası", Db.featTasks) { Db.featTasks = it }
         toggle("Biten işler ertesi gün arşive", Db.autoArchive) { Db.autoArchive = it }
         toggle("Aramada tek sonuç kalınca otomatik aç", Db.autoOpen) { Db.autoOpen = it }
+        toggle("Aramada kişileri de göster", Db.flag("kisiAra", true)) { Db.setFlag("kisiAra", it); if (it) { Db.setFlag("kisiRed", false); if (!Kisiler.granted(this)) requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 41) } }
 
         section("Sayfalar")
         note("Ana ekrandan sağa sola kaydırınca sırayla bu sayfalar gelir. Oklarla sırayı değiştir, anahtarla gizle. Ana ekran hep açık.")

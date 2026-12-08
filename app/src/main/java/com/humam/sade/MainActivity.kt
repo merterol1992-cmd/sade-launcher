@@ -1,6 +1,7 @@
 package com.humam.sade
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -981,6 +982,8 @@ class MainActivity : BaseActivity() {
             is AppEntry -> open(r)
             is String -> { folder = r; search.setText(""); filter("", false) }
             is WebSearch -> webSearch(r.q)
+            is Kisiler.Kisi -> kisiMenu(r)
+            KisiIzin -> { Db.setFlag("kisiSorildi", true); requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 41) }
         }
     }
 
@@ -1035,6 +1038,11 @@ class MainActivity : BaseActivity() {
                     compareBy<AppEntry> { if (normalize(it.label).startsWith(n)) 0 else 1 }
                         .thenByDescending { last[it.pkg] ?: 0L }
                 ))
+                if (!webMode && Db.flag("kisiAra", true)) {
+                    val ks = Kisiler.find(n)
+                    if (ks.isNotEmpty()) { rows.add(Header("Kişiler")); rows.addAll(ks) }
+                    else if (n.length >= 2 && Kisiler.offer(this)) rows.add(KisiIzin)
+                }
             }
         }
         adapter.items = rows
@@ -1043,7 +1051,8 @@ class MainActivity : BaseActivity() {
         if (q.isNotBlank()) { if (webMode) rows.add(0, WebSearch(q.trim())) else rows.add(WebSearch(q.trim())) }
         search.hint = if (webMode) "Google'da ara" else if (f != null) "$f ›" else "ara"
         val appRows = rows.filterIsInstance<AppEntry>()
-        if (typed && !webMode && n.isNotEmpty() && Db.autoOpen && appRows.size == 1) open(appRows[0])
+        // kişi de eşleşiyorsa otomatik açma: kullanıcı kişiyi seçmek istiyor olabilir
+        if (typed && !webMode && n.isNotEmpty() && Db.autoOpen && appRows.size == 1 && rows.none { it is Kisiler.Kisi }) open(appRows[0])
     }
 
     private fun open(e: AppEntry) {
@@ -1055,6 +1064,7 @@ class MainActivity : BaseActivity() {
         folder = inFolder
         webMode = web
         filter("", false)
+        loadKisiler()
         pager.visibility = View.GONE
         drawer.visibility = View.VISIBLE
         listView.setSelection(0)
@@ -1089,6 +1099,38 @@ class MainActivity : BaseActivity() {
 
     class Header(val text: String)
     class WebSearch(val q: String)
+    object KisiIzin
+
+    private fun kisiMenu(k: Kisiler.Kisi) {
+        val wa = runCatching { packageManager.getPackageInfo("com.whatsapp", 0); true }.getOrDefault(false)
+        val opts = mutableListOf("Ara", "Mesaj gönder")
+        if (wa) opts += "WhatsApp"
+        opts += "Kişiyi aç"
+        choose("${k.name} · ${k.number}", opts) { i ->
+            val tel = Uri.fromParts("tel", k.number, null)
+            when (opts[i]) {
+                "Ara" -> safeStart(Intent(Intent.ACTION_DIAL, tel))
+                "Mesaj gönder" -> safeStart(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", k.number, null)))
+                "WhatsApp" -> safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + Kisiler.intl(k.digits))).setPackage("com.whatsapp"))
+                else -> safeStart(Intent(Intent.ACTION_VIEW, k.uri))
+            }
+            handler.postDelayed({ closeDrawer() }, 250)
+        }
+    }
+
+    private fun loadKisiler() {
+        if (!Kisiler.granted(this) || !Db.flag("kisiAra", true) || !Kisiler.stale()) return
+        val ctx = applicationContext
+        Thread { Kisiler.load(ctx); runOnUiThread { if (::search.isInitialized && search.text.isNotBlank()) filter(search.text.toString(), false) } }.start()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 41) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) loadKisiler()
+        else if (!shouldShowRequestPermissionRationale(android.Manifest.permission.READ_CONTACTS)) Db.setFlag("kisiRed", true)
+        filter(search.text.toString(), false)
+    }
 
     inner class RowAdapter : BaseAdapter() {
         var items: List<Any> = emptyList()
@@ -1117,6 +1159,12 @@ class MainActivity : BaseActivity() {
                         tv.setCompoundDrawablesRelative(ic, null, null, null)
                         tv.compoundDrawablePadding = dp(14)
                     } else tv.setCompoundDrawablesRelative(null, null, null, null) // geri dönüştürülen satırda eski simge kalmasın
+                }
+                is Kisiler.Kisi -> {
+                    style(tv); tv.text = r.name; tv.setTextColor(Look.fg)
+                }
+                KisiIzin -> {
+                    style(tv); tv.text = "Kişilerde de ara (izin ver)"; tv.setTextColor(Look.accent); tv.textSize = 16f * Look.scale
                 }
                 is WebSearch -> {
                     tv.setCompoundDrawablesRelative(null, null, null, null)
