@@ -30,6 +30,8 @@
 
     <application
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -75,6 +77,8 @@
         <activity android:name=".StoryActivity" android:exported="false" />
         <activity android:name=".AhiretActivity" android:exported="false" />
         <activity android:name=".IcerikActivity" android:exported="false" />
+        <provider android:name=".ShareProvider" android:authorities="com.humam.sade.share"
+            android:exported="false" android:grantUriPermissions="true" />
         <provider android:name=".FavProvider" android:authorities="com.humam.sade.fav"
             android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".UsageActivity" android:exported="false" />

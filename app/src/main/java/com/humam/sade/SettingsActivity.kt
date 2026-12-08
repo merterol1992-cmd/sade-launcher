@@ -1102,12 +1102,11 @@ class SettingsActivity : PageActivity() {
 
     private fun backupPage() {
         title("Yedekleme")
-        note("Her şey tek bir .zip dosyasına yazılır: ayarlar, tema ve renkler, modlar ve takvim, görevler ve gelen kutusu, panolar (resimleriyle), favoriler, Ahiret Yolum kayıtları, kaza, muhasebeler, akıllı plan (kademe ve haftalık geçmiş dahil) ve 60 günlük kullanım ritmi. Geri yükleyince plan kaldığı yerden devam eder; yeniden kurmak gerekmez. Kitap ve mushaf PDF'leri yalnızca \"Şimdi yedekle\" ve \"Başka bir yere kaydet\" ile alınır (otomatik günlük yedek küçük kalsın diye almaz). Yedekler telefondaki İndirilenler › ${Backup.FOLDER} klasöründe durur; uygulama silinse de kalır. Telefon değiştirirken bu dosyayı yeni telefona taşıman yeterli.")
+        note("Yedek tek bir .zip dosyasıdır: ayarlar, tema ve renkler, modlar ve takvim, görevler, panolar, favoriler, Ahiret Yolum kayıtları, kaza, muhasebeler, akıllı plan ve 60 günlük kullanım ritmi. Geri yükleyince her şey kaldığı yerden devam eder.")
         backupInfo = note(Backup.lastText())
-        toggle("Her gün otomatik yedekle", Db.autoBackup) { Db.autoBackup = it }
-        note("Günde bir kez, ana ekran açıldığında arka planda. Son 7 yedek tutulur.")
-        section("Elle")
-        action("Şimdi yedekle  ›") {
+
+        section("Yedeği nereye alayım?")
+        action("Telefona kaydet  ›") {
             Thread {
                 val n = Backup.toDownloads(applicationContext, withDocs = true)
                 runOnUiThread {
@@ -1116,12 +1115,49 @@ class SettingsActivity : PageActivity() {
                 }
             }.start()
         }
-        action("Başka bir yere kaydet (Drive, USB…)  ›") { saveAs() }
+        note("İndirilenler › ${Backup.FOLDER} klasörüne. Uygulama silinse de kalır; ama telefon sıfırlanırsa gider.")
+        action("Google Drive'a kaydet  ›") { saveAs() }
+        note("Açılan pencerede soldaki menüden Drive'ı seç. Dosyayı Drive uygulaması yükler; Sadece Telefon internete çıkmaz. USB bellek ya da başka bir klasör de seçebilirsin.")
+        action("Gönder (WhatsApp, e-posta…)  ›") { shareBackup() }
+        note("Telefonu sıfırlayacaksan en kolayı: yedeği kendine WhatsApp'tan ya da e-postayla gönder, sonra yeni telefonda o dosyayı geri yükle.")
+
+        section("Otomatik")
+        toggle("Her gün telefona yedekle", Db.autoBackup) { Db.autoBackup = it }
+        note("Günde bir kez, ana ekran açıldığında, İndirilenler'e. Son 7 yedek tutulur. Kitap PDF'leri bu günlük yedeğe girmez.")
+        action("Google hesabı yedeği  ›") {
+            runCatching { startActivity(Intent("android.settings.BACKUP_AND_RESET_SETTINGS")) }
+                .recoverCatching { startActivity(Intent(android.provider.Settings.ACTION_PRIVACY_SETTINGS)) }
+                .onFailure { safeStart(Intent(android.provider.Settings.ACTION_SETTINGS)) }
+        }
+        note("Android'in kendi yedeği. Telefonunda Google yedeklemesi açıksa Sadece Telefon'un verileri de Google hesabına yedeklenir ve yeni telefonda aynı hesapla girince kendiliğinden geri gelir. Bu yedeği Android ve Google yapar; kitap PDF'leri boyut sınırı yüzünden dahil edilmez.")
+
+        section("Geri yükle")
         action("Yedekten geri yükle  ›") {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE)
         }
-        note("Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.")
+        note("Dosyayı İndirilenler'den, Drive'dan ya da WhatsApp'tan seçebilirsin (WhatsApp'ta dosyaya dokunup önce telefona kaydetmek gerekebilir). Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.")
+    }
+
+    private fun shareBackup() {
+        val hasDocs = java.io.File(filesDir, "docs").listFiles()?.isNotEmpty() == true
+        val go = { withDocs: Boolean ->
+            toast("Yedek hazırlanıyor…")
+            Thread {
+                val f = Backup.toShare(applicationContext, withDocs)
+                runOnUiThread {
+                    backupInfo?.text = Backup.lastText()
+                    if (f == null) { toast("Yedek hazırlanamadı"); return@runOnUiThread }
+                    val send = Intent(Intent.ACTION_SEND).setType("application/zip")
+                        .putExtra(Intent.EXTRA_STREAM, ShareProvider.uriFor(f))
+                        .putExtra(Intent.EXTRA_SUBJECT, "Sadece Telefon yedeği")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    safeStart(Intent.createChooser(send, "Yedeği gönder").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                }
+            }.start()
+        }
+        if (!hasDocs) go(false)
+        else choose("Kitaplar da girsin mi?", listOf("Kitaplar hariç (küçük dosya)", "Kitaplar ve mushaf PDF'leri dahil")) { go(it == 1) }
     }
 
     private fun saveAs() {

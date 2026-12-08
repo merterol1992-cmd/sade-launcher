@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 ve öncesi: Google hesabı yedeği. Kitap PDF'leri 25 MB sınırını aşıp bütün yedeği engellemesin. -->
+<full-backup-content>
+    <exclude domain="file" path="docs/" />
+</full-backup-content>

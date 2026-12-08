@@ -184,6 +184,18 @@ object Backup {
         }
     }
 
+    /** Göndermek için geçici kopya (önbellekte; bir öncekini siler). */
+    fun toShare(ctx: Context, withDocs: Boolean): java.io.File? {
+        val d = ShareProvider.dir(ctx)
+        d.listFiles()?.forEach { it.delete() }
+        val f = java.io.File(d, fileName())
+        return try {
+            f.outputStream().use { write(ctx, it, withDocs) }
+            Db.lastBackup = System.currentTimeMillis()
+            f
+        } catch (e: Exception) { f.delete(); null }
+    }
+
     /** Kendi yazdığımız yedeklerden en yeni 7'si kalır. */
     private fun prune(ctx: Context) {
         if (Build.VERSION.SDK_INT < 29) return
