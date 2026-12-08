@@ -264,6 +264,7 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        Look.paintMode = false
         handler.removeCallbacks(ticker)
         NotifService.onChange = null
         super.onPause()
@@ -452,6 +453,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun onPageShown(p: Int) {
+        if (Look.paintMode) { Look.paintMode = false; refreshPage(p) }
         if (slots.getOrNull(p)?.kind != P_KURAN && slots.any { it.kind == P_KURAN }) quranPage.onLeave()
         updateDots()
         refreshPage(p)
@@ -543,9 +545,7 @@ class MainActivity : BaseActivity() {
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         contentText = label("", 16f, Look.fg).apply { setLineSpacing(0f, 1.3f) }
         contentSrc = label("", 12f, Look.gray).apply { setPadding(0, dp(8), 0, 0) }
-        contentCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = areaBg("ilim")
+        contentCard = PCard(this, "h", 14) { areaBg("ilim") }.apply {
             setPadding(dp(20), dp(16), dp(20), dp(16))
             addView(contentText)
             addView(contentSrc)

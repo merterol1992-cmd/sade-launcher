@@ -58,6 +58,8 @@ class YolPage(private val a: Activity) {
         // başlık
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.label("Ahiret Yolum", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        a.paintToggle { refresh() }?.let { head.addView(it) }
+        if (Look.paintMode) list.post { list.addView(a.label("Renk vermek için bir karta dokun. Bitince \"Bitti\".", 14f, Look.accent).apply { setPadding(0, 0, 0, a.dp(10)) }, 1) }
         head.addView(a.label("Hikâye", 14f, G).apply {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
             setOnClickListener { a.buzz(); StoryActivity.open(a) }
@@ -1125,9 +1127,7 @@ class YolPage(private val a: Activity) {
 
     /** Şu an çizilen bloğun Ahiret Yolu anahtarı: kartına uzun basınca "Bugüne ekle" */
     private var key = ""
-    private fun card(): LinearLayout = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
-        background = a.areaBg(area, 18)
+    private fun card(): LinearLayout = PCard(a, "y", 18, area.let { ar -> { a.areaBg(ar, 18) } }).apply {
         setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))
         val k = if (key == "namaz") "sabah" else key
         if (k.isNotEmpty() && Db.featYol && YolBugun.pickable(k)) setOnLongClickListener {

@@ -34,6 +34,8 @@ object Look {
     val light: Boolean get() = Db.theme == 1 || Db.theme == 3 || Db.theme == 5
     /** Bahar teması: her alanın kartı kendi açık tonunda (çerçeve ve hafif dolgu) */
     val pastel: Boolean get() = Db.theme >= 4
+    /** Kart renklerini düzenleme (karta dokununca renk seçilir) */
+    var paintMode = false
 
     /** Alanlar ve varsayılan tonları (SWATCH sırası) */
     val AREAS = listOf("ibadet" to "Namaz, ibadet", "kuran" to "Kur'an, meal", "dua" to "Dua, zikir", "ilim" to "İlim, hadis, kitap",
@@ -531,4 +533,46 @@ fun Activity.stepper(title: String, sub: String, value: Int, min: Int, max: Int,
         w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
     }
     d.show()
+}
+
+/**
+ * Rengi kişiye göre değiştirilebilen kart. Renk düzenleme açıkken (Look.paintMode) karta dokunmak renk seçtirir;
+ * renk, kartın başlığına göre saklanır (yeniden çizimde aynı karta gelir). Renkli temalarda görünür.
+ */
+class PCard(private val act: android.app.Activity, private val scope: String, private val radius: Int, private val defBg: () -> android.graphics.drawable.Drawable) :
+    android.widget.LinearLayout(act) {
+    init { orientation = VERTICAL; background = defBg(); post { tone() } }
+
+    private fun firstText(v: android.view.View): String? {
+        if (v is android.widget.TextView) return v.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.take(30)
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) firstText(v.getChildAt(i))?.let { return it }
+        return null
+    }
+    private fun key() = "cc_${scope}_" + (firstText(this) ?: "")
+
+    fun tone() {
+        val i = Db.flagInt(key())
+        if (i > 0 && Look.colored) background = act.tintBg(Look.SWATCH[(i - 1).coerceIn(0, Look.SWATCH.size - 1)].second, radius, force = true)
+    }
+
+    override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean = Look.paintMode || super.onInterceptTouchEvent(e)
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (!Look.paintMode) return super.onTouchEvent(e)
+        if (e.action == android.view.MotionEvent.ACTION_UP) act.choose("Kart rengi", listOf("Varsayılan") + Look.SWATCH.map { it.first }) { c ->
+            Db.setFlagInt(key(), c)
+            if (c == 0) background = defBg() else tone()
+        }
+        return true
+    }
+}
+
+/** Renk düzenleme düğmesi ve açıkken üstte bilgi satırı (renkli temalarda) */
+fun android.app.Activity.paintToggle(refresh: () -> Unit): android.widget.TextView? {
+    if (!Look.colored) return null
+    return label(if (Look.paintMode) "Bitti" else "Renk", 14f, if (Look.paintMode) Look.accent else Look.gray).apply {
+        setPadding(dp(12), dp(12), 0, dp(12))
+        setOnClickListener { Look.paintMode = !Look.paintMode; refresh() }
+    }
 }

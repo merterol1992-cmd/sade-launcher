@@ -105,6 +105,8 @@ class TasksPage(private val a: Activity) {
         list.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.label("Görevler", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        a.paintToggle { refresh() }?.let { head.addView(it.apply { setPadding(0, a.dp(12), a.dp(14), a.dp(12)) }) }
+        if (Look.paintMode) list.post { list.addView(a.label("Renk vermek için Bugün ya da gelen kutusu kartına dokun; gruplar için adının yanındaki noktaya. Bitince \"Bitti\".", 14f, Look.accent).apply { setPadding(0, 0, 0, a.dp(10)) }, 1) }
         head.addView(a.label("+ grup", 15f, Look.gray).apply {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
             setOnClickListener { newGroup() }
@@ -337,9 +339,9 @@ class TasksPage(private val a: Activity) {
     }
 
     private fun cardBox(bg: android.graphics.drawable.Drawable? = null): LinearLayout {
-        val c = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            background = bg ?: a.areaBg("gorev", 16)
+        // grup kartının kendi rengi var (renk noktası); diğer kartlar (Bugün, gelen kutusu) tek tek boyanabilir
+        val c = (if (bg != null) LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = bg }
+            else PCard(a, "t", 16) { a.areaBg("gorev", 16) }).apply {
             setPadding(a.dp(16), a.dp(6), a.dp(16), a.dp(6))
         }
         list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))
