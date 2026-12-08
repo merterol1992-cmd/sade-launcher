@@ -28,9 +28,18 @@ class StoryActivity : BaseActivity() {
     private lateinit var bars: LinearLayout
     private lateinit var holder: FrameLayout
 
+    /** 0 = bugün, 1 = dün */
+    private var off = 1
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Yol.init(this)
+        off = intent.getIntExtra(OFF, -1).takeIf { it >= 0 } ?: run {
+            // gün içinde açınca dünün (tamamlanmış günün) hikâyesi; hikâye saatinden sonra bugünün
+            val c = java.util.Calendar.getInstance(); val m = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+            val st = Koc.storyMin()
+            if (m >= st - 60 || m < Gun.startMin()) 0 else 1
+        }
         runCatching { build() }
         if (slides.isEmpty()) slides += Slide(Look.SWATCH[1].second, "BUGÜN", "Henüz veri yok", "Kullanım erişimi izni açıkken gün boyunca veriler birikir.")
         val root = FrameLayout(this).apply { setBackgroundColor(Look.bg) }
@@ -38,6 +47,16 @@ class StoryActivity : BaseActivity() {
         root.addView(holder, FrameLayout.LayoutParams(-1, -1))
         bars = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(14), dp(14), dp(14), 0) }
         root.addView(bars, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        // hangi günün hikâyesi: her zaman görünür
+        val cal = java.util.Calendar.getInstance().apply { time = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).parse(Gun.key(off)) ?: time }
+        val dateTxt = java.text.SimpleDateFormat("d MMMM EEEE", java.util.Locale("tr")).format(cal.time)
+        root.addView(label((if (off == 0) "Bugün · " else "Dün · ") + dateTxt, 13f, Look.gray).apply { setPadding(dp(18), dp(30), 0, 0) },
+            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
+        // gün değiştir
+        root.addView(label(if (off == 0) "dün  ›" else "bugün  ›", 13f, Look.accent).apply {
+            setPadding(dp(18), dp(10), dp(18), dp(18))
+            setOnClickListener { startActivity(Intent(this@StoryActivity, StoryActivity::class.java).putExtra(OFF, 1 - off)); finish() }
+        }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END))
         root.addView(label("✕", 22f, Look.gray).apply { setPadding(dp(18), dp(28), dp(18), dp(10)); setOnClickListener { finish() } },
             FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         // sağa dokun: ileri, sola dokun: geri
@@ -96,28 +115,32 @@ class StoryActivity : BaseActivity() {
     private fun build() {
         val name = Db.flagStr("userName").ifEmpty { "kardeşim" }
         val granted = Usage.granted(this)
-        val u = if (granted) Usage.today(this) else null
+        val dayStart = Gun.startMs() - off * 86_400_000L
+        val u = if (!granted) null else if (off == 0) Usage.today(this) else Usage.range(this, dayStart, Gun.startMs())
         val per = u?.perApp?.filterKeys { it != packageName } ?: emptyMap()
         val totalMin = per.values.sum() / 60_000
         fun cat(k: Int) = per.filter { Auto.kindOf(it.key) == k }.values.sum() / 60_000
         val social = cat(Auto.SOCIAL); val video = cat(Auto.VIDEO); val game = cat(Auto.GAME)
-        val reels = Reels.today()
-        val log = Db.logDay(Db.today())
-        val cancels = log.optInt("cancel"); val saved = Stats.savedMinutes(1)
+        val log = Db.logDay(Gun.key(off))
+        val reels = log.optInt("reels")
+        val cancels = log.optInt("cancel")
+        val saved = cancels * (if (log.optInt("open") > 0) (log.optInt("min") / log.optInt("open")).coerceIn(2, 30) else 5)
         val tries = log.optInt("blockTry"); val earn = log.optInt("earn"); val acil = log.optInt("acil")
-        val o = Yol.day()
+        val yk = Yol.dayKey(off)
+        val o = Yol.day(yk)
+        val bugun = if (off == 0) "Bugün" else "Dün"
 
         // 1 · açılış
-        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        slides += Slide(c(1), "GÜNÜN HİKÂYESİ", "", (if (h < 17) "Günün buraya kadarı" else "Bugün") + " nasıl geçti, $name? Birlikte bakalım.")
+        slides += Slide(c(1), if (off == 0) "BUGÜNÜN HİKÂYESİ" else "DÜNÜN HİKÂYESİ", "",
+            if (off == 0) "Gün bitmeden bakalım, $name: bugün nasıl geçti?" else "Günaydın, $name. Dün nasıl geçti, birlikte bakalım; eksik kalan varsa burada tamamlarız.")
 
         // 2 · ekran
         if (granted) {
             val p = betterThan(totalMin.toDouble(), 244.0)
             val good = totalMin < 244
             slides += Slide(c(7), "EKRAN", fmt(totalMin),
-                if (good) "Bugün telefonda geçen süre bu. Türkiye ortalaması günde ~4 saat; tahminen insanların %$p'inden daha az baktın. Maşallah."
-                else "Bugün telefonda geçen süre bu. Ortalamanın (~4 saat) üstündesin. Yarın biraz daha az olsun; sana güveniyorum.")
+                if (good) "$bugun telefonda geçen süre bu. Türkiye ortalaması günde ~4 saat; tahminen insanların %$p'inden daha az baktın. Maşallah."
+                else "$bugun telefonda geçen süre bu. Ortalamanın (~4 saat) üstündesin. Yarın biraz daha az olsun; sana güveniyorum.")
         }
         // 3 · sosyal medya, video, oyun
         if (granted && social + video + game > 0) {
@@ -130,7 +153,7 @@ class StoryActivity : BaseActivity() {
         } else if (granted) slides += Slide(c(0), "DİKKAT DAĞITANLAR", "0 dk", "Bugün sosyal medya, video ve oyuna hiç girmedin. Bu nadir bir gün; tadını çıkar.")
         // 4 · kısa video
         if (reels > 0) slides += Slide(c(6), "KISA VİDEO", "$reels",
-            "Bugün $reels kısa video kaydırdın; yaklaşık ${fmt((reels / 3).toLong().coerceAtLeast(1))}. " +
+            "$bugun $reels kısa video kaydırdın; yaklaşık ${fmt((reels / 3).toLong().coerceAtLeast(1))}. " +
                 if (reels > 60) "Birbirine bağlanmayan parçalar dikkati yorar. Yarın yarısı olsun mu?" else "Çok değil; ama sıfır en güzeli.")
         // 5 · direnç: vazgeçme, engel, kazanılan izin
         if (cancels + tries + earn > 0) {
@@ -144,7 +167,7 @@ class StoryActivity : BaseActivity() {
         }
         // 6 · dün gece
         if (granted) runCatching {
-            val end = Gun.startMs(); val start = end - 6 * 3_600_000L
+            val end = Gun.startMs() - (if (off == 0) 0L else 0L); val start = end - 6 * 3_600_000L
             val r = Usage.range(this, start, end)
             var lastH = -1
             for ((pkg, arr) in r.appHours) if (Auto.kindOf(pkg) != Auto.NONE) for (hh in arr.indices) if (arr[hh] > 60_000L && (hh <= 5 || hh >= 23)) {
@@ -158,18 +181,41 @@ class StoryActivity : BaseActivity() {
         if (Db.featYol && Yol.on("namaz")) {
             val farz = (0..4).count { o.optBoolean("f$it") }
             val missing = (0..4).filter { Ahiret.vakitOn(it) && !o.optBoolean("f$it") }
-            val kaza = Db.flagInt("kaza")
             slides += Slide(c(0), "NAMAZ", "$farz / 5",
-                (if (farz == 5) "Beş vakit tam. Allah kabul etsin." else if (missing.isNotEmpty()) "İşaretlenmeyen: ${missing.joinToString { VAKIT[it] }}. Kıldıysan şimdi işaretle." else "") +
-                    (if (kaza > 0) "\nKaza borcun: $kaza vakit. Bugün kaza kıldıysan düş." else "")) { col ->
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(18), 0, 0) }
-                for (v in missing) row.addView(chip("${VAKIT[v]} ✓") { b ->
-                    if (o.optBoolean("q$v")) Yol.unKaza(Yol.dayKey(), v) else Yol.edit { it.put("f$v", true) }
-                    b.text = "${VAKIT[v]} ✓"; b.alpha = 0.4f; b.isEnabled = false; buzz()
-                })
-                if (missing.isNotEmpty()) col.addView(android.widget.HorizontalScrollView(this).apply { addView(row) })
-                if (kaza > 0) col.addView(chip("Bir kaza kıldım (−1)") { b -> Db.setFlagInt("kaza", (Db.flagInt("kaza") - 1).coerceAtLeast(0)); Yol.edit { it.put("kazaK", true) }; b.text = "Kaza: ${Db.flagInt("kaza")} vakit · Allah kabul etsin"; buzz() }
-                    .apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(10) })
+                if (farz == 5) "Beş vakit tam. Allah kabul etsin."
+                else "Kıldığın vakte dokun, işaretlensin; yanlış dokunduysan bir daha dokun, geri alınır." +
+                    if (missing.any { o.optBoolean("q$it") }) " Kazaya yazılmış ama kıldıysan dokunman yeter." else "") { col ->
+                // beş vakit, açık-kapalı: işaretli ● / boş ○; kazaya kalmış olanın yanında "kaza"
+                val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(14), 0, 0) }
+                for (v in 0..4) if (Ahiret.vakitOn(v)) {
+                    lateinit var b: TextView
+                    fun paint() {
+                        val d = Yol.day(yk)
+                        b.text = (if (d.optBoolean("f$v")) "●  " else "○  ") + VAKIT[v] + if (!d.optBoolean("f$v") && d.optBoolean("q$v")) "   · kaza" else ""
+                        b.alpha = if (d.optBoolean("f$v")) 1f else 0.75f
+                    }
+                    b = chip("") { _ ->
+                        val d = Yol.day(yk)
+                        when {
+                            d.optBoolean("f$v") -> Yol.edit(yk) { it.remove("f$v") }     // geri al
+                            d.optBoolean("q$v") -> Yol.unKaza(yk, v)                    // kılmıştı: kazayı düş
+                            else -> Yol.edit(yk) { it.put("f$v", true) }
+                        }
+                        buzz(); paint()
+                    }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(6) }
+                    paint(); row.addView(b)
+                }
+                col.addView(row)
+            }
+            // kaza borcu: kıldıkça düş, yanlışsa geri al
+            val kaza = Db.flagInt("kaza")
+            if (kaza > 0) slides += Slide(c(0), "KAZA", "$kaza", "Kaza borcun. Kıldıkça düş; Allah kolaylık versin.") { col ->
+                lateinit var t: TextView
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(16), 0, 0) }
+                row.addView(chip("Bir kaza kıldım (−1)") { _ -> Db.setFlagInt("kaza", (Db.flagInt("kaza") - 1).coerceAtLeast(0)); t.text = "Kalan: ${Db.flagInt("kaza")}"; buzz() })
+                row.addView(chip("Geri al (+1)") { _ -> Db.setFlagInt("kaza", Db.flagInt("kaza") + 1); t.text = "Kalan: ${Db.flagInt("kaza")}"; buzz() })
+                t = label("Kalan: $kaza", 16f, Look.gray).apply { setPadding(0, dp(10), 0, 0) }
+                col.addView(row); col.addView(t)
             }
         }
         // 8 · ibadet ve ilim
@@ -183,7 +229,11 @@ class StoryActivity : BaseActivity() {
             if (Yol.on("kitap")) o.optInt("kitap").takeIf { it > 0 }?.let { parts += "$it sayfa kitap" }
             slides += Slide(c(2), "AHİRET YOLU", "", parts.joinToString(", ").replaceFirstChar { it.uppercase() } + ". " +
                 if (!o.optBoolean("dua")) "Gün bitmeden iki dakika dua: en kısa yol O'na." else "Az ama devamlı; Allah'a en sevimli amel budur.") { col ->
-                if (!o.optBoolean("dua")) col.addView(chip("Dua ettim") { b -> Yol.edit { it.put("dua", true) }; b.text = "Dua ettim ✓ · Allah kabul etsin"; buzz() })
+                if (!o.optBoolean("dua")) col.addView(chip("○  Dua ettim") { b ->
+                    val on = !Yol.day(yk).optBoolean("dua")
+                    Yol.edit(yk) { if (on) it.put("dua", true) else it.remove("dua") }
+                    b.text = if (on) "●  Dua ettim · Allah kabul etsin" else "○  Dua ettim"; buzz()
+                })
             }
         }
         // 9 · seri
@@ -193,12 +243,13 @@ class StoryActivity : BaseActivity() {
         }
         // 10 · yarın için tek niyet
         val niyet = listOf("Daha erken yatmak", "Güne telefonsuz başlamak", "Sosyal medyayı yarıya indirmek", "Bir kardeşimin halini sormak", "Kur'an'a sabah başlamak")
-        slides += Slide(c(5), "YARIN", "", (Smart.myWhy().takeIf { it.isNotEmpty() }?.let { "Kendi sözün: “$it”\n\n" } ?: "") + "Yarın için tek bir niyet seç; sabah sana hatırlatayım.") { col ->
+        slides += Slide(c(5), if (off == 0) "YARIN" else "BUGÜN", "", (Smart.myWhy().takeIf { it.isNotEmpty() }?.let { "Kendi sözün: “$it”\n\n" } ?: "") +
+            if (off == 0) "Yarın için tek bir niyet seç; sabah sana hatırlatayım." else "Bugün için tek bir niyet seç.") { col ->
             for (t in niyet) col.addView(chip(t) { _ ->
-                Db.setFlagStr("niyetYarin", Gun.key(-1) + "|" + t); buzz(); toast("Niyet: $t · inşallah"); finish()
+                Db.setFlagStr("niyetYarin", Gun.key(if (off == 0) -1 else 0) + "|" + t); buzz(); toast("Niyet: $t · inşallah"); finish()
             }.apply { (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(8) })
         }
-        Db.setFlagStr("storySeen", Db.today())
+        if (off == 0) Db.setFlagStr("storySeen", Db.today())
     }
 
     private val VAKIT = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")
@@ -211,6 +262,7 @@ class StoryActivity : BaseActivity() {
     }
 
     companion object {
+        const val OFF = "off"
         fun open(ctx: Context) = ctx.startActivity(Intent(ctx, StoryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

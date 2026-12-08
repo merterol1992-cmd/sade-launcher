@@ -34,8 +34,8 @@ object Look {
     val light: Boolean get() = Db.theme == 1 || Db.theme == 3 || Db.theme == 5
     /** Bahar teması: her alanın kartı kendi açık tonunda (çerçeve ve hafif dolgu) */
     val pastel: Boolean get() = Db.theme >= 4
-    /** Kart renklerini düzenleme (karta dokununca renk seçilir) */
-    var paintMode = false
+    /** Özel tasarım: Ayarlar › Tema'dan açılır; açıkken kartlara dokununca renk değişir, basılı tutunca seçilir */
+    val paintMode: Boolean get() = colored && Db.flag("designMode")
 
     /** Alanlar ve varsayılan tonları (SWATCH sırası) */
     val AREAS = listOf("ibadet" to "Namaz, ibadet", "kuran" to "Kur'an, meal", "dua" to "Dua, zikir", "ilim" to "İlim, hadis, kitap",
@@ -557,22 +557,32 @@ class PCard(private val act: android.app.Activity, private val scope: String, pr
 
     override fun onInterceptTouchEvent(e: android.view.MotionEvent): Boolean = Look.paintMode || super.onInterceptTouchEvent(e)
 
+    private var downAt = 0L
+    private var longDone = false
+    private val longPress = Runnable {
+        longDone = true
+        act.buzz()
+        act.choose("Kart rengi", listOf("Varsayılan") + Look.SWATCH.map { it.first }) { c -> set(c) }
+    }
+
+    private fun set(c: Int) {
+        Db.setFlagInt(key(), c)
+        if (c == 0) background = defBg() else tone()
+    }
+
+    /** Özel tasarımda: dokun → sıradaki renk, basılı tut → renk seç */
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
         if (!Look.paintMode) return super.onTouchEvent(e)
-        if (e.action == android.view.MotionEvent.ACTION_UP) act.choose("Kart rengi", listOf("Varsayılan") + Look.SWATCH.map { it.first }) { c ->
-            Db.setFlagInt(key(), c)
-            if (c == 0) background = defBg() else tone()
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { downAt = e.eventTime; longDone = false; postDelayed(longPress, 450) }
+            android.view.MotionEvent.ACTION_UP -> {
+                removeCallbacks(longPress)
+                if (!longDone) { set((Db.flagInt(key()) + 1) % (Look.SWATCH.size + 1)); act.buzz() }
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
         }
         return true
     }
 }
 
-/** Renk düzenleme düğmesi ve açıkken üstte bilgi satırı (renkli temalarda) */
-fun android.app.Activity.paintToggle(refresh: () -> Unit): android.widget.TextView? {
-    if (!Look.colored) return null
-    return label(if (Look.paintMode) "Bitti" else "Renk", 14f, if (Look.paintMode) Look.accent else Look.gray).apply {
-        setPadding(dp(12), dp(12), 0, dp(12))
-        setOnClickListener { Look.paintMode = !Look.paintMode; refresh() }
-    }
-}

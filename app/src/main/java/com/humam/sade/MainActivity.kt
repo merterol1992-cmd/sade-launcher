@@ -264,7 +264,6 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onPause() {
-        Look.paintMode = false
         handler.removeCallbacks(ticker)
         NotifService.onChange = null
         super.onPause()
@@ -453,7 +452,6 @@ class MainActivity : BaseActivity() {
     }
 
     private fun onPageShown(p: Int) {
-        if (Look.paintMode) { Look.paintMode = false; refreshPage(p) }
         if (slots.getOrNull(p)?.kind != P_KURAN && slots.any { it.kind == P_KURAN }) quranPage.onLeave()
         updateDots()
         refreshPage(p)

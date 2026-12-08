@@ -27,7 +27,7 @@ object Koc {
     /** Bildirim türleri (Ayarlar'dan tek tek kapatılabilir) */
     val TYPES = listOf(
         "burst" to "Son bir saatte çok sık giriş", "cat" to "Günlük hakkın %80'i", "night" to "Gece kullanımı",
-        "unlock" to "Çok kilit açma", "morning" to "Sabah: günün tavsiyesi ve 3 işi", "evening" to "Akşam: gün özeti ve muhasebe",
+        "unlock" to "Çok kilit açma", "morning" to "Sabah: günün tavsiyesi ve 3 işi", 
         "tesbih" to "Namaz sonrası: tesbihat", "cuma" to "Cuma sabahı", "held" to "Bekleyen bildirim özeti", "good" to "Olumlu geri bildirim",
         "ogut" to "Eksiğe göre: haftanın hedefi ve tavsiye", "mubarek" to "Mübarek günler (bir gün önce)",
         "orucH" to "Pazartesi-perşembe orucu (bir akşam önce)", "infak" to "İnfak günü",
@@ -37,6 +37,12 @@ object Koc {
         "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı",
         "risk" to "Zor saatin yaklaşırken önceden hatırlatma", "basari" to "Başarılar: rozet ve tebrik")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
+
+    /** Günün hikâyesinin saati: yatıştan 30 dk önce; yatış bilinmiyorsa yatsıdan 30 dk sonra ya da 21:30 */
+    fun storyMin(): Int {
+        if (Smart.current != null) return Math.floorMod(Smart.profile.sleep - 30, 24 * 60)
+        return runCatching { if (Db.hasLocation) PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets)[5] + 30 else null }.getOrNull() ?: (21 * 60 + 30)
+    }
     /** Telefon kullanımı uyarıları için günlük sınır; SINIRSIZ = sınır yok */
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 8 else it }
     /** Ahiret Yolu bildirimleri (dua, sünnet, hedef, mübarek gün…) için ayrı sınır */
@@ -159,6 +165,21 @@ object Koc {
             !Yol.day().optBoolean("f4") && !fired("ask4late")) {
             val snooze = Db.flagStr("kocSnooze4").toLongOrNull() ?: 0L
             if (now > snooze && sendPrayerAsk(ctx, 4, "Yatsı")) { markFired("ask4late"); return }
+        }
+
+        // ---- günün hikâyesi: yatmadan yarım saat önce (yatış saati bilinmiyorsa yatsıdan sonra / 21:30).
+        // Sınıra takılmaz, kapatılamaz: günü kapatmanın yeri burası.
+        val st = storyMin()
+        val inWin = if (st + 90 < 24 * 60) min in st until st + 90 else (min >= st || min < (st + 90) % (24 * 60))
+        if (inWin && !fired("hikaye") && Db.flagStr("storySeen") != Db.today()) {
+            val today = runCatching { Stats.distractToday(ctx) / 60_000 }.getOrDefault(0L)
+            val body = buildString {
+                if (Db.featYol && Yol.on("namaz")) { val f = (0..4).count { Yol.day().optBoolean("f$it") }; append("Namaz $f/5. ") }
+                append("Dikkat dağıtıcılar $today dk. ")
+                Reels.today().takeIf { it > 0 }?.let { append("$it kısa video. ") }
+                append("Dokun, günü birlikte kapatalım.")
+            }
+            if (send(ctx, "hikaye", true, "Bugünün hikâyesi hazır", body, Intent(ctx, StoryActivity::class.java).putExtra(StoryActivity.OFF, 0))) { markFired("hikaye"); return }
         }
 
         if (!enabled) return
@@ -347,26 +368,6 @@ object Koc {
             }
         }
 
-        // akşam
-        val eveningStart = if (dava && Db.hasLocation) PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)[5] + 30 else 21 * 60 + 30
-        if (min in eveningStart until 23 * 60 + 30 && !fired("evening")) {
-            if (dava) {
-                val (done, total) = Yol.todayScore()
-                val body = buildString {
-                    append("Ahiret Yolum bugün $done/$total. ")
-                    if (!Yol.day().optBoolean("dua")) append("Bugün dua ettin mi? ")
-                    if (Yol.muhasebeOpen() && !Yol.muhasebeDone()) append("Gün bitmeden muhasebe: hesaba çekilmeden önce kendini hesaba çek.")
-                    else append(pick(EVENING_D))
-                }
-                if (send(ctx, "evening", false, "Günün hikâyesi hazır", body + " Dokun, birlikte bakalım.", Intent(ctx, StoryActivity::class.java))) return
-            } else {
-                val today = Stats.distractToday(ctx) / 60_000
-                val saved = Stats.savedMinutes(1)
-                val body = if (today <= 30) "Bugün sosyal medya, video ve oyun sadece $today dk. İyi gidiyorsun; bu özgürlüğün tadını çıkar."
-                    else "Bugün dikkat dağıtıcılarda $today dk." + (if (saved > 0) " Vazgeçtiğin anlarla ~$saved dk kazandın." else "") + " Yarın biraz daha az?"
-                if (send(ctx, "evening", false, "Günün hikâyesi hazır", body + " Dokun, birlikte bakalım.", Intent(ctx, StoryActivity::class.java))) return
-            }
-        }
 
         // olumlu geri bildirim: dünden belirgin az
         if (min in 21 * 60 until 23 * 60 && !fired("good")) {

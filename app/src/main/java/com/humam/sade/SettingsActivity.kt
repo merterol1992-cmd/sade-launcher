@@ -874,6 +874,18 @@ class SettingsActivity : PageActivity() {
         }
         col.addView(grid)
         note("Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: uygulama simgeleri ve kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…).")
+        if (Look.colored) {
+            section("Özel tasarım")
+            toggle("Özel tasarım modu", Db.flag("designMode")) { Db.setFlag("designMode", it) }
+            note("Açıkken ana ekranda, Ahiret Yolum'da ve Görevler'de kartlara dokundukça renk değişir (yeşil, mavi, mor, pembe…); basılı tutunca rengi listeden seçersin. Bu sırada kartlardaki düğmeler çalışmaz; tasarım bitince buradan kapat. Görev gruplarının rengi adlarının yanındaki noktadan.")
+            action("Kart renklerini sıfırla  ›") {
+                slowConfirm("Kart renkleri sıfırlansın mı?", "Bütün kartlar temanın varsayılan rengine döner.", 0) {
+                    val sp = getSharedPreferences("sade", MODE_PRIVATE)
+                    val ed = sp.edit(); sp.all.keys.filter { it.startsWith("fi_cc_") }.forEach { k -> ed.remove(k) }; ed.apply()
+                    toast("Sıfırlandı")
+                }
+            }
+        }
         if (Look.pastel) {
             section("Alan renkleri")
             for ((k, name) in Look.AREAS) {

@@ -105,8 +105,6 @@ class TasksPage(private val a: Activity) {
         list.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.label("Görevler", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        a.paintToggle { refresh() }?.let { head.addView(it.apply { setPadding(0, a.dp(12), a.dp(14), a.dp(12)) }) }
-        if (Look.paintMode) list.post { list.addView(a.label("Renk vermek için Bugün ya da gelen kutusu kartına dokun; gruplar için adının yanındaki noktaya. Bitince \"Bitti\".", 14f, Look.accent).apply { setPadding(0, 0, 0, a.dp(10)) }, 1) }
         head.addView(a.label("+ grup", 15f, Look.gray).apply {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
             setOnClickListener { newGroup() }
