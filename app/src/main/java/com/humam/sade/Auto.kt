@@ -57,7 +57,7 @@ object Auto {
     fun reportKind(pkg: String): Int {
         val o = Db.cfg(pkg).cat
         if (o >= 0) return o
-        if (pkg in NEVER) return COMM
+        if (pkg in NEVER || isPhoneComm(pkg)) return COMM
         if (pkg in AI_PKGS) return AI
         if (pkg in AI_COMPANION_PKGS) return SOCIAL
         val e = Apps.cache.firstOrNull { it.pkg == pkg } ?: return if (pkg in SOCIAL_PKGS) SOCIAL else if (pkg in VIDEO_PKGS) VIDEO else NONE
@@ -90,8 +90,18 @@ object Auto {
 
     fun kindOf(pkg: String): Int = reportKind(pkg).let { if (it == COMM) NONE else it }
 
+    /**
+     * Telefonun kendi kişiler, arama ve SMS uygulamaları: bazıları kendini "sosyal" kategorisinde tanıtır
+     * (ör. Kişiler/Rehber), ama asla dikkat dağıtıcı sayılmaz.
+     */
+    fun isPhoneComm(pkg: String): Boolean {
+        val p = pkg.lowercase()
+        return listOf("contacts", "dialer", ".mms", "messaging", "telecom", "incallui", ".phone", ".sms", "contact").any { p.contains(it) } &&
+            !(pkg in SOCIAL_PKGS || pkg in VIDEO_PKGS)
+    }
+
     fun kind(e: AppEntry): Int {
-        if (e.pkg in NEVER) return NONE
+        if (e.pkg in NEVER || isPhoneComm(e.pkg)) return NONE
         if (e.pkg in AI_PKGS) return AI
         if (e.pkg in SOCIAL_PKGS || e.pkg in AI_COMPANION_PKGS) return SOCIAL
         if (e.pkg in VIDEO_PKGS) return VIDEO
@@ -133,6 +143,12 @@ object Auto {
 
     /** Yeni görülen uygulamaları işler. Kaç uygulamanın yerleştirildiğini döndürür. */
     fun apply(apps: List<AppEntry>): Int {
+        // önceden yanlışlıkla sosyal medya sayılan Kişiler/Telefon/Mesajlar: modlardan çıkar (bir kez)
+        if (!Db.flag("commFix1")) {
+            Db.setFlag("commFix1", true)
+            val wrong = apps.map { it.pkg }.distinct().filter { isPhoneComm(it) && Db.cfg(it).cat < 0 }
+            if (wrong.isNotEmpty()) { for (m in Db.modes) { m.friction.removeAll(wrong.toSet()); m.block.removeAll(wrong.toSet()) }; Db.saveModes() }
+        }
         val seen = Db.autoSeen
         val fresh = apps.filter { !it.work && it.pkg !in seen }.distinctBy { it.pkg }
         if (fresh.isEmpty()) return 0

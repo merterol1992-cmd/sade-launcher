@@ -28,14 +28,20 @@ class HPager(ctx: Context) : FrameLayout(ctx) {
 
     fun add(v: View) {
         pages += v
-        strip.addView(v, LinearLayout.LayoutParams(width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels, LinearLayout.LayoutParams.MATCH_PARENT))
+        val w = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        strip.addView(v, LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.MATCH_PARENT))
+        // şerit ekrandan geniş olmalı; yoksa FrameLayout onu ekran genişliğine sıkıştırır ve ikinci sayfa boş kalır
+        strip.layoutParams = strip.layoutParams.apply { width = w * pages.size }
         paintDots()
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
-        for (p in pages) p.layoutParams = (p.layoutParams as LinearLayout.LayoutParams).apply { width = w }
-        strip.translationX = -page * w.toFloat()
+        post {
+            for (p in pages) p.layoutParams = (p.layoutParams as LinearLayout.LayoutParams).apply { width = w }
+            strip.layoutParams = strip.layoutParams.apply { width = w * pages.size }
+            strip.translationX = -page * w.toFloat()
+        }
     }
 
     private fun paintDots() {
