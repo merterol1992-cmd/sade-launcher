@@ -1241,7 +1241,7 @@ class MainActivity : BaseActivity() {
             Db.favorites = if (fav) Db.favorites - e.key else Db.favorites + e.key
             refreshFavorites()
         }
-        if (fav && Db.favorites.indexOf(e.key) > 0) acts += "Yukarı taşı" to { moveUp(e.key) }
+        if (fav && Db.favorites.size > 1) acts += "Sırala" to { sortFavorites(e.key) }
         acts += "Yeniden adlandır" to {
             ask("Yeni isim (boş = orijinal)", c.name) { s -> Db.edit(e.pkg) { it.name = s }; refreshAll() }
         }
@@ -1342,7 +1342,7 @@ class MainActivity : BaseActivity() {
             Db.favorites = if (fav) Db.favorites - key else Db.favorites + key
             refreshFavorites()
         }
-        if (fav && Db.favorites.indexOf(key) > 0) acts += "Yukarı taşı" to { moveUp(key) }
+        if (fav && Db.favorites.size > 1) acts += "Sırala" to { sortFavorites(key) }
         acts += "Yeniden adlandır" to {
             ask("Klasör adı", name) { n ->
                 if (n.isEmpty() || n in Db.folders) return@ask
@@ -1358,6 +1358,13 @@ class MainActivity : BaseActivity() {
             Db.saveFolders(); refreshAll()
         }
         choose(name, acts.map { it.first }) { acts[it].second() }
+    }
+
+    /** Ana ekrandaki uygulamaları sürükleyerek sırala */
+    private fun sortFavorites(lifted: String?) {
+        val l = Db.favorites
+        val names = l.map { k -> k to (apps.firstOrNull { it.key == k }?.label ?: Db.folders.keys.firstOrNull { it == k } ?: k.substringAfterLast('.')) }
+        Sirala.sheet(this, "Ana ekranı sırala", names, lifted) { res -> Db.favorites = res; refreshFavorites() }
     }
 
     private fun moveUp(key: String) {

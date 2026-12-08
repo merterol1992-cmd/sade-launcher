@@ -156,7 +156,7 @@ class SettingsActivity : PageActivity() {
         Db.pinOn && Db.flag("settingsLock") && System.currentTimeMillis() - unlockedAt > 10 * 60_000L
 
     private fun unlockThen(go: () -> Unit) {
-        val et = EditText(this).apply {
+        val et = styleField(EditText(this)).apply {
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             hint = "PIN"
@@ -164,7 +164,7 @@ class SettingsActivity : PageActivity() {
         android.app.AlertDialog.Builder(this, Look.dialogTheme)
             .setTitle("Ayarlar kilitli")
             .setMessage("Sorumlunun PIN'ini gir.")
-            .setView(et)
+            .setView(fieldBox(et))
             .setCancelable(false)
             .setNegativeButton("Vazgeç") { _, _ -> finish() }
             .setPositiveButton("Aç") { _, _ ->
@@ -756,6 +756,15 @@ class SettingsActivity : PageActivity() {
         val box = pagesBox ?: return
         box.removeAllViews()
         val order = Pages.order()
+        box.addView(label("Sürükleyerek sırala  ›", 15f, Look.accent).apply {
+            setPadding(0, dp(4), 0, dp(10))
+            setOnClickListener {
+                buzz()
+                Sirala.sheet(this@SettingsActivity, "Sayfaları sırala", Pages.order().map { it.toString() to (Pages.NAMES[it] ?: "?") }) { res ->
+                    Pages.setOrder(res.mapNotNull { it.toIntOrNull() }); renderPages()
+                }
+            }
+        })
         order.forEachIndexed { i, k ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(4)) }
             val off = when (k) {

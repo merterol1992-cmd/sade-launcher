@@ -278,23 +278,22 @@ object Arama {
             return
         }
         if (Kisiler.list.isEmpty() || Kisiler.stale()) Kisiler.load(a)
-        val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(20), a.dp(6), a.dp(20), 0) }
-        val q = EditText(a).apply {
-            hint = "İsim ya da numara"; textSize = 16f; setTextColor(Look.fg); setHintTextColor(Look.dim)
-            background = fieldBg(a); setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10)); inputType = InputType.TYPE_CLASS_TEXT
-        }
+        val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(20), a.dp(18), a.dp(20), 0) }
+        box.addView(a.label("Rehberden seç", 17f).apply { setPadding(a.dp(2), 0, 0, a.dp(10)) })
+        val q = a.styleField(EditText(a)).apply { hint = "Ara"; textSize = 15f; isSingleLine = true; inputType = InputType.TYPE_CLASS_TEXT; setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8)) }
         box.addView(q)
-        val res = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(0, a.dp(6), 0, 0) }
-        box.addView(ScrollView(a).apply { addView(res) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(320)))
-        val dlg = AlertDialog.Builder(a, Look.dialogTheme).setTitle("Rehberden seç").setView(box).setNegativeButton("İptal", null).create()
+        val res = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(2), a.dp(4), 0, 0) }
+        box.addView(ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(res) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(240)))
+        val dlg = AlertDialog.Builder(a, Look.dialogTheme).setView(box).setNegativeButton("İptal", null).create()
         fun show(t: String) {
             res.removeAllViews()
             val n = normalize(t.trim())
             val l = if (n.length >= 2) Kisiler.find(n, 30) else Kisiler.list.take(40)
             if (l.isEmpty()) res.addView(a.label("Bulunamadı", 14f, Look.dim).apply { setPadding(0, a.dp(10), 0, 0) })
             for (k in l) res.addView(LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL; setPadding(0, a.dp(9), 0, a.dp(9))
-                addView(a.label(k.name, 16f)); addView(a.label(k.number, 12.5f, Look.dim))
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(8), 0, a.dp(8))
+                addView(a.label(k.name, 15f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(a.label(k.number, 12f, Look.dim).apply { setPadding(a.dp(8), 0, 0, 0) })
                 setOnClickListener { a.buzz(); onPick(k); dlg.dismiss() }
             })
         }

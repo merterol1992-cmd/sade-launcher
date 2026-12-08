@@ -373,8 +373,22 @@ fun Activity.choose(title: String, items: List<String>, onPick: (Int) -> Unit) {
     d.show()
 }
 
+/** Uygulamanın yazı alanı: yumuşak köşeli, ince çerçeveli, sade (bütün sorularda aynı) */
+fun Context.styleField(et: EditText): EditText = et.apply {
+    textSize = 16f; setTextColor(Look.fg); setHintTextColor(Look.dim); typeface = Look.font
+    background = android.graphics.drawable.GradientDrawable().apply {
+        cornerRadius = dp(12).toFloat(); setColor(Look.card); setStroke(dp(1), Look.dim)
+    }
+    setPadding(dp(14), dp(12), dp(14), dp(12))
+}
+
+/** Yazı alanını iletişim kutusunda kenarlardan boşluklu tutar */
+fun Context.fieldBox(et: EditText): android.view.View = android.widget.FrameLayout(this).apply {
+    setPadding(dp(22), dp(10), dp(22), dp(4)); addView(et)
+}
+
 fun Activity.ask(title: String, initial: String, onOk: (String) -> Unit) {
-    val et = EditText(this).apply {
+    val et = styleField(EditText(this)).apply {
         setText(initial)
         setSelection(initial.length)
         isSingleLine = true
@@ -382,7 +396,7 @@ fun Activity.ask(title: String, initial: String, onOk: (String) -> Unit) {
     }
     AlertDialog.Builder(this, Look.dialogTheme)
         .setTitle(title)
-        .setView(et)
+        .setView(fieldBox(et))
         .setNegativeButton("Vazgeç", null)
         .setPositiveButton("Tamam") { _, _ -> onOk(et.text.toString().trim()) }
         .show()
@@ -443,14 +457,14 @@ fun Activity.looseConfirm(title: String, msg: String, seconds: Int = 30, onOk: (
     slowConfirm(title, msg, seconds, force = true) { Db.logInc("loosen"); onOk() }
 
 fun Activity.askPin(title: String, onOk: (String) -> Unit) {
-    val et = EditText(this).apply {
+    val et = styleField(EditText(this)).apply {
         isSingleLine = true
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         hint = "PIN"
     }
     AlertDialog.Builder(this, Look.dialogTheme)
         .setTitle(title)
-        .setView(et)
+        .setView(fieldBox(et))
         .setNegativeButton("Vazgeç", null)
         .setPositiveButton("Tamam") { _, _ -> onOk(et.text.toString()) }
         .show()

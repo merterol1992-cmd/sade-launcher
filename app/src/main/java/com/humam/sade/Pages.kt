@@ -111,66 +111,106 @@ class TasksPage(private val a: Activity) {
         })
         list.addView(head)
 
-        // bugünün işleri (açılır-kapanır); Ahiret Yolu'ndan alınan işler de burada
-        val todays = Goals.today()
-        val picks = if (Db.featYol) runCatching { Yol.init(a); YolBugun.picks() }.getOrDefault(emptyList()) else emptyList()
-        val todayCol = Db.flag("todayCollapsed")
-        val openToday = todays.count { !it.done }
-        val openPicks = picks.count { !YolBugun.done(it.k) }
-        val th = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, a.dp(22), 0, a.dp(6))
-            setOnClickListener { Db.setFlag("todayCollapsed", !todayCol); refresh() }
-        }
-        th.addView(a.label((if (todayCol) "›  " else "") + "BUGÜN", 12f, Look.accent).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        if (openToday + openPicks > 0) th.addView(a.label("${openToday + openPicks}", 12f, Look.dim).apply { setPadding(0, 0, a.dp(14), 0) })
-        th.addView(a.label(if (todayCol) "+" else "−", 22f, Look.gray).apply {
-            setPadding(a.dp(14), 0, a.dp(4), 0)
-            setOnClickListener { Db.setFlag("todayCollapsed", !todayCol); refresh() }
-        })
-        list.addView(th)
-        if (!todayCol) {
-            val tcard = cardBox()
-            for (p in picks.filter { !YolBugun.done(it.k) } + picks.filter { YolBugun.done(it.k) }) tcard.addView(pickRow(p))
-            if (todays.isEmpty() && picks.isEmpty()) {
-                tcard.addView(a.label("Bugün yapacağın işleri ekle. Bir işe uzun basıp \"Bugüne ekle\" de diyebilirsin.", 14f, Look.dim).apply {
-                    setPadding(0, a.dp(10), 0, a.dp(10))
-                    setOnClickListener { addTodayMenu() }
+        // bölümler kişinin sırasıyla (basılı tut › sırala)
+        val sections = linkedMapOf<String, () -> Unit>(
+            "today" to {
+                // bugünün işleri (açılır-kapanır); Ahiret Yolu'ndan alınan işler de burada
+                val todays = Goals.today()
+                val picks = if (Db.featYol) runCatching { Yol.init(a); YolBugun.picks() }.getOrDefault(emptyList()) else emptyList()
+                val todayCol = Db.flag("todayCollapsed")
+                val openToday = todays.count { !it.done }
+                val openPicks = picks.count { !YolBugun.done(it.k) }
+                val th = LinearLayout(a).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, a.dp(22), 0, a.dp(6))
+                    setOnClickListener { Db.setFlag("todayCollapsed", !todayCol); refresh() }
+                    setOnLongClickListener { a.buzz(); sortSections("today"); true }
+                }
+                th.addView(a.label((if (todayCol) "›  " else "") + "BUGÜN", 12f, Look.accent).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                if (openToday + openPicks > 0) th.addView(a.label("${openToday + openPicks}", 12f, Look.dim).apply { setPadding(0, 0, a.dp(14), 0) })
+                th.addView(a.label(if (todayCol) "+" else "−", 22f, Look.gray).apply {
+                    setPadding(a.dp(14), 0, a.dp(4), 0)
+                    setOnClickListener { Db.setFlag("todayCollapsed", !todayCol); refresh() }
                 })
-            } else {
-                for (t in todays.filter { !it.done } + todays.filter { it.done }) tcard.addView(taskRow(t))
-            }
-            tcard.addView(a.label("+  Ekle" + if (Db.featYol) "  ·  Ahiret Yolu'ndan seç" else "", 14f, Look.accent).apply {
-                setPadding(0, a.dp(10), 0, a.dp(8))
-                setOnClickListener { addTodayMenu() }
+                list.addView(th)
+                if (!todayCol) {
+                    val tcard = cardBox()
+                    for (p in picks.filter { !YolBugun.done(it.k) } + picks.filter { YolBugun.done(it.k) }) tcard.addView(pickRow(p))
+                    if (todays.isEmpty() && picks.isEmpty()) {
+                        tcard.addView(a.label("Bugün yapacağın işleri ekle. Bir işe uzun basıp \"Bugüne ekle\" de diyebilirsin.", 14f, Look.dim).apply {
+                            setPadding(0, a.dp(10), 0, a.dp(10))
+                            setOnClickListener { addTodayMenu() }
+                        })
+                    } else {
+                        for (t in todays.filter { !it.done } + todays.filter { it.done }) tcard.addView(taskRow(t))
+                    }
+                    tcard.addView(a.label("+  Ekle" + if (Db.featYol) "  ·  Ahiret Yolu'ndan seç" else "", 14f, Look.accent).apply {
+                        setPadding(0, a.dp(10), 0, a.dp(8))
+                        setOnClickListener { addTodayMenu() }
+                    })
+                    val locks = runCatching { YolBugun.openLocks(a) }.getOrDefault(emptyList())
+                    if (locks.isNotEmpty())
+                        list.addView(a.label("Önce " + locks.joinToString { YolBugun.name(it.k) } + ": bitmeden sosyal medya, video ve oyun kapalı.", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
+                    else if (Db.featTaskGate && openToday > 0) {
+                        list.addView(a.label("Bunlar bitmeden sosyal medya, video ve oyun kapalı.", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
+                    } else if (Db.featTaskGate && todays.isNotEmpty()) {
+                        list.addView(a.label("Bugünün işleri bitti. Sosyal medya serbest (modun izin verdiği kadar).", 12f, Look.accent).apply { setPadding(0, a.dp(6), 0, 0) })
+                    }
+                }
+
+            },
+            "remind" to {
+                // yaklaşan hatırlatıcılar
+                val up = Goals.upcoming().take(5)
+                if (up.isNotEmpty()) {
+                    section("Hatırlatıcılar")
+                    val card = cardBox()
+                    for (t in up) {
+                        val g = Goals.groupOf(t)?.name ?: ""
+                        card.addView(pairRow(t.text, fmtTime.format(Date(t.remindAt)), Look.fg) { taskMenu(t) }.apply {
+                            contentDescription = g
+                        })
+                    }
+                }
+
             })
-            val locks = runCatching { YolBugun.openLocks(a) }.getOrDefault(emptyList())
-            if (locks.isNotEmpty())
-                list.addView(a.label("Önce " + locks.joinToString { YolBugun.name(it.k) } + ": bitmeden sosyal medya, video ve oyun kapalı.", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
-            else if (Db.featTaskGate && openToday > 0) {
-                list.addView(a.label("Bunlar bitmeden sosyal medya, video ve oyun kapalı.", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
-            } else if (Db.featTaskGate && todays.isNotEmpty()) {
-                list.addView(a.label("Bugünün işleri bitti. Sosyal medya serbest (modun izin verdiği kadar).", 12f, Look.accent).apply { setPadding(0, a.dp(6), 0, 0) })
-            }
+        Goals.groups.forEachIndexed { i, g -> sections["g:${g.id}"] = { groupBlock(g, i) } }
+        if (Arama.callsGroup) sections["calls"] = { callsSection() }
+        if (Arama.halGroup) sections["hal"] = { halSection() }
+        if (Fikir.enabled) sections["inbox"] = {
+                // gelen kutusu (en altta): yakalanan fikirler burada ayıklanır (göreve, nota ya da silinir)
+                if (Fikir.enabled) {
+                    val items = Fikir.inbox()
+                    val ih = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6)); setOnLongClickListener { a.buzz(); sortSections("inbox"); true } }
+                    ih.addView(a.label("GELEN KUTUSU" + if (items.isNotEmpty()) "  ${items.size}" else "", 12f, if (items.isNotEmpty()) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    ih.addView(a.label("+ fikir", 15f, Look.gray).apply { setPadding(a.dp(14), a.dp(6), a.dp(4), a.dp(6)); setOnClickListener { FikirActivity.open(a) } })
+                    list.addView(ih)
+                    val ic = cardBox()
+                    if (items.isEmpty()) ic.addView(a.label("Aklına geleni ana ekrandaki ampulle ya da bildirim panelindeki \"Fikir\" kutucuğuyla yakala; burada ayıkla.", 14f, Look.dim).apply {
+                        setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { FikirActivity.open(a) }
+                    })
+                    else {
+                        // her fikre dokun: göreve, bugüne, panoya ya da sohbet konularına taşı; düzenle; sil
+                        val old = System.currentTimeMillis() - 7 * 86_400_000L
+                        val shown = if (inboxAll) items else items.take(5)
+                        for (it in shown) ic.addView(LinearLayout(a).apply {
+                            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                            minimumHeight = a.dp(44)
+                            setOnClickListener { _ -> Fikir.menu(a, it) { refresh() } }
+                            addView(a.label(it.text, 16f, if (it.at < old) Look.gray else Look.fg).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                            addView(a.label(Fikir.KINDS[it.kind.coerceIn(0, 2)].lowercase(Locale("tr")) + "  ›", 12f, Look.dim).apply { setPadding(a.dp(10), 0, 0, 0) })
+                        })
+                        if (items.size > 5) ic.addView(a.label(if (inboxAll) "Daha az göster" else "Tümünü göster (${items.size})", 14f, Look.accent).apply {
+                            setPadding(0, a.dp(6), 0, a.dp(6)); setOnClickListener { inboxAll = !inboxAll; refresh() }
+                        })
+                        ic.addView(a.label("Dokun: göreve, bugüne, panoya ya da sohbet konularına taşı" + if (items.any { it.at < old }) " · gri olanlar bir haftadan eski" else "", 12f, Look.dim).apply { setPadding(0, a.dp(4), 0, a.dp(6)) })
+                    }
+                }
+
+
         }
-
-        // yaklaşan hatırlatıcılar
-        val up = Goals.upcoming().take(5)
-        if (up.isNotEmpty()) {
-            section("Hatırlatıcılar")
-            val card = cardBox()
-            for (t in up) {
-                val g = Goals.groupOf(t)?.name ?: ""
-                card.addView(pairRow(t.text, fmtTime.format(Date(t.remindAt)), Look.fg) { taskMenu(t) }.apply {
-                    contentDescription = g
-                })
-            }
-        }
-
-        Goals.groups.forEachIndexed { i, g -> groupBlock(g, i) }
-
-        callGroups()
+        for (k in Sirala.order("tgOrder", sections.keys.toList())) sections[k]?.invoke()
 
         if (Goals.groups.isEmpty() && !Arama.callsGroup && !Arama.halGroup) {
             list.addView(a.label("Grup yok. Sağ üstten ekle.", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
@@ -217,36 +257,6 @@ class TasksPage(private val a: Activity) {
                 })
             }
         }
-
-        // gelen kutusu (en altta): yakalanan fikirler burada ayıklanır (göreve, nota ya da silinir)
-        if (Fikir.enabled) {
-            val items = Fikir.inbox()
-            val ih = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6)) }
-            ih.addView(a.label("GELEN KUTUSU" + if (items.isNotEmpty()) "  ${items.size}" else "", 12f, if (items.isNotEmpty()) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            ih.addView(a.label("+ fikir", 15f, Look.gray).apply { setPadding(a.dp(14), a.dp(6), a.dp(4), a.dp(6)); setOnClickListener { FikirActivity.open(a) } })
-            list.addView(ih)
-            val ic = cardBox()
-            if (items.isEmpty()) ic.addView(a.label("Aklına geleni ana ekrandaki ampulle ya da bildirim panelindeki \"Fikir\" kutucuğuyla yakala; burada ayıkla.", 14f, Look.dim).apply {
-                setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { FikirActivity.open(a) }
-            })
-            else {
-                // her fikre dokun: göreve, bugüne, panoya ya da sohbet konularına taşı; düzenle; sil
-                val old = System.currentTimeMillis() - 7 * 86_400_000L
-                val shown = if (inboxAll) items else items.take(5)
-                for (it in shown) ic.addView(LinearLayout(a).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = a.dp(44)
-                    setOnClickListener { _ -> Fikir.menu(a, it) { refresh() } }
-                    addView(a.label(it.text, 16f, if (it.at < old) Look.gray else Look.fg).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                    addView(a.label(Fikir.KINDS[it.kind.coerceIn(0, 2)].lowercase(Locale("tr")) + "  ›", 12f, Look.dim).apply { setPadding(a.dp(10), 0, 0, 0) })
-                })
-                if (items.size > 5) ic.addView(a.label(if (inboxAll) "Daha az göster" else "Tümünü göster (${items.size})", 14f, Look.accent).apply {
-                    setPadding(0, a.dp(6), 0, a.dp(6)); setOnClickListener { inboxAll = !inboxAll; refresh() }
-                })
-                ic.addView(a.label("Dokun: göreve, bugüne, panoya ya da sohbet konularına taşı" + if (items.any { it.at < old }) " · gri olanlar bir haftadan eski" else "", 12f, Look.dim).apply { setPadding(0, a.dp(4), 0, a.dp(6)) })
-            }
-        }
-
 
         list.addView(a.label("Dokun: tamamlandı · uzun bas: düzenle, hatırlatıcı, taşı, arşivle", 12f, Look.dim).apply {
             setPadding(0, a.dp(28), 0, 0)
@@ -385,33 +395,55 @@ class TasksPage(private val a: Activity) {
     }
 
     /** Arayacaklarım ve Hal hatır grupları (kaldırılınca kayıtlar silinmez) */
-    private fun callGroups() {
-        if (Arama.callsGroup) {
-            val n = Arama.dueCalls()
-            specialHead("ARAYACAKLARIM" + if (n > 0) "  $n" else "", n > 0) {
-                a.choose("Arayacaklarım", listOf("Kişi ekle", "Grubu Görevler'den kaldır")) { w ->
-                    if (w == 0) Arama.editCall(a, null) { refresh() } else { Arama.callsGroup = false; refresh() }
-                }
+    private fun callsSection() {
+        val n = Arama.dueCalls()
+        specialHead("calls", "ARAYACAKLARIM" + if (n > 0) "  $n" else "", n > 0) {
+            a.choose("Arayacaklarım", listOf("Kişi ekle", "Bölümleri sırala", "Grubu Görevler'den kaldır")) { w ->
+                when (w) { 0 -> Arama.editCall(a, null) { refresh() }; 1 -> sortSections("calls"); else -> { Arama.callsGroup = false; refresh() } }
             }
-            Arama.callsBlock(a, cardBox()) { refresh() }
         }
-        if (Arama.halGroup) {
-            Yol.init(a)
-            val n = Yol.people().count { Yol.due(it) }
-            specialHead("HAL HATIR" + if (n > 0) "  $n" else "", n > 0) {
-                a.choose("Hal hatır", listOf("Kişi ekle", "Grubu Görevler'den kaldır")) { w ->
-                    if (w == 0) Arama.editPerson(a, null) { refresh() } else { Arama.halGroup = false; refresh() }
-                }
+        Arama.callsBlock(a, cardBox()) { refresh() }
+    }
+
+    private fun halSection() {
+        Yol.init(a)
+        val n = Yol.people().count { Yol.due(it) }
+        specialHead("hal", "HAL HATIR" + if (n > 0) "  $n" else "", n > 0) {
+            a.choose("Hal hatır", listOf("Kişi ekle", "Bölümleri sırala", "Grubu Görevler'den kaldır")) { w ->
+                when (w) { 0 -> Arama.editPerson(a, null) { refresh() }; 1 -> sortSections("hal"); else -> { Arama.halGroup = false; refresh() } }
             }
-            Arama.halBlock(a, cardBox()) { refresh() }
-            if (!Db.featYol || !Yol.on("ilgi")) Unit
-            else list.addView(a.label("Bu liste Ahiret Yolum'daki hal hatır listesiyle aynıdır.", 12f, Look.dim).apply { setPadding(0, a.dp(6), 0, 0) })
+        }
+        Arama.halBlock(a, cardBox()) { refresh() }
+        if (Db.featYol && Yol.on("ilgi")) list.addView(a.label("Bu liste Ahiret Yolum'daki hal hatır listesiyle aynıdır.", 12f, Look.dim).apply { setPadding(0, a.dp(6), 0, 0) })
+    }
+
+    /** Görevler'deki bölümleri sürükleyerek sırala */
+    fun sortSections(lifted: String? = null) {
+        val names = linkedMapOf<String, String>("today" to "Bugün")
+        if (Goals.upcoming().isNotEmpty()) names["remind"] = "Hatırlatıcılar"
+        Goals.groups.forEach { names["g:${it.id}"] = it.name }
+        if (Arama.callsGroup) names["calls"] = "Arayacaklarım"
+        if (Arama.halGroup) names["hal"] = "Hal hatır"
+        if (Fikir.enabled) names["inbox"] = "Gelen kutusu"
+        val all = linkedMapOf<String, String>().apply { put("today", ""); put("remind", ""); Goals.groups.forEach { put("g:${it.id}", "") }; put("calls", ""); put("hal", ""); put("inbox", "") }
+        val ord = Sirala.order("tgOrder", all.keys.toList()).filter { it in names }
+        Sirala.sheet(a, "Bölümleri sırala", ord.map { it to names[it]!! }, lifted) { res ->
+            // görünmeyenler eski yerlerine göre korunur
+            val full = Sirala.order("tgOrder", all.keys.toList()).toMutableList()
+            val slots = full.withIndex().filter { it.value in names }.map { it.index }
+            res.forEachIndexed { i, k -> full[slots[i]] = k }
+            Sirala.save("tgOrder", full)
+            // grupların kendi sırası da aynı olsun
+            val gs = res.filter { it.startsWith("g:") }.mapNotNull { k -> Goals.groups.firstOrNull { "g:${it.id}" == k } }
+            if (gs.size == Goals.groups.size) { Goals.groups.clear(); Goals.groups.addAll(gs); Goals.save() }
+            refresh()
         }
     }
 
-    private fun specialHead(t: String, hot: Boolean, menu: () -> Unit) {
+    private fun specialHead(key: String, t: String, hot: Boolean, menu: () -> Unit) {
         list.addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6))
+            setOnLongClickListener { a.buzz(); sortSections(key); true }
             addView(a.label(t, 12f, if (hot) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(a.label("⋯", 20f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { menu() } })
         })
@@ -477,15 +509,12 @@ class TasksPage(private val a: Activity) {
     }
 
     private fun groupMenu(g: Goal) {
-        a.choose(g.name, listOf("Yeniden adlandır", "Tamamlananları arşive taşı", "Yukarı taşı", "Grubu sil", "Renk")) { w ->
+        a.choose(g.name, listOf("Yeniden adlandır", "Tamamlananları arşive taşı", "Bölümleri sırala", "Grubu sil", "Renk")) { w ->
             when (w) {
                 4 -> pickColor(g)
                 0 -> a.ask("Grup adı", g.name) { n -> if (n.isNotEmpty()) { g.name = n; Goals.save(); refresh() } }
                 1 -> { g.tasks.filter { it.done }.forEach { it.archived = true }; Goals.save(); refresh() }
-                2 -> {
-                    val i = Goals.groups.indexOf(g)
-                    if (i > 0) { Goals.groups.removeAt(i); Goals.groups.add(i - 1, g); Goals.save(); refresh() }
-                }
+                2 -> sortSections("g:${g.id}")
                 3 -> android.app.AlertDialog.Builder(a, Look.dialogTheme)
                     .setTitle("${g.name} silinsin mi?")
                     .setMessage("İçindeki ${g.tasks.size} iş de silinir.")

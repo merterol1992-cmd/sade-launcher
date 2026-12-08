@@ -288,7 +288,7 @@ class BoardEditor(
     }
 
     private fun editNote(item: BItem?) {
-        val et = EditText(a).apply {
+        val et = a.styleField(EditText(a)).apply {
             setText(item?.text ?: "")
             minLines = 3
             gravity = Gravity.TOP or Gravity.START
@@ -296,7 +296,7 @@ class BoardEditor(
         }
         android.app.AlertDialog.Builder(a, Look.dialogTheme)
             .setTitle(if (item == null) "Yeni not" else "Not")
-            .setView(et)
+            .setView(a.fieldBox(et))
             .setNegativeButton("Vazgeç", null)
             .setPositiveButton("Kaydet") { _, _ ->
                 val t = et.text.toString().trim()

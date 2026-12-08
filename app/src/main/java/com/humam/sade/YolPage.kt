@@ -103,49 +103,62 @@ class YolPage(private val a: Activity) {
         if (Yol.on("muhasebe")) niyetBlock(o)
         if (Yol.on("muhasebe") && Yol.muhasebeOpen() && !Yol.muhasebeDone(o)) muhasebeBlock(o)
 
-        // dört grup; İbadet açık, diğerleri kapalı gelir (kapalıyken tek satır özet)
-        val zs = Yol.zikirItems().withIndex().count { (i, z) -> o.optInt("z$i") >= z.second }
-        val farz = (0..4).count { o.optBoolean("f$it") }
-        if (group("g_ibadet", "İbadet", listOfNotNull(
-                if (Yol.on("namaz")) "farz $farz/5" else null,
-                if (o.optBoolean("dua")) "dua ✓" else "dua",
-                if (Yol.on("zikir")) "zikir $zs/${Yol.zikirItems().size}" else null).joinToString(" · "), true)) {
-            area = "ibadet"
-            if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat") || Yol.on("nafile")) { key = "namaz"; namazBlock(o); key = "" }
-            area = "dua"
-            run { key = "dua"; duaBlock(o); key = "" }
-            if (Yol.on("zikir")) { key = "zikir"; zikirBlock(o); key = "" }
-        }
-        if ((Yol.on("kuran") || Yol.on("meal") || Yol.on("ezber")) && group("g_kuran", "Kur'an", listOfNotNull(
-                if (Yol.on("kuran")) "${o.optInt("kuran")}/${Yol.kuranGoal} sayfa" else null,
-                if (Yol.on("meal")) "meal ${o.optInt("meal")}/${Yol.mealGoal}" else null,
-                if (Yol.on("ezber")) Yol.ezberler().count { Yol.ezberDue(it) }.takeIf { it > 0 }?.let { "ezber $it tekrar" } else null).joinToString(" · "), false)) {
-            area = "kuran"
-            if (Yol.on("kuran")) { key = "kuran"; kuranBlock(o); key = "" }
-            if (Yol.on("meal")) { key = "meal"; mealBlock(o); key = "" }
-            if (Yol.on("ezber")) { key = "ezber"; ezberBlock(o); key = "" }
-        }
-        if ((Yol.on("hadis") || Yol.on("arapca") || Yol.on("kitap")) && group("g_ilim", "İlim", listOfNotNull(
-                if (Yol.on("hadis")) (if (o.optBoolean("hadis")) "hadis ✓" else "hadis") else null,
-                if (Yol.on("kitap")) "kitap ${o.optInt("kitap")}/${Yol.kitapGoal}" else null).joinToString(" · "), false)) {
-            area = "ilim"
-            if (Yol.on("hadis")) { key = "hadis"; hadisBlock(o); key = "" }
-            if (Yol.on("arapca")) { key = "arapca"; arapcaBlock(o); key = "" }
-            if (Yol.on("kitap")) { key = "kitap"; kitapBlock(o); key = "" }
-        }
-        val dueP = Yol.people().count { Yol.due(it) }
-        if ((Yol.on("oruc") || Yol.on("infak", false) || Yol.on("spor")) && group("g_hayat", "Hayat", listOfNotNull(
-                if (Yol.on("oruc") && o.optBoolean("oruc")) "oruçlu" else null,
-                if (Yol.on("spor")) "spor ${Yol.sporThisWeek()}/${Yol.sporGoal}" else null).joinToString(" · "), false)) {
-            area = "kardes"
-            if (Yol.on("infak", false)) infakBlock(o)
-            area = "ibadet"
-            if (Yol.on("oruc")) orucBlock(o)
-            area = "genel"
-            if (Yol.on("spor")) sporBlock(o)
-        }
-        // hal hatır: bir görev gibi, en altta ve hep açık
-        if (Yol.on("ilgi")) { area = "kardes"; ilgiBlock(); area = "genel" }
+        // gruplar kişinin sırasıyla (grup başlığına basılı tut › sırala)
+        val groups = linkedMapOf<String, () -> Unit>(
+            "g_ibadet" to {
+                // dört grup; İbadet açık, diğerleri kapalı gelir (kapalıyken tek satır özet)
+                val zs = Yol.zikirItems().withIndex().count { (i, z) -> o.optInt("z$i") >= z.second }
+                val farz = (0..4).count { o.optBoolean("f$it") }
+                if (group("g_ibadet", "İbadet", listOfNotNull(
+                        if (Yol.on("namaz")) "farz $farz/5" else null,
+                        if (o.optBoolean("dua")) "dua ✓" else "dua",
+                        if (Yol.on("zikir")) "zikir $zs/${Yol.zikirItems().size}" else null).joinToString(" · "), true)) {
+                    area = "ibadet"
+                    if (Yol.on("namaz") || Yol.on("sunnet") || Yol.on("tesbihat") || Yol.on("nafile")) { key = "namaz"; namazBlock(o); key = "" }
+                    area = "dua"
+                    run { key = "dua"; duaBlock(o); key = "" }
+                    if (Yol.on("zikir")) { key = "zikir"; zikirBlock(o); key = "" }
+                }
+            },
+            "g_kuran" to {
+                if ((Yol.on("kuran") || Yol.on("meal") || Yol.on("ezber")) && group("g_kuran", "Kur'an", listOfNotNull(
+                        if (Yol.on("kuran")) "${o.optInt("kuran")}/${Yol.kuranGoal} sayfa" else null,
+                        if (Yol.on("meal")) "meal ${o.optInt("meal")}/${Yol.mealGoal}" else null,
+                        if (Yol.on("ezber")) Yol.ezberler().count { Yol.ezberDue(it) }.takeIf { it > 0 }?.let { "ezber $it tekrar" } else null).joinToString(" · "), false)) {
+                    area = "kuran"
+                    if (Yol.on("kuran")) { key = "kuran"; kuranBlock(o); key = "" }
+                    if (Yol.on("meal")) { key = "meal"; mealBlock(o); key = "" }
+                    if (Yol.on("ezber")) { key = "ezber"; ezberBlock(o); key = "" }
+                }
+            },
+            "g_ilim" to {
+                if ((Yol.on("hadis") || Yol.on("arapca") || Yol.on("kitap")) && group("g_ilim", "İlim", listOfNotNull(
+                        if (Yol.on("hadis")) (if (o.optBoolean("hadis")) "hadis ✓" else "hadis") else null,
+                        if (Yol.on("kitap")) "kitap ${o.optInt("kitap")}/${Yol.kitapGoal}" else null).joinToString(" · "), false)) {
+                    area = "ilim"
+                    if (Yol.on("hadis")) { key = "hadis"; hadisBlock(o); key = "" }
+                    if (Yol.on("arapca")) { key = "arapca"; arapcaBlock(o); key = "" }
+                    if (Yol.on("kitap")) { key = "kitap"; kitapBlock(o); key = "" }
+                }
+            },
+            "g_hayat" to {
+                val dueP = Yol.people().count { Yol.due(it) }
+                if ((Yol.on("oruc") || Yol.on("infak", false) || Yol.on("spor")) && group("g_hayat", "Hayat", listOfNotNull(
+                        if (Yol.on("oruc") && o.optBoolean("oruc")) "oruçlu" else null,
+                        if (Yol.on("spor")) "spor ${Yol.sporThisWeek()}/${Yol.sporGoal}" else null).joinToString(" · "), false)) {
+                    area = "kardes"
+                    if (Yol.on("infak", false)) infakBlock(o)
+                    area = "ibadet"
+                    if (Yol.on("oruc")) orucBlock(o)
+                    area = "genel"
+                    if (Yol.on("spor")) sporBlock(o)
+                }
+            },
+            "ilgi" to {
+                // hal hatır: bir görev gibi, en altta ve hep açık
+                if (Yol.on("ilgi")) { area = "kardes"; ilgiBlock(); area = "genel" }
+            })
+        for (k in Sirala.order("ygOrder", groups.keys.toList())) groups[k]?.invoke()
         if (Yol.on("muhasebe") && Yol.muhasebeOpen() && Yol.muhasebeDone(o)) {
             section("Gün sonu muhasebesi")
             list.addView(card().apply {
@@ -178,8 +191,16 @@ class YolPage(private val a: Activity) {
             addView(a.label(if (summary.isNotEmpty()) "  $summary" else "", 13f, Look.gray).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(a.label(if (open) "−" else "+", 20f, if (Look.pastel) Look.areaColor(ga) else G))
             setOnClickListener { a.buzz(); Yol.setCollapsed(key, open); refresh() }
+            setOnLongClickListener { a.buzz(); sortGroups(key); true }
         }, lp(22))
         return open
+    }
+
+    /** Ahiret Yolum gruplarını sürükleyerek sırala */
+    private fun sortGroups(lifted: String?) {
+        val names = linkedMapOf("g_ibadet" to "İbadet", "g_kuran" to "Kur'an", "g_ilim" to "İlim", "g_hayat" to "Hayat", "ilgi" to "Hal hatır")
+        val ord = Sirala.order("ygOrder", names.keys.toList())
+        Sirala.sheet(a, "Grupları sırala", ord.map { it to names[it]!! }, lifted) { res -> Sirala.save("ygOrder", res); refresh() }
     }
 
     /** Bugün: günün halkası, sıradaki vakit, en uzun seri */
@@ -1007,10 +1028,9 @@ class YolPage(private val a: Activity) {
     // ---------------------------------------------------------------- yardımcılar
 
     private fun askNum(title: String, cur: Int, onOk: (Int) -> Unit) {
-        val et = EditText(a).apply {
+        val et = a.styleField(EditText(a)).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setText(cur.toString()); setSelection(text.length)
-            setTextColor(Look.fg)
         }
         val box = LinearLayout(a).apply { setPadding(a.dp(20), a.dp(8), a.dp(20), 0); addView(et, LinearLayout.LayoutParams(MATCH, WRAP)) }
         AlertDialog.Builder(a, Look.dialogTheme).setTitle(title).setView(box)
@@ -1029,6 +1049,7 @@ class YolPage(private val a: Activity) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, a.dp(22), 0, a.dp(6))
             setOnClickListener { a.buzz(); Yol.setCollapsed(key, open); refresh() }
+            if (key == "ilgi") setOnLongClickListener { a.buzz(); sortGroups("ilgi"); true }
         }
         th.addView(a.label((if (open) "▾ " else "▸ ") + title.uppercase(java.util.Locale("tr")), 12f, if (accent) G else Look.gray).apply {
             letterSpacing = 0.12f

@@ -54,9 +54,8 @@ abstract class PageActivity : BaseActivity() {
 
     protected fun field(hint: String, value: String, kind: Int = InputType.TYPE_CLASS_TEXT): EditText {
         col.addView(label(hint, 13f, Look.gray).apply { setPadding(0, dp(10), 0, 0) })
-        val et = EditText(this).apply {
+        val et = styleField(EditText(this)).apply {
             setText(value)
-            setTextColor(Look.fg)
             textSize = 17f * Look.scale
             isSingleLine = true
             inputType = kind
