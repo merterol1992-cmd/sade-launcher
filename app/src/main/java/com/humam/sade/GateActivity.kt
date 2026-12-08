@@ -389,8 +389,9 @@ class GateActivity : BaseActivity() {
         val minutes = if (re > 0) minOf(minutes0, ((re - now) / 60_000L + 1).toInt()) else minutes0
         Db.closeWorkSession(pkg, now)
         Db.setSession(pkg, now, now + minutes * 60_000L)
+        // önceki iş/ders oturumunun işareti yeni boş vakit oturumuna geçmesin (yoksa hak ve engel atlanır)
+        Db.setWork(pkg, work)
         if (work) {
-            Db.setWork(pkg, true)
             Db.addWorkSession(pkg, now, now + minutes * 60_000L)
             Db.logAdd("workmin", minutes)
         }
@@ -503,7 +504,7 @@ class GateActivity : BaseActivity() {
                         Db.setOverPass(pkg, now + 15 * 60_000L)
                         // oturum da açılır: bekletmeli kategori/uygulama kuralı 15 dk içinde yeniden bekleme ekranı açmasın
                         Db.closeWorkSession(pkg, now)
-                        Db.setSession(pkg, now, now + 15 * 60_000L)
+                        Db.setSession(pkg, now, now + 15 * 60_000L); Db.setWork(pkg, false)
                         over?.let { Plan.logLoosen("Hak/engel", Apps.labelOf(this, pkg), 4, now + 15 * 60_000L) }
                         Db.logInc("i3"); Db.incOpen(pkg); Db.logInc("open")
                         FocusService.poke(); toast("15 dk · Allah kabul etsin")
