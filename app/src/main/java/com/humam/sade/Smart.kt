@@ -215,9 +215,11 @@ object Smart {
                 else f += Finding("Gerekli uygulamayı işin kadar kullandın", "Bu hafta yoklamada $bt kez \"bitir\" dedin. Akıllı oturum tutuyor.", 0)
             }
             val lr = Reels.sum("ltReel", 7)
-            if (lr >= 3) f += Finding("Bağlantıdan kısa videoya", "Bu hafta $lr kez bağlantı ya da iş/ders ile açtığın uygulamada kısa videoya kaydın ve kapatıldın. Bağlantıdaki videoyu izleyip çıkmak alışkanlık olunca bu sayı düşer.", 1)
+            if (lr >= 3) f += Finding("Gerekli uygulamada kısa videoya", "Bu hafta $lr kez niyetle açtığın gerekli uygulamada kısa videoya kaydın ve kapatıldın. Açtığın videoyu izleyip çıkmak alışkanlık olunca bu sayı düşer.", 1)
             if (wk >= 3) f += Finding("Tarayıcıdan kaçış", "Bu hafta $wk kez tarayıcıdan dikkat dağıtıcı bir siteye girip kapatıldın. Uygulama kapalıyken site de kapalı sayılır.", 1)
         }
+        BugunPlan.recurring().take(2).forEach { (day, seg, op) -> f += Finding("Tekrar eden değişiklik: $day", "Son haftalarda ${day.lowercase(java.util.Locale("tr"))} günleri \"$seg\" dilimini $op. Hep böyleyse Soruları yeniden yanıtla; plan bu saatlerle kurulsun (yarından geçerli).", 1) }
+        Reels.sum("planLoose", 7).let { if (it >= 3) f += Finding("Bugünlük gevşetme sık", "Bu hafta $it kez günün planını gevşettin. Gerçekten günlerin değiştiyse saatleri kalıcı güncelleyelim; değilse plan anlamını yitirir.", 2) }
         if (s.ybMan >= 4) f += Finding("Elle tamamlama sık", "Bu hafta ${s.ybMan} kez \"başka yerde yaptım\" dedin. Doğruysa sorun yok; değilse kilit anlamını yitirir.", 1)
         return f
     }

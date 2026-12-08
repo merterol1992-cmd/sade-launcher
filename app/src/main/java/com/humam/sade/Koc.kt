@@ -389,7 +389,9 @@ object Koc {
             // dün akşam hikâyede seçilen niyet
             val ny = Yol.niyet(Yol.day()).ifEmpty { null } ?: Db.flagStr("niyetYarin").split('|').takeIf { it.size == 2 && it[0] == Db.today() }?.get(1)
             val body1 = if (ny != null) "Bugünün niyeti: $ny. Bismillah.\n\n$body" else body
-            val body2 = if (tasks.isNotEmpty()) "$body1\n\nBugünün işleri:\n$tasks" else body1
+            val body2a = if (tasks.isNotEmpty()) "$body1\n\nBugünün işleri:\n$tasks" else body1
+            // bu günde planı hep aynı şekilde değiştiriyorsa sabah hatırlat (akıllı plan esnekliği)
+            val body2 = runCatching { BugunPlan.todayHint() }.getOrNull()?.let { "$body2a\n\n$it" } ?: body2a
             send(ctx, "morning", false, if (dava) "Günün tavsiyesi" else "Günaydın", body2,
                 if (dava) Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL) else null)
         }

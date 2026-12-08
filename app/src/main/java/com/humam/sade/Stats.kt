@@ -55,7 +55,8 @@ object Stats {
     fun catTodayMs(ctx: Context, k: Int): Long {
         val raw = Usage.today(ctx).perApp.filter { Auto.kindOf(it.key) == k }.values.sum()
         val exempt = workUsed(ctx).filter { Auto.kindOf(it.key) == k }.values.sum()
-        return (raw - exempt).coerceAtLeast(0L)
+        // tarayıcıda bu türden sitelerde geçen süre de sayılır
+        return (raw - exempt).coerceAtLeast(0L) + Oturum.webKindMs(k)
     }
 
     private fun byCat(perApp: Map<String, Long>): Map<Int, Long> {

@@ -132,26 +132,74 @@ object Oturum {
         "com.opera.browser" to "com.opera.browser:id/url_field"
     )
 
-    /** Site → aynı işi gören uygulama (kurallar o uygulamanınkiyle aynı işler) */
+    /** Site → aynı işi gören uygulama ve tür. Uygulaması olmayanlar için "web.<tür>" (kuralı türünden). */
     private val SITES = listOf(
-        "youtube.com" to "com.google.android.youtube", "youtu.be" to "com.google.android.youtube",
-        "instagram.com" to "com.instagram.android", "tiktok.com" to "com.zhiliaoapp.musically",
-        "facebook.com" to "com.facebook.katana", "x.com" to "com.twitter.android", "twitter.com" to "com.twitter.android",
-        "reddit.com" to "com.reddit.frontpage", "twitch.tv" to "tv.twitch.android.app", "netflix.com" to "com.netflix.mediaclient"
+        Triple("youtube.com", "com.google.android.youtube", Auto.VIDEO), Triple("youtu.be", "com.google.android.youtube", Auto.VIDEO),
+        Triple("instagram.com", "com.instagram.android", Auto.SOCIAL), Triple("tiktok.com", "com.zhiliaoapp.musically", Auto.VIDEO),
+        Triple("facebook.com", "com.facebook.katana", Auto.SOCIAL), Triple("fb.com", "com.facebook.katana", Auto.SOCIAL),
+        Triple("x.com", "com.twitter.android", Auto.SOCIAL), Triple("twitter.com", "com.twitter.android", Auto.SOCIAL),
+        Triple("reddit.com", "com.reddit.frontpage", Auto.SOCIAL), Triple("snapchat.com", "com.snapchat.android", Auto.SOCIAL),
+        Triple("pinterest.com", "com.pinterest", Auto.SOCIAL), Triple("threads.net", "com.instagram.barcelona", Auto.SOCIAL),
+        Triple("tumblr.com", "web.social", Auto.SOCIAL), Triple("9gag.com", "web.social", Auto.SOCIAL), Triple("eksisozluk.com", "web.social", Auto.SOCIAL),
+        Triple("twitch.tv", "tv.twitch.android.app", Auto.VIDEO), Triple("kick.com", "web.video", Auto.VIDEO),
+        Triple("netflix.com", "com.netflix.mediaclient", Auto.VIDEO), Triple("dailymotion.com", "com.dailymotion.dailymotion", Auto.VIDEO),
+        Triple("disneyplus.com", "com.disney.disneyplus", Auto.VIDEO), Triple("primevideo.com", "web.video", Auto.VIDEO),
+        Triple("poki.com", "web.game", Auto.GAME), Triple("crazygames.com", "web.game", Auto.GAME), Triple("miniclip.com", "web.game", Auto.GAME),
+        Triple("y8.com", "web.game", Auto.GAME), Triple("friv.com", "web.game", Auto.GAME), Triple("kizi.com", "web.game", Auto.GAME),
+        Triple("coolmathgames.com", "web.game", Auto.GAME), Triple("armorgames.com", "web.game", Auto.GAME), Triple("kongregate.com", "web.game", Auto.GAME),
+        Triple("agame.com", "web.game", Auto.GAME), Triple("silvergames.com", "web.game", Auto.GAME), Triple("gamezop.com", "web.game", Auto.GAME),
+        Triple("oyunskor.com", "web.game", Auto.GAME), Triple("oyunu.com.tr", "web.game", Auto.GAME), Triple("kraloyun.com", "web.game", Auto.GAME),
+        Triple("chess.com", "web.game", Auto.GAME), Triple("lichess.org", "web.game", Auto.GAME), Triple("slither.io", "web.game", Auto.GAME),
+        Triple("krunker.io", "web.game", Auto.GAME), Triple("agar.io", "web.game", Auto.GAME)
     )
 
-    /** Adres çubuğundaki metinden site; eşleşen uygulama paketi ya da null */
-    fun siteApp(urlText: String): Pair<String, String>? {
-        val host = urlText.trim().lowercase()
-            .removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore('?').removePrefix("www.").removePrefix("m.")
-        if (host.isEmpty() || ' ' in host) return null
-        val hit = SITES.firstOrNull { (d, _) -> host == d || host.endsWith(".$d") } ?: return null
-        return hit.first to hit.second
+    class Site(val host: String, val app: String, val kind: Int, val short: Boolean)
+
+    /** Adres çubuğundaki metinden site; eşleşmezse null. short: kısa video yolu (/shorts, /reels, tiktok) */
+    fun site(urlText: String): Site? {
+        val t = urlText.trim().lowercase().removePrefix("https://").removePrefix("http://")
+        val host = t.substringBefore('/').substringBefore('?').removePrefix("www.").removePrefix("m.")
+        if (host.isEmpty() || ' ' in host || '.' !in host) return null
+        val hit = SITES.firstOrNull { (d, _, _) -> host == d || host.endsWith(".$d") } ?: return null
+        val path = t.substringAfter('/', "")
+        val short = hit.second == "com.zhiliaoapp.musically" || path.startsWith("shorts") || path.startsWith("reel") || path.startsWith("reels")
+        return Site(hit.first, hit.second, hit.third, short)
     }
+
+    /** Bugün bu uygulamanın sitesinde geçen süre (iş/ders hariç) */
+    fun webMs(app: String): Long = Db.logDay(Db.today()).optLong("wms:$app") * 1000L
+    fun addWeb(app: String, sec: Int) { if (sec > 0) Db.logAdd("wms:$app", sec) }
+
+    /** Bugün bir türdeki sitelerde geçen süre */
+    fun webKindMs(kind: Int): Long {
+        val o = Db.logDay(Db.today()); var sum = 0L
+        for (k in o.keys()) if (k.startsWith("wms:")) {
+            val app = k.removePrefix("wms:")
+            val kk = when (app) { "web.game" -> Auto.GAME; "web.social" -> Auto.SOCIAL; "web.video" -> Auto.VIDEO; else -> Auto.kindOf(app) }
+            if (kk == kind) sum += o.optLong(k) * 1000L
+        }
+        return sum
+    }
+
+    // ---------------------------------------------------------------- tanınmayan tarayıcı
+
+    private var browserSet: Set<String>? = null
+    /** Web bağlantılarını açabilen bütün uygulamalar (gerçek tarayıcılar) */
+    fun browsers(ctx: android.content.Context): Set<String> = browserSet ?: runCatching {
+        val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com"))
+            .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+        ctx.packageManager.queryIntentActivities(i, android.content.pm.PackageManager.MATCH_ALL).map { it.activityInfo.packageName }
+            .filter { it != ctx.packageName }.toSet()
+    }.getOrDefault(emptySet()).also { browserSet = it }
+
+    /** Sitesini okuyamadığımız tarayıcı */
+    fun unknownBrowser(ctx: android.content.Context, pkg: String): Boolean = pkg !in URL_BAR && pkg in browsers(ctx)
+
+    fun needed(pkg: String): Boolean = runCatching { pkg in Smart.profile.needed }.getOrDefault(false)
 
     /** Haftalık değerlendirme için özet */
     fun weekly(): JSONObject = JSONObject()
         .put("link", Reels.sum("linkOpen", 7)).put("light", Reels.sum("lightOpen", 7))
         .put("devam", Reels.sum("ltDevam", 7)).put("bitir", Reels.sum("ltBitir", 7))
-        .put("sure", Reels.sum("ltSure", 7)).put("web", Reels.sum("webKick", 7))
+        .put("sure", Reels.sum("ltSure", 7)).put("web", Reels.sum("webKick", 7)).put("webCard", Reels.sum("webCard", 7))
 }

@@ -333,7 +333,8 @@ class SmartActivity : BaseActivity() {
         // az kullanılsa da çoğu kişinin iş/ders için açtığı uygulamalar (tarayıcı, YouTube, mesajlaşma…)
         val shown = list.map { it.first }.toSet()
         val installed = Apps.cache.map { it.pkg }.toSet()
-        val common = WORK_APPS.filter { it in installed && it !in shown }
+        // sitesini okuyamadığımız tarayıcılar da burada: işaretlenmezse kısıtlı saatte kapalı
+        val common = (WORK_APPS + Oturum.browsers(this).filter { it !in WORK_APPS }).filter { it in installed && it !in shown }
         if (common.isNotEmpty()) {
             space(10)
             note("Genelde iş ve ders için kullanılanlar", Look.gray)
@@ -345,7 +346,7 @@ class SmartActivity : BaseActivity() {
         val risky = prof.needed.filter { Auto.kindOf(it) in intArrayOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME) || it in Oturum.BROWSERS }
         if (risky.isNotEmpty()) {
             space(10)
-            note("Bunlarda (${risky.take(3).joinToString { Apps.labelOf(this, it) }}${if (risky.size > 3) "…" else ""}) işin genelde ne kadar sürer? Bağlantıdan açınca hiç sormam, ana ekrandan açınca tek dokunuşla niyet sorarım; bu süre dolunca \"hâlâ işin için mi?\" diye yoklarım. Cevaplarına göre süre kendini ayarlar.", Look.gray)
+            note("Bunlarda (${risky.take(3).joinToString { Apps.labelOf(this, it) }}${if (risky.size > 3) "…" else ""}) işin genelde ne kadar sürer? Açarken geri sayım yerine tek dokunuşla niyet sorarım; bu süre dolunca \"hâlâ işin için mi?\" diye yoklarım. Cevaplarına göre süre kendini ayarlar.", Look.gray)
             val cur = Db.flagInt("ntT").takeIf { it > 0 } ?: 30
             for (m in intArrayOf(10, 20, 30, 45)) option("$m dakika", null, cur == m) { Db.setFlagInt("ntT", m); render() }
         }
@@ -496,7 +497,8 @@ class SmartActivity : BaseActivity() {
             val loosen = weekly && (pl.optJSONArray("diff")?.toString()?.contains("bir adım geri") == true)
             // yeni hafta yalnızca ilk kurulumda ve haftalık kontrolde başlar; soruları yeniden yanıtlamak haftayı değiştirmez
             val first = Smart.current == null
-            val doIt = { Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first); buzz(); toast(if (weekly || first) "Plan başladı" else "Plan güncellendi"); showHome() }
+            // soruları yeniden yanıtlamak bugünü gevşetmenin yolu olmasın: bugün eski saatlerle biter, yeni saatler yarından
+            val doIt = { if (!weekly && !first && !BugunPlan.edited()) BugunPlan.save(BugunPlan.base()); Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first); buzz(); toast(if (weekly || first) "Plan başladı" else "Plan güncellendi"); showHome() }
             if (loosen) looseConfirm("Bazı kısıtlar gevşiyor", "Geçen haftaya göre bir adım geri çekiliyor.") { doIt() } else doIt()
         }
     }
@@ -527,6 +529,8 @@ class SmartActivity : BaseActivity() {
                 addView(label(sg.what, 13f, Look.gray))
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         }
+        bigAction(if (BugunPlan.edited()) "Bugün planım farklı · düzenlendi" else "Bugün planım farklı",
+            "Yalnızca bugün: saatleri kaydır; serbest süre artmaz, yarın normale döner") { homeSub { pToday() } }
         Smart.myWhy().takeIf { it.isNotEmpty() }?.let { note("Kendi sözün: \u201c$it\u201d", Look.accent) }
         space(14)
         if (Smart.pendingPlan != null) {
@@ -584,6 +588,55 @@ class SmartActivity : BaseActivity() {
                     }
                 }, defSleep / 60, defSleep % 60, true).apply { setTitle("$name: yatış") }.show()
             }, defWake / 60, defWake % 60, true).apply { setTitle(if (w == 0) "$name: kalkış (sahur)" else "$name: kalkış") }.show()
+        }
+    }
+
+    /** Bugünlük plan düzenleme */
+    private fun pToday() {
+        h1("Bugün planım farklı")
+        p("Yalnızca bugün için. Serbest saat artmaz, başka saate kayar; yatış en çok 1 saat ileri alınır; geçmiş saatler değişmez. Gevşeten değişiklik 30 sn bekletir. Yarın plan kendiliğinden normale döner.")
+        space(8)
+        val cal = java.util.Calendar.getInstance()
+        val base = BugunPlan.base(cal); val cur = BugunPlan.current(cal)
+        val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        val segs = BugunPlan.segs(cur).filter { it.to > nowMin }
+        if (segs.isEmpty()) p("Bugün için değiştirilecek saat kalmadı.")
+        for (sg in segs) {
+            val changed = (sg.from / BugunPlan.CELL until sg.to / BugunPlan.CELL).any { cur[it] != base[it] }
+            val what = if (sg.mode < 0) "plan dilimi yok" else Db.mode(sg.mode)?.let { Smart.describe(it) } ?: ""
+            option("${Smart.hh(sg.from)}–${Smart.hh(sg.to)}  ·  ${sg.name}" + if (changed) "  (bugün değişti)" else "", what, changed) { segMenu(sg, cur, base, nowMin) }
+        }
+        if (BugunPlan.edited()) {
+            space(10)
+            textLink("Bugünü plana döndür") {
+                val go = { BugunPlan.clear(); toast("Bugün yine plandaki gibi"); homeSub { pToday() } }
+                if (BugunPlan.loosens(cur, base, nowMin)) looseConfirm("Plana dönülsün mü?", "Plandaki saatlere dönmek bugün bazı saatleri gevşetiyor.") { go() } else go()
+            }
+        }
+        BugunPlan.recurring().takeIf { it.isNotEmpty() }?.let { r ->
+            space(10)
+            note("Tekrar edenler: " + r.joinToString(" · ") { "${it.first} ${it.second} ${it.third}" } + ". Kalıcı olsun istersen Soruları yeniden yanıtla; yeni saatler yarından geçerli olur.", Look.gray)
+        }
+    }
+
+    private fun segMenu(sg: BugunPlan.Seg, cur: IntArray, base: IntArray, nowMin: Int) {
+        val ops = listOf(
+            Triple("30 dk erkene al", "erkene aldın") { BugunPlan.shift(cur, sg, -30) },
+            Triple("1 saat erkene al", "erkene aldın") { BugunPlan.shift(cur, sg, -60) },
+            Triple("30 dk geç saate al", "geç saate aldın") { BugunPlan.shift(cur, sg, 30) },
+            Triple("1 saat geç saate al", "geç saate aldın") { BugunPlan.shift(cur, sg, 60) },
+            Triple("30 dk erken bitsin", "erken bitirdin") { BugunPlan.moveEnd(cur, sg, sg.to - 30) },
+            Triple("1 saat erken bitsin", "erken bitirdin") { BugunPlan.moveEnd(cur, sg, sg.to - 60) },
+            Triple("30 dk geç bitsin", "uzattın") { BugunPlan.moveEnd(cur, sg, sg.to + 30) },
+            Triple("1 saat geç bitsin", "uzattın") { BugunPlan.moveEnd(cur, sg, sg.to + 60) })
+        choose("${Smart.hh(sg.from)}–${Smart.hh(sg.to)} · ${sg.name}", ops.map { it.first }) { k ->
+            val (_, op, f) = ops[k]
+            val nw = f()
+            if (nw == null) { toast("Bu değişiklik olmuyor"); return@choose }
+            BugunPlan.check(cur, nw, base, nowMin)?.let { toast(it); return@choose }
+            val loose = BugunPlan.loosens(cur, nw, nowMin)
+            val go = { BugunPlan.save(nw); BugunPlan.log(sg, op, loose); toast("Bugünkü plan güncellendi"); homeSub { pToday() } }
+            if (loose) looseConfirm("Bugünkü plan gevşesin mi?", "Bazı saatler bugün daha serbest olacak. Toplam serbest süre aynı kalır; haftalık kontrolde görünür.") { go() } else go()
         }
     }
 

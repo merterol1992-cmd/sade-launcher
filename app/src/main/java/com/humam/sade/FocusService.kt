@@ -88,6 +88,7 @@ class FocusService : AccessibilityService() {
         override fun run() {
             check()
             runCatching { nudges() }
+            runCatching { current?.let { p -> if (p in Oturum.URL_BAR && web != null) { webAccount(); webEval(p) } } }
             runCatching { Koc.tick(this@FocusService, current, fgSince, (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) }
             current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             // ekran kapalıyken dakikada bir yeter (pil)
@@ -153,11 +154,9 @@ class FocusService : AccessibilityService() {
             if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
             // akıllı oturum: başka uygulamaya bakıp dönünce kalan süreden devam (süre yenilenmez, her dönüşte de sorulmaz)
             else if (left > 0 && Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now) Db.setSessionLeft(pkg, 0L)
-            val prev = current
             current = pkg
-            webSite = null; webWarnAt = 0L; removeCheckin()
+            webAccount(); web = null; webWarnAt = 0L; removeCheckin()
             browserNextAsk = if (pkg in Oturum.BROWSERS) now + Oturum.tFor(pkg) * 60_000L else 0L
-            runCatching { maybeLink(prev, pkg, now) }
             reelN = 0; reelWarnAt = 0L; reelIdx = -1; ytIn = false; ytSeen.clear(); ytSig = emptySet()
             watchScroll(Db.featReels && Reels.watched(pkg), (Db.featReels && pkg.contains("youtube")) || pkg in Oturum.URL_BAR)
             runCatching { Koc.onSwitch(pkg) }
@@ -171,48 +170,13 @@ class FocusService : AccessibilityService() {
 
     // ---------------------------------------------------------------- akıllı oturum
 
-    private var homes: Set<String>? = null
-    private fun homePackages(): Set<String> = homes ?: runCatching {
-        packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
-            .map { it.activityInfo.packageName }.toSet()
-    }.getOrDefault(emptySet()).also { homes = it }
-
-    /**
-     * Bağlantıdan açılış: gerekli uygulama, başka bir (dikkat dağıtmayan) uygulamadan hemen açıldıysa amaçlıdır.
-     * Ana ekrandan, son uygulamalardan ya da başka bir dikkat dağıtıcıdan gelişler sayılmaz.
-     */
-    private fun maybeLink(prev: String?, pkg: String, now: Long) {
-        if (prev == null || prev == packageName || prev == pkg) return
-        if (!Oturum.risky(pkg) || Oturum.strictNow() || Db.sessionEnd(pkg) > now || !Oturum.linkAllowed(pkg)) return
-        if (prev in homePackages() || Auto.kindOf(prev) != Auto.NONE) return
-        val d = Policy.decide(this, pkg)
-        if (d !is Policy.Decision.Friction || d.over != null || d.workOnly) return
-        val t = Oturum.tFor(pkg)
-        Oturum.start(pkg, t, work = false, link = true)
-        handler.postDelayed({ showNudge("Bağlantıdan açıldı. $t dk sonra bir sorarım.") }, 600)
-    }
-
     private var checkinView: View? = null
     private var checkinPkg: String? = null
     private var browserNextAsk = 0L
-    private val checkinTimeout = Runnable {
-        val p = checkinPkg
+    /** Üstte dokunulabilir küçük kart: metin + düğmeler; 30 sn cevap yoksa onTimeout */
+    private var cardTimeout: Runnable? = null
+    private fun showCard(pkg: String, text: String, buttons: List<Pair<String, () -> Unit>>, onTimeout: () -> Unit): Boolean {
         removeCheckin()
-        if (p != null) {
-            if (p in Oturum.BROWSERS) { browserNextAsk = System.currentTimeMillis() + 5 * 60_000L; Db.logInc("ltSure") }
-            else Oturum.expire(p)
-        }
-        check()
-    }
-
-    /** "Hâlâ işin için mi?": oturumun içinde, üstte küçük bir kart. 30 sn cevap yoksa olağan bekleme ekranı. */
-    private fun showCheckin(pkg: String, browser: Boolean) {
-        if (checkinView != null && checkinPkg == pkg) return
-        removeCheckin()
-        val name = Apps.labelOf(this, pkg)
-        val work = !browser && Db.flag("ltw_$pkg")
-        val ext = maxOf(10, minOf(15, Oturum.tFor(pkg) / 2))
-        val text = Koc.checkinText(name, work, browser)
         val box = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(10))
@@ -222,24 +186,14 @@ class FocusService : AccessibilityService() {
         }
         box.addView(android.widget.TextView(this).apply { this.text = text; textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); setLineSpacing(0f, 1.2f) })
         val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
-        fun btn(t: String, strong: Boolean, act: () -> Unit) = row.addView(android.widget.TextView(this).apply {
-            this.text = t; textSize = 15f; setTextColor(if (strong) 0xFF7FC8A9.toInt() else 0xFFCCCCCC.toInt())
-            setPadding(dp(4), dp(8), dp(22), dp(8)); setOnClickListener { act() }
-        })
-        btn("Bitir", true) {
-            removeCheckin()
-            if (browser) { Db.logInc("ltBitir"); browserNextAsk = 0L } else Oturum.onEnd(pkg)
-            current = null; hideBar(); hideCounter()
-            performGlobalAction(GLOBAL_ACTION_HOME)
+        buttons.forEachIndexed { k, (t, act) ->
+            row.addView(android.widget.TextView(this).apply {
+                this.text = t; textSize = 15f; setTextColor(if (k == 0) 0xFF7FC8A9.toInt() else 0xFFCCCCCC.toInt())
+                setPadding(dp(4), dp(8), dp(20), dp(8)); setOnClickListener { removeCheckin(); act() }
+            })
         }
-        btn("Devam · $ext dk", false) {
-            removeCheckin()
-            if (browser) { Db.logInc("ltDevam"); browserNextAsk = System.currentTimeMillis() + ext * 60_000L }
-            else Oturum.onContinue(pkg)
-            check()
-        }
-        box.addView(row)
-        try {
+        box.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+        return try {
             val sbId = resources.getIdentifier("status_bar_height", "dimen", "android")
             val sb = if (sbId > 0) resources.getDimensionPixelSize(sbId) else dp(24)
             val lp = WindowManager.LayoutParams(
@@ -250,16 +204,41 @@ class FocusService : AccessibilityService() {
             ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = sb + dp(40) }
             (getSystemService(WINDOW_SERVICE) as WindowManager).addView(box, lp)
             checkinView = box; checkinPkg = pkg
-            Db.logInc("ltSor")
-            handler.postDelayed(checkinTimeout, 30_000L)
-        } catch (e: Exception) {
-            lastError = "Yoklama gösterilemedi: $e"
-            if (!browser) Oturum.expire(pkg)
+            val r = Runnable { removeCheckin(); onTimeout() }
+            cardTimeout = r
+            handler.postDelayed(r, 30_000L)
+            true
+        } catch (e: Exception) { lastError = "Kart gösterilemedi: $e"; false }
+    }
+
+    /** "Hâlâ işin için mi?": oturumun içinde, üstte küçük bir kart. 30 sn cevap yoksa olağan bekleme ekranı. */
+    private fun showCheckin(pkg: String, browser: Boolean) {
+        if (checkinView != null && checkinPkg == pkg) return
+        removeCheckin()
+        val name = Apps.labelOf(this, pkg)
+        val work = !browser && Db.flag("ltw_$pkg")
+        val ext = maxOf(10, minOf(15, Oturum.tFor(pkg) / 2))
+        val text = Koc.checkinText(name, work, browser)
+        val ok = showCard(pkg, text, listOf(
+            "Bitir" to {
+                if (browser) { Db.logInc("ltBitir"); browserNextAsk = 0L } else Oturum.onEnd(pkg)
+                current = null; hideBar(); hideCounter()
+                performGlobalAction(GLOBAL_ACTION_HOME); Unit
+            },
+            "Devam · $ext dk" to {
+                if (browser) { Db.logInc("ltDevam"); browserNextAsk = System.currentTimeMillis() + ext * 60_000L }
+                else Oturum.onContinue(pkg)
+                check()
+            }
+        )) {
+            if (browser) { browserNextAsk = System.currentTimeMillis() + 5 * 60_000L; Db.logInc("ltSure") } else Oturum.expire(pkg)
+            check()
         }
+        if (ok) Db.logInc("ltSor") else if (!browser) Oturum.expire(pkg)
     }
 
     private fun removeCheckin() {
-        handler.removeCallbacks(checkinTimeout)
+        cardTimeout?.let { handler.removeCallbacks(it) }; cardTimeout = null
         val v = checkinView ?: return
         checkinView = null; checkinPkg = null
         try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) { }
@@ -267,14 +246,20 @@ class FocusService : AccessibilityService() {
 
     // ---------------------------------------------------------------- tarayıcı: yalnızca adres çubuğundaki site
 
-    private var webSite: String? = null
+    private var web: Oturum.Site? = null
     private var webWarnAt = 0L
     private var webCheckAt = 0L
+    private var webAccAt = 0L
+    /** Site izinleri: site → [bitiş, iş/ders(1/0), yoklama sayısı] (bellekte; servis yeniden başlarsa yeniden sorulur) */
+    private val webGrant = HashMap<String, LongArray>()
 
     /**
-     * Tarayıcıda dikkat dağıtıcı site (youtube.com, instagram.com…): o uygulamanın kuralı geçerli.
-     * Yalnızca adres çubuğu okunur; kişi yazarken (çubuk odaktayken) okunmaz. Odak saatinde ya da
-     * hak dolmuş/plan kapalıyken önce uyarı, 20 sn sonra hâlâ oradaysa kapatıp bilgi verir.
+     * Tarayıcıda dikkat dağıtıcı site: yalnızca adres çubuğu okunur (kişi yazarken okunmaz).
+     * Site, uygulamasının kuralına uyar:
+     *  - uygulaması serbestse serbest (süresi yine o uygulamanın/türün hakkına eklenir)
+     *  - bekletmeliyse üstte kart: "Ne için?" İş/ders (T dk, yoklamalı) · 5 dk · Vazgeç
+     *  - kapalıysa, hakkı dolduysa ya da uyku/namaz vaktiyse: uyarı, 20 sn sonra kapanır
+     *  - kısa video yolu (/shorts, /reels, tiktok) kısıtlı saatte: uyarı, 20 sn sonra kapanır
      */
     private fun onWebContent(e: AccessibilityEvent) {
         val pkg = e.packageName?.toString() ?: return
@@ -286,22 +271,101 @@ class FocusService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         val node = runCatching { root.findAccessibilityNodeInfosByViewId(id) }.getOrNull()?.firstOrNull() ?: return
         if (node.isFocused) return
-        val hit = Oturum.siteApp(node.text?.toString() ?: "")
-        if (hit == null) { webSite = null; webWarnAt = 0L; return }
-        val (site, app) = hit
-        if (site == webSite) return
-        webSite = site; webWarnAt = 0L
-        if (Oturum.strictNow().not() && !Oturum.focusNow()) {
-            // serbest saatte yalnızca hak/plan engeli
-            val d = Policy.decide(this, app)
-            if (!(d is Policy.Decision.Block || (d is Policy.Decision.Friction && d.over != null))) return
-        } else if (Policy.decide(this, app) is Policy.Decision.Allow) return
-        webWarnAt = now
-        showNudge("Tarayıcıda $site. Şu an buna ayrılan zaman değil; 20 sn sonra kapanacak.")
+        val hit = Oturum.site(node.text?.toString() ?: "")
+        if (hit == null) { webAccount(); web = null; webWarnAt = 0L; if (checkinPkg == pkg) removeCheckin(); return }
+        val old = web
+        if (old != null && old.host == hit.host && old.short == hit.short) return
+        webAccount()
+        web = hit; webWarnAt = 0L; webAccAt = now
+        webEval(pkg)
+    }
+
+    /** Sitede geçen süreyi uygulamasının hakkına ekler (iş/ders izni hariç) */
+    private fun webAccount() {
+        val w = web ?: return
+        val now = System.currentTimeMillis()
+        val sec = ((now - webAccAt) / 1000).toInt().coerceIn(0, 15)
+        webAccAt = now
+        val g = webGrant[w.host]
+        if (g != null && g[1] == 1L && g[0] > now) return
+        Oturum.addWeb(w.app, sec)
+    }
+
+    /** Sitenin şu anki durumu: 0 serbest · 1 bekletmeli (kart) · 2 kapalı */
+    private fun webVerdict(w: Oturum.Site): Int {
+        if (Oturum.strictNow()) return 2
+        if (w.short && Oturum.focusNow()) return 2
+        val installed = Apps.cache.any { it.pkg == w.app }
+        if (installed) return when (val d = Policy.decide(this, w.app)) {
+            is Policy.Decision.Allow -> 0
+            is Policy.Decision.Block -> 2
+            is Policy.Decision.Friction -> if (d.over != null) 2 else 1
+        }
+        if (Db.catRule(w.kind) == 2) return 2
+        val lim = Db.catLimit(w.kind)
+        if (lim > 0 && Stats.catTodayMs(this, w.kind) / 60_000 >= lim) return 2
+        return if (Oturum.focusNow()) 1 else 0
+    }
+
+    private fun webEval(pkg: String) {
+        val w = web ?: return
+        val now = System.currentTimeMillis()
+        val g = webGrant[w.host]
+        if (g != null && g[0] > now && !(w.short && Oturum.focusNow()) && !Oturum.strictNow()) return
+        if (g != null && g[0] <= now) {
+            // iş/ders izni bitti: en çok iki yoklama, sonra kapanır
+            if (g[1] == 1L && g[2] < 2 && !Oturum.strictNow()) { webCheckin(pkg, w, g); return }
+            webGrant.remove(w.host); webClose(pkg, w, "Sitedeki süren doldu"); return
+        }
+        when (webVerdict(w)) {
+            0 -> return
+            1 -> webCard(pkg, w)
+            else -> webClose(pkg, w, if (w.short) "Kısa videoya şu an yer yok" else "Şu an buna ayrılan zaman değil")
+        }
+    }
+
+    private fun webCard(pkg: String, w: Oturum.Site) {
+        if (checkinView != null && checkinPkg == pkg) return
+        val t = Oturum.tFor(w.app)
+        val workLeft = if (Db.workCap > 0) (Db.workCap - Stats.workUsedTotal(this) / 60_000).toInt().coerceAtLeast(0) else 0
+        val wm = minOf(t, workLeft)
+        val btns = ArrayList<Pair<String, () -> Unit>>()
+        btns += "5 dk" to { webGrant[w.host] = longArrayOf(System.currentTimeMillis() + 5 * 60_000L, 0, 0); Db.logInc("i0") }
+        if (wm > 0) btns += "İş/ders · $wm dk" to {
+            webGrant[w.host] = longArrayOf(System.currentTimeMillis() + wm * 60_000L, 1, 0)
+            Db.logAdd("workmin", wm); Db.logInc("i1")
+        }
+        btns += "Vazgeç" to { webGiveUp(pkg) }
+        Db.logInc("webCard")
+        showCard(pkg, "${w.host} · Ne için açıyorsun?", btns) { webGiveUp(pkg) }
+    }
+
+    private fun webCheckin(pkg: String, w: Oturum.Site, g: LongArray) {
+        if (checkinView != null && checkinPkg == pkg) return
+        val ext = maxOf(10, minOf(15, Oturum.tFor(w.app) / 2))
+        showCard(pkg, Koc.checkinText(w.host, true, false), listOf(
+            "Bitir" to { Db.logInc("ltBitir"); webGrant.remove(w.host); webGiveUp(pkg, counted = false) },
+            "Devam · $ext dk" to { Db.logInc("ltDevam"); g[0] = System.currentTimeMillis() + ext * 60_000L; g[2]++; Db.logAdd("workmin", ext) }
+        )) { Db.logInc("ltSure"); webGrant.remove(w.host); webClose(pkg, w, "Cevap gelmedi") }
+        Db.logInc("ltSor")
+    }
+
+    /** Vazgeçti: ana ekrana döner (sayılır) */
+    private fun webGiveUp(pkg: String, counted: Boolean = true) {
+        if (counted) { Db.logInc("cancel"); Db.setFlagInt("cancelTotal", Db.flagInt("cancelTotal") + 1) }
+        webAccount(); web = null
+        if (current == pkg) { current = null; hideBar(); hideCounter(); performGlobalAction(GLOBAL_ACTION_HOME) }
+    }
+
+    private fun webClose(pkg: String, w: Oturum.Site, why: String) {
+        if (webWarnAt > 0) return
+        webWarnAt = System.currentTimeMillis()
+        showNudge("Tarayıcıda ${w.host}. $why; 20 sn sonra kapanacak.")
         handler.postDelayed({
-            if (current == pkg && webSite == site && webWarnAt > 0) {
+            if (current == pkg && web?.host == w.host && webWarnAt > 0) {
                 Db.logInc("webKick")
-                kick(GateActivity.webInfo(this, pkg, site))
+                webAccount(); web = null
+                kick(GateActivity.webInfo(this, pkg, w.host))
             }
         }, 20_000L)
     }
@@ -402,7 +466,8 @@ class FocusService : AccessibilityService() {
         // akıllı oturum (bağlantıdan ya da niyetle açılan gerekli uygulama): bağlantıdaki tek video serbest, kaydırma yok.
         // Mod ne olursa olsun geçerli; ikinci kısa videoda kapanır ve oturum biter.
         if (Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now) {
-            if (reelN <= 1) { showNudge("Açtığın videoyu izle. Kısa videolarda kaydırırsan kapanır."); return }
+            if (reelN <= 1) return
+            if (reelN == 2) { showNudge("Kısa videoda kaydırma yok. Bir daha kaydırırsan kapanır."); return }
             Db.logInc("reelsKick"); Db.logInc("ltReel")
             Db.closeWorkSession(pkg, now)
             Db.setSession(pkg, now - 1, now - 1)

@@ -67,6 +67,12 @@ object Policy {
         // Kademeli planın dilimleri kullanıcının dilimleriyle birleşir: ikisinin kısıtları birlikte geçerli.
         var user: Pair<Mode, Long>? = null
         var plan: Pair<Mode, Long>? = null
+        // bugün için elle düzenlenmiş plan (yalnızca o takvim günü)
+        val ov = BugunPlan.override(cal)
+        if (ov != null) {
+            val i = (m / BugunPlan.CELL).coerceIn(0, ov.size - 1); val md = ov[i]
+            if (md >= 0) { var j = i; while (j < ov.size && ov[j] == md) j++; Db.mode(md)?.let { plan = it to at(cal, 0, j * BugunPlan.CELL) } }
+        }
         for (s in Db.schedule) {
             val mode = Db.mode(s.mode) ?: continue
             val end: Long? = if (s.start < s.end) {
@@ -76,8 +82,8 @@ object Policy {
                 else if (s.has((d + 6) % 7) && m < s.end) at(cal, 0, s.end) else null
             } else null
             if (end == null) continue
-            if (Smart.isPlanMode(s.mode)) { if (plan == null) plan = mode to end } else if (user == null) user = mode to end
-            if (user != null && plan != null) break
+            if (Smart.isPlanMode(s.mode)) { if (ov == null && plan == null) plan = mode to end } else if (user == null) user = mode to end
+            if (user != null && (plan != null || ov != null)) break
         }
         return user to plan
     }
@@ -176,6 +182,12 @@ object Policy {
             if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
             return Decision.Block(why, a.until)
         }
+        // sitesini okuyamadığımız tarayıcı: kısıtlı saatte gerekli değilse kapalı, gerekliyse en çok 5 dk'lık bekletmeli
+        if (Oturum.unknownBrowser(ctx, pkg) && (a.mode.id != 0 && (a.mode.block.isNotEmpty() || a.mode.friction.isNotEmpty()))) {
+            if (!Oturum.needed(pkg)) return Decision.Block("${a.mode.name}. Bu tarayıcıda hangi sitede olduğunu göremiyorum; bu saatte kapalı. Gerekiyorsa Akıllı plan › gerekli olanlar'da işaretle, o zaman en çok 5 dk'lık açılır.", a.until)
+            if (now >= Db.sessionEnd(pkg)) return Decision.Friction(false, reason = "Bu tarayıcının sitesini göremiyorum: en çok 5 dk.")
+            return Decision.Allow
+        }
         val pass = Db.overPass(pkg) > now
         if (pkg in a.mode.block && !(Smart.isPlanMode(a.mode.id) && (pass || Smart.extUntil("mode:$pkg") > now))) {
             val why = "${a.mode.name} modu. ${untilText(a.until)}".trim()
@@ -203,7 +215,8 @@ object Policy {
         }
         val lim = limitOf(pkg)
         if (lim > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
-            val used = Usage.todayMs(ctx, pkg) / 60_000
+            // tarayıcıda aynı sitede geçen süre de bu uygulamanın hakkından düşer
+            val used = (Usage.todayMs(ctx, pkg) + Oturum.webMs(pkg)) / 60_000
             val ext = Smart.extMin(pkg)
             // hak dolunca tamamen kilitlemez: bekleyip iş/ders oturumu ya da kısa ek süre (haftalık raporda görünür)
             if (used >= lim + ext && !pass) return Decision.Friction(false,
