@@ -501,6 +501,9 @@ class GateActivity : BaseActivity() {
                         // bekleme ekranından: yalnızca plan engeli ve günlük hakkı aşar (kilitler yine geçerli)
                         val now = System.currentTimeMillis()
                         Db.setOverPass(pkg, now + 15 * 60_000L)
+                        // oturum da açılır: bekletmeli kategori/uygulama kuralı 15 dk içinde yeniden bekleme ekranı açmasın
+                        Db.closeWorkSession(pkg, now)
+                        Db.setSession(pkg, now, now + 15 * 60_000L)
                         over?.let { Plan.logLoosen("Hak/engel", Apps.labelOf(this, pkg), 4, now + 15 * 60_000L) }
                         Db.logInc("i3"); Db.incOpen(pkg); Db.logInc("open")
                         FocusService.poke(); toast("15 dk · Allah kabul etsin")

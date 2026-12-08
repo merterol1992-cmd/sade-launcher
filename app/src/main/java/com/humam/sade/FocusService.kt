@@ -265,6 +265,8 @@ class FocusService : AccessibilityService() {
         if (reelN - reelWarnN >= Db.reelsAfter || now - reelWarnAt >= 60_000L) {
             Db.logInc("reelsKick")
             Db.setSession(pkg, now - 1, now - 1)
+            // kazanılan/acil izin ve plan geçişi de biter: yoksa yeniden açınca kısa videoya kaldığı yerden devam edilir
+            Db.setGrant(pkg, 0L); Db.setOverPass(pkg, 0L)
             if (work) Db.setWork(pkg, false)
             reelWarnAt = 0L
             kick(GateActivity.reelsInfo(this, pkg, work))
