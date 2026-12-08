@@ -183,13 +183,19 @@ object Oturum {
 
     // ---------------------------------------------------------------- tanınmayan tarayıcı
 
+    /** Web bağlantısı açabilse de tarayıcı sayılmayanlar: Google uygulaması arama içindir, sonuçları Chrome'da açar. */
+    private val NOT_BROWSERS = setOf(
+        "com.google.android.googlequicksearchbox", "com.google.android.apps.searchlite",
+        "com.google.android.gm", "com.google.android.apps.docs", "com.google.android.apps.maps"
+    )
+
     private var browserSet: Set<String>? = null
     /** Web bağlantılarını açabilen bütün uygulamalar (gerçek tarayıcılar) */
     fun browsers(ctx: android.content.Context): Set<String> = browserSet ?: runCatching {
         val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com"))
             .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
         ctx.packageManager.queryIntentActivities(i, android.content.pm.PackageManager.MATCH_ALL).map { it.activityInfo.packageName }
-            .filter { it != ctx.packageName }.toSet()
+            .filter { it != ctx.packageName && it !in NOT_BROWSERS }.toSet()
     }.getOrDefault(emptySet()).also { browserSet = it }
 
     /** Sitesini okuyamadığımız tarayıcı */
