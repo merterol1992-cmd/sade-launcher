@@ -399,6 +399,19 @@ class FocusService : AccessibilityService() {
         reelN++
         Db.logInc("reels"); Db.logInc("rl:$pkg")
         val work = Db.isWork(pkg)
+        // akıllı oturum (bağlantıdan ya da niyetle açılan gerekli uygulama): bağlantıdaki tek video serbest, kaydırma yok.
+        // Mod ne olursa olsun geçerli; ikinci kısa videoda kapanır ve oturum biter.
+        if (Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now) {
+            if (reelN <= 1) { showNudge("Açtığın videoyu izle. Kısa videolarda kaydırırsan kapanır."); return }
+            Db.logInc("reelsKick"); Db.logInc("ltReel")
+            Db.closeWorkSession(pkg, now)
+            Db.setSession(pkg, now - 1, now - 1)
+            Db.setGrant(pkg, 0L); Db.setOverPass(pkg, 0L)
+            Oturum.expire(pkg)
+            reelWarnAt = 0L
+            kick(GateActivity.reelsInfo(this, pkg, work))
+            return
+        }
         val m = Policy.current().mode
         val focus = work || (m.id != 0 && (pkg in m.friction || pkg in m.block || pkg in Reels.strict()))
         if (!focus) return

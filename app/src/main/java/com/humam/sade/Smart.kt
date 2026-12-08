@@ -214,6 +214,8 @@ object Smart {
                     (if (su > 0) ", $su kez cevap vermedin" else "") + ". İş genelde sandığından kısa sürüyor; ilk yoklama kendiliğinden öne alındı.", 2)
                 else f += Finding("Gerekli uygulamayı işin kadar kullandın", "Bu hafta yoklamada $bt kez \"bitir\" dedin. Akıllı oturum tutuyor.", 0)
             }
+            val lr = Reels.sum("ltReel", 7)
+            if (lr >= 3) f += Finding("Bağlantıdan kısa videoya", "Bu hafta $lr kez bağlantı ya da iş/ders ile açtığın uygulamada kısa videoya kaydın ve kapatıldın. Bağlantıdaki videoyu izleyip çıkmak alışkanlık olunca bu sayı düşer.", 1)
             if (wk >= 3) f += Finding("Tarayıcıdan kaçış", "Bu hafta $wk kez tarayıcıdan dikkat dağıtıcı bir siteye girip kapatıldın. Uygulama kapalıyken site de kapalı sayılır.", 1)
         }
         if (s.ybMan >= 4) f += Finding("Elle tamamlama sık", "Bu hafta ${s.ybMan} kez \"başka yerde yaptım\" dedin. Doğruysa sorun yok; değilse kilit anlamını yitirir.", 1)
