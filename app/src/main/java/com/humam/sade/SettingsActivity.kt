@@ -292,6 +292,7 @@ class SettingsActivity : PageActivity() {
         note("\nİpucu: bir uygulamaya uzun basarak ona özel kategori, limit ve bildirim ayarı yapabilirsin.")
         val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         group("Yardım")
+        navRowAction("Hikâyem", "Günün kısa özeti: ekran süresi, iraden, namazların, yarının niyeti") { startActivity(Intent(this, StoryActivity::class.java)) }
         navRowAction("Uygulama turu", "Tüm özellikler sayfa sayfa: ne işe yarar, nerede") { startActivity(Intent(this, TourActivity::class.java)) }
         navRowAction("Kurulum", "İzinleri adım adım yeniden kontrol et") { startActivity(Intent(this, SetupActivity::class.java)) }
         toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }

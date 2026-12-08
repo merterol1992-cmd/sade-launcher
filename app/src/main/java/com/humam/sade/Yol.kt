@@ -194,7 +194,12 @@ object Yol {
 
     fun edit(key: String = dayKey(), block: (JSONObject) -> Unit) {
         val o = day(key)
+        val today = key == dayKey()
+        val before = if (today) STREAK_KEYS.filter { runCatching { met(it, o) == true }.getOrDefault(false) }.toSet() else emptySet()
         block(o)
+        // bugün ilk kez tamamlanan amelin saati (günün başından dakika): ameller hep aynı saatte mi yapılıyor?
+        if (today) for (k in STREAK_KEYS) if (k !in before && !o.has("t_$k") && runCatching { met(k, o) == true }.getOrDefault(false))
+            o.put("t_$k", ((System.currentTimeMillis() - Gun.startMs()) / 60_000L).toInt())
         sp.edit().putString("d_$key", o.toString()).apply()
     }
 

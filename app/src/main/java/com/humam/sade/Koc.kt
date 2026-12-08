@@ -388,7 +388,10 @@ object Koc {
             val tasks = Goals.today().filter { !it.done }.take(3).joinToString("\n") { "• " + it.text }
             // dün akşam hikâyede seçilen niyet
             val ny = Yol.niyet(Yol.day()).ifEmpty { null } ?: Db.flagStr("niyetYarin").split('|').takeIf { it.size == 2 && it[0] == Db.today() }?.get(1)
-            val body1 = if (ny != null) "Bugünün niyeti: $ny. Bismillah.\n\n$body" else body
+            val body0 = if (ny != null) "Bugünün niyeti: $ny. Bismillah.\n\n$body" else body
+            // Ahiret Yolum'da bu hafta eklenen ya da hafifletilen adım (yalnızca eklendiği günün ertesi sabahı ve o gün)
+            val news = Db.flagStr("ayNews").split('|').takeIf { it.size == 2 && (it[0] == Db.today() || it[0] == Yol.dayKey(1)) }?.get(1)
+            val body1 = if (news != null && Db.featYol) "Ahiret Yolum'da bu hafta: $news\n\n$body0" else body0
             val body2a = if (tasks.isNotEmpty()) "$body1\n\nBugünün işleri:\n$tasks" else body1
             // bu günde planı hep aynı şekilde değiştiriyorsa sabah hatırlat (akıllı plan esnekliği)
             val body2 = runCatching { BugunPlan.todayHint() }.getOrNull()?.let { "$body2a\n\n$it" } ?: body2a

@@ -518,6 +518,21 @@ class MainActivity : BaseActivity() {
             setOnClickListener { openCalendar() }
         }
         top.addView(date, LinearLayout.LayoutParams(0, WRAP, 1f))
+        // Hikâyem: yalnızca yeni hikâye hazırken görünen küçük halka; açılınca kaybolur
+        storyRing = android.widget.FrameLayout(this).apply {
+            addView(View(this@MainActivity).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0); setStroke(dp(2), Look.accent)
+                }
+            }, android.widget.FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            addView(View(this@MainActivity).apply {
+                background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Look.accent) }
+            }, android.widget.FrameLayout.LayoutParams(dp(10), dp(10), Gravity.CENTER))
+            contentDescription = "Hikâyem"
+            setOnClickListener { buzz(); startActivity(Intent(this@MainActivity, StoryActivity::class.java).putExtra(StoryActivity.OFF, 0)) }
+        }
+        top.addView(storyRing, LinearLayout.LayoutParams(dp(44), dp(44)))
+        updateStoryRing()
         if (Fikir.enabled) {
             // ampul: gelen kutusundaki fikir sayısı küçük, soluk bir sayı olarak (kırmızı rozet değil)
             val fr = android.widget.FrameLayout(this)
@@ -700,6 +715,16 @@ class MainActivity : BaseActivity() {
         refreshFavorites()
     }
 
+    private var storyRing: View? = null
+    /** Akşam hikâye hazır (hikâye saatinden 1 sa önce) ve bugün henüz açılmadıysa görünür */
+    private fun updateStoryRing() {
+        val r = storyRing ?: return
+        val c = java.util.Calendar.getInstance()
+        val m = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        val ready = runCatching { m >= Koc.storyMin() - 60 || m < Gun.startMin() }.getOrDefault(false)
+        r.visibility = if (ready && Db.flagStr("storySeen") != Db.today()) View.VISIBLE else View.GONE
+    }
+
     private var ideaBadge: TextView? = null
     private fun updateIdeaBadge() {
         val b = ideaBadge ?: return
@@ -709,6 +734,7 @@ class MainActivity : BaseActivity() {
 
     private fun refreshStatus() {
         updateIdeaBadge()
+        updateStoryRing()
         // Odak servisi kapalıysa hiçbir kural çalışmaz: göze batan tek satır
         val a11yOff = FocusService.instance == null
         warnTv.visibility = if (a11yOff) View.VISIBLE else View.GONE

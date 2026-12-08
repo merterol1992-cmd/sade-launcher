@@ -331,7 +331,17 @@ class YolPage(private val a: Activity) {
         })
         val sug = runCatching { Ahiret.suggestion() }.getOrNull()
         val g = Rehber.goal()
+        val oq = if (sug == null) runCatching { Ahiret.autoQuestion() }.getOrNull() else null
         when {
+            oq != null -> list.addView(card().apply {
+                addView(a.label("${Ahiret.nameOf(oq)}", 18f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+                addView(a.label("Bu ameli artık hatırlatma olmadan, düşünmeden yapıyor musun?", 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(4), 0, a.dp(10)) })
+                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+                for ((t, v) in listOf("Evet" to 2, "Çoğu zaman" to 1, "Hayır" to 0))
+                    row.addView(chip(t, false) { Ahiret.setAuto(oq, v); a.toast(if (v > 0) "Kaydettim; oturunca sıradaki adımı önereceğim" else "Tamam, acele yok"); refresh() }, chipLp())
+                addView(row)
+                addView(a.label("Cevabın, bir sonraki adımın ne zaman ekleneceğini belirler.", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
+            }, lp(0))
             sug != null -> list.addView(card().apply {
                 addView(a.label(sug.title, 18f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
                 addView(a.label(sug.body, 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(4), 0, a.dp(8)) })

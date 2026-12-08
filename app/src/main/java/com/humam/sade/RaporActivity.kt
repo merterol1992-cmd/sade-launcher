@@ -49,6 +49,10 @@ class RaporActivity : Activity() {
         list.removeAllViews()
         list.addView(label("‹ Ahiret Yolum", 15f, Look.gray).apply { setPadding(0, 0, 0, dp(10)); setOnClickListener { finish() } })
         list.addView(label("Rapor", 32f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        list.addView(label("Hikâyem  ›", 16f, Look.accent).apply {
+            setPadding(0, dp(8), 0, 0)
+            setOnClickListener { buzz(); startActivity(android.content.Intent(this@RaporActivity, StoryActivity::class.java)) }
+        })
         list.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0)
             for (n in listOf(7, 14, 30, 90)) addView(pill("$n gün", range == n) { range = n; draw() }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })

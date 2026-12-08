@@ -115,19 +115,9 @@ class AhiretActivity : BaseActivity() {
     private fun pStart() {
         h1("Namaza başlamak")
         quote(Ahiret.HESAP)
-        p("Nasıl başlayalım?")
-        val vakitBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        choices(listOf("Beş vaktin hepsiyle başla", "Birkaç vakitle başla, her hafta bir vakit ekleyelim"), if (startAll) 0 else 1) { w ->
-            startAll = w == 0; vakitBox.visibility = if (startAll) View.GONE else View.VISIBLE
-        }
-        vakitBox.visibility = if (startAll) View.GONE else View.VISIBLE
-        vakitBox.addView(label("Hangi vakitlerle başlayalım?", 15f, Look.gray).apply { setPadding(0, dp(16), 0, dp(6)) })
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for (i in 0..4) row.addView(chip(Rehber.VAKIT[i], startSet and (1 shl i) != 0) { on -> startSet = if (on) startSet or (1 shl i) else startSet and (1 shl i).inv() },
-            LinearLayout.LayoutParams(0, W, 1f).apply { rightMargin = dp(4) })
-        vakitBox.addView(row)
-        body.addView(vakitBox)
-        note("Beş vakit de farzdır. Bu, alışmak için bir başlangıç adımıdır; kılamadıklarını kaza etmeye niyet et. Namaz kılmayı bilmiyorsan Ahiret Yolum'da \"Namaz nasıl kılınır\" bölümünde adım adım anlatılıyor.")
+        startAll = true
+        p("Beş vakit de farzdır; plan beşini birlikte takip eder, kademe yalnızca nafilelerde. Kılamadığın olursa kaza edersin; her gün biraz daha.")
+        note("Vakti gelince hatırlatırım, cemaate davet ederim; kaçırdığın vakit kendiliğinden kazaya yazılır. Namaz kılmayı bilmiyorsan Ahiret Yolum'da \"Namaz nasıl kılınır\" bölümünde adım adım anlatılıyor.")
         body.addView(label("Namaz nasıl kılınır  ›", 16f, Look.accent).apply { setPadding(0, dp(12), 0, 0); setOnClickListener { buzz(); startActivity(Intent(this@AhiretActivity, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "namaz")) } })
     }
 
@@ -187,7 +177,7 @@ class AhiretActivity : BaseActivity() {
         h1("Planın")
         p("Bununla başlıyoruz:")
         for (k in start) body.addView(label("•  " + when (k) {
-            "namaz" -> if (a.namaz >= 2 && !a.startAll) "Namaz: " + (0..4).filter { a.startSet and (1 shl it) != 0 }.joinToString(", ") { Rehber.VAKIT[it] } + " (her hafta bir vakit eklenir)" else "Beş vakit namaz"
+            "namaz" -> "Beş vakit namaz"
             "kuran" -> "Kur'an: günde ${when { minutes <= 5 -> 1; minutes <= 15 -> 2; minutes <= 30 -> 4; else -> 10 }} sayfa"
             "meal" -> "Meal: günde ${when { minutes <= 15 -> 1; minutes <= 30 -> 2; else -> 5 }} sayfa"
             else -> Ahiret.nameOf(k)

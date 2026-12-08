@@ -87,7 +87,9 @@ object Ahiret {
         val (start, later) = plan(a)
         val managed = listOf("namaz", "sunnet", "tesbihat", "nafile", "kuran", "meal", "zikir", "hadis", "kitap", "arapca", "oruc", "ezber", "spor", "ilgi", "muhasebe", "benna", "sunnetler", "infak")
         for (k in managed) Yol.setFlag(k, k in start)
-        Yol.setNum("namazSet", if (a.namaz >= 2 && !a.startAll) a.startSet.coerceIn(1, 31) else 31)
+        // farz kademeye girmez: beş vakit ilk günden
+        Yol.setNum("namazSet", 31)
+        for (k in start) Yol.setText("ayAdd_$k", Yol.dayKey())
         val m = a.minutes
         Yol.setNum("kuranGoal", when { m <= 5 -> 1; m <= 15 -> 2; m <= 30 -> 4; else -> 10 })
         Yol.setNum("mealGoal", when { m <= 15 -> 1; m <= 30 -> 2; else -> 5 })
@@ -134,63 +136,131 @@ object Ahiret {
         "sunnetler" -> Sunnetler.IHYA; "ilgi" -> CEMAAT; "infak" -> ("Sadaka malı eksiltmez." to "Müslim, Birr 69 (2588)"); else -> DEVAM
     }
 
-    /** Bu haftanın önerisi: önce hafifletme, sonra bir adım. Yoksa null. */
+    // ---------------------------------------------------------------- oturma (alışkanlık) ölçüsü
+    //
+    // Bir amel "oturdu" sayılır, eğer:
+    //  1) süreklilik: son 14 günün en az 11'inde yapıldı ve üst üste 2 günden uzun boşluk yok (tek eksik gün sorun değil; Lally 2010)
+    //  2) ve şunlardan biri: (a) çoğu gün aynı saatlerde yapılıyor (sabit bir işarete bağlanmış: alışkanlığın şartı)
+    //                         (b) kişi haftalık soruda "hatırlatmasız / düşünmeden yapıyorum" dedi (otomatiklik, tek soruya indirilmiş)
+    //  3) ve yeni amel en az 21 gün, hedef artışı en az 14 gündür yerinde.
+    // Aynı anda en çok iki amel "yerleşmekte" olabilir. Farz namaz kademe dışıdır.
+
+    private val MEASURED = listOf("sunnet", "kuran", "meal", "zikir", "hadis", "kitap", "arapca", "ezber")
+    private val GOALS = mapOf("kuran" to "kuranGoal", "meal" to "mealGoal", "kitap" to "kitapGoal")
+    private val STEPS = listOf(1, 2, 3, 5, 10, 20)
+
+    private fun ageOf(k: String): Int = daysSince(Yol.text("ayAdd_$k", Yol.text("ayStart", "19700101")))
+    private fun goalAge(k: String): Int = daysSince(Yol.text("ayGoal_$k", Yol.text("ayAdd_$k", Yol.text("ayStart", "19700101"))))
+
+    /** Son 14 gün (dün geriye): yapıldı mı */
+    private fun hist(k: String): List<Boolean> = recent(14).map { Yol.met(k, it) == true }
+
+    fun continuity(k: String): Boolean {
+        val h = hist(k)
+        if (h.count { it } < 11) return false
+        var run = 0; var worst = 0
+        for (x in h) { run = if (x) 0 else run + 1; worst = maxOf(worst, run) }
+        return worst <= 2
+    }
+
+    /** Çoğu gün aynı saatlerde mi: tamamlanma saatlerinin ortancadan sapması (ortanca) 60 dk'yı geçmiyor */
+    fun consistentTime(k: String): Boolean {
+        val t = recent(14).mapNotNull { o -> if (Yol.met(k, o) == true && o.has("t_$k")) o.optInt("t_$k") else null }
+        if (t.size < 7) return false
+        val med = t.sorted()[t.size / 2]
+        val dev = t.map { kotlin.math.abs(it - med) }.sorted()[t.size / 2]
+        return dev <= 60
+    }
+
+    /** Haftalık soru cevabı: 2 evet · 1 çoğu zaman · 0 hayır · -1 yok (14 günden eski cevap sayılmaz) */
+    fun auto(k: String): Int = if (daysSince(Yol.text("otoAt_$k", "19700101")) <= 14) Yol.num("oto_$k", -1) else -1
+    fun setAuto(k: String, v: Int) { Yol.setNum("oto_$k", v); Yol.setText("otoAt_$k", Yol.dayKey()) }
+
+    fun settled(k: String): Boolean {
+        if (!Yol.on(k)) return true
+        if (Yol.met(k, Yol.day()) == null) return ageOf(k) >= 21          // ölçülemeyen amel: yalnızca süre
+        if (ageOf(k) < 21 || (k in GOALS && goalAge(k) < 14)) return false
+        return continuity(k) && (consistentTime(k) || auto(k) >= 1)
+    }
+
+    /** Yerleşmekte olan (henüz oturmamış) ölçülen ameller */
+    fun settling(): List<String> = MEASURED.filter { Yol.on(it) && !settled(it) }
+
+    /** Haftalık otomatiklik sorusu sorulacak amel: en az 14 gündür var, süreklilik tamam ama saat tutarlılığı yok, 7 günde bir */
+    fun autoQuestion(): String? {
+        if (!done) return null
+        return MEASURED.firstOrNull { k ->
+            Yol.on(k) && ageOf(k) >= 14 && !consistentTime(k) && hist(k).count { it } >= 9 &&
+                daysSince(Yol.text("otoAt_$k", "19700101")) >= 7
+        }
+    }
+
+    /** Farz beş vakit ilk günden: eski "birkaç vakitle başla" planları bir kez beş vakte geçer */
+    fun migrate() {
+        if (Yol.flag("farzAll1", false)) return
+        Yol.setFlag("farzAll1", true)
+        if (namazSet != 31) Yol.setNum("namazSet", 31)
+        for (k in MEASURED) if (Yol.on(k) && Yol.text("ayAdd_$k", "").isEmpty()) Yol.setText("ayAdd_$k", Yol.text("ayStart", Yol.dayKey()))
+    }
+
+    /** Bu haftanın önerisi: önce hafifletme, sonra oturmuşsa bir adım. Yoksa null. */
     fun suggestion(): Sug? {
         if (!done || daysSince(Yol.text("ayStart", Yol.dayKey())) < 7) return null
-        // ---- hafiflet: iki haftadır neredeyse hiç tutmayan sayısal hedef
-        for ((k, gk, name) in listOf(Triple("kuran", "kuranGoal", "Kur'an"), Triple("meal", "mealGoal", "Meal"), Triple("kitap", "kitapGoal", "Kitap"))) {
-            if (!Yol.on(k) || rejected("down$k")) continue
+        migrate()
+        // ---- hafiflet: son 7 günde yarıdan azı tuttuysa sayısal hedef bir basamak iner (tek eksik gün sayılmaz)
+        for ((k, gk) in GOALS) {
+            if (!Yol.on(k) || rejected("down$k") || goalAge(k) < 7) continue
             val g = Yol.num(gk, 1)
-            if (g > 1 && metRate(k, 14) <= 0.25f) {
-                val ng = (g / 2).coerceAtLeast(1)
-                return Sug("down$k", false, "$name: günde $g yerine $ng sayfa",
-                    "İki haftadır bu hedef çoğu gün tutmadı. Tutamadığın hedef seni yorar; tutabileceğin bir hedefle devam edelim.", DEVAM) {
-                    Yol.setNum(gk, ng)
+            if (g > 1 && metRate(k, 7) < 0.5f) {
+                val ng = STEPS.lastOrNull { it < g } ?: 1
+                return Sug("down$k", false, "${nameOf(k)}: günde $g yerine $ng sayfa",
+                    "Bu hafta hedef çoğu gün tutmadı. Tutabileceğin bir hedefle devam edelim; oturunca yeniden artırırız.", DEVAM) {
+                    Yol.setNum(gk, ng); Yol.setText("ayGoal_$k", Yol.dayKey())
                 }
             }
         }
-        for (k in listOf("zikir", "hadis", "arapca", "ezber", "sunnetler")) {
-            if (!Yol.on(k) || rejected("down$k") || Yol.met(k, Yol.day()) == null && k != "sunnetler") continue
-            if (k != "sunnetler" && metRate(k, 14) <= 0.1f) {
-                return Sug("down$k", false, "${NAMES[k]}: şimdilik kenara alalım mı?",
-                    "İki haftadır neredeyse hiç işaretlenmedi. Önce oturan adımları sağlamlaştıralım; sonra yeniden önereceğim.", DEVAM) {
+        // ---- dinlendir: iki haftadır yarıdan azı tutan ölçülen amel, en son ekleneni önce
+        MEASURED.filter { it !in GOALS && Yol.on(it) && !rejected("down$it") && ageOf(it) >= 14 && Yol.met(it, Yol.day()) != null && metRate(it, 14) < 0.5f }
+            .minByOrNull { ageOf(it) }?.let { k ->
+                return Sug("down$k", false, "${nameOf(k)}: biraz dinlendirelim mi?",
+                    "İki haftadır yarıdan az tuttu. Önce oturmuş amellerini sağlamlaştıralım; sırası gelince yeniden önereceğim.", DEVAM) {
                     Yol.setFlag(k, false); saveQueue(queue().apply { remove(k); add(0, k) })
                 }
             }
-        }
-        // ---- bir adım: son bir hafta iyi geçtiyse ve son adımdan bu yana en az 7 gün olduysa
+        // ---- bir adım: farz önce (son 14 günün %80'i), yerleşmekte olan en çok bir amel, son adımdan en az 7 gün
         if (daysSince(Yol.text("ayLastStep", "19700101")) < 7) return null
-        val namazOk = !Yol.on("namaz") || namazRate(7) >= 0.8f
-        val readOk = listOf("kuran", "meal").filter { Yol.on(it) }.all { metRate(it, 7) >= 0.7f }
-        if (!namazOk) return null
-        // eksik vakit
-        if (Yol.on("namaz") && namazSet != 31 && !rejected("vakit")) {
-            val next = (0..4).first { !vakitOn(it) }
-            return Sug("vakit", true, "Bir vakit daha: ${Rehber.VAKIT[next]}",
-                "Takip ettiğin vakitler bir haftadır tamam. Beş vakit de farzdır; sıradaki vakti de ekleyelim.", HESAP) {
-                Yol.setNum("namazSet", namazSet or (1 shl next))
-            }
-        }
-        if (!readOk) return null
-        // sıradaki alan
+        if (Yol.on("namaz") && namazRate(14) < 0.8f) return null
+        if (settling().size >= 2) return null
         val q = queue()
-        q.firstOrNull { !rejected("q$it") && !(it in listOf("sunnet", "tesbihat", "nafile") && namazSet != 31) }?.let { k ->
-            return Sug("q$k", true, "Yeni adım: ${NAMES[k] ?: k}", "Bir haftadır adımların yerinde. Bir tane daha ekleyelim mi?", sozOf(k)) {
-                Yol.setFlag(k, true); saveQueue(queue().apply { remove(k) })
+        q.firstOrNull { !rejected("q$it") }?.let { k ->
+            val why = if (settling().isEmpty()) "Amellerin oturdu: son iki haftada neredeyse her gün ve çoğu gün aynı saatlerde." else "Amellerinin çoğu oturdu."
+            return Sug("q$k", true, "Yeni adım: ${NAMES[k] ?: k}", "$why Bir tane daha ekleyelim mi?", sozOf(k)) {
+                Yol.setFlag(k, true); Yol.setText("ayAdd_$k", Yol.dayKey()); saveQueue(queue().apply { remove(k) })
             }
         }
-        // hedefi büyüt
-        for ((k, gk, name) in listOf(Triple("kuran", "kuranGoal", "Kur'an"), Triple("meal", "mealGoal", "Meal"))) {
-            if (!Yol.on(k) || rejected("up$k")) continue
+        // ---- hedefi büyüt: yalnızca oturmuş sayısal hedef
+        for ((k, gk) in GOALS) {
+            if (!Yol.on(k) || rejected("up$k") || !settled(k)) continue
             val g = Yol.num(gk, 1)
-            val steps = listOf(1, 2, 3, 5, 10, 20)
-            val ng = steps.firstOrNull { it > g } ?: continue
-            if (metRate(k, 7) >= 0.85f) return Sug("up$k", true, "$name: günde $g yerine $ng sayfa", "Bir haftadır hedefin tutuyor. Biraz artıralım mı?", KURAN) { Yol.setNum(gk, ng) }
+            val ng = STEPS.firstOrNull { it > g } ?: continue
+            return Sug("up$k", true, "${nameOf(k)}: günde $g yerine $ng sayfa", "Hedefin oturdu. Bir basamak artıralım mı?", KURAN) {
+                Yol.setNum(gk, ng); Yol.setText("ayGoal_$k", Yol.dayKey())
+            }
         }
         return null
     }
 
-    fun accept(s: Sug) { s.apply(); Yol.setText("ayLastStep", Yol.dayKey()) }
+    fun accept(s: Sug) { s.apply(); Yol.setText("ayLastStep", Yol.dayKey()); Db.setFlagStr("ayNews", "${Yol.dayKey()}|${s.title}") }
+
+    /** Planın şu anki durumu (Planım/Rapor için): (ad, durum) */
+    fun status(): List<Pair<String, String>> = MEASURED.filter { Yol.on(it) }.map { k ->
+        k to when {
+            settled(k) -> "oturdu"
+            ageOf(k) < 21 -> "yerleşiyor · ${ageOf(k)}. gün"
+            !continuity(k) -> "süreklilik bekleniyor (14 günde ${hist(k).count { it }})"
+            else -> "saat ya da soru bekleniyor"
+        }
+    }
 
     /** Mübarek zaman sayfasındaki "Plana ekle"; dönen metin kullanıcıya gösterilir */
     fun planAdd(id: String): String = when (id) {
