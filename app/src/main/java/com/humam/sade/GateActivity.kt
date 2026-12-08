@@ -379,7 +379,8 @@ class GateActivity : BaseActivity() {
             toast("$wm dk · iş/ders"); Apps.start(this, key, pkg); finish()
         }
         opt("Kısa bakış", "5 dk · günlük haktan düşer", true) {
-            Oturum.start(pkg, 5, work = false, link = false); Db.logInc("i0")
+            // kısa bakış yoklamasız: 5 dk bitince olağan kural
+            Oturum.start(pkg, 5, work = false, link = false); Db.setFlag("lt_$pkg", false); Db.logInc("i0")
             toast("5 dk"); Apps.start(this, key, pkg); finish()
         }
         opt("Boş vakit", "Olağan bekleme ekranı", true) {

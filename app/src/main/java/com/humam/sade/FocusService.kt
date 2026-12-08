@@ -151,6 +151,8 @@ class FocusService : AccessibilityService() {
             // oturumdaki uygulamaya kısa sürede geri dönüldüyse çıkış silinir
             val left = Db.sessionLeft(pkg)
             if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
+            // akıllı oturum: başka uygulamaya bakıp dönünce kalan süreden devam (süre yenilenmez, her dönüşte de sorulmaz)
+            else if (left > 0 && Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now) Db.setSessionLeft(pkg, 0L)
             val prev = current
             current = pkg
             webSite = null; webWarnAt = 0L; removeCheckin()
