@@ -1088,10 +1088,11 @@ class MainActivity : BaseActivity() {
                 }
             }
         }
-        adapter.items = rows
-        adapter.notifyDataSetChanged()
         if (webMode && q.isBlank()) rows.clear()
         if (q.isNotBlank()) { if (webMode) rows.add(0, WebSearch(q.trim())) else rows.add(WebSearch(q.trim())) }
+        // liste ancak bütün değişikliklerden sonra ve kopya olarak verilir; yoksa kaydırma sırasında ListView çöker
+        adapter.items = ArrayList(rows)
+        adapter.notifyDataSetChanged()
         search.hint = if (webMode) if (Db.flag("kisiAra", true)) "Google'da ya da kişilerde ara" else "Google'da ara" else if (f != null) "$f ›" else "ara"
         val appRows = rows.filterIsInstance<AppEntry>()
         // kişi de eşleşiyorsa otomatik açma: kullanıcı kişiyi seçmek istiyor olabilir
