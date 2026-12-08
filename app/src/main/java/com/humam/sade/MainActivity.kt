@@ -1216,10 +1216,6 @@ class MainActivity : BaseActivity() {
                 Db.edit(e.pkg) { it.block = false }; refreshAll()
             } else { Db.edit(e.pkg) { it.block = true }; refreshAll() }
         }
-        acts += (if (c.gray) "Gri tonu kapat" else "Bu uygulamada gri ton") to {
-            if (!SystemCtl.canGray(this)) toast("Önce Ayarlar › Gri ton iznini ver")
-            Db.edit(e.pkg) { it.gray = !c.gray }; FocusService.poke()
-        }
         acts += "Bildirim: ${arrayOf("normal", "öncelikli", "her zaman beklet")[c.notif]}" to {
             choose("Bildirimler", listOf(
                 "Normal (moda göre)",

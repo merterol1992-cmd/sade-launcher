@@ -34,7 +34,7 @@ object Perms {
         val list = mutableListOf(
             Item("home", "Varsayılan ana ekran", "Sadece Telefon'u ana ekranın yapar.", true,
                 { if (isDefaultHome(it)) State.OK else State.MISSING }, { openHome(it) }),
-            Item("a11y", "Odak servisi", "Engelleme, bekleme ekranı, sayaç, oturum süresi, gri ton, çift dokunla kilit.", true,
+            Item("a11y", "Odak servisi", "Engelleme, bekleme ekranı, sayaç, oturum süresi, kısa video sayımı, çift dokunla kilit.", true,
                 { if (FocusService.instance != null) State.OK else State.MISSING },
                 { a -> disclose(a, "a11y", ACCESSIBILITY_TEXT) { openAccessibilityDirect(a) } }),
             Item("usage", "Kullanım erişimi", "Ekran süresi, günlük limitler, raporlar, son kullanılanlar.", true,
@@ -71,7 +71,7 @@ object Perms {
                 })
         }
         if (Build.VERSION.SDK_INT >= 34) {
-            list += Item("fullscreen", "Alarm ekranı", "Görev alarmı kilit ekranında tam ekran açılsın (yoksa yalnızca bildirim olarak titrer).", false,
+            list += Item("fullscreen", "Tam ekran bildirim", "Kapalıysa görev alarmları kilit ekranında açılmaz, yalnızca bildirim olarak gelir; alarm düzgün çalışmaz. Play Store bu izni kendiliğinden vermez, buradan açman gerekir.", false,
                 { c -> if (TaskAlarm.canFullScreen(c)) State.OK else State.MISSING },
                 { a ->
                     try {
@@ -82,9 +82,6 @@ object Perms {
         list += Item("dnd", "Rahatsız Etmeyin erişimi", "Uyku ve Namaz modunda telefonu sessize alma.", false,
             { if (SystemCtl.canDnd(it)) State.OK else State.MISSING },
             { a -> a.safeStart(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) })
-        list += Item("gray", "Gri ton", "Ekranı siyah-beyaz yapma. Yalnızca bilgisayardan (adb) verilebilir.", false,
-            { if (SystemCtl.canGray(it)) State.OK else State.MISSING },
-            { a -> showGrayHelp(a) })
         if (isXiaomi()) {
             list += Item("mi_auto", "Xiaomi: Otomatik başlatma", "Kapalıysa Xiaomi servisleri arka planda durdurur.", true,
                 { State.UNKNOWN }, { openAutostart(it) })
@@ -281,9 +278,7 @@ object Perms {
         AlertDialog.Builder(a, Look.dialogTheme)
             .setTitle("Xiaomi'de hareketler")
             .setMessage(
-                "Xiaomi bu ayarı yalnızca bilgisayardan açmaya izin veriyor. USB hata ayıklama açıkken bir kez şu iki satırı çalıştır " +
-                    "(ilki gri ton iznini de verir):\n\n" +
-                    "adb shell pm grant ${a.packageName} android.permission.WRITE_SECURE_SETTINGS\n\n" +
+                "Xiaomi bu ayarı yalnızca bilgisayardan açmaya izin veriyor. USB hata ayıklama açıkken bir kez şu satırı çalıştır:\n\n" +
                     "adb shell settings put global force_fsg_nav_bar 1\n\n" +
                     "Sonra Sistem navigasyonu › Hareketler. \"Başlatıcıyı değiştir\" uyarısında İptal de. " +
                     "HyperOS'un bazı sürümlerinde çalışmayabilir; çalışmazsa tuşlarla devam."
@@ -292,15 +287,4 @@ object Perms {
             .show()
     }
 
-    private fun showGrayHelp(a: Activity) {
-        AlertDialog.Builder(a, Look.dialogTheme)
-            .setTitle("Gri ton izni")
-            .setMessage(
-                "Android bu izni yalnızca bilgisayardan vermeye izin verir. USB hata ayıklama açıkken bir kez şu komutu çalıştır:\n\n" +
-                    "adb shell pm grant ${a.packageName} android.permission.WRITE_SECURE_SETTINGS\n\n" +
-                    "Bilgisayar yoksa: Ayarlar › Erişilebilirlik › Renk düzeltme › Gri tonlama kısayolunu kullanabilirsin."
-            )
-            .setPositiveButton("Tamam", null)
-            .show()
-    }
 }

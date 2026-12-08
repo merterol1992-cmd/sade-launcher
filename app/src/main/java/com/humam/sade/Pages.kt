@@ -544,6 +544,12 @@ class TasksPage(private val a: Activity) {
     private fun pickKind(t: GoalTask, r: Long) {
         a.choose("Nasıl haber verilsin?", listOf("Bildirim", "Alarm (titreşerek çalar, Tamam diyene kadar)")) { w ->
             if (w == 0) { t.alarm = false; setReminder(t, r); return@choose }
+            if (!TaskAlarm.canFullScreen(a)) {
+                android.app.AlertDialog.Builder(a, Look.dialogTheme).setTitle("Tam ekran bildirim kapalı")
+                    .setMessage("Bu izin kapalıyken alarm kilit ekranında açılmaz, yalnızca bildirim olarak gelir; düzgün çalışmaz. Açmak ister misin?")
+                    .setPositiveButton("Aç") { _, _ -> runCatching { a.startActivity(android.content.Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", android.net.Uri.parse("package:${a.packageName}"))) } }
+                    .setNegativeButton("Böyle kalsın", null).show()
+            }
             val sch = Policy.scheduled(r)
             val m = sch.mode
             if (m.id == 0) { t.alarm = true; setReminder(t, r); return@choose }

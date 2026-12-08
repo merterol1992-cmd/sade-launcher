@@ -12,9 +12,9 @@ object SystemCtl {
      * WRITE_SECURE_SETTINGS gerekir; bir kez bilgisayardan verilir:
      * adb shell pm grant com.humam.sade android.permission.WRITE_SECURE_SETTINGS
      */
-    fun canGray(ctx: Context): Boolean =
-        ctx.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
+    /** Gri ton kaldırıldı (Play: adb izni). Eski ayarlar zararsız kalsın diye işlev duruyor. */
+    @Suppress("UNUSED_PARAMETER")
+    fun canGray(ctx: Context): Boolean = false
 
     @Volatile private var lastGray: Boolean? = null
 

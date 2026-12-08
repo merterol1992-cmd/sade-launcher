@@ -37,10 +37,6 @@ class ModeEditActivity : PageActivity() {
             mode.dnd = it; save()
             if (it && !SystemCtl.canDnd(this)) toast("Ayarlar › Kurulum › Rahatsız Etmeyin erişimi gerekli")
         }
-        toggle("Ekranı gri tona al", m.gray) {
-            mode.gray = it; save()
-            if (it && !SystemCtl.canGray(this)) toast("Gri ton izni yok (Ayarlar › Görünüm)")
-        }
 
         section("Uygulamalar  (dokun: serbest › bekletmeli › engelli)")
         appsBox = box()

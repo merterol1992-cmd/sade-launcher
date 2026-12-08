@@ -294,10 +294,6 @@ class SettingsActivity : PageActivity() {
         group("Yardım")
         navRowAction("Uygulama turu", "Tüm özellikler sayfa sayfa: ne işe yarar, nerede") { startActivity(Intent(this, TourActivity::class.java)) }
         navRowAction("Kurulum", "İzinleri adım adım yeniden kontrol et") { startActivity(Intent(this, SetupActivity::class.java)) }
-        navRowAction("Güncelleme", "Yüklü: ${runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""} · en son sürümü indir") {
-            // uygulamanın internet izni yok: indirme tarayıcıda yapılır, üzerine kurulunca veriler korunur
-            safeStart(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/merterol1992-cmd/sade-launcher/releases/latest")))
-        }
         toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
         toggle("Ana ekranda söz kartı (ayet, hadis, söz)", Db.flag("quoteCard", true)) { Db.setFlag("quoteCard", it) }
         navRowAction("Söz kartında", Content.SRC_NAMES[Db.flagInt("quoteSrc").coerceIn(0, 2)]) {
@@ -361,13 +357,6 @@ class SettingsActivity : PageActivity() {
         note("Her ekranda tek izin, ne yapacağın madde madde. Aşağıda bütün izinlerin listesi var.")
         note("● tamam, ○ eksik. Satıra dokununca ilgili ayar açılır. Zorunlu olanlar olmadan kısıtlar çalışmaz.")
         listBox = box()
-        section("Sayaç ve servis testi")
-        action("Sayacı test et  ›", 16f) {
-            val err = FocusService.testOverlay()
-            if (err == null) toast("Sağ üstte 4 sn \"Sayaç testi\" görünmeli. Görünmediyse Xiaomi açılır pencere iznini kontrol et.")
-            else android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Sayaç çalışmıyor").setMessage(err).setPositiveButton("Tamam", null).show()
-        }
-        note("Sayaç; sosyal medya, video, oyun ve kısıtlı uygulamalarda görünür. Son hata: " + (FocusService.lastError ?: "yok"))
 
         section("Gri görünüyor ya da açılmıyorsa")
         note("Android 13 ve sonrasında mağaza dışından kurulan uygulamalarda Erişilebilirlik ve Bildirim okuma kilitli gelir. Uygulama bilgisi › sağ üstte ⋮ › \"Kısıtlanmış ayarlara izin ver\", sonra tekrar dene.")
@@ -430,16 +419,6 @@ class SettingsActivity : PageActivity() {
         guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
         guardedToggle("Kısa video uyarısı (Reels, Shorts)", Db.featReels) { Db.featReels = it; FocusService.poke() }
         note("Her zaman sayar; sayı sayaçta görünür. Odak saatinde ya da iş/ders oturumunda kısa videoya geçince uyarır, sürerse uygulamayı kapatıp bekleme ekranı açar. Ekranda yalnızca kaydırılan bölümün adı okunur; hiçbir şey kaydedilmez, cihazdan çıkmaz.")
-        lateinit var rt: TextView
-        fun paintReels() {
-            val cr = FocusService.canRead()
-            rt.text = "Kısa video testi  ›\nBugün ${Reels.today()} kısa video sayıldı.\n" +
-                (when (cr) { null -> "Odak servisi kapalı."; false -> "İçerik okuma yetkisi yok: Erişilebilirlik › Sadece Telefon iznini kapatıp yeniden aç."; else -> "Yetki tamam." }) +
-                (if (Reels.diag.isNotEmpty()) "\nSon kaydırmalar:\n${Reels.diag}" else "\nInstagram Reels ya da YouTube Shorts'ta birkaç video kaydırıp buraya dön.")
-        }
-        rt = label("", 13f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(8), 0, dp(8)); setOnClickListener { paintReels() } }
-        col.addView(rt)
-        paintReels()
         guardedToggle("Çıkıp dönünce yeniden beklet", Db.endOnLeave) { Db.endOnLeave = it }
         note("Uygulamadan çıkıp 30 saniyeden sonra dönersen bekleme ekranı yeniden gelir.")
         remindEt = field("Açıkken hatırlatma aralığı (dk, 0 = kapalı)", Db.reminderEvery.toString(), InputType.TYPE_CLASS_NUMBER)
@@ -765,14 +744,6 @@ class SettingsActivity : PageActivity() {
         action("Yol: ${hm[Db.flagInt("hapticMode").coerceIn(0, 2)]} · Güç: ${arrayOf("Orta", "Hafif", "Güçlü")[Db.flagInt("hapticLevel").coerceIn(0, 2)]}  ›", 17f) {
             hapticDialog(hm)
         }
-
-        section("Gri ton")
-        guardedToggle("Ekran her zaman gri", Db.grayAlways) {
-            Db.grayAlways = it
-            if (!SystemCtl.canGray(this)) toast("Gri ton izni yok: Kurulum ve izinler › Gri ton")
-            FocusService.poke()
-        }
-        note("Yalnızca bazı uygulamalarda gri: uygulamaya uzun bas. Modlarda: Modlar › mod.")
 
         section("Gizli uygulamalar (dokun: geri getir)")
         hiddenBox = box()
