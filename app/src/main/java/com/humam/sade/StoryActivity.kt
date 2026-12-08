@@ -139,16 +139,22 @@ class StoryActivity : BaseActivity() {
             val p = betterThan(totalMin.toDouble(), 244.0)
             val good = totalMin < 244
             slides += Slide(c(7), "EKRAN", fmt(totalMin),
-                if (good) "$bugun telefonda geçen süre bu. Türkiye ortalaması günde ~4 saat; tahminen insanların %$p'inden daha az baktın. Maşallah."
+                if (good) "$bugun telefonda geçen süre bu. Bağlam için: Türkiye'de günlük telefon ortalaması ~4 saat; tahminen insanların %$p'inden daha az baktın. Maşallah."
                 else "$bugun telefonda geçen süre bu. Ortalamanın (~4 saat) üstündesin. Yarın biraz daha az olsun; sana güveniyorum.")
         }
         // 3 · sosyal medya, video, oyun
         if (granted && social + video + game > 0) {
             val parts = listOfNotNull(if (social > 0) "sosyal medya ${fmt(social)}" else null, if (video > 0) "video ${fmt(video)}" else null, if (game > 0) "oyun ${fmt(game)}" else null)
-            val p = betterThan(social.toDouble().coerceAtLeast(1.0), 163.0)
-            slides += Slide(c(4), "DİKKAT DAĞITANLAR", fmt(social + video + game),
-                parts.joinToString(", ").replaceFirstChar { it.uppercase() } + ". " +
-                    (if (social < 163) "Sosyal medyada tahminen insanların %$p'inden daha azsın." else "Sosyal medyada ortalamanın (~2 sa 43 dk) üstündesin; dikkat etmeliyiz.") +
+            // asıl ölçü kişinin kendi hedefi; Türkiye ortalaması yalnızca bağlam (Digital 2026: haftada 25 sa 4 dk ≈ günde 3 sa 35 dk)
+            val dist = social + video + game
+            val target = runCatching { if (Smart.current != null) Smart.profile.socialMin else 0 }.getOrDefault(0)
+            val own = if (target > 0) {
+                if (dist <= target) "Hedefin ${fmt(target.toLong())}; içinde kaldın, maşallah. "
+                else "Hedefin ${fmt(target.toLong())}; ${fmt(dist - target)} fazla. Yarın hedefe dönelim. "
+            } else ""
+            val ctx = if (social < 215) "Bağlam için: Türkiye'de sosyal medya ortalaması günde ~3 sa 35 dk." else "Sosyal medyada Türkiye ortalamasının (~3 sa 35 dk) da üstündesin; dikkat etmeliyiz."
+            slides += Slide(c(4), "DİKKAT DAĞITANLAR", fmt(dist),
+                parts.joinToString(", ").replaceFirstChar { it.uppercase() } + ". " + own + ctx +
                     (per.filter { Auto.kindOf(it.key) != Auto.NONE }.maxByOrNull { it.value }?.let { " En çok ${Apps.labelOf(this, it.key)}." } ?: ""))
         } else if (granted) slides += Slide(c(0), "DİKKAT DAĞITANLAR", "0 dk", "Bugün sosyal medya, video ve oyuna hiç girmedin. Bu nadir bir gün; tadını çıkar.")
         // 4 · kısa video
@@ -279,7 +285,7 @@ class StoryActivity : BaseActivity() {
         run {
             val tips = ArrayList<String>()
             if (lateNight >= 0) tips += "Gece ${"%02d".format(lateNight)}:00'te hâlâ telefondaydın. Geç yatınca sabah namazı zorlaşır, gün yorgun başlar. Bu gece telefonu yatak odası dışında şarj etmeyi dene."
-            if (granted && social > 163) tips += "Sosyal medyada ${fmt(social)} geçirdin. Bu, haftada ${fmt(social * 7)} eder; bir kitabı bitirecek kadar vakit. Yarın yarısına indirelim mi?"
+            if (granted && social > 215) tips += "Sosyal medyada ${fmt(social)} geçirdin. Bu, haftada ${fmt(social * 7)} eder; bir kitabı bitirecek kadar vakit. Yarın yarısına indirelim mi?"
             if (reels > 60) tips += "$reels kısa video, dikkatini küçük parçalara böler; uzun bir işe odaklanmak zorlaşır. Kısa videoları serbest saatine bırak."
             if (Db.featYol && Yol.on("namaz") && !o.optBoolean("f0") && lateNight >= 0) tips += "Sabah namazı kaçtıysa sebebi çoğu zaman gece. Yatışı yarım saat öne almak, sabahı kurtarır."
             if (Db.featYol && Yol.on("kuran") && o.optInt("kuran") == 0) tips += "Kur'an'a günün başında, telefonu açmadan önce bir sayfayla başlamak en kolay yol. Ahiret Yolu kilidi bunu senin için tutabilir."
