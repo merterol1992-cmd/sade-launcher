@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Sadece Telefon</string>
     <string name="focus_label">Sadece Telefon · Odak</string>
-    <string name="focus_desc">Engellediğin veya süre koyduğun uygulamalar öne geldiğinde seni ana ekrana döndürür, bekleme ekranını gösterir, kullanım süresini üstte ince bir çubukla gösterir, mod değişince gri ton ve Rahatsız Etmeyin\'i uygular, ana ekrana çift dokununca telefonu kilitler. Ekran içeriğini okumaz; yalnızca hangi uygulamanın önde olduğuna bakar. Hiçbir veri telefondan çıkmaz.</string>
+    <string name="focus_desc">Sınır koyduğun uygulamalar öne geldiğinde bekleme ekranını gösterir ya da seni ana ekrana döndürür, kullanım süresini üstte ince bir çubukla gösterir, kısa videoları sayar ve ana ekrana çift dokununca telefonu kilitler. Yalnızca öndeki uygulamanın adını ve ekran bölümlerinin teknik iç adlarını okur; yazdıklarını ve mesajlarını okumaz. Hiçbir veri telefondan çıkmaz.</string>
 </resources>

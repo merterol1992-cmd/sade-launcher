@@ -105,14 +105,16 @@ object Perms {
     // ---------------------------------------------------------------- açık bilgilendirme
 
     private const val ACCESSIBILITY_TEXT =
-        "Sadece Telefon, Android'in Erişilebilirlik hizmetini (AccessibilityService) yalnızca şunlar için kullanır:\n\n" +
+        "Sadece Telefon, Android'in Erişilebilirlik hizmetini yalnızca şunlar için kullanır:\n\n" +
             "• O an hangi uygulamanın önde olduğunu öğrenmek\n" +
-            "• Engellediğin ya da süre koyduğun uygulamada seni ana ekrana döndürmek ve bekleme ekranını göstermek\n" +
+            "• Sınır koyduğun uygulamada bekleme ekranını göstermek ya da seni ana ekrana döndürmek\n" +
             "• Sayaç ve ilerleme çubuğunu ekranın üstünde göstermek\n" +
-            "• Çift dokunuşla kilitleme ve bildirim paneli kısayolu\n" +
-            "• Instagram, YouTube, Facebook, X gibi uygulamalarda kısa video (Reels, Shorts) bölümüne geçildiğini, o bölümün ekrandaki iç adından ve sırasından anlamak; kısa videoları saymak\n\n" +
-            "Yazdıklarını, mesajlarını veya şifrelerini okumaz, kaydetmez. Hiçbir veri toplanmaz ve telefondan çıkmaz; uygulamanın internet izni yoktur.\n\n" +
-            "Devam edersen Android ayarları açılır; \"Sadece Telefon · Odak\" hizmetini açman gerekir."
+            "• Ana ekrana çift dokununca telefonu kilitlemek\n" +
+            "• Kısa video bölümlerinde (Reels, Shorts gibi) izlediğin videoları saymak\n\n" +
+            "Bunun için yalnızca öndeki uygulamanın adını ve sınır koyduğun uygulamalarda ekrandaki bölümlerin teknik iç adlarını okur. " +
+            "Yazdıklarını, mesajlarını, şifrelerini ve ekrandaki yazıları okumaz, kaydetmez.\n\n" +
+            "Telefonda yalnızca günlük sayaçlar tutulur. Hiçbir veri telefondan çıkmaz; uygulamanın internet izni yoktur.\n\n" +
+            "Kabul edersen Android ayarları açılır; \"Sadece Telefon · Odak\" hizmetini açman gerekir."
 
     private const val USAGE_TEXT =
         "Sadece Telefon, Android'in kullanım kayıtlarını (hangi uygulamada ne kadar süre geçtiği) yalnızca ekran süreni, günlük limitlerini ve haftalık raporunu göstermek için okur.\n\n" +
