@@ -89,7 +89,7 @@ object Rehber {
             val r = rateOf { it.optBoolean("hadis") }
             if (r < 0.4f) out += (0.6f + r) to Advice("hadis", "Günün hadisi", "Son ${d.size} günde ${d.count { it.optBoolean("hadis") }} gün okundu.", ILIM_SOZ.first, ILIM_SOZ.second, 4)
         }
-        if (Yol.on("namaz") && Db.flagInt("kaza") > 0) {
+        if (Yol.on("namaz") && Ahiret.kazaOn && Db.flagInt("kaza") > 0) {
             out += 0.7f to Advice("kaza", "Kaza namazı", "${Db.flagInt("kaza")} vakit kaza kaydın var. Günde bir kaza, bir yılda 365 vakit eder.", DEVAM_SOZ.first, DEVAM_SOZ.second, 5)
         }
         return out.sortedBy { it.first }.map { it.second }

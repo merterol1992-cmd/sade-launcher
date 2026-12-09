@@ -381,6 +381,7 @@ class YolPage(private val a: Activity) {
                 }, lp(0))
             }
         }
+        if (Yol.on("kehf") || Yol.on("toplum")) haftalikBlock()
         if (Yol.on("sunnetler")) sunnetBlock()
         if (Yol.on("benna")) {
             val di = Yol.focus()
@@ -398,6 +399,35 @@ class YolPage(private val a: Activity) {
                 setOnLongClickListener { a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "benna")); true }
             }, lp(10))
         }
+    }
+
+    /** Haftalık: Cuma Kehf ve cemaat/sohbet/iyiliği tavsiye. Puanlanmaz; hatırlatma ve kendine soru. */
+    private fun haftalikBlock() {
+        val cal = java.util.Calendar.getInstance()
+        val dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7           // pazartesi 0
+        val week = (0..dow).map { Yol.day(Yol.dayKey(it)) }
+        val o = Yol.day()
+        list.addView(card().apply {
+            addView(a.label("HAFTALIK", 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, 0, 0, a.dp(6)) })
+            if (Yol.on("kehf")) {
+                val read = week.any { it.optBoolean("kehf") }
+                val friday = cal.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.FRIDAY
+                addView(a.label(when { read -> "Kehf bu hafta okundu ✓"; friday -> "Bugün Cuma: Kehf sûresi"; else -> "Cuma: Kehf sûresi" }, 16f))
+                if (friday || o.optBoolean("kehf")) addView(chip(if (o.optBoolean("kehf")) "Okudum ✓" else "Okudum", o.optBoolean("kehf")) { Yol.toggle("kehf"); refresh() },
+                    LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = a.dp(8) })
+            }
+            if (Yol.on("toplum")) {
+                addView(a.label("Bu hafta", 16f).apply { setPadding(0, if (Yol.on("kehf")) a.dp(14) else 0, 0, 0) })
+                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(8), 0, 0) }
+                for ((t, f) in listOf("Cemaatle kıldım" to "cm", "Sohbete katıldım" to "sohbet", "İyiliği tavsiye ettim" to "davet")) {
+                    val n = week.count { it.optBoolean(f) }
+                    val on = o.optBoolean(f)
+                    row.addView(chip(t + if (n > 0) " · $n" else "", on) { Yol.toggle(f); refresh() }, chipLp())
+                }
+                addView(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+                addView(a.label("“${Ahiret.CEMAAT.first}” — ${Ahiret.CEMAAT.second}. Puanlanmaz; kendine hatırlatma.", 12f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(8), 0, 0) })
+            }
+        }, lp(10))
     }
 
     /** Dua: hafif işaret; seriye ve puana girmez, eksik diye gösterilmez */
@@ -420,6 +450,23 @@ class YolPage(private val a: Activity) {
                 setOnClickListener { a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "dua")) }
             })
             addView(row)
+            // içten dua: ikinci katman; kişinin kendine sorduğu kısa bir soru
+            if (Yol.on("icten")) {
+                val ic = o.optBoolean("icten")
+                val icWeek = (0..6).count { Yol.day(Yol.dayKey(it)).optBoolean("icten") }
+                val r2 = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(8), 0, 0) }
+                r2.addView(chip(if (ic) "İçten dua ✓" else "İçten dua", ic) {
+                    if (ic) { Yol.edit { it.put("icten", false) }; refresh() }
+                    else a.choose("Kalbin oradaydı mı?\nNe istediğini bilerek, kabul edileceğine inanarak, dilinle birlikte kalbinle.",
+                        listOf("Evet, içten dua ettim", "Hayır, dilimle söyledim")) { i ->
+                        if (i == 0) { Yol.edit { it.put("icten", true); if (!it.optBoolean("dua")) it.put("dua", true) }; refresh() }
+                        else a.toast("Dürüst cevap da bir adım. Bu gece secdede bir dene.")
+                    }
+                }, LinearLayout.LayoutParams(WRAP, WRAP))
+                r2.addView(a.label("  bu hafta $icWeek gün", 13f, Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(r2)
+                if (!ic) addView(a.label("“${Ahiret.ICTEN.first}” — ${Ahiret.ICTEN.second}", 12f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(8), 0, 0) })
+            }
         }, lp(10))
     }
 
@@ -615,8 +662,8 @@ class YolPage(private val a: Activity) {
         if (Db.flag("seferi")) c.addView(a.label("Seferi görünüyorsun (evden ~${Db.flagInt("seferKm")} km). Dört rekâtlı farzlar kısaltılır; cem ve sefer süresi mezhebe göre farklıdır.", 13f, Look.amber).apply {
             setPadding(0, a.dp(10), 0, 0); setLineSpacing(0f, 1.2f)
         })
-        // kaza sayacı
-        if (Yol.on("namaz")) {
+        // kaza sayacı (yeni başlayana namaz oturunca açılır)
+        if (Yol.on("namaz") && Ahiret.kazaOn) {
             val kaza = Db.flagInt("kaza")
             val kr = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(10), 0, 0) }
             kr.addView(a.label("Kaza: $kaza vakit", 15f, if (kaza > 0) Look.fg else Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))

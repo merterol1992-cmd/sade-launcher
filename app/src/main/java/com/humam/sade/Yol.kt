@@ -91,9 +91,14 @@ object Yol {
         Triple("sunnetler", "Unutulmuş sünnetler", "Her hafta bir sünneti ihya"),
         Triple("benna", "On Tavsiye", "Hasan el-Bennâ'nın on tavsiyesi; her hafta biri"),
         Triple("infak", "İnfak", "Seçtiğin günlerde; tutar sorulmaz"),
+        Triple("icten", "İçten dua", "Dua ettim'in ötesi: kalbin oradaydı"),
+        Triple("kehf", "Cuma Kehf sûresi", "Her Cuma"),
+        Triple("toplum", "Cemaat, sohbet, iyiliği tavsiye", "Haftalık soru; puanlanmaz"),
     )
 
-    fun on(k: String, d: Boolean = k != "nafile" && k != "infak"): Boolean = flag(k, d)
+    fun on(k: String, d: Boolean = k !in OFF_DEFAULT): Boolean = flag(k, d)
+
+    private val OFF_DEFAULT = setOf("nafile", "infak", "icten", "kehf", "toplum")
 
     val kuranGoal get() = num("kuranGoal", 1)
     val mealGoal get() = num("mealGoal", 1)
@@ -195,10 +200,10 @@ object Yol {
     fun edit(key: String = dayKey(), block: (JSONObject) -> Unit) {
         val o = day(key)
         val today = key == dayKey()
-        val before = if (today) STREAK_KEYS.filter { runCatching { met(it, o) == true }.getOrDefault(false) }.toSet() else emptySet()
+        val before = if (today) TIMED.filter { runCatching { met(it, o) == true }.getOrDefault(false) }.toSet() else emptySet()
         block(o)
         // bugün ilk kez tamamlanan amelin saati (günün başından dakika): ameller hep aynı saatte mi yapılıyor?
-        if (today) for (k in STREAK_KEYS) if (k !in before && !o.has("t_$k") && runCatching { met(k, o) == true }.getOrDefault(false))
+        if (today) for (k in TIMED) if (k !in before && !o.has("t_$k") && runCatching { met(k, o) == true }.getOrDefault(false))
             o.put("t_$k", ((System.currentTimeMillis() - Gun.startMs()) / 60_000L).toInt())
         sp.edit().putString("d_$key", o.toString()).apply()
     }
@@ -282,10 +287,13 @@ object Yol {
         "kitap" -> o.optInt("kitap") >= kitapGoal
         "arapca" -> o.optBoolean("arapca")
         "ezber" -> o.optBoolean("ezber")
+        "icten" -> o.optBoolean("icten")
         else -> null
     }
 
     val STREAK_KEYS = listOf("namaz", "sunnet", "kuran", "meal", "zikir", "hadis", "kitap", "arapca", "ezber")
+    /** Saati kaydedilen ameller (oturma ölçüsü için); içten dua seriye girmez ama saati tutulur */
+    private val TIMED = STREAK_KEYS + "icten"
 
     /**
      * Esnek seri: tek bir kaçırma seriyi hemen bozmaz; 7 günde bir telafi hakkı var.

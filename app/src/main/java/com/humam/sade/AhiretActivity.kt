@@ -24,12 +24,10 @@ class AhiretActivity : BaseActivity() {
     private lateinit var progress: LinearLayout
 
     // cevaplar
-    private var namaz = -1
-    private var startAll = true
-    private var startSet = 1 or 16          // varsayılan: sabah ve yatsı
+    private var level = -1
     private var read = -1
-    private var minutes = 15
-    private val areas = LinkedHashSet<String>()
+    private val status = HashMap<String, Int>()      // 0 yapıyorum · 1 henüz değil · 2 dışarıda
+    private val goals = HashMap<String, Int>()
 
     private val pages = mutableListOf<() -> Unit>()
     private var idx = 0
@@ -53,9 +51,10 @@ class AhiretActivity : BaseActivity() {
         setContentView(root)
         // mevcut ayarlar varsayılan olsun (planı yeniden kurarken)
         if (Ahiret.done) {
-            namaz = Yol.num("ayNamaz", 0); read = Yol.num("ayRead", 0); minutes = Yol.num("ayMin", 15)
-            Ahiret.AREAS.forEach { (k, _, _) -> if (Yol.on(k)) areas += k }
-            startSet = Ahiret.namazSet; startAll = startSet == 31
+            level = Ahiret.level; read = Yol.num("ayRead", 0)
+            val out = Ahiret.out()
+            for (it in Ahiret.ITEMS) status[it.key] = if (Yol.on(it.key)) 0 else if (it.key in out) 2 else 1
+            goals["kuran"] = Yol.kuranGoal; goals["meal"] = Yol.mealGoal; goals["kitap"] = Yol.kitapGoal
         }
         buildPages()
         go(0)
@@ -66,11 +65,10 @@ class AhiretActivity : BaseActivity() {
     private fun buildPages() {
         pages.clear()
         pages += ::pIntro
-        pages += ::pNamaz
-        if (namaz >= 2) pages += ::pStart
+        pages += ::pLevel
+        if (level == 0) pages += ::pStart
         pages += ::pRead
-        pages += ::pTime
-        pages += ::pAreas
+        pages += ::pItems
         pages += ::pPlan
     }
 
@@ -79,9 +77,8 @@ class AhiretActivity : BaseActivity() {
         // cevapsız ilerleme yok
         if (i > idx) {
             val cur = pages[idx]
-            if (cur == ::pNamaz && namaz < 0) { toast("Birini seç"); return }
+            if (cur == ::pLevel && level < 0) { toast("Birini seç"); return }
             if (cur == ::pRead && read < 0) { toast("Birini seç"); return }
-            if (cur == ::pStart && !startAll && startSet == 0) { toast("En az bir vakit seç"); return }
         }
         buildPages()
         if (i >= pages.size) { finishPlan(); return }
@@ -101,23 +98,38 @@ class AhiretActivity : BaseActivity() {
     private fun pIntro() {
         h1("Ahiret Yolum")
         p("Bu telefonu ahiretin için en faydalı şekilde kullanman için küçük ama devamlı adımlar.")
-        p("Birkaç soru soracağım. Plan sana göre kurulur ve yavaş yavaş artar: bir hafta iyi gidersen bir adım eklemeyi öneririm, zorlanırsan hafifletmeyi. Senin onayın olmadan hiçbir şey değişmez.")
+        p("Önce neredesin ona bakacağız: zaten yaptıkların ilk günden plana girer. Yolun geri kalanı sırayla eklenir; biri oturunca sıradakini öneririm, zorlanırsan hafifletirim. Senin onayın olmadan hiçbir şey değişmez.")
         quote(Ahiret.DEVAM)
         if (Ahiret.done) note("Planını yeniden kuruyorsun; kayıtların (namaz, Kur'an, hatim) silinmez.")
     }
 
-    private fun pNamaz() {
-        h1("Namaz")
-        p("Hesabın ilk sorulacağı amel. Bugün neredesin? Dürüst cevap, sana uygun planı kurar.")
-        choices(listOf("Beş vakti düzenli kılıyorum", "Kılıyorum ama bazen kaçırıyorum", "Cuma ve bayramlarda kılıyorum", "Kılmıyorum ama başlamak istiyorum"), namaz) { namaz = it }
+    private fun pLevel() {
+        h1("Neredesin?")
+        p("Namaz, hesabın ilk sorulacağı amel. Dürüst cevap, sana uygun tempoyu kurar; seviye sen ilerledikçe kendiliğinden önerilir.")
+        val views = ArrayList<LinearLayout>()
+        Ahiret.LEVELS.forEachIndexed { i, (t, sub) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(13), dp(16), dp(13))
+                addView(label(t, 16f)); addView(label(sub, 13f, Look.gray))
+            }
+            views += row
+            row.setOnClickListener { buzz(); level = i; views.forEachIndexed { j, v -> paintSel(v, j == i, Ahiret.LEVELS[j].first) } }
+            paintSel(row, i == level, t)
+            body.addView(row, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
+        }
+        note("Farz namaz her seviyede ilk günden takip edilir; seviye yalnızca nafile ve diğer amellerin ne hızla ekleneceğini belirler.")
+    }
+
+    private fun paintSel(v: LinearLayout, on: Boolean, t: String) {
+        v.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (on) Look.card else 0); setStroke(dp(1), if (on) Look.accent else Look.dim) }
+        (v.getChildAt(0) as TextView).text = (if (on) "✓  " else "") + t
     }
 
     private fun pStart() {
         h1("Namaza başlamak")
         quote(Ahiret.HESAP)
-        startAll = true
-        p("Beş vakit de farzdır; plan beşini birlikte takip eder, kademe yalnızca nafilelerde. Kılamadığın olursa kaza edersin; her gün biraz daha.")
-        note("Vakti gelince hatırlatırım, cemaate davet ederim; kaçırdığın vakit kendiliğinden kazaya yazılır. Namaz kılmayı bilmiyorsan Ahiret Yolum'da \"Namaz nasıl kılınır\" bölümünde adım adım anlatılıyor.")
+        p("Beş vakit de farzdır; plan beşini birlikte takip eder. Başka bir şey eklemeden önce namazın oturmasını bekleyeceğim.")
+        note("Vakti gelince hatırlatırım, cemaate davet ederim. Kaza takibini namaz oturunca açarım; o zamana kadar yalnız bugüne bak. Namaz kılmayı bilmiyorsan \"Namaz nasıl kılınır\" bölümünde adım adım anlatılıyor.")
         body.addView(label("Namaz nasıl kılınır  ›", 16f, Look.accent).apply { setPadding(0, dp(12), 0, 0); setOnClickListener { buzz(); startActivity(Intent(this@AhiretActivity, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "namaz")) } })
     }
 
@@ -137,56 +149,90 @@ class AhiretActivity : BaseActivity() {
         body.addView(info)
     }
 
-    private fun pTime() {
-        h1("Vakit")
-        p("Telefonda geçen vaktinden günde ne kadarını buna ayırabilirsin? Az ama devamlı olan, çok ama yarım kalandan iyidir.")
-        val opts = listOf(5, 15, 30, 60)
-        choices(opts.map { if (it < 60) "$it dakika" else "1 saat ve üzeri" }, opts.indexOf(minutes).coerceAtLeast(0)) { minutes = opts[it] }
+    private fun pItems() {
+        h1("Yolun tamamı")
+        p("Her biri için seç. Zaten yaptıkların ilk günden açılır ve korunur; henüz yapmadıkların sırayla eklenir. Dışarıda bıraktıklarını haftada bir hatırlatırım.")
+        for (it in Ahiret.ITEMS) if (it.key !in status) status[it.key] = if (it.key == "kuran" && read >= 1) 2 else 1
+        var grp = ""
+        for (it in Ahiret.ITEMS) {
+            if (it.group != grp) { grp = it.group; body.addView(label(grp.uppercase(java.util.Locale("tr")), 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, dp(20), 0, 0) }) }
+            body.addView(itemRow(it), LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
+        }
     }
 
-    private fun pAreas() {
-        h1("Neler olsun?")
-        p("İstediklerini seç. Hepsi birden açılmaz: vaktine göre birkaçıyla başlar, gerisi sırası gelince önerilir.")
-        if (areas.isEmpty()) {
-            areas += listOf("meal", "zikir", "hadis", "sunnetler")
-            if (namaz <= 1) areas += "sunnet"
-            if (read == 0) areas += "kuran"
-        }
-        for ((k, t, sub) in Ahiret.AREAS) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12))
-                fun paint() { background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (k in areas) Look.card else 0); setStroke(dp(1), if (k in areas) Look.accent else Look.dim) } }
-                paint()
-                addView(label((if (k in areas) "✓  " else "") + t, 16f))
-                addView(label(sub, 13f, Look.gray))
-                setOnClickListener {
-                    buzz(); if (k in areas) areas -= k else areas += k
-                    (getChildAt(0) as TextView).text = (if (k in areas) "✓  " else "") + t; paint()
-                }
+    private fun itemRow(it: Ahiret.Item): LinearLayout {
+        val k = it.key
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = cardBg() }
+        box.addView(label(it.title + if (it.weekly) "  · haftalık" else "", 16f))
+        box.addView(label(it.sub, 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
+        if (k == "kuran" && read >= 1) box.addView(label("Okumayı bir hocadan öğrenince aç; o zamana kadar meal.", 12f, Look.amber).apply { setPadding(0, dp(4), 0, 0) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
+        val goalRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+        val opts = listOf("Yapıyorum", "Henüz değil", "Dışarıda")
+        val chips = ArrayList<TextView>()
+        fun paint() {
+            chips.forEachIndexed { i, c -> val on = status[k] == i
+                c.setTextColor(if (on) Color.WHITE else Look.fg)
+                c.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setColor(if (i == 2) Look.gray else Look.accent) else { setColor(0); setStroke(dp(1), Look.dim) } }
             }
-            body.addView(row, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
+            goalRow.visibility = if (status[k] == 0 && k in GOAL_OPTS) View.VISIBLE else View.GONE
         }
+        opts.forEachIndexed { i, t ->
+            val c = label(t, 13f).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)); setOnClickListener { buzz(); status[k] = i; paint() } }
+            chips += c
+            row.addView(c, LinearLayout.LayoutParams(0, W, 1f).apply { if (i < 2) rightMargin = dp(6) })
+        }
+        box.addView(row)
+        GOAL_OPTS[k]?.let { vals ->
+            if (k !in goals) goals[k] = vals[1]
+            goalRow.addView(label("Günde ", 13f, Look.gray), LinearLayout.LayoutParams(W, W).apply { gravity = Gravity.CENTER_VERTICAL })
+            val gv = ArrayList<TextView>()
+            fun gpaint() { gv.forEachIndexed { j, c -> val on = goals[k] == vals[j]; c.setTextColor(if (on) Color.WHITE else Look.fg)
+                c.background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); if (on) setColor(Look.accent) else { setColor(0); setStroke(dp(1), Look.dim) } } } }
+            vals.forEach { v ->
+                val c = label("$v", 13f).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(6)); setOnClickListener { buzz(); goals[k] = v; gpaint() } }
+                gv += c; goalRow.addView(c, LinearLayout.LayoutParams(0, W, 1f).apply { leftMargin = dp(5) })
+            }
+            goalRow.addView(label(" sayfa", 13f, Look.gray), LinearLayout.LayoutParams(W, W).apply { gravity = Gravity.CENTER_VERTICAL })
+            gpaint()
+            box.addView(goalRow)
+        }
+        paint()
+        return box
     }
 
-    private fun answers() = Ahiret.Answers(namaz, startAll, startSet, read, minutes,
-        Ahiret.AREAS.map { it.first }.filter { it in areas })
+    private val GOAL_OPTS = mapOf("kuran" to listOf(1, 2, 5, 10, 20), "meal" to listOf(1, 2, 5, 10, 20), "kitap" to listOf(5, 10, 20, 30, 50))
+
+    private fun answers() = Ahiret.Answers(level.coerceAtLeast(0), read.coerceAtLeast(0), HashMap(status), HashMap(goals))
 
     private fun pPlan() {
         val a = answers()
-        val (start, later) = Ahiret.plan(a)
+        val pl = Ahiret.plan(a)
         h1("Planın")
-        p("Bununla başlıyoruz:")
-        for (k in start) body.addView(label("•  " + when (k) {
-            "namaz" -> "Beş vakit namaz"
-            "kuran" -> "Kur'an: günde ${when { minutes <= 5 -> 1; minutes <= 15 -> 2; minutes <= 30 -> 4; else -> 10 }} sayfa"
-            "meal" -> "Meal: günde ${when { minutes <= 15 -> 1; minutes <= 30 -> 2; else -> 5 }} sayfa"
+        p("İlk günden:")
+        val firstDay = listOf("Beş vakit namaz") + pl.base.map { k -> when (k) {
+            "kuran" -> "Kur'an: günde ${goals["kuran"]} sayfa"
+            "meal" -> "Meal: günde ${goals["meal"]} sayfa"
+            "kitap" -> "Kitap: günde ${goals["kitap"]} sayfa"
             else -> Ahiret.nameOf(k)
-        }, 17f).apply { setPadding(0, dp(8), 0, 0) })
-        if (later.isNotEmpty()) {
-            p("Sırası gelince önereceğim:")
-            body.addView(label(later.joinToString(" · ") { Ahiret.nameOf(it) }, 15f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, 0) })
+        } }
+        for (t in firstDay) body.addView(label("•  $t", 17f).apply { setPadding(0, dp(6), 0, 0) })
+        if (pl.queue.isNotEmpty()) {
+            p("Sırayla eklenecek:")
+            val k0 = pl.queue.first()
+            body.addView(label("İlk: ${Ahiret.nameOf(k0)}" + (Ahiret.ANCHOR[k0]?.let { "  ·  $it" } ?: ""), 15f).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, 0) })
+            if (pl.queue.size > 1) body.addView(label("Sonra: " + pl.queue.drop(1).joinToString(" · ") { Ahiret.nameOf(it) }, 14f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, 0) })
         }
-        note("Her hafta ilerlemene bakacağım: iyi gidiyorsa bir adım eklemeyi, zorlanıyorsan hafifletmeyi önereceğim. İşaretlemediğin vakitleri bildirimle soracağım; kıldıysan bir dokunuşla işaretlersin.")
+        if (pl.out.isNotEmpty()) {
+            p("Şimdilik dışarıda (haftada bir hatırlatırım):")
+            body.addView(label(pl.out.joinToString(" · ") { Ahiret.nameOf(it) }, 14f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, 0) })
+        }
+        note(when (a.level) {
+            0 -> "Önce beş vakit. Namaz oturunca sıradakini öneririm; kaza takibi de o zaman açılır."
+            1 -> "Zaten yaptıkların korunur. Namaz son iki haftada %80'i bulunca ve yerleşmekte olan amelin oturunca bir sonrakini öneririm; aynı anda bir yeni amel."
+            2 -> "Aynı anda en çok iki yeni amel yerleşir; zaten yaptıkların aksarsa önce onları toparlarız."
+            else -> "Aynı anda en çok üç yeni amel yerleşir; adımlar daha sık gelir. Zaten yaptıkların aksarsa önce onları toparlarız."
+        } + " Bir amel, iki haftanın neredeyse her gününde ve çoğu gün aynı saatlerde yapılınca oturmuş sayılır.")
         quote(Ahiret.NAFILE)
     }
 

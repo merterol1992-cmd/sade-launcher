@@ -27,84 +27,127 @@ object Ahiret {
     private val ZIKIR = "Rabbini anan ile anmayanın durumu, diri ile ölünün durumu gibidir." to "Buhârî, Daavât 66 (6407)"
     private val ILIM = "Kim ilim öğrenmek için bir yola girerse, Allah ona cennete giden yolu kolaylaştırır." to "Müslim, Zikir 38 (2699)"
 
-    /** Ankette sorulan alanlar: anahtar, ad, kısa açıklama */
-    val AREAS = listOf(
-        Triple("sunnet", "Sünnet namazları", "Farzların yanındaki sünnetler"),
-        Triple("tesbihat", "Tesbihat", "Namazdan sonra 33'er"),
-        Triple("nafile", "Gece namazı, kuşluk", "Haftada bir iki gece ile başlanır"),
-        Triple("meal", "Kur'an meali", "Türkçesinden anlayarak okumak"),
-        Triple("kuran", "Kur'an okuma ve hatim", "Arapçasından sayfa sayfa"),
-        Triple("ezber", "Ezber", "Sure ve ayet ezberi, aralıklı tekrar"),
-        Triple("zikir", "Zikir ve dua", "Günlük tesbih ve dualar"),
-        Triple("hadis", "Günün hadisi", "Her gün bir hadis"),
-        Triple("sunnetler", "Unutulmuş sünnetler", "Her hafta bir sünneti ihya"),
-        Triple("oruc", "Nafile oruç", "Pazartesi-perşembe, sünnet günleri"),
-        Triple("infak", "İnfak", "Seçtiğin günlerde yetime, mazluma, ihtiyaç sahibine"),
-        Triple("kitap", "Kitap okuma", "Günlük sayfa"),
-        Triple("ilgi", "Kardeşlik, hal hatır", "Kimi ne zamandır aramadın"),
-        Triple("muhasebe", "Niyet ve muhasebe", "Sabah niyet, akşam kısa muhasebe"),
-        Triple("benna", "On Tavsiye", "Hasan el-Bennâ'nın on tavsiyesi, haftada biri"),
-        Triple("arapca", "Günün Arapçası", "Bir ifade"),
-        Triple("spor", "Spor", "Haftalık hedef"),
+    val ICTEN = "Allah'a, kabul edileceğine kesin inanarak dua edin. Bilin ki Allah, gafil ve oyalanan bir kalpten gelen duayı kabul etmez." to "Tirmizî, Daavât 65 (3479)"
+    private val KEHF = "Kim Cuma günü Kehf sûresini okursa, iki Cuma arası onun için bir nurla aydınlatılır." to "Hâkim, el-Müstedrek; Beyhakî, es-Sünenü'l-kübrâ"
+    private val EMR = "Sizden kim bir kötülük görürse onu eliyle düzeltsin; gücü yetmezse diliyle; ona da gücü yetmezse kalbiyle buğzetsin." to "Müslim, Îmân 78 (49)"
+
+    /** Seviyeler: plan temposu ve öncelik buna göre */
+    val LEVELS = listOf(
+        "Yeni başlıyorum" to "Namazı düzenli kılmıyorum; önce beş vakit",
+        "Kılıyorum, eksiklerim var" to "Bazı vakitleri kaçırıyorum",
+        "Beş vakit kılıyorum" to "Düzenli kılıyorum, gelişmek istiyorum",
+        "Derinleşmek istiyorum" to "Farzlar ve birçok sünnet oturdu; ilim, ihya, hizmet",
+    )
+    /** 0..3; eski planlarda namaz cevabından türetilir */
+    val level: Int get() = Yol.num("ayLevel", when (Yol.num("ayNamaz", 1)) { 0 -> 2; 1 -> 1; else -> 0 })
+    /** Aynı anda yerleşmekte olabilecek yeni amel sayısı */
+    private fun pace() = intArrayOf(1, 1, 2, 3)[level.coerceIn(0, 3)]
+    /** Kaza takibi: yeni başlayana beş vakit oturunca açılır (kayıt arka planda tutulur) */
+    val kazaOn: Boolean get() = !done || level >= 1
+
+    /** Yolun parçası: anahtar, ad, açıklama, grup, haftalık mı */
+    class Item(val key: String, val title: String, val sub: String, val group: String, val weekly: Boolean = false)
+
+    /** Yolun tamamı (anketteki sırayla). Farz namaz burada yok: o ilk günden, herkes için. */
+    val ITEMS = listOf(
+        Item("sunnet", "Müekked sünnetler", "Farzların yanında, Peygamberimizin ﷺ devam ettiği sünnetler", "Namazın yanında"),
+        Item("tesbihat", "Tesbihat", "Farzdan sonra 33'er", "Namazın yanında"),
+        Item("meal", "Kur'an meali", "Türkçesinden anlayarak, günde birkaç sayfa", "Kur'an ve ilim"),
+        Item("kuran", "Kur'an okuma ve hatim", "Arapçasından sayfa sayfa", "Kur'an ve ilim"),
+        Item("hadis", "Günün hadisi", "Her gün bir hadis", "Kur'an ve ilim"),
+        Item("ezber", "Ezber", "Sure ve ayet ezberi, aralıklı tekrar", "Kur'an ve ilim"),
+        Item("kitap", "Kitap okuma", "Günlük sayfa", "Kur'an ve ilim"),
+        Item("arapca", "Günün Arapçası", "Bir ifade", "Kur'an ve ilim"),
+        Item("zikir", "Zikir", "Günlük tesbih hedefi", "Zikir ve dua"),
+        Item("icten", "İçten dua", "Dilinle değil kalbinle: ne istediğini bilerek, kabulüne inanarak", "Zikir ve dua"),
+        Item("nafile", "Gece namazı, kuşluk", "Haftada bir iki geceyle başlar", "Nafile"),
+        Item("oruc", "Nafile oruç", "Pazartesi-perşembe, eyyâm-ı bîz", "Nafile", true),
+        Item("kehf", "Cuma Kehf sûresi", "Her Cuma", "Haftalık", true),
+        Item("toplum", "Cemaat, sohbet, iyiliği tavsiye", "Haftada bir hatırlatma ve soru; puanlanmaz", "Haftalık", true),
+        Item("infak", "İnfak", "Seçtiğin günlerde; tutar sorulmaz", "Haftalık", true),
+        Item("sunnetler", "Unutulmuş sünnetler", "Her hafta bir sünneti ihya", "Haftalık", true),
+        Item("benna", "On Tavsiye", "Hasan el-Bennâ'nın on tavsiyesi, haftada biri", "Haftalık", true),
+        Item("muhasebe", "Niyet ve muhasebe", "Sabah niyet, akşam kısa muhasebe", "Kendin ve kardeşlerin"),
+        Item("ilgi", "Hal hatır", "Kimi ne zamandır aramadın", "Kendin ve kardeşlerin", true),
+        Item("spor", "Spor", "Haftalık hedef; beden emanettir", "Kendin ve kardeşlerin", true),
+    )
+    /** Sıradakilerin önceliği: farza yakın olan önce, sonra Kur'an ve zikir, sonra nafile ve hizmet */
+    private val PRIORITY = listOf("sunnet", "tesbihat", "meal", "kuran", "zikir", "icten", "hadis", "ezber", "nafile", "kehf", "oruc",
+        "toplum", "muhasebe", "sunnetler", "infak", "ilgi", "kitap", "arapca", "benna", "spor")
+    /** Yeni adım neye bağlanır: alışkanlık var olan bir ibadetin ardına eklenince tutar */
+    val ANCHOR = mapOf(
+        "sunnet" to "Farzla birlikte: sabahın ve öğlenin öncesi, akşamın ve yatsının sonrası",
+        "tesbihat" to "Her farzın ardından, kalkmadan",
+        "meal" to "Sabah namazından sonra",
+        "kuran" to "Sabah namazından sonra, mealden önce",
+        "zikir" to "Akşam namazından sonra",
+        "icten" to "Yatsıdan sonra ya da secdede",
+        "hadis" to "Öğle namazından sonra",
+        "ezber" to "Ezberini sünnet namazlarında oku",
+        "kitap" to "Yatmadan önce",
+        "arapca" to "Kahvaltıda",
+        "nafile" to "Yatsıdan sonra iki rekât; alışınca teheccüd",
+        "oruc" to "Pazar ve çarşamba akşamı niyet, sahur",
+        "kehf" to "Cuma, öğle namazından önce",
+        "toplum" to "Cuma namazı ve haftalık sohbet",
+        "muhasebe" to "Sabah namazından sonra niyet, yatmadan muhasebe",
+        "infak" to "Seçtiğin günde, sabah",
+        "sunnetler" to "Haftanın başında bir sünnet seç",
+        "ilgi" to "Cuma akşamı bir arama",
+        "benna" to "Haftanın başında",
+        "spor" to "Sabah ya da ikindiden sonra",
     )
 
-    /** Anket cevapları */
-    class Answers(
-        val namaz: Int,              // 0 düzenli · 1 bazen kaçırıyorum · 2 cuma-bayram · 3 kılmıyorum, başlamak istiyorum
-        val startAll: Boolean,       // başlamak isteyen: beş vaktin hepsiyle mi
-        val startSet: Int,           // değilse başlanacak vakitler
-        val read: Int,               // Kur'an: 0 okuyabiliyorum · 1 öğreniyorum · 2 okuyamıyorum
-        val minutes: Int,            // günde ayrılabilecek dakika
-        val areas: List<String>,     // seçilen alanlar (sırayla)
-    )
+    /** Anket cevapları. status: 0 zaten yapıyorum · 1 henüz değil (sıraya girer) · 2 şimdilik dışarıda */
+    class Answers(val level: Int, val read: Int, val status: Map<String, Int>, val goals: Map<String, Int>)
 
-    /** Ankete göre plan: (hemen açılanlar, sırası gelince önerilecekler) */
-    fun plan(a: Answers): Pair<List<String>, List<String>> {
-        val start = ArrayList<String>()
-        val later = ArrayList<String>()
-        if (a.namaz <= 3) start += "namaz"
-        // Kur'an: okuyamayan meal ile başlar
-        val readKey = if (a.read == 0) "kuran" else "meal"
-        start += readKey
-        val cap = when { a.minutes <= 5 -> 2; a.minutes <= 15 -> 3; a.minutes <= 30 -> 5; else -> 99 }
-        // namazı oturmamışsa önce namaz: sünnet ve diğerleri sonra
-        val order = a.areas.filter { it != readKey }
-        for (k in order) {
-            val waitNamaz = a.namaz >= 2 && k in listOf("sunnet", "tesbihat", "nafile")
-            if (!waitNamaz && start.size < cap) start += k else later += k
-        }
-        return start to later
+    class Plan(val base: List<String>, val queue: List<String>, val out: List<String>)
+
+    fun plan(a: Answers): Plan {
+        val st = { k: String -> a.status[k] ?: 1 }
+        return Plan(
+            ITEMS.map { it.key }.filter { st(it) == 0 },
+            PRIORITY.filter { st(it) == 1 },
+            PRIORITY.filter { st(it) == 2 })
     }
 
-    fun profileOf(a: Answers): Int = when {
-        a.namaz >= 2 -> 0
-        a.namaz == 0 && a.minutes >= 30 && a.areas.size >= 5 -> 2
-        else -> 1
-    }
-
-    /** Plan uygulanır: parçalar açılır/kapanır, hedefler kurulur, sıradakiler saklanır */
+    /** Plan uygulanır: yapılanlar ilk günden açık ve korunur; gerisi sırayla, kişinin temposunda */
     fun apply(a: Answers) {
-        val (start, later) = plan(a)
-        val managed = listOf("namaz", "sunnet", "tesbihat", "nafile", "kuran", "meal", "zikir", "hadis", "kitap", "arapca", "oruc", "ezber", "spor", "ilgi", "muhasebe", "benna", "sunnetler", "infak")
-        for (k in managed) Yol.setFlag(k, k in start)
-        // farz kademeye girmez: beş vakit ilk günden
+        val p = plan(a)
+        Yol.setFlag("namaz", true)
+        for (it in ITEMS) Yol.setFlag(it.key, it.key in p.base)
         Yol.setNum("namazSet", 31)
-        for (k in start) Yol.setText("ayAdd_$k", Yol.dayKey())
-        val m = a.minutes
-        Yol.setNum("kuranGoal", when { m <= 5 -> 1; m <= 15 -> 2; m <= 30 -> 4; else -> 10 })
-        Yol.setNum("mealGoal", when { m <= 15 -> 1; m <= 30 -> 2; else -> 5 })
-        Yol.setNum("ayProfile", profileOf(a))
-        Yol.setNum("ayNamaz", a.namaz); Yol.setNum("ayRead", a.read); Yol.setNum("ayMin", m)
-        Yol.setText("ayQueue", JSONArray(later).toString())
-        Yol.setText("ayStart", Yol.dayKey()); Yol.setText("ayLastStep", Yol.dayKey())
+        // zaten yapılanlar: yaş şartı aranmaz, yalnız devamlılığına bakılır
+        for (k in p.base) Yol.setText("ayAdd_$k", Yol.dayKey(30))
+        for ((k, gk) in GOALS) Yol.setNum(gk, if (k in p.base) a.goals[k] ?: if (k == "kitap") 10 else 2 else if (k == "kitap") 5 else 1)
+        for (k in GOALS.keys) Yol.setText("ayGoal_$k", Yol.dayKey())
+        Yol.setNum("ayLevel", a.level); Yol.setText("ayLvlAt", Yol.dayKey())
+        Yol.setNum("ayProfile", minOf(a.level, 2)); Yol.setNum("ayRead", a.read)
+        Yol.setNum("ayNamaz", when (a.level) { 0 -> 3; 1 -> 1; else -> 0 })
+        Yol.setText("ayBase", JSONArray(p.base).toString())
+        Yol.setText("ayQueue", JSONArray(p.queue).toString())
+        Yol.setText("ayOut", JSONArray(p.out).toString())
+        Yol.setText("ayStart", Yol.dayKey()); Yol.setText("ayLastStep", Yol.dayKey()); Yol.setText("ayOutAsk", Yol.dayKey())
+        Yol.setFlag("farzAll1", true)
         Yol.setFlag("ayDone", true)
         Db.featYol = true
     }
 
-    private fun queue(): MutableList<String> = runCatching {
-        val arr = JSONArray(Yol.text("ayQueue", "[]")); (0 until arr.length()).map { arr.getString(it) }.toMutableList()
+    private fun list(key: String): MutableList<String> = runCatching {
+        val arr = JSONArray(Yol.text(key, "[]")); (0 until arr.length()).map { arr.getString(it) }.toMutableList()
     }.getOrDefault(mutableListOf())
+    private fun queue() = list("ayQueue")
     private fun saveQueue(l: List<String>) = Yol.setText("ayQueue", JSONArray(l).toString())
+    fun base(): List<String> = list("ayBase")
+    fun out(): List<String> = list("ayOut")
+    private fun isBase(k: String) = k in base()
+    /** Sıraya önceliğine göre yerleştir */
+    private fun enqueue(k: String) {
+        val q = queue().apply { remove(k) }
+        val pk = PRIORITY.indexOf(k)
+        val at = q.indexOfFirst { PRIORITY.indexOf(it) > pk }.let { if (it < 0) q.size else it }
+        q.add(at, k); saveQueue(q)
+    }
 
     // ---------------------------------------------------------------- kademe motoru
 
@@ -124,16 +167,13 @@ object Ahiret {
     private fun metRate(k: String, n: Int): Float { val d = recent(n); return d.count { Yol.met(k, it) == true }.toFloat() / n }
 
     private fun rejected(id: String) = daysSince(Yol.text("ayNo_$id", "19700101")) < 14
-    fun reject(id: String) = Yol.setText("ayNo_$id", Yol.dayKey())
+    fun reject(id: String) { if (id.startsWith("out")) outSeen() else Yol.setText("ayNo_$id", Yol.dayKey()) }
 
-    private val NAMES = mapOf("sunnet" to "Sünnet namazları", "tesbihat" to "Tesbihat", "nafile" to "Gece namazı (haftada bir iki gece)",
-        "meal" to "Kur'an meali", "kuran" to "Kur'an okuma", "ezber" to "Ezber", "zikir" to "Zikir ve dua", "hadis" to "Günün hadisi",
-        "sunnetler" to "Unutulmuş sünnetler", "oruc" to "Pazartesi-perşembe orucu", "infak" to "Haftalık infak", "kitap" to "Kitap okuma", "ilgi" to "Hal hatır listesi",
-        "muhasebe" to "Niyet ve muhasebe", "benna" to "On Tavsiye", "arapca" to "Günün Arapçası", "spor" to "Spor")
+    private val NAMES: Map<String, String> get() = ITEMS.associate { it.key to it.title } + mapOf("nafile" to "Gece namazı (haftada bir iki gece)", "oruc" to "Pazartesi-perşembe orucu")
     private fun sozOf(k: String) = when (k) {
         "sunnet" -> NAFILE; "tesbihat" -> TESBIHAT; "nafile" -> GECE; "oruc" -> PZT
         "kuran", "meal", "ezber" -> KURAN; "zikir" -> ZIKIR; "hadis", "kitap", "arapca" -> ILIM
-        "sunnetler" -> Sunnetler.IHYA; "ilgi" -> CEMAAT; "infak" -> ("Sadaka malı eksiltmez." to "Müslim, Birr 69 (2588)"); else -> DEVAM
+        "sunnetler" -> Sunnetler.IHYA; "ilgi" -> CEMAAT; "icten" -> ICTEN; "kehf" -> KEHF; "toplum" -> EMR; "infak" -> ("Sadaka malı eksiltmez." to "Müslim, Birr 69 (2588)"); else -> DEVAM
     }
 
     // ---------------------------------------------------------------- oturma (alışkanlık) ölçüsü
@@ -145,7 +185,7 @@ object Ahiret {
     //  3) ve yeni amel en az 21 gün, hedef artışı en az 14 gündür yerinde.
     // Aynı anda en çok iki amel "yerleşmekte" olabilir. Farz namaz kademe dışıdır.
 
-    private val MEASURED = listOf("sunnet", "kuran", "meal", "zikir", "hadis", "kitap", "arapca", "ezber")
+    private val MEASURED = listOf("sunnet", "kuran", "meal", "zikir", "icten", "hadis", "kitap", "arapca", "ezber")
     private val GOALS = mapOf("kuran" to "kuranGoal", "meal" to "mealGoal", "kitap" to "kitapGoal")
     private val STEPS = listOf(1, 2, 3, 5, 10, 20)
 
@@ -184,7 +224,13 @@ object Ahiret {
     }
 
     /** Yerleşmekte olan (henüz oturmamış) ölçülen ameller */
-    fun settling(): List<String> = MEASURED.filter { Yol.on(it) && !settled(it) }
+    fun settling(): List<String> = MEASURED.filter { Yol.on(it) && !isBase(it) && !settled(it) }
+
+    /** Zaten yapılan amel aksıyor mu: önce o korunur, yeni adım eklenmez */
+    fun lapsing(): List<String> = if (daysSince(Yol.text("ayStart", Yol.dayKey())) < 14) emptyList()
+        else MEASURED.filter { Yol.on(it) && isBase(it) && metRate(it, 14) < 0.6f }
+
+    private fun settledCount() = MEASURED.count { Yol.on(it) && settled(it) }
 
     /** Haftalık otomatiklik sorusu sorulacak amel: en az 14 gündür var, süreklilik tamam ama saat tutarlılığı yok, 7 günde bir */
     fun autoQuestion(): String? {
@@ -203,10 +249,31 @@ object Ahiret {
         for (k in MEASURED) if (Yol.on(k) && Yol.text("ayAdd_$k", "").isEmpty()) Yol.setText("ayAdd_$k", Yol.text("ayStart", Yol.dayKey()))
     }
 
-    /** Bu haftanın önerisi: önce hafifletme, sonra oturmuşsa bir adım. Yoksa null. */
+    /** Bu haftanın önerisi: seviye, hafifletme, dışarıdakileri hatırlatma, sonra bir adım. Yoksa null. */
     fun suggestion(): Sug? {
         if (!done || daysSince(Yol.text("ayStart", Yol.dayKey())) < 7) return null
         migrate()
+        // ---- seviye: tempo kendiliğinden artmaz, önerilir
+        val lvAge = daysSince(Yol.text("ayLvlAt", Yol.text("ayStart", Yol.dayKey())))
+        val nr = namazRate(14)
+        val up = when (level) {
+            0 -> lvAge >= 21 && nr >= 0.85f
+            1 -> lvAge >= 21 && nr >= 0.93f && (!Yol.on("sunnet") || settled("sunnet")) && settledCount() >= 2
+            2 -> lvAge >= 45 && nr >= 0.93f && settledCount() >= 5
+            else -> false
+        }
+        if (up && !rejected("lvl$level")) {
+            val nl = level + 1
+            val extra = when (nl) {
+                1 -> " Kaza takibini de açıyorum: kaçırdıkların sayılır, kıldıkça düşersin."
+                3 -> " Artık aynı anda üç amel yerleşebilir."
+                else -> " Artık aynı anda iki amel yerleşebilir."
+            }
+            return Sug("lvl$level", true, "Yeni seviye: ${LEVELS[nl].first}",
+                "Son iki haftada beş vaktin neredeyse hepsi kılındı ve amellerin oturdu.$extra", DEVAM) {
+                Yol.setNum("ayLevel", nl); Yol.setText("ayLvlAt", Yol.dayKey()); Yol.setNum("ayProfile", minOf(nl, 2))
+            }
+        }
         // ---- hafiflet: son 7 günde yarıdan azı tuttuysa sayısal hedef bir basamak iner (tek eksik gün sayılmaz)
         for ((k, gk) in GOALS) {
             if (!Yol.on(k) || rejected("down$k") || goalAge(k) < 7) continue
@@ -219,23 +286,35 @@ object Ahiret {
                 }
             }
         }
-        // ---- dinlendir: iki haftadır yarıdan azı tutan ölçülen amel, en son ekleneni önce
-        MEASURED.filter { it !in GOALS && Yol.on(it) && !rejected("down$it") && ageOf(it) >= 14 && Yol.met(it, Yol.day()) != null && metRate(it, 14) < 0.5f }
+        // ---- dinlendir: sonradan eklenmiş, iki haftadır yarıdan azı tutan amel (zaten yaptıkların dinlendirilmez, korunur)
+        MEASURED.filter { it !in GOALS && Yol.on(it) && !isBase(it) && !rejected("down$it") && ageOf(it) >= 14 && Yol.met(it, Yol.day()) != null && metRate(it, 14) < 0.5f }
             .minByOrNull { ageOf(it) }?.let { k ->
                 return Sug("down$k", false, "${nameOf(k)}: biraz dinlendirelim mi?",
                     "İki haftadır yarıdan az tuttu. Önce oturmuş amellerini sağlamlaştıralım; sırası gelince yeniden önereceğim.", DEVAM) {
                     Yol.setFlag(k, false); saveQueue(queue().apply { remove(k); add(0, k) })
                 }
             }
-        // ---- bir adım: farz önce (son 14 günün %80'i), yerleşmekte olan en çok bir amel, son adımdan en az 7 gün
-        if (daysSince(Yol.text("ayLastStep", "19700101")) < 7) return null
-        if (Yol.on("namaz") && namazRate(14) < 0.8f) return null
-        if (settling().size >= 2) return null
+        // ---- haftada bir: şimdilik dışarıda bıraktıklarından birini hatırlat
+        val o = out()
+        if (o.isNotEmpty() && daysSince(Yol.text("ayOutAsk", "19700101")) >= 7) {
+            val k = o[Yol.num("ayOutIdx", 0) % o.size]
+            return Sug("out$k", true, "Şimdilik dışarıda: ${nameOf(k)}",
+                "Dışarıda bıraktıklarını haftada bir hatırlatıyorum. Sıraya alayım mı? Sırası gelince, oturmuş amellerinin yanına eklenir.", sozOf(k)) {
+                Yol.setText("ayOut", JSONArray(out().apply { remove(k) }).toString()); enqueue(k)
+            }
+        }
+        // ---- bir adım: farz önce (son 14 günün %80'i), zaten yaptıkların aksamıyor, yerleşmekte olan tempoyu aşmıyor
+        if (daysSince(Yol.text("ayLastStep", "19700101")) < (if (level >= 3) 5 else 7)) return null
+        if (Yol.on("namaz") && nr < 0.8f) return null
+        if (lapsing().isNotEmpty()) return null
+        if (settling().size >= pace()) return null
         val q = queue()
         q.firstOrNull { !rejected("q$it") }?.let { k ->
             val why = if (settling().isEmpty()) "Amellerin oturdu: son iki haftada neredeyse her gün ve çoğu gün aynı saatlerde." else "Amellerinin çoğu oturdu."
-            return Sug("q$k", true, "Yeni adım: ${NAMES[k] ?: k}", "$why Bir tane daha ekleyelim mi?", sozOf(k)) {
+            val anc = ANCHOR[k]?.let { "\n\nNe zaman: $it." } ?: ""
+            return Sug("q$k", true, "Yeni adım: ${NAMES[k] ?: k}", "$why Bir tane daha ekleyelim mi?$anc", sozOf(k)) {
                 Yol.setFlag(k, true); Yol.setText("ayAdd_$k", Yol.dayKey()); saveQueue(queue().apply { remove(k) })
+                if (k in GOALS) { Yol.setNum(GOALS.getValue(k), if (k == "kitap") 5 else 1); Yol.setText("ayGoal_$k", Yol.dayKey()) }
             }
         }
         // ---- hedefi büyüt: yalnızca oturmuş sayısal hedef
@@ -250,11 +329,19 @@ object Ahiret {
         return null
     }
 
-    fun accept(s: Sug) { s.apply(); Yol.setText("ayLastStep", Yol.dayKey()); Db.setFlagStr("ayNews", "${Yol.dayKey()}|${s.title}") }
+    private fun outSeen() { Yol.setText("ayOutAsk", Yol.dayKey()); Yol.setNum("ayOutIdx", Yol.num("ayOutIdx", 0) + 1) }
+
+    fun accept(s: Sug) {
+        s.apply()
+        if (s.id.startsWith("out")) { outSeen(); return }
+        if (!s.id.startsWith("lvl")) Yol.setText("ayLastStep", Yol.dayKey())
+        Db.setFlagStr("ayNews", "${Yol.dayKey()}|${s.title}")
+    }
 
     /** Planın şu anki durumu (Planım/Rapor için): (ad, durum) */
     fun status(): List<Pair<String, String>> = MEASURED.filter { Yol.on(it) }.map { k ->
         k to when {
+            isBase(k) -> if (k in lapsing()) "aksıyor; önce bu" else "zaten yapıyorsun · korunuyor"
             settled(k) -> "oturdu"
             ageOf(k) < 21 -> "yerleşiyor · ${ageOf(k)}. gün"
             !continuity(k) -> "süreklilik bekleniyor (14 günde ${hist(k).count { it }})"
@@ -286,5 +373,6 @@ object Ahiret {
 
     /** Henüz sırası gelmemiş adımlar (plan özeti için) */
     fun laterNames(): List<String> = queue().map { NAMES[it] ?: it }
+    fun outNames(): List<String> = out().map { NAMES[it] ?: it }
     fun nameOf(k: String) = NAMES[k] ?: k
 }

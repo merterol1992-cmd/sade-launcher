@@ -230,7 +230,7 @@ class StoryActivity : BaseActivity() {
             }
             // kaza borcu: kıldıkça düş, yanlışsa geri al
             val kaza = Db.flagInt("kaza")
-            if (kaza > 0) slides += Slide(c(0), "KAZA", "$kaza", "Kaza borcun bu kadar vakit. Bir kaza namazı kıldıysan \"Bir kaza kıldım\" de; yanlış bastıysan \"Geri al\".") { col ->
+            if (kaza > 0 && Ahiret.kazaOn) slides += Slide(c(0), "KAZA", "$kaza", "Kaza borcun bu kadar vakit. Bir kaza namazı kıldıysan \"Bir kaza kıldım\" de; yanlış bastıysan \"Geri al\".") { col ->
                 lateinit var t: TextView
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(16), 0, 0) }
                 row.addView(chip("Bir kaza kıldım") { _ -> Db.setFlagInt("kaza", (Db.flagInt("kaza") - 1).coerceAtLeast(0)); t.text = "Kalan: ${Db.flagInt("kaza")} vakit"; buzz() })
