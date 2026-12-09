@@ -784,6 +784,13 @@ object Smart {
                 cur = m; segFrom = i; curName = name
             }
         }
+        // son dilim gün sınırında kesilmesin (gün 03:00'te başlıyorsa uyku "23:00–03:00" değil gerçek kalkışa kadar görünsün)
+        out.lastOrNull()?.let { last ->
+            val lastId = runCatching { Policy.scheduled(start + 95 * 15 * 60_000L).mode.id }.getOrNull() ?: return@let
+            var k = 96
+            while (k < 96 + 48 && runCatching { Policy.scheduled(start + k * 15 * 60_000L).mode.id }.getOrNull() == lastId) k++
+            if (k > 96) out[out.size - 1] = Seg(last.from, minOf(start + k * 15 * 60_000L), last.name, last.what, last.now)
+        }
         return out
     }
 
