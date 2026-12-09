@@ -230,16 +230,30 @@ class SmartActivity : BaseActivity() {
         space(8)
         timeRow("Kalkış", prof.wake) { prof.wake = it; render() }
         timeRow("Yatış", prof.sleep) { prof.sleep = it; render() }
+        // sınırlar: kişi istediği saati seçer ama plan anlamsız ya da zararlı bir düzen kurmaz
+        val len = Smart.sleepLen(prof)
+        val h = "${len / 60} sa" + if (len % 60 > 0) " ${len % 60} dk" else ""
+        when {
+            len < 4 * 60 -> note("Uyku $h görünüyor. Kalkış ve yatışı karıştırmış olabilirsin: kalkış sabah uyandığın, yatış gece yattığın saat. Bu düzenle plan kurulmaz.", Look.amber)
+            len < 6 * 60 + 30 -> note("Uyku $h. Yetişkine 7–9 saat önerilir; düzenli kısa uyku dikkati ve iradeyi zayıflatır, telefona uzanmayı artırır. Teheccüd için erken kalkıyorsan öğle uykusuyla (kaylûle) tamamla. Plan bu saatlerle kurulur.", Look.amber)
+            len > 11 * 60 -> note("Uyku $h görünüyor; saatleri kontrol et.", Look.amber)
+            else -> note("Uyku $h. Yatmadan önceki 1 saat ve uyandıktan sonraki ilk 15 dk hiçbir zaman serbest saat olmaz.", Look.gray)
+        }
+        setNext(len >= 4 * 60)
         space(18)
         label2("Yeni gün ne zaman başlasın?")
         note("Günlük haklar, Bugün'ün işleri, Ahiret Yolu kayıtları ve kilitler bu saatte yenilenir. Geç yatıyorsan gece yarısında her şeyin sıfırlanıp yeni günün kilitlerinin başlaması gerekmez.", Look.gray)
         for ((v, t) in Gun.OPTIONS) option(t, null, Db.dayStart == v) { Db.dayStart = v; FocusService.poke(); render() }
+        // yatış yeni günün başlangıcından sonraysa, gece kullanımı ertesi güne yazılır ve haklar yatmadan yenilenir
+        val ds = if (Db.dayStart >= 0) Db.dayStart else Gun.startMin()
+        if (prof.sleep < 12 * 60 && prof.sleep > ds)
+            note("Yatışın (${Smart.hh(prof.sleep)}) yeni günün başlangıcından (${Smart.hh(ds)}) sonra: haklar sen daha yatmadan yenilenir. Gün başlangıcını yatışından sonraya al.", Look.amber)
     }
 
     private fun pSocial() {
         step("Soru 4 · Senin saatin")
         h1("Sosyal medyayı ne zaman kullanmak istersin?")
-        p("Seçtiğin saatler serbest kalır (günlük hak yine geçerli). Hiç seçmezsen plan veriye göre karar verir.")
+        p("Seçtiğin saatler serbest kalır (günlük hak yine geçerli). Hiç seçmezsen plan veriye göre karar verir. ${prof.workName().ifEmpty { "İş" }} saatini, yatmadan önceki 1 saati ve uyanınca ilk 15 dk'yı serbest yapamazsın; oraya taşan kısım kırpılır.")
         space(6)
         Smart.WINDOWS.forEachIndexed { i, w ->
             val on = prof.windows and (1 shl i) != 0
@@ -252,6 +266,8 @@ class SmartActivity : BaseActivity() {
                 else -> rs.firstOrNull()?.let { "${Smart.hh(it[0])}–${Smart.hh(it[1])}" }
             }
             option(w, sub, on, multi = true) { prof.windows = prof.windows xor (1 shl i); render() }
+            val cut = if (on) Smart.clipped(prof, i) else 0
+            if (cut > 0) note("Bu saatin $cut dk'sı ${prof.workName().lowercase(java.util.Locale("tr")).ifEmpty { "plan" }} saatine, yatmadan önceki 1 saate ya da uykuya denk geliyor; o kısım serbest olmaz.", Look.amber)
             // seçiliyse saatini kişi belirler (moladan gelen öğle hariç)
             if (on && !(i == 1 && workDay && prof.brSet)) {
                 val r = rs.firstOrNull() ?: intArrayOf(12 * 60, 13 * 60)
@@ -534,7 +550,28 @@ class SmartActivity : BaseActivity() {
             // yeni hafta yalnızca ilk kurulumda ve haftalık kontrolde başlar; soruları yeniden yanıtlamak haftayı değiştirmez
             val first = Smart.current == null
             // soruları yeniden yanıtlamak bugünü gevşetmenin yolu olmasın: bugün eski saatlerle biter, yeni saatler yarından
-            val doIt = { if (!weekly && !first && !BugunPlan.edited()) BugunPlan.save(BugunPlan.base()); Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first); buzz(); toast(if (weekly || first) "Plan başladı" else "Plan güncellendi"); showHome() }
+            val doIt = {
+                // soruları yeniden yanıtlamak bugünü gevşetmenin yolu olmasın: yeni saatler bugün ancak serbest süreyi artırmıyorsa hemen geçerli
+                val reanswer = !weekly && !first
+                val cal = java.util.Calendar.getInstance()
+                val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+                val hadEdit = BugunPlan.edited()
+                if (reanswer && !hadEdit) BugunPlan.saveRaw(BugunPlan.base(cal), cal)       // eski numaralarla; apply çevirir
+                Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first)
+                var msg = if (weekly || first) "Plan başladı" else "Plan güncellendi"
+                if (reanswer) {
+                    val old = BugunPlan.current(cal); val nb = BugunPlan.base(cal)
+                    if (BugunPlan.canAdopt(old, nb, nowMin)) {
+                        val m = BugunPlan.mergeFuture(old, nb, nowMin)
+                        if (m.contentEquals(nb)) BugunPlan.clear() else BugunPlan.save(m)
+                        Db.setFlagStr("bpFrozen", ""); msg = "Plan güncellendi; yeni saatler hemen geçerli"
+                    } else {
+                        BugunPlan.save(old); Db.setFlagStr("bpFrozen", Db.today())
+                        msg = "Plan güncellendi. Yeni saatler bugün serbest süreyi artırdığı için yarından geçerli"
+                    }
+                }
+                buzz(); toast(msg); showHome()
+            }
             if (loosen) looseConfirm("Bazı kısıtlar gevşiyor", "Geçen haftaya göre bir adım geri çekiliyor.") { doIt() } else doIt()
         }
     }
@@ -565,6 +602,8 @@ class SmartActivity : BaseActivity() {
                 addView(label(sg.what, 13f, Look.gray))
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         }
+        val frozen = BugunPlan.edited() && Db.flagStr("bpFrozen") == Db.today()
+        if (frozen) note("Bugün eski saatlerle; yeni cevapların yarından geçerli (bugün serbest süreyi artırıyordu).", Look.amber)
         bigAction(if (BugunPlan.edited()) "Bugün planım farklı · düzenlendi" else "Bugün planım farklı",
             "Yalnızca bugün: saatleri kaydır; serbest süre artmaz, yarın normale döner") { homeSub { pToday() } }
         Smart.myWhy().takeIf { it.isNotEmpty() }?.let { note("Kendi sözün: \u201c$it\u201d", Look.accent) }
@@ -639,8 +678,9 @@ class SmartActivity : BaseActivity() {
         if (segs.isEmpty()) p("Bugün için değiştirilecek saat kalmadı.")
         for (sg in segs) {
             val changed = (sg.from / BugunPlan.CELL until sg.to / BugunPlan.CELL).any { cur[it] != base[it] }
-            val what = if (sg.mode < 0) "plan dilimi yok" else Db.mode(sg.mode)?.let { Smart.describe(it) } ?: ""
-            option("${Smart.hh(sg.from)}–${Smart.hh(sg.to)}  ·  ${sg.name}" + if (changed) "  (bugün değişti)" else "", what, changed) { segMenu(sg, cur, base, nowMin) }
+            val what = if (sg.mode < 0) "serbest" else Db.mode(sg.mode)?.let { Smart.describe(it) } ?: ""
+            val nm = runCatching { Smart.nameAt(cal, sg.from, sg.mode) }.getOrNull() ?: sg.name
+            option("${Smart.hh(sg.from)}–${Smart.hh(sg.to)}  ·  $nm" + if (changed) "  (bugün değişti)" else "", what, changed) { segMenu(sg, cur, base, nowMin) }
         }
         if (BugunPlan.edited()) {
             space(10)

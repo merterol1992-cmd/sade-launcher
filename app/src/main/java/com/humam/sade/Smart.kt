@@ -166,8 +166,8 @@ object Smart {
                     hourly[i] += h[i].toDouble(); ah[i] += h[i].toDouble()
                     val mid = i * 60 + 30
                     if (inRange(mid, p.wake, p.wake + 60)) morning += h[i]
-                    if (inRange(mid, p.sleep, 4 * 60)) night += h[i]
-                    if (isWork && inRange(mid, p.workStart, p.workEnd)) atWork += h[i]
+                    if (inRange(mid, p.sleep, p.wake)) night += h[i]
+                    if (isWork && inRange(mid, p.workStart, p.workEnd) && p.breaks.none { b -> inRange(mid, b[0], b[1]) }) atWork += h[i]
                 }
             }
             for ((pkg, c) in d.opens) opens[pkg] = (opens[pkg] ?: 0) + c
@@ -304,19 +304,63 @@ object Smart {
         T_SOCIAL -> "Senin saatin"; T_SLEEP -> "Uyku"; else -> "Gün içi"
     }
 
-    /** Günün dakika haritası: her dakikanın blok türü */
+    /** Günün dakika haritası: her dakikanın blok türü.
+     *  Sıra önemlidir: serbest saatler (pencereler) iş saatini, yatmadan önceki saati ve uyanıştan sonraki ilk 15 dk'yı delemez;
+     *  molalar iş saatinden sayılmaz; uyku en son ve her şeyin üstünde. */
     fun grid(p: Profile, day: Int): IntArray {
         val g = IntArray(1440) { T_OTHER }
-        fun paint(a: Int, b: Int, t: Int) { var m = ((a % 1440) + 1440) % 1440; val e = ((b % 1440) + 1440) % 1440; var guard = 0
-            while (m != e && guard++ < 1440) { g[m] = t; m = (m + 1) % 1440 } }
+        fun norm(x: Int) = ((x % 1440) + 1440) % 1440
+        fun each(a: Int, b: Int, f: (Int) -> Unit) { var m = norm(a); val e = norm(b); var guard = 0; while (m != e && guard++ < 1440) { f(m); m = (m + 1) % 1440 } }
+        fun paint(a: Int, b: Int, t: Int) = each(a, b) { g[it] = t }
         paint(p.wake, p.wake + 60, T_MORNING)
         paint(p.sleep - 60, p.sleep, T_BED)
         val work = p.hasWork && ((p.workDays shr day) and 1) == 1
         if (work) { paint(p.workStart, p.workEnd, T_WORK); for (b in p.breaks) paint(b[0], b[1], T_OTHER) }
-        for (i in 0..3) if (p.windows and (1 shl i) != 0) for (r in p.windowRanges(i, work)) paint(r[0], r[1], T_SOCIAL)
-        // uyku: yatmadan kalkışa (gece yarısının öncesi bir önceki günün yatışından gelir)
+        val wakeGuard = BooleanArray(1440).also { arr -> each(p.wake, p.wake + 15) { arr[it] = true } }
+        for (i in 0..3) if (p.windows and (1 shl i) != 0) {
+            // eski profiller (mola sorusu yokken) öğle arasını iş saatinin içine koyabiliyordu: onlarda aynen kalır
+            val overWork = i == 1 && !p.brSet
+            for (r in p.windowRanges(i, work)) each(r[0], r[1]) { m ->
+                if (g[m] == T_BED || wakeGuard[m] || (g[m] == T_WORK && !overWork)) return@each
+                g[m] = T_SOCIAL
+            }
+        }
+        // uyku: yatmadan kalkışa
         paint(p.sleep, p.wake, T_SLEEP)
         return g
+    }
+
+    /** Uyku süresi (dk) */
+    fun sleepLen(p: Profile) = ((p.wake - p.sleep) % 1440 + 1440) % 1440
+
+    /** Seçilen pencerenin kırpılan kısmı var mı (iş, yatmadan önce, uyanış, uyku): dakika */
+    fun clipped(p: Profile, i: Int): Int {
+        val day = (0..6).firstOrNull { p.hasWork && (p.workDays shr it) and 1 == 1 } ?: 5
+        val g = grid(p, day); var n = 0
+        val work = p.hasWork && (p.workDays shr day) and 1 == 1
+        for (r in p.windowRanges(i, work)) { var m = ((r[0] % 1440) + 1440) % 1440; val e = ((r[1] % 1440) + 1440) % 1440; var guard = 0
+            while (m != e && guard++ < 1440) { if (g[m] != T_SOCIAL) n++; m = (m + 1) % 1440 } }
+        return n
+    }
+
+    /** Plan modunun kapsadığı blok türleri (mod id → türler) */
+    fun modeTypes(plan: JSONObject? = current): Map<Int, List<Int>> {
+        val out = HashMap<Int, List<Int>>()
+        val modes = plan?.optJSONArray("modes") ?: return out
+        for (i in 0 until modes.length()) modes.getJSONObject(i).let { o ->
+            val ts = o.optJSONArray("types") ?: return@let
+            out[o.getInt("id")] = (0 until ts.length()).map { ts.getInt(it) }
+        }
+        return out
+    }
+
+    /** Bir saatin adı: modun birleşik adı yerine o saatin gerçek türü ("Yatmadan önce", "Gün içi"…) */
+    fun nameAt(cal: java.util.Calendar, minute: Int, modeId: Int, types: Map<Int, List<Int>> = modeTypes()): String? {
+        val p = effectiveProfile()
+        val gt = runCatching { grid(p, Policy.dayIndex(cal))[((minute % 1440) + 1440) % 1440] }.getOrNull() ?: return null
+        if (modeId < 0 || modeId == 0) return if (gt == T_SOCIAL) "Senin saatin" else if (gt == T_OTHER) "Gün içi · serbest" else null
+        val ts = types[modeId] ?: return null
+        return typeName(if (gt in ts) gt else ts.first(), p)
     }
 
     class Rule(val pkg: String, val type: Int, val r: Int, val why: String)
@@ -613,8 +657,18 @@ object Smart {
             val sch = JSONArray(); Db.schedule.forEach { sch.put(it.toJson()) }
             Db.setFlagStr("smartBackup", JSONObject().put("schedule", sch).toString())
         }
+        // bugünlük düzenleme eski mod numaralarını tutar; yeni planda aynı numara başka bir dilim olabilir: türüne göre çevir
+        val ovCal = java.util.Calendar.getInstance()
+        val ov = BugunPlan.override(ovCal)
+        val oldTypes = modeTypes(current)
         Db.modes.removeAll { isPlanMode(it.id) }
         val modes = plan.getJSONArray("modes")
+        if (ov != null) {
+            val newTypeMode = HashMap<Int, Int>()
+            for ((id, ts) in modeTypes(plan)) ts.forEach { newTypeMode[it] = id }
+            val map = oldTypes.mapValues { (_, ts) -> ts.firstNotNullOfOrNull { newTypeMode[it] } ?: -1 }
+            BugunPlan.saveRaw(BugunPlan.translate(ov, map), ovCal)
+        }
         for (i in 0 until modes.length()) {
             val o = modes.getJSONObject(i)
             val m = Mode(o.getInt("id"), o.getString("name")).apply {
@@ -705,23 +759,29 @@ object Smart {
 
     fun todayPlan(): List<Seg> {
         val start = Gun.startMs(); val now = System.currentTimeMillis()
-        val startMin = Gun.startMin()
+        val types = modeTypes()
         val out = ArrayList<Seg>()
-        var segFrom = 0; var cur: Mode? = null
+        var segFrom = 0; var cur: Mode? = null; var curName = ""
+        fun minOf(t: Long) = java.util.Calendar.getInstance().apply { timeInMillis = t }.let { it.get(java.util.Calendar.HOUR_OF_DAY) * 60 + it.get(java.util.Calendar.MINUTE) }
         fun close(toStep: Int) {
             val m = cur ?: return
-            val f = (startMin + segFrom * 15) % (24 * 60); val t = (startMin + toStep * 15) % (24 * 60)
             val inNow = now >= start + segFrom * 15 * 60_000L && now < start + toStep * 15 * 60_000L
-            out += Seg(f, t, m.name, describe(m), inNow)
+            out += Seg(minOf(start + segFrom * 15 * 60_000L), minOf(start + toStep * 15 * 60_000L), curName, describe(m), inNow)
         }
         for (i in 0..96) {
             // geçici seçim (elle mod, sessizlik) yalnızca şimdiki ana aittir; diğer saatler takvime göre
             val t = start + i * 15 * 60_000L
             val inNow = now >= t && now < t + 15 * 60_000L
-            val m = if (i < 96) runCatching { (if (inNow) Policy.current(now) else Policy.scheduled(t)).mode }.getOrNull() else null
-            if (i == 96 || m == null || cur == null || m.id != cur!!.id) {
+            val act = if (i < 96) runCatching { if (inNow) Policy.current(now) else Policy.scheduled(t) }.getOrNull() else null
+            val m = act?.mode
+            // ad: modun birleşik adı ("Güne başlangıç · Gün içi") yerine o saatin türü
+            val name = if (m == null) "" else if (act.manual || (m.id != 0 && !isPlanMode(m.id))) m.name else {
+                val cal = java.util.Calendar.getInstance().apply { timeInMillis = t }
+                runCatching { nameAt(cal, cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE), m.id, types) }.getOrNull() ?: m.name
+            }
+            if (i == 96 || m == null || cur == null || m.id != cur!!.id || name != curName) {
                 if (cur != null) close(i)
-                cur = m; segFrom = i
+                cur = m; segFrom = i; curName = name
             }
         }
         return out

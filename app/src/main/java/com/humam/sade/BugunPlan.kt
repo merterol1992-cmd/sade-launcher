@@ -57,6 +57,26 @@ object BugunPlan {
         FocusService.poke()
     }
 
+    /** Takvim değişirken (poke'suz) kaydet */
+    fun saveRaw(arr: IntArray, cal: Calendar = Calendar.getInstance()) = Db.setFlagStr("bugunPlan", key(cal) + "|" + arr.joinToString(","))
+
+    /** Eski mod numaralarını yenilerine çevirir (bilinmeyen numara: -1) */
+    fun translate(a: IntArray, map: Map<Int, Int>): IntArray = IntArray(a.size) { i -> if (a[i] < 0) -1 else map[a[i]] ?: -1 }
+
+    /** Geçmiş eskiden, gelecek yeniden */
+    fun mergeFuture(old: IntArray, new: IntArray, nowMin: Int): IntArray {
+        val c = (nowMin / CELL).coerceIn(0, N)
+        return IntArray(N) { if (it < c) old[it] else new[it] }
+    }
+
+    /** Yeni saatler bugün hemen geçerli olabilir mi: kalan serbest süre artmıyor ve yatış 1 saatten fazla kaymıyor */
+    fun canAdopt(old: IntArray, new: IntArray, nowMin: Int): Boolean {
+        val c = (nowMin / CELL).coerceIn(0, N)
+        if ((c until N).count { free(new[it]) } > (c until N).count { free(old[it]) }) return false
+        val b = sleepStart(old); val n = sleepStart(new)
+        return b == null || (n != null && n - b <= 60)
+    }
+
     fun clear() { Db.setFlagStr("bugunPlan", ""); FocusService.poke() }
 
     class Seg(val from: Int, val to: Int, val mode: Int) {
