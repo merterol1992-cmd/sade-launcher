@@ -664,6 +664,7 @@ object Yol {
 
     fun showEzan(ctx: Context) {
         init(ctx)
+        Koc.countSent("ezan")
         val idx = sp.getInt("ezanIdx", 2)
         val name = PrayerTimes.NAMES.getOrElse(idx) { "Namaz" }.let { if (it == "İmsak") "Sabah" else it }
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

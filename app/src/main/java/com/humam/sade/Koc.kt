@@ -35,7 +35,12 @@ object Koc {
         "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)",
         "duaHatir" to "Dua: üç gündür dua işaretlenmediyse",
         "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı",
-        "risk" to "Zor saatin yaklaşırken önceden hatırlatma", "basari" to "Başarılar: rozet ve tebrik")
+        "risk" to "Zor saatin yaklaşırken önceden hatırlatma", "basari" to "Başarılar: rozet ve tebrik",
+        "soon" to "Vakte az kala dikkat dağıtıcıdaysan", "kildin" to "Kıldın mı? (vakit girdikten bir süre sonra)")
+
+    /** Bir türün son günlerde kaç kez geldiği (Bildirimler sayfası) */
+    fun sentCount(type: String, days: Int = 7): Int = Reels.sum("nt:$type", days)
+    fun countSent(type: String) = Db.logInc("nt:$type")
     fun typeOn(k: String) = Db.flag("kocT_$k", true)
 
     /** Günün hikâyesinin saati: yatıştan 30 dk önce; yatış bilinmiyorsa yatsıdan 30 dk sonra ya da 21:30 */
@@ -462,13 +467,18 @@ object Koc {
             .setAutoCancel(true)
             .addAction(Notification.Action.Builder(null, "30 dk Sessizlik", pi(ctx, "sessiz")).build())
             .addAction(Notification.Action.Builder(null, "Bugün sus", pi(ctx, "mute")).build())
+            .addAction(Notification.Action.Builder(null, "Ayarla", PendingIntent.getActivity(ctx, 80,
+                Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "bildirim").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
         try { nm.notify(if (isYol(key)) NID + 5 else NID, b.build()) } catch (_: SecurityException) { return false }
         recordSent(key)
         return true
     }
 
     private fun sendPrayerAsk(ctx: Context, k: Int, name: String): Boolean {
+        if (!typeOn("kildin")) return false
         if (!canSend(true) || !Reminders.canNotify(ctx)) return false
+        countSent("kildin")
         val nm = channel(ctx)
         val content = PendingIntent.getActivity(
             ctx, 80, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -507,6 +517,7 @@ object Koc {
 
     private fun recordSent(key: String) {
         markFired(key)
+        countSent(TYPES.firstOrNull { key.startsWith(it.first) }?.first ?: key.takeWhile { it.isLetter() })
         val y = isYol(key)
         Db.setFlagInt(if (y) "kocCountY" else "kocCount", Db.flagInt(if (y) "kocCountY" else "kocCount") + 1)
         Db.setFlagStr(if (y) "kocLastY" else "kocLast", System.currentTimeMillis().toString())

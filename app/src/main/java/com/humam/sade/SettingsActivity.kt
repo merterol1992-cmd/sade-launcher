@@ -193,6 +193,7 @@ class SettingsActivity : PageActivity() {
             "genc" -> gencPage()
             "plan" -> planPage()
             "koc" -> kocPage()
+            "bildirim" -> notifPage()
             else -> hub()
         }
     }
@@ -260,6 +261,7 @@ class SettingsActivity : PageActivity() {
             group("Temel")
             if (!planned) navRow("Akıllı planlama", "Birkaç soru ve kullanım analizi: sana özel plan", "plan")
             navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
+            navRow("Bildirimler", Koc.TYPES.sumOf { Koc.sentCount(it.first) }.let { n -> if (n > 0) "Son 7 günde $n bildirim · hangileri gelsin" else "Hangi bildirimler gelsin, hangileri gelmesin" }, "bildirim")
             navRow("Ahiret Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
             navRow("Tema ve ana ekran", "Renkler, düzen, yazı", "look")
             navRow("Yedekleme", Backup.lastText(), "backup")
@@ -268,7 +270,7 @@ class SettingsActivity : PageActivity() {
             group("Kurallar")
             if (!planned) navRow("Akıllı planlama", "Sorular + kullanım analizi → sana özel takvim ve modlar", "plan")
             navRow("Bekleme ekranı", "Zikir, niyet, sayaç, iş/ders oturumu, görev kilidi", "gate")
-            navRow("Bildirimler", "Öncelikli uygulamalar, bekletme", "notif")
+            navRow("Gelen bildirimleri bekletme", "Diğer uygulamaların bildirimleri: öncelikli uygulamalar, bekletme", "notif")
             if (planned) group("Elle ayarlar · plan yönetiyor")
             navRow("Modlar ve takvim", if (planned) "Planın modları ve takvimi; kendi modların" else "Hangi saatte hangi uygulama kapalı", "limits")
             navRow("Kategoriler", if (planned) "Plan açıkken kategori hakları kapalı; uygulama hakları geçerli" else "Sosyal medya, video, oyun: kural ve günlük hak", "cats")
@@ -276,7 +278,7 @@ class SettingsActivity : PageActivity() {
             group("Namaz ve dava")
             navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
             navRow("Ahiret Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
-            navRow("Akıllı bildirimler", "Çok kullanım, gece, mola ve gün özeti uyarıları", "koc")
+            navRow("Akıllı bildirimler", "Hangileri gelsin; son 7 günde kaç kez geldi", "bildirim")
 
             group("Görünüm")
             navRow("Tema ve ana ekran", "Renkler, düzen, yazı, titreşim", "look")
@@ -451,6 +453,63 @@ class SettingsActivity : PageActivity() {
         startActivity(android.content.Intent(this, SmartActivity::class.java)); finish()
     }
 
+    /**
+     * Bildirimler: hangi tür gelsin. Her türün son 7 günde kaç kez geldiği yanında yazar;
+     * "çok bildirim geliyor" diyen kişi en çok geleni görüp kapatır. Hazır seçimler: Az · Dengeli · Hepsi.
+     */
+    private fun notifPage() {
+        title("Bildirimler")
+        val total = Koc.TYPES.sumOf { Koc.sentCount(it.first) } + Koc.sentCount("ezan")
+        note(if (total > 0) "Son 7 günde $total bildirim geldi (günde ~${(total + 6) / 7}). Hangisi fazla geliyorsa kapat; yanındaki sayı son 7 günü gösterir."
+            else "Hangi bildirimler gelsin? Kapattığın tür bir daha gelmez; istediğin zaman geri açarsın.")
+        if (!Reminders.canNotify(this)) action("Bildirim izni kapalı — aç  ›", 16f, Look.accent) {
+            if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
+            else startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+
+        val ESSENTIAL = setOf("soon", "kildin", "morning", "tesbih", "cuma", "mubarek")
+        val GROUPS = listOf(
+            "Namaz" to listOf("soon", "kildin", "tesbih", "cuma"),
+            "Ahiret Yolu" to listOf("morning", "gunDua", "sunGun", "duaEzan", "duaCuma", "duaGece", "duaHatir", "ogut", "mubarek", "orucH", "infak", "ybKilit"),
+            "Telefon kullanımı" to listOf("burst", "cat", "night", "unlock", "reels", "risk", "held"),
+            "Teşvik" to listOf("good", "basari"))
+        section("Hazır seçim")
+        val names = listOf("Az: yalnızca namaz ve sabah", "Dengeli (önerilen)", "Hepsi")
+        action("Az · Dengeli · Hepsi  ›") {
+            choose("Bildirim düzeyi", names) { w ->
+                for ((k, _) in Koc.TYPES) Db.setFlag("kocT_$k", when (w) { 0 -> k in ESSENTIAL; 1 -> k !in setOf("unlock", "good", "duaGece", "held"); else -> true })
+                if (w == 0) { Db.setFlagInt("kocMax", 3); Db.setFlagInt("kocMaxY", 3) }
+                if (w == 1) { Db.setFlagInt("kocMax", 8); Db.setFlagInt("kocMaxY", 10) }
+                if (w == 2) { Db.setFlagInt("kocMax", Koc.SINIRSIZ); Db.setFlagInt("kocMaxY", Koc.SINIRSIZ) }
+                toast(names[w].substringBefore(" ("))
+                recreate()
+            }
+        }
+
+        val title = Koc.TYPES.toMap()
+        for ((g, keys) in GROUPS) {
+            if (g == "Ahiret Yolu" && !Db.featYol) continue
+            section(g)
+            if (g == "Namaz") toggle("Ezan vakti: \"Namaza kalk\"" + Koc.sentCount("ezan").let { if (it > 0) "  ·  $it" else "" }, Yol.flag("ezan", true)) {
+                Yol.setFlag("ezan", it); Yol.scheduleEzan(this)
+            }
+            for (k in keys) {
+                val n = Koc.sentCount(k)
+                toggle((title[k] ?: k) + if (n > 0) "  ·  $n" else "", Koc.typeOn(k)) { Db.setFlag("kocT_$k", it) }
+            }
+        }
+        section("Her zaman gelenler")
+        note("• Hikâyem (akşam, günde bir): kapatılamaz; günün özeti ve yarının niyeti.\n• Görev hatırlatıcıları ve alarmlar: görevin kendisinden açılıp kapanır.\n• Bildirimdeki \"Bugün sus\" düğmesi o günün bütün akıllı bildirimlerini susturur.")
+        section("Günlük üst sınır")
+        val lim = { n: Int -> if (n >= Koc.SINIRSIZ) "sınırsız" else "$n" }
+        val opts = listOf(3, 5, 8, 10, 15, Koc.SINIRSIZ)
+        val on = opts.map { if (it >= Koc.SINIRSIZ) "Sınırsız" else "$it bildirim" }
+        if (Db.featYol) action("Ahiret Yolu: günde en çok ${lim(Koc.maxYol)}  ›") { choose("Ahiret Yolu bildirimleri", on) { Db.setFlagInt("kocMaxY", opts[it]); recreate() } }
+        action("Telefon kullanımı: günde en çok ${lim(Koc.maxPerDay)}  ›") { choose("Telefon kullanımı uyarıları", on) { Db.setFlagInt("kocMax", opts[it]); recreate() } }
+        note("Namaz ve ezan bildirimleri bu sınıra takılmaz.")
+        action("Ne zaman konuşur, ne zaman susar  ›", 15f, Look.gray) { go("koc") }
+    }
+
     private fun kocPage() {
         title("Akıllı bildirimler")
         note("Telefon kullanımına bakıp yerinde ve az bildirim gönderir. Yapay zekâ değil, telefonda çalışan kurallardır; hiçbir veri dışarı gitmez.")
@@ -478,7 +537,7 @@ class SettingsActivity : PageActivity() {
         section("Ne zaman susar")
         note("• Ekran kapalıyken\n• Sessizlik ve Sohbet sırasında\n• İki bildirim arasında 30 dakikadan az varsa (namaz soruları hariç)\n• Günlük sınıra ulaşınca\n• Bildirimdeki \"Bugün sus\" düğmesine basınca")
         section("Türler")
-        Koc.TYPES.forEach { (k, t) -> toggle(t, Koc.typeOn(k)) { Db.setFlag("kocT_$k", it) } }
+        action("Hangi bildirimler gelsin  ›") { go("bildirim") }
         section("Ses")
         note(if (Db.featYol) "Ahiret Yolum açık: hatırlatmalar ayet, hadis ve On Tavsiye eksenli." else "Ahiret Yolum kapalı: sade, dijital denge dili. Ahiret Yolum'u açınca ses değişir.")
 
