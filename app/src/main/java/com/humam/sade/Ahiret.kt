@@ -139,7 +139,7 @@ object Ahiret {
     private fun queue() = list("ayQueue")
     private fun saveQueue(l: List<String>) = Yol.setText("ayQueue", JSONArray(l).toString())
     fun base(): List<String> = list("ayBase")
-    fun out(): List<String> = list("ayOut")
+    fun out(): MutableList<String> = list("ayOut")
     private fun isBase(k: String) = k in base()
     /** Sıraya önceliğine göre yerleştir */
     private fun enqueue(k: String) {
