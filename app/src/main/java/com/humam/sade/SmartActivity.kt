@@ -244,8 +244,7 @@ class SmartActivity : BaseActivity() {
         note("Zorlandığın anlarda bildirimlerde ve engel ekranında sana kendi sözünü hatırlatırım. Başkasının nasihatinden çok kendi sözün tutar.", Look.gray)
         body.addView(android.widget.EditText(this).apply {
             setText(Db.flagStr("myWhy")); hint = "ör. Çocuklarıma daha çok vakit ayırmak istiyorum"
-            setHintTextColor(Look.dim); setTextColor(Look.fg); textSize = 16f
-            background = cardBg(14); setPadding(dp(14), dp(12), dp(14), dp(12))
+            styleField(this)
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}

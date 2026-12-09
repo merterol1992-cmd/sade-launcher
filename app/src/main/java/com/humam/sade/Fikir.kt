@@ -158,9 +158,8 @@ class FikirActivity : BaseActivity() {
             gravity = Gravity.TOP
             minLines = 4
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            background = cardBg(16)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
         }
+        styleField(et); et.textSize = 19f * Look.scale; et.setPadding(dp(16), dp(14), dp(16), dp(14))
         col.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
         et.requestFocus()
 

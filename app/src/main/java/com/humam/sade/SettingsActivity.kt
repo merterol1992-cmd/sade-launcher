@@ -96,10 +96,10 @@ class SettingsActivity : PageActivity() {
     }
 
     private fun searchBox() {
-        val et = EditText(this).apply {
-            hint = "Ayarlarda ara (ör. kısa video, PIN, tema, ezan)"
-            setHintTextColor(Look.dim); setTextColor(Look.fg); textSize = 16f * Look.scale; isSingleLine = true
-            background = cardBg(14); setPadding(dp(16), dp(12), dp(16), dp(12))
+        // yazı alanı renklendirilmez: Bahar'da kırmızı/pembe tonda yazı okunmuyordu
+        val et = styleField(EditText(this)).apply {
+            hint = "Ayarlarda ara (ör. kısa video, PIN, tema)"
+            textSize = 16f * Look.scale; isSingleLine = true
         }
         col.addView(et, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(8); bottomMargin = dp(4) })
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
