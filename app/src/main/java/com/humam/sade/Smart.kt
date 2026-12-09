@@ -23,7 +23,7 @@ object Smart {
     // ================================================================ anket
 
     val ROLES = arrayOf("Öğrenciyim", "Çalışıyorum", "Hem okuyorum hem çalışıyorum", "İkisi de değil")
-    val WINDOWS = arrayOf("Kahvaltıda", "Öğle arasında", "Okul / iş dönüşü", "Akşam (19:30–21:30)")
+    val WINDOWS = arrayOf("Kahvaltıda", "Öğle arasında / molada", "Okul / iş dönüşü", "Akşamleyin")
     val AMOUNTS = intArrayOf(15, 30, 45, 60, 90, 120)
     val GOALS = arrayOf("Derslerime / işime odaklanmak", "Daha iyi uyumak", "İbadetlerime vakit", "Aileme ve arkadaşlarıma vakit", "Kendime vakit (okuma, spor…)", "Kafamın dağınıklığından kurtulmak")
     val TEMPOS = arrayOf("Yumuşak", "Dengeli", "Kararlı")
@@ -46,15 +46,40 @@ object Smart {
         var tempo: Int = 1,
         val needed: MutableSet<String> = HashSet()   // ders/iş/iletişim için gerekli
     ) {
+        /** İş/okul arasındaki molalar (başlangıç, bitiş dk); brSet: soru cevaplandı mı (eski profillerde false) */
+        val breaks: MutableList<IntArray> = ArrayList()
+        var brSet = false
+        /** Serbest saatlerin kişiye göre saatleri: [başlangıç, bitiş] × 4; -1 varsayılan */
+        val winT = IntArray(8) { -1 }
+
+        /** i. serbest saatin aralıkları (o gün için) */
+        fun windowRanges(i: Int, work: Boolean): List<IntArray> {
+            fun t(def: IntArray) = if (winT[i * 2] >= 0 && winT[i * 2 + 1] >= 0) listOf(intArrayOf(winT[i * 2], winT[i * 2 + 1])) else listOf(def)
+            return when (i) {
+                0 -> t(intArrayOf(wake + 15, wake + 60))
+                1 -> when {
+                    work && breaks.isNotEmpty() -> breaks.map { it.copyOf() }
+                    work && brSet -> emptyList()            // molam yok dedi: iş saatini delmez
+                    else -> t(intArrayOf(12 * 60 + 15, 13 * 60 + 30))
+                }
+                2 -> if (winT[4] >= 0 && winT[5] >= 0) t(intArrayOf(0, 0)) else { val st = if (work) workEnd else 15 * 60 + 30; listOf(intArrayOf(st, st + 120)) }
+                else -> t(intArrayOf(19 * 60 + 30, 21 * 60 + 30))
+            }
+        }
         val hasWork get() = role in 0..2
         fun workName() = when (role) { 0 -> "Okul"; 1 -> "İş"; 2 -> "Okul / iş"; else -> "" }
         fun toJson() = JSONObject().put("r", role).put("wd", workDays).put("ws", workStart).put("we", workEnd)
             .put("wk", wake).put("sl", sleep).put("w", windows).put("sm", socialMin).put("g", goals).put("t", tempo)
             .put("n", JSONArray(needed.toList()))
+            .put("br", JSONArray().apply { breaks.forEach { put(JSONArray().put(it[0]).put(it[1])) } }).put("brs", brSet)
+            .put("wt", JSONArray().apply { winT.forEach { put(it) } })
         companion object {
             fun from(o: JSONObject) = Profile(o.optInt("r", -1), o.optInt("wd", 0x1F), o.optInt("ws", 510), o.optInt("we", 930),
                 o.optInt("wk", 420), o.optInt("sl", 1380), o.optInt("w"), o.optInt("sm", 60), o.optInt("g"), o.optInt("t", 1)).apply {
                 o.optJSONArray("n")?.let { a -> for (i in 0 until a.length()) needed += a.getString(i) }
+                o.optJSONArray("br")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { b -> breaks += intArrayOf(b.optInt(0), b.optInt(1)) } }
+                brSet = o.optBoolean("brs")
+                o.optJSONArray("wt")?.let { a -> for (i in 0 until minOf(8, a.length())) winT[i] = a.optInt(i, -1) }
             }
         }
     }
@@ -287,11 +312,8 @@ object Smart {
         paint(p.wake, p.wake + 60, T_MORNING)
         paint(p.sleep - 60, p.sleep, T_BED)
         val work = p.hasWork && ((p.workDays shr day) and 1) == 1
-        if (work) paint(p.workStart, p.workEnd, T_WORK)
-        if (p.windows and 1 != 0) paint(p.wake + 15, p.wake + 60, T_SOCIAL)
-        if (p.windows and 2 != 0) paint(12 * 60 + 15, 13 * 60 + 30, T_SOCIAL)
-        if (p.windows and 4 != 0) { val s = if (work) p.workEnd else 15 * 60 + 30; paint(s, s + 120, T_SOCIAL) }
-        if (p.windows and 8 != 0) paint(19 * 60 + 30, 21 * 60 + 30, T_SOCIAL)
+        if (work) { paint(p.workStart, p.workEnd, T_WORK); for (b in p.breaks) paint(b[0], b[1], T_OTHER) }
+        for (i in 0..3) if (p.windows and (1 shl i) != 0) for (r in p.windowRanges(i, work)) paint(r[0], r[1], T_SOCIAL)
         // uyku: yatmadan kalkışa (gece yarısının öncesi bir önceki günün yatışından gelir)
         paint(p.sleep, p.wake, T_SLEEP)
         return g
@@ -660,7 +682,9 @@ object Smart {
     fun effectiveProfile(): Profile {
         val p = profile
         val d = period ?: return p
-        return Profile(if (d.workOff) 3 else p.role, p.workDays, p.workStart, p.workEnd, d.wake, d.sleep, p.windows, p.socialMin, p.goals, p.tempo).also { it.needed.addAll(p.needed) }
+        return Profile(if (d.workOff) 3 else p.role, p.workDays, p.workStart, p.workEnd, d.wake, d.sleep, p.windows, p.socialMin, p.goals, p.tempo).also {
+            it.needed.addAll(p.needed); it.breaks.addAll(p.breaks); it.brSet = p.brSet; p.winT.copyInto(it.winT)
+        }
     }
 
     /** Planı mevcut kademeyle yeniden kurar (hafta sayacı değişmez). Ağır: arka planda çağır. */

@@ -198,7 +198,29 @@ class SmartActivity : BaseActivity() {
         space(14)
         timeRow("Başlangıç", prof.workStart) { prof.workStart = it; render() }
         timeRow("Bitiş", prof.workEnd) { prof.workEnd = it; render() }
-        setNext(prof.workDays != 0)
+        // molalar: öğle arası herkeste aynı saatte değil
+        space(22)
+        label2("Arada molan var mı?")
+        note("Öğle arası, çay molası, teneffüs… Mola saatleri ${prof.workName().lowercase(java.util.Locale("tr"))} saatinden sayılmaz; istersen sosyal medya da o saatlerde serbest olur.", Look.gray)
+        if (!prof.brSet && prof.breaks.isEmpty()) { prof.breaks += intArrayOf(12 * 60, 13 * 60); prof.brSet = true }
+        prof.breaks.forEachIndexed { i, b ->
+            rangeRow("${i + 1}. mola", b[0], b[1], { b[0] = it; render() }, { b[1] = it; render() }) { prof.breaks.removeAt(i); render() }
+        }
+        val br = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
+        if (prof.breaks.size < 3) br.addView(chip("+ Mola ekle", false) {
+            val last = prof.breaks.lastOrNull()
+            val st = if (last != null) minOf(last[1] + 120, prof.workEnd - 30) else 12 * 60
+            prof.breaks += intArrayOf(st, st + 15); render()
+        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6) })
+        br.addView(chip("Molam yok / belli değil", prof.breaks.isEmpty()) { prof.breaks.clear(); render() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        body.addView(br)
+        if (prof.breaks.isNotEmpty()) {
+            space(8)
+            option("Molalarımda sosyal medya serbest olsun", "Günlük hak yine geçerli", prof.windows and 2 != 0, multi = true) { prof.windows = prof.windows xor 2; render() }
+        }
+        val bad = prof.breaks.any { it[1] <= it[0] || it[0] < prof.workStart || it[1] > prof.workEnd }
+        if (bad) note("Bir mola ${Smart.hh(prof.workStart)}–${Smart.hh(prof.workEnd)} arasında değil ya da bitişi başlangıcından önce. Kontrol et.", Look.amber)
+        setNext(prof.workDays != 0 && !bad)
     }
 
     private fun pDay() {
@@ -220,7 +242,22 @@ class SmartActivity : BaseActivity() {
         p("Seçtiğin saatler serbest kalır (günlük hak yine geçerli). Hiç seçmezsen plan veriye göre karar verir.")
         space(6)
         Smart.WINDOWS.forEachIndexed { i, w ->
-            option(w, null, prof.windows and (1 shl i) != 0, multi = true) { prof.windows = prof.windows xor (1 shl i); render() }
+            val on = prof.windows and (1 shl i) != 0
+            val workDay = prof.hasWork
+            val rs = prof.windowRanges(i, workDay)
+            val sub = when {
+                i == 1 && workDay && prof.breaks.isNotEmpty() -> "Molaların: " + rs.joinToString(", ") { "${Smart.hh(it[0])}–${Smart.hh(it[1])}" } + " (${prof.workName()} sayfasından)"
+                i == 1 && workDay && rs.isEmpty() -> "${prof.workName()} günlerinde molan yok dedin; yalnız tatil günleri ${Smart.hh(12 * 60 + 15)}–${Smart.hh(13 * 60 + 30)}"
+                i == 2 && workDay -> "${prof.workName()} bitince, ${Smart.hh(rs[0][0])}–${Smart.hh(rs[0][1])}"
+                else -> rs.firstOrNull()?.let { "${Smart.hh(it[0])}–${Smart.hh(it[1])}" }
+            }
+            option(w, sub, on, multi = true) { prof.windows = prof.windows xor (1 shl i); render() }
+            // seçiliyse saatini kişi belirler (moladan gelen öğle hariç)
+            if (on && !(i == 1 && workDay && prof.brSet)) {
+                val r = rs.firstOrNull() ?: intArrayOf(12 * 60, 13 * 60)
+                rangeRow("Saat", r[0], r[1], { prof.winT[i * 2] = it; if (prof.winT[i * 2 + 1] < 0) prof.winT[i * 2 + 1] = r[1]; render() },
+                    { prof.winT[i * 2 + 1] = it; if (prof.winT[i * 2] < 0) prof.winT[i * 2] = r[0]; render() }, null)
+            }
         }
         space(18)
         label2("Günde en fazla ne kadar?")
@@ -714,6 +751,21 @@ class SmartActivity : BaseActivity() {
         setTextColor(if (on) Color.WHITE else Look.fg)
         background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }
         setOnClickListener { buzz(); onClick() }
+    }
+
+    /** Başlangıç–bitiş: iki dokunulabilir saat, isteğe bağlı sil */
+    private fun rangeRow(t: String, a: Int, b: Int, onA: (Int) -> Unit, onB: (Int) -> Unit, onDel: (() -> Unit)?) {
+        val r = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(12), dp(10)); background = cardBg(14)
+        }
+        fun pick(m: Int, set: (Int) -> Unit) = TimePickerDialog(this, Look.dialogTheme, { _, h, mm -> set(h * 60 + mm) }, m / 60 % 24, m % 60, true).show()
+        r.addView(label(t, 15f, Look.gray), LinearLayout.LayoutParams(0, W, 1f))
+        r.addView(label(Smart.hh(a), 22f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(dp(8), dp(6), dp(4), dp(6)); setOnClickListener { buzz(); pick(a, onA) } })
+        r.addView(label("–", 20f, Look.gray))
+        r.addView(label(Smart.hh(b), 22f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(dp(4), dp(6), dp(8), dp(6)); setOnClickListener { buzz(); pick(b, onB) } })
+        if (onDel != null) r.addView(label("✕", 16f, Look.gray).apply { setPadding(dp(10), dp(6), dp(4), dp(6)); setOnClickListener { buzz(); onDel() } })
+        body.addView(r, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
     }
 
     private fun timeRow(t: String, m: Int, onSet: (Int) -> Unit) {
