@@ -193,7 +193,7 @@ class SettingsActivity : PageActivity() {
             "genc" -> gencPage()
             "plan" -> planPage()
             "koc" -> kocPage()
-            "bildirim" -> notifPage()
+            "bildirim" -> notifTypesPage()
             else -> hub()
         }
     }
@@ -457,7 +457,7 @@ class SettingsActivity : PageActivity() {
      * Bildirimler: hangi tür gelsin. Her türün son 7 günde kaç kez geldiği yanında yazar;
      * "çok bildirim geliyor" diyen kişi en çok geleni görüp kapatır. Hazır seçimler: Az · Dengeli · Hepsi.
      */
-    private fun notifPage() {
+    private fun notifTypesPage() {
         title("Bildirimler")
         val total = Koc.TYPES.sumOf { Koc.sentCount(it.first) } + Koc.sentCount("ezan")
         note(if (total > 0) "Son 7 günde $total bildirim geldi (günde ~${(total + 6) / 7}). Hangisi fazla geliyorsa kapat; yanındaki sayı son 7 günü gösterir."
