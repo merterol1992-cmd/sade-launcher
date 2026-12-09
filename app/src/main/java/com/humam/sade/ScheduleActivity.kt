@@ -42,7 +42,7 @@ class ScheduleActivity : PageActivity() {
                 if (!planned) setOnLongClickListener {
                     val del = { Db.schedule.remove(s); Db.saveSchedule(); FocusService.poke(); refresh() }
                     val msg = "${s.daysText()} ${PrayerTimes.hhmm(s.start)}–${PrayerTimes.hhmmEnd(s.end)} $modeName"
-                    if (Policy.current().mode.id == s.mode) looseConfirm("Etkin dilim silinsin mi?", msg) { del() }
+                    if (Policy.current().mode.id == s.mode) Kapi.instant(this@ScheduleActivity, "Etkin dilim silinsin mi?", msg) { del() }
                     else slowConfirm("Dilim silinsin mi?", msg, 15) { del() }
                     true
                 }
@@ -78,7 +78,7 @@ class ScheduleActivity : PageActivity() {
                                 Db.saveSchedule(); FocusService.poke(); refresh()
                             }
                             val looser = loosen && Policy.strictness(modes[mi]) < Policy.strictness(Policy.current().mode)
-                            if (looser) looseConfirm("Etkin dilimi gevşetiyorsun", "Şu an geçerli olan kısıt gevşeyecek.") { doIt() } else doIt()
+                            if (looser) Kapi.instant(this@ScheduleActivity, "Etkin dilimi gevşetiyorsun", "Şu an geçerli olan kısıt gevşeyecek.") { doIt() } else doIt()
                         }
                     }
                 }

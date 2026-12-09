@@ -85,7 +85,7 @@ class ModeEditActivity : PageActivity() {
                 }
                 val activeNow = Policy.current().mode.id == mode.id
                 // döngü: 0 serbest → 1 bekletmeli → 2 engelli → 0; 1→2 sıkılaştırır, 2→0 ve (geri sayılırsa) gevşetir
-                if (activeNow && s != 0 && next == 0) looseConfirm(e.label, "Şu an etkin moddaki kısıtı kaldırıyorsun.") { doIt() }
+                if (activeNow && s != 0 && next == 0) Kapi.instant(this@ModeEditActivity, e.label, "Şu an etkin moddaki kısıtı kaldırıyorsun.") { doIt() }
                 else doIt()
             }
             appsBox.addView(tv)

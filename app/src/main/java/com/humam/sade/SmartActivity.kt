@@ -345,6 +345,8 @@ class SmartActivity : BaseActivity() {
         step("Soru 6 · Tempo")
         h1("Ne kadar hızlı ilerleyelim?")
         Smart.TEMPOS.forEachIndexed { i, t -> option(t, Smart.TEMPO_DESC[i], prof.tempo == i) { prof.tempo = i; render() } }
+        if (Smart.hasProfile && Smart.current != null && prof.tempo < Smart.profile.tempo && Smart.profile.tempo == 2)
+            note("Kararlı tempodan çıkmak planı gevşetir: 24 saat sonra, yeniden onaylarsan geçerli olur.", Look.amber)
         note("Zorlandığın hafta plan bir adım geri çekilir; tutturduğun hafta bir adım ilerler.", Look.gray)
     }
 
@@ -530,6 +532,14 @@ class SmartActivity : BaseActivity() {
         space(8)
         val d = pl.optJSONArray("diff") ?: JSONArray()
         for (i in 0 until d.length()) bullet(d.getString(i))
+        Kapi.weekLines().takeIf { it.isNotEmpty() }?.let { ls -> space(10); label2("Gevşetmeler"); ls.forEach { bullet(it) } }
+        Kapi.suggestion(pl.optInt("stage") < Smart.stage)?.let { (t, why) ->
+            space(12)
+            note(why, Look.amber)
+            option(if (prof.tempo == t) "✓ ${Kapi.NAMES[t]} tempoya geçilecek" else "${Kapi.NAMES[t]} tempoya geç", "Yeni haftayla birlikte geçerli", prof.tempo == t) {
+                prof.tempo = if (prof.tempo == t) Kapi.tempo else t; render()
+            }
+        }
         nextBtn.text = "Değerlendirme"
     }
 
@@ -572,9 +582,27 @@ class SmartActivity : BaseActivity() {
                 }
                 buzz(); toast(msg); showHome()
             }
-            if (loosen) looseConfirm("Bazı kısıtlar gevşiyor", "Geçen haftaya göre bir adım geri çekiliyor.") { doIt() } else doIt()
+            if (loosen) looseConfirm("Bazı kısıtlar gevşiyor", "Geçen haftaya göre bir adım geri çekiliyor.") { doIt() }
+            else if (!weekly && !first && looserThanNow(pl)) {
+                val why = looserWhy(pl)
+                Kapi.permanent(this, "Yeni cevaplarla plan", "Yeni cevapların planı gevşetiyor: $why.", "profile", prof.toJson().toString()) { doIt() }
+            } else doIt()
         }
     }
+
+    /** Yeni cevaplar planı gevşetiyor mu: tempo düştü, serbest saat arttı ya da gerekli uygulama eklendi */
+    private fun looserWhy(pl: JSONObject): String {
+        val old = Smart.profile; val cur = Smart.current
+        val out = ArrayList<String>()
+        if (prof.tempo < old.tempo) out += "tempo ${Kapi.NAMES[old.tempo]} → ${Kapi.NAMES[prof.tempo]}"
+        fun freeHours(p: JSONObject?): Int { val s = p?.optJSONArray("strip") ?: return 0; var n = 0
+            for (d in 0 until s.length()) s.optJSONArray(d)?.let { a -> for (h in 0 until a.length()) if (a.optInt(h) < 0) n++ }; return n }
+        val fo = freeHours(cur); val fn = freeHours(pl)
+        if (cur != null && fn > fo) out += "haftada ${fn - fo} saat daha serbest"
+        if ((prof.needed - old.needed).isNotEmpty()) out += "${(prof.needed - old.needed).size} uygulama gerekli olarak eklendi"
+        return out.joinToString(", ")
+    }
+    private fun looserThanNow(pl: JSONObject) = Smart.current != null && looserWhy(pl).isNotEmpty()
 
     // ================================================================ Planım
 
@@ -602,6 +630,20 @@ class SmartActivity : BaseActivity() {
                 addView(label(sg.what, 13f, Look.gray))
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         }
+        // tempo, bekleyen istek (24 saat), acil durum hakkı
+        note("Tempo: ${Kapi.NAMES[Kapi.tempo]}" + if (Kapi.strict) " · bugün ${Kapi.countToday()}/${Kapi.CAP} gevşetme · bu ay ${Kapi.acilLeft()} acil durum hakkı" else "", Look.gray)
+        Kapi.pending()?.let { pd ->
+            if (pd.ready()) bigAction("Bekleyen istek: ${pd.label}", "24 saat doldu. Hâlâ istiyorsan onayla; istemiyorsan vazgeç.") { Kapi.confirmPending(this) { if (Smart.current == null) finish() else render() } }
+            else {
+                val left = ((pd.readyAt - System.currentTimeMillis()) / 3_600_000L).toInt().coerceAtLeast(0)
+                bigAction("Bekleyen istek: ${pd.label}", "${left + 1} saat içinde onayına sunulacak. Vazgeçmek için dokun.") {
+                    android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("İstekten vazgeç?").setMessage(pd.label)
+                        .setNegativeButton("Beklesin", null).setPositiveButton("Vazgeç") { _, _ -> Kapi.clearPending(); Db.logInc("kapiCancel"); render() }.show()
+                }
+            }
+        }
+        if (Kapi.strict && Kapi.acilLeft() > 0 && !(Db.overrideMode == 0 && Db.overrideUntil > System.currentTimeMillis()))
+            bigAction("Acil durum", "Bu ay ${Kapi.acilLeft()} hakkın var. Planı değiştirmez; seçtiğin süre için askıya alır") { Kapi.acil(this) { render() } }
         val frozen = BugunPlan.edited() && Db.flagStr("bpFrozen") == Db.today()
         if (frozen) note("Bugün eski saatlerle; yeni cevapların yarından geçerli (bugün serbest süreyi artırıyordu).", Look.amber)
         bigAction(if (BugunPlan.edited()) "Bugün planım farklı · düzenlendi" else "Bugün planım farklı",
@@ -629,7 +671,7 @@ class SmartActivity : BaseActivity() {
         } else bigAction("Dönem başlat", "Ramazan, tatil ya da sınav: geçici saatler, sonra eski plana dönüş") { periodSetup() }
         space(20)
         textLink("Planı durdur, eski takvime dön") {
-            looseConfirm("Plan durdurulsun mu?", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir.") { Smart.stop(); finish() }
+            Kapi.permanent(this, "Planı durdur", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir.", "stop") { Smart.stop(); finish() }
         }
     }
 
@@ -655,11 +697,14 @@ class SmartActivity : BaseActivity() {
                     val opts = if (w == 2) intArrayOf(3, 5, 7) else intArrayOf(7, 14, 21, 30)
                     choose("Kaç gün?", opts.map { "$it gün" }) { di ->
                         val d = opts[di]
-                        toast("Plan $name saatlerine göre kuruluyor…")
-                        Thread {
-                            runCatching { Smart.startPeriod(applicationContext, name, wake, sleep, workOff = w == 1, days = d) }
-                            runOnUiThread { if (!isFinishing) { toast("$name dönemi başladı"); render() } }
-                        }.start()
+                        val arg = JSONObject().put("n", name).put("wk", wake).put("sl", sleep).put("wo", w == 1).put("d", d).toString()
+                        Kapi.permanent(this, "$name dönemi ($d gün)", "Uyku ${Smart.hh(sleep)}–${Smart.hh(wake)}. Dönem bitince normal plana dönülür.", "period", arg) {
+                            toast("Plan $name saatlerine göre kuruluyor…")
+                            Thread {
+                                runCatching { Smart.startPeriod(applicationContext, name, wake, sleep, workOff = w == 1, days = d) }
+                                runOnUiThread { if (!isFinishing) { toast("$name dönemi başladı"); render() } }
+                            }.start()
+                        }
                     }
                 }, defSleep / 60, defSleep % 60, true).apply { setTitle("$name: yatış") }.show()
             }, defWake / 60, defWake % 60, true).apply { setTitle(if (w == 0) "$name: kalkış (sahur)" else "$name: kalkış") }.show()
@@ -686,7 +731,7 @@ class SmartActivity : BaseActivity() {
             space(10)
             textLink("Bugünü plana döndür") {
                 val go = { BugunPlan.clear(); toast("Bugün yine plandaki gibi"); homeSub { pToday() } }
-                if (BugunPlan.loosens(cur, base, nowMin)) looseConfirm("Plana dönülsün mü?", "Plandaki saatlere dönmek bugün bazı saatleri gevşetiyor.") { go() } else go()
+                if (BugunPlan.loosens(cur, base, nowMin)) Kapi.instant(this, "Plana dönülsün mü?", "Plandaki saatlere dönmek bugün bazı saatleri gevşetiyor.", kind = "bp") { go() } else go()
             }
         }
         BugunPlan.recurring().takeIf { it.isNotEmpty() }?.let { r ->
@@ -712,7 +757,7 @@ class SmartActivity : BaseActivity() {
             BugunPlan.check(cur, nw, base, nowMin)?.let { toast(it); return@choose }
             val loose = BugunPlan.loosens(cur, nw, nowMin)
             val go = { BugunPlan.save(nw); BugunPlan.log(sg, op, loose); toast("Bugünkü plan güncellendi"); homeSub { pToday() } }
-            if (loose) looseConfirm("Bugünkü plan gevşesin mi?", "Bazı saatler bugün daha serbest olacak. Toplam serbest süre aynı kalır; haftalık kontrolde görünür.") { go() } else go()
+            if (loose) Kapi.instant(this, "Bugünkü plan gevşesin mi?", "Bazı saatler bugün daha serbest olacak. Toplam serbest süre aynı kalır; haftalık kontrolde görünür.", kind = "bp") { go() } else go()
         }
     }
 

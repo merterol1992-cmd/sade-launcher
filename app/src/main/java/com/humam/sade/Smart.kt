@@ -28,9 +28,9 @@ object Smart {
     val GOALS = arrayOf("Derslerime / işime odaklanmak", "Daha iyi uyumak", "İbadetlerime vakit", "Aileme ve arkadaşlarıma vakit", "Kendime vakit (okuma, spor…)", "Kafamın dağınıklığından kurtulmak")
     val TEMPOS = arrayOf("Yumuşak", "Dengeli", "Kararlı")
     val TEMPO_DESC = arrayOf(
-        "Yavaş ama emin: önce bekleme ekranları, engeller sonra.",
-        "Önerilen: bekleme + kademeli haklar; kolay bırakılanlar erken kapanır.",
-        "Hızlı: sabah ve okul/iş saatleri baştan kapalı, haklar daha hızlı iner."
+        "Yavaş ama emin: önce bekleme ekranları, engeller sonra. Serbest moda geçiş 30 sn bekletir.",
+        "Önerilen: bekleme + kademeli haklar. Serbest moda geçiş 45 sn, aynı gün tekrarında 90 sn; kendi sözün hatırlatılır.",
+        "Kendini bağla: sabah ve iş saatleri baştan kapalı, haklar hızlı iner. Serbest moda geçiş 60 → 120 → 240 sn, sebebini yazarsın, günde en çok 3. Planı gevşetmek 24 saat sonra, yeniden onayla geçerli. Ayda 2 acil durum hakkı."
     )
 
     class Profile(

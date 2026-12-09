@@ -1442,7 +1442,8 @@ class MainActivity : BaseActivity() {
      */
     private fun askReason(from: String, to: String, until: Long, go: () -> Unit) {
         choose("$to moduna neden geçiyorsun?", Plan.REASONS.toList()) { r ->
-            slowConfirm("$to moduna geç", "Şu anki $from modundan daha serbest bir moda geçiyorsun. Haftalık raporda bu süre ve açtığın uygulamalar görünecek.", 30, force = true) {
+            // tempoya göre: Yumuşak 30 sn, Dengeli 45/90, Kararlı 60→120→240 + sebep, günde 3 (iş/ders/iletişim sayılmaz)
+            Kapi.instant(this, "$to moduna geç", "Şu anki $from modundan daha serbest bir moda geçiyorsun. Haftalık raporda bu süre ve açtığın uygulamalar görünecek.", counted = Plan.counts(r)) {
                 Plan.logLoosen(from, to, r, until); go()
             }
         }
