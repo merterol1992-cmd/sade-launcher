@@ -556,6 +556,42 @@ object Db {
     fun setSession(pkg: String, start: Long, end: Long) =
         sp.edit().putLong("sessS_$pkg", start).putLong("sess_$pkg", end).remove("sessL_$pkg").remove("sessW_$pkg").apply()
 
+    /** Çıkınca ne kadar dışarıda kalınırsa oturum biter: iş/ders ve akıllı oturumda 3 dk, diğerlerinde 30 sn */
+    fun leaveGrace(pkg: String): Long = if (sp.getBoolean("sessW_$pkg", false) || Db.flag("lt_$pkg")) 3 * 60_000L else LEAVE_GRACE
+
+    /** Uygulamadan çıkılıp süre aşıldıysa oturum bitmiş sayılır (salt okunur; karar ve ana ekran için) */
+    fun sessionGone(pkg: String, now: Long = System.currentTimeMillis()): Boolean {
+        if (!endOnLeave) return false
+        val left = sessionLeft(pkg)
+        return left > 0 && left >= sessionStart(pkg) && now - left > leaveGrace(pkg)
+    }
+
+    /** Oturum sürüyor mu: süresi dolmadı ve dışarıda fazla kalınmadı (dışarıdaki süre sayılmaz) */
+    fun sessionActive(pkg: String, now: Long = System.currentTimeMillis()): Boolean {
+        val end = sessionEnd(pkg); if (end <= 0) return false
+        if (sessionGone(pkg, now)) return false
+        val left = sessionLeft(pkg)
+        return if (left > 0 && endOnLeave) end > left else end > now
+    }
+
+    /**
+     * Oturumdaki uygulamaya dönüldü (ya da açılıyor). Kısa çıkışta dışarıda geçen süre eklenir (sayaç durur);
+     * uzun çıkışta oturum biter ve yeniden sorulur.
+     */
+    fun sessionReturn(pkg: String, now: Long = System.currentTimeMillis()) {
+        val left = sessionLeft(pkg); if (left <= 0) return
+        val end = sessionEnd(pkg)
+        if (!endOnLeave) { setSessionLeft(pkg, 0L); return }
+        if (end > left && now - left <= leaveGrace(pkg)) {
+            sp.edit().putLong("sess_$pkg", end + (now - left)).putLong("sessL_$pkg", 0L).apply()
+            if (sp.getBoolean("sessW_$pkg", false)) addWorkSession(pkg, now, end + (now - left))      // dışarıdaki süre iş sayılmaz
+        } else if (end > left) {
+            // uzun çıkış: oturum bitmiş sayılır (sessionGone), bekleme ekranı yeniden gelir;
+            // süre baştan verilmez, kalan kadar devam eder (GateActivity.resumeEnd)
+            if (flag("lt_$pkg")) { setFlag("lt_$pkg", false); logInc("sessGone") }
+        } else setSessionLeft(pkg, 0L)
+    }
+
     /** Oturumdaki uygulamadan çıkış anı (0 = içeride). */
     fun sessionLeft(pkg: String): Long = sp.getLong("sessL_$pkg", 0L)
     fun setSessionLeft(pkg: String, t: Long) = sp.edit().putLong("sessL_$pkg", t).apply()

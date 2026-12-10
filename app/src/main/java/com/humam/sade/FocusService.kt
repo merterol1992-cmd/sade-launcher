@@ -149,14 +149,17 @@ class FocusService : AccessibilityService() {
         if (pkg != current) {
             val now = System.currentTimeMillis()
             current?.let { markLeft(it, now) }
-            // oturumdaki uygulamaya kısa sürede geri dönüldüyse çıkış silinir
-            val left = Db.sessionLeft(pkg)
-            if (left > 0 && now - left <= Db.LEAVE_GRACE) Db.setSessionLeft(pkg, 0L)
-            // akıllı oturum: başka uygulamaya bakıp dönünce kalan süreden devam (süre yenilenmez, her dönüşte de sorulmaz)
-            else if (left > 0 && Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now) Db.setSessionLeft(pkg, 0L)
+            // oturumdaki uygulamaya dönüş: kısa çıkışta sayaç dışarıda durmuş sayılır (kalan süreden devam);
+            // uzun çıkışta (iş/ders ve akıllı oturumda 3 dk, diğerlerinde 30 sn) oturum biter, yeniden sorulur
+            Db.sessionReturn(pkg, now)
+            // tarayıcı yoklaması: kısa çıkışta kaldığı yerden; uzun çıkışta yeni ziyaret
+            current?.let { prev -> if (prev in Oturum.BROWSERS && browserNextAsk > 0) browserLeft[prev] = longArrayOf(browserNextAsk - now, now) }
             current = pkg
             webAccount(); web = null; webWarnAt = 0L; removeCheckin()
-            browserNextAsk = if (pkg in Oturum.BROWSERS) now + Oturum.tFor(pkg) * 60_000L else 0L
+            browserNextAsk = if (pkg in Oturum.BROWSERS) {
+                val b = browserLeft.remove(pkg)
+                if (b != null && now - b[1] <= 3 * 60_000L) now + maxOf(b[0], 30_000L) else now + Oturum.tFor(pkg) * 60_000L
+            } else 0L
             reelN = 0; reelWarnAt = 0L; reelIdx = -1; ytIn = false; ytSeen.clear(); ytSig = emptySet()
             watchScroll(Db.featReels && Reels.watched(pkg), (Db.featReels && pkg.contains("youtube")) || pkg in Oturum.URL_BAR)
             runCatching { Koc.onSwitch(pkg) }
@@ -173,6 +176,7 @@ class FocusService : AccessibilityService() {
     private var checkinView: View? = null
     private var checkinPkg: String? = null
     private var browserNextAsk = 0L
+    private val browserLeft = HashMap<String, LongArray>()
     /** Üstte dokunulabilir küçük kart: metin + düğmeler; 30 sn cevap yoksa onTimeout */
     private var cardTimeout: Runnable? = null
     private fun showCard(pkg: String, text: String, buttons: List<Pair<String, () -> Unit>>, onTimeout: () -> Unit): Boolean {
@@ -500,7 +504,10 @@ class FocusService : AccessibilityService() {
     /** Aktif oturumu olan uygulamadan çıkıldığını kaydeder. */
     private fun markLeft(pkg: String, now: Long) {
         if (pkg == packageName) return
-        if (Db.sessionEnd(pkg) > now && Db.sessionLeft(pkg) == 0L) Db.setSessionLeft(pkg, now)
+        if (Db.sessionEnd(pkg) > now && Db.sessionLeft(pkg) == 0L) {
+            Db.setSessionLeft(pkg, now)
+            if (Db.isWork(pkg)) Db.closeWorkSession(pkg, now)      // dışarıdaki süre iş sayılmaz
+        }
     }
 
     private val activityCache = HashMap<String, Boolean>()

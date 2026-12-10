@@ -173,7 +173,7 @@ object Policy {
         if (isSleep(a.mode) && Kapi.isMsg(pkg)) {
             val why = "Uyku saati: mesajlar sabaha kalabilir."
             if (Kapi.tempo == 2) return Decision.Block(why, a.until)
-            if (now >= Db.sessionEnd(pkg)) return Decision.Friction(false, reason = why)
+            if (!Db.sessionActive(pkg, now)) return Decision.Friction(false, reason = why)
             return Decision.Allow
         }
         val kind = Auto.kindOf(pkg)
@@ -183,7 +183,8 @@ object Policy {
         val workable = kind != Auto.NONE && a.mode.id != Db.PRAYER_MODE && !isSleep(a.mode) &&
             (a.mode.id != Db.SILENCE_MODE || (Db.silenceSohbet && kind == Auto.VIDEO))
         val workLeft = Db.workCap > 0 && Db.workCap - Stats.workUsedTotal(ctx) / 60_000 > 0
-        if (workable && Db.isWork(pkg) && Db.sessionEnd(pkg) > now) return Decision.Allow
+        // iş/ders oturumu: çıkıp 3 dk'dan uzun kalınca biter (eskiden süre bitene kadar sorulmadan açılıyordu)
+        if (workable && Db.isWork(pkg) && Db.sessionActive(pkg, now)) return Decision.Allow
         if (a.mode.id == Db.SILENCE_MODE && kind != Auto.NONE) {
             val why = "${a.mode.name}. ${untilText(a.until)}".trim()
             if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
@@ -192,7 +193,7 @@ object Policy {
         // sitesini okuyamadığımız tarayıcı: kısıtlı saatte gerekli değilse kapalı, gerekliyse en çok 5 dk'lık bekletmeli
         if (Oturum.unknownBrowser(ctx, pkg) && (a.mode.id != 0 && (a.mode.block.isNotEmpty() || a.mode.friction.isNotEmpty()))) {
             if (!Oturum.needed(pkg)) return Decision.Block("${a.mode.name}. Bu tarayıcıda hangi sitede olduğunu göremiyorum; bu saatte kapalı. Gerekiyorsa Akıllı plan › gerekli olanlar'da işaretle, o zaman en çok 5 dk'lık açılır.", a.until)
-            if (now >= Db.sessionEnd(pkg)) return Decision.Friction(false, reason = "Bu tarayıcının sitesini göremiyorum: en çok 5 dk.")
+            if (!Db.sessionActive(pkg, now)) return Decision.Friction(false, reason = "Bu tarayıcının sitesini göremiyorum: en çok 5 dk.")
             return Decision.Allow
         }
         val pass = Db.overPass(pkg) > now
@@ -249,11 +250,8 @@ object Policy {
         val unknownToPlan = Smart.isPlanMode(a.mode.id) && kind in Plan.KINDS && pkg !in Smart.profile.needed && !Smart.known(pkg)
         if (c.friction || pkg in a.mode.friction || catFriction || unknownToPlan) {
             val end = Db.sessionEnd(pkg)
-            val left = Db.sessionLeft(pkg)
-            val grace = if (Db.isWork(pkg)) 10 * 60_000L else Db.LEAVE_GRACE
-            val leftTooLong = Db.endOnLeave && left > 0 && left >= Db.sessionStart(pkg) && now - left > grace
-            if (leftTooLong) return Decision.Friction(expired = false)
-            if (now >= end) return Decision.Friction(expired = end > 0 && now - end < 30 * 60_000)
+            if (Db.sessionGone(pkg, now)) return Decision.Friction(expired = false)
+            if (!Db.sessionActive(pkg, now)) return Decision.Friction(expired = end > 0 && now - end < 30 * 60_000)
         }
         return Decision.Allow
     }
