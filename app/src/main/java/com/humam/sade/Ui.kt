@@ -252,6 +252,8 @@ fun Context.label(s: String, size: Float, color: Int = Look.fg): TextView =
         textSize = size * Look.scale
         setTextColor(color)
         typeface = Look.font
+        // satırı doldur: Android varsayılanı satırları dengelemek için erken alta indiriyordu
+        if (android.os.Build.VERSION.SDK_INT >= 23) breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
     }
 
 /** Kart zemini; Bahar temasında "diğer kartlar" tonunda. */

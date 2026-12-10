@@ -120,20 +120,12 @@ class TasksPage(private val a: Activity) {
                 val todayCol = Db.flag("todayCollapsed")
                 val openToday = todays.count { !it.done }
                 val openPicks = picks.count { !YolBugun.done(it.k) }
-                val th = LinearLayout(a).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, a.dp(22), 0, a.dp(6))
-                    setOnClickListener { Db.setFlag("todayCollapsed", !todayCol); refresh() }
-                    setOnLongClickListener { a.buzz(); sortSections("today"); true }
+                head("Bugün", Look.accent, Look.accent, openToday + openPicks, todayCol,
+                    { Db.setFlag("todayCollapsed", !todayCol); refresh() }, { addTodayMenu() }) {
+                    a.choose("Bugün", listOf(if (todayCol) "Aç" else "Kapat", "Bölümleri sırala")) { w ->
+                        if (w == 0) { Db.setFlag("todayCollapsed", !todayCol); refresh() } else sortSections("today")
+                    }
                 }
-                th.addView(a.label((if (todayCol) "›  " else "") + "BUGÜN", 12f, Look.accent).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                if (openToday + openPicks > 0) th.addView(a.label("${openToday + openPicks}", 12f, Look.dim).apply { setPadding(0, 0, a.dp(14), 0) })
-                th.addView(a.label(if (todayCol) "+" else "−", 22f, Look.gray).apply {
-                    setPadding(a.dp(14), 0, a.dp(4), 0)
-                    setOnClickListener { Db.setFlag("todayCollapsed", !todayCol); refresh() }
-                })
-                list.addView(th)
                 if (!todayCol) {
                     val tcard = cardBox()
                     for (p in picks.filter { !YolBugun.done(it.k) } + picks.filter { YolBugun.done(it.k) }) tcard.addView(pickRow(p))
@@ -164,7 +156,7 @@ class TasksPage(private val a: Activity) {
                 // yaklaşan hatırlatıcılar
                 val up = Goals.upcoming().take(5)
                 if (up.isNotEmpty()) {
-                    section("Hatırlatıcılar")
+                    head("Hatırlatıcılar", Look.gray, null, up.size, false, {}, null) { sortSections("remind") }
                     val card = cardBox()
                     for (t in up) {
                         val g = Goals.groupOf(t)?.name ?: ""
@@ -183,22 +175,13 @@ class TasksPage(private val a: Activity) {
                 if (Fikir.enabled) {
                     val items = Fikir.inbox()
                     val col = Db.flag("tgCol_inbox")
-                    val ih = LinearLayout(a).apply {
-                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6))
-                        setOnClickListener { Db.setFlag("tgCol_inbox", !col); refresh() }
-                        setOnLongClickListener { a.buzz(); sortSections("inbox"); true }
-                    }
-                    ih.addView(a.label((if (col) "›  " else "") + "GELEN KUTUSU" + if (items.isNotEmpty()) "  ${items.size}" else "", 12f, if (items.isNotEmpty()) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                    ih.addView(a.label("+ fikir", 15f, Look.gray).apply { setPadding(a.dp(14), a.dp(6), a.dp(4), a.dp(6)); setOnClickListener { FikirActivity.open(a) } })
-                    ih.addView(a.label("⋯", 20f, Look.gray).apply {
-                        setPadding(a.dp(10), 0, a.dp(4), 0)
-                        setOnClickListener {
-                            a.choose("Gelen kutusu", listOf(if (col) "Aç" else "Kapat", "Bölümleri sırala", "Görevler'den kaldır (ampulden görünür)")) { w ->
-                                when (w) { 0 -> { Db.setFlag("tgCol_inbox", !col); refresh() }; 1 -> sortSections("inbox"); else -> { inboxShown = false; refresh() } }
-                            }
+                    val hot = items.isNotEmpty()
+                    head("Gelen kutusu", if (hot) Look.accent else Look.gray, if (hot) Look.accent else null, items.size, col,
+                        { Db.setFlag("tgCol_inbox", !col); refresh() }, { FikirActivity.open(a) }) {
+                        a.choose("Gelen kutusu", listOf(if (col) "Aç" else "Kapat", "Bölümleri sırala", "Görevler'den kaldır (ampulden görünür)")) { w ->
+                            when (w) { 0 -> { Db.setFlag("tgCol_inbox", !col); refresh() }; 1 -> sortSections("inbox"); else -> { inboxShown = false; refresh() } }
                         }
-                    })
-                    list.addView(ih)
+                    }
                     if (col) return@inbox
                     val ic = cardBox()
                     if (items.isEmpty()) ic.addView(a.label("Aklına geleni ana ekrandaki ampulle ya da bildirim panelindeki \"Fikir\" kutucuğuyla yakala; burada ayıkla.", 14f, Look.dim).apply {
@@ -292,33 +275,9 @@ class TasksPage(private val a: Activity) {
         val color = tone?.let { Look.textFor(it) } ?: Look.gray
         val open = g.tasks.count { !it.done && !it.archived }
         val isCollapsed = g.id in collapsed
-        val head = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, a.dp(26), 0, a.dp(6))
-            setOnClickListener { if (!collapsed.add(g.id)) collapsed.remove(g.id); refresh() }
-            setOnLongClickListener { groupMenu(g); true }
-        }
         // renk noktası: dokununca grubun rengi seçilir (her temada)
-        head.addView(android.widget.FrameLayout(a).apply {
-            setPadding(0, a.dp(8), a.dp(12), a.dp(8))
-            addView(View(a).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    if (tone != null) setColor(tone) else { setColor(0); setStroke(a.dp(1), Look.gray) }
-                }
-            }, android.widget.FrameLayout.LayoutParams(a.dp(12), a.dp(12)))
-            setOnClickListener { pickColor(g) }
-        })
-        head.addView(a.label((if (isCollapsed) "›  " else "") + g.name.uppercase(Locale("tr")), 12f, color).apply {
-            letterSpacing = 0.15f
-        }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        head.addView(a.label(if (open > 0) "$open" else "", 12f, Look.dim).apply { setPadding(0, 0, a.dp(14), 0) })
-        head.addView(a.label("+", 22f, Look.gray).apply {
-            setPadding(a.dp(14), 0, a.dp(4), 0)
-            setOnClickListener { addTask(g) }
-        })
-        list.addView(head)
+        head(g.name, color, tone, open, isCollapsed, { if (!collapsed.add(g.id)) collapsed.remove(g.id); refresh() },
+            { addTask(g) }, { groupMenu(g) }, dotClick = { pickColor(g) })
         if (isCollapsed) return
 
         // özel tasarımda gruba dokunmak grubun rengini değiştirir
@@ -328,8 +287,8 @@ class TasksPage(private val a: Activity) {
         }
         val ordered = g.tasks.filter { !it.done && !it.archived } + g.tasks.filter { it.done && !it.archived }
         if (ordered.isEmpty()) {
-            card.addView(a.label("İş ekle  +", 16f, Look.dim).apply {
-                minHeight = a.dp(44); gravity = Gravity.CENTER_VERTICAL
+            card.addView(a.label("+  İş ekle", 14f, Look.accent).apply {
+                setPadding(0, a.dp(10), 0, a.dp(8))
                 setOnClickListener { addTask(g) }
             })
         }
@@ -413,7 +372,7 @@ class TasksPage(private val a: Activity) {
     /** Arayacaklarım ve Hal hatır grupları (kaldırılınca kayıtlar silinmez) */
     private fun callsSection() {
         val n = Arama.dueCalls()
-        val open = specialHead("calls", "ARAYACAKLARIM" + if (n > 0) "  $n" else "", n > 0) {
+        val open = specialHead("calls", "Arayacaklarım", n, n > 0, { Arama.editCall(a, null) { refresh() } }) {
             a.choose("Arayacaklarım", listOf("Kişi ekle", "Bölümleri sırala", "Grubu Görevler'den kaldır")) { w ->
                 when (w) { 0 -> Arama.editCall(a, null) { refresh() }; 1 -> sortSections("calls"); else -> { Arama.callsGroup = false; refresh() } }
             }
@@ -424,7 +383,7 @@ class TasksPage(private val a: Activity) {
     private fun halSection() {
         Yol.init(a)
         val n = Yol.people().count { Yol.due(it) }
-        val open = specialHead("hal", "HAL HATIR" + if (n > 0) "  $n" else "", n > 0) {
+        val open = specialHead("hal", "Hal hatır", n, n > 0, { Arama.editPerson(a, null) { refresh() } }) {
             a.choose("Hal hatır", listOf("Kişi ekle", "Bölümleri sırala", "Grubu Görevler'den kaldır")) { w ->
                 when (w) { 0 -> Arama.editPerson(a, null) { refresh() }; 1 -> sortSections("hal"); else -> { Arama.halGroup = false; refresh() } }
             }
@@ -461,16 +420,41 @@ class TasksPage(private val a: Activity) {
         get() = Db.flag("tgInbox", true)
         set(v) = Db.setFlag("tgInbox", v)
 
-    /** Özel grup başlığı: dokun aç/kapat, basılı tut sırala, ⋯ menü. Döndürür: açık mı */
-    private fun specialHead(key: String, t: String, hot: Boolean, menu: () -> Unit): Boolean {
-        val col = Db.flag("tgCol_$key")
+    /**
+     * Bütün bölümlerin tek tip başlığı: [nokta] BAŞLIK … sayı  +
+     * Dokun: aç/kapat (kapalıyken başta ›). Basılı tut: menü. Sayı açıkken de kapalıyken de görünür.
+     * dot: renkli nokta; null ise içi boş halka (başlıklar aynı hizada dursun).
+     */
+    private fun head(title: String, titleColor: Int, dot: Int?, count: Int, collapsed: Boolean,
+                     toggle: () -> Unit, add: (() -> Unit)?, menu: () -> Unit, dotClick: (() -> Unit)? = null) {
         list.addView(LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(22), 0, a.dp(6))
-            setOnClickListener { Db.setFlag("tgCol_$key", !col); refresh() }
-            setOnLongClickListener { a.buzz(); sortSections(key); true }
-            addView(a.label((if (col) "›  " else "") + t, 12f, if (hot) Look.accent else Look.gray).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(a.label("⋯", 20f, Look.gray).apply { setPadding(a.dp(14), 0, a.dp(4), 0); setOnClickListener { menu() } })
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(24), 0, a.dp(6))
+            setOnClickListener { toggle() }
+            setOnLongClickListener { a.buzz(); menu(); true }
+            addView(android.widget.FrameLayout(a).apply {
+                setPadding(0, a.dp(8), a.dp(12), a.dp(8))
+                addView(View(a).apply {
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        if (dot != null) setColor(dot) else { setColor(0); setStroke(a.dp(1), Look.gray) }
+                    }
+                }, android.widget.FrameLayout.LayoutParams(a.dp(12), a.dp(12)))
+                if (dotClick != null) setOnClickListener { dotClick() }
+            })
+            addView(a.label((if (collapsed) "›  " else "") + title.uppercase(Locale("tr")), 12f, titleColor).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(a.label(if (count > 0) "$count" else "", 12f, Look.dim).apply { setPadding(a.dp(8), 0, a.dp(6), 0) })
+            addView(a.label(if (add != null) "+" else "⋯", if (add != null) 22f else 20f, Look.gray).apply {
+                setPadding(a.dp(12), 0, a.dp(4), 0)
+                setOnClickListener { if (add != null) add() else menu() }
+            })
         })
+    }
+
+    /** Özel grup başlığı (Arayacaklarım, Hal hatır): tek tip başlıkla. Döndürür: açık mı */
+    private fun specialHead(key: String, t: String, count: Int, hot: Boolean, add: () -> Unit, menu: () -> Unit): Boolean {
+        val col = Db.flag("tgCol_$key")
+        head(t, if (hot) Look.accent else Look.gray, if (hot) Look.accent else null, count, col,
+            { Db.setFlag("tgCol_$key", !col); refresh() }, add, menu)
         return !col
     }
 
