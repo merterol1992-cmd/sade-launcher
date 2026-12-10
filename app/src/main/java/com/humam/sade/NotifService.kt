@@ -114,11 +114,17 @@ class NotifService : NotificationListenerService() {
             if (!force && now - lastRebind < 20_000) return
             lastRebind = now
             val cn = android.content.ComponentName(ctx, NotifService::class.java)
-            val pm = ctx.packageManager
-            try {
-                pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
-                pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
-            } catch (_: Exception) { }
+            // Bileşeni kapatıp açmak yalnızca kişi "Yeniden bağlan"a bastığında: ana ekran uygulamasının paketinde bileşen
+            // değişince Xiaomi'nin son uygulamalar ekranı (Xiaomi ana ekranı) bozulabiliyor; güncellemeden sonra dinleyici
+            // geç bağlandığında bu, ana ekrana her dönüşte tekrarlanıyordu. Kendiliğinden yalnızca requestRebind.
+            if (force) {
+                val pm = ctx.packageManager
+                try {
+                    pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+                    pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+                } catch (_: Exception) { }
+                Db.logInc("nlToggle")
+            }
             try { NotificationListenerService.requestRebind(cn) } catch (_: Exception) { }
         }
 

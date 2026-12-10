@@ -722,6 +722,7 @@ class TodayPage(private val a: Activity) {
             NotifService.ensureBound(a)
             list.addView(card().apply {
                 addView(a.label("İzin verilmiş ama sistem bağlantıyı kurmadı", 16f))
+                addView(a.label("Güncellemeden sonra olabilir; birkaç dakikada kendiliğinden bağlanır. Bağlanmazsa telefonu yeniden başlat.", 13f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) })
                 addView(a.label("Yeniden bağlan  ›", 15f, Look.fg).apply {
                     setPadding(0, a.dp(10), 0, a.dp(4))
                     setOnClickListener {
