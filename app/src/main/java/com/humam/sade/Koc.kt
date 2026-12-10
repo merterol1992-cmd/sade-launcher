@@ -193,7 +193,7 @@ object Koc {
 
         // ---- uyku: 20 dk kala ve uyku başlarken (ekran açıksa). Yatış kişinin planından.
         if (Smart.hasProfile && Smart.current != null) {
-            val p = Smart.effectiveProfile()
+            val p = Smart.effectiveProfile().let { it.forDay(Policy.dayIndex(Calendar.getInstance())) }
             val toSleep = ((p.sleep - min) % 1440 + 1440) % 1440
             val inSleep = ((min - p.sleep) % 1440 + 1440) % 1440
             val nightRule = if (Kapi.tempo == 0) "Gecede bir kez 15 dk Serbest hakkın var." else "Sabaha kadar Serbest yok; mesajlar da sabaha."

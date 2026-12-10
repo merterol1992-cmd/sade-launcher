@@ -51,6 +51,26 @@ object Smart {
         var brSet = false
         /** Serbest saatlerin kişiye göre saatleri: [başlangıç, bitiş] × 4; -1 varsayılan */
         val winT = IntArray(8) { -1 }
+        /** Çalışma düzeni: 0 düzenli gündüz, 1 düzenli gece, 2 vardiyalı */
+        var shift = 0
+        /** Vardiyalar: [iş başı, iş sonu, yatış, kalkış] (en çok 3) */
+        val shifts: MutableList<IntArray> = ArrayList()
+
+        fun copy(): Profile = Profile(role, workDays, workStart, workEnd, wake, sleep, windows, socialMin, goals, tempo).also {
+            it.needed.addAll(needed); it.breaks.addAll(breaks.map { b -> b.copyOf() }); it.brSet = brSet; winT.copyInto(it.winT)
+            it.shift = shift; it.shifts.addAll(shifts.map { s -> s.copyOf() })
+        }
+
+        /** Vardiyalıda o haftanın gününe düşen vardiyayla profil (önümüzdeki 7 gün; izin: o gün iş yok) */
+        fun forDay(day: Int): Profile {
+            if (shift != 2 || shifts.isEmpty()) return this
+            val i = shiftOfWeekday(day)
+            return copy().also { p ->
+                p.breaks.clear(); p.brSet = true
+                if (i < 0 || i >= shifts.size) p.workDays = p.workDays and (1 shl day).inv()
+                else { val s = shifts[i]; p.workStart = s[0]; p.workEnd = s[1]; p.sleep = s[2]; p.wake = s[3]; p.workDays = p.workDays or (1 shl day) }
+            }
+        }
 
         /** i. serbest saatin aralıkları (o gün için) */
         fun windowRanges(i: Int, work: Boolean): List<IntArray> {
@@ -73,6 +93,7 @@ object Smart {
             .put("n", JSONArray(needed.toList()))
             .put("br", JSONArray().apply { breaks.forEach { put(JSONArray().put(it[0]).put(it[1])) } }).put("brs", brSet)
             .put("wt", JSONArray().apply { winT.forEach { put(it) } })
+            .put("sh", shift).put("shs", JSONArray().apply { shifts.forEach { s -> put(JSONArray().apply { s.forEach { put(it) } }) } })
         companion object {
             fun from(o: JSONObject) = Profile(o.optInt("r", -1), o.optInt("wd", 0x1F), o.optInt("ws", 510), o.optInt("we", 930),
                 o.optInt("wk", 420), o.optInt("sl", 1380), o.optInt("w"), o.optInt("sm", 60), o.optInt("g"), o.optInt("t", 1)).apply {
@@ -80,6 +101,8 @@ object Smart {
                 o.optJSONArray("br")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { b -> breaks += intArrayOf(b.optInt(0), b.optInt(1)) } }
                 brSet = o.optBoolean("brs")
                 o.optJSONArray("wt")?.let { a -> for (i in 0 until minOf(8, a.length())) winT[i] = a.optInt(i, -1) }
+                shift = o.optInt("sh")
+                o.optJSONArray("shs")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { b -> if (b.length() == 4) shifts += IntArray(4) { b.optInt(it) } } }
             }
         }
     }
@@ -307,7 +330,8 @@ object Smart {
     /** Günün dakika haritası: her dakikanın blok türü.
      *  Sıra önemlidir: serbest saatler (pencereler) iş saatini, yatmadan önceki saati ve uyanıştan sonraki ilk 15 dk'yı delemez;
      *  molalar iş saatinden sayılmaz; uyku en son ve her şeyin üstünde. */
-    fun grid(p: Profile, day: Int): IntArray {
+    fun grid(p0: Profile, day: Int): IntArray {
+        val p = p0.forDay(day)
         val g = IntArray(1440) { T_OTHER }
         fun norm(x: Int) = ((x % 1440) + 1440) % 1440
         fun each(a: Int, b: Int, f: (Int) -> Unit) { var m = norm(a); val e = norm(b); var guard = 0; while (m != e && guard++ < 1440) { f(m); m = (m + 1) % 1440 } }
@@ -741,9 +765,7 @@ object Smart {
     fun effectiveProfile(): Profile {
         val p = profile
         val d = period ?: return p
-        return Profile(if (d.workOff) 3 else p.role, p.workDays, p.workStart, p.workEnd, d.wake, d.sleep, p.windows, p.socialMin, p.goals, p.tempo).also {
-            it.needed.addAll(p.needed); it.breaks.addAll(p.breaks); it.brSet = p.brSet; p.winT.copyInto(it.winT)
-        }
+        return p.copy().also { it.role = if (d.workOff) 3 else p.role; it.wake = d.wake; it.sleep = d.sleep; if (d.workOff) it.shift = 0 }
     }
 
     /** Planı mevcut kademeyle yeniden kurar (hafta sayacı değişmez). Ağır: arka planda çağır. */
@@ -752,6 +774,40 @@ object Smart {
         val a = analyze(ctx, p)
         val pl = build(ctx, a, p, current, stage)
         apply(ctx, pl, profile, newWeek = false)
+    }
+
+    // ================================================================ vardiya takvimi
+
+    private val dfmt = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+    fun dateKey(offset: Int): String { val c = java.util.Calendar.getInstance(); c.add(java.util.Calendar.DAY_OF_MONTH, offset); return synchronized(dfmt) { dfmt.format(c.time) } }
+    private fun shiftCal(): JSONObject = runCatching { JSONObject(Db.flagStr("shiftCal")) }.getOrDefault(JSONObject())
+    /** Elle girilmiş vardiya (yoksa null). -1: izin */
+    fun shiftSet(offset: Int): Int? = shiftCal().let { o -> val k = dateKey(offset); if (o.has(k)) o.optInt(k) else null }
+    /** O günün vardiyası: elle girilmişse o; değilse önceki haftaların aynı günü; o da yoksa 1. vardiya */
+    fun shiftOn(offset: Int): Int {
+        shiftSet(offset)?.let { return it }
+        for (w in 1..4) shiftSet(offset - 7 * w)?.let { return it }
+        return 0
+    }
+    fun setShift(offset: Int, idx: Int) {
+        val o = shiftCal(); o.put(dateKey(offset), idx)
+        val cut = dateKey(-35); val keys = o.keys().asSequence().toList()
+        for (k in keys) if (k < cut) o.remove(k)
+        Db.setFlagStr("shiftCal", o.toString()); Db.logInc("shiftEdit")
+    }
+    /** Haftanın günü → önümüzdeki 7 günde o güne düşen vardiya */
+    fun shiftOfWeekday(day: Int): Int {
+        for (off in 0..6) { val c = java.util.Calendar.getInstance(); c.add(java.util.Calendar.DAY_OF_MONTH, off); if (Policy.dayIndex(c) == day) return shiftOn(off) }
+        return 0
+    }
+    /** Vardiya takvimi değiştiyse (ya da gün döndüyse) planı yeniden kur. Ağır: arka planda. */
+    fun shiftTick(ctx: Context) {
+        val p = profile
+        if (p.shift != 2 || current == null) return
+        val sig = (0..6).joinToString(",") { shiftOfWeekday(it).toString() } + "|" + p.shifts.joinToString(";") { it.joinToString(",") }
+        if (sig == Db.flagStr("shiftSig")) return
+        Db.setFlagStr("shiftSig", sig)
+        rebuild(ctx)
     }
 
     /** Son 30 günde açılan dönemler (zaman damgası, ad): sınav dönemi kaçış kapısına dönüşmesin */

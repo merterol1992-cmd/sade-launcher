@@ -189,6 +189,30 @@ class SmartActivity : BaseActivity() {
         h1("${prof.workName()} hangi günler, hangi saatler?")
         p("Bu saatlerde dikkat dağıtıcılar ilk hafta bekletmeli, sonra kapalı olur.")
         space(8)
+        // çalışma düzeni: gece çalışan ve vardiyalı için uyku kuralları kişinin kendi uykusuna göre işler
+        if (prof.role == 1 || prof.role == 2) {
+            label2("Çalışma düzenin")
+            val sr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("Gündüz", "Gece", "Vardiyalı").forEachIndexed { i, t ->
+                sr.addView(chip(t, prof.shift == i) {
+                    if (prof.shift != i) {
+                        prof.shift = i
+                        if (i == 1 && prof.workStart < prof.workEnd) { prof.workStart = 22 * 60; prof.workEnd = 6 * 60; prof.sleep = 8 * 60; prof.wake = 15 * 60; prof.breaks.clear(); prof.brSet = true }
+                        if (i == 0 && prof.workStart > prof.workEnd) { prof.workStart = 8 * 60 + 30; prof.workEnd = 17 * 60; prof.sleep = 23 * 60; prof.wake = 7 * 60 }
+                        if (i == 2 && prof.shifts.isEmpty()) {
+                            prof.shifts += intArrayOf(8 * 60, 16 * 60, 23 * 60, 6 * 60 + 30)
+                            prof.shifts += intArrayOf(16 * 60, 0, 1 * 60, 9 * 60)
+                            prof.shifts += intArrayOf(0, 8 * 60, 9 * 60 + 30, 16 * 60)
+                        }
+                    }
+                    render()
+                }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+            }
+            body.addView(sr)
+            if (prof.shift == 1) note("Gece çalışıyorsun: iş saati gece yarısını geçebilir, uykun gündüz olabilir. Uyku kuralları (Serbest yok, mesajlar sabaha) senin uyku saatine uygulanır.", Look.gray)
+            space(14)
+        }
+        if (prof.shift == 2 && (prof.role == 1 || prof.role == 2)) { shiftEditor(); return }
         val days = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         Slot.DAY_NAMES.forEachIndexed { i, n ->
             val on = (prof.workDays shr i) and 1 == 1
@@ -218,7 +242,9 @@ class SmartActivity : BaseActivity() {
             space(8)
             option("Molalarımda sosyal medya serbest olsun", "Günlük hak yine geçerli", prof.windows and 2 != 0, multi = true) { prof.windows = prof.windows xor 2; render() }
         }
-        val bad = prof.breaks.any { it[1] <= it[0] || it[0] < prof.workStart || it[1] > prof.workEnd }
+        // gece yarısını geçen iş saatinde de doğru: mola iş saatinin içinde mi
+        fun inWork(m: Int): Boolean { val s = prof.workStart; val e = prof.workEnd; return if (s <= e) m in s..e else (m >= s || m <= e) }
+        val bad = prof.breaks.any { it[1] == it[0] || !inWork(it[0]) || !inWork(it[1]) || (prof.workStart <= prof.workEnd && it[1] < it[0]) }
         if (bad) note("Bir mola ${Smart.hh(prof.workStart)}–${Smart.hh(prof.workEnd)} arasında değil ya da bitişi başlangıcından önce. Kontrol et.", Look.amber)
         setNext(prof.workDays != 0 && !bad)
     }
@@ -228,6 +254,7 @@ class SmartActivity : BaseActivity() {
         h1("Ne zaman kalkıp ne zaman yatıyorsun?")
         p("Yatma saatinden kalkışa kadar telefon kapalı; yatmadan önceki bir saat ve uyandıktan sonraki ilk saat ayrı ele alınır.")
         space(8)
+        if (prof.shift == 2 && prof.hasWork) note("Vardiyalısın: buradaki saatler izin günlerin için. Çalıştığın günlerde her vardiyanın kendi uyku saati geçerli.", Look.accent)
         timeRow("Kalkış", prof.wake) { prof.wake = it; render() }
         timeRow("Yatış", prof.sleep) { prof.sleep = it; render() }
         // sınırlar: kişi istediği saati seçer ama plan anlamsız ya da zararlı bir düzen kurmaz
@@ -659,6 +686,7 @@ class SmartActivity : BaseActivity() {
         space(8)
         bigAction("Değerlendirme", "Alışkanlığın, bulgular, uygulama uygulama") { homeSub { pDiagnosis(cur) } }
         bigAction("Takvim ve modlar", "Hangi saatte ne kapalı, neden") { homeSub { pTreatment(cur) } }
+        if (Smart.profile.shift == 2) bigAction("Vardiyam", "Önümüzdeki günler: hangi gün hangi vardiya") { homeSub { pShifts() } }
         bigAction("Soruları yeniden yanıtla", "Okul/iş, uyku, saatlerin değiştiyse") { startSetup(false) }
         val per = Smart.period
         if (per != null) {
@@ -836,6 +864,54 @@ class SmartActivity : BaseActivity() {
         setTextColor(if (on) Color.WHITE else Look.fg)
         background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }
         setOnClickListener { buzz(); onClick() }
+    }
+
+    /** Vardiyalı: en çok 3 vardiya, her birinin iş ve uyku saati */
+    private fun shiftEditor() {
+        p("Vardiyalarını tanımla. Hangi gün hangi vardiyada olduğunu sonra Planım › Vardiyam'dan girersin; yalnız ileriki günleri değiştirebilirsin, bugünü değil.")
+        var ok = prof.shifts.isNotEmpty()
+        prof.shifts.forEachIndexed { i, s ->
+            space(12)
+            val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            head.addView(label("${i + 1}. vardiya", 17f), LinearLayout.LayoutParams(0, W, 1f))
+            if (prof.shifts.size > 1) head.addView(label("Sil", 14f, Look.gray).apply { setPadding(dp(10), dp(6), 0, dp(6)); setOnClickListener { buzz(); prof.shifts.removeAt(i); render() } })
+            body.addView(head)
+            rangeRow("İş", s[0], s[1], { s[0] = it; render() }, { s[1] = it; render() }, null)
+            rangeRow("Uyku", s[2], s[3], { s[2] = it; render() }, { s[3] = it; render() }, null)
+            val len = ((s[3] - s[2]) % 1440 + 1440) % 1440
+            if (len < 4 * 60) { note("Bu vardiyada uyku ${len / 60} sa ${len % 60} dk görünüyor; yatış ve kalkışı kontrol et.", Look.amber); ok = false }
+            else if (len < 6 * 60 + 30) note("Uyku ${len / 60} sa ${len % 60} dk: kısa. Mümkünse bir öğle uykusuyla tamamla.", Look.amber)
+        }
+        if (prof.shifts.size < 3) {
+            space(10)
+            body.addView(chip("+ Vardiya ekle", false) { prof.shifts += intArrayOf(8 * 60, 16 * 60, 23 * 60, 6 * 60 + 30); render() }, LinearLayout.LayoutParams(M, dp(44)))
+        }
+        note("İzin günlerinde uyku, bir sonraki sorudaki saatlerle olur.", Look.gray)
+        prof.workDays = 0x7F
+        setNext(ok)
+    }
+
+    /** Planım › Vardiyam: bugün sabit, ileriki 14 gün seçilir */
+    private fun pShifts() {
+        h1("Vardiyam")
+        p("Hangi gün hangi vardiyadasın? Bugün değişmez; ileriki günleri değiştirebilirsin. Girmediğin günler geçen haftanın aynı günü gibi sayılır.")
+        val p0 = Smart.profile
+        fun name(i: Int) = if (i < 0 || i >= p0.shifts.size) "İzin" else "${i + 1}. vardiya · ${Smart.hh(p0.shifts[i][0])}–${Smart.hh(p0.shifts[i][1])}"
+        val fmt = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale("tr"))
+        for (off in 0..14) {
+            val c = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, off) }
+            val i = Smart.shiftOn(off)
+            val set = Smart.shiftSet(off) != null
+            val title = (if (off == 0) "Bugün" else if (off == 1) "Yarın" else fmt.format(c.time)) + "  ·  " + name(i)
+            option(title, if (off == 0) "bugün değişmez" else if (set) null else "geçen haftadan", false) {
+                if (off == 0) { toast("Bugünün vardiyası değişmez; yarından itibaren seç"); return@option }
+                choose(title, (p0.shifts.indices.map { name(it) } + "İzin")) { w ->
+                    Smart.setShift(off, if (w >= p0.shifts.size) -1 else w)
+                    toast("Plan güncelleniyor…")
+                    Thread { runCatching { Smart.shiftTick(applicationContext) }; runOnUiThread { if (!isFinishing) homeSub { pShifts() } } }.start()
+                }
+            }
+        }
     }
 
     /** Başlangıç–bitiş: iki dokunulabilir saat, isteğe bağlı sil */
