@@ -31,9 +31,13 @@ object Backup {
     private const val KEEP = 7
 
     /** Okunan PDF'ler (Kur'an, meal, kitaplar): ayarlarda yalnızca bağlantıları durur */
-    private val DOC_KEYS = listOf("readerQuran", "readerMeal", "readerBooks")
+    // Db.setFlagStr anahtarları "fs_" önekiyle saklar. Önceki sürümlerde önek unutulmuştu: PDF'ler hiç yedeklenmiyordu.
+    private val DOC_KEYS = listOf("fs_readerQuran", "fs_readerMeal", "fs_readerBooks")
 
-    private fun docUris(ctx: Context): List<String> {
+    /** Yedeklenecek PDF sayısı (ekranda göstermek için) */
+    fun docCount(ctx: Context): Int = docUris(ctx).size
+
+    internal fun docUris(ctx: Context): List<String> {
         val sp = ctx.getSharedPreferences("sade", Context.MODE_PRIVATE)
         val out = LinkedHashSet<String>()
         for (k in DOC_KEYS) {
@@ -157,7 +161,7 @@ object Backup {
                 if (!src.exists()) continue
                 val dst = File(dir, src.name); src.copyTo(dst, overwrite = true)
                 val neu = android.net.Uri.fromFile(dst).toString()
-                for (k in DOC_KEYS + sp.all.keys.filter { it.startsWith("fav") }) {
+                for (k in DOC_KEYS + sp.all.keys.filter { it.startsWith("fav") || it.startsWith("fs_fav") }) {
                     val v = sp.getString(k, null) ?: continue
                     val r = v.replace(old, neu).replace(old.replace("/", "\\/"), neu.replace("/", "\\/"))
                     if (r != v) ed.putString(k, r)

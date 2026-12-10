@@ -1184,7 +1184,8 @@ class SettingsActivity : PageActivity() {
                 val n = Backup.toDownloads(applicationContext, withDocs = true)
                 runOnUiThread {
                     backupInfo?.text = Backup.lastText()
-                    if (n != null) toast("İndirilenler/${Backup.FOLDER}/$n") else saveAs()
+                    val k = Backup.docCount(applicationContext)
+                    if (n != null) toast("İndirilenler/${Backup.FOLDER}/$n" + if (k > 0) " · $k kitap dahil" else "") else saveAs()
                 }
             }.start()
         }
@@ -1215,7 +1216,7 @@ class SettingsActivity : PageActivity() {
     }
 
     private fun shareBackup() {
-        val hasDocs = java.io.File(filesDir, "docs").listFiles()?.isNotEmpty() == true
+        val hasDocs = Backup.docCount(this) > 0
         val go = { withDocs: Boolean ->
             toast("Yedek hazırlanıyor…")
             Thread {
