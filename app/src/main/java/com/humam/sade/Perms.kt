@@ -112,7 +112,8 @@ object Perms {
             "• Ana ekrana çift dokununca telefonu kilitlemek\n" +
             "• Kısa video bölümlerinde (Reels, Shorts gibi) izlediğin videoları saymak\n" +
             "• Tarayıcıda odak saatinde dikkat dağıtıcı bir siteye (youtube.com, instagram.com gibi) girildiğini anlamak\n" +
-            "• Gerekli uygulamalarda süre dolunca \"hâlâ işin için mi?\" diye sormak\n\n" +
+            "• Gerekli uygulamalarda süre dolunca \"hâlâ işin için mi?\" diye sormak\n" +
+            "• Kendi belirlediğin uyku saatinde mesajlaşma uygulamalarını bekletmek\n\n" +
             "Bunun için yalnızca öndeki uygulamanın adını, sınır koyduğun uygulamalarda ekrandaki bölümlerin teknik iç adlarını ve tarayıcıda adres çubuğundaki site adını okur. " +
             "Yazdıklarını, mesajlarını, şifrelerini ve ekrandaki yazıları okumaz, kaydetmez.\n\n" +
             "Telefonda yalnızca günlük sayaçlar tutulur. Hiçbir veri telefondan çıkmaz; uygulamanın internet izni yoktur.\n\n" +
