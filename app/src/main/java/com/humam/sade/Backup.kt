@@ -92,7 +92,11 @@ object Backup {
     }
 
     /** Geri yükler. Başarılıysa uygulama yeniden başlatılmalıdır. */
+    /** Son başarısız geri yüklemenin sebebi */
+    var lastError: String? = null
+
     fun restore(ctx: Context, input: InputStream): Boolean {
+        lastError = null
         val prefs = mutableMapOf<String, JSONObject>()
         val tmp = File(ctx.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
         val tmpDocs = File(ctx.cacheDir, "restoreDocs").apply { deleteRecursively(); mkdirs() }
@@ -117,7 +121,10 @@ object Backup {
                 }
             }
         }
-        if (!ok || (prefs.isEmpty() && docMap.length() == 0)) { tmp.deleteRecursively(); tmpDocs.deleteRecursively(); return false }
+        if (!ok || (prefs.isEmpty() && docMap.length() == 0)) {
+            lastError = if (!ok) "Dosyada Sadece Telefon imzası yok (başka bir .zip ya da yarım kalmış yedek olabilir)." else "Dosyada ne ayar ne kitap var."
+            tmp.deleteRecursively(); tmpDocs.deleteRecursively(); return false
+        }
         // yalnız kitaplar dosyası: ayarlara dokunmadan PDF'leri yerleştir, bağlantıları çevir
         if (prefs.isEmpty()) { tmp.deleteRecursively(); placeDocs(ctx, docMap, tmpDocs); tmpDocs.deleteRecursively(); return true }
         for ((name, o) in prefs) {

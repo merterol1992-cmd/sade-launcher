@@ -1265,7 +1265,9 @@ class SettingsActivity : PageActivity() {
                             if (err != null) android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Geri yüklenemedi")
                                 .setMessage("Yedek okunurken hata oldu:\n${err!!.javaClass.simpleName}: ${err!!.message ?: ""}\n\nBu mesajın ekran görüntüsünü gönderirsen sebebini bulurum.")
                                 .setPositiveButton("Tamam", null).show()
-                            else toast("Bu dosya geçerli bir Sadece Telefon yedeği değil")
+                            else android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Bu dosya geri yüklenemedi")
+                                .setMessage((Backup.lastError ?: "Dosya açılamadı.") + "\n\nYedek dosyalarının adı \"SadeceTelefon-yedek-tarih.zip\" diye başlar; İndirilenler › SadeceTelefon klasöründe durur.")
+                                .setPositiveButton("Tamam", null).show()
                             return@runOnUiThread
                         }
                         toast("Geri yüklendi, yeniden başlıyor…")
