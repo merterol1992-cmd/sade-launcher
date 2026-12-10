@@ -1256,9 +1256,18 @@ class SettingsActivity : PageActivity() {
             }.start()
             REQ_RESTORE -> slowConfirm("Geri yüklensin mi?", "Şimdiki veriler silinip yedektekiler yüklenecek. Uygulama yeniden başlayacak.", 5, quick = true) {
                 Thread {
-                    val ok = runCatching { contentResolver.openInputStream(uri)?.use { Backup.restore(applicationContext, it) } ?: false }.getOrDefault(false)
+                    var err: Throwable? = null
+                    val ok = runCatching { contentResolver.openInputStream(uri)?.use { Backup.restore(applicationContext, it) } ?: false }
+                        .onFailure { err = it }.getOrDefault(false)
                     runOnUiThread {
-                        if (!ok) { toast("Bu dosya geçerli bir Sadece Telefon yedeği değil"); return@runOnUiThread }
+                        if (!ok) {
+                            // sebebi göster: dosya mı yanlış, yoksa okurken mi hata oldu
+                            if (err != null) android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Geri yüklenemedi")
+                                .setMessage("Yedek okunurken hata oldu:\n${err!!.javaClass.simpleName}: ${err!!.message ?: ""}\n\nBu mesajın ekran görüntüsünü gönderirsen sebebini bulurum.")
+                                .setPositiveButton("Tamam", null).show()
+                            else toast("Bu dosya geçerli bir Sadece Telefon yedeği değil")
+                            return@runOnUiThread
+                        }
                         toast("Geri yüklendi, yeniden başlıyor…")
                         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
                         handler.postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 600)

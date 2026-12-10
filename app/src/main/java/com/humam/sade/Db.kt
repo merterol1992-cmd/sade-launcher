@@ -114,6 +114,9 @@ object Db {
         load()
     }
 
+    /** Yalnız birim testleri: depoyu silmeden bellekteki önbelleği yeniden yükle (geri yükleme sonrası) */
+    internal fun resetReload(ctx: Context) { sp = ctx.applicationContext.getSharedPreferences("sade", Context.MODE_PRIVATE); load() }
+
     /** Yalnız birim testleri: temiz bir depo ile yeniden başlat */
     internal fun resetForTest(ctx: Context) {
         appCtx = ctx.applicationContext
