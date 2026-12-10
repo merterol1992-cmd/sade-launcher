@@ -1406,6 +1406,7 @@ class MainActivity : BaseActivity() {
                 val sohbet = extra == 1
                 val durs = intArrayOf(30, 60, 90, 120, 180)
                 choose(if (sohbet) "Sohbet ne kadar?" else "Sessizlik ne kadar?", durs.map { if (it < 60) "$it dk" else if (it % 60 == 0) "${it / 60} saat" else "${it / 60} sa ${it % 60} dk" }) { d ->
+                    Kapi.freeStop()
                     Policy.startSilence(durs[d], sohbet)
                     refreshStatus()
                     if (sohbet) startActivity(Intent(this, SohbetActivity::class.java))
@@ -1414,7 +1415,7 @@ class MainActivity : BaseActivity() {
             }
             if (w == modes.size) {
                 val target = Policy.scheduled()
-                val doIt = { Db.overrideMode = -1; Plan.closeLoosen(); FocusService.poke(); refreshStatus() }
+                val doIt = { Kapi.freeStop(); Db.overrideMode = -1; Plan.closeLoosen(); FocusService.poke(); refreshStatus() }
                 if (Policy.strictness(target.mode) < Policy.strictness(now.mode))
                     askReason(now.mode.name, target.mode.name, target.until ?: (System.currentTimeMillis() + 3_600_000L)) { doIt() }
                 else doIt()
@@ -1422,16 +1423,35 @@ class MainActivity : BaseActivity() {
             }
             val m = modes[w]
             if (m.id == now.mode.id) return@choose
-            val durs = intArrayOf(30, 60, 120, 240)
-            choose("${m.name} ne kadar?", durs.map { if (it < 60) "$it dk" else "${it / 60} saat" }) { d ->
-                val doIt = {
-                    Db.overrideMode = m.id
-                    Db.overrideUntil = System.currentTimeMillis() + durs[d] * 60_000L
-                    FocusService.poke(); refreshStatus()
-                }
-                val loosening = Policy.strictness(m) < Policy.strictness(now.mode)
-                if (loosening) askReason(now.mode.name, m.name, System.currentTimeMillis() + durs[d] * 60_000L) { doIt() }
-                else doIt()
+            val loosening = Policy.strictness(m) < Policy.strictness(now.mode)
+            fun set(minutes: Int, counted: Boolean) {
+                val t0 = System.currentTimeMillis()
+                var until = t0 + minutes * 60_000L
+                // gevşek mod uyku dilimine taşmaz: uyku başlayınca biter
+                if (loosening && counted) Kapi.nextSleep(t0 + 60_000L, until)?.let { until = it; toast("Uyku ${PrayerTimes.hhmm(java.util.Calendar.getInstance().apply { timeInMillis = it }.let { c -> c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE) })}'te başlıyor; o zamana kadar") }
+                if (loosening) Kapi.freeStart(until) else Kapi.freeStop()
+                Db.overrideMode = m.id
+                Db.overrideUntil = until
+                FocusService.poke(); refreshStatus()
+            }
+            // uyku diliminde: Dengeli/Kararlı'da yok, Yumuşak'ta gecede bir kez 15 dk
+            if (loosening && Kapi.sleepNow()) {
+                Kapi.nightFree(this) { mins -> Plan.logLoosen(now.mode.name, m.name, 4, System.currentTimeMillis() + mins * 60_000L); set(mins, false) }
+                return@choose
+            }
+            // günlük Serbest bütçesi
+            val left = if (loosening) Kapi.freeLeft() else Int.MAX_VALUE
+            if (loosening && left <= 0) {
+                android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Bugünkü Serbest süren bitti")
+                    .setMessage("${Kapi.NAMES[Kapi.tempo]} tempoda günde ${Kapi.budget()} dk Serbest moda geçebilirsin; bugünkü süre doldu. Planın kendi serbest saatleri ayrı. Gerçekten gerekiyorsa uygulamanın bekleme ekranında \"Acil işim var · 5 dk\" var.")
+                    .setPositiveButton("Tamam", null).show()
+                return@choose
+            }
+            val durs = if (loosening) listOf(15, 30, 60, 90, 120).filter { it <= left }.ifEmpty { listOf(left) }.takeLast(4) else listOf(30, 60, 120, 240)
+            val title = "${m.name} ne kadar?" + if (loosening) "\nBugün Serbest için $left dk kaldı" else ""
+            choose(title, durs.map { if (it < 60) "$it dk" else if (it % 60 == 0) "${it / 60} saat" else "${it / 60} sa ${it % 60} dk" }) { d ->
+                if (loosening) askReason(now.mode.name, m.name, System.currentTimeMillis() + durs[d] * 60_000L) { set(durs[d], true) }
+                else set(durs[d], false)
             }
         }
     }

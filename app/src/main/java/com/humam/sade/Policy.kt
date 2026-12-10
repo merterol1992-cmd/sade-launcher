@@ -169,6 +169,13 @@ object Policy {
             }
         }
         if (Db.grantUntil(pkg) > now) return Decision.Allow
+        // uyku diliminde mesajlaşma (arama, rehber, SMS hariç): Kararlı'da kapalı (yalnız 5 dk acil), diğerlerinde bekleme ve kısa süre
+        if (isSleep(a.mode) && Kapi.isMsg(pkg)) {
+            val why = "Uyku saati: mesajlar sabaha kalabilir."
+            if (Kapi.tempo == 2) return Decision.Block(why, a.until)
+            if (now >= Db.sessionEnd(pkg)) return Decision.Friction(false, reason = why)
+            return Decision.Allow
+        }
         val kind = Auto.kindOf(pkg)
         // İş/ders istisnası: dernek hesabı, ders videosu gibi işler için mod engeli ve görev kilidi
         // "yalnızca iş/ders niyetiyle" açılmaya döner. Namaz, Uyku ve Sessizlik'te geçerli değildir

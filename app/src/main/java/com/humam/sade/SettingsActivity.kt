@@ -471,7 +471,7 @@ class SettingsActivity : PageActivity() {
         val GROUPS = listOf(
             "Namaz" to listOf("soon", "kildin", "tesbih", "cuma"),
             "Ahiret Yolu" to listOf("morning", "gunDua", "sunGun", "duaEzan", "duaCuma", "duaGece", "duaHatir", "ogut", "mubarek", "orucH", "infak", "ybKilit"),
-            "Telefon kullanımı" to listOf("burst", "cat", "night", "unlock", "reels", "risk", "held"),
+            "Telefon kullanımı" to listOf("burst", "cat", "night", "unlock", "reels", "risk", "held", "serbest", "uyku"),
             "Teşvik" to listOf("good", "basari"))
         section("Hazır seçim")
         val names = listOf("Az: yalnızca namaz ve sabah", "Dengeli (önerilen)", "Hepsi")

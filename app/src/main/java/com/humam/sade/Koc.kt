@@ -36,7 +36,8 @@ object Koc {
         "duaHatir" to "Dua: üç gündür dua işaretlenmediyse",
         "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı",
         "risk" to "Zor saatin yaklaşırken önceden hatırlatma", "basari" to "Başarılar: rozet ve tebrik",
-        "soon" to "Vakte az kala dikkat dağıtıcıdaysan", "kildin" to "Kıldın mı? (vakit girdikten bir süre sonra)")
+        "soon" to "Vakte az kala dikkat dağıtıcıdaysan", "kildin" to "Kıldın mı? (vakit girdikten bir süre sonra)",
+        "serbest" to "Serbest modda: geçen süre, 20 dk'da bir hatırlatma, sabah özeti", "uyku" to "Uyku: 20 dk kala ve uyku başlarken")
 
     /** Bir türün son günlerde kaç kez geldiği (Bildirimler sayfası) */
     fun sentCount(type: String, days: Int = 7): Int = Reels.sum("nt:$type", days)
@@ -113,6 +114,7 @@ object Koc {
         val now = System.currentTimeMillis()
         if (now - lastEval < 60_000L) return
         lastEval = now
+        runCatching { freeTick(ctx, now) }
         if (!screenOn) return
         if (!enabled && !namazOn) return
         runCatching { evaluate(ctx, current, fgSince, now) }
@@ -188,6 +190,21 @@ object Koc {
         }
 
         if (!enabled) return
+
+        // ---- uyku: 20 dk kala ve uyku başlarken (ekran açıksa). Yatış kişinin planından.
+        if (Smart.hasProfile && Smart.current != null) {
+            val p = Smart.effectiveProfile()
+            val toSleep = ((p.sleep - min) % 1440 + 1440) % 1440
+            val inSleep = ((min - p.sleep) % 1440 + 1440) % 1440
+            val nightRule = if (Kapi.tempo == 0) "Gecede bir kez 15 dk Serbest hakkın var." else "Sabaha kadar Serbest yok; mesajlar da sabaha."
+            if (toSleep in 1..20 && !fired("uykuOnce")) {
+                val bed = if (Db.flagInt("bed") == 1) " Yatağın yanında duruyor demiştin." else ""
+                if (send(ctx, "uykuOnce", false, "Uykuya $toSleep dk", "Telefonu başka odada şarja koy.$bed $nightRule")) { markFired("uykuOnce"); return }
+            }
+            if (inSleep in 0..40 && !fired("uykuBasla") && Kapi.sleepNow(now)) {
+                if (send(ctx, "uykuBasla", false, "Uyku başladı", "$nightRule Arama ve rehber açık. ${Smart.myWhy().takeIf { it.isNotEmpty() }?.let { "\u201c$it\u201d" } ?: "Hayırlı geceler."}")) { markFired("uykuBasla"); return }
+            }
+        }
 
         // ---- eksiğe göre: haftanın hedefi
         if (dava && typeOn("ogut") && !fired("ogut") && Db.hasLocation) {
@@ -342,7 +359,9 @@ object Koc {
         }
 
         // ---- gece
-        val night = min >= 23 * 60 + 30 || min < 4 * 60
+        // gece: kişinin kendi uyku dilimi (planı yoksa 23:30–04:00)
+        val night = if (Smart.hasProfile && Smart.current != null) Kapi.sleepNow(now) || Kapi.freeActive()?.let { Kapi.sleepNow(it.start) } == true
+            else min >= 23 * 60 + 30 || min < 4 * 60
         if (night && distracting && !fired("night")) {
             if (send(ctx, "night", false, "Saat ${PrayerTimes.hhmm(min)}", pickSmart(if (dava) "nd" else "ns", if (dava) NIGHT_D else NIGHT_S))) return
         }
@@ -399,7 +418,9 @@ object Koc {
             val body1 = if (news != null && Db.featYol) "Ahiret Yolum'da bu hafta: $news\n\n$body0" else body0
             val body2a = if (tasks.isNotEmpty()) "$body1\n\nBugünün işleri:\n$tasks" else body1
             // bu günde planı hep aynı şekilde değiştiriyorsa sabah hatırlat (akıllı plan esnekliği)
-            val body2 = runCatching { BugunPlan.todayHint() }.getOrNull()?.let { "$body2a\n\n$it" } ?: body2a
+            val body2b = runCatching { BugunPlan.todayHint() }.getOrNull()?.let { "$body2a\n\n$it" } ?: body2a
+            // dün gece elle Serbest: suçlamadan, yalnızca göstererek
+            val body2 = (if (typeOn("serbest")) runCatching { Kapi.lastNightLine(ctx) }.getOrNull() else null)?.let { "$it\n\n$body2b" } ?: body2b
             send(ctx, "morning", false, if (dava) "Günün tavsiyesi" else "Günaydın", body2,
                 if (dava) Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL) else null)
         }
@@ -432,6 +453,33 @@ object Koc {
     else "$app bugün $total oldu. Sınır koymak istersen: Bugün › Öneriler."
 
     // ---------------------------------------------------------------- gönderme
+
+    /**
+     * Elle Serbest süresi: bildirim çubuğunda kalıcı satır (geçen/kalan, kendi sözün), 20 dk'da bir sesli hatırlatma.
+     * Günlük bildirim sınırına takılmaz: kişinin kendi bilinçli seçiminin hemen yanında durur.
+     */
+    private fun freeTick(ctx: Context, now: Long) {
+        val nm = channel(ctx)
+        val f = Kapi.freeActive()
+        if (f == null || !typeOn("serbest") || !Reminders.canNotify(ctx)) { nm.cancel(NID + 7); return }
+        val passed = ((now - f.start) / 60_000L).toInt(); val left = ((f.until - now) / 60_000L).toInt().coerceAtLeast(0)
+        val alertKey = "${f.start}:${passed / 20}"
+        val alert = passed >= 20 && Db.flagStr("freeAlert") != alertKey
+        if (alert) Db.setFlagStr("freeAlert", alertKey)
+        val title = (if (f.acil) "Acil durum" else "Serbest mod") + " · $passed dk geçti · $left dk kaldı"
+        val body = buildString {
+            if (!f.acil) append("Bugün Serbest için ${Kapi.freeLeft()} dk kaldı. ")
+            Smart.myWhy().takeIf { it.isNotEmpty() }?.let { append("\u201c$it\u201d") } ?: append(if (dava) "Vakit, en kıymetli sermaye." else "Ne için açtığını hatırla.")
+        }
+        val b = Notification.Builder(ctx, CH)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
+            .setOngoing(true).setOnlyAlertOnce(!alert)
+            .setContentIntent(PendingIntent.getActivity(ctx, 81, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .addAction(Notification.Action.Builder(null, "Plana dön", pi(ctx, "planDon")).build())
+        if (alert) { nm.cancel(NID + 7); countSent("serbest") }
+        try { nm.notify(NID + 7, b.build()) } catch (_: SecurityException) { }
+    }
 
     private fun channel(ctx: Context): NotificationManager {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -543,6 +591,7 @@ object Koc {
             }
             "sessiz" -> { Policy.startSilence(30, false); nm.cancel(NID) }
             "mute" -> { Db.setFlagStr("kocMute", Db.today()); nm.cancel(NID) }
+            "planDon" -> { Kapi.freeStop(); Db.overrideMode = -1; Plan.closeLoosen(); FocusService.poke(); nm.cancel(NID + 7) }
         }
     }
 

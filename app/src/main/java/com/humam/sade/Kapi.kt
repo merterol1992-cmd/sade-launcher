@@ -202,6 +202,12 @@ object Kapi {
     /** Planı değiştirmeden seçilen süre için askıya alır (Serbest mod); günlük haklar sürer. */
     fun acil(a: Activity, done: (() -> Unit)? = null) {
         if (acilLeft() <= 0) { a.toast("Bu ayın acil durum hakları bitti"); return }
+        if (sleepNow()) {
+            AlertDialog.Builder(a, Look.dialogTheme).setTitle("Uyku saatindesin")
+                .setMessage("Acil durum hakkı uykuda kullanılamaz. Gerekiyorsa uygulamanın bekleme ekranında \"Acil işim var · 5 dk\" var; arama ve rehber her zaman açık.")
+                .setPositiveButton("Tamam", null).show()
+            return
+        }
         a.choose("Acil durum · ne oldu?", ACIL_WHY) { w ->
             val toEnd = ((Gun.startMs() + DAY_MS - System.currentTimeMillis()) / 60_000L).toInt().coerceAtLeast(30)
             val durs = listOf(120 to "2 saat", 240 to "4 saat", toEnd to "Gün sonuna kadar")
@@ -209,7 +215,9 @@ object Kapi {
                 gate(a, "Acil durum: ${ACIL_WHY[w]}", "Plan ${durs[di].second} askıya alınır, sonra kendiliğinden döner. Günlük haklar sürer. Bu ay ${acilLeft() - 1} hakkın kalacak; haftalık kontrolde görünür.", 10, true) { text ->
                     Db.setFlagStr("kapiAcil", "${monthKey()}|${acilUsed() + 1}")
                     Db.overrideMode = 0
-                    Db.overrideUntil = System.currentTimeMillis() + durs[di].first * 60_000L
+                    val want = System.currentTimeMillis() + durs[di].first * 60_000L
+                    Db.overrideUntil = nextSleep(System.currentTimeMillis() + 60_000L, want) ?: want      // uykuya girmez
+                    freeStart(Db.overrideUntil, acil = true)
                     Plan.logLoosen(Policy.scheduled().mode.name, "Acil durum", 4, Db.overrideUntil)
                     logWhy("acil", "${ACIL_WHY[w]}: $text")
                     Db.logInc("kapiAcil")
@@ -219,6 +227,118 @@ object Kapi {
                 }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- uyku dilimi
+
+    /** Şu an (elle seçim hariç) uyku dilimi mi: kişinin kendi yatış–kalkış arası */
+    fun sleepNow(t: Long = System.currentTimeMillis()): Boolean = runCatching { Policy.isSleep(Policy.scheduled(t).mode) }.getOrDefault(false)
+
+    /** [from, until) içinde uyku diliminin başladığı ilk an (5 dk adımla); yoksa null */
+    fun nextSleep(from: Long, until: Long): Long? {
+        var t = from
+        while (t < until) { if (sleepNow(t)) return t; t += 5 * 60_000L }
+        return null
+    }
+
+    /** Uyku diliminde mesajlaşma uygulaması mı (arama, rehber, SMS hariç) */
+    fun isMsg(pkg: String): Boolean = Auto.reportKind(pkg) == Auto.COMM && !Auto.isPhoneComm(pkg)
+    fun nightMsg(pkg: String): Boolean = isMsg(pkg) && runCatching { Policy.isSleep(Policy.current().mode) }.getOrDefault(false)
+    /** Gece mesajlaşma: bekleme (sn) ve en uzun süre (dk) */
+    fun nightMsgWait() = if (tempo == 0) 30 else 60
+    fun nightMsgMins(): IntArray = if (tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
+
+    /**
+     * Uykuda Serbest: Dengeli ve Kararlı'da yok. Yumuşak'ta gecede bir kez, 2 dk bekleme ve sebeple en çok 15 dk
+     * (kişi bıkıp uygulamayı silmesin; ama gece dürtüsüne kolay kapı da olmasın).
+     */
+    fun nightFree(a: Activity, onOk: (Int) -> Unit) {
+        if (tempo > 0) {
+            AlertDialog.Builder(a, Look.dialogTheme).setTitle("Uyku saatindesin")
+                .setMessage("${NAMES[tempo]} tempoda uyku saatinde Serbest moda geçilmez. Gerçekten gerekiyorsa uygulamanın bekleme ekranında \"Acil işim var · 5 dk\" var. Arama ve rehber her zaman açık.\n\nKendi sözün: \u201c${Smart.myWhy().ifEmpty { "—" }}\u201d")
+                .setPositiveButton("Tamam", null).show()
+            return
+        }
+        val last = Db.flagStr("kapiNight").toLongOrNull() ?: 0L
+        if (System.currentTimeMillis() - last < 12 * 3_600_000L) {
+            AlertDialog.Builder(a, Look.dialogTheme).setTitle("Bu gecenin hakkı kullanıldı")
+                .setMessage("Uyku saatinde gecede bir kez, en çok 15 dk Serbest. Gerekirse uygulamada 5 dk acil var.").setPositiveButton("Tamam", null).show()
+            return
+        }
+        gate(a, "Gece 15 dk Serbest", "Uyku saatindesin. Gecede bir kez, en çok 15 dk; sonra kendiliğinden uykuya döner. Sabah sana ne kadar kullandığını söyleyeceğim.", 120, true) { text ->
+            Db.setFlagStr("kapiNight", System.currentTimeMillis().toString())
+            logWhy("gece", text)
+            onOk(15)
+        }
+    }
+
+    // ---------------------------------------------------------------- günlük Serbest bütçesi
+
+    /** Elle Serbest'e (daha gevşek moda) geçiş için günlük toplam: Yumuşak 90, Dengeli 60, Kararlı 30 dk. Planın kendi serbest saatleri düşmez. */
+    fun budget(): Int = intArrayOf(90, 60, 30)[tempo]
+
+    private fun freeArr(): JSONArray = runCatching { JSONArray(Db.flagStr("kapiFree").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
+
+    /** Bugün (mantıksal gün) kullanılan bütçe, dk */
+    fun freeUsed(): Int {
+        val ds = Gun.startMs(); val now = System.currentTimeMillis(); val a = freeArr(); var ms = 0L
+        for (i in 0 until a.length()) a.getJSONObject(i).let { o ->
+            if (o.optInt("x") == 1) return@let                              // acil durum bütçeden düşmez
+            val s = maxOf(o.optLong("s"), ds); val e = minOf(if (o.has("e")) o.optLong("e") else o.optLong("u"), now)
+            if (e > s) ms += e - s
+        }
+        return (ms / 60_000L).toInt()
+    }
+    fun freeLeft(): Int = (budget() - freeUsed()).coerceAtLeast(0)
+
+    /** Elle gevşek moda geçiş başladı */
+    fun freeStart(until: Long, acil: Boolean = false) {
+        freeStop()
+        val a = freeArr()
+        a.put(JSONObject().put("s", System.currentTimeMillis()).put("u", until).apply { if (acil) put("x", 1) })
+        val keep = JSONArray(); for (i in maxOf(0, a.length() - 60) until a.length()) keep.put(a.get(i))
+        Db.setFlagStr("kapiFree", keep.toString())
+    }
+
+    /** Elle seçim bitti (plana dönüldü ya da başka moda geçildi) */
+    fun freeStop() {
+        val a = freeArr(); if (a.length() == 0) return
+        val o = a.getJSONObject(a.length() - 1)
+        val now = System.currentTimeMillis()
+        if (!o.has("e") && o.optLong("u") > now) { o.put("e", now); Db.setFlagStr("kapiFree", a.toString()) }
+    }
+
+    class Free(val start: Long, val until: Long, val acil: Boolean)
+    /** Süren elle Serbest/acil (bildirim için) */
+    fun freeActive(): Free? {
+        if (Db.overrideMode < 0 || Db.overrideUntil <= System.currentTimeMillis()) return null
+        val a = freeArr(); if (a.length() == 0) return null
+        val o = a.getJSONObject(a.length() - 1)
+        if (o.has("e") || o.optLong("u") <= System.currentTimeMillis()) return null
+        return Free(o.optLong("s"), minOf(o.optLong("u"), Db.overrideUntil), o.optInt("x") == 1)
+    }
+
+    /** Dün akşam ve gece elle Serbest (sabah bildirimi için tek satır) */
+    fun lastNightLine(ctx: android.content.Context): String? {
+        val now = System.currentTimeMillis(); val a = freeArr()
+        val list = (0 until a.length()).map { a.getJSONObject(it) }.filter { o ->
+            val s = o.optLong("s"); now - s < 20 * 3_600_000L &&
+                Calendar.getInstance().apply { timeInMillis = s }.get(Calendar.HOUR_OF_DAY).let { it >= 20 || it < 6 }
+        }
+        if (list.isEmpty()) return null
+        var ms = 0L; var top: String? = null; var topMs = 0L
+        val per = HashMap<String, Long>()
+        for (o in list) {
+            val s = o.optLong("s"); val e = minOf(if (o.has("e")) o.optLong("e") else o.optLong("u"), now)
+            if (e <= s) continue
+            ms += e - s
+            runCatching { Usage.range(ctx, s, e).perApp.forEach { (p, v) -> if (Auto.kindOf(p) != Auto.NONE) per[p] = (per[p] ?: 0L) + v } }
+        }
+        per.maxByOrNull { it.value }?.let { if (it.value >= 60_000L) { top = Apps.labelOf(ctx, it.key); topMs = it.value } }
+        val lastAt = Calendar.getInstance().apply { timeInMillis = list.last().optLong("s") }
+        val hh = PrayerTimes.hhmm(lastAt.get(Calendar.HOUR_OF_DAY) * 60 + lastAt.get(Calendar.MINUTE))
+        return "Dün akşam/gece ${list.size} kez Serbest moda geçtin (son $hh), ${ms / 60_000L} dk" +
+            (top?.let { "; en çok $it ${topMs / 60_000L} dk" } ?: "") + "."
     }
 
     // ---------------------------------------------------------------- sebepler ve haftalık öneri
@@ -248,6 +368,12 @@ object Kapi {
             inst.filter { it.text.isNotEmpty() }.takeLast(3).forEach { out += "Yazdığın: “${it.text}”" }
         }
         w.filter { it.kind == "acil" }.forEach { out += "Acil durum: ${it.text}" }
+        runCatching {
+            val a = freeArr(); val since = System.currentTimeMillis() - 7 * DAY_MS; var ms = 0L; var n = 0
+            for (i in 0 until a.length()) a.getJSONObject(i).let { o -> if (o.optLong("s") >= since && o.optInt("x") != 1) { n++; ms += maxOf(0L, minOf(if (o.has("e")) o.optLong("e") else o.optLong("u"), System.currentTimeMillis()) - o.optLong("s")) } }
+            if (n > 0) out += "Elle Serbest: $n kez, toplam ${ms / 60_000L} dk (günlük bütçe ${budget()} dk)."
+        }
+        w.filter { it.kind == "gece" }.takeIf { it.isNotEmpty() }?.let { g -> out += "Gece Serbest: ${g.size} kez" + (g.last().text.takeIf { it.isNotEmpty() }?.let { " (son: \u201c$it\u201d)" } ?: "") + "." }
         val cancels = Reels.sum("kapiCancel", 7)
         if (cancels > 0) out += "$cancels isteğinden 24 saat sonra vazgeçtin: sakin kafa farklı karar verdi."
         return out

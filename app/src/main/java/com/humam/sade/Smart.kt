@@ -28,9 +28,9 @@ object Smart {
     val GOALS = arrayOf("Derslerime / işime odaklanmak", "Daha iyi uyumak", "İbadetlerime vakit", "Aileme ve arkadaşlarıma vakit", "Kendime vakit (okuma, spor…)", "Kafamın dağınıklığından kurtulmak")
     val TEMPOS = arrayOf("Yumuşak", "Dengeli", "Kararlı")
     val TEMPO_DESC = arrayOf(
-        "Yavaş ama emin: önce bekleme ekranları, engeller sonra. Serbest moda geçiş 30 sn bekletir.",
-        "Önerilen: bekleme + kademeli haklar. Serbest moda geçiş 45 sn, aynı gün tekrarında 90 sn; kendi sözün hatırlatılır.",
-        "Kendini bağla: sabah ve iş saatleri baştan kapalı, haklar hızlı iner. Serbest moda geçiş 60 → 120 → 240 sn, sebebini yazarsın, günde en çok 3. Planı gevşetmek 24 saat sonra, yeniden onayla geçerli. Ayda 2 acil durum hakkı."
+        "Yavaş ama emin: önce bekleme ekranları, engeller sonra. Serbest moda geçiş 30 sn, günde 90 dk. Uykuda gecede bir kez 15 dk; mesajlar 30 sn bekletir.",
+        "Önerilen: bekleme + kademeli haklar. Serbest moda geçiş 45 sn (tekrarında 90), günde 60 dk; kendi sözün hatırlatılır. Uykuda Serbest yok; mesajlar 1 dk bekletir, en çok 5 dk.",
+        "Kendini bağla: sabah ve iş saatleri baştan kapalı, haklar hızlı iner. Serbest moda geçiş 60 → 120 → 240 sn, sebebini yazarsın, günde 30 dk. Uykuda Serbest ve mesajlar yok (yalnız 5 dk acil). Planı gevşetmek 24 saat sonra, yeniden onayla. Ayda 2 acil durum hakkı."
     )
 
     class Profile(
@@ -581,7 +581,12 @@ object Smart {
         val esc = a.escapes.count { System.currentTimeMillis() - it.at < 7 * 86_400_000L }
         // odakta kısa videoya kayma sürüyorsa kademe ilerlemez
         val s = runCatching { signals() }.getOrNull()
-        val held = s != null && (s.kicks >= 10 || s.reelsOff >= 30)
+        // gece (kişinin uyku diliminde) günde 20 dk ve üstü dikkat dağıtıcı: kademe ilerlemez
+        val ep = effectiveProfile()
+        var nightMin = 0
+        for (d in week7) for ((pkg, h) in d.apps) if (Auto.kindOf(pkg) in Plan.KINDS) for (i in 0..23) if (inRange(i * 60 + 30, ep.sleep, ep.wake)) nightMin += h[i]
+        val nightAvg = nightMin / week7.size
+        val held = (s != null && (s.kicks >= 10 || s.reelsOff >= 30)) || nightAvg >= 20
         return when { ratio >= 0.7 && esc <= 1 && !held -> cur + 1; ratio < 0.4 || esc >= 4 -> cur - 1; else -> cur }.coerceIn(0, 3)
     }
 
@@ -801,7 +806,8 @@ object Smart {
             val apps = Apps.cache.map { it.pkg }.distinct().filter { Auto.kindOf(it) == k }
             if (apps.isEmpty()) continue
             val b = apps.count { it in m.block }; val fr = apps.count { it in m.friction }
-            val st = when { b * 2 > apps.size -> "kapalı"; (b + fr) * 2 > apps.size -> "bekletmeli"; else -> "serbest" }
+            // planın uyku dışı engeli acil ek süreyle açılabilir: "kapalı" yanıltmasın
+            val st = when { b * 2 > apps.size -> if (isPlanMode(m.id) && !m.dnd) "kapalı (acil ek süre var)" else "kapalı"; (b + fr) * 2 > apps.size -> "bekletmeli"; else -> "serbest" }
             parts += "${Auto.kindName(k).lowercase(java.util.Locale("tr"))} $st"
         }
         if (m.dnd || m.mute) parts += "bildirimler susar"

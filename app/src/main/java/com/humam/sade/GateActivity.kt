@@ -78,8 +78,10 @@ class GateActivity : BaseActivity() {
 
     private fun updateButtons() {
         val ready = countdownDone && ((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))
-        val work = isWorkIntent(choice) && Db.workCap > 0
-        val mins = if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
+        val nightMsg = Kapi.nightMsg(pkg)
+        val work = !nightMsg && isWorkIntent(choice) && Db.workCap > 0
+        val mins = if (nightMsg) Kapi.nightMsgMins()       // gece mesajlaşma: kısa
+            else if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
             else if (work) intArrayOf(30, 60, 120) else if (over != null) intArrayOf(5, 10, 15) else intArrayOf(2, 5, 15)
         val workLeft = if (work) workLeftMin() else 0
         durationBtns.forEachIndexed { i, b ->
@@ -186,6 +188,7 @@ class GateActivity : BaseActivity() {
         left = (base + count * 5).coerceAtMost(120)
         // ek süre: her seferinde daha uzun bekleme (30, 60, 90 … sn)
         over?.let { left = (30 + Smart.extCount(it) * 30).coerceAtMost(180) }
+        if (Kapi.nightMsg(pkg)) left = Kapi.nightMsgWait()
 
         // iki sayfa, sağa-sola: 1) dur, nefes al, zikir, niyet, süre  2) nasihat ve bilgiler
         val pager = HPager(this)
@@ -322,7 +325,7 @@ class GateActivity : BaseActivity() {
             }
             b.setOnClickListener { v ->
                 val m = v.tag as Int
-                val work = isWorkIntent(choice) && Db.workCap > 0
+                val work = !Kapi.nightMsg(pkg) && isWorkIntent(choice) && Db.workCap > 0
                 proceed(if (work) minOf(m, workLeftMin()) else m, work)
             }
             durationBtns.add(b)

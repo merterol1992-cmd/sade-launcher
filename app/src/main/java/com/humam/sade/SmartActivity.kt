@@ -631,7 +631,7 @@ class SmartActivity : BaseActivity() {
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         }
         // tempo, bekleyen istek (24 saat), acil durum hakkı
-        note("Tempo: ${Kapi.NAMES[Kapi.tempo]}" + if (Kapi.strict) " · bugün ${Kapi.countToday()}/${Kapi.CAP} gevşetme · bu ay ${Kapi.acilLeft()} acil durum hakkı" else "", Look.gray)
+        note("Tempo: ${Kapi.NAMES[Kapi.tempo]} · bugün Serbest için ${Kapi.freeLeft()}/${Kapi.budget()} dk" + if (Kapi.strict) " · ${Kapi.countToday()}/${Kapi.CAP} gevşetme · bu ay ${Kapi.acilLeft()} acil durum hakkı" else "", Look.gray)
         Kapi.pending()?.let { pd ->
             if (pd.ready()) bigAction("Bekleyen istek: ${pd.label}", "24 saat doldu. Hâlâ istiyorsan onayla; istemiyorsan vazgeç.") { Kapi.confirmPending(this) { if (Smart.current == null) finish() else render() } }
             else {
@@ -642,7 +642,7 @@ class SmartActivity : BaseActivity() {
                 }
             }
         }
-        if (Kapi.strict && Kapi.acilLeft() > 0 && !(Db.overrideMode == 0 && Db.overrideUntil > System.currentTimeMillis()))
+        if (Kapi.strict && Kapi.acilLeft() > 0 && !Kapi.sleepNow() && !(Db.overrideMode == 0 && Db.overrideUntil > System.currentTimeMillis()))
             bigAction("Acil durum", "Bu ay ${Kapi.acilLeft()} hakkın var. Planı değiştirmez; seçtiğin süre için askıya alır") { Kapi.acil(this) { render() } }
         val frozen = BugunPlan.edited() && Db.flagStr("bpFrozen") == Db.today()
         if (frozen) note("Bugün eski saatlerle; yeni cevapların yarından geçerli (bugün serbest süreyi artırıyordu).", Look.amber)
