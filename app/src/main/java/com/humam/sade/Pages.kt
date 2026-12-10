@@ -372,7 +372,7 @@ class TasksPage(private val a: Activity) {
     /** Arayacaklarım ve Hal hatır grupları (kaldırılınca kayıtlar silinmez) */
     private fun callsSection() {
         val n = Arama.dueCalls()
-        val open = specialHead("calls", "Arayacaklarım", n, n > 0, { Arama.editCall(a, null) { refresh() } }) {
+        val open = specialHead("calls", "Arayacaklarım", Arama.calls().size, n > 0, { Arama.editCall(a, null) { refresh() } }) {
             a.choose("Arayacaklarım", listOf("Kişi ekle", "Bölümleri sırala", "Grubu Görevler'den kaldır")) { w ->
                 when (w) { 0 -> Arama.editCall(a, null) { refresh() }; 1 -> sortSections("calls"); else -> { Arama.callsGroup = false; refresh() } }
             }
@@ -383,7 +383,7 @@ class TasksPage(private val a: Activity) {
     private fun halSection() {
         Yol.init(a)
         val n = Yol.people().count { Yol.due(it) }
-        val open = specialHead("hal", "Hal hatır", n, n > 0, { Arama.editPerson(a, null) { refresh() } }) {
+        val open = specialHead("hal", "Hal hatır", Yol.people().size, n > 0, { Arama.editPerson(a, null) { refresh() } }) {
             a.choose("Hal hatır", listOf("Kişi ekle", "Bölümleri sırala", "Grubu Görevler'den kaldır")) { w ->
                 when (w) { 0 -> Arama.editPerson(a, null) { refresh() }; 1 -> sortSections("hal"); else -> { Arama.halGroup = false; refresh() } }
             }

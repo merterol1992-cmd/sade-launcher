@@ -100,10 +100,11 @@ object Arama {
         setOnClickListener { a.buzz(); onClick() }
         addView(LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            addView(a.label(title, 16f, if (hot) Look.fg else Look.gray))
-            if (sub.isNotBlank()) addView(a.label(sub, 12.5f, Look.dim).apply { setPadding(0, a.dp(2), 0, 0); maxLines = 2 })
+            // isimler hep okunur; sırası gelen kalın
+            addView(a.label(title, 16f, Look.fg).apply { if (hot) typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+            if (sub.isNotBlank()) addView(a.label(sub, 12.5f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0); maxLines = 2 })
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        if (right.isNotEmpty()) addView(a.label(right, 13f, if (hot) Look.accent else Look.dim).apply { setPadding(a.dp(10), 0, 0, 0) })
+        if (right.isNotEmpty()) addView(a.label(right, 13f, if (hot) Look.accent else Look.gray).apply { setPadding(a.dp(10), 0, 0, 0) })
     }
 
     // ---------------------------------------------------------------- menüler
