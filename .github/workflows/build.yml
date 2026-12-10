@@ -23,6 +23,12 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      # Robolectric'in indirdiği Android kütüphanesi (testler için): her derlemede yeniden indirilmesin
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-34
+
       - name: Derle
         run: gradle testReleaseUnitTest assembleRelease bundleRelease --no-daemon --stacktrace
 
