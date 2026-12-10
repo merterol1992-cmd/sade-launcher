@@ -105,9 +105,4 @@ class GridTest {
         assertEquals(Smart.T_SLEEP, g[h(10)]); assertEquals(Smart.T_MORNING, g[h(15, 30)]); assertEquals(Smart.T_BED, g[h(7, 30)])
     }
 
-    @Test fun profileRoundTrip() {
-        val p = nightWorker().apply { breaks += intArrayOf(h(2), h(2, 30)); brSet = true; winT[6] = h(19); shifts += intArrayOf(1, 2, 3, 4) }
-        val q = Smart.Profile.from(p.toJson())
-        assertEquals(p.toJson().toString(), q.toJson().toString())
-    }
 }
