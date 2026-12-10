@@ -34,6 +34,7 @@ class BackupRoundTripTest : DbTestBase() {
         Db.setFlagStr("readerBooks", JSONArray().put(JSONObject().put("u", uri).put("t", "Kitap").put("p", 12)).toString())
         Db.setFlagStr("niyetTest", "bismillah")
         Db.overrideMode = 3
+        Db.favStyleRaw = 1                                                    // "fav" ile başlayan sayı ayarı (telefonda bulunan hata)
         val out = java.io.ByteArrayOutputStream()
         Backup.write(ctx, out, withDocs = true)
 

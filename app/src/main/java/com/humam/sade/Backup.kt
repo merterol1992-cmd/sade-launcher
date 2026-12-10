@@ -169,7 +169,8 @@ object Backup {
                 val dst = File(dir, src.name); src.copyTo(dst, overwrite = true)
                 val neu = android.net.Uri.fromFile(dst).toString()
                 for (k in DOC_KEYS + sp.all.keys.filter { it.startsWith("fav") || it.startsWith("fs_fav") }) {
-                    val v = sp.getString(k, null) ?: continue
+                    // "fav…" ile başlayan sayı ayarları da var (favStyle): yalnız yazı olanlar
+                    val v = sp.all[k] as? String ?: continue
                     val r = v.replace(old, neu).replace(old.replace("/", "\\/"), neu.replace("/", "\\/"))
                     if (r != v) ed.putString(k, r)
                 }
