@@ -31,8 +31,20 @@ class NotifService : NotificationListenerService() {
             private set
         var onChange: (() -> Unit)? = null
 
-        fun count(): Int = synchronized(held) { held.size }
-        fun snapshot(): List<Held> = synchronized(held) { held.toList() }
+        fun count(): Int { reconcile(); return synchronized(held) { held.size } }
+        fun snapshot(): List<Held> { reconcile(); return synchronized(held) { held.toList() } }
+
+        /**
+         * Bekletilen listesi sistemle eşitlenir: uygulama kendi bildirimini kaldırdıysa (ör. WhatsApp'ta mesaj okundu)
+         * sistemde ertelenmiş kayıt da gider; listede kalmasın. Sistem listesi alınamazsa dokunulmaz.
+         */
+        fun reconcile() {
+            val s = instance ?: return
+            val live = runCatching {
+                ((s.snoozedNotifications ?: emptyArray()).map { it.key } + (s.activeNotifications ?: emptyArray()).map { it.key }).toHashSet()
+            }.getOrNull() ?: return
+            synchronized(held) { held.removeAll { it.key !in live } }
+        }
         /** Okunan / silinen bekletilmiş bildirim: süresi dolup geri gelince sessizce kaldırılır. */
         fun remove(h: Held) { synchronized(held) { held.remove(h) }; markDismissed(listOf(h.key)) }
         fun clear() {
@@ -153,6 +165,12 @@ class NotifService : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        onChange?.invoke()
+    }
+
+    /** Ertelemenin kendisi dışındaki her kaldırma (okundu, silindi, uygulama iptal etti): bekletilen listesinden de çıkar */
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
+        if (sbn != null && reason != REASON_SNOOZED) synchronized(held) { held.removeAll { it.key == sbn.key } }
         onChange?.invoke()
     }
 
