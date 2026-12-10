@@ -114,6 +114,14 @@ object Db {
         load()
     }
 
+    /** Yalnız birim testleri: temiz bir depo ile yeniden başlat */
+    internal fun resetForTest(ctx: Context) {
+        appCtx = ctx.applicationContext
+        sp = ctx.applicationContext.getSharedPreferences("sade", Context.MODE_PRIVATE)
+        sp.edit().clear().commit()
+        load()
+    }
+
     private fun load() {
         apps.clear()
         runCatching {

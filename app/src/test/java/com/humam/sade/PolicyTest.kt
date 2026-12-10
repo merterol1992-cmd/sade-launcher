@@ -1,0 +1,89 @@
+package com.humam.sade
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Açma kararı: bekleme ekranı mı, engel mi, serbest mi. */
+class PolicyTest : DbTestBase() {
+    private val IG = "com.instagram.android"
+    private val WA = "com.whatsapp"
+    private val DIALER = "com.google.android.dialer"
+
+    private fun decide(pkg: String) = Policy.decide(ctx, pkg, now())
+    private fun assertAllow(pkg: String) { val d = decide(pkg); assertTrue("$pkg: $d", d is Policy.Decision.Allow) }
+    private fun assertFriction(pkg: String) { val d = decide(pkg); assertTrue("$pkg: $d", d is Policy.Decision.Friction) }
+    private fun assertBlock(pkg: String) { val d = decide(pkg); assertTrue("$pkg: $d", d is Policy.Decision.Block) }
+    private fun assertNotAllow(pkg: String) { val d = decide(pkg); assertTrue("$pkg: $d", d !is Policy.Decision.Allow) }
+
+    // ---------------------------------------------------------------- bekletmeli uygulama
+
+    @Test fun frictionWithoutSession() { frictionMode(IG); assertFriction(IG) }
+
+    @Test fun sessionAllows() {
+        frictionMode(IG); Db.setSession(IG, now() - MIN, now() + 10 * MIN)
+        assertAllow(IG)
+    }
+
+    @Test fun shortLeaveAllows() {
+        frictionMode(IG); Db.setSession(IG, now() - MIN, now() + 10 * MIN); Db.setSessionLeft(IG, now() - 10_000)
+        assertAllow(IG)
+    }
+
+    @Test fun longLeaveAsksAgain() {
+        frictionMode(IG); Db.setSession(IG, now() - MIN, now() + 10 * MIN); Db.setSessionLeft(IG, now() - 40_000)
+        assertFriction(IG)
+    }
+
+    @Test fun expiredSessionAsksAgain() {
+        frictionMode(IG); Db.setSession(IG, now() - 20 * MIN, now() - MIN)
+        assertFriction(IG)
+    }
+
+    @Test fun grantAllows() { frictionMode(IG); Db.setGrant(IG, now() + 5 * MIN); assertAllow(IG) }
+
+    @Test fun otherAppsUnaffected() { frictionMode(IG); assertAllow(WA) }
+
+    // ---------------------------------------------------------------- iş/ders oturumu (bildirilen Chrome hatası)
+
+    private fun workSession() {
+        frictionMode(IG)
+        Db.setSession(IG, now() - 5 * MIN, now() + 25 * MIN); Db.setWork(IG, true)
+    }
+
+    @Test fun workSessionAllows() { workSession(); assertAllow(IG) }
+
+    @Test fun workShortLeaveAllows() { workSession(); Db.setSessionLeft(IG, now() - 2 * MIN); assertAllow(IG) }
+
+    @Test fun workLongLeaveAsksAgain() { workSession(); Db.setSessionLeft(IG, now() - 4 * MIN); assertNotAllow(IG) }
+
+    @Test fun workReopenAsksAgain() {
+        workSession(); Db.setSessionLeft(IG, now() - 5_000); Db.sessionReturn(IG, now(), reopen = true)
+        assertNotAllow(IG)
+    }
+
+    // ---------------------------------------------------------------- uyku: mesajlaşma
+
+    private fun sleep() = activeMode(4)
+
+    @Test fun nightMessagingWaitsInBalanced() { sleep(); assertFriction(WA) }
+
+    @Test fun nightMessagingWaitsInSoft() { tempo(0); sleep(); assertFriction(WA) }
+
+    @Test fun nightMessagingBlockedInStrict() { tempo(2); sleep(); assertBlock(WA) }
+
+    @Test fun nightMessagingSessionAllows() {
+        sleep(); Db.setSession(WA, now() - MIN, now() + 4 * MIN)
+        assertAllow(WA)
+    }
+
+    @Test fun nightMessagingLongLeaveAsks() {
+        sleep(); Db.setSession(WA, now() - MIN, now() + 4 * MIN); Db.setSessionLeft(WA, now() - 40_000)
+        assertFriction(WA)
+    }
+
+    @Test fun nightAcilGrantAllowsInStrict() { tempo(2); sleep(); Db.setGrant(WA, now() + 5 * MIN); assertAllow(WA) }
+
+    @Test fun nightPhoneIsNeverLimited() { tempo(2); sleep(); assertAllow(DIALER) }
+
+    @Test fun dayMessagingFree() { tempo(2); frictionMode(IG); assertAllow(WA) }
+}
