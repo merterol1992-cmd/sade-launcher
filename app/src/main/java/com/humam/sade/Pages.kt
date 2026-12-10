@@ -89,7 +89,7 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
 class TasksPage(private val a: Activity) {
     private val list = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(a.dp(24), a.dp(16), a.dp(24), a.dp(48))
+        setPadding(a.dp(16), a.dp(16), a.dp(16), a.dp(48))
     }
     val view: View = ScrollView(a).apply {
         isVerticalScrollBarEnabled = false
@@ -309,8 +309,8 @@ class TasksPage(private val a: Activity) {
             }
             setOnLongClickListener { taskMenu(t); true }
         }
-        row.addView(a.label(if (t.done) "●" else "○", 14f, if (t.done) Look.dim else Look.gray), LinearLayout.LayoutParams(a.dp(26), WRAP))
-        row.addView(a.label(t.text, 17f, if (t.done) Look.dim else Look.fg).apply {
+        row.addView(a.label(if (t.done) "●" else "○", 14f, if (t.done) Look.dim else Look.gray), LinearLayout.LayoutParams(a.dp(22), WRAP))
+        row.addView(a.label(t.text, 16f, if (t.done) Look.dim else Look.fg).apply {
             maxLines = 3
             if (t.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -329,7 +329,7 @@ class TasksPage(private val a: Activity) {
         // grup kartının kendi rengi var (renk noktası); diğer kartlar (Bugün, gelen kutusu) tek tek boyanabilir
         val c = (if (bg != null || cycle != null) PCard(a, "tg", 16, cycle) { bg ?: a.areaBg("gorev", 16) }
             else PCard(a, "t", 16, null) { a.areaBg("gorev", 16) }).apply {
-            setPadding(a.dp(16), a.dp(6), a.dp(16), a.dp(6))
+            setPadding(a.dp(14), a.dp(6), a.dp(14), a.dp(6))
         }
         list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))
         return c
