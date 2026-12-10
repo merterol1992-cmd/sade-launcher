@@ -52,8 +52,10 @@ object Oturum {
     fun checkins(pkg: String): Int = Db.flagInt("ltc_$pkg")
 
     /** Akıllı oturumu başlatır. link: başka uygulamadaki bağlantıdan açıldı. */
-    fun start(pkg: String, minutes: Int, work: Boolean, link: Boolean) {
+    fun start(pkg: String, minutes0: Int, work: Boolean, link: Boolean): Int {
         val now = System.currentTimeMillis()
+        // kapatıp yeniden açmak süreyi yenilemez: aynı niyetle önceki oturumun kalanı kadar
+        val minutes = resumeLeft(pkg, work)?.let { minOf(minutes0, it) } ?: minutes0
         Db.closeWorkSession(pkg, now)
         Db.setSession(pkg, now, now + minutes * 60_000L)
         Db.setWork(pkg, work)
@@ -64,6 +66,15 @@ object Oturum {
         Db.setFlagStr("ltAt_$pkg", now.toString())
         Db.logInc(if (link) "linkOpen" else "lightOpen")
         Db.incOpen(pkg); Db.logInc("open")
+        return minutes
+    }
+
+    /** Çıkılmış ama süresi dolmamış aynı niyetli oturumun kalan dakikası (yoksa null) */
+    fun resumeLeft(pkg: String, work: Boolean): Int? {
+        val now = System.currentTimeMillis(); val end = Db.sessionEnd(pkg)
+        if (end <= now + 30_000L || Db.sessionLeft(pkg) <= 0) return null
+        if (Db.flag("ltw_$pkg") != work) return null
+        return ((end - now) / 60_000L + 1).toInt()
     }
 
     /** Bağlantıdan açılış yeniden başlatılabilir mi? WhatsApp ↔ YouTube gidip gelerek süre sıfırlanmasın. */

@@ -126,7 +126,7 @@ object Apps {
 
     /** Kurallara göre açar: engelliyse engel ekranı, bekletmeliyse bekleme ekranı. */
     fun open(ctx: Context, e: AppEntry) {
-        Db.sessionReturn(e.pkg)
+        Db.sessionReturn(e.pkg, reopen = true)
         when (val d = Policy.decide(ctx, e.pkg)) {
             is Policy.Decision.Allow -> start(ctx, e.key, e.pkg)
             is Policy.Decision.Friction -> ctx.startActivity(

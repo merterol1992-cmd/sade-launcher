@@ -377,15 +377,19 @@ class GateActivity : BaseActivity() {
             addView(label(sub, 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
             setOnClickListener { if (on) { buzz(); act() } }
         }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(10) })
-        val wm = minOf(t, workLeft)
-        opt("İş / ders", if (workLeft > 0) "$wm dk · günlük haktan düşmez · sonra sorarım" else "Bugünkü iş/ders hakkın doldu", workLeft > 0) {
-            Oturum.start(pkg, wm, work = true, link = false); Db.logInc("i1")
-            toast("$wm dk · iş/ders"); Apps.start(this, key, pkg); finish()
+        val wm0 = minOf(t, workLeft)
+        val rw = Oturum.resumeLeft(pkg, true); val rs = Oturum.resumeLeft(pkg, false)
+        val wm = rw?.let { minOf(wm0, it) } ?: wm0
+        opt("İş / ders", if (workLeft <= 0) "Bugünkü iş/ders hakkın doldu"
+            else if (rw != null) "Önceki oturumundan $wm dk kaldı · kapatıp açmak süreyi yenilemez" else "$wm dk · günlük haktan düşmez · sonra sorarım", workLeft > 0) {
+            val m = Oturum.start(pkg, wm, work = true, link = false); Db.logInc("i1")
+            toast("$m dk · iş/ders"); Apps.start(this, key, pkg); finish()
         }
-        opt("Kısa bakış", "5 dk · günlük haktan düşer", true) {
+        val sm = rs?.let { minOf(5, it) } ?: 5
+        opt("Kısa bakış", if (rs != null && sm < 5) "Önceki bakışından $sm dk kaldı" else "5 dk · günlük haktan düşer", true) {
             // kısa bakış yoklamasız: 5 dk bitince olağan kural
-            Oturum.start(pkg, 5, work = false, link = false); Db.setFlag("lt_$pkg", false); Db.logInc("i0")
-            toast("5 dk"); Apps.start(this, key, pkg); finish()
+            val m = Oturum.start(pkg, 5, work = false, link = false); Db.setFlag("lt_$pkg", false); Db.logInc("i0")
+            toast("$m dk"); Apps.start(this, key, pkg); finish()
         }
         opt("Boş vakit", "Olağan bekleme ekranı", true) {
             startActivity(friction(this, pkg, key, false).putExtra("full", true)); finish()
