@@ -82,6 +82,8 @@ object Perms {
         list += Item("dnd", "Rahatsız Etmeyin erişimi", "Uyku ve Namaz modunda telefonu sessize alma.", false,
             { if (SystemCtl.canDnd(it)) State.OK else State.MISSING },
             { a -> a.safeStart(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) })
+        list += Item("recents", "Son uygulamalarda kilitle", "\"Tümünü temizle\" ana ekranı kapatmasın: kilit kartını aç, son uygulamalarda kilitle.", false,
+            { if (Db.flag("recentLock")) State.OK else State.UNKNOWN }, { a -> LockActivity.open(a) })
         if (isXiaomi()) {
             list += Item("mi_auto", "Xiaomi: Otomatik başlatma", "Kapalıysa Xiaomi servisleri arka planda durdurur.", true,
                 { State.UNKNOWN }, { openAutostart(it) })

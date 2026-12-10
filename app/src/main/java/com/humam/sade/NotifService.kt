@@ -35,6 +35,19 @@ class NotifService : NotificationListenerService() {
         fun snapshot(): List<Held> { reconcile(); return synchronized(held) { held.toList() } }
 
         /**
+         * Kaynak uygulama açıldı (ör. WhatsApp): o uygulamanın bekletilen bildirimleri görülmüş sayılır.
+         * Listeden çıkar ve kalıcı olarak işaretlenir: uygulama yeniden başlasa da geri gelmez, erteleme
+         * bitince sistemde yeniden belirirse sessizce kaldırılır. (WhatsApp mesajı okununca ertelenmiş
+         * kaydı her telefonda silmiyor; sistem listesine güvenmek yetmiyor.)
+         */
+        fun seenPkg(pkg: String) {
+            val keys = synchronized(held) { held.filter { it.pkg == pkg }.map { it.key }.also { k -> held.removeAll { it.key in k } } }
+            if (keys.isEmpty()) return
+            markDismissed(keys)
+            onChange?.invoke()
+        }
+
+        /**
          * Bekletilen listesi sistemle eşitlenir: uygulama kendi bildirimini kaldırdıysa (ör. WhatsApp'ta mesaj okundu)
          * sistemde ertelenmiş kayıt da gider; listede kalmasın. Sistem listesi alınamazsa dokunulmaz.
          */

@@ -155,6 +155,8 @@ class FocusService : AccessibilityService() {
             // tarayıcı yoklaması: kısa çıkışta kaldığı yerden; uzun çıkışta yeni ziyaret
             current?.let { prev -> if (prev in Oturum.BROWSERS && browserNextAsk > 0) browserLeft[prev] = longArrayOf(browserNextAsk - now, now) }
             current = pkg
+            // kaynak uygulamaya girildi: bekletilen bildirimleri görülmüş sayılır (Bugün listesinde kalmasın)
+            runCatching { NotifService.seenPkg(pkg) }
             webAccount(); web = null; webWarnAt = 0L; removeCheckin()
             browserNextAsk = if (pkg in Oturum.BROWSERS) {
                 val b = browserLeft.remove(pkg)
