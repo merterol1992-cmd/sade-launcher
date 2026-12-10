@@ -5,10 +5,10 @@ plugins {
 
 val buildNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
-// Sürüm: 1.0 deneme sürümü 61. derlemeyle başladı; sonraki her derleme 1.0.1, 1.0.2 …
+// Sürüm: 1.0 deneme sürümü 61. derlemeyle başladı; 1.1 171. derlemeyle (tempo, gece, molalar, testler). Sonraki her derleme 1.1.1, 1.1.2 …
 // Yeni ana sürümde MAJOR/MINOR ve BASE güncellenir.
-val verMajorMinor = "1.0"
-val verBase = 61
+val verMajorMinor = "1.1"
+val verBase = 171
 val verPatch = buildNo - verBase
 val verName = if (verPatch <= 0) verMajorMinor else "$verMajorMinor.$verPatch"
 

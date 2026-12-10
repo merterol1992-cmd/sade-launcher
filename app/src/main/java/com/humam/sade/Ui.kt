@@ -27,13 +27,15 @@ object Look {
         "Daktilo" to "monospace"
     )
     val SIZES = arrayOf("Küçük", "Normal", "Büyük")
-    val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık", "Bahar", "Bahar açık")
+    val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık", "Bahar", "Bahar açık", "Çerçeve")
 
     /** Renkli temalarda uygulama ikonları gösterilir. */
     val icons: Boolean get() = when (Db.flagInt("iconMode")) { 1 -> true; 2 -> false; else -> Db.theme >= 2 }
     val light: Boolean get() = Db.theme == 1 || Db.theme == 3 || Db.theme == 5
     /** Bahar teması: her alanın kartı kendi açık tonunda (çerçeve ve hafif dolgu) */
     val pastel: Boolean get() = Db.theme >= 4
+    /** Çerçeve teması: kartın içi koyu kalır, yalnızca çerçevesi alanın renginde (tanıtım ekranındaki gibi) */
+    val frame: Boolean get() = Db.theme == 6
     /** Özel tasarım: Ayarlar › Tema'dan açılır; açıkken kartlara dokununca renk değişir, basılı tutunca seçilir */
     val paintMode: Boolean get() = colored && Db.flag("designMode")
 
@@ -56,8 +58,11 @@ object Look {
     }
     fun areaFill(area: String): Int = fillFor(SWATCH[areaIndex(area)].second)
     fun areaStroke(area: String): Int = strokeFor(SWATCH[areaIndex(area)].second)
-    fun fillFor(c: Int): Int = if (light) mix(Color.WHITE, c, 0.13f) else Color.argb(32, Color.red(c), Color.green(c), Color.blue(c))
-    fun strokeFor(c: Int): Int = if (light) mix(Color.WHITE, c, 0.55f) else Color.argb(120, Color.red(c), Color.green(c), Color.blue(c))
+    fun fillFor(c: Int): Int = if (frame) Color.TRANSPARENT else if (light) mix(Color.WHITE, c, 0.13f) else Color.argb(32, Color.red(c), Color.green(c), Color.blue(c))
+    fun strokeFor(c: Int): Int = if (frame) Color.argb(170, Color.red(c), Color.green(c), Color.blue(c))
+        else if (light) mix(Color.WHITE, c, 0.55f) else Color.argb(120, Color.red(c), Color.green(c), Color.blue(c))
+    /** Kart çerçevesinin kalınlığı (px): Çerçeve temasında belirgin */
+    fun strokePx(ctx: android.content.Context): Int = (ctx.resources.displayMetrics.density * (if (frame) 1.6f else 1f)).toInt().coerceAtLeast(1)
     /** Tondan okunur yazı rengi (açık temada koyulaştırılır) */
     fun textFor(c: Int): Int = if (light) mix(c, Color.BLACK, 0.35f) else c
     val colored: Boolean get() = Db.theme >= 2
@@ -150,6 +155,12 @@ object Look {
                 gray = Color.rgb(102, 102, 114); dim = Color.rgb(192, 190, 198)
                 card = Color.WHITE; cardStroke = Color.rgb(230, 228, 224)
                 accent = Color.rgb(64, 118, 214)
+            }
+            6 -> { // Çerçeve: koyu zemin, gri-siyah kart, renkli çerçeve
+                bg = Color.rgb(10, 10, 12); fg = Color.rgb(238, 239, 242)
+                gray = Color.rgb(150, 153, 162); dim = Color.rgb(70, 72, 80)
+                card = Color.rgb(22, 23, 26); cardStroke = Color.rgb(40, 42, 48)
+                accent = Color.rgb(120, 175, 245)
             }
             else -> { // Siyah
                 bg = Color.BLACK; fg = Color.WHITE
@@ -258,7 +269,7 @@ fun Context.areaBg(area: String, radiusDp: Int = 14): GradientDrawable {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(radiusDp).toFloat()
         setColor(if (Look.light) Look.areaFill(area) else blend(Look.card, Look.areaFill(area)))
-        setStroke(dp(1), Look.areaStroke(area))
+        setStroke(Look.strokePx(this@areaBg), Look.areaStroke(area))
     }
 }
 
@@ -269,7 +280,7 @@ fun Context.tintBg(c: Int, radiusDp: Int = 14, force: Boolean = false): Gradient
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(radiusDp).toFloat()
         setColor(if (Look.light) Look.fillFor(c) else blend(Look.card, Look.fillFor(c)))
-        setStroke(dp(1), Look.strokeFor(c))
+        setStroke(Look.strokePx(this@tintBg), Look.strokeFor(c))
     }
 }
 

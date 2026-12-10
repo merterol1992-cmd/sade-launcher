@@ -873,7 +873,8 @@ class SettingsActivity : PageActivity() {
             T(0xFF101114.toInt(), 0xFF1D1F24.toInt(), 0xFFF2F3F5.toInt(), 0xFF9AA0A8.toInt(), 0xFF5B9BFF.toInt()),
             T(0xFFF3F4F6.toInt(), 0xFFFFFFFF.toInt(), 0xFF15171A.toInt(), 0xFF5F6670.toInt(), 0xFF1A66E8.toInt()),
             T(0xFF111217.toInt(), 0xFF1F2530.toInt(), 0xFFF0F1F5.toInt(), 0xFF9EA2AF.toInt(), 0xFF78AFF5.toInt()),
-            T(0xFFFAF8F5.toInt(), 0xFFEEF7F1.toInt(), 0xFF1E1E24.toInt(), 0xFF666672.toInt(), 0xFF4076D6.toInt())
+            T(0xFFFAF8F5.toInt(), 0xFFEEF7F1.toInt(), 0xFF1E1E24.toInt(), 0xFF666672.toInt(), 0xFF4076D6.toInt()),
+            T(0xFF0A0A0C.toInt(), 0xFF16171A.toInt(), 0xFFEEEFF2.toInt(), 0xFF9699A2.toInt(), 0xFF78AFF5.toInt())
         )
         val dots = intArrayOf(0xFFE87084.toInt(), 0xFFF0A550.toInt(), 0xFFA082EC.toInt())
         val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -897,13 +898,16 @@ class SettingsActivity : PageActivity() {
             val bar = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(8), dp(6), dp(8), dp(6))
-                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(t.card) }
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat(); setColor(t.card)
+                    if (i == 6) setStroke(dp(2), Look.SWATCH[1].second)
+                }
             }
             val dd = if (i >= 4) Look.SWATCH.take(5).map { it.second }.toIntArray() else dots
             if (i >= 2) for (c in dd) bar.addView(android.view.View(this).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) }
             }, LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(5) })
-            bar.addView(TextView(this).apply { text = if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
+            bar.addView(TextView(this).apply { text = if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
             cell.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             cell.addView(TextView(this).apply {
                 text = (if (sel) "● " else "") + Look.THEMES[i]
@@ -914,7 +918,7 @@ class SettingsActivity : PageActivity() {
             })
         }
         col.addView(grid)
-        note("Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: uygulama simgeleri ve kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…).")
+        note("Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: uygulama simgeleri ve kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…). Çerçeve: kartların içi koyu kalır, yalnızca çerçevesi alanın renginde.")
         if (Look.colored) {
             section("Özel tasarım")
             action("Özel tasarımı başlat  ›") {

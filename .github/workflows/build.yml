@@ -34,8 +34,8 @@ jobs:
 
       - name: Sürüm numarası
         run: |
-          P=$(( ${{ github.run_number }} - 61 ))
-          if [ $P -le 0 ]; then V=1.0; else V=1.0.$P; fi
+          P=$(( ${{ github.run_number }} - 171 ))
+          if [ $P -le 0 ]; then V=1.1; else V=1.1.$P; fi
           echo "VER=$V" >> $GITHUB_ENV
 
       - name: APK'yı adlandır
