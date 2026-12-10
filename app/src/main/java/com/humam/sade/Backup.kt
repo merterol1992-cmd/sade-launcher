@@ -70,19 +70,21 @@ object Backup {
                 f.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
-            if (withDocs) {
-                val map = JSONObject()
-                docUris(ctx).forEachIndexed { i, u ->
-                    val ok = runCatching {
-                        ctx.contentResolver.openInputStream(android.net.Uri.parse(u))?.use { inp ->
-                            zip.putNextEntry(ZipEntry("docs/$i.pdf")); inp.copyTo(zip); zip.closeEntry(); true
-                        } ?: false
-                    }.getOrDefault(false)
-                    if (ok) map.put(u, "$i.pdf")
-                }
-                zip.putNextEntry(ZipEntry("docs.json")); zip.write(map.toString().toByteArray()); zip.closeEntry()
-            }
+            if (withDocs) writeDocs(ctx, zip)
         }
+    }
+
+    private fun writeDocs(ctx: Context, zip: ZipOutputStream) {
+        val map = JSONObject()
+        docUris(ctx).forEachIndexed { i, u ->
+            val ok = runCatching {
+                ctx.contentResolver.openInputStream(android.net.Uri.parse(u))?.use { inp ->
+                    zip.putNextEntry(ZipEntry("docs/$i.pdf")); inp.copyTo(zip); zip.closeEntry(); true
+                } ?: false
+            }.getOrDefault(false)
+            if (ok) map.put(u, "$i.pdf")
+        }
+        zip.putNextEntry(ZipEntry("docs.json")); zip.write(map.toString().toByteArray()); zip.closeEntry()
     }
 
     /** Geri yükler. Başarılıysa uygulama yeniden başlatılmalıdır. */
@@ -111,7 +113,9 @@ object Backup {
                 }
             }
         }
-        if (!ok || prefs.isEmpty()) { tmp.deleteRecursively(); return false }
+        if (!ok || (prefs.isEmpty() && docMap.length() == 0)) { tmp.deleteRecursively(); tmpDocs.deleteRecursively(); return false }
+        // yalnız kitaplar dosyası: ayarlara dokunmadan PDF'leri yerleştir, bağlantıları çevir
+        if (prefs.isEmpty()) { tmp.deleteRecursively(); placeDocs(ctx, docMap, tmpDocs); tmpDocs.deleteRecursively(); return true }
         for ((name, o) in prefs) {
             if (name !in PREFS) continue
             val ed = ctx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
@@ -136,7 +140,14 @@ object Backup {
             f.copyTo(dst, overwrite = true)
         }
         tmp.deleteRecursively()
-        // PDF'ler: uygulamanın kendi klasörüne konur, bağlantılar yeni dosyalara çevrilir (eski telefonun izinleri burada geçmez)
+        placeDocs(ctx, docMap, tmpDocs)
+        tmpDocs.deleteRecursively()
+        return true
+    }
+
+    /** PDF'ler: uygulamanın kendi klasörüne konur, bağlantılar yeni dosyalara çevrilir (eski telefonun izinleri burada geçmez) */
+    private fun placeDocs(ctx: Context, docMap: JSONObject, tmpDocs: File) {
+        val base = ctx.filesDir
         if (docMap.length() > 0) {
             val dir = File(base, "docs").apply { mkdirs() }
             val sp = ctx.getSharedPreferences("sade", Context.MODE_PRIVATE)
@@ -154,8 +165,6 @@ object Backup {
             }
             ed.commit()
         }
-        tmpDocs.deleteRecursively()
-        return true
     }
 
     fun fileName(): String = "SadeceTelefon-yedek-" + SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date()) + ".zip"
@@ -219,8 +228,57 @@ object Backup {
         if (!Db.autoBackup || Build.VERSION.SDK_INT < 29) return
         if (System.currentTimeMillis() - Db.lastBackup < 20 * 3_600_000L) return
         val app = ctx.applicationContext
-        Thread { runCatching { toDownloads(app) } }.start()
+        Thread {
+            runCatching { toDownloads(app) }
+            runCatching { booksIfChanged(app) }
+        }.start()
     }
+
+    // ---------------------------------------------------------------- kitaplar ayrı dosyada
+
+    const val BOOKS_NAME = "SadeceTelefon-kitaplar.zip"
+
+    /** Kitap listesinin imzası: kitap eklenip çıkarılınca değişir */
+    private fun booksSig(ctx: Context): String = docUris(ctx).sorted().joinToString("|").hashCode().toString()
+
+    /**
+     * Kitap PDF'leri günlük yedeği büyütmesin diye ayrı tek bir dosyada (İndirilenler/SadeceTelefon/SadeceTelefon-kitaplar.zip).
+     * Yalnızca kitap eklenip çıkarılınca yeniden yazılır, eskisinin üzerine. Okuma yerleri ve ayarlar günlük yedekte.
+     */
+    fun booksIfChanged(ctx: Context, force: Boolean = false): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return false
+        val uris = docUris(ctx); if (uris.isEmpty()) return false
+        val sig = booksSig(ctx)
+        if (!force && sig == Db.flagStr("booksSig")) return false
+        val cr = ctx.contentResolver
+        // eskisini sil (tek dosya)
+        runCatching {
+            cr.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf("%$FOLDER%", BOOKS_NAME), null
+            )?.use { c -> while (c.moveToNext()) runCatching { cr.delete(android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)), null, null) } }
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, BOOKS_NAME)
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+        return try {
+            cr.openOutputStream(uri)?.use { out ->
+                ZipOutputStream(out).use { zip ->
+                    val meta = JSONObject().put("app", "SadeceTelefon").put("v", 1).put("kind", "books").put("at", System.currentTimeMillis())
+                    zip.putNextEntry(ZipEntry("meta.json")); zip.write(meta.toString().toByteArray()); zip.closeEntry()
+                    writeDocs(ctx, zip)
+                }
+            } ?: throw IllegalStateException()
+            cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            Db.setFlagStr("booksSig", sig); Db.setFlagStr("booksAt", System.currentTimeMillis().toString())
+            true
+        } catch (e: Exception) { runCatching { cr.delete(uri, null, null) }; false }
+    }
+
+    fun booksText(): String? = Db.flagStr("booksAt").toLongOrNull()?.let { "Kitaplar en son: " + SimpleDateFormat("d MMM HH:mm", Locale("tr")).format(Date(it)) }
 
     fun lastText(): String {
         val t = Db.lastBackup

@@ -1192,7 +1192,9 @@ class SettingsActivity : PageActivity() {
 
         section("Otomatik")
         toggle("Her gün telefona yedekle", Db.autoBackup) { Db.autoBackup = it }
-        note("Günde bir kez, ana ekran açıldığında, İndirilenler'e. Son 7 yedek tutulur. Kitap PDF'leri bu günlük yedeğe girmez.")
+        note("Günde bir kez, ana ekran açıldığında, İndirilenler'e. Son 7 yedek tutulur. Okuma yerlerin (Kur'an, meal, kitaplar) her yedekte var.")
+        note("Kitap PDF'leri günlük yedeği büyütmesin diye ayrı tek bir dosyada: ${Backup.BOOKS_NAME}. Kitap ekleyip çıkardığında kendiliğinden yenilenir. Yeni telefonda önce günlük yedeği, sonra bu dosyayı geri yükle." +
+            (Backup.booksText()?.let { "\n$it" } ?: ""))
         action("Google hesabı yedeği  ›") {
             runCatching { startActivity(Intent("android.settings.BACKUP_AND_RESET_SETTINGS")) }
                 .recoverCatching { startActivity(Intent(android.provider.Settings.ACTION_PRIVACY_SETTINGS)) }
@@ -1205,7 +1207,7 @@ class SettingsActivity : PageActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE)
         }
-        note("Dosyayı İndirilenler'den, Drive'dan ya da WhatsApp'tan seçebilirsin (WhatsApp'ta dosyaya dokunup önce telefona kaydetmek gerekebilir). Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.")
+        note("Kitaplar dosyasını da aynı yerden seçersin; ayarlarına dokunmaz, yalnız kitapları yerleştirir. Dosyayı İndirilenler'den, Drive'dan ya da WhatsApp'tan seçebilirsin (WhatsApp'ta dosyaya dokunup önce telefona kaydetmek gerekebilir). Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.")
     }
 
     private fun shareBackup() {
