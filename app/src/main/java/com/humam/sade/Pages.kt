@@ -277,7 +277,7 @@ class TasksPage(private val a: Activity) {
         val isCollapsed = g.id in collapsed
         // renk noktası: dokununca grubun rengi seçilir (her temada)
         head(g.name, color, tone, open, isCollapsed, { if (!collapsed.add(g.id)) collapsed.remove(g.id); refresh() },
-            { addTask(g) }, { groupMenu(g) }, dotClick = { pickColor(g) })
+            { addTask(g) }, dotClick = { pickColor(g) }, menu = { groupMenu(g) })
         if (isCollapsed) return
 
         // özel tasarımda gruba dokunmak grubun rengini değiştirir
@@ -426,7 +426,7 @@ class TasksPage(private val a: Activity) {
      * dot: renkli nokta; null ise içi boş halka (başlıklar aynı hizada dursun).
      */
     private fun head(title: String, titleColor: Int, dot: Int?, count: Int, collapsed: Boolean,
-                     toggle: () -> Unit, add: (() -> Unit)?, menu: () -> Unit, dotClick: (() -> Unit)? = null) {
+                     toggle: () -> Unit, add: (() -> Unit)?, dotClick: (() -> Unit)? = null, menu: () -> Unit) {
         list.addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(24), 0, a.dp(6))
             setOnClickListener { toggle() }
@@ -454,7 +454,7 @@ class TasksPage(private val a: Activity) {
     private fun specialHead(key: String, t: String, count: Int, hot: Boolean, add: () -> Unit, menu: () -> Unit): Boolean {
         val col = Db.flag("tgCol_$key")
         head(t, if (hot) Look.accent else Look.gray, if (hot) Look.accent else null, count, col,
-            { Db.setFlag("tgCol_$key", !col); refresh() }, add, menu)
+            { Db.setFlag("tgCol_$key", !col); refresh() }, add, menu = menu)
         return !col
     }
 
