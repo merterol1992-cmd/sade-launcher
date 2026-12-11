@@ -27,7 +27,7 @@ object Look {
         "Daktilo" to "monospace"
     )
     val SIZES = arrayOf("Küçük", "Normal", "Büyük")
-    val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık", "Bahar", "Bahar açık", "Çerçeve")
+    val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık", "Bahar", "Bahar açık", "Çerçeve", "Canlı")
 
     /** Renkli temalarda uygulama ikonları gösterilir. */
     val icons: Boolean get() = when (Db.flagInt("iconMode")) { 1 -> true; 2 -> false; else -> Db.theme >= 2 }
@@ -36,6 +36,8 @@ object Look {
     val pastel: Boolean get() = Db.theme >= 4
     /** Çerçeve teması: kartın içi koyu kalır, yalnızca çerçevesi alanın renginde (tanıtım ekranındaki gibi) */
     val frame: Boolean get() = Db.theme == 6
+    /** Canlı tema: renk geçişli ya da fotoğraflı arka plan, cam gibi yarı saydam kartlar */
+    val wall: Boolean get() = Db.theme == 7
     /** Özel tasarım: Ayarlar › Tema'dan açılır; açıkken kartlara dokununca renk değişir, basılı tutunca seçilir */
     val paintMode: Boolean get() = colored && Db.flag("designMode")
 
@@ -58,8 +60,9 @@ object Look {
     }
     fun areaFill(area: String): Int = fillFor(SWATCH[areaIndex(area)].second)
     fun areaStroke(area: String): Int = strokeFor(SWATCH[areaIndex(area)].second)
-    fun fillFor(c: Int): Int = if (frame) Color.TRANSPARENT else if (light) mix(Color.WHITE, c, 0.13f) else Color.argb(32, Color.red(c), Color.green(c), Color.blue(c))
+    fun fillFor(c: Int): Int = if (frame) Color.TRANSPARENT else if (wall) Color.argb(105, (Color.red(c) * 0.3f).toInt(), (Color.green(c) * 0.3f).toInt(), (Color.blue(c) * 0.3f).toInt()) else if (light) mix(Color.WHITE, c, 0.13f) else Color.argb(32, Color.red(c), Color.green(c), Color.blue(c))
     fun strokeFor(c: Int): Int = if (frame) Color.argb(170, Color.red(c), Color.green(c), Color.blue(c))
+        else if (wall) Color.argb(130, Color.red(c), Color.green(c), Color.blue(c))
         else if (light) mix(Color.WHITE, c, 0.55f) else Color.argb(120, Color.red(c), Color.green(c), Color.blue(c))
     /** Kart çerçevesinin kalınlığı (px): Çerçeve temasında belirgin */
     fun strokePx(ctx: android.content.Context): Int = (ctx.resources.displayMetrics.density * (if (frame) 1.6f else 1f)).toInt().coerceAtLeast(1)
@@ -156,6 +159,12 @@ object Look {
                 card = Color.WHITE; cardStroke = Color.rgb(230, 228, 224)
                 accent = Color.rgb(64, 118, 214)
             }
+            7 -> { // Canlı: arka plan pencereden (Wall); kartlar yarı saydam cam
+                bg = Color.rgb(12, 14, 22); fg = Color.WHITE
+                gray = Color.rgb(205, 210, 222); dim = Color.rgb(128, 134, 150)
+                card = Color.argb(105, 8, 10, 18); cardStroke = Color.argb(46, 255, 255, 255)
+                accent = Color.rgb(130, 190, 255)
+            }
             6 -> { // Çerçeve: koyu zemin, gri-siyah kart, renkli çerçeve
                 bg = Color.rgb(10, 10, 12); fg = Color.rgb(238, 239, 242)
                 gray = Color.rgb(150, 153, 162); dim = Color.rgb(70, 72, 80)
@@ -178,10 +187,10 @@ object Look {
     @Suppress("DEPRECATION")
     fun applyWindow(a: Activity) {
         val w = a.window
-        w.decorView.setBackgroundColor(bg)
+        if (wall) w.decorView.background = Wall.drawable(a) else w.decorView.setBackgroundColor(bg)
         if (android.os.Build.VERSION.SDK_INT < 35) {
-            w.statusBarColor = bg
-            w.navigationBarColor = bg
+            w.statusBarColor = if (wall) Color.TRANSPARENT else bg
+            w.navigationBarColor = if (wall) Color.TRANSPARENT else bg
         }
         val light = this.light
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -270,7 +279,7 @@ fun Context.areaBg(area: String, radiusDp: Int = 14): GradientDrawable {
     return GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(radiusDp).toFloat()
-        setColor(if (Look.light) Look.areaFill(area) else blend(Look.card, Look.areaFill(area)))
+        setColor(if (Look.wall) Look.areaFill(area) else if (Look.light) Look.areaFill(area) else blend(Look.card, Look.areaFill(area)))
         setStroke(Look.strokePx(this@areaBg), Look.areaStroke(area))
     }
 }
@@ -631,7 +640,8 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
             T(0xFFF3F4F6.toInt(), 0xFFFFFFFF.toInt(), 0xFF15171A.toInt(), 0xFF5F6670.toInt(), 0xFF1A66E8.toInt()),
             T(0xFF111217.toInt(), 0xFF1F2530.toInt(), 0xFFF0F1F5.toInt(), 0xFF9EA2AF.toInt(), 0xFF78AFF5.toInt()),
             T(0xFFFAF8F5.toInt(), 0xFFEEF7F1.toInt(), 0xFF1E1E24.toInt(), 0xFF666672.toInt(), 0xFF4076D6.toInt()),
-            T(0xFF0A0A0C.toInt(), 0xFF16171A.toInt(), 0xFFEEEFF2.toInt(), 0xFF9699A2.toInt(), 0xFF78AFF5.toInt())
+            T(0xFF0A0A0C.toInt(), 0xFF16171A.toInt(), 0xFFEEEFF2.toInt(), 0xFF9699A2.toInt(), 0xFF78AFF5.toInt()),
+            T(0xFF16305C.toInt(), 0x69080A12, 0xFFFFFFFF.toInt(), 0xFFCDD2DE.toInt(), 0xFF82BEFF.toInt())
         )
         val dots = intArrayOf(0xFFE87084.toInt(), 0xFFF0A550.toInt(), 0xFFA082EC.toInt())
         val grid = android.widget.LinearLayout(this@themeGrid).apply { orientation = android.widget.LinearLayout.VERTICAL }
@@ -645,10 +655,11 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
             val cell = android.widget.LinearLayout(this@themeGrid).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 setPadding(dp(14), dp(14), dp(14), dp(12))
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(16).toFloat(); setColor(t.bg)
+                val frameD = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat(); setColor(if (i == 7) 0 else t.bg)
                     setStroke(dp(if (sel) 3 else 1), if (sel) Look.accent else Look.cardStroke)
                 }
+                background = if (i == 7) android.graphics.drawable.LayerDrawable(arrayOf(roundWall(Wall.preview(this@themeGrid, Wall.preset), dp(16).toFloat()), frameD)) else frameD
                 setOnClickListener { buzz(); onPick(i) }
             }
             cell.addView(android.widget.TextView(this@themeGrid).apply { text = "09:24"; textSize = 26f; typeface = Look.thin; setTextColor(t.fg) })
@@ -658,13 +669,14 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = dp(8).toFloat(); setColor(t.card)
                     if (i == 6) setStroke(dp(2), Look.SWATCH[1].second)
+                    if (i == 7) setStroke(dp(1), 0x40FFFFFF)
                 }
             }
             val dd = if (i >= 4) Look.SWATCH.take(5).map { it.second }.toIntArray() else dots
             if (i >= 2) for (c in dd) bar.addView(android.view.View(this@themeGrid).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) }
             }, android.widget.LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(5) })
-            bar.addView(android.widget.TextView(this@themeGrid).apply { text = if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
+            bar.addView(android.widget.TextView(this@themeGrid).apply { text = if (i == 7) "renkli" else if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
             cell.addView(bar, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             cell.addView(android.widget.TextView(this@themeGrid).apply {
                 text = (if (sel) "● " else "") + Look.THEMES[i]
@@ -675,4 +687,16 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
             })
         }
     return grid
+}
+
+/** Önizleme için yuvarlatılmış köşeli arka plan */
+fun roundWall(d: android.graphics.drawable.Drawable, r: Float): android.graphics.drawable.Drawable = object : android.graphics.drawable.Drawable() {
+    private val path = android.graphics.Path()
+    override fun draw(c: android.graphics.Canvas) {
+        path.reset(); path.addRoundRect(android.graphics.RectF(bounds), r, r, android.graphics.Path.Direction.CW)
+        c.save(); c.clipPath(path); d.bounds = bounds; d.draw(c); c.restore()
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }

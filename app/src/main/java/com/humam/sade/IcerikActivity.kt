@@ -17,7 +17,7 @@ class IcerikActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(30), dp(22), dp(40)) }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Look.bg); isVerticalScrollBarEnabled = false; addView(col) })
+        setContentView(ScrollView(this).apply { rootBg(); isVerticalScrollBarEnabled = false; addView(col) })
         col.addView(label("Yükleniyor…", 15f, Look.gray))
         Thread { Quran.load(this); runOnUiThread { draw() } }.start()
     }

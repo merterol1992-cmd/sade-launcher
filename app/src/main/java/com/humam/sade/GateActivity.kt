@@ -382,7 +382,7 @@ class GateActivity : BaseActivity() {
         val workLeft = if (Db.workCap > 0) workLeftMin() else 0
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(32), dp(48), dp(32), dp(40)); setBackgroundColor(Look.bg)
+            setPadding(dp(32), dp(48), dp(32), dp(40)); rootBg(opaque = true)
         }
         box.addView(label(name, 34f).apply { typeface = Look.thin })
         box.addView(label("Gerekli uygulaman. Ne için açıyorsun?", 17f, Look.gray).apply { setPadding(0, dp(10), 0, dp(22)) })
@@ -657,7 +657,7 @@ class GateActivity : BaseActivity() {
         val zk = listOf("Sübhânallah", "Elhamdülillah", "Allahu ekber")
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
-            setPadding(dp(32), dp(32), dp(32), dp(32)); setBackgroundColor(Look.bg)
+            setPadding(dp(32), dp(32), dp(32), dp(32)); rootBg(opaque = true)
         }
         val name = label(zk[0], 30f, Look.fg).apply { gravity = android.view.Gravity.CENTER }
         val cnt = label("0 / 33", 56f, Look.areaColor("dua")).apply { gravity = android.view.Gravity.CENTER; typeface = Look.thin; setPadding(0, dp(12), 0, dp(12)) }
@@ -698,7 +698,7 @@ class GateActivity : BaseActivity() {
         val m = runCatching { Policy.current().mode }.getOrNull()
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dp(32), dp(40), dp(32), dp(40)); setBackgroundColor(Look.bg)
+            setPadding(dp(32), dp(40), dp(32), dp(40)); rootBg(opaque = true)
         }
         box.addView(label("$name kapandı", 30f).apply { typeface = Look.thin })
         box.addView(label(if (site != null) "Tarayıcıda $site açtın; bu yüzden kapattım. Gerekiyorsa uygulamasından aç, orada bekleme ekranı ve iş/ders seçeneği var." else "Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.", 18f, Look.gray).apply { setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.2f) })
@@ -725,7 +725,7 @@ class GateActivity : BaseActivity() {
         handler.removeCallbacksAndMessages(null)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
-            setPadding(dp(36), dp(36), dp(36), dp(36)); setBackgroundColor(Look.bg)
+            setPadding(dp(36), dp(36), dp(36), dp(36)); rootBg(opaque = true)
         }
         box.addView(label("✓", 54f, Look.areaColor("ibadet")).apply { gravity = android.view.Gravity.CENTER; typeface = Look.thin })
         box.addView(label(text, 26f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.3f); setPadding(0, dp(18), 0, dp(14)) })

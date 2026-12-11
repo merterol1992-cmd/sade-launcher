@@ -797,11 +797,67 @@ class SettingsActivity : PageActivity() {
 
     // ================================================================ görünüm
 
+    /** Canlı tema: arka plan seçimi (hazır geçişler ya da kendi fotoğrafın), karartma, bulanıklık */
+    private fun wallPicker() {
+        section("Arka plan")
+        val cols = 4
+        val items = (0 until Wall.PRESETS.size).toList() + listOf(-1)
+        var row: LinearLayout? = null
+        items.forEachIndexed { n, p ->
+            if (n % cols == 0) { row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(4), 0, dp(4)) }; col.addView(row) }
+            val sel = Wall.preset == p && (p >= 0 || Wall.hasPhoto(this))
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                setOnClickListener {
+                    buzz()
+                    if (p < 0) {
+                        if (Wall.hasPhoto(this@SettingsActivity) && Wall.preset != -1) { Wall.preset = -1; recreate() }
+                        else runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQ_WALL) }
+                            .onFailure { toast("Galeri açılamadı") }
+                    } else if (Wall.preset != p) { Wall.preset = p; recreate() }
+                }
+            }
+            val thumb = android.view.View(this).apply {
+                val frame = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat(); setColor(0)
+                    setStroke(dp(if (sel) 3 else 1), if (sel) Look.fg else Look.cardStroke)
+                }
+                background = if (p >= 0 || Wall.hasPhoto(this@SettingsActivity))
+                    android.graphics.drawable.LayerDrawable(arrayOf(roundWall(Wall.preview(this@SettingsActivity, p), dp(14).toFloat()), frame))
+                else android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Look.card); setStroke(dp(1), Look.cardStroke) }
+            }
+            val fl = android.widget.FrameLayout(this)
+            fl.addView(thumb, android.widget.FrameLayout.LayoutParams(-1, -1))
+            if (p < 0) fl.addView(label(if (Wall.hasPhoto(this)) "" else "+", 26f, Look.fg).apply { gravity = Gravity.CENTER }, android.widget.FrameLayout.LayoutParams(-1, -1))
+            cell.addView(fl, LinearLayout.LayoutParams(-1, dp(96)))
+            cell.addView(label(if (p < 0) "Fotoğrafın" else Wall.PRESETS[p].name, 12f, if (sel) Look.fg else Look.gray).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
+            row!!.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { if (n % cols != cols - 1) rightMargin = dp(8) })
+        }
+        if (Wall.hasPhoto(this)) {
+            action("Başka fotoğraf seç  ›", 16f) {
+                runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), REQ_WALL) }
+            }
+            toggle("Fotoğrafı yumuşat (bulanık)", Wall.blur) { Wall.blur = it; recreate() }
+            action("Fotoğrafı kaldır  ›", 16f) { Wall.clearPhoto(this); recreate() }
+        }
+        col.addView(label("Karartma: %${Wall.dim}", 15f).apply { setPadding(0, dp(14), 0, 0) })
+        col.addView(android.widget.SeekBar(this).apply {
+            max = 80; progress = Wall.dim
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar?, v: Int, u: Boolean) {}
+                override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(s: android.widget.SeekBar?) { Wall.dim = progress; recreate() }
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        note("Yazılar zor okunuyorsa karartmayı artır. Fotoğraf yalnız bu telefonda kalır; yedeğe girmez.")
+    }
+
     private fun lookPage() {
         title("Tema ve ana ekran")
 
         section("Tema")
         themePicker()
+        if (Look.wall) wallPicker()
 
         section("Ana ekran")
         action("Sık kullanılanlar: ${Look.FAV_STYLES[Look.favStyle]}  ›", 17f) {
@@ -1232,6 +1288,17 @@ class SettingsActivity : PageActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_WALL) {
+            super.onActivityResult(requestCode, resultCode, data)
+            val uri = data?.data ?: return
+            if (resultCode != RESULT_OK) return
+            toast("Arka plan hazırlanıyor…")
+            Thread {
+                val ok = Wall.savePhoto(applicationContext, uri)
+                runOnUiThread { if (ok) recreate() else toast("Fotoğraf açılamadı") }
+            }.start()
+            return
+        }
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
@@ -1313,6 +1380,7 @@ class SettingsActivity : PageActivity() {
         const val FIND = "find"
         private const val REQ_SAVE = 51
         private const val REQ_RESTORE = 52
+        private const val REQ_WALL = 53
         private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         const val DECIMAL = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
     }

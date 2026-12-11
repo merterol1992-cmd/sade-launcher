@@ -152,7 +152,7 @@ class TourActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Db.setFlag("tourSeen", true)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Look.bg) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; rootBg() }
         pager = HPager(this)
         pager.add(menuPage())
         secs.forEachIndexed { i, s -> pager.add(secPage(i, s)) }

@@ -35,7 +35,7 @@ class AhiretActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(14), dp(22), dp(14)); setBackgroundColor(Look.bg) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(14), dp(22), dp(14)); rootBg() }
         progress = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(progress, LinearLayout.LayoutParams(M, dp(3)))
         scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }

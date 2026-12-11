@@ -130,9 +130,9 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}/${Wall.stamp(this)}"
         root.removeAllViews()
-        root.setBackgroundColor(Look.bg)
+        root.rootBg()
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else P_HOME
         home = buildHome()
         tasksPage = TasksPage(this)
@@ -280,7 +280,7 @@ class MainActivity : BaseActivity() {
             setupOffered = true
             startActivity(Intent(this, TourActivity::class.java))
         }
-        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}") build()
+        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -976,7 +976,7 @@ class MainActivity : BaseActivity() {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(16), dp(24), 0)
-            setBackgroundColor(Look.bg)
+            rootBg(opaque = true)
         }
         search = EditText(this).apply {
             hint = "ara"

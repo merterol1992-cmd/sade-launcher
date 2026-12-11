@@ -680,7 +680,27 @@ class TodayPage(private val a: Activity) {
     fun refresh() {
         list.removeAllViews()
         list.addView(a.label("Bugün", 30f).apply { typeface = Look.thin })
+        // bölümler kişinin sırasıyla (başlığa basılı tut › sırala)
+        for (id in Sirala.order(ORD_KEY, ORD_DEF)) when (id) {
+            "notif" -> secNotif(); "plan" -> secPlan(); "week" -> secWeek()
+            "seri" -> secSeri(); "advice" -> secAdvice(); "usage" -> secUsage()
+        }
+    }
 
+    private val ORD_KEY = "todayOrd"
+    private val ORD_DEF = listOf("notif", "plan", "week", "seri", "advice", "usage")
+    private val ORD_NAMES = mapOf("notif" to "Bildirimler", "plan" to "Akıllı plan", "week" to "Haftalık muhasebe",
+        "seri" to "Seri", "advice" to "Öneriler", "usage" to "Ekran süresi")
+
+    /** Bugün sayfasının bölümlerini sürükleyerek sırala */
+    private fun sortSheet(lifted: String?) {
+        a.buzz()
+        Sirala.sheet(a, "Bölümleri sırala", Sirala.order(ORD_KEY, ORD_DEF).map { it to ORD_NAMES[it]!! }, lifted) { res -> Sirala.save(ORD_KEY, res); refresh() }
+    }
+
+    private fun View.sortable(id: String): View = apply { setOnLongClickListener { sortSheet(id); true } }
+
+    private fun secNotif() {
         // önce bildirimler (bakılacak şey), sonra kullanım ve seri (düşünülecek şey)
         // ---- bildirimler: panel + bekletilenler
         val active = NotifService.active()
@@ -690,6 +710,7 @@ class TodayPage(private val a: Activity) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, a.dp(16), 0, a.dp(6))
         }
+        head.sortable("notif")
         head.addView(a.label("BİLDİRİMLER" + if (active.size + held.size > 0) "  ${active.size + held.size}" else "", 12f, Look.gray).apply {
             letterSpacing = 0.15f
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -742,11 +763,13 @@ class TodayPage(private val a: Activity) {
         list.addView(link("Bildirim kuralları (öncelikli uygulamalar)  ›") {
             a.startActivity(Intent(a, NotifRulesActivity::class.java))
         })
-        list.addView(a.label("Dokun: aç · ×: sil", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
+        list.addView(a.label("Dokun: aç · ×: sil · başlığa basılı tut: bölümleri sırala", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
+    }
 
+    private fun secPlan() {
         // ---- kademeli plan
         if (Smart.current != null) {
-            section("Akıllı plan")
+            section("Akıllı plan", "plan")
             val pend = Plan.pending()
             val c = card()
             list.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -756,23 +779,28 @@ class TodayPage(private val a: Activity) {
             })
             c.setOnClickListener { a.startActivity(Intent(a, SmartActivity::class.java)) }
         } else if ((Plan.active || Db.flagInt("planHint") < 3) && Usage.granted(a)) {
-            section("Plan")
+            section("Plan", "plan")
             val c = card()
             list.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             c.addView(a.label("Akıllı planlama: birkaç soru + kullanım analizi → sana özel takvim.  ›", 15f, Look.gray))
             c.setOnClickListener { a.startActivity(Intent(a, SmartActivity::class.java)) }
         }
+    }
 
+    private fun secWeek() {
         if (WeekActivity.due()) {
             list.addView(card().apply {
                 addView(a.label("Haftalık muhasebe hazır  ›", 17f))
+                sortable("week")
                 setOnClickListener { a.startActivity(Intent(a, WeekActivity::class.java)) }
             }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(16) })
         }
+    }
 
+    private fun secSeri() {
         // ---- seri ve kazanılan vakit
         if (Usage.granted(a)) {
-            section("Seri")
+            section("Seri", "seri")
             val sc = card()
             val big = a.label("…", 34f, if (Look.colored) Look.accent else Look.fg).apply { typeface = Look.thin }
             val sub = a.label("", 13f, Look.gray)
@@ -795,7 +823,9 @@ class TodayPage(private val a: Activity) {
                 }
             }.start()
         }
+    }
 
+    private fun secAdvice() {
         // ---- öneriler (kısıtsız ama çok kullanılan uygulamalar)
         if (Db.featAdvice && Usage.granted(a)) {
             val holder = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
@@ -805,9 +835,11 @@ class TodayPage(private val a: Activity) {
                 a.runOnUiThread { if (sugs.isNotEmpty()) renderAdvice(holder, sugs) }
             }.start()
         }
+    }
 
+    private fun secUsage() {
         // ---- ekran süresi
-        section("Ekran süresi")
+        section("Ekran süresi", "usage")
         if (!Usage.granted(a)) {
             list.addView(a.label("Kullanım erişimi izni yok (Ayarlar › Kurulum).", 15f, Look.gray))
         } else {
@@ -833,7 +865,6 @@ class TodayPage(private val a: Activity) {
             links.addView(link("Haftalık muhasebe  ›") { a.startActivity(Intent(a, WeekActivity::class.java)) })
             list.addView(links)
         }
-
     }
 
     private fun card(): LinearLayout = LinearLayout(a).apply {
@@ -846,6 +877,7 @@ class TodayPage(private val a: Activity) {
         holder.removeAllViews()
         holder.addView(a.label("ÖNERİLER", 12f, if (Look.colored) Look.accent else Look.gray).apply {
             letterSpacing = 0.15f
+            sortable("advice")
             setPadding(0, a.dp(26), 0, a.dp(6))
         })
         for (sg in sugs) {
@@ -890,9 +922,10 @@ class TodayPage(private val a: Activity) {
         }
     }
 
-    private fun section(t: String) {
+    private fun section(t: String, id: String? = null) {
         list.addView(a.label(t.uppercase(Locale("tr")), 12f, Look.gray).apply {
             letterSpacing = 0.15f
+            if (id != null) sortable(id)
             setPadding(0, a.dp(26), 0, a.dp(6))
         })
     }

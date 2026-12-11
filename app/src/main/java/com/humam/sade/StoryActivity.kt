@@ -42,7 +42,7 @@ class StoryActivity : BaseActivity() {
         }
         runCatching { build() }
         if (slides.isEmpty()) slides += Slide(Look.SWATCH[1].second, "BUGÜN", "Henüz veri yok", "Kullanım erişimi izni açıkken gün boyunca veriler birikir.")
-        val root = FrameLayout(this).apply { setBackgroundColor(Look.bg) }
+        val root = FrameLayout(this).apply { rootBg() }
         holder = FrameLayout(this)
         root.addView(holder, FrameLayout.LayoutParams(-1, -1))
         bars = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(14), dp(14), dp(14), 0) }

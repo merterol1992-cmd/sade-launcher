@@ -21,7 +21,7 @@ class RaporActivity : Activity() {
         super.onCreate(b)
         Look.applyWindow(this)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(36), dp(22), dp(40)) }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Look.bg); isVerticalScrollBarEnabled = false; addView(list) })
+        setContentView(ScrollView(this).apply { rootBg(); isVerticalScrollBarEnabled = false; addView(list) })
         draw()
     }
 
