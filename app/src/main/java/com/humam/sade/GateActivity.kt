@@ -77,8 +77,10 @@ class GateActivity : BaseActivity() {
     private fun workLeftMin(): Int = (Db.workCap - (Stats.workUsedTotal(this) / 60_000).toInt()).coerceAtLeast(0)
 
     private fun updateButtons() {
-        val ready = countdownDone && ((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))
         val nightMsg = Kapi.nightMsg(pkg)
+        val nightPure = nightMsg && Kapi.isPureMsg(pkg)
+        // gece mesajlaşma (WhatsApp gibi): niyet ve zikir sorulmaz; yalnız "kısaca, 5 dk"
+        val ready = countdownDone && (nightPure || (((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))))
         val work = !nightMsg && isWorkIntent(choice) && Db.workCap > 0
         val mins = if (nightMsg) Kapi.nightMsgMins(pkg)       // gece mesajlaşma: kısa
             else if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
@@ -87,7 +89,8 @@ class GateActivity : BaseActivity() {
         durationBtns.forEachIndexed { i, b ->
             val m = mins[i]
             b.tag = m
-            b.text = if (m >= 60) "${m / 60} sa" else "$m dk"
+            b.text = if (nightPure) "Kısaca yaz · $m dk" else if (m >= 60) "${m / 60} sa" else "$m dk"
+            if (nightPure) b.visibility = if (i == 1) android.view.View.VISIBLE else android.view.View.GONE
             val ok = ready && (!work || m <= workLeft || (i == 0 && workLeft > 0))
             b.isEnabled = ok
             b.setTextColor(if (ok) Look.fg else Look.dim)
@@ -206,6 +209,8 @@ class GateActivity : BaseActivity() {
             if (usedToday >= 0) append("  ·  toplam ${Usage.fmt(usedToday)}")
         }
         main.addView(label(info, 14f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(6), 0, 0) })
+        if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))
+            main.addView(label(Kapi.nightGateText(pkg), 15f, Look.accent).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.15f) })
         (over ?: if (workOnly) "" else null)?.let {
             val t = if (workOnly) (intent.getStringExtra(F_REASON) ?: "Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu.") + " Yalnızca iş ya da ders için."
                 else (intent.getStringExtra(F_REASON) ?: "") + " Gerekiyorsa bekleyip niyetini seç."
@@ -325,6 +330,7 @@ class GateActivity : BaseActivity() {
             }
             b.setOnClickListener { v ->
                 val m = v.tag as Int
+                if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) Kapi.addNight(m)
                 val work = !Kapi.nightMsg(pkg) && isWorkIntent(choice) && Db.workCap > 0
                 proceed(if (work) minOf(m, workLeftMin()) else m, work)
             }
@@ -334,7 +340,15 @@ class GateActivity : BaseActivity() {
         main.addView(row)
         workInfo = label("", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(2), 0, 0); visibility = android.view.View.GONE }
         main.addView(workInfo)
-        main.addView(label("Vazgeç", 20f).apply {
+        // gece, mesajlaşma süresi dolduysa: beklemeden günlük acil hakkıyla 5 dk
+        if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg) && !Kapi.pureOpen(pkg)) {
+            val acilLeft = 2 - Db.logDay(Db.today()).optInt("acil")
+            if (acilLeft > 0) main.addView(label("Acil · beklemeden 5 dk (bugün $acilLeft hak)  ›", 15f, Look.gray).apply {
+                gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0)
+                setOnClickListener { Db.logInc("acil"); Kapi.addNight(5); grantAndOpen(5) }
+            })
+        }
+        main.addView(label(if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) "Sabaha bırakıyorum" else "Vazgeç", 20f).apply {
             gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(14), dp(24), dp(6))
             setOnClickListener { leave() }
         })

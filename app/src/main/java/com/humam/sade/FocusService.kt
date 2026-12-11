@@ -157,6 +157,9 @@ class FocusService : AccessibilityService() {
             current = pkg
             // kaynak uygulamaya girildi: bekletilen bildirimleri görülmüş sayılır (Bugün listesinde kalmasın)
             runCatching { NotifService.seenPkg(pkg) }
+            if (pkg in Auto.TELEGRAM && Auto.tgUse < 0 && Db.flagStr("tgAsk") != Db.today()) {
+                Db.setFlagStr("tgAsk", Db.today()); handler.postDelayed({ if (current == pkg) askTelegram(pkg) }, 1200)
+            }
             webAccount(); web = null; webWarnAt = 0L; removeCheckin()
             browserNextAsk = if (pkg in Oturum.BROWSERS) {
                 val b = browserLeft.remove(pkg)
@@ -215,6 +218,35 @@ class FocusService : AccessibilityService() {
             handler.postDelayed(r, 30_000L)
             true
         } catch (e: Exception) { lastError = "Kart gösterilemedi: $e"; false }
+    }
+
+    /** Gece mesajlaşma vicdan kartı: "N dk oldu, uyku daha önemli" · Bırakıyorum / Devam · 5 dk */
+    private fun showNightCard(pkg: String) {
+        if (checkinView != null && checkinPkg == pkg) return
+        val step = Kapi.NIGHT_STEP
+        showCard(pkg, Kapi.nightCardText(Kapi.nightUsed()), listOf(
+            "Bırakıyorum" to {
+                Db.logInc("nightBirak"); current = null; hideBar(); hideCounter()
+                performGlobalAction(GLOBAL_ACTION_HOME); Unit
+            },
+            "Devam · $step dk" to {
+                Kapi.addNight(step); Db.logInc("nightDevam")
+                val n = System.currentTimeMillis(); Db.setSession(pkg, n, n + step * 60_000L)
+                check()
+            }
+        )) {
+            // cevap yok: olağan bekleme ekranı
+            kick(GateActivity.friction(this, pkg, null, true, false, Kapi.nightGateText(pkg), null))
+        }
+    }
+
+    /** Telegram ilk kez açılınca (ya da sonradan yüklenince) bir kez: ne için kullanıyorsun? */
+    private fun askTelegram(pkg: String) {
+        showCard(pkg, "Telegram'ı ne için kullanıyorsun? Gece ve odak saatlerinde buna göre davranacağım.", listOf(
+            "Mesajlaşma" to { Auto.setTelegramUse(0); FocusService.poke() },
+            "Kanal, video" to { Auto.setTelegramUse(1); FocusService.poke() },
+            "İkisi de" to { Auto.setTelegramUse(2); FocusService.poke() }
+        )) { }
     }
 
     /** "Hâlâ işin için mi?": oturumun içinde, üstte küçük bir kart. 30 sn cevap yoksa olağan bekleme ekranı. */
@@ -548,6 +580,11 @@ class FocusService : AccessibilityService() {
 
         val d = Policy.decide(this, pkg)
         // akıllı oturum bitti: önce oturumun içinde yoklama (en çok iki kez), sonra olağan bekleme ekranı
+        // gece mesajlaşma (WhatsApp gibi): 5 dk dolunca kapı yerine vicdan kartı; gecelik toplam dolunca olağan bekleme
+        if (d is Policy.Decision.Friction && Kapi.nightMsg(pkg) && Kapi.pureOpen(pkg)) {
+            val end = Db.sessionEnd(pkg); val now0 = System.currentTimeMillis()
+            if (end > 0 && now0 - end < 10 * 60_000L) { showNightCard(pkg); return }
+        }
         if (d is Policy.Decision.Friction && d.over == null && !d.workOnly && Oturum.isLight(pkg)) {
             if (Oturum.checkins(pkg) < 2 && !Oturum.strictNow()) { showCheckin(pkg, browser = false); return }
             Oturum.expire(pkg)

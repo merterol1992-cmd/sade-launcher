@@ -249,7 +249,8 @@ object Kapi {
      * Telegram ve benzerleri (kanal, grup, haber, video) gece sosyal medya gibi ele alınır.
      */
     private val PURE = setOf("com.whatsapp", "com.whatsapp.w4b", "org.thoughtcrime.securesms", "com.turkcell.bip", "com.facebook.orca")
-    fun isPureMsg(pkg: String) = pkg in PURE
+    /** Telegram, kişi "yalnız mesajlaşma" dediyse WhatsApp gibi; kanal/video ya da ikisi dediyse değil */
+    fun isPureMsg(pkg: String) = pkg in PURE || (pkg in Auto.TELEGRAM && Auto.tgUse == 0)
 
     /** Uyku başlayalı kaç dakika oldu (uykuda değilse 0); 5 dk adımla geriye bakar, en çok 4 saat */
     fun sleepElapsedMin(now: Long = System.currentTimeMillis()): Int {
@@ -259,20 +260,40 @@ object Kapi {
         return m
     }
 
-    /** Saf mesajlaşmada kademe: uykunun ilk 2 saati (ör. 23:00–01:00) yumuşak, sonra tempo kuralı */
+    /**
+     * Gece saf mesajlaşma: beklemek yerine vicdan. Açılışta bekleme yok, 5 dk açılır; her 5 dk'da üstte bir kart
+     * ("uyku daha önemli") ve devam düğmesi. Gecelik toplam: uykunun ilk 2 saatinde 20 dk, sonra 5 dk.
+     * Toplam dolunca 60 sn bekleme ya da günlük acil hakkı.
+     */
     const val PURE_RAMP = 120
-    /** Bekleme: uyku başında 5 sn, 2 saatte tempoya göre 15/30/60 sn'ye çıkar */
-    fun pureWait(elapsedMin: Int, t: Int = tempo): Int {
-        val full = intArrayOf(15, 30, 60)[t.coerceIn(0, 2)]
-        val r = (elapsedMin.coerceIn(0, PURE_RAMP)).toFloat() / PURE_RAMP
-        return (5 + (full - 5) * r).toInt()
+    const val NIGHT_STEP = 5
+    fun nightCap(elapsedMin: Int): Int = if (elapsedMin < PURE_RAMP) 20 else 5
+
+    /** Bu gecenin anahtarı: uykunun başladığı günün tarihi (gece yarısını geçince değişmesin) */
+    private fun nightKey(): String {
+        val start = System.currentTimeMillis() - sleepElapsedMin() * 60_000L
+        return java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date(start))
     }
-    /** Süre: ilk 2 saatte 20 dk'ya kadar (WhatsApp hikâyeler dahil yetsin), sonra en çok 5 dk */
-    fun pureMins(elapsedMin: Int): IntArray = if (elapsedMin < PURE_RAMP) intArrayOf(5, 10, 20) else intArrayOf(1, 3, 5)
+    fun nightUsed(): Int = Db.flagStr("kapiNightMsg").split('|').let { if (it.getOrNull(0) == nightKey()) it.getOrNull(1)?.toIntOrNull() ?: 0 else 0 }
+    fun addNight(min: Int) { Db.setFlagStr("kapiNightMsg", "${nightKey()}|${nightUsed() + min}") }
+    /** Gecelik toplam dolmadı: bekleme yok, vicdan kartıyla devam */
+    fun pureOpen(pkg: String): Boolean = isPureMsg(pkg) && nightUsed() < nightCap(sleepElapsedMin())
+
+    private val NIGHT_LINES = listOf(
+        "Uyku daha önemli. Yarın daha güzel yazarsın.",
+        "Bu mesaj sabahı bekleyebilir mi?",
+        "Gece uzadıkça sabah namazı zorlaşır.",
+        "Konuşacağını yarın konuşursun; şimdi bırakmak da bir cevap.",
+        "Bedenin emanet; uykusu da hakkı.",
+        "Az sonra uyuyacaktın; hâlâ öyle mi?",
+    )
+    fun nightCardText(used: Int): String = "Gece · $used dk oldu. " + NIGHT_LINES[(used / NIGHT_STEP) % NIGHT_LINES.size]
+    fun nightGateText(pkg: String): String = if (pureOpen(pkg)) "Uyku saatindesin. Yazmak zorunda olduğun bir şey mi var? Kısaca yaz, sonra bırak."
+        else "Bu gecenin mesajlaşma süresi doldu (${nightUsed()} dk). Gerçekten gerekiyorsa 60 sn bekle ya da acil hakkını kullan."
 
     /** Gece mesajlaşma: bekleme (sn) ve en uzun süre (dk) */
-    fun nightMsgWait(pkg: String) = if (isPureMsg(pkg)) pureWait(sleepElapsedMin()) else if (tempo == 0) 30 else 60
-    fun nightMsgMins(pkg: String): IntArray = if (isPureMsg(pkg)) pureMins(sleepElapsedMin()) else if (tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
+    fun nightMsgWait(pkg: String) = if (isPureMsg(pkg)) (if (pureOpen(pkg)) 0 else 60) else if (tempo == 0) 30 else 60
+    fun nightMsgMins(pkg: String): IntArray = if (isPureMsg(pkg)) intArrayOf(NIGHT_STEP, NIGHT_STEP, NIGHT_STEP) else if (tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
 
     /**
      * Uykuda Serbest: Dengeli ve Kararlı'da yok. Yumuşak'ta gecede bir kez, 2 dk bekleme ve sebeple en çok 15 dk

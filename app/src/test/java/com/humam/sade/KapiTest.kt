@@ -159,18 +159,31 @@ class KapiTest : DbTestBase() {
         assertTrue(Kapi.isPureMsg("com.whatsapp")); assertFalse(Kapi.isPureMsg("org.telegram.messenger"))
     }
 
-    /** 23:00 yatış: başta 5 sn, 00:00'da ortada, 01:00'den sonra tempo bekleyişi */
-    @Test fun whatsAppWaitRampsOverTwoHours() {
-        assertEquals(5, Kapi.pureWait(0, 1))
-        assertEquals(17, Kapi.pureWait(60, 1))
-        assertEquals(30, Kapi.pureWait(120, 1)); assertEquals(30, Kapi.pureWait(200, 1))
-        assertEquals(15, Kapi.pureWait(200, 0)); assertEquals(60, Kapi.pureWait(200, 2))
+    /** Gecelik toplam: uykunun ilk 2 saatinde 20 dk, sonra 5 dk */
+    @Test fun nightCapShrinksAfterTwoHours() {
+        assertEquals(20, Kapi.nightCap(0)); assertEquals(20, Kapi.nightCap(119)); assertEquals(5, Kapi.nightCap(120))
     }
 
-    /** İlk 2 saatte 20 dk'ya kadar (hikâyeler dahil), sonra en çok 5 dk */
-    @Test fun whatsAppSessionShrinksAfterTwoHours() {
-        assertEquals(20, Kapi.pureMins(0).max()); assertEquals(20, Kapi.pureMins(119).max())
-        assertEquals(5, Kapi.pureMins(120).max())
+    /** Toplam dolmadıysa WhatsApp'ta bekleme yok, 5 dk; dolunca 60 sn */
+    @Test fun whatsAppOpensWithoutWaitUntilCap() {
+        assertEquals(0, Kapi.nightMsgWait("com.whatsapp")); assertEquals(5, Kapi.nightMsgMins("com.whatsapp").max())
+        Kapi.addNight(20)
+        assertEquals(20, Kapi.nightUsed())
+        assertFalse(Kapi.pureOpen("com.whatsapp"))
+        assertEquals(60, Kapi.nightMsgWait("com.whatsapp"))
+    }
+
+    /** Telegram "yalnız mesajlaşma" dendiyse WhatsApp gibi; kanal/video ya da ikisi dendiyse değil */
+    @Test fun telegramFollowsUse() {
+        val tg = "org.telegram.messenger"
+        Db.setFlagInt("tgUse", 1); assertTrue(Kapi.isPureMsg(tg))       // 0: mesajlaşma
+        Db.setFlagInt("tgUse", 2); assertFalse(Kapi.isPureMsg(tg))      // 1: kanal/video
+        Db.setFlagInt("tgUse", 3); assertFalse(Kapi.isPureMsg(tg))      // 2: ikisi de
+    }
+
+    @Test fun nightCardTextsVary() {
+        assertTrue(Kapi.nightCardText(5) != Kapi.nightCardText(10))
+        assertTrue(Kapi.nightCardText(15).contains("15 dk"))
     }
 
     @Test fun notSleepingMeansZeroElapsed() = assertEquals(0, Kapi.sleepElapsedMin())
