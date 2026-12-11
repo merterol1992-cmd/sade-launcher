@@ -178,7 +178,7 @@ object Reminders {
         }
         Goals.load(ctx)
         val task = Goals.find(id)
-        val group = task?.let { Goals.groupOf(it)?.name } ?: "Mühlet"
+        val group = task?.let { Goals.groupOf(it)?.name } ?: "Sadece Telefon"
         // saatli işte: "20:00 · Toplantı" ve "30 dk sonra"
         val title = if (task != null && task.at > 0)
             java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(task.at)) + " · " + text else text

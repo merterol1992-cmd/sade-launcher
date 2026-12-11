@@ -122,7 +122,7 @@ object Backup {
             }
         }
         if (!ok || (prefs.isEmpty() && docMap.length() == 0)) {
-            lastError = if (!ok) "Dosyada Mühlet imzası yok (başka bir .zip ya da yarım kalmış yedek olabilir)." else "Dosyada ne ayar ne kitap var."
+            lastError = if (!ok) "Dosyada Sadece Telefon imzası yok (başka bir .zip ya da yarım kalmış yedek olabilir)." else "Dosyada ne ayar ne kitap var."
             tmp.deleteRecursively(); tmpDocs.deleteRecursively(); return false
         }
         // yalnız kitaplar dosyası: ayarlara dokunmadan PDF'leri yerleştir, bağlantıları çevir

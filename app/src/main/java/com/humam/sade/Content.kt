@@ -71,16 +71,16 @@ object Content {
 
     /** Telefonun bir araç olduğunu hatırlatan kısa sözler (kartta ve bekleme ekranında). */
     val TOOL = listOf(
-        "Telefon bir araçtır. Onu sen kullan, o seni kullanmasın.\n— Mühlet",
-        "Neden açtığını hatırlıyor musun? İşini bitir ve çık.\n— Mühlet",
-        "Akışın sonu yok. Senin vaktinin var.\n— Mühlet",
-        "Bildirim beklesin. Sen bekleme.\n— Mühlet",
-        "Telefon cebinde dursun, gönlünde değil.\n— Mühlet",
-        "Ekrandaki hayatlara bakarken kendi hayatın geçiyor.\n— Mühlet",
-        "Kaydırdığın her dakikayı bir algoritma senin yerine planlıyor.\n— Mühlet",
-        "Bugün kime faydan dokundu? Ekrana değil, insana bak.\n— Mühlet",
-        "Başını kaldır. Karşındaki insan da bir nimet.\n— Mühlet",
-        "Boş vakit bir nimettir; onu doldurmak zorunda değilsin.\n— Mühlet"
+        "Telefon bir araçtır. Onu sen kullan, o seni kullanmasın.\n— Sadece Telefon",
+        "Neden açtığını hatırlıyor musun? İşini bitir ve çık.\n— Sadece Telefon",
+        "Akışın sonu yok. Senin vaktinin var.\n— Sadece Telefon",
+        "Bildirim beklesin. Sen bekleme.\n— Sadece Telefon",
+        "Telefon cebinde dursun, gönlünde değil.\n— Sadece Telefon",
+        "Ekrandaki hayatlara bakarken kendi hayatın geçiyor.\n— Sadece Telefon",
+        "Kaydırdığın her dakikayı bir algoritma senin yerine planlıyor.\n— Sadece Telefon",
+        "Bugün kime faydan dokundu? Ekrana değil, insana bak.\n— Sadece Telefon",
+        "Başını kaldır. Karşındaki insan da bir nimet.\n— Sadece Telefon",
+        "Boş vakit bir nimettir; onu doldurmak zorunda değilsin.\n— Sadece Telefon"
     )
 
     fun randomTool(): String = split(TOOL.random()).first

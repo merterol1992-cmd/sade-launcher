@@ -32,7 +32,7 @@ object Perms {
 
     fun items(ctx: Context): List<Item> {
         val list = mutableListOf(
-            Item("home", "Varsayılan ana ekran", "Mühlet'i ana ekranın yapar.", true,
+            Item("home", "Varsayılan ana ekran", "Sadece Telefon'u ana ekranın yapar.", true,
                 { if (isDefaultHome(it)) State.OK else State.MISSING }, { openHome(it) }),
             Item("a11y", "Odak servisi", "Engelleme, bekleme ekranı, sayaç, oturum süresi, kısa video sayımı, çift dokunla kilit.", true,
                 { if (FocusService.instance != null) State.OK else State.MISSING },
@@ -107,7 +107,7 @@ object Perms {
     // ---------------------------------------------------------------- açık bilgilendirme
 
     private const val ACCESSIBILITY_TEXT =
-        "Mühlet, Android'in Erişilebilirlik hizmetini yalnızca şunlar için kullanır:\n\n" +
+        "Sadece Telefon, Android'in Erişilebilirlik hizmetini yalnızca şunlar için kullanır:\n\n" +
             "• O an hangi uygulamanın önde olduğunu öğrenmek\n" +
             "• Sınır koyduğun uygulamada bekleme ekranını göstermek ya da seni ana ekrana döndürmek\n" +
             "• Sayaç ve ilerleme çubuğunu ekranın üstünde göstermek\n" +
@@ -119,15 +119,15 @@ object Perms {
             "Bunun için yalnızca öndeki uygulamanın adını, sınır koyduğun uygulamalarda ekrandaki bölümlerin teknik iç adlarını ve tarayıcıda adres çubuğundaki site adını okur. " +
             "Yazdıklarını, mesajlarını, şifrelerini ve ekrandaki yazıları okumaz, kaydetmez.\n\n" +
             "Telefonda yalnızca günlük sayaçlar tutulur. Hiçbir veri telefondan çıkmaz; uygulamanın internet izni yoktur.\n\n" +
-            "Kabul edersen Android ayarları açılır; \"Mühlet · Odak\" hizmetini açman gerekir."
+            "Kabul edersen Android ayarları açılır; \"Sadece Telefon · Odak\" hizmetini açman gerekir."
 
     private const val USAGE_TEXT =
-        "Mühlet, Android'in kullanım kayıtlarını (hangi uygulamada ne kadar süre geçtiği) yalnızca ekran süreni, günlük limitlerini ve haftalık raporunu göstermek için okur.\n\n" +
+        "Sadece Telefon, Android'in kullanım kayıtlarını (hangi uygulamada ne kadar süre geçtiği) yalnızca ekran süreni, günlük limitlerini ve haftalık raporunu göstermek için okur.\n\n" +
             "Bu bilgiler yalnızca telefonunda işlenir; hiçbir yere gönderilmez, uygulamanın internet izni yoktur.\n\n" +
-            "Devam edersen Android ayarları açılır; listeden Mühlet'i bulup izni aç."
+            "Devam edersen Android ayarları açılır; listeden Sadece Telefon'u bulup izni aç."
 
     private const val NOTIF_TEXT =
-        "Mühlet, bildirimlerini yalnızca şunlar için okur:\n\n" +
+        "Sadece Telefon, bildirimlerini yalnızca şunlar için okur:\n\n" +
             "• Seçtiğin modlarda (Odak, Namaz, Uyku) bildirimleri bekletmek\n" +
             "• Öncelikli uygulamaların bildirimlerini her zaman geçirmek\n" +
             "• Bildirimleri Bugün sayfasında toplu göstermek\n\n" +
@@ -191,7 +191,7 @@ object Perms {
         if (Db.flag("a11yConsent") || Db.flag("disclosed_a11y")) { openAccessibilityNow(a); return }
         android.app.AlertDialog.Builder(a, Look.dialogTheme)
             .setTitle("Erişilebilirlik izni")
-            .setMessage("Mühlet, erişilebilirlik iznini (AccessibilityService API) şunlar için kullanır:\n\n" +
+            .setMessage("Sadece Telefon, erişilebilirlik iznini (AccessibilityService API) şunlar için kullanır:\n\n" +
                 "• Hangi uygulamanın açıldığını görüp senin kurduğun engel, bekleme ekranı ve sürelerini uygulamak\n" +
                 "• Açık uygulamanın üstünde süre sayacını ve uyarıları göstermek\n" +
                 "• Instagram, YouTube gibi uygulamalarda kısa video (Reels, Shorts) bölümüne geçildiğini, kaydırılan bölümün adından anlamak\n" +

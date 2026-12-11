@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Mühlet</string>
-    <string name="focus_label">Mühlet · Odak</string>
+    <string name="app_name">Sadece Telefon</string>
+    <string name="focus_label">Sadece Telefon · Odak</string>
     <string name="focus_desc">Sınır koyduğun uygulamalar öne geldiğinde bekleme ekranını gösterir ya da seni ana ekrana döndürür, kullanım süresini üstte ince bir çubukla gösterir, kısa videoları sayar, gerekli uygulamalarda süre dolunca yoklar, kendi uyku saatinde mesajlaşma uygulamalarını bekletir, tarayıcıda dikkat dağıtıcı siteleri tanır ve ana ekrana çift dokununca telefonu kilitler. Yalnızca öndeki uygulamanın adını, ekran bölümlerinin teknik iç adlarını ve tarayıcıda adres çubuğundaki site adını okur; yazdıklarını ve mesajlarını okumaz. Hiçbir veri telefondan çıkmaz.</string>
 </resources>

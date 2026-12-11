@@ -21,7 +21,7 @@ object Crash {
             runCatching {
                 val ver = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: ""
                 val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw))
-                val txt = "Mühlet $ver · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n" +
+                val txt = "Sadece Telefon $ver · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n" +
                     java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + " · iş parçacığı: ${t.name}\n\n" + sw
                 file(app).writeText(txt.take(6000))
             }

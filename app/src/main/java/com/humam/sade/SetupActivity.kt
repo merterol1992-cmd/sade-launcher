@@ -142,18 +142,18 @@ class SetupActivity : BaseActivity() {
         if (!Db.flag("setupDone")) list += Step("theme", "Hoş geldin",
             "Türkiye'de kısa videoya (Reels, Shorts, TikTok) haftada ortalama 8 saat 13 dakika gidiyor; dünya ortalaması 6 saat 39 dakika. " +
                 "Medya kullanırken zamanın geçtiğini fark etmediğini söyleyenler dört kişiden birinden fazla (%28).\n\n" +
-                "Mühlet, sana verilen süre demek; bu uygulama o saatleri geri almak için. Önce görünümünü seç; sonra birkaç izinle kurulumu bitirelim.",
+                "Sadece Telefon bu saatleri geri almak için. Önce görünümünü seç; sonra birkaç izinle kurulumu bitirelim.",
             listOf(), "Bu temayla devam", { null }, { },
             extra = { s -> s.themeChooser() })
         list += Step("home", "Ana ekranın olsun",
-            "Telefonu açınca ilk Mühlet karşılasın. İstediğin zaman eski ana ekranına dönebilirsin.",
-            listOf("Aşağıdaki düğmeye bas.", "Çıkan listede \"Mühlet\"i seç.", if (samsung || xi) "\"Varsayılan olarak ayarla\" ya da \"Her zaman\"a bas." else "\"Varsayılan olarak ayarla\"ya bas."),
+            "Telefonu açınca ilk Sadece Telefon karşılasın. İstediğin zaman eski ana ekranına dönebilirsin.",
+            listOf("Aşağıdaki düğmeye bas.", "Çıkan listede \"Sadece Telefon\"u seç.", if (samsung || xi) "\"Varsayılan olarak ayarla\" ya da \"Her zaman\"a bas." else "\"Varsayılan olarak ayarla\"ya bas."),
             "Ana ekran yap", { Perms.isDefaultHome(it) }, { a -> Perms.items(a).first { it.id == "home" }.open(a) })
         // Android 13+: mağaza dışı kurulumda Erişilebilirlik ve Bildirim okuma kilitli gelir; önce bu kilit açılır
         if (Build.VERSION.SDK_INT >= 33 && sideloaded(this)) list += Step("restrict", "Önce kilidi aç",
             "Android, Play Store dışından kurulan uygulamalarda bazı izinleri kilitli getirir. Bu kilit bir kez açılır; sonraki adımlar normal çalışır.",
             listOfNotNull(
-                "\"1. Dene\"ye bas; açılan sayfada \"Mühlet · Odak\" anahtarına dokun.",
+                "\"1. Dene\"ye bas; açılan sayfada \"Sadece Telefon · Odak\" anahtarına dokun.",
                 "\"Kısıtlanmış ayar\" uyarısı çıkacak: \"Tamam\" de ve buraya dön.",
                 "\"2. Kilidi aç\"a bas; açılan uygulama bilgisinde sağ üstteki ⋮ (üç nokta) › \"Kısıtlanmış ayarlara izin ver\".",
                 if (xi) "Xiaomi'de ⋮ yoksa: aynı sayfada aşağı kaydır, \"Kısıtlanmış ayarlara izin ver\" satırını ara." else null,
@@ -168,8 +168,8 @@ class SetupActivity : BaseActivity() {
                 "Yazdıklarını, mesajlarını, şifrelerini okumaz, kaydetmez. Uygulamanın internet izni yoktur; hiçbir veri telefondan çıkmaz.",
             listOfNotNull(
                 "Aşağıdaki düğmeye bas.",
-                if (Build.VERSION.SDK_INT >= 33) "Açılan sayfada \"Mühlet · Odak\" anahtarını aç." else
-                    (if (samsung) "\"Yüklü uygulamalar\"a gir, \"Mühlet · Odak\"ı seç, anahtarı aç." else "Listede \"Mühlet · Odak\"ı bul, gir, anahtarı aç."),
+                if (Build.VERSION.SDK_INT >= 33) "Açılan sayfada \"Sadece Telefon · Odak\" anahtarını aç." else
+                    (if (samsung) "\"Yüklü uygulamalar\"a gir, \"Sadece Telefon · Odak\"ı seç, anahtarı aç." else "Listede \"Sadece Telefon · Odak\"ı bul, gir, anahtarı aç."),
                 if (xi) "Xiaomi 10 saniyelik bir uyarı gösterir: süre bitince \"Tamam\"a bas." else null,
                 "\"İzin ver\"e bas. Bu ekran kendiliğinden geri gelir."
             ),
@@ -178,17 +178,17 @@ class SetupActivity : BaseActivity() {
             extra = { s -> s.restrictedHelp() })
         list += Step("usage", "Kullanım süresini görsün",
             "Hangi uygulamada ne kadar kaldığını sayar: günlük haklar, raporlar ve Akıllı planlama bununla çalışır. Bilgiler telefonda kalır.",
-            listOf("Aşağıdaki düğmeye bas.", "Listeden \"Mühlet\"i bul ve dokun.", "\"Kullanım erişimine izin ver\" anahtarını aç.", "Bu ekran kendiliğinden geri gelir; gelmezse geri tuşuna bas."),
+            listOf("Aşağıdaki düğmeye bas.", "Listeden \"Sadece Telefon\"u bul ve dokun.", "\"Kullanım erişimine izin ver\" anahtarını aç.", "Bu ekran kendiliğinden geri gelir; gelmezse geri tuşuna bas."),
             "Kabul ediyorum, aç", { Usage.granted(it) },
             { a -> a.safeStart(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) })
         list += Step("notif", "Bildirimleri bekletebilsin",
             "Odak, namaz ve uyku saatlerinde bildirimleri sessizce bekletir; sonra Bugün sayfasında toplu gösterir. Öncelikli kişiler her zaman geçer.\n\nBildirim içerikleri kaydedilmez, hiçbir yere gönderilmez.",
-            listOf("Aşağıdaki düğmeye bas.", "\"Mühlet\" anahtarını aç.", "\"İzin ver\"e bas. Bu ekran kendiliğinden geri gelir."),
+            listOf("Aşağıdaki düğmeye bas.", "\"Sadece Telefon\" anahtarını aç.", "\"İzin ver\"e bas. Bu ekran kendiliğinden geri gelir."),
             "Kabul ediyorum, aç", { NotifService.granted(it) },
             { a -> Perms.openNotifAccess(a) },
             extra = { s -> s.restrictedHelp() })
         list += Step("battery", "Arka planda kapanmasın",
-            "Telefon pil için uygulamaları kapatabilir; kapanırsa kurallar durur. Mühlet çok az pil kullanır.",
+            "Telefon pil için uygulamaları kapatabilir; kapanırsa kurallar durur. Sadece Telefon çok az pil kullanır.",
             listOf("Aşağıdaki düğmeye bas.", "Çıkan pencerede \"İzin ver\"e bas."),
             "Kısıtlamayı kaldır", { Perms.ignoringBattery(it) }, { a -> Perms.items(a).first { it.id == "battery" }.open(a) })
         if (xi) list += Step("xiaomi", "Xiaomi ayarları",
@@ -197,11 +197,11 @@ class SetupActivity : BaseActivity() {
             "Hepsini yaptım", { null }, { },
             extra = { s -> s.xiaomiButtons() })
         list += Step("recents", "Son uygulamalarda kilitle",
-            "Son uygulamalar ekranında \"Tümünü temizle\"ye basınca telefon Mühlet'i de kapatıyor; ana ekran kapanıp yeniden açılıyor ve kurallar bir süre duruyor. Kartı kilitlersen temizlemede kapanmaz.",
-            if (xi) listOf("Aşağıdaki düğmeye bas: \"Mühlet · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas (kare tuş ya da alttan yukarı kaydırıp bekle).",
-                "\"Mühlet\" kartını basılı tut (ya da aşağı çek) ve kilit simgesine dokun.", "Buraya dön, \"Yaptım\"a bas.")
-            else listOf("Aşağıdaki düğmeye bas: \"Mühlet · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas.",
-                "\"Mühlet\" kartının simgesine ya da kartın kendisine basılı tut; \"Kilitle\" ya da \"Açık tut\" seçeneğini seç (telefonunda varsa).", "Buraya dön, \"Yaptım\"a bas."),
+            "Son uygulamalar ekranında \"Tümünü temizle\"ye basınca telefon Sadece Telefon'u da kapatıyor; ana ekran kapanıp yeniden açılıyor ve kurallar bir süre duruyor. Kartı kilitlersen temizlemede kapanmaz.",
+            if (xi) listOf("Aşağıdaki düğmeye bas: \"Sadece Telefon · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas (kare tuş ya da alttan yukarı kaydırıp bekle).",
+                "\"Sadece Telefon\" kartını basılı tut (ya da aşağı çek) ve kilit simgesine dokun.", "Buraya dön, \"Yaptım\"a bas.")
+            else listOf("Aşağıdaki düğmeye bas: \"Sadece Telefon · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas.",
+                "\"Sadece Telefon\" kartının simgesine ya da kartın kendisine basılı tut; \"Kilitle\" ya da \"Açık tut\" seçeneğini seç (telefonunda varsa).", "Buraya dön, \"Yaptım\"a bas."),
             "Kilit kartını aç", { if (Db.flag("recentLock")) true else null }, { a -> LockActivity.open(a) })
         if (Build.VERSION.SDK_INT >= 33) list += Step("post", "Hatırlatmalar gelebilsin",
             "Ezan, görev ve akıllı hatırlatmalar bildirim olarak gelsin.",
