@@ -190,6 +190,9 @@ class NotifService : NotificationListenerService() {
     private fun alertPriority(s: StatusBarNotification) {
         val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
         if (nm.currentInterruptionFilter == android.app.NotificationManager.INTERRUPTION_FILTER_ALL) return
+        // Android mesajı zaten geçirdiyse (Rahatsız Etmeyin ayarı bu kişiye izin veriyor) ikinci kez öttürme
+        val passes = runCatching { Ranking().let { r -> currentRanking.getRanking(s.key, r) && r.matchesInterruptionFilter() } }.getOrDefault(false)
+        if (passes) return
         val ex = s.notification.extras
         val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: return
         val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
