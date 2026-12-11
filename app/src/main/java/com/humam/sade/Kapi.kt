@@ -186,7 +186,7 @@ object Kapi {
     private fun run(ctx: android.content.Context, p: Pending) {
         when (p.kind) {
             "stop" -> Smart.stop()
-            "profile" -> { Smart.profile = Smart.Profile.from(JSONObject(p.arg)); Smart.rebuild(ctx) }
+            "profile" -> { val pr = Smart.Profile.from(JSONObject(p.arg)); Smart.profile = pr; Smart.applyDays(pr); Smart.rebuild(ctx) }
             "period" -> { val o = JSONObject(p.arg); Smart.startPeriod(ctx, o.getString("n"), o.getInt("wk"), o.getInt("sl"), o.optBoolean("wo"), o.getInt("d")) }
         }
     }

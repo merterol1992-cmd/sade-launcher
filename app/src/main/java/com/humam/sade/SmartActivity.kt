@@ -80,6 +80,7 @@ class SmartActivity : BaseActivity() {
         homeMode = false; viewOnly = false; weekly = false
         prof = if (Smart.hasProfile) Smart.profile else Smart.Profile()
         if (fresh && !Smart.hasProfile) prof.role = -1
+        prof.days = IntArray(3) { Db.catDaysPending(Smart.DAY_CATS[it]) ?: Db.catDays(Smart.DAY_CATS[it]) }
         pages.clear()
         pages += { pIntro() }
         pages += { pRole() }
@@ -311,6 +312,29 @@ class SmartActivity : BaseActivity() {
         }
         body.addView(row)
         note("Bu son hedefin. Plan buraya birden değil, haftalık adımlarla gider.", Look.gray)
+        val has = Smart.DAY_CATS.map { k -> Apps.cache.any { Auto.kindOf(it.pkg) == k } }
+        if (has[2]) {
+            space(18)
+            label2("Oyuna günde en fazla ne kadar?")
+            val gr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val gm = if (prof.gameMin > 0) prof.gameMin else Plan.target(Auto.GAME)
+            Smart.AMOUNTS.forEach { m ->
+                gr.addView(chip(if (m >= 60) "${m / 60} sa" + (if (m % 60 > 0) " ${m % 60}" else "") else "$m dk", gm == m) { prof.gameMin = m; render() },
+                    LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+            }
+            body.addView(gr)
+        }
+        val d = prof.days
+        if (d != null && has.any { it }) {
+            space(18)
+            label2("Hangi günler açık?")
+            Smart.DAY_CATS.forEachIndexed { i, k ->
+                if (!has[i]) return@forEachIndexed
+                body.addView(label(Auto.kindName(k), 15f).apply { setPadding(0, dp(10), 0, 0) })
+                body.addView(dayChips(d[i]) { d[i] = it })
+            }
+            note("Seçmediğin günde o tür hiç açılmaz; açık günlerde saatlerini plan, süresini yukarıdaki hedef belirler. Ör. oyun yalnız Cumartesi ve Pazar. Gün eklemek bir gevşetmedir: plan kuruluysa 24 saat sonra geçerli olur.", Look.gray)
+        }
     }
 
     private fun pGoals() {
@@ -594,7 +618,7 @@ class SmartActivity : BaseActivity() {
                 val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
                 val hadEdit = BugunPlan.edited()
                 if (reanswer && !hadEdit) BugunPlan.saveRaw(BugunPlan.base(cal), cal)       // eski numaralarla; apply çevirir
-                Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first)
+                Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first); Smart.applyDays(prof)
                 var msg = if (weekly || first) "Plan başladı" else "Plan güncellendi"
                 if (reanswer) {
                     val old = BugunPlan.current(cal); val nb = BugunPlan.base(cal)
@@ -627,6 +651,8 @@ class SmartActivity : BaseActivity() {
         val fo = freeHours(cur); val fn = freeHours(pl)
         if (cur != null && fn > fo) out += "haftada ${fn - fo} saat daha serbest"
         if ((prof.needed - old.needed).isNotEmpty()) out += "${(prof.needed - old.needed).size} uygulama gerekli olarak eklendi"
+        prof.days?.let { d -> Smart.DAY_CATS.forEachIndexed { i, k -> val add = d[i] and Db.catDays(k).inv()
+            if (add != 0) out += "${Auto.kindName(k).lowercase(java.util.Locale("tr"))} ${Veli.daysText(add)} açılıyor" } }
         return out.joinToString(", ")
     }
     private fun looserThanNow(pl: JSONObject) = Smart.current != null && looserWhy(pl).isNotEmpty()
@@ -656,6 +682,10 @@ class SmartActivity : BaseActivity() {
                 addView(label("${Smart.hh(sg.from)}–${Smart.hh(sg.to)}  ·  ${sg.name}" + if (sg.now) "  (şimdi)" else "", 16f, if (sg.now) Look.accent else Look.fg))
                 addView(label(sg.what, 13f, Look.gray))
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        }
+        // kategori günleri (yalnız telefonda olan türler; her gün açık olanlar yazılmaz)
+        Smart.DAY_CATS.filter { k -> Db.catDays(k) != 127 && Apps.cache.any { Auto.kindOf(it.pkg) == k } }.takeIf { it.isNotEmpty() }?.let { ks ->
+            note("Açık günler: " + ks.joinToString(" · ") { k -> "${Auto.kindName(k).lowercase(java.util.Locale("tr"))} ${Veli.daysText(Db.catDays(k))}" + if (!Veli.open(k)) " (bugün kapalı)" else "" }, Look.fg)
         }
         // tempo, bekleyen istek (24 saat), acil durum hakkı
         note("Tempo: ${Kapi.NAMES[Kapi.tempo]} · bugün Serbest için ${Kapi.freeLeft()}/${Kapi.budget()} dk" + if (Kapi.strict) " · ${Kapi.countToday()}/${Kapi.CAP} gevşetme · bu ay ${Kapi.acilLeft()} acil durum hakkı" else "", Look.gray)

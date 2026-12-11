@@ -55,10 +55,15 @@ object Smart {
         var shift = 0
         /** Vardiyalar: [iş başı, iş sonu, yatış, kalkış] (en çok 3) */
         val shifts: MutableList<IntArray> = ArrayList()
+        /** Oyun için günlük hedef (dk); -1: sorulmadı, varsayılan hedef */
+        var gameMin = -1
+        /** Sorularda seçilen açık günler [sosyal, video, oyun]; uygulanınca kategori ayarına yazılır ve profilden silinir */
+        var days: IntArray? = null
 
         fun copy(): Profile = Profile(role, workDays, workStart, workEnd, wake, sleep, windows, socialMin, goals, tempo).also {
             it.needed.addAll(needed); it.breaks.addAll(breaks.map { b -> b.copyOf() }); it.brSet = brSet; winT.copyInto(it.winT)
             it.shift = shift; it.shifts.addAll(shifts.map { s -> s.copyOf() })
+            it.gameMin = gameMin; it.days = days?.copyOf()
         }
 
         /** Vardiyalıda o haftanın gününe düşen vardiyayla profil (önümüzdeki 7 gün; izin: o gün iş yok) */
@@ -94,6 +99,7 @@ object Smart {
             .put("br", JSONArray().apply { breaks.forEach { put(JSONArray().put(it[0]).put(it[1])) } }).put("brs", brSet)
             .put("wt", JSONArray().apply { winT.forEach { put(it) } })
             .put("sh", shift).put("shs", JSONArray().apply { shifts.forEach { s -> put(JSONArray().apply { s.forEach { put(it) } }) } })
+            .put("gm", gameMin).apply { days?.let { d -> put("cd", JSONArray().apply { d.forEach { put(it) } }) } }
         companion object {
             fun from(o: JSONObject) = Profile(o.optInt("r", -1), o.optInt("wd", 0x1F), o.optInt("ws", 510), o.optInt("we", 930),
                 o.optInt("wk", 420), o.optInt("sl", 1380), o.optInt("w"), o.optInt("sm", 60), o.optInt("g"), o.optInt("t", 1)).apply {
@@ -103,6 +109,8 @@ object Smart {
                 o.optJSONArray("wt")?.let { a -> for (i in 0 until minOf(8, a.length())) winT[i] = a.optInt(i, -1) }
                 shift = o.optInt("sh")
                 o.optJSONArray("shs")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { b -> if (b.length() == 4) shifts += IntArray(4) { b.optInt(it) } } }
+                gameMin = o.optInt("gm", -1)
+                o.optJSONArray("cd")?.let { a -> if (a.length() == 3) days = IntArray(3) { a.optInt(it, 127) } }
             }
         }
     }
@@ -523,7 +531,7 @@ object Smart {
             val k = Auto.kindOf(st.pkg)
             // gerekli iletişim uygulamalarına hak konmaz; gerekli ama dikkat dağıtıcı olanlara konur (iş/ders oturumu haktan düşmez)
             if (st.avg < 15 || (st.pkg in p.needed && k != Auto.SOCIAL && k != Auto.VIDEO && k != Auto.GAME)) continue
-            val tgt = if (k == Auto.SOCIAL || k == Auto.VIDEO) p.socialMin else Plan.target(k)
+            val tgt = if (k == Auto.SOCIAL || k == Auto.VIDEO) p.socialMin else if (k == Auto.GAME && p.gameMin > 0) p.gameMin else Plan.target(k)
             val floor = max(Plan.MIN_FLOOR, r5(tgt * st.avg.toDouble() / maxOf(1, kindAvg[k] ?: 1)))
             val c = prevLim[st.pkg] ?: 0
             val ok = week7.count { it.min(st.pkg) <= (if (c > 0) c else st.avg) }
@@ -769,6 +777,17 @@ object Smart {
     }
 
     /** Planı mevcut kademeyle yeniden kurar (hafta sayacı değişmez). Ağır: arka planda çağır. */
+    /** Gün sorusu kategorilerin sırası (Profile.days) */
+    val DAY_CATS = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME)
+
+    /** Sorularda seçilen günleri kategori ayarına yaz; profilde tutma (Ayarlar'daki değişikliği sonra ezmesin) */
+    fun applyDays(p: Profile) {
+        val d = p.days ?: return
+        DAY_CATS.forEachIndexed { i, k -> if (d[i] != Db.catDays(k) || Db.catDaysPending(k) != null) Db.setCatDays(k, d[i]); Veli.setAsked(k) }
+        p.days = null
+        profile = profile.also { it.days = null }
+    }
+
     fun rebuild(ctx: Context) {
         val p = effectiveProfile()
         val a = analyze(ctx, p)
