@@ -164,8 +164,9 @@ class KapiTest : DbTestBase() {
         assertEquals(20, Kapi.nightCap(0)); assertEquals(20, Kapi.nightCap(119)); assertEquals(5, Kapi.nightCap(120))
     }
 
-    /** Toplam dolmadıysa WhatsApp'ta bekleme yok, 5 dk; dolunca 60 sn */
+    /** Kararlı: toplam dolmadıysa WhatsApp'ta bekleme yok, 5 dk; dolunca 60 sn */
     @Test fun whatsAppOpensWithoutWaitUntilCap() {
+        tempo(2)
         assertEquals(0, Kapi.nightMsgWait("com.whatsapp")); assertEquals(5, Kapi.nightMsgMins("com.whatsapp").max())
         Kapi.addNight(20)
         assertEquals(20, Kapi.nightUsed())
