@@ -149,8 +149,29 @@ class KapiTest : DbTestBase() {
         assertFalse(Kapi.isMsg("com.google.android.dialer")); assertFalse(Kapi.isMsg("com.instagram.android"))
     }
 
-    @Test fun nightMessagingLimits() {
-        tempo(0); assertEquals(30, Kapi.nightMsgWait()); assertEquals(10, Kapi.nightMsgMins().max())
-        tempo(1); assertEquals(60, Kapi.nightMsgWait()); assertEquals(5, Kapi.nightMsgMins().max())
+    @Test fun telegramNightLimits() {
+        val tg = "org.telegram.messenger"
+        tempo(0); assertEquals(30, Kapi.nightMsgWait(tg)); assertEquals(10, Kapi.nightMsgMins(tg).max())
+        tempo(1); assertEquals(60, Kapi.nightMsgWait(tg)); assertEquals(5, Kapi.nightMsgMins(tg).max())
     }
+
+    @Test fun whatsAppIsPureTelegramIsNot() {
+        assertTrue(Kapi.isPureMsg("com.whatsapp")); assertFalse(Kapi.isPureMsg("org.telegram.messenger"))
+    }
+
+    /** 23:00 yatış: başta 5 sn, 00:00'da ortada, 01:00'den sonra tempo bekleyişi */
+    @Test fun whatsAppWaitRampsOverTwoHours() {
+        assertEquals(5, Kapi.pureWait(0, 1))
+        assertEquals(17, Kapi.pureWait(60, 1))
+        assertEquals(30, Kapi.pureWait(120, 1)); assertEquals(30, Kapi.pureWait(200, 1))
+        assertEquals(15, Kapi.pureWait(200, 0)); assertEquals(60, Kapi.pureWait(200, 2))
+    }
+
+    /** İlk 2 saatte 20 dk'ya kadar (hikâyeler dahil), sonra en çok 5 dk */
+    @Test fun whatsAppSessionShrinksAfterTwoHours() {
+        assertEquals(20, Kapi.pureMins(0).max()); assertEquals(20, Kapi.pureMins(119).max())
+        assertEquals(5, Kapi.pureMins(120).max())
+    }
+
+    @Test fun notSleepingMeansZeroElapsed() = assertEquals(0, Kapi.sleepElapsedMin())
 }

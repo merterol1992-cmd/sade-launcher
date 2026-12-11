@@ -172,7 +172,8 @@ object Policy {
         // uyku diliminde mesajlaşma (arama, rehber, SMS hariç): Kararlı'da kapalı (yalnız 5 dk acil), diğerlerinde bekleme ve kısa süre
         if (isSleep(a.mode) && Kapi.isMsg(pkg)) {
             val why = "Uyku saati: mesajlar sabaha kalabilir."
-            if (Kapi.tempo == 2) return Decision.Block(why, a.until)
+            // Kararlı'da kanallı/videolu olanlar (Telegram) kapalı; WhatsApp gibi saf mesajlaşma kişiler gibi: bekletilir
+            if (Kapi.tempo == 2 && !Kapi.isPureMsg(pkg)) return Decision.Block(why, a.until)
             if (!Db.sessionActive(pkg, now)) return Decision.Friction(false, reason = why)
             return Decision.Allow
         }

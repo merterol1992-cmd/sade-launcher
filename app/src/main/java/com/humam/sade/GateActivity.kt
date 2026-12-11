@@ -80,7 +80,7 @@ class GateActivity : BaseActivity() {
         val ready = countdownDone && ((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))
         val nightMsg = Kapi.nightMsg(pkg)
         val work = !nightMsg && isWorkIntent(choice) && Db.workCap > 0
-        val mins = if (nightMsg) Kapi.nightMsgMins()       // gece mesajlaşma: kısa
+        val mins = if (nightMsg) Kapi.nightMsgMins(pkg)       // gece mesajlaşma: kısa
             else if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
             else if (work) intArrayOf(30, 60, 120) else if (over != null) intArrayOf(5, 10, 15) else intArrayOf(2, 5, 15)
         val workLeft = if (work) workLeftMin() else 0
@@ -188,7 +188,7 @@ class GateActivity : BaseActivity() {
         left = (base + count * 5).coerceAtMost(120)
         // ek süre: her seferinde daha uzun bekleme (30, 60, 90 … sn)
         over?.let { left = (30 + Smart.extCount(it) * 30).coerceAtMost(180) }
-        if (Kapi.nightMsg(pkg)) left = Kapi.nightMsgWait()
+        if (Kapi.nightMsg(pkg)) left = Kapi.nightMsgWait(pkg)
 
         // iki sayfa, sağa-sola: 1) dur, nefes al, zikir, niyet, süre  2) nasihat ve bilgiler
         val pager = HPager(this)

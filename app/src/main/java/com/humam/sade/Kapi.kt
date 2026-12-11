@@ -244,9 +244,35 @@ object Kapi {
     /** Uyku diliminde mesajlaşma uygulaması mı (arama, rehber, SMS hariç) */
     fun isMsg(pkg: String): Boolean = Auto.reportKind(pkg) == Auto.COMM && !Auto.isPhoneComm(pkg)
     fun nightMsg(pkg: String): Boolean = isMsg(pkg) && runCatching { Policy.isSleep(Policy.current().mode) }.getOrDefault(false)
+    /**
+     * Saf mesajlaşma (kişilerle yazışma, rehber gibi): WhatsApp, Signal, BiP, Messenger.
+     * Telegram ve benzerleri (kanal, grup, haber, video) gece sosyal medya gibi ele alınır.
+     */
+    private val PURE = setOf("com.whatsapp", "com.whatsapp.w4b", "org.thoughtcrime.securesms", "com.turkcell.bip", "com.facebook.orca")
+    fun isPureMsg(pkg: String) = pkg in PURE
+
+    /** Uyku başlayalı kaç dakika oldu (uykuda değilse 0); 5 dk adımla geriye bakar, en çok 4 saat */
+    fun sleepElapsedMin(now: Long = System.currentTimeMillis()): Int {
+        if (!sleepNow(now)) return 0
+        var m = 0
+        while (m < 240 && sleepNow(now - (m + 5) * 60_000L)) m += 5
+        return m
+    }
+
+    /** Saf mesajlaşmada kademe: uykunun ilk 2 saati (ör. 23:00–01:00) yumuşak, sonra tempo kuralı */
+    const val PURE_RAMP = 120
+    /** Bekleme: uyku başında 5 sn, 2 saatte tempoya göre 15/30/60 sn'ye çıkar */
+    fun pureWait(elapsedMin: Int, t: Int = tempo): Int {
+        val full = intArrayOf(15, 30, 60)[t.coerceIn(0, 2)]
+        val r = (elapsedMin.coerceIn(0, PURE_RAMP)).toFloat() / PURE_RAMP
+        return (5 + (full - 5) * r).toInt()
+    }
+    /** Süre: ilk 2 saatte 20 dk'ya kadar (WhatsApp hikâyeler dahil yetsin), sonra en çok 5 dk */
+    fun pureMins(elapsedMin: Int): IntArray = if (elapsedMin < PURE_RAMP) intArrayOf(5, 10, 20) else intArrayOf(1, 3, 5)
+
     /** Gece mesajlaşma: bekleme (sn) ve en uzun süre (dk) */
-    fun nightMsgWait() = if (tempo == 0) 30 else 60
-    fun nightMsgMins(): IntArray = if (tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
+    fun nightMsgWait(pkg: String) = if (isPureMsg(pkg)) pureWait(sleepElapsedMin()) else if (tempo == 0) 30 else 60
+    fun nightMsgMins(pkg: String): IntArray = if (isPureMsg(pkg)) pureMins(sleepElapsedMin()) else if (tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
 
     /**
      * Uykuda Serbest: Dengeli ve Kararlı'da yok. Yumuşak'ta gecede bir kez, 2 dk bekleme ve sebeple en çok 15 dk

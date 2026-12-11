@@ -69,7 +69,15 @@ class PolicyTest : DbTestBase() {
 
     @Test fun nightMessagingWaitsInSoft() { tempo(0); sleep(); assertFriction(WA) }
 
-    @Test fun nightMessagingBlockedInStrict() { tempo(2); sleep(); assertBlock(WA) }
+    private val TG = "org.telegram.messenger"
+
+    /** WhatsApp kişiler gibi: Kararlı'da da kapanmaz, bekletilir */
+    @Test fun nightWhatsAppWaitsEvenInStrict() { tempo(2); sleep(); assertFriction(WA) }
+
+    /** Telegram kanallar/videolar: Kararlı'da gece kapalı */
+    @Test fun nightTelegramBlockedInStrict() { tempo(2); sleep(); assertBlock(TG) }
+
+    @Test fun nightTelegramWaitsInBalanced() { sleep(); assertFriction(TG) }
 
     @Test fun nightMessagingSessionAllows() {
         sleep(); Db.setSession(WA, now() - MIN, now() + 4 * MIN)
