@@ -162,7 +162,7 @@ object Look {
             7 -> { // Canlı: arka plan pencereden (Wall); kartlar yarı saydam cam
                 bg = Color.rgb(12, 14, 22); fg = Color.WHITE
                 gray = Color.rgb(205, 210, 222); dim = Color.rgb(128, 134, 150)
-                card = Color.argb(105, 8, 10, 18); cardStroke = Color.argb(46, 255, 255, 255)
+                card = Color.argb(80, 10, 12, 24); cardStroke = Color.argb(60, 255, 255, 255)
                 accent = Color.rgb(130, 190, 255)
             }
             6 -> { // Çerçeve: koyu zemin, gri-siyah kart, renkli çerçeve
@@ -641,7 +641,7 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
             T(0xFF111217.toInt(), 0xFF1F2530.toInt(), 0xFFF0F1F5.toInt(), 0xFF9EA2AF.toInt(), 0xFF78AFF5.toInt()),
             T(0xFFFAF8F5.toInt(), 0xFFEEF7F1.toInt(), 0xFF1E1E24.toInt(), 0xFF666672.toInt(), 0xFF4076D6.toInt()),
             T(0xFF0A0A0C.toInt(), 0xFF16171A.toInt(), 0xFFEEEFF2.toInt(), 0xFF9699A2.toInt(), 0xFF78AFF5.toInt()),
-            T(0xFF16305C.toInt(), 0x69080A12, 0xFFFFFFFF.toInt(), 0xFFCDD2DE.toInt(), 0xFF82BEFF.toInt())
+            T(0xFF2B4FB8.toInt(), 0x500A0C18, 0xFFFFFFFF.toInt(), 0xFFCDD2DE.toInt(), 0xFF82BEFF.toInt())
         )
         val dots = intArrayOf(0xFFE87084.toInt(), 0xFFF0A550.toInt(), 0xFFA082EC.toInt())
         val grid = android.widget.LinearLayout(this@themeGrid).apply { orientation = android.widget.LinearLayout.VERTICAL }

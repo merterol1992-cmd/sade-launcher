@@ -26,14 +26,14 @@ object Wall {
     class Preset(val name: String, val stops: IntArray, val glow1: Int, val glow2: Int)
 
     val PRESETS = listOf(
-        Preset("Gece mavisi", intArrayOf(0xFF0B1530.toInt(), 0xFF16305C.toInt(), 0xFF0C1A33.toInt()), 0xFF3D7BFF.toInt(), 0xFF8A5CFF.toInt()),
-        Preset("Aurora", intArrayOf(0xFF061A1F.toInt(), 0xFF0D3B3E.toInt(), 0xFF07161C.toInt()), 0xFF2EE6A8.toInt(), 0xFF3AA0FF.toInt()),
-        Preset("Gün batımı", intArrayOf(0xFF2A0F3D.toInt(), 0xFF6B1F4F.toInt(), 0xFF2A1230.toInt()), 0xFFFF7A59.toInt(), 0xFFFFB347.toInt()),
-        Preset("Lavanta", intArrayOf(0xFF1C1433.toInt(), 0xFF3A2766.toInt(), 0xFF181128.toInt()), 0xFFB68CFF.toInt(), 0xFFFF8FC7.toInt()),
-        Preset("Orman", intArrayOf(0xFF0A1F14.toInt(), 0xFF153D2A.toInt(), 0xFF0A1A12.toInt()), 0xFF6FD08C.toInt(), 0xFFE2C65A.toInt()),
-        Preset("Okyanus", intArrayOf(0xFF04182B.toInt(), 0xFF0A3557.toInt(), 0xFF041424.toInt()), 0xFF19C3E6.toInt(), 0xFF2F6BFF.toInt()),
-        Preset("Mercan", intArrayOf(0xFF2B0E14.toInt(), 0xFF5A1A26.toInt(), 0xFF22090F.toInt()), 0xFFFF6B6B.toInt(), 0xFFFFC36B.toInt()),
-        Preset("Gece yarısı", intArrayOf(0xFF0A0A12.toInt(), 0xFF1A1A2E.toInt(), 0xFF0A0A12.toInt()), 0xFF5A67FF.toInt(), 0xFFFF5AA8.toInt())
+        Preset("Gece mavisi", intArrayOf(0xFF1B2A6B.toInt(), 0xFF2B4FB8.toInt(), 0xFF16205A.toInt()), 0xFF4D9BFF.toInt(), 0xFFA66CFF.toInt()),
+        Preset("Aurora", intArrayOf(0xFF0B3D4A.toInt(), 0xFF11806F.toInt(), 0xFF0C2F48.toInt()), 0xFF3DF2B4.toInt(), 0xFF4FA8FF.toInt()),
+        Preset("Gün batımı", intArrayOf(0xFF5B1E6E.toInt(), 0xFFC2456B.toInt(), 0xFFF08A4B.toInt()), 0xFFFF8A5C.toInt(), 0xFFFFD166.toInt()),
+        Preset("Lavanta", intArrayOf(0xFF3B2A7A.toInt(), 0xFF7A4FC9.toInt(), 0xFFC76BB0.toInt()), 0xFFC9A2FF.toInt(), 0xFFFF9AD5.toInt()),
+        Preset("Orman", intArrayOf(0xFF0F4A33.toInt(), 0xFF2E8B57.toInt(), 0xFF6B8E23.toInt()), 0xFF9BE38F.toInt(), 0xFFF2D45C.toInt()),
+        Preset("Okyanus", intArrayOf(0xFF06305A.toInt(), 0xFF0E6BA8.toInt(), 0xFF12A3B8.toInt()), 0xFF3FE0F5.toInt(), 0xFF2F6BFF.toInt()),
+        Preset("Mercan", intArrayOf(0xFF7A1F3D.toInt(), 0xFFE0605E.toInt(), 0xFFF4A261.toInt()), 0xFFFF7B7B.toInt(), 0xFFFFD08A.toInt()),
+        Preset("Gece yarısı", intArrayOf(0xFF14142E.toInt(), 0xFF2E2A6B.toInt(), 0xFF5B2A6B.toInt()), 0xFF6E7BFF.toInt(), 0xFFFF5AA8.toInt())
     )
 
     /** Seçili hazır arka plan; -1: kendi fotoğrafı */
@@ -42,7 +42,7 @@ object Wall {
         set(v) { Db.setFlagInt("wallP", v + 1); cache = null }
     /** Karartma 0..80 (%) */
     var dim: Int
-        get() = Db.flagInt("wallDim").let { if (it == 0) 35 else it - 1 }.coerceIn(0, 80)
+        get() = Db.flagInt("wallDim").let { if (it == 0) 18 else it - 1 }.coerceIn(0, 80)
         set(v) { Db.setFlagInt("wallDim", v.coerceIn(0, 80) + 1) }
     var blur: Boolean
         get() = Db.flag("wallBlur", true)
@@ -118,8 +118,8 @@ object Wall {
                     paint.shader = RadialGradient(cx, cy, rad, intArrayOf(Color.argb(a, Color.red(col), Color.green(col), Color.blue(col)), Color.argb(0, Color.red(col), Color.green(col), Color.blue(col))), null, Shader.TileMode.CLAMP)
                     c.drawCircle(cx, cy, rad, paint)
                 }
-                glow(w * 0.85f, h * 0.12f, w * 0.95f, pr.glow1, 120)
-                glow(w * 0.05f, h * 0.78f, w * 1.05f, pr.glow2, 95)
+                glow(w * 0.85f, h * 0.12f, w * 0.95f, pr.glow1, 150)
+                glow(w * 0.05f, h * 0.78f, w * 1.05f, pr.glow2, 120)
                 glow(w * 0.55f, h * 0.5f, w * 0.6f, pr.glow1, 35)
                 paint.shader = null
             }
