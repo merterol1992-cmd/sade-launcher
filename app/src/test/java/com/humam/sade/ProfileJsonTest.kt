@@ -21,4 +21,16 @@ class ProfileJsonTest : DbTestBase() {
         Smart.profile = Smart.Profile(tempo = 2).apply { shift = 1 }
         assertEquals(2, Smart.profile.tempo); assertEquals(1, Smart.profile.shift); assertEquals(2, Kapi.tempo)
     }
+
+    @Test fun gameAndDaysRoundTrip() {
+        val p = Smart.Profile(); p.gameMin = 60; p.days = intArrayOf(127, 31, 96)
+        val q = Smart.Profile.from(org.json.JSONObject(p.toJson().toString()))
+        org.junit.Assert.assertEquals(60, q.gameMin)
+        org.junit.Assert.assertArrayEquals(intArrayOf(127, 31, 96), q.days)
+        Smart.profile = q
+        Smart.applyDays(q)
+        org.junit.Assert.assertEquals(96, Db.catDays(Auto.GAME))
+        org.junit.Assert.assertTrue(Veli.asked(Auto.GAME))
+        org.junit.Assert.assertNull(Smart.profile.days)
+    }
 }
