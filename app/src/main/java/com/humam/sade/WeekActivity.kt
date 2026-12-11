@@ -51,13 +51,12 @@ class WeekActivity : PageActivity() {
         }.start()
     }
 
-    /** back=0 bugün, 1 dün ... */
+    /**
+     * back=0 bugün, 1 dün ... Gün, uygulamanın her yerindeki gibi "yeni gün" saatinden başlar (Hikâyem, haklar, plan).
+     * Eskiden takvim günüydü (00:00): gece yarısından sonraki kullanım ertesi güne yazılıyor, Hikâyem ile tutmuyordu.
+     */
     private fun dayRange(back: Int): Pair<Long, Long> {
-        val c = Calendar.getInstance().apply {
-            add(Calendar.DAY_OF_MONTH, -back)
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        val start = c.timeInMillis
+        val start = Gun.startMs() - back * 24 * 3600_000L
         val end = if (back == 0) System.currentTimeMillis() else start + 24 * 3600_000L
         return start to end
     }
@@ -68,15 +67,20 @@ class WeekActivity : PageActivity() {
         val lastWeek = usage.subList(7, 14)
         val total = thisWeek.sumOf { it.total }
         val prev = lastWeek.sumOf { it.total }
+        // karşılaştırma: tamamlanmış günlerin günlük ortalaması; telefonun tutmadığı (boş) günler hesaba girmez
+        val doneThis = thisWeek.drop(1).filter { it.total > 0 }
+        val donePrev = lastWeek.filter { it.total > 0 }
+        val avgThis = if (doneThis.isNotEmpty()) doneThis.sumOf { it.total } / doneThis.size else 0L
+        val avgPrev = if (donePrev.isNotEmpty()) donePrev.sumOf { it.total } / donePrev.size else 0L
 
         // ---- toplam ve fark
         if (Usage.granted(this)) {
             body.addView(label(Usage.fmt(total), 48f).apply { typeface = Look.thin })
-            val diff = if (prev > 0) ((total - prev) * 100 / prev).toInt() else 0
+            val diff = if (avgPrev > 0) ((avgThis - avgPrev) * 100 / avgPrev).toInt() else 0
             val diffText = when {
-                prev == 0L -> "geçen haftanın verisi yok"
-                diff < 0 -> "geçen haftadan %${-diff} az  ↓"
-                diff > 0 -> "geçen haftadan %$diff fazla  ↑"
+                donePrev.size < 3 || avgPrev == 0L -> "geçen haftanın verisi eksik; karşılaştırma yok"
+                diff < 0 -> "günlük ortalama geçen haftadan %${-diff} az  ↓"
+                diff > 0 -> "günlük ortalama geçen haftadan %$diff fazla  ↑"
                 else -> "geçen haftayla aynı"
             }
             body.addView(label("ekran süresi · günde ortalama ${Usage.fmt(total / 7)}", 14f, Look.gray))
