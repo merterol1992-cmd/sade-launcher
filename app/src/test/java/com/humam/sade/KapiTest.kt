@@ -187,7 +187,8 @@ class KapiTest : DbTestBase() {
         assertTrue(Kapi.nightCardText(15).contains("15 dk"))
     }
 
-    @Test fun notSleepingMeansZeroElapsed() = assertEquals(0, Kapi.sleepElapsedMin())
+    // saatten bağımsız: serbest mod etkinken uyku yok (varsayılan takvim CI saatinde uyku olabilir)
+    @Test fun notSleepingMeansZeroElapsed() { Db.schedule.clear(); assertEquals(0, Kapi.sleepElapsedMin()) }
 
     @Test fun whatsappFreeAtNightExceptStrict() {
         val wa = "com.whatsapp"
