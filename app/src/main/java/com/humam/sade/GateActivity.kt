@@ -186,6 +186,8 @@ class GateActivity : BaseActivity() {
         workOnly = intent.getBooleanExtra(WORK_ONLY, false)
         over = intent.getStringExtra("over")
         // gerekli ama dikkat dağıtıcı: geri sayım yok, tek dokunuşla niyet (akıllı oturum)
+        // gece WhatsApp (Yumuşak/Dengeli): yalnız uyarı; niyet, zikir, süre yok
+        if (over == null && Kapi.nightMsg(pkg) && Kapi.pureFree(pkg)) { nightWarn(name); return }
         if (over == null && !workOnly && !intent.getBooleanExtra("full", false) && Oturum.niyetNow(pkg) && !(Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))) { lightGate(name); return }
         val count = Db.openCount(pkg)
         val usedToday = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
@@ -379,6 +381,41 @@ class GateActivity : BaseActivity() {
      * İş/ders: T dk (iş/ders hakkından düşer) · Kısa bakış: 5 dk · Boş vakit: olağan bekleme ekranı.
      * T dolunca oturumun içinde "hâlâ işin için mi?" diye sorulur.
      */
+    /** Gece mesajlaşma (Yumuşak/Dengeli): tek uyarı cümlesi; Dengeli'de 10 sn sonra "Gir". Süre ve sayaç yok. */
+    private fun nightWarn(name: String) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+            setPadding(dp(32), dp(48), dp(32), dp(40)); rootBg(opaque = true)
+        }
+        box.addView(label(name, 34f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER })
+        box.addView(label(Kapi.nightGateText(pkg), 19f, Look.accent).apply {
+            gravity = android.view.Gravity.CENTER; setPadding(0, dp(18), 0, dp(36)); setLineSpacing(0f, 1.2f)
+        })
+        var wait = Kapi.nightMsgWait(pkg)
+        val go = label(if (wait > 0) "Gir · $wait" else "Gir", 24f, if (wait > 0) Look.dim else Look.fg).apply {
+            gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(16), dp(24), dp(16))
+            background = cardBg(22)
+            setOnClickListener { if (wait <= 0) { buzz(); proceed(Kapi.FREE_SESSION) } }
+        }
+        box.addView(go, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP))
+        if (wait > 0) {
+            val h = android.os.Handler(mainLooper)
+            val tick = object : Runnable {
+                override fun run() {
+                    wait--
+                    if (wait > 0) { go.text = "Gir · $wait"; h.postDelayed(this, 1000) }
+                    else { go.text = "Gir"; go.setTextColor(Look.fg) }
+                }
+            }
+            h.postDelayed(tick, 1000)
+        }
+        box.addView(label("Sabaha bırakıyorum", 20f).apply {
+            gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(22), dp(24), dp(8))
+            setOnClickListener { leave() }
+        })
+        setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
+    }
+
     /**
      * Niyet ekranı (gerekli uygulamalar ve yapay zekâ): sayaç, zikir, bekleme yok.
      * "İşim var" süre seçer (haktan düşmez, bitince sorar); "Bakıp çıkacağım" 5 dk, bitince karar kişide (kart).
