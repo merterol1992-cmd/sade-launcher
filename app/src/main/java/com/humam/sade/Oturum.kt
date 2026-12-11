@@ -25,6 +25,37 @@ object Oturum {
     /** Gerekli işaretli ve dikkat dağıtıcı (akıllı oturumla açılır). */
     fun risky(pkg: String): Boolean = runCatching { pkg in Smart.profile.needed }.getOrDefault(false) && distracting(pkg)
 
+    // ---------------------------------------------------------------- "gerekli mi?" önerisi
+
+    private fun naRead(pkg: String): org.json.JSONObject = runCatching { org.json.JSONObject(Db.flagStr("na_$pkg")) }.getOrDefault(org.json.JSONObject())
+    private fun naAdd(pkg: String, idx: Int) {
+        val o = naRead(pkg); val k = Db.today()
+        val a = o.optJSONArray(k) ?: org.json.JSONArray().put(0).put(0)
+        a.put(idx, a.optInt(idx) + 1); o.put(k, a)
+        // yalnız son 7 gün
+        val keep = o.keys().asSequence().toList().sorted().takeLast(7).toSet()
+        o.keys().asSequence().toList().filter { it !in keep }.forEach { o.remove(it) }
+        Db.setFlagStr("na_$pkg", o.toString())
+    }
+    /** Bekleme ekranı gösterildi */
+    fun naOpen(pkg: String) = naAdd(pkg, 0)
+    /** Bekleme ekranında iş/ders niyeti seçildi */
+    fun naWork(pkg: String) = naAdd(pkg, 1)
+
+    /**
+     * Sık iş için açılan, dikkat dağıtıcı olmayan uygulama: "gerekli işaretleyeyim mi?" (bir kez; hayır denirse bir daha sorulmaz).
+     * Son 7 günde en az 3 ayrı gün, 5+ açılış ve açılışların en az yarısında iş/ders niyeti.
+     */
+    fun suggestNeeded(pkg: String): Boolean {
+        if (distracting(pkg) || niyet(pkg) || Db.flag("naNo_$pkg") || Db.pinOn) return false
+        val o = naRead(pkg)
+        var days = 0; var opens = 0; var work = 0
+        for (k in o.keys()) { val a = o.optJSONArray(k) ?: continue; if (a.optInt(0) > 0) days++; opens += a.optInt(0); work += a.optInt(1) }
+        return days >= 3 && opens >= 5 && work * 2 >= opens
+    }
+    fun markNeeded(pkg: String) { Smart.profile = Smart.profile.also { it.needed.add(pkg) }; Db.logInc("naYes") }
+    fun declineNeeded(pkg: String) { Db.setFlag("naNo_$pkg", true); Db.logInc("naNo") }
+
     /** Niyet ekranı: gerekli işaretlenen her uygulama ve yapay zekâ uygulamaları (bekleme yerine "işim var / bakıp çıkacağım") */
     fun niyet(pkg: String): Boolean = runCatching { pkg in Smart.profile.needed }.getOrDefault(false) || Auto.kindOf(pkg) == Auto.AI
 

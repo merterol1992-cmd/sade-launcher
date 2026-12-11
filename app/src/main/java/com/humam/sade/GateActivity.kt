@@ -206,6 +206,16 @@ class GateActivity : BaseActivity() {
         }
         fun scroll(v: android.view.View) = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(v) }
         val main = page()
+        Oturum.naOpen(pkg)
+        if (Oturum.suggestNeeded(pkg)) main.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)); background = cardBg(16)
+            addView(label("Bunu sık iş için açıyorsun. Gerekli işaretleyeyim mi? O zaman beklemeden açılır: \"İşim var\" ya da \"Bir bakıp çıkacağım\".", 14f, Look.fg).apply { setLineSpacing(0f, 1.2f) })
+            val row = LinearLayout(this@GateActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+            row.addView(label("Evet, gerekli", 15f, Look.accent).apply { setPadding(0, dp(6), dp(24), dp(6)); setOnClickListener { buzz(); Oturum.markNeeded(pkg); FocusService.poke(); reopen() } })
+            val me = this
+            row.addView(label("Hayır", 15f, Look.gray).apply { setPadding(0, dp(6), dp(12), dp(6)); setOnClickListener { buzz(); Oturum.declineNeeded(pkg); me.visibility = android.view.View.GONE } })
+            addView(row)
+        }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(14) })
         val side = page().apply { gravity = android.view.Gravity.CENTER_VERTICAL }
 
         main.addView(label(if (expired) "Süre doldu." else name, 32f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER })
@@ -538,6 +548,7 @@ class GateActivity : BaseActivity() {
         Db.setSession(pkg, now, now + minutes * 60_000L)
         // önceki iş/ders oturumunun işareti yeni boş vakit oturumuna geçmesin (yoksa hak ve engel atlanır)
         Db.setWork(pkg, work)
+        if (isWorkIntent(choice)) Oturum.naWork(pkg)
         if (work) {
             Db.addWorkSession(pkg, now, now + minutes * 60_000L)
             Db.logAdd("workmin", minutes)
