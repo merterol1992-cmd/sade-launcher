@@ -29,8 +29,8 @@ object Smart {
     val TEMPOS = arrayOf("Yumuşak", "Dengeli", "Kararlı")
     val TEMPO_DESC = arrayOf(
         "Yavaş ama emin: önce bekleme ekranları, engeller sonra. Serbest moda geçiş 30 sn, günde 90 dk. Uykuda gecede bir kez 15 dk; mesajlar 30 sn bekletir.",
-        "Önerilen: bekleme + kademeli haklar. Serbest moda geçiş 45 sn (tekrarında 90), günde 60 dk; kendi sözün hatırlatılır. Uykuda Serbest yok; mesajlar 1 dk bekletir, en çok 5 dk.",
-        "Kendini bağla: sabah ve iş saatleri baştan kapalı, haklar hızlı iner. Serbest moda geçiş 60 → 120 → 240 sn, sebebini yazarsın, günde 30 dk. Uykuda Serbest ve mesajlar yok (yalnız 5 dk acil). Planı gevşetmek 24 saat sonra, yeniden onayla. Ayda 2 acil durum hakkı."
+        "Önerilen: bekleme + kademeli haklar. Serbest moda geçiş 45 sn (tekrarında 90), günde 60 dk; kendi sözün hatırlatılır. Uykuda Serbest yok; WhatsApp ilk 2 saat kısa bekletir (20 dk'ya kadar), sonra 30 sn ve en çok 5 dk.",
+        "Kendini bağla: sabah ve iş saatleri baştan kapalı, haklar hızlı iner. Serbest moda geçiş 60 → 120 → 240 sn, sebebini yazarsın, günde 30 dk. Uykuda Serbest ve Telegram gibi kanallı uygulamalar yok (yalnız 5 dk acil); WhatsApp bekletilir. Planı gevşetmek 24 saat sonra, yeniden onayla. Ayda 2 acil durum hakkı."
     )
 
     class Profile(
