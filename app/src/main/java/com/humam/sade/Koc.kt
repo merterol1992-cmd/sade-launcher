@@ -420,7 +420,9 @@ object Koc {
             // bu günde planı hep aynı şekilde değiştiriyorsa sabah hatırlat (akıllı plan esnekliği)
             val body2b = runCatching { BugunPlan.todayHint() }.getOrNull()?.let { "$body2a\n\n$it" } ?: body2a
             // dün gece elle Serbest: suçlamadan, yalnızca göstererek
-            val body2 = (if (typeOn("serbest")) runCatching { Kapi.lastNightLine(ctx) }.getOrNull() else null)?.let { "$it\n\n$body2b" } ?: body2b
+            val body2c = (if (typeOn("serbest")) runCatching { Kapi.lastNightLine(ctx) }.getOrNull() else null)?.let { "$it\n\n$body2b" } ?: body2b
+            // dün gece mesajlaşma: sınır yok, ayna var
+            val body2 = (if (typeOn("uyku")) runCatching { Kapi.nightMsgLine(ctx) }.getOrNull() else null)?.let { "$it\n\n$body2c" } ?: body2c
             send(ctx, "morning", false, if (dava) "Günün tavsiyesi" else "Günaydın", body2,
                 if (dava) Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL) else null)
         }

@@ -156,6 +156,8 @@ class FocusService : AccessibilityService() {
         if (pkg != current) {
             val now = System.currentTimeMillis()
             current?.let { markLeft(it, now) }
+            // "işim var" deyip 3 dk dolmadan çıktı: haftalık aynada görünür (yalnız ilk çıkış)
+            current?.let { prev -> Db.flagStr("nyAt_$prev").toLongOrNull()?.let { at -> if (now - at < 3 * 60_000L) Db.logInc("niyetKisa"); Db.setFlagStr("nyAt_$prev", "") } }
             // oturumdaki uygulamaya dönüş: kısa çıkışta sayaç dışarıda durmuş sayılır (kalan süreden devam);
             // uzun çıkışta (iş/ders ve akıllı oturumda 3 dk, diğerlerinde 30 sn) oturum biter, yeniden sorulur
             Db.sessionReturn(pkg, now)

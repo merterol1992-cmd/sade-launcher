@@ -479,6 +479,7 @@ class GateActivity : BaseActivity() {
                     if (workLeft <= 0) return@setOnClickListener
                     buzz()
                     val mm = Oturum.start(pkg, m, work = true, link = false, resume = distract); Db.logInc("i1"); Db.logInc("niyetIs")
+                    Db.setFlagStr("nyAt_$pkg", System.currentTimeMillis().toString())
                     toast("$mm dk · iş"); Apps.start(this@GateActivity, key, pkg); finish()
                 }
             }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (i < opts.size - 1) rightMargin = dp(8) })

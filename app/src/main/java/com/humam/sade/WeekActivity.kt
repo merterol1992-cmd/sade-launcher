@@ -187,6 +187,17 @@ class WeekActivity : PageActivity() {
         if (tries > 0) {
             body.addView(hint("Bekleme ekranına gelen her ${tries} girişin ${cancel} tanesinde vazgeçtin (%${cancel * 100 / tries})."))
         }
+        // niyet ekranı aynası: "işim var" deyip kısa kalınanlar
+        var nyIs = 0; var nyKisa = 0; var nyBak = 0; var nightOpen = 0
+        for (i in 0 until 7) Db.logDay(dayFmt.format(days[i].first)).let { o -> nyIs += o.optInt("niyetIs"); nyKisa += o.optInt("niyetKisa"); nyBak += o.optInt("niyetBak"); nightOpen += o.optInt("nightOpen") }
+        if (nyIs + nyBak > 0) {
+            sectionIn("İş uygulamaları")
+            if (nyIs > 0) body.addView(pair("\"İşim var\"", "$nyIs kez"))
+            if (nyBak > 0) body.addView(pair("\"Bir bakıp çıkacağım\"", "$nyBak kez"))
+            if (nyKisa > 0) body.addView(hint("\"İşim var\" dediğin $nyIs girişin $nyKisa tanesi 3 dakikadan kısa sürdü." +
+                if (nyIs >= 5 && nyKisa * 2 >= nyIs) " Çoğu bir bakış olabilir; dürüstçe \"Bir bakıp çıkacağım\" demek de bir adım." else ""))
+        }
+        if (nightOpen > 0) body.addView(pair("Gece mesajlaşma girişi", "$nightOpen kez"))
         if (Db.featIntent && intents.sum() > 0) {
             sectionIn("Niyetler")
             val sum = intents.sum()

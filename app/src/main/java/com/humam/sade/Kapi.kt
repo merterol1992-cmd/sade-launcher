@@ -371,6 +371,33 @@ object Kapi {
     }
 
     /** Dün akşam ve gece elle Serbest (sabah bildirimi için tek satır) */
+    /** Son uyku dilimi (plana göre): şimdiden geriye doğru en yakın uyku aralığı [başlangıç, bitiş]; 14 saat içinde yoksa null */
+    fun lastSleepRange(now: Long = System.currentTimeMillis()): Pair<Long, Long>? {
+        val step = 15 * 60_000L
+        var t = now
+        var guard = 0
+        fun sleepAt(x: Long) = runCatching { Policy.isSleep(Policy.scheduled(x).mode) }.getOrDefault(false)
+        while (!sleepAt(t) && guard < 56) { t -= step; guard++ }
+        if (guard >= 56) return null
+        val end = minOf(now, t + step)
+        guard = 0
+        while (sleepAt(t - step) && guard < 64) { t -= step; guard++ }
+        return t to end
+    }
+
+    /** Sabah aynası: dün gece uyku saatinde mesajlaşma uygulamalarında geçen süre (engel değil, yalnız gösterir) */
+    fun nightMsgLine(ctx: android.content.Context): String? {
+        val (s, e) = lastSleepRange() ?: return null
+        val per = runCatching { Usage.range(ctx, s, e).perApp }.getOrNull() ?: return null
+        val msg = per.filter { isMsg(it.key) }
+        val ms = msg.values.sum()
+        if (ms < 3 * 60_000L) return null
+        val top = msg.maxByOrNull { it.value }?.key?.let { Apps.labelOf(ctx, it) }
+        val f = java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr"))
+        return "Dün gece uyku saatinde mesajlaşmada ${ms / 60_000L} dk" + (top?.let { " (en çok $it)" } ?: "") +
+            " · uyku ${f.format(java.util.Date(s))}–${f.format(java.util.Date(e))}."
+    }
+
     fun lastNightLine(ctx: android.content.Context): String? {
         val now = System.currentTimeMillis(); val a = freeArr()
         val list = (0 until a.length()).map { a.getJSONObject(it) }.filter { o ->
