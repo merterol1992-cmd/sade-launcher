@@ -609,7 +609,7 @@ object Db {
         sp.edit().putLong("sessS_$pkg", start).putLong("sess_$pkg", end).remove("sessL_$pkg").remove("sessW_$pkg").remove("sessX_$pkg").apply()
 
     /** Çıkınca ne kadar dışarıda kalınırsa oturum biter: iş/ders ve akıllı oturumda 3 dk, diğerlerinde 30 sn */
-    fun leaveGrace(pkg: String): Long = if (sp.getBoolean("sessW_$pkg", false) || Db.flag("lt_$pkg")) 3 * 60_000L else LEAVE_GRACE
+    fun leaveGrace(pkg: String): Long = if (sp.getBoolean("sessW_$pkg", false) || Db.flag("lt_$pkg") || Kapi.isPureMsg(pkg)) 3 * 60_000L else LEAVE_GRACE
 
     /** Uygulamadan çıkılıp süre aşıldıysa oturum bitmiş sayılır (salt okunur; karar ve ana ekran için) */
     fun sessionGone(pkg: String, now: Long = System.currentTimeMillis()): Boolean {
