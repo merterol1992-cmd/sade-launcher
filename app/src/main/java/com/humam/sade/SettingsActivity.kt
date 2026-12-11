@@ -305,12 +305,12 @@ class SettingsActivity : PageActivity() {
         navRowAction("Favoriler", "Kaydettiğin ayetler, hadisler, sözler ve kesitler") { startActivity(Intent(this, FavActivity::class.java)) }
         group("Geri bildirim")
         navRowAction("Hata bildir / öneri gönder", "WhatsApp ile doğrudan geliştiriciye") { sendFeedback(ver) }
-        note("Sadece Telefon $ver · deneme sürümü\nİDADER Teknoloji Merkezi · Tüm hakları saklıdır.")
+        note("Mühlet: Sadece Telefon $ver · deneme sürümü\nİDADER Teknoloji Merkezi · Tüm hakları saklıdır.")
     }
 
     /** Geri bildirim: WhatsApp'ta geliştiriciye; sürüm ve cihaz bilgisi hazır yazılı */
     private fun sendFeedback(ver: String) {
-        val info = "Sadece Telefon $ver · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}"
+        val info = "Mühlet $ver · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}"
         val text = "$info\n\nGeri bildirim: "
         val uri = android.net.Uri.parse("https://wa.me/905355589122?text=" + android.net.Uri.encode(text))
         try { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -1074,7 +1074,7 @@ class SettingsActivity : PageActivity() {
     private fun privacyPage() {
         title("Gizlilik")
         section("Kısaca")
-        note("Sadece Telefon'un internet izni yoktur. Hiçbir veri toplanmaz, hiçbir sunucuya gönderilmez, reklam veya analiz aracı yoktur. Her şey yalnızca bu telefonda işlenir ve uygulamayı silince silinir.")
+        note("Mühlet'in internet izni yoktur. Hiçbir veri toplanmaz, hiçbir sunucuya gönderilmez, reklam veya analiz aracı yoktur. Her şey yalnızca bu telefonda işlenir ve uygulamayı silince silinir.")
         section("İzinler ne için")
         note("• Erişilebilirlik: önde hangi uygulamanın olduğunu öğrenir; engelleme, bekleme ekranı, sayaç ve kilitleme için. Kısa video uyarısı açıksa Instagram, YouTube gibi uygulamalarda kaydırılan bölümün ekrandaki iç adını ve sırasını okur (Reels/Shorts'ta mısın diye); yazdıklarını, mesajlarını ve şifreleri okumaz, hiçbirini kaydetmez.")
         note("• Kullanım erişimi: hangi uygulamada ne kadar süre geçtiği; ekran süresi, limitler ve raporlar için.")
@@ -1141,7 +1141,7 @@ class SettingsActivity : PageActivity() {
         }
         note("İndirilenler › ${Backup.FOLDER} klasörüne. Uygulama silinse de kalır; ama telefon sıfırlanırsa gider.")
         action("Google Drive'a kaydet  ›") { saveAs() }
-        note("Açılan pencerede soldaki menüden Drive'ı seç. Dosyayı Drive uygulaması yükler; Sadece Telefon internete çıkmaz. USB bellek ya da başka bir klasör de seçebilirsin.")
+        note("Açılan pencerede soldaki menüden Drive'ı seç. Dosyayı Drive uygulaması yükler; Mühlet internete çıkmaz. USB bellek ya da başka bir klasör de seçebilirsin.")
         action("Gönder (WhatsApp, e-posta…)  ›") { shareBackup() }
         note("Telefonu sıfırlayacaksan en kolayı: yedeği kendine WhatsApp'tan ya da e-postayla gönder, sonra yeni telefonda o dosyayı geri yükle.")
 
@@ -1155,7 +1155,7 @@ class SettingsActivity : PageActivity() {
                 .recoverCatching { startActivity(Intent(android.provider.Settings.ACTION_PRIVACY_SETTINGS)) }
                 .onFailure { safeStart(Intent(android.provider.Settings.ACTION_SETTINGS)) }
         }
-        note("Android'in kendi yedeği. Telefonunda Google yedeklemesi açıksa Sadece Telefon'un verileri de Google hesabına yedeklenir ve yeni telefonda aynı hesapla girince kendiliğinden geri gelir. Bu yedeği Android ve Google yapar; kitap PDF'leri boyut sınırı yüzünden dahil edilmez.")
+        note("Android'in kendi yedeği. Telefonunda Google yedeklemesi açıksa Mühlet'in verileri de Google hesabına yedeklenir ve yeni telefonda aynı hesapla girince kendiliğinden geri gelir. Bu yedeği Android ve Google yapar; kitap PDF'leri boyut sınırı yüzünden dahil edilmez.")
 
         section("Geri yükle")
         action("Yedekten geri yükle  ›") {
@@ -1176,7 +1176,7 @@ class SettingsActivity : PageActivity() {
                     if (f == null) { toast("Yedek hazırlanamadı"); return@runOnUiThread }
                     val send = Intent(Intent.ACTION_SEND).setType("application/zip")
                         .putExtra(Intent.EXTRA_STREAM, ShareProvider.uriFor(f))
-                        .putExtra(Intent.EXTRA_SUBJECT, "Sadece Telefon yedeği")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Mühlet yedeği")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     safeStart(Intent.createChooser(send, "Yedeği gönder").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                 }

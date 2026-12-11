@@ -64,11 +64,11 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
-            android:label="Sadece Telefon · Ayarlar"
+            android:label="Mühlet · Ayarlar"
             android:windowSoftInputMode="adjustResize" />
         <!-- son uygulamalarda kilitlenecek kart (ana ekran son uygulamalarda görünmediği için ayrı görev) -->
         <activity android:name=".LockActivity" android:exported="false" android:taskAffinity="com.humam.sade.kilit"
-            android:label="Sadece Telefon" android:launchMode="singleTask" />
+            android:label="Mühlet" android:launchMode="singleTask" />
         <activity android:name=".ModesActivity" android:exported="false" />
         <activity android:name=".ModeEditActivity" android:exported="false" />
         <activity android:name=".ScheduleActivity" android:exported="false" />
@@ -133,7 +133,7 @@
         <service
             android:name=".NotifService"
             android:exported="true"
-            android:label="Sadece Telefon · Bildirim Filtresi"
+            android:label="Mühlet · Bildirim Filtresi"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

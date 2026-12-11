@@ -20,16 +20,16 @@ class LockActivity : BaseActivity() {
         val xi = Perms.isXiaomi()
         val steps = if (xi) listOf(
             "Son uygulamalar tuşuna bas (kare tuş ya da alttan yukarı kaydırıp bekle).",
-            "\"Sadece Telefon\" kartını basılı tut ya da aşağı çek.",
+            "\"Mühlet\" kartını basılı tut ya da aşağı çek.",
             "Kilit simgesine dokun. Kartın üstünde küçük bir kilit görünür.",
             "Sonra bu ekrana dönüp \"Yaptım\"a bas.")
         else listOf(
             "Son uygulamalar tuşuna bas.",
-            "\"Sadece Telefon\" kartının simgesine ya da kartın kendisine basılı tut.",
+            "\"Mühlet\" kartının simgesine ya da kartın kendisine basılı tut.",
             "\"Kilitle\", \"Açık tut\" ya da benzeri bir seçenek varsa seç.",
             "Sonra bu ekrana dönüp \"Yaptım\"a bas.")
         steps.forEachIndexed { i, s -> col.addView(label("${i + 1}.  $s", 17f).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(6), 0, dp(6)) }) }
-        col.addView(label("Bu kart son uygulamalarda kalmalı; kapatma. Kilitli kart, \"Tümünü temizle\"de Sadece Telefon'un ve ana ekranın kapanmasını önler.", 13f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(16), 0, dp(20)) })
+        col.addView(label("Bu kart son uygulamalarda kalmalı; kapatma. Kilitli kart, \"Tümünü temizle\"de Mühlet'in ve ana ekranın kapanmasını önler.", 13f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(16), 0, dp(20)) })
         col.addView(label("Yaptım", 20f, Look.accent).apply {
             setPadding(0, dp(12), 0, dp(12))
             setOnClickListener { buzz(); Db.setFlag("recentLock", true); toast("Tamam"); moveTaskToBack(true) }

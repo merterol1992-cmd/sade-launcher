@@ -715,7 +715,7 @@ class TodayPage(private val a: Activity) {
                         view.postDelayed({ refresh() }, 2500)
                     }
                 })
-                addView(a.label("Olmazsa: Ayarlar › Uygulamalar › Sadece Telefon › Otomatik başlatma'yı aç, Pil tasarrufu'nu \"Kısıtlama yok\" yap. Son çare: bildirim erişimi anahtarını kapatıp tekrar aç.", 13f, Look.gray).apply {
+                addView(a.label("Olmazsa: Ayarlar › Uygulamalar › Mühlet › Otomatik başlatma'yı aç, Pil tasarrufu'nu \"Kısıtlama yok\" yap. Son çare: bildirim erişimi anahtarını kapatıp tekrar aç.", 13f, Look.gray).apply {
                     setPadding(0, a.dp(6), 0, 0)
                 })
             }, LinearLayout.LayoutParams(MATCH, WRAP))
