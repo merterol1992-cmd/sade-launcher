@@ -80,8 +80,8 @@ class GateActivity : BaseActivity() {
         val nightMsg = Kapi.nightMsg(pkg)
         val nightPure = nightMsg && Kapi.isPureMsg(pkg)
         val nightFree = nightPure && Kapi.pureFree(pkg)
-        // gece mesajlaşma (WhatsApp gibi): niyet sorulmaz. Yumuşak/Dengeli: zikir, sonra süresiz gir; Kararlı: zikirsiz "kısaca, 5 dk"
-        val ready = countdownDone && (nightFree && zikrDone() || nightPure && !nightFree || (((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))))
+        // gece mesajlaşma (WhatsApp gibi): niyet ve zikir sorulmaz. Yumuşak/Dengeli: uyarı (Dengeli 10 sn), sonra süresiz gir; Kararlı: "kısaca, 5 dk"
+        val ready = countdownDone && (nightPure || (((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))))
         val work = !nightMsg && isWorkIntent(choice) && Db.workCap > 0
         val mins = if (nightMsg) Kapi.nightMsgMins(pkg)       // gece mesajlaşma: kısa
             else if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
@@ -221,7 +221,8 @@ class GateActivity : BaseActivity() {
         }
 
         // zikir: halkaya dokunarak (ayrı kart yok); adı ve ilerlemesi halkanın üstünde
-        if (Db.featZikr) {
+        val zikrOn = Db.featZikr && !(Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))
+        if (zikrOn) {
             zikrName = label(nice(zText), 20f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(18), 0, 0) }
             zikrCountTv = label("", 14f, Look.areaColor("dua")).apply { gravity = android.view.Gravity.CENTER }
             zikrDots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(6), 0, 0) }
@@ -247,7 +248,7 @@ class GateActivity : BaseActivity() {
             }
         }
         val breathTv = label("nefes al", 15f, Look.gray).apply { gravity = android.view.Gravity.CENTER; letterSpacing = 0.08f }
-        zikrHint = label(if (Db.featZikr) "dokun · zikir" else "", 12f, Look.dim).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(4), 0, 0) }
+        zikrHint = label(if (zikrOn) "dokun · zikir" else "", 12f, Look.dim).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(4), 0, 0) }
         android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 4000; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
             addUpdateListener { ring.f = it.animatedValue as Float; ring.invalidate() }
@@ -258,7 +259,7 @@ class GateActivity : BaseActivity() {
         }
         val frame = android.widget.FrameLayout(this).apply {
             setOnClickListener {
-                if (Db.featZikr && zikr < Db.zikrCount) {
+                if (zikrOn && zikr < Db.zikrCount) {
                     zikr++
                     Yol.gateZikr(this@GateActivity, zText)
                     buzz(); paintZikr()
@@ -272,7 +273,7 @@ class GateActivity : BaseActivity() {
         inner.addView(countTv); inner.addView(breathTv); inner.addView(zikrHint)
         frame.addView(inner, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP, android.view.Gravity.CENTER))
         main.addView(frame, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(240)).apply { topMargin = dp(4) })
-        if (Db.featZikr) paintZikr()
+        if (zikrOn) paintZikr()
 
         // durup düşündüren soru
         main.addView(label(Texts.question(), 17f, Look.fg).apply {

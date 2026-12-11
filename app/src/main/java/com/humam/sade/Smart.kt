@@ -28,8 +28,8 @@ object Smart {
     val GOALS = arrayOf("Derslerime / işime odaklanmak", "Daha iyi uyumak", "İbadetlerime vakit", "Aileme ve arkadaşlarıma vakit", "Kendime vakit (okuma, spor…)", "Kafamın dağınıklığından kurtulmak")
     val TEMPOS = arrayOf("Yumuşak", "Dengeli", "Kararlı")
     val TEMPO_DESC = arrayOf(
-        "Yavaş ama emin: önce bekleme ekranları, engeller sonra. Serbest moda geçiş 30 sn, günde 90 dk. Uykuda gecede bir kez 15 dk. WhatsApp gece de serbest: her açışta bir uyarı ve zikir, süre yok.",
-        "Önerilen: bekleme + kademeli haklar. Serbest moda geçiş 45 sn (tekrarında 90), günde 60 dk; kendi sözün hatırlatılır. Uykuda Serbest yok. WhatsApp gece de serbest: her açışta bir uyarı ve zikir, süre yok.",
+        "Yavaş ama emin: önce bekleme ekranları, engeller sonra. Serbest moda geçiş 30 sn, günde 90 dk. Uykuda gecede bir kez 15 dk. WhatsApp gece de serbest: her açışta bir uyarı, süre yok.",
+        "Önerilen: bekleme + kademeli haklar. Serbest moda geçiş 45 sn (tekrarında 90), günde 60 dk; kendi sözün hatırlatılır. Uykuda Serbest yok. WhatsApp gece de serbest: her açışta bir uyarı ve 10 sn, süre yok.",
         "Kendini bağla: sabah ve iş saatleri baştan kapalı, haklar hızlı iner. Serbest moda geçiş 60 → 120 → 240 sn, sebebini yazarsın, günde 30 dk. Uykuda Serbest ve Telegram gibi kanallı uygulamalar yok (yalnız 5 dk acil); WhatsApp 5 dk'da bir sorar (gecede 20 dk, 2 saatten sonra 5 dk). Planı gevşetmek 24 saat sonra, yeniden onayla. Ayda 2 acil durum hakkı."
     )
 

@@ -297,7 +297,7 @@ object Kapi {
         else "Bu gecenin mesajlaşma süresi doldu (${nightUsed()} dk). Gerçekten gerekiyorsa 60 sn bekle ya da acil hakkını kullan."
 
     /** Gece mesajlaşma: bekleme (sn) ve en uzun süre (dk) */
-    fun nightMsgWait(pkg: String) = if (pureFree(pkg)) 0 else if (isPureMsg(pkg)) (if (pureOpen(pkg)) 0 else 60) else if (tempo == 0) 30 else 60
+    fun nightMsgWait(pkg: String) = if (pureFree(pkg)) (if (tempo == 0) 0 else 10) else if (isPureMsg(pkg)) (if (pureOpen(pkg)) 0 else 60) else if (tempo == 0) 30 else 60
     fun nightMsgMins(pkg: String): IntArray = if (pureFree(pkg)) intArrayOf(FREE_SESSION, FREE_SESSION, FREE_SESSION) else if (isPureMsg(pkg)) intArrayOf(NIGHT_STEP, NIGHT_STEP, NIGHT_STEP) else if (tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
 
     /**

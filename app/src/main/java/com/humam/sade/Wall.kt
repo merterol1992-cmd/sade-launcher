@@ -38,8 +38,8 @@ object Wall {
 
     /** Seçili hazır arka plan; -1: kendi fotoğrafı */
     var preset: Int
-        get() = Db.flagInt("wallP").let { if (it == 0) 0 else it - 1 }.coerceIn(-1, PRESETS.size - 1)
-        set(v) { Db.setFlagInt("wallP", v + 1); cache = null }
+        get() = Db.flagStr("wallPreset").toIntOrNull()?.coerceIn(-1, PRESETS.size - 1) ?: 0
+        set(v) { Db.setFlagStr("wallPreset", v.toString()); cache = null }
     /** Karartma 0..80 (%) */
     var dim: Int
         get() = Db.flagInt("wallDim").let { if (it == 0) 18 else it - 1 }.coerceIn(0, 80)

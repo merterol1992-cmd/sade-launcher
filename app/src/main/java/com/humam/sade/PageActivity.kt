@@ -13,14 +13,34 @@ import java.util.Locale
 /** Kaydırılabilir, metin tabanlı ayar sayfaları için ortak iskelet. */
 abstract class PageActivity : BaseActivity() {
     protected lateinit var col: LinearLayout
+    protected lateinit var scroller: ScrollView
+    /** Bir ayar değişip sayfa yeniden kurulunca (recreate) kaldığı yerden devam etsin, başa kaymasın */
+    private var restoreY = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        restoreY = savedInstanceState?.getInt("scrollY") ?: 0
         col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(20), dp(24), dp(48))
         }
-        setContentView(ScrollView(this).apply { addView(col) })
+        scroller = ScrollView(this).apply { addView(col) }
+        setContentView(scroller)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        val y = restoreY
+        if (y > 0) {
+            restoreY = 0
+            scroller.post { scroller.scrollTo(0, y) }
+            scroller.postDelayed({ if (scroller.scrollY < y) scroller.scrollTo(0, y) }, 120)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::scroller.isInitialized) outState.putInt("scrollY", scroller.scrollY)
     }
 
     protected fun title(t: String) {
