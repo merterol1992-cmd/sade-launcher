@@ -85,7 +85,8 @@ class PolicyTest : DbTestBase() {
     }
 
     @Test fun nightMessagingLongLeaveAsks() {
-        sleep(); Db.setSession(WA, now() - MIN, now() + 4 * MIN); Db.setSessionLeft(WA, now() - 40_000)
+        // mesajlaşmada çıkış toleransı 3 dk (galeriye gidip gelmek oturumu bitirmesin)
+        sleep(); Db.setSession(WA, now() - 5 * MIN, now() + 4 * MIN); Db.setSessionLeft(WA, now() - 4 * MIN)
         assertFriction(WA)
     }
 

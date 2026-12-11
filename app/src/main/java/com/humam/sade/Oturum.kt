@@ -97,10 +97,10 @@ object Oturum {
     fun checkins(pkg: String): Int = Db.flagInt("ltc_$pkg")
 
     /** Akıllı oturumu başlatır. link: başka uygulamadaki bağlantıdan açıldı. */
-    fun start(pkg: String, minutes0: Int, work: Boolean, link: Boolean): Int {
+    fun start(pkg: String, minutes0: Int, work: Boolean, link: Boolean, resume: Boolean = true): Int {
         val now = System.currentTimeMillis()
-        // kapatıp yeniden açmak süreyi yenilemez: aynı niyetle önceki oturumun kalanı kadar
-        val minutes = resumeLeft(pkg, work)?.let { minOf(minutes0, it) } ?: minutes0
+        // kapatıp yeniden açmak süreyi yenilemez: aynı niyetle önceki oturumun kalanı kadar (gerekli iş uygulamalarında yok)
+        val minutes = (if (resume) resumeLeft(pkg, work) else null)?.let { minOf(minutes0, it) } ?: minutes0
         Db.closeWorkSession(pkg, now)
         Db.setSession(pkg, now, now + minutes * 60_000L)
         Db.setWork(pkg, work)

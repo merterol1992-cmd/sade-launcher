@@ -405,7 +405,17 @@ class GateActivity : BaseActivity() {
         val go = label(if (wait > 0) "Gir · $wait" else "Gir", 24f, if (wait > 0) Look.dim else Look.fg).apply {
             gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(16), dp(24), dp(16))
             background = cardBg(22)
-            setOnClickListener { if (wait <= 0) { buzz(); proceed(Kapi.FREE_SESSION) } }
+            setOnClickListener {
+                if (wait > 0) return@setOnClickListener
+                buzz()
+                // süresiz: önceki oturumun kalanı, süre yazısı ve sayaç yok
+                val now = System.currentTimeMillis()
+                Db.closeWorkSession(pkg, now)
+                Db.setSession(pkg, now, now + Kapi.FREE_SESSION * 60_000L)
+                Db.setWork(pkg, false)
+                Db.incOpen(pkg); Db.logInc("open"); Db.logInc("nightOpen")
+                Apps.start(this@GateActivity, key, pkg); finish()
+            }
         }
         box.addView(go, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP))
         if (wait > 0) {
@@ -446,7 +456,9 @@ class GateActivity : BaseActivity() {
             background = cardBg(18); alpha = if (on) 1f else 0.45f
         }
         val lp = { LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(10) } }
-        val rw = Oturum.resumeLeft(pkg, true); val rs = Oturum.resumeLeft(pkg, false)
+        // kalan süre kuralı yalnız dikkat dağıtıcı gereklilerde (YouTube gibi); iş araçlarında her açılış temiz
+        val rw = if (distract) Oturum.resumeLeft(pkg, true) else null
+        val rs = if (distract) Oturum.resumeLeft(pkg, false) else null
 
         // İşim var: süre seçerek
         val wc = card(workLeft > 0)
@@ -466,7 +478,7 @@ class GateActivity : BaseActivity() {
                 setOnClickListener {
                     if (workLeft <= 0) return@setOnClickListener
                     buzz()
-                    val mm = Oturum.start(pkg, m, work = true, link = false); Db.logInc("i1"); Db.logInc("niyetIs")
+                    val mm = Oturum.start(pkg, m, work = true, link = false, resume = distract); Db.logInc("i1"); Db.logInc("niyetIs")
                     toast("$mm dk · iş"); Apps.start(this@GateActivity, key, pkg); finish()
                 }
             }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (i < opts.size - 1) rightMargin = dp(8) })
@@ -481,7 +493,7 @@ class GateActivity : BaseActivity() {
             addView(label(if (rs != null && sm < 5) "Önceki bakışından $sm dk kaldı" else "5 dk · bitince sorarım", 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
             setOnClickListener {
                 buzz()
-                val m = Oturum.start(pkg, sm, work = false, link = false); Db.logInc("i0"); Db.logInc("niyetBak")
+                val m = Oturum.start(pkg, sm, work = false, link = false, resume = distract); Db.logInc("i0"); Db.logInc("niyetBak")
                 // dikkat dağıtıcıda 5 dk bitince olağan kural; diğerlerinde kart
                 if (distract) Db.setFlag("lt_$pkg", false)
                 toast("$m dk"); Apps.start(this@GateActivity, key, pkg); finish()

@@ -263,7 +263,8 @@ class FocusService : AccessibilityService() {
         val name = Apps.labelOf(this, pkg)
         val work = !browser && Db.flag("ltw_$pkg")
         val ext = maxOf(10, minOf(15, Oturum.tFor(pkg) / 2))
-        val text = Koc.checkinText(name, work, browser)
+        val text = if (!browser && !work && Oturum.niyet(pkg) && !Oturum.risky(pkg)) "$name: bakış süren doldu. Bırakıyor musun?"
+            else Koc.checkinText(name, work, browser)
         val ok = showCard(pkg, text, listOf(
             "Bitir" to {
                 if (browser) { Db.logInc("ltBitir"); browserNextAsk = 0L } else Oturum.onEnd(pkg)
