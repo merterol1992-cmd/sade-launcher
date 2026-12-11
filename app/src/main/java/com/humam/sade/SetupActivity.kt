@@ -138,6 +138,13 @@ class SetupActivity : BaseActivity() {
         val xi = Perms.isXiaomi()
         val samsung = Build.MANUFACTURER.lowercase().contains("samsung")
         val list = mutableListOf<Step>()
+        // ilk kurulum: önce hoş geldin ve görünüm seçimi (sonra Ayarlar › Görünüm'den değişir)
+        if (!Db.flag("setupDone")) list += Step("theme", "Hoş geldin",
+            "Türkiye'de kısa videoya (Reels, Shorts, TikTok) haftada ortalama 8 saat 13 dakika gidiyor; dünya ortalaması 6 saat 39 dakika. " +
+                "Medya kullanırken zamanın geçtiğini fark etmediğini söyleyenler dört kişiden birinden fazla (%28).\n\n" +
+                "Sadece Telefon bu saatleri geri almak için. Önce görünümünü seç; sonra birkaç izinle kurulumu bitirelim.",
+            listOf(), "Bu temayla devam", { null }, { },
+            extra = { s -> s.themeChooser() })
         list += Step("home", "Ana ekranın olsun",
             "Telefonu açınca ilk Sadece Telefon karşılasın. İstediğin zaman eski ana ekranına dönebilirsin.",
             listOf("Aşağıdaki düğmeye bas.", "Çıkan listede \"Sadece Telefon\"u seç.", if (samsung || xi) "\"Varsayılan olarak ayarla\" ya da \"Her zaman\"a bas." else "\"Varsayılan olarak ayarla\"ya bas."),
@@ -226,19 +233,20 @@ class SetupActivity : BaseActivity() {
         if (ok == true) {
             body.addView(label("✓  Tamam", 22f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
         } else {
-            label2("Ne yapacaksın")
+            if (s.todo.isNotEmpty()) label2("Ne yapacaksın")
             s.todo.forEachIndexed { i, t -> numbered("${i + 1}", t) }
             s.extra?.invoke(this)
         }
         mainBtn.text = if (ok == true) "Devam" else s.button
         mainBtn.setOnClickListener {
             buzz()
-            if (s.done(this) == true || s.done(this) == null && s.id == "xiaomi") next()
+            if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme")) next()
             else { Db.setFlag("disclosed_${s.id}", true); s.open(this) }
         }
         skipBtn.text = when {
             ok == true -> ""
             ok == null && s.id == "restrict" -> "Yaptım, devam"
+            s.id == "theme" -> ""
             else -> "Bu adımı şimdilik atla"
         }
         skipBtn.setOnClickListener { next() }
@@ -291,6 +299,20 @@ class SetupActivity : BaseActivity() {
         skipBtn.text = if (Smart.current == null) "Sonra" else ""
         skipBtn.setOnClickListener { if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java)); finish() }
         body.animate().alpha(1f).setDuration(200).start()
+    }
+
+    /** İlk adım: tema önizlemeleri; seçince ekran o temayla yeniden çizilir */
+    private fun themeChooser() {
+        label2("Görünümünü seç")
+        body.addView(themeGrid { i ->
+            if (Db.theme != i) {
+                Db.theme = i; Db.favStyleRaw = -1
+                intent.putExtra("start", idx)
+                recreate()
+            }
+        })
+        body.addView(label("Sonra Ayarlar › Görünüm'den istediğin zaman değiştirebilirsin.", 13f, Look.gray).apply { setPadding(0, dp(10), 0, 0) })
+        body.addView(label("Kaynak: Digital 2026 Global Overview Report (GWI, We Are Social, Meltwater); RTÜK Medyametre 2025.", 11f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
     }
 
     /** Android 13+: mağaza dışı kurulumda anahtar gri ve "Kısıtlanmış ayar" uyarısı çıkar */

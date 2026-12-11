@@ -609,3 +609,58 @@ class PCard(private val act: android.app.Activity, private val scope: String, pr
     }
 }
 
+/** Temaların küçük önizlemesi (Ayarlar ve ilk kurulum); dokununca onPick(tema no) */
+fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
+        data class T(val bg: Int, val card: Int, val fg: Int, val gray: Int, val accent: Int)
+        val ts = listOf(
+            T(0xFF000000.toInt(), 0xFF141414.toInt(), 0xFFFFFFFF.toInt(), 0xFF8A8A8A.toInt(), 0xFF4D8DFF.toInt()),
+            T(0xFFFFFFFF.toInt(), 0xFFF3F3F3.toInt(), 0xFF000000.toInt(), 0xFF696969.toInt(), 0xFF1A66E8.toInt()),
+            T(0xFF101114.toInt(), 0xFF1D1F24.toInt(), 0xFFF2F3F5.toInt(), 0xFF9AA0A8.toInt(), 0xFF5B9BFF.toInt()),
+            T(0xFFF3F4F6.toInt(), 0xFFFFFFFF.toInt(), 0xFF15171A.toInt(), 0xFF5F6670.toInt(), 0xFF1A66E8.toInt()),
+            T(0xFF111217.toInt(), 0xFF1F2530.toInt(), 0xFFF0F1F5.toInt(), 0xFF9EA2AF.toInt(), 0xFF78AFF5.toInt()),
+            T(0xFFFAF8F5.toInt(), 0xFFEEF7F1.toInt(), 0xFF1E1E24.toInt(), 0xFF666672.toInt(), 0xFF4076D6.toInt()),
+            T(0xFF0A0A0C.toInt(), 0xFF16171A.toInt(), 0xFFEEEFF2.toInt(), 0xFF9699A2.toInt(), 0xFF78AFF5.toInt())
+        )
+        val dots = intArrayOf(0xFFE87084.toInt(), 0xFFF0A550.toInt(), 0xFFA082EC.toInt())
+        val grid = android.widget.LinearLayout(this@themeGrid).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        var row: android.widget.LinearLayout? = null
+        ts.forEachIndexed { i, t ->
+            if (i % 2 == 0) {
+                row = android.widget.LinearLayout(this@themeGrid).apply { orientation = android.widget.LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, dp(6)) }
+                grid.addView(row)
+            }
+            val sel = Db.theme == i
+            val cell = android.widget.LinearLayout(this@themeGrid).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(dp(14), dp(14), dp(14), dp(12))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat(); setColor(t.bg)
+                    setStroke(dp(if (sel) 3 else 1), if (sel) Look.accent else Look.cardStroke)
+                }
+                setOnClickListener { buzz(); onPick(i) }
+            }
+            cell.addView(android.widget.TextView(this@themeGrid).apply { text = "09:24"; textSize = 26f; typeface = Look.thin; setTextColor(t.fg) })
+            val bar = android.widget.LinearLayout(this@themeGrid).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(8).toFloat(); setColor(t.card)
+                    if (i == 6) setStroke(dp(2), Look.SWATCH[1].second)
+                }
+            }
+            val dd = if (i >= 4) Look.SWATCH.take(5).map { it.second }.toIntArray() else dots
+            if (i >= 2) for (c in dd) bar.addView(android.view.View(this@themeGrid).apply {
+                background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) }
+            }, android.widget.LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(5) })
+            bar.addView(android.widget.TextView(this@themeGrid).apply { text = if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
+            cell.addView(bar, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            cell.addView(android.widget.TextView(this@themeGrid).apply {
+                text = (if (sel) "● " else "") + Look.THEMES[i]
+                textSize = 14f; setTextColor(if (sel) t.accent else t.fg); setPadding(0, dp(10), 0, 0)
+            })
+            row!!.addView(cell, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (i % 2 == 0) rightMargin = dp(6) else leftMargin = dp(6)
+            })
+        }
+    return grid
+}
