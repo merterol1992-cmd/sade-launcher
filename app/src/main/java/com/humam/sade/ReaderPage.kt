@@ -117,7 +117,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
 
     /** Kur'an sayfasına her girişte önce seçim ekranı: "Devam et" ya da görünüm seçimi */
     private var entered = false
-    fun onLeave() { if (quran) entered = false }
+    fun onLeave() { if (quran) entered = false; text?.exitFull() }
 
     private fun startScreen() {
         view.removeAllViews()

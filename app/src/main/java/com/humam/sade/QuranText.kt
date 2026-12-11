@@ -209,6 +209,13 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         get() = Db.flagInt("qtPx").takeIf { it > 0 } ?: 62
         set(v) = Db.setFlagInt("qtPx", v)
 
+    /** Meal yazısı (sp) */
+    private var mealSize: Int
+        get() = Db.flagInt("qtMeal").takeIf { it > 0 } ?: 17
+        set(v) = Db.setFlagInt("qtMeal", v)
+    /** Tam ekran okuma: üst ve alt çubuk ile sistem çubukları gizli */
+    private var full = false
+
     private var cBg = 0; private var cFg = 0; private var cSub = 0; private var cAcc = 0; private var cHl = 0
     private fun palette() {
         when (bgMode) {
@@ -356,8 +363,15 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             setPadding(0, a.dp(8), a.dp(8), a.dp(8)); setOnClickListener { a.buzz(); if (results != null) showPage(curPage) else sureList() }
         }
         bar.addView(titleTv, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(a.label("Ara", 15f, cSub).apply { setPadding(a.dp(10), a.dp(8), a.dp(10), a.dp(8)); setOnClickListener { a.buzz(); askSearch() } })
-        bar.addView(a.label(MODE_SHORT[mode], 15f, cAcc).apply { setPadding(a.dp(10), a.dp(8), a.dp(10), a.dp(8)); setOnClickListener { a.buzz(); viewMenu() } })
+        // hızlı ayarlar: yazı küçült/büyüt, gece/gündüz zemini, tam ekran (Ara ⋯ menüsünde)
+        fun tool(t: String, size: Float, c: Int, f: () -> Unit) = bar.addView(a.label(t, size, c).apply {
+            gravity = Gravity.CENTER; setPadding(a.dp(8), a.dp(8), a.dp(8), a.dp(8)); setOnClickListener { a.buzz(); f() }
+        })
+        tool("A−", 14f, cSub) { size(-1) }
+        tool("A+", 17f, cSub) { size(+1) }
+        tool(when (bgMode) { 0 -> "☀"; 1 -> "☾"; else -> "◐" }, 18f, cAcc) { bgMode = (bgMode + 1) % 3; a.toast("Zemin: ${BGS[bgMode]}"); rebuild() }
+        tool("⛶", 18f, cSub) { setFull(true) }
+        bar.addView(a.label(MODE_SHORT[mode], 15f, cAcc).apply { setPadding(a.dp(8), a.dp(8), a.dp(8), a.dp(8)); setOnClickListener { a.buzz(); viewMenu() } })
         bar.addView(a.label("⋯", 20f, cSub).apply { setPadding(a.dp(10), a.dp(6), a.dp(8), a.dp(6)); setOnClickListener { menu() } })
         root.addView(bar)
 
@@ -379,7 +393,50 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         foot.addView(arrow("›", -1))
         root.addView(foot)
         view.addView(root, FrameLayout.LayoutParams(-1, -1))
+        if (full) {
+            bar.visibility = View.GONE; foot.visibility = View.GONE
+            // sayfa çevirme: sol kenar sonraki, sağ kenar önceki (mushaf sağdan sola)
+            fun edge(g: Int, dir: Int) = view.addView(View(a).apply { setOnClickListener { a.buzz(); step(dir) } },
+                FrameLayout.LayoutParams(a.dp(56), -1, g).apply { topMargin = a.dp(70) })
+            edge(Gravity.START, 1); edge(Gravity.END, -1)
+            // tam ekrandan çıkış: köşede küçük düğme
+            view.addView(a.label("✕", 16f, cSub).apply {
+                gravity = Gravity.CENTER; alpha = 0.7f
+                background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.argb(90, Color.red(cBg) / 2, Color.green(cBg) / 2, Color.blue(cBg) / 2)) }
+                setOnClickListener { a.buzz(); setFull(false) }
+            }, FrameLayout.LayoutParams(a.dp(40), a.dp(40), Gravity.TOP or Gravity.END).apply { topMargin = a.dp(14); rightMargin = a.dp(14) })
+        }
     }
+
+    /** Yazı büyüklüğü bir basamak: görünüme göre mushaf sayfası, Arapça ya da meal */
+    private fun size(d: Int) {
+        when (mode) {
+            0 -> mPx = (mPx + d * 6).coerceIn(44, 104)
+            1 -> arSize = (arSize + d * 2).coerceIn(18, 46)
+            else -> mealSize = (mealSize + d).coerceIn(13, 26)
+        }
+        rebuild()
+    }
+
+    private fun setFull(on: Boolean) {
+        full = on
+        runCatching {
+            val w = a.window
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val c = w.insetsController ?: return@runCatching
+                if (on) { c.hide(android.view.WindowInsets.Type.systemBars()); c.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
+                else c.show(android.view.WindowInsets.Type.systemBars())
+            } else {
+                @Suppress("DEPRECATION")
+                w.decorView.systemUiVisibility = if (on) (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) else 0
+            }
+        }
+        if (on) a.toast("Tam ekran: sol kenara dokun sonraki, sağ kenara önceki sayfa; çıkmak için köşedeki ✕")
+        rebuild()
+    }
+
+    /** Sayfadan ayrılınca tam ekran kapanır (ana ekranda sistem çubukları gizli kalmasın) */
+    fun exitFull() { if (full) setFull(false) }
 
     private fun step(dir: Int) {
         if (results != null) return
@@ -595,14 +652,14 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         }
     }
 
-    private fun mealView(): TextView = a.label("", 17f, cFg).apply { setLineSpacing(0f, 1.35f); setPadding(a.dp(20), a.dp(8), a.dp(20), a.dp(8)) }
+    private fun mealView(): TextView = a.label("", mealSize.toFloat(), cFg).apply { setLineSpacing(0f, 1.35f); setPadding(a.dp(20), a.dp(8), a.dp(20), a.dp(8)) }
     private fun bindMeal(tv: TextView, g: Int) {
         val n = g - Quran.sureOf(g).start + 1
         val sb = android.text.SpannableStringBuilder("$n  ")
         sb.setSpan(android.text.style.ForegroundColorSpan(cAcc), 0, sb.length, 0)
         sb.setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, sb.length, 0)
         sb.append(Quran.tr[g])
-        tv.text = sb; tv.setTextColor(cFg); tv.textSize = 17f * Look.scale
+        tv.text = sb; tv.setTextColor(cFg); tv.textSize = mealSize * Look.scale
         tv.setBackgroundColor(if (g == markG) cHl else 0)
         tv.setOnClickListener(null)
         tv.setOnLongClickListener { a.buzz(); tv.setBackgroundColor(cHl); ayetSheet(g) { tv.setBackgroundColor(0) }; true }
