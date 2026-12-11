@@ -178,6 +178,12 @@ object Policy {
             return Decision.Allow
         }
         val kind = Auto.kindOf(pkg)
+        // gün seçimi: kategori o gün kapalıysa hiç açılmaz (veli onayı ya da ertesi açık gün); plan ve iş istisnasından önce
+        if (kind != Auto.NONE && Db.catRule(kind) != 2 && !Veli.open(kind)) return Decision.Block(Veli.closedReason(kind), null)
+        // PIN açıkken ilk kez açılan kategori: veli gün ve süreyi seçene kadar bekler
+        if (Db.pinOn && kind in Veli.ASK && !Veli.asked(kind)) return Decision.Block("İlk ${Auto.kindName(kind).lowercase(java.util.Locale("tr"))} · velinle birlikte ayarla.", null)
+        // PIN konduktan sonra yüklenen, türü bilinmeyen uygulama
+        if (Veli.newUnknown(ctx, pkg)) return Decision.Block(Veli.NEW_APP, null)
         // İş/ders istisnası: dernek hesabı, ders videosu gibi işler için mod engeli ve görev kilidi
         // "yalnızca iş/ders niyetiyle" açılmaya döner. Namaz, Uyku ve Sessizlik'te geçerli değildir
         // (Sohbet'te yalnızca video için geçerli: kürsüde video/slayt gösterebilmek için).

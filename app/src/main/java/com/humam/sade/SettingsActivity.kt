@@ -88,7 +88,7 @@ class SettingsActivity : PageActivity() {
         // görünmeden kurulan sayfaların alanları kaydedilmesin
         latEt = null; lonEt = null; offEt = null; waitEt = null; remindEt = null; contentEt = null; prayerMinEt = null; previewTv = null
         listBox = null; hiddenBox = null; pinSwitch = null; zikrEt = null; zikrCountEt = null; goalEt = null; workCapEt = null
-        breakEt = null; sessWarnEt = null; dailyWarnEt = null; yolNums.clear(); yolZikrEt = null; catLimitEts.clear(); catWaitEts.clear()
+        breakEt = null; sessWarnEt = null; dailyWarnEt = null; yolNums.clear(); yolZikrEt = null; catLimitEts.clear(); catWaitEts.clear(); catDaysSel.clear()
         pagesBox = null; backupInfo = null
         runCatching { Perms.items(this).forEach { out += Hit(it.title, "setup", "Kurulum ve izinler"); out += Hit(it.why, "setup", "Kurulum ve izinler") } }
         out += Hit("Akıllı planlama: sorular, kullanım analizi, haftalık kontrol, gerekli uygulamalar", "plan", "Akıllı planlama")
@@ -153,7 +153,7 @@ class SettingsActivity : PageActivity() {
 
     /** Ayar kilidi: PIN varsa ve kilit açıksa ayarlara girmek PIN ister (10 dk geçerli). */
     private fun locked(): Boolean =
-        Db.pinOn && Db.flag("settingsLock") && System.currentTimeMillis() - unlockedAt > 10 * 60_000L
+        Db.pinOn && Db.flag("settingsLock") && page != "look" && !Veli.parentNow() && System.currentTimeMillis() - unlockedAt > 10 * 60_000L
 
     private fun unlockThen(go: () -> Unit) {
         val et = styleField(EditText(this)).apply {
@@ -164,9 +164,17 @@ class SettingsActivity : PageActivity() {
         android.app.AlertDialog.Builder(this, Look.dialogTheme)
             .setTitle("Ayarlar kilitli")
             .setMessage("Sorumlunun PIN'ini gir.")
-            .setView(fieldBox(et))
+            .setView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(fieldBox(et))
+                addView(label("PIN'i unuttum  ›", 14f, Look.gray).apply {
+                    setPadding(dp(24), dp(12), dp(24), dp(4))
+                    setOnClickListener { forgotPin { recreate() } }
+                })
+            })
             .setCancelable(false)
             .setNegativeButton("Vazgeç") { _, _ -> finish() }
+            .setNeutralButton("Yalnız görünüm") { _, _ -> startActivity(Intent(this, SettingsActivity::class.java).putExtra(PAGE, "look")); finish() }
             .setPositiveButton("Aç") { _, _ ->
                 if (Db.checkPin(et.text.toString())) { unlockedAt = System.currentTimeMillis(); go() }
                 else { toast("PIN yanlış"); finish() }
@@ -439,7 +447,16 @@ class SettingsActivity : PageActivity() {
             if (!v && Db.pinOn) slowConfirm("Ayar kilidi kapatılsın mı?", "") { Db.setFlag("settingsLock", false) }
             else Db.setFlag("settingsLock", v)
         }
-        note("Yalnızca PIN açıkken geçerli; bir kez açınca 10 dakika sormaz.")
+        note("Yalnızca PIN açıkken geçerli; bir kez açınca 10 dakika sormaz. Görünüm (tema, yazı) her zaman serbest.")
+        if (Db.pinOn) {
+            section("Veli")
+            note("PIN açıkken: kapalı günde ve dolan hakta yalnız \"Veli onayı\" açar; PIN konduktan sonra yüklenen ve türü bilinmeyen uygulamalar sen türünü seçene kadar kapalı; ilk kez açılan oyun, sosyal medya ya da video için günleri ve süreyi sen seçersin. Uygulama kaldırma ve Ahiret Yolum ayarları da PIN ister.")
+            action("Yeni kurtarma kodu  ›") { withParent("Yeni kurtarma kodu") { showRecovery() } }
+            note("Eski kod geçersiz olur.")
+            val lg = Db.veliLog
+            section("Veli kaydı")
+            note(if (lg.isEmpty()) "Henüz kayıt yok." else lg.take(20).joinToString("\n"))
+        }
         section("PIN yokken")
         toggle("Kısıt gevşetirken geri sayım", Db.slowSettings) { Db.slowSettings = it }
         note("Açarsan engel kaldırma, hak artırma gibi işlemler 15–30 sn bekletir. Kapalıyken tek onay yeterli. Ana ekrandan daha serbest moda geçmek her durumda 30 sn bekletir.")
@@ -587,13 +604,13 @@ class SettingsActivity : PageActivity() {
         note("Uyguladıktan sonra sorumlu (veli, ağabey, hoca) bir PIN belirler. PIN olmadan kısıtlar gevşetilemez, istenirse ayarlara da girilemez. PIN'i gence verme.")
         action(if (Db.pinOn) "PIN belirlendi ✓" else "Sorumlu PIN'i belirle  ›", 18f, if (Db.pinOn) Look.accent else Look.fg) {
             if (Db.pinOn) { toast("PIN zaten açık. Değiştirmek için Ayarlar › PIN ve kilit."); return@action }
-            askPin("Sorumlu PIN'i (en az 4 hane)") { p1 ->
+            askPin("Sorumlu PIN'i (en az 4 hane)", forgot = false) { p1 ->
                 if (p1.length < 4) { toast("En az 4 hane"); return@askPin }
-                askPin("PIN'i tekrar gir") { p2 ->
+                askPin("PIN'i tekrar gir", forgot = false) { p2 ->
                     if (p1 != p2) { toast("PIN'ler eşleşmedi"); return@askPin }
                     Db.setPin(p1); Db.setFlag("settingsLock", true)
                     unlockedAt = System.currentTimeMillis()
-                    toast("PIN ve ayar kilidi açık"); recreate()
+                    toast("PIN ve ayar kilidi açık"); showRecovery()
                 }
             }
         }
@@ -629,11 +646,11 @@ class SettingsActivity : PageActivity() {
         fun setSwitch(v: Boolean) { pinInternal = true; sw.isChecked = v; pinInternal = false }
         if (on) {
             setSwitch(false)
-            askPin("Yeni PIN (en az 4 hane)") { p1 ->
+            askPin("Yeni PIN (en az 4 hane)", forgot = false) { p1 ->
                 if (p1.length < 4) { toast("En az 4 hane"); return@askPin }
-                askPin("PIN'i tekrar gir") { p2 ->
+                askPin("PIN'i tekrar gir", forgot = false) { p2 ->
                     if (p1 != p2) { toast("PIN'ler eşleşmedi"); return@askPin }
-                    Db.setPin(p1); setSwitch(true); toast("Kilit yetkisi açık")
+                    Db.setPin(p1); setSwitch(true); toast("Kilit yetkisi açık"); showRecovery()
                 }
             }
         } else {
@@ -648,6 +665,7 @@ class SettingsActivity : PageActivity() {
 
     private val catLimitEts = HashMap<Int, EditText>()
     private val catWaitEts = HashMap<Int, EditText>()
+    private val catDaysSel = HashMap<Int, Int>()
     private val ruleNames = listOf("Serbest", "Bekletmeli", "Engelli")
 
     private fun catsPage() {
@@ -678,6 +696,11 @@ class SettingsActivity : PageActivity() {
                     else doIt()
                 }
             }
+            val dSel = Db.catDaysPending(k) ?: Db.catDays(k)
+            catDaysSel[k] = dSel
+            col.addView(label("Açık günler", 14f, Look.gray).apply { setPadding(0, dp(12), 0, 0) })
+            col.addView(dayChips(dSel) { catDaysSel[k] = it })
+            Db.catDaysPending(k)?.let { note("Yarından itibaren: ${Veli.daysText(it)}.") }
             catLimitEts[k] = field("Günlük hak (dk, 0 = sınırsız)", Db.catLimit(k).toString(), InputType.TYPE_CLASS_NUMBER)
             catWaitEts[k] = field("Bekleme süresi (sn) — her açılışta +5 sn", Db.catWait(k).toString(), InputType.TYPE_CLASS_NUMBER)
         }
@@ -688,22 +711,37 @@ class SettingsActivity : PageActivity() {
 
     private fun saveCats() {
         var reverted = false
+        val parent = Veli.parentNow()
         for (k in Auto.CATS) {
+            catDaysSel[k]?.let { nd ->
+                val old = Db.catDays(k)
+                val pend = Db.catDaysPending(k)
+                if (nd != old || (pend != null && pend != nd)) {
+                    val looser = (nd and old.inv()) != 0
+                    when {
+                        !looser || parent -> Db.setCatDays(k, nd)
+                        Db.pinOn -> reverted = true
+                        pend != nd -> { Db.logInc("loosen"); Db.setCatDaysTomorrow(k, nd); reverted = true }
+                    }
+                    Veli.setAsked(k)
+                }
+            }
             catLimitEts[k]?.let { et ->
                 val n = et.text.toString().toIntOrNull() ?: 0
                 val old = Db.catLimit(k)
                 val looser = (old > 0 && n == 0) || (old > 0 && n > old)
-                if (looser && Db.pinOn) { et.setText(old.toString()); reverted = true }
+                if (looser && parent) { Db.setCatLimit(k, n); Db.clearCatLimitPending(k) }
+                else if (looser && Db.pinOn) { et.setText(old.toString()); reverted = true }
                 else if (looser) {
                     if (Db.catLimitPending(k) != n) { Db.logInc("loosen"); Db.setCatLimitTomorrow(k, n); reverted = true }
                 } else { Db.setCatLimit(k, n); Db.clearCatLimitPending(k) }
             }
             catWaitEts[k]?.let { et ->
                 val n = et.text.toString().toIntOrNull() ?: 15
-                if (n < Db.catWait(k) && Db.pinOn) { et.setText(Db.catWait(k).toString()); reverted = true } else Db.setCatWait(k, n)
+                if (n < Db.catWait(k) && Db.pinOn && !parent) { et.setText(Db.catWait(k).toString()); reverted = true } else Db.setCatWait(k, n)
             }
         }
-        if (reverted) toast(if (Db.pinOn) "PIN açıkken hak artırılamaz, bekleme kısaltılamaz" else "Hakkı artırmak yarın geçerli olacak")
+        if (reverted) toast(if (Db.pinOn) "Gevşetmek için Ayarlar'a PIN ile gir" else "Gün eklemek ve hakkı artırmak yarın geçerli olacak")
     }
 
     // ================================================================ bildirimler

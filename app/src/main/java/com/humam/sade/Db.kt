@@ -370,6 +370,16 @@ object Db {
     fun clearCatLimitPending(k: Int) = putStr("catLimPD_$k", "")
     fun catLimitPending(k: Int): Int? = if (str("catLimPD_$k").isNotEmpty()) int("catLimP_$k", 0) else null
     fun setCatLimit(k: Int, v: Int) = putInt("catLimit_$k", v.coerceIn(0, 600))
+    /** Kategorinin açık olduğu günler: bit0 Pazartesi … bit6 Pazar (127 her gün). Gün eklemek ertesi gün geçerli. */
+    fun catDays(k: Int): Int {
+        val pd = str("catDaysPD_$k")
+        if (pd.isNotEmpty() && pd < today()) { putInt("catDays_$k", int("catDaysP_$k", 127) and 127); putStr("catDaysPD_$k", "") }
+        return int("catDays_$k", 127)
+    }
+    fun setCatDays(k: Int, v: Int) { putInt("catDays_$k", v and 127); putStr("catDaysPD_$k", "") }
+    fun setCatDaysTomorrow(k: Int, v: Int) { putInt("catDaysP_$k", v and 127); putStr("catDaysPD_$k", today()) }
+    fun catDaysPending(k: Int): Int? = if (str("catDaysPD_$k").isNotEmpty()) int("catDaysP_$k", 127) else null
+
     /** Bekleme ekranı temel süresi (sn) */
     fun catWait(k: Int): Int = int("catWait_$k", if (k == 3) 30 else 15)
     fun setCatWait(k: Int, v: Int) = putInt("catWait_$k", v.coerceIn(0, 120))
@@ -555,10 +565,41 @@ object Db {
     }
 
     fun setPin(pin: String?) {
-        if (pin == null) sp.edit().remove("pinHash").apply() else putStr("pinHash", hash(pin))
+        if (pin == null) { sp.edit().remove("pinHash").remove("pinRec").apply(); Veli.unlockedUntil = 0L; return }
+        if (!pinOn) sp.edit().putLong("pinAt", System.currentTimeMillis()).apply()
+        putStr("pinHash", hash(pin))
     }
 
-    fun checkPin(pin: String): Boolean = pinOn && hash(pin) == str("pinHash")
+    /** PIN'in ilk konduğu an: bundan sonra yüklenen tanınmayan uygulamalar veli onayı ister */
+    val pinAt: Long get() = sp.getLong("pinAt", 0L)
+
+    /** Doğru PIN 10 dk boyunca "veli yanında" sayılır */
+    fun checkPin(pin: String): Boolean {
+        val ok = pinOn && hash(pin) == str("pinHash")
+        if (ok) Veli.unlockedUntil = System.currentTimeMillis() + 10 * 60_000L
+        return ok
+    }
+
+    /** Veli kaydı: onaylar, yanlış PIN, kapanan servis (son 40) */
+    fun logVeli(t: String) {
+        val f = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale("tr")).format(java.util.Date())
+        putStr("veliLog", (listOf("$f · $t") + veliLog).take(40).joinToString("\n"))
+    }
+    val veliLog: List<String> get() = str("veliLog").split('\n').filter { it.isNotBlank() }
+
+    /** Kurtarma kodu: bir kez gösterilir, yalnızca özeti saklanır */
+    fun newRecovery(): String {
+        val cs = "ABCDEFGHJKLMNPRSTUVYZ23456789"
+        val r = java.security.SecureRandom()
+        val c = (1..8).map { cs[r.nextInt(cs.length)] }.joinToString("")
+        putStr("pinRec", hash(c))
+        return c.substring(0, 4) + "-" + c.substring(4)
+    }
+
+    fun checkRecovery(code: String): Boolean {
+        val n = code.uppercase(java.util.Locale.ROOT).replace("-", "").replace(" ", "")
+        return str("pinRec").isNotEmpty() && n.length == 8 && hash(n) == str("pinRec")
+    }
 
     // ---------------------------------------------------------------- oturumlar
 

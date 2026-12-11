@@ -259,6 +259,7 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        Veli.migrate()
         if (!crashAsked) {
             crashAsked = true
             Crash.pending(this)?.let { txt ->
@@ -1278,7 +1279,7 @@ class MainActivity : BaseActivity() {
         acts += "Uygulama bilgisi" to {
             safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${e.pkg}")))
         }
-        acts += "Kaldır" to { safeStart(Intent(Intent.ACTION_DELETE, Uri.parse("package:${e.pkg}"))) }
+        acts += "Kaldır" to { withParent("${e.label} kaldırılsın mı?") { safeStart(Intent(Intent.ACTION_DELETE, Uri.parse("package:${e.pkg}"))) } }
 
         choose(e.label, acts.map { it.first }) { acts[it].second() }
     }
@@ -1297,7 +1298,8 @@ class MainActivity : BaseActivity() {
                 refreshAll()
             }
             val after = when (v) { -1 -> Auto.kind(e); Auto.COMM -> Auto.NONE; else -> v }
-            if (before != Auto.NONE && after == Auto.NONE) looseConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() }
+            if (Db.pinOn) withParent("${e.label} kategorisi değişsin mi?") { doIt() }
+            else if (before != Auto.NONE && after == Auto.NONE) looseConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() }
             else doIt()
         }
     }

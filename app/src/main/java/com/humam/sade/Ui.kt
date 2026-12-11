@@ -422,6 +422,7 @@ fun Activity.ask(title: String, initial: String, onOk: (String) -> Unit) {
 fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: Boolean = false, force: Boolean = false, onOk: () -> Unit) {
     // Kilit yetkisi açıksa bekleme yerine PIN sorulur.
     if (Db.pinOn) {
+        if (Veli.parentNow()) { onOk(); return }
         askPin("$title\n\nBu işlem PIN gerektiriyor.") { pin ->
             if (Db.checkPin(pin)) onOk() else toast("PIN yanlış")
         }
@@ -469,18 +470,29 @@ fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: B
 fun Activity.looseConfirm(title: String, msg: String, seconds: Int = 30, onOk: () -> Unit) =
     slowConfirm(title, msg, seconds, force = true) { Db.logInc("loosen"); onOk() }
 
-fun Activity.askPin(title: String, onOk: (String) -> Unit) {
+fun Activity.askPin(title: String, forgot: Boolean = true, onCancel: (() -> Unit)? = null, onOk: (String) -> Unit) {
     val et = styleField(EditText(this)).apply {
         isSingleLine = true
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         hint = "PIN"
     }
+    var done = false
     AlertDialog.Builder(this, Look.dialogTheme)
         .setTitle(title)
         .setView(fieldBox(et))
         .setNegativeButton("Vazgeç", null)
-        .setPositiveButton("Tamam") { _, _ -> onOk(et.text.toString()) }
+        .apply { if (forgot && Db.pinOn) setNeutralButton("Unuttum") { _, _ -> done = true; forgotPin { onCancel?.invoke() } } }
+        .setPositiveButton("Tamam") { _, _ -> done = true; onOk(et.text.toString()) }
+        .setOnDismissListener { if (!done) onCancel?.invoke() }
         .show()
+}
+
+/** Veli yanındaysa (son 10 dk PIN girildiyse) doğrudan, değilse PIN sorar */
+fun Activity.withParent(title: String, onCancel: (() -> Unit)? = null, onOk: () -> Unit) {
+    if (!Db.pinOn || Veli.parentNow()) { onOk(); return }
+    askPin("$title\n\nVeli PIN'i gerekiyor.", onCancel = onCancel) { pin ->
+        if (Db.checkPin(pin)) onOk() else { toast("PIN yanlış"); Db.logInc("pinWrong"); Db.logVeli("Yanlış PIN · $title"); onCancel?.invoke() }
+    }
 }
 
 /** Açıkken mavi, kapalıyken gri anahtar. */

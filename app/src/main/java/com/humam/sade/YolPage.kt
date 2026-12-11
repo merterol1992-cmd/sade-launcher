@@ -369,7 +369,7 @@ class YolPage(private val a: Activity) {
                 addView(a.label("“${sug.soz.first}”", 14f).apply { setLineSpacing(0f, 1.3f) })
                 addView(a.label("— ${sug.soz.second}", 12f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(10)) })
                 val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-                row.addView(chip(if (sug.up) "Evet, ekle" else "Evet, hafiflet", true) { Ahiret.accept(sug); a.toast("Planın güncellendi"); refresh() }, LinearLayout.LayoutParams(WRAP, WRAP))
+                row.addView(chip(if (sug.up) "Evet, ekle" else "Evet, hafiflet", true) { val ok = { Ahiret.accept(sug); a.toast("Planın güncellendi"); refresh() }; if (sug.up) ok() else a.withParent("Plan hafiflesin mi?") { ok() } }, LinearLayout.LayoutParams(WRAP, WRAP))
                 row.addView(chip("Şimdi değil", false) { Ahiret.reject(sug.id); refresh() }, chipLp())
                 addView(row)
             }, lp(0))

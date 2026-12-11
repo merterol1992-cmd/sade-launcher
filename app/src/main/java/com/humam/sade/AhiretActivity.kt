@@ -49,6 +49,8 @@ class AhiretActivity : BaseActivity() {
         foot.addView(nextBtn, LinearLayout.LayoutParams(0, dp(54), 2f))
         root.addView(foot)
         setContentView(root)
+        // veli PIN'i açıksa Ahiret Yolum ayarları da velinin
+        if (Db.pinOn && !Veli.parentNow()) { root.visibility = android.view.View.INVISIBLE; withParent("Ahiret Yolum ayarları", onCancel = { finish() }) { root.visibility = android.view.View.VISIBLE } }
         // mevcut ayarlar varsayılan olsun (planı yeniden kurarken)
         if (Ahiret.done) {
             level = Ahiret.level; read = Yol.num("ayRead", 0)

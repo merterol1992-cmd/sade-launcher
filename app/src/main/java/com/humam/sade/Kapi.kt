@@ -116,7 +116,7 @@ object Kapi {
         btn.setOnClickListener {
             val text = et?.text?.toString()?.trim() ?: ""
             d.dismiss()
-            if (Db.pinOn) a.askPin("$title\n\nPIN gerekiyor.") { pin -> if (Db.checkPin(pin)) onOk(text) else a.toast("PIN yanlış") }
+            if (Db.pinOn && !Veli.parentNow()) a.askPin("$title\n\nPIN gerekiyor.") { pin -> if (Db.checkPin(pin)) onOk(text) else a.toast("PIN yanlış") }
             else onOk(text)
         }
         upd()

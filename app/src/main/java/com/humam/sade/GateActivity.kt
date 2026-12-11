@@ -148,6 +148,7 @@ class GateActivity : BaseActivity() {
             setPadding(dp(32), dp(64), dp(32), dp(32))
         }
         setContentView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(col) })
+        catAsk(col)
 
         if (reason != null) {
             col.addView(label(name, 34f).apply { typeface = Look.thin })
@@ -161,6 +162,7 @@ class GateActivity : BaseActivity() {
                 background = tintBg(Look.SWATCH[if (reason.contains("Uyku") || reason.contains("uyku")) 7 else 0].second, 20, force = true)
             }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18); bottomMargin = dp(18) })
             earnOptions(col, reason, intent.getBooleanExtra(TASKS, false))
+            veliOptions(col, reason)
             if (intent.getBooleanExtra(TASKS, false)) {
                 col.addView(label("Görevlere git  ›", 22f).apply {
                     setPadding(0, dp(12), 0, dp(12))
@@ -510,6 +512,8 @@ class GateActivity : BaseActivity() {
      */
     private fun earnOptions(col: LinearLayout, reason: String, tasks: Boolean) {
         if (tasks || reason.startsWith("Önce:") || reason.contains("her zaman engelli")) return
+        // veli kurallarında zikirle/acil hakkıyla açmak yok: karar velinin
+        if (Db.pinOn && (reason.contains("bugün kapalı") || reason.startsWith("İlk ") || reason == Veli.NEW_APP)) return
         val m = runCatching { Policy.current().mode }.getOrNull()
         val strict = m != null && (Policy.isSleep(m) || m.id == Db.PRAYER_MODE)
         val day = Db.logDay(Db.today())
@@ -540,6 +544,103 @@ class GateActivity : BaseActivity() {
                 }
             }
         })
+    }
+
+    /**
+     * İlk kez açılan kategori (sosyal medya, video, oyun): hangi günler ve günde ne kadar.
+     * PIN açıksa kaydetmek veli ister; yokken "şimdilik böyle" ile geçilebilir.
+     */
+    private fun catAsk(col: LinearLayout) {
+        val k = Auto.kindOf(pkg)
+        if (k !in Veli.ASK || Veli.asked(k)) return
+        val kn = Auto.kindName(k).lowercase(java.util.Locale("tr"))
+        var days = Db.catDays(k)
+        val mins = intArrayOf(30, 60, 120, 0)
+        var lim = Db.catLimit(k)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16)); background = cardBg(18)
+        }
+        box.addView(label("İlk kez bir $kn uygulaması açılıyor", 18f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+        box.addView(label(if (Db.pinOn) "Velinle birlikte seçin: hangi günler, günde ne kadar?" else "Hangi günler, günde ne kadar olsun? Sonra Ayarlar › Kategoriler'den değişir.", 14f, Look.gray).apply { setPadding(0, dp(6), 0, dp(4)) })
+        box.addView(dayChips(days) { days = it })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, dp(4)) }
+        val cells = ArrayList<TextView>()
+        fun paint() = cells.forEachIndexed { i, v ->
+            val on = mins[i] == lim
+            v.setTextColor(if (on) android.graphics.Color.WHITE else Look.fg)
+            v.background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(10).toFloat(); if (on) setColor(Look.accent) else { setColor(0); setStroke(dp(1), Look.dim) } }
+        }
+        mins.forEachIndexed { i, m ->
+            val v = label(when (m) { 0 -> "Sınırsız"; 30 -> "30 dk"; else -> "${m / 60} saat" }, 14f).apply {
+                gravity = android.view.Gravity.CENTER; setPadding(0, dp(9), 0, dp(9))
+                setOnClickListener { buzz(); lim = m; paint() }
+            }
+            cells += v
+            row.addView(v, LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (i < mins.size - 1) rightMargin = dp(4) })
+        }
+        paint()
+        box.addView(row)
+        box.addView(label(if (Db.pinOn) "Veli onayıyla kaydet  ›" else "Kaydet  ›", 17f, Look.accent).apply {
+            setPadding(0, dp(12), 0, dp(4))
+            setOnClickListener {
+                buzz()
+                withParent("${Auto.kindName(k)}: ${Veli.daysText(days)} · ${if (lim == 0) "sınırsız" else "günde $lim dk"}") {
+                    Db.setCatDays(k, days); Db.setCatLimit(k, lim); Db.clearCatLimitPending(k); Veli.setAsked(k)
+                    FocusService.poke(); reopen()
+                }
+            }
+        })
+        if (!Db.pinOn) box.addView(label("Şimdilik böyle kalsın", 14f, Look.gray).apply {
+            setPadding(0, dp(10), 0, dp(2))
+            setOnClickListener { buzz(); Veli.setAsked(k); col.removeView(box) }
+        })
+        col.addView(box, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(20) })
+    }
+
+    /** PIN açıkken engel ekranında: veli onayıyla kısa süre aç, ya da yeni uygulamanın türünü seç */
+    private fun veliOptions(col: LinearLayout, reason: String) {
+        if (!Db.pinOn) return
+        if (reason == Veli.NEW_APP) {
+            col.addView(label("Veli: türünü seç  ›", 18f, Look.accent).apply {
+                setPadding(0, dp(10), 0, dp(10))
+                setOnClickListener {
+                    buzz()
+                    withParent("${Apps.labelOf(this@GateActivity, pkg)} ne tür bir uygulama?") {
+                        val opts = listOf(Auto.GAME to "Oyun", Auto.SOCIAL to "Sosyal medya", Auto.VIDEO to "Video",
+                            Auto.AI to "Yapay zekâ", Auto.COMM to "İletişim (mesaj, arama)", Auto.NONE to "Diğer (ders, araç)")
+                        choose("Tür", opts.map { it.second }) { w ->
+                            val v = opts[w].first
+                            Db.edit(pkg) { it.cat = v }; Auto.placeManual(pkg, v)
+                            Db.logVeli("${Apps.labelOf(this@GateActivity, pkg)}: ${opts[w].second}")
+                            FocusService.poke(); reopen()
+                        }
+                    }
+                }
+            })
+            return
+        }
+        if (reason.startsWith("İlk ")) return
+        col.addView(label("Veli onayı  ›", 18f, Look.accent).apply {
+            setPadding(0, dp(10), 0, dp(10))
+            setOnClickListener {
+                buzz()
+                withParent("Veli onayı") {
+                    val opts = intArrayOf(15, 30, 60)
+                    choose("Ne kadar açılsın?", opts.map { if (it == 60) "1 saat" else "$it dk" }) { w ->
+                        Db.logInc("veli"); Db.logVeli("${Apps.labelOf(this@GateActivity, pkg)} · ${opts[w]} dk onay")
+                        grantAndOpen(opts[w])
+                    }
+                }
+            }
+        })
+    }
+
+    /** Karar değişti: uygulamayı yeniden dene (yeni karara göre açılır ya da yeni ekran gelir) */
+    private fun reopen() {
+        val e = Apps.cache.firstOrNull { it.pkg == pkg }
+        finish()
+        if (e != null) Apps.open(this, e)
     }
 
     private fun grantAndOpen(min: Int) {

@@ -125,6 +125,13 @@ class FocusService : AccessibilityService() {
         Db.init(this)
         Yol.init(this)
         instance = this
+        // veli kaydı: servis kapatılıp yeniden açıldıysa ne kadar kapalı kaldığı
+        Db.flagStr("focusOff").toLongOrNull()?.let { off ->
+            val m = (System.currentTimeMillis() - off) / 60_000
+            if (Db.pinOn && m >= 1) Db.logVeli("Odak servisi kapalıydı · $m dk")
+            Db.setFlagStr("focusOff", "")
+        }
+        Veli.migrate()
         SetupActivity.bringBack(this)
         val sf = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, sf, Context.RECEIVER_NOT_EXPORTED)
@@ -340,6 +347,7 @@ class FocusService : AccessibilityService() {
             is Policy.Decision.Friction -> if (d.over != null) 2 else 1
         }
         if (Db.catRule(w.kind) == 2) return 2
+        if (!Veli.open(w.kind)) return 2
         val lim = Db.catLimit(w.kind)
         if (lim > 0 && Stats.catTodayMs(this, w.kind) / 60_000 >= lim) return 2
         return if (Oturum.focusNow()) 1 else 0
@@ -938,6 +946,7 @@ class FocusService : AccessibilityService() {
 
     override fun onDestroy() {
         instance = null
+        Db.setFlagStr("focusOff", System.currentTimeMillis().toString())
         hideBar()
         hideCounter()
         removeNudge()
