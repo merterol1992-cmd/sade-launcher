@@ -25,6 +25,18 @@ object Oturum {
     /** Gerekli işaretli ve dikkat dağıtıcı (akıllı oturumla açılır). */
     fun risky(pkg: String): Boolean = runCatching { pkg in Smart.profile.needed }.getOrDefault(false) && distracting(pkg)
 
+    /** Niyet ekranı: gerekli işaretlenen her uygulama ve yapay zekâ uygulamaları (bekleme yerine "işim var / bakıp çıkacağım") */
+    fun niyet(pkg: String): Boolean = runCatching { pkg in Smart.profile.needed }.getOrDefault(false) || Auto.kindOf(pkg) == Auto.AI
+
+    /** Niyet ekranı şu an geçerli mi: namaz ve sessizlikte yok; uykuda dikkat dağıtıcı gerekliler (YouTube gibi) olağan kurala bağlı */
+    fun niyetNow(pkg: String): Boolean {
+        if (!niyet(pkg)) return false
+        val m = Policy.current().mode
+        if (m.id == Db.PRAYER_MODE || m.id == Db.SILENCE_MODE) return false
+        if (Policy.isSleep(m) && distracting(pkg)) return false
+        return true
+    }
+
     /** Şu an kısıtlı bir saat mi (odak, iş/ders, sabah, yatmadan önce; serbest saat değil)? */
     fun focusNow(): Boolean {
         val m = Policy.current().mode

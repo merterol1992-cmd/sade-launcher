@@ -447,6 +447,34 @@ class SmartActivity : BaseActivity() {
                 if (pkg in prof.needed) prof.needed.remove(pkg) else prof.needed.add(pkg); render()
             }
         }
+        // listede olmayan her uygulama: tümünden seçilebilir (Claude gibi az görünen iş araçları)
+        val listed = shown + common
+        val extra = prof.needed.filter { it !in listed && it in installed }
+        if (extra.isNotEmpty()) {
+            space(10)
+            note("Senin eklediklerin", Look.gray)
+            for (pkg in extra) option(Apps.labelOf(this, pkg), "gerekli", true, multi = true) { prof.needed.remove(pkg); render() }
+        }
+        space(8)
+        body.addView(label("Tüm uygulamalardan seç  ›", 16f, Look.accent).apply {
+            setPadding(0, dp(12), 0, dp(12))
+            setOnClickListener {
+                buzz()
+                val apps = Apps.cache.map { it.pkg }.distinct().filter { it != packageName && it !in listed }
+                    .sortedBy { Apps.labelOf(this@SmartActivity, it).lowercase(java.util.Locale("tr")) }
+                val names = apps.map { Apps.labelOf(this@SmartActivity, it) }.toTypedArray()
+                val checked = apps.map { it in prof.needed }.toBooleanArray()
+                android.app.AlertDialog.Builder(this@SmartActivity, Look.dialogTheme)
+                    .setTitle("Gerekli uygulamalar")
+                    .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
+                    .setNegativeButton("Vazgeç", null)
+                    .setPositiveButton("Tamam") { _, _ ->
+                        apps.forEachIndexed { i, p -> if (checked[i]) prof.needed.add(p) else prof.needed.remove(p) }
+                        render()
+                    }.show()
+            }
+        })
+        note("Gerekli seçtiklerin ve yapay zekâ uygulamaları kısıtlı saatte beklemeden açılır: \"İşim var\" (15 dk / 30 dk / 1 saat) ya da \"Bir bakıp çıkacağım\" (5 dk). Süre bitince bir kart sorar; karar senin.", Look.gray)
         // gerekli ama dikkat dağıtıcı ya da tarayıcı: ilk yoklamanın süresi (akıllı oturum)
         val risky = prof.needed.filter { Auto.kindOf(it) in intArrayOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME) || it in Oturum.BROWSERS }
         if (risky.isNotEmpty()) {

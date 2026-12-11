@@ -186,7 +186,7 @@ class GateActivity : BaseActivity() {
         workOnly = intent.getBooleanExtra(WORK_ONLY, false)
         over = intent.getStringExtra("over")
         // gerekli ama dikkat dağıtıcı: geri sayım yok, tek dokunuşla niyet (akıllı oturum)
-        if (over == null && !workOnly && !intent.getBooleanExtra("full", false) && Oturum.risky(pkg) && !Oturum.strictNow()) { lightGate(name); return }
+        if (over == null && !workOnly && !intent.getBooleanExtra("full", false) && Oturum.niyetNow(pkg) && !(Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))) { lightGate(name); return }
         val count = Db.openCount(pkg)
         val usedToday = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
         val kind = Auto.kindOf(pkg)
@@ -379,39 +379,72 @@ class GateActivity : BaseActivity() {
      * İş/ders: T dk (iş/ders hakkından düşer) · Kısa bakış: 5 dk · Boş vakit: olağan bekleme ekranı.
      * T dolunca oturumun içinde "hâlâ işin için mi?" diye sorulur.
      */
+    /**
+     * Niyet ekranı (gerekli uygulamalar ve yapay zekâ): sayaç, zikir, bekleme yok.
+     * "İşim var" süre seçer (haktan düşmez, bitince sorar); "Bakıp çıkacağım" 5 dk, bitince karar kişide (kart).
+     * Dikkat dağıtıcı gerekliler (YouTube gibi) için iş/ders hakkı ve "Boş vakit" seçeneği geçerli.
+     */
     private fun lightGate(name: String) {
+        val distract = Oturum.risky(pkg)
         val t = Oturum.tFor(pkg)
-        val workLeft = if (Db.workCap > 0) workLeftMin() else 0
+        val workLeft = if (!distract) Int.MAX_VALUE else if (Db.workCap > 0) workLeftMin() else 0
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(32), dp(48), dp(32), dp(40)); rootBg(opaque = true)
         }
         box.addView(label(name, 34f).apply { typeface = Look.thin })
-        box.addView(label("Gerekli uygulaman. Ne için açıyorsun?", 17f, Look.gray).apply { setPadding(0, dp(10), 0, dp(22)) })
-        fun opt(title: String, sub: String, on: Boolean, act: () -> Unit) = box.addView(LinearLayout(this).apply {
+        box.addView(label("Ne için açıyorsun?", 17f, Look.gray).apply { setPadding(0, dp(10), 0, dp(22)) })
+        fun card(on: Boolean) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(14))
             background = cardBg(18); alpha = if (on) 1f else 0.45f
-            addView(label(title, 19f))
-            addView(label(sub, 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
-            setOnClickListener { if (on) { buzz(); act() } }
-        }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(10) })
-        val wm0 = minOf(t, workLeft)
+        }
+        val lp = { LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(10) } }
         val rw = Oturum.resumeLeft(pkg, true); val rs = Oturum.resumeLeft(pkg, false)
-        val wm = rw?.let { minOf(wm0, it) } ?: wm0
-        opt("İş / ders", if (workLeft <= 0) "Bugünkü iş/ders hakkın doldu"
-            else if (rw != null) "Önceki oturumundan $wm dk kaldı · kapatıp açmak süreyi yenilemez" else "$wm dk · günlük haktan düşmez · sonra sorarım", workLeft > 0) {
-            val m = Oturum.start(pkg, wm, work = true, link = false); Db.logInc("i1")
-            toast("$m dk · iş/ders"); Apps.start(this, key, pkg); finish()
+
+        // İşim var: süre seçerek
+        val wc = card(workLeft > 0)
+        wc.addView(label("İşim var · gerçekten lazım", 19f))
+        wc.addView(label(when {
+            workLeft <= 0 -> "Bugünkü iş/ders hakkın doldu"
+            rw != null -> "Önceki oturumundan $rw dk kaldı · kapatıp açmak süreyi yenilemez"
+            else -> "Günlük haktan düşmez · süre bitince sorarım"
+        }, 13f, Look.gray).apply { setPadding(0, dp(2), 0, dp(8)) })
+        val opts = if (distract) intArrayOf(minOf(t, workLeft)) else intArrayOf(15, 30, 60)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        opts.forEachIndexed { i, m0 ->
+            val m = rw?.let { minOf(m0, it) } ?: m0
+            row.addView(label(if (m >= 60) "${m / 60} saat" else "$m dk", 16f, if (workLeft > 0) Look.fg else Look.dim).apply {
+                gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, dp(10))
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(0); setStroke(dp(1), if (i == 1 || opts.size == 1) Look.accent else Look.cardStroke) }
+                setOnClickListener {
+                    if (workLeft <= 0) return@setOnClickListener
+                    buzz()
+                    val mm = Oturum.start(pkg, m, work = true, link = false); Db.logInc("i1"); Db.logInc("niyetIs")
+                    toast("$mm dk · iş"); Apps.start(this@GateActivity, key, pkg); finish()
+                }
+            }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (i < opts.size - 1) rightMargin = dp(8) })
         }
+        wc.addView(row)
+        box.addView(wc, lp())
+
+        // Bakıp çıkacağım: 5 dk; bitince kart (bırak / devam), karar kişide
         val sm = rs?.let { minOf(5, it) } ?: 5
-        opt("Kısa bakış", if (rs != null && sm < 5) "Önceki bakışından $sm dk kaldı" else "5 dk · günlük haktan düşer", true) {
-            // kısa bakış yoklamasız: 5 dk bitince olağan kural
-            val m = Oturum.start(pkg, 5, work = false, link = false); Db.setFlag("lt_$pkg", false); Db.logInc("i0")
-            toast("$m dk"); Apps.start(this, key, pkg); finish()
-        }
-        opt("Boş vakit", "Olağan bekleme ekranı", true) {
-            startActivity(friction(this, pkg, key, false).putExtra("full", true)); finish()
-        }
+        box.addView(card(true).apply {
+            addView(label("Bir bakıp çıkacağım", 19f))
+            addView(label(if (rs != null && sm < 5) "Önceki bakışından $sm dk kaldı" else "5 dk · bitince sorarım", 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
+            setOnClickListener {
+                buzz()
+                val m = Oturum.start(pkg, sm, work = false, link = false); Db.logInc("i0"); Db.logInc("niyetBak")
+                // dikkat dağıtıcıda 5 dk bitince olağan kural; diğerlerinde kart
+                if (distract) Db.setFlag("lt_$pkg", false)
+                toast("$m dk"); Apps.start(this@GateActivity, key, pkg); finish()
+            }
+        }, lp())
+        if (distract) box.addView(card(true).apply {
+            addView(label("Boş vakit", 19f))
+            addView(label("Olağan bekleme ekranı", 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
+            setOnClickListener { buzz(); startActivity(friction(this@GateActivity, pkg, key, false).putExtra("full", true)); finish() }
+        }, lp())
         box.addView(label("Vazgeç", 20f).apply {
             setPadding(0, dp(16), dp(24), dp(8))
             setOnClickListener {
@@ -486,7 +519,7 @@ class GateActivity : BaseActivity() {
         Db.logAdd("min", minutes)
         if (choice >= 0) Db.logInc("i$choice")
         val hint = if (FocusService.instance != null) " · sağ üstte sayaç" else " · sayaç için Odak servisini aç"
-        toast((if (work) "İş/ders: " else "") + (if (minutes >= 60) "${minutes / 60} sa" else "$minutes dk") + " başladı$hint")
+        if (minutes < Kapi.FREE_SESSION) toast((if (work) "İş/ders: " else "") + (if (minutes >= 60) "${minutes / 60} sa" else "$minutes dk") + " başladı$hint")
         Apps.start(this, key, pkg)
         finish()
     }

@@ -594,7 +594,9 @@ class FocusService : AccessibilityService() {
             if (end > 0 && now0 - end < 10 * 60_000L) { showNightCard(pkg); return }
         }
         if (d is Policy.Decision.Friction && d.over == null && !d.workOnly && Oturum.isLight(pkg)) {
-            if (Oturum.checkins(pkg) < 2 && !Oturum.strictNow()) { showCheckin(pkg, browser = false); return }
+            // niyet uygulaması (gerekli, yapay zekâ): kart her seferinde; karar kişide
+            val free = Oturum.niyetNow(pkg) && !Oturum.risky(pkg)
+            if (free || (Oturum.checkins(pkg) < 2 && !Oturum.strictNow())) { showCheckin(pkg, browser = false); return }
             Oturum.expire(pkg)
         }
         if (d !is Policy.Decision.Allow) {
@@ -714,6 +716,8 @@ class FocusService : AccessibilityService() {
     /** Sosyal medya, video, oyun ve kısıtlı uygulamalarda sayaç gösterilir. */
     private fun counted(pkg: String): Boolean {
         if (!Db.featCounter || pkg == packageName) return false
+        // gece serbest mesajlaşma: sayaç yok
+        if (Kapi.nightMsg(pkg) && Kapi.pureFree(pkg)) return false
         if (Apps.cache.isEmpty()) runCatching { Apps.load(this) }
         if (Auto.kindOf(pkg) != Auto.NONE) return true
         if (Policy.watched(pkg)) return true

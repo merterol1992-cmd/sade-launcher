@@ -154,6 +154,18 @@ object Policy {
     }
 
     fun decide(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Decision {
+        val d = decideRaw(ctx, pkg, now)
+        if (d is Decision.Allow || pkg == ctx.packageName || !Oturum.niyetNow(pkg)) return d
+        // gece mesajlaşma kendi akışında (yalnız uyarı)
+        if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) return d
+        // kişinin ya da velinin açık kuralları niyet ekranıyla aşılmaz
+        if (d is Decision.Block && (d.tasks || Db.cfg(pkg).block || d.reason == Veli.NEW_APP || d.reason.contains("bugün kapalı") ||
+                d.reason.startsWith("İlk ") || d.reason.contains("kategori kuralı"))) return d
+        // gerekli / yapay zekâ: bekleme ve engel yerine niyet ekranı; seçilen oturum sürerken açık
+        return if (Db.sessionActive(pkg, now)) Decision.Allow else Decision.Friction(false)
+    }
+
+    private fun decideRaw(ctx: Context, pkg: String, now: Long): Decision {
         if (pkg == ctx.packageName) return Decision.Allow
         val c = Db.cfg(pkg)
         val a = current(now)

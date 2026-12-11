@@ -771,7 +771,7 @@ class TodayPage(private val a: Activity) {
         if (Smart.current != null) {
             section("Akıllı plan", "plan")
             val pend = Plan.pending()
-            val c = card()
+            val c = card().apply { sortable("plan") }
             list.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             c.addView(a.label(Plan.summary(a), 15f).apply { setLineSpacing(0f, 1.25f) })
             if (pend != null) c.addView(a.label("Haftalık kontrol hazır  ›", 15f, Look.accent).apply {
@@ -780,7 +780,7 @@ class TodayPage(private val a: Activity) {
             c.setOnClickListener { a.startActivity(Intent(a, SmartActivity::class.java)) }
         } else if ((Plan.active || Db.flagInt("planHint") < 3) && Usage.granted(a)) {
             section("Plan", "plan")
-            val c = card()
+            val c = card().apply { sortable("plan") }
             list.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             c.addView(a.label("Akıllı planlama: birkaç soru + kullanım analizi → sana özel takvim.  ›", 15f, Look.gray))
             c.setOnClickListener { a.startActivity(Intent(a, SmartActivity::class.java)) }
@@ -801,7 +801,7 @@ class TodayPage(private val a: Activity) {
         // ---- seri ve kazanılan vakit
         if (Usage.granted(a)) {
             section("Seri", "seri")
-            val sc = card()
+            val sc = card().apply { sortable("seri") }
             val big = a.label("…", 34f, if (Look.colored) Look.accent else Look.fg).apply { typeface = Look.thin }
             val sub = a.label("", 13f, Look.gray)
             val saved = a.label("", 14f, Look.fg).apply { setPadding(0, a.dp(8), 0, 0) }
@@ -844,7 +844,7 @@ class TodayPage(private val a: Activity) {
             list.addView(a.label("Kullanım erişimi izni yok (Ayarlar › Kurulum).", 15f, Look.gray))
         } else {
             val t = Usage.today(a)
-            val c = card()
+            val c = card().apply { sortable("usage") }
             c.addView(a.label(Usage.fmt(t.total), 40f).apply { typeface = Look.thin })
             c.addView(a.label("${t.unlocks} kez açıldı", 13f, Look.gray).apply { setPadding(0, 0, 0, a.dp(8)) })
             for (k in Auto.CATS) {
