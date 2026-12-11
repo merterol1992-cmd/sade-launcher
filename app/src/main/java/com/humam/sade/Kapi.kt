@@ -267,6 +267,8 @@ object Kapi {
      */
     const val PURE_RAMP = 120
     const val NIGHT_STEP = 5
+    /** Serbest gece mesajlaşmada oturum: süre sınırı yok; çıkıp ana ekrandan yeniden açınca ekran yine gelir */
+    const val FREE_SESSION = 600
     fun nightCap(elapsedMin: Int): Int = if (elapsedMin < PURE_RAMP) 20 else 5
 
     /** Bu gecenin anahtarı: uykunun başladığı günün tarihi (gece yarısını geçince değişmesin) */
@@ -276,8 +278,10 @@ object Kapi {
     }
     fun nightUsed(): Int = Db.flagStr("kapiNightMsg").split('|').let { if (it.getOrNull(0) == nightKey()) it.getOrNull(1)?.toIntOrNull() ?: 0 else 0 }
     fun addNight(min: Int) { Db.setFlagStr("kapiNightMsg", "${nightKey()}|${nightUsed() + min}") }
+    /** Yumuşak ve Dengeli: WhatsApp gibi saf mesajlaşma gece de serbest; süre ve bekleme yok, her açışta bir uyarı ve zikir */
+    fun pureFree(pkg: String): Boolean = isPureMsg(pkg) && tempo < 2
     /** Gecelik toplam dolmadı: bekleme yok, vicdan kartıyla devam */
-    fun pureOpen(pkg: String): Boolean = isPureMsg(pkg) && nightUsed() < nightCap(sleepElapsedMin())
+    fun pureOpen(pkg: String): Boolean = isPureMsg(pkg) && (pureFree(pkg) || nightUsed() < nightCap(sleepElapsedMin()))
 
     private val NIGHT_LINES = listOf(
         "Uyku daha önemli. Yarın daha güzel yazarsın.",
@@ -288,12 +292,13 @@ object Kapi {
         "Az sonra uyuyacaktın; hâlâ öyle mi?",
     )
     fun nightCardText(used: Int): String = "Gece · $used dk oldu. " + NIGHT_LINES[(used / NIGHT_STEP) % NIGHT_LINES.size]
-    fun nightGateText(pkg: String): String = if (pureOpen(pkg)) "Uyku saatindesin. Yazmak zorunda olduğun bir şey mi var? Kısaca yaz, sonra bırak."
+    fun nightGateText(pkg: String): String = if (pureFree(pkg)) "Uyku saatindesin. " + NIGHT_LINES[((System.currentTimeMillis() / 60_000L) % NIGHT_LINES.size).toInt()]
+        else if (pureOpen(pkg)) "Uyku saatindesin. Yazmak zorunda olduğun bir şey mi var? Kısaca yaz, sonra bırak."
         else "Bu gecenin mesajlaşma süresi doldu (${nightUsed()} dk). Gerçekten gerekiyorsa 60 sn bekle ya da acil hakkını kullan."
 
     /** Gece mesajlaşma: bekleme (sn) ve en uzun süre (dk) */
-    fun nightMsgWait(pkg: String) = if (isPureMsg(pkg)) (if (pureOpen(pkg)) 0 else 60) else if (tempo == 0) 30 else 60
-    fun nightMsgMins(pkg: String): IntArray = if (isPureMsg(pkg)) intArrayOf(NIGHT_STEP, NIGHT_STEP, NIGHT_STEP) else if (tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
+    fun nightMsgWait(pkg: String) = if (pureFree(pkg)) 0 else if (isPureMsg(pkg)) (if (pureOpen(pkg)) 0 else 60) else if (tempo == 0) 30 else 60
+    fun nightMsgMins(pkg: String): IntArray = if (pureFree(pkg)) intArrayOf(FREE_SESSION, FREE_SESSION, FREE_SESSION) else if (isPureMsg(pkg)) intArrayOf(NIGHT_STEP, NIGHT_STEP, NIGHT_STEP) else if (tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
 
     /**
      * Uykuda Serbest: Dengeli ve Kararlı'da yok. Yumuşak'ta gecede bir kez, 2 dk bekleme ve sebeple en çok 15 dk

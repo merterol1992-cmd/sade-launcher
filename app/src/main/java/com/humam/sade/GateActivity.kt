@@ -79,8 +79,9 @@ class GateActivity : BaseActivity() {
     private fun updateButtons() {
         val nightMsg = Kapi.nightMsg(pkg)
         val nightPure = nightMsg && Kapi.isPureMsg(pkg)
-        // gece mesajlaşma (WhatsApp gibi): niyet ve zikir sorulmaz; yalnız "kısaca, 5 dk"
-        val ready = countdownDone && (nightPure || (((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))))
+        val nightFree = nightPure && Kapi.pureFree(pkg)
+        // gece mesajlaşma (WhatsApp gibi): niyet sorulmaz. Yumuşak/Dengeli: zikir, sonra süresiz gir; Kararlı: zikirsiz "kısaca, 5 dk"
+        val ready = countdownDone && (nightFree && zikrDone() || nightPure && !nightFree || (((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))))
         val work = !nightMsg && isWorkIntent(choice) && Db.workCap > 0
         val mins = if (nightMsg) Kapi.nightMsgMins(pkg)       // gece mesajlaşma: kısa
             else if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
@@ -89,7 +90,7 @@ class GateActivity : BaseActivity() {
         durationBtns.forEachIndexed { i, b ->
             val m = mins[i]
             b.tag = m
-            b.text = if (nightPure) "Kısaca yaz · $m dk" else if (m >= 60) "${m / 60} sa" else "$m dk"
+            b.text = if (nightFree) "Gir" else if (nightPure) "Kısaca yaz · $m dk" else if (m >= 60) "${m / 60} sa" else "$m dk"
             if (nightPure) b.visibility = if (i == 1) android.view.View.VISIBLE else android.view.View.GONE
             val ok = ready && (!work || m <= workLeft || (i == 0 && workLeft > 0))
             b.isEnabled = ok
@@ -332,7 +333,7 @@ class GateActivity : BaseActivity() {
             }
             b.setOnClickListener { v ->
                 val m = v.tag as Int
-                if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) Kapi.addNight(m)
+                if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg) && !Kapi.pureFree(pkg)) Kapi.addNight(m)
                 val work = !Kapi.nightMsg(pkg) && isWorkIntent(choice) && Db.workCap > 0
                 proceed(if (work) minOf(m, workLeftMin()) else m, work)
             }

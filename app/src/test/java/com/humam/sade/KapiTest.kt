@@ -187,4 +187,11 @@ class KapiTest : DbTestBase() {
     }
 
     @Test fun notSleepingMeansZeroElapsed() = assertEquals(0, Kapi.sleepElapsedMin())
+
+    @Test fun whatsappFreeAtNightExceptStrict() {
+        val wa = "com.whatsapp"
+        tempo(0); assertTrue(Kapi.pureFree(wa)); assertEquals(0, Kapi.nightMsgWait(wa)); assertTrue(Kapi.pureOpen(wa))
+        tempo(1); Kapi.addNight(500); assertTrue(Kapi.pureOpen(wa)); assertEquals(Kapi.FREE_SESSION, Kapi.nightMsgMins(wa)[1])
+        tempo(2); assertTrue(!Kapi.pureFree(wa)); assertEquals(Kapi.NIGHT_STEP, Kapi.nightMsgMins(wa)[1])
+    }
 }

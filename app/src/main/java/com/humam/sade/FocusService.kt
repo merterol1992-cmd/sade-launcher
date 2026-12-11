@@ -589,7 +589,7 @@ class FocusService : AccessibilityService() {
         val d = Policy.decide(this, pkg)
         // akıllı oturum bitti: önce oturumun içinde yoklama (en çok iki kez), sonra olağan bekleme ekranı
         // gece mesajlaşma (WhatsApp gibi): 5 dk dolunca kapı yerine vicdan kartı; gecelik toplam dolunca olağan bekleme
-        if (d is Policy.Decision.Friction && Kapi.nightMsg(pkg) && Kapi.pureOpen(pkg)) {
+        if (d is Policy.Decision.Friction && Kapi.nightMsg(pkg) && Kapi.pureOpen(pkg) && !Kapi.pureFree(pkg)) {
             val end = Db.sessionEnd(pkg); val now0 = System.currentTimeMillis()
             if (end > 0 && now0 - end < 10 * 60_000L) { showNightCard(pkg); return }
         }
