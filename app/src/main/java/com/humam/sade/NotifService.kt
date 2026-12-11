@@ -26,6 +26,7 @@ class NotifService : NotificationListenerService() {
     )
 
     companion object {
+        private const val CH_PRIO = "prio_people"
         val held = ArrayList<Held>()
         @Volatile var connected = false
             private set
@@ -172,6 +173,41 @@ class NotifService : NotificationListenerService() {
         }
     }
 
+    private fun isPriority(s: StatusBarNotification): Boolean {
+        if ((s.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return false
+        val ex = s.notification.extras
+        val t = (ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "") + " " + (ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: "")
+        val low = t.lowercase(java.util.Locale("tr"))
+        return priorityPeople().any { low.contains(it) }
+    }
+
+    private val alerted = HashSet<String>()
+
+    /**
+     * Uyku/odak modunda Rahatsız Etmeyin açıkken Android öncelikli kişinin mesajını da sessize alır (bizim kuralımız onu aşamaz).
+     * Bu yüzden kendi kanalımızdan (Rahatsız Etmeyin'i aşan) sesli bir bildirim gönderilir; dokununca mesaj açılır.
+     */
+    private fun alertPriority(s: StatusBarNotification) {
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        if (nm.currentInterruptionFilter == android.app.NotificationManager.INTERRUPTION_FILTER_ALL) return
+        val ex = s.notification.extras
+        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: return
+        val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
+        val sig = "${s.key}|$text"
+        if (!alerted.add(sig)) return
+        if (alerted.size > 100) alerted.clear()
+        runCatching {
+            nm.createNotificationChannel(android.app.NotificationChannel(CH_PRIO, "Öncelikli kişiler", android.app.NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
+            val b = Notification.Builder(this, CH_PRIO)
+                .setSmallIcon(R.drawable.ic_bell)
+                .setContentTitle(title).setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
+            s.notification.contentIntent?.let { b.setContentIntent(it) }
+            nm.notify(s.key.hashCode(), b.build())
+        }
+    }
+
     private fun priorityPeople(): List<String> =
         Db.flagStr("priorityPeople").split(",").map { it.trim().lowercase(java.util.Locale("tr")) }.filter { it.length >= 2 }
 
@@ -209,12 +245,12 @@ class NotifService : NotificationListenerService() {
             try { cancelNotification(s.key) } catch (_: Exception) { }
             forget(s.key); onChange?.invoke(); return
         }
+        // öncelikli kişiler: başlıkta adı geçen mesajlar hiç bekletilmez; Rahatsız Etmeyin açıksa bizim kanaldan sesli haber ver
+        if (isPriority(s)) { alertPriority(s); onChange?.invoke(); return }
         if (!Policy.shouldHold(this, s.packageName)) { onChange?.invoke(); return }
-        // öncelikli kişiler: başlıkta adı geçen mesajlar hiç bekletilmez
-        run {
-            val t = s.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.lowercase(java.util.Locale("tr")) ?: return@run
-            if (priorityPeople().any { it.isNotEmpty() && t.contains(it) }) { onChange?.invoke(); return }
-        }
+        // grup özetini ertelemek grubun bütün mesajlarını (öncelikli kişininki dahil) da erteler: grupta öncelikli varsa özet kalsın
+        if ((s.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 &&
+            runCatching { activeNotifications.any { it.key != s.key && it.groupKey == s.groupKey && isPriority(it) } }.getOrDefault(false)) { onChange?.invoke(); return }
 
         val n = s.notification
         val isSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
