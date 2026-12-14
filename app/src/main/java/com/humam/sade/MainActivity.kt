@@ -1082,6 +1082,11 @@ class MainActivity : BaseActivity() {
                     compareBy<AppEntry> { if (normalize(it.label).startsWith(n)) 0 else 1 }
                         .thenByDescending { last[it.pkg] ?: 0L }
                 ))
+                // gizlenenler listede yok ama adı yazılınca bulunur (açmak için; geri getirmek: Ayarlar › Tema ve ana ekran)
+                if (n.length >= 2) {
+                    val hid = apps.filter { Db.cfg(it.pkg).hidden && it.norm.contains(n) }
+                    if (hid.isNotEmpty()) { rows.add(Header("Gizli")); rows.addAll(hid) }
+                }
                 if (Db.flag("kisiAra", true)) {
                     val ks = Kisiler.find(n)
                     if (ks.isNotEmpty()) { rows.add(Header("Kişiler")); rows.addAll(ks) }
