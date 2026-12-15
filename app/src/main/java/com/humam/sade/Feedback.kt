@@ -35,7 +35,21 @@ object Feedback {
         return lines.joinToString("\n")
     }
 
+    /** Tek giriş: e-posta (cihaz bilgisi ve çökme kaydıyla) ya da WhatsApp (kısa) */
     fun send(a: Activity) {
+        a.choose("Hata bildir · öneri", listOf("E-posta: cihaz bilgisi ve hata kaydıyla", "WhatsApp: kısa mesaj")) { w ->
+            if (w == 0) mail(a) else whatsapp(a)
+        }
+    }
+
+    private fun whatsapp(a: Activity) {
+        val ver = runCatching { a.packageManager.getPackageInfo(a.packageName, 0).versionName }.getOrNull() ?: ""
+        val text = "Sadece Telefon $ver · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}\n\nGeri bildirim: "
+        try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/905355589122?text=" + Uri.encode(text)))) }
+        catch (_: Exception) { mail(a) }
+    }
+
+    private fun mail(a: Activity) {
         val ver = runCatching { a.packageManager.getPackageInfo(a.packageName, 0).versionName }.getOrNull() ?: ""
         val body = "Ne oldu? (ne yaparken, hangi ekranda):\n\n\n" +
             "Ekran görüntüsü eklersen çok yardımcı olur.\n\n— Bilgi (değiştirme) —\n" + info(a)

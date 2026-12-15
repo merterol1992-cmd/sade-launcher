@@ -218,6 +218,42 @@ object Backup {
     }
 
     /** Kendi yazdığımız yedeklerden en yeni 7'si kalır. */
+    /** İndirilenler/SadeceTelefon'daki en yeni yedek (yalnız bu kurulumun yazdıkları görünür; Android 10+) */
+    fun latest(ctx: Context): Uri? {
+        if (Build.VERSION.SDK_INT < 29) return null
+        return runCatching {
+            ctx.contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?",
+                arrayOf("%$FOLDER%", "SadeceTelefon-yedek-%"), "${MediaStore.MediaColumns.DISPLAY_NAME} DESC"
+            )?.use { c -> if (c.moveToFirst()) android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)) else null }
+        }.getOrNull()
+    }
+
+    /** Yedeğin alındığı an (meta.json); Sadece Telefon yedeği değilse null */
+    fun metaAt(ctx: Context, uri: Uri): Long? = runCatching {
+        ctx.contentResolver.openInputStream(uri)?.use { inp ->
+            ZipInputStream(inp).use { z ->
+                while (true) {
+                    val e = z.nextEntry ?: break
+                    if (e.name == "meta.json") {
+                        val o = JSONObject(z.readBytes().decodeToString())
+                        return@use if (o.optString("app") == "SadeceTelefon") o.optLong("at") else null
+                    }
+                }
+                null
+            }
+        }
+    }.getOrNull()
+
+    /** Dosya seçici İndirilenler/SadeceTelefon klasöründe açılsın */
+    fun pickIntent(): android.content.Intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+        .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*").apply {
+            if (Build.VERSION.SDK_INT >= 26) putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload%2F$FOLDER"))
+        }
+
     private fun prune(ctx: Context) {
         if (Build.VERSION.SDK_INT < 29) return
         val cr = ctx.contentResolver
@@ -297,4 +333,46 @@ object Backup {
         if (t == 0L) return "Henüz yedek yok"
         return "Son yedek: " + SimpleDateFormat("d MMM HH:mm", Locale("tr")).format(Date(t))
     }
+}
+
+/**
+ * Yedeği sor ve yükle: tarihi gösterir ("14 Aralık 2026 · 21:30 yedeği yüklensin mi?"), onaylanırsa yükler ve uygulamayı yeniden başlatır.
+ * Ayarlar › Yedekleme ve ilk kurulum aynı akışı kullanır.
+ */
+fun android.app.Activity.restoreBackup(uri: Uri, wait: Int = 5) {
+    Thread {
+        val at = Backup.metaAt(applicationContext, uri)
+        runOnUiThread {
+            if (at == null) {
+                android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Bu dosya yüklenemez")
+                    .setMessage("Bu bir Sadece Telefon yedeği değil. Yedek dosyalarının adı \"SadeceTelefon-yedek-tarih.zip\" diye başlar; İndirilenler › SadeceTelefon klasöründe durur.")
+                    .setPositiveButton("Tamam", null).show()
+                return@runOnUiThread
+            }
+            val date = if (at > 0) SimpleDateFormat("d MMMM yyyy · HH:mm", Locale("tr")).format(Date(at)) else "tarihi bilinmeyen"
+            android.app.AlertDialog.Builder(this, Look.dialogTheme)
+                .setTitle("Yedek bulundu")
+                .setMessage("$date yedeği yüklensin mi?\n\nAyarlar, tema, görevler, Ahiret Yolum kayıtları ve ezberler geri gelir; şimdiki veriler silinir. Uygulama yeniden başlar.")
+                .setNegativeButton("Vazgeç", null)
+                .setPositiveButton("Yükle") { _, _ ->
+                    toast("Yükleniyor…")
+                    Thread {
+                        var err: Throwable? = null
+                        val ok = runCatching { contentResolver.openInputStream(uri)?.use { Backup.restore(applicationContext, it) } ?: false }
+                            .onFailure { err = it }.getOrDefault(false)
+                        runOnUiThread {
+                            if (!ok) {
+                                android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Geri yüklenemedi")
+                                    .setMessage(err?.let { "Yedek okunurken hata oldu:\n${it.javaClass.simpleName}: ${it.message ?: ""}" } ?: (Backup.lastError ?: "Dosya açılamadı."))
+                                    .setPositiveButton("Tamam", null).show()
+                                return@runOnUiThread
+                            }
+                            toast("Geri yüklendi, yeniden başlıyor…")
+                            startActivity(android.content.Intent(this, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
+                            android.os.Handler(mainLooper).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 600)
+                        }
+                    }.start()
+                }.show()
+        }
+    }.start()
 }

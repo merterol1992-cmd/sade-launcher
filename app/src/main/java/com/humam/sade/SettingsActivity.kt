@@ -237,7 +237,6 @@ class SettingsActivity : PageActivity() {
         title("Ayarlar")
         searchBox()
         setupSub = navRow("Kurulum ve izinler", "", "setup")
-        navRowAction("Hata bildir · öneri", "Gördüğün hatayı ya da fikrini e-postayla gönder") { Feedback.send(this) }
         // sessizlik ve sohbet: mod menüsünde de var; burada en üstte
         navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik ve Sohbet",
             if (Db.silenceActive) "${Policy.untilText(Db.silenceUntil)} · dokun: bitir" else "Belirli bir süre her şey sussun; sohbet için kürsü ekranı") {
@@ -313,19 +312,8 @@ class SettingsActivity : PageActivity() {
         }
         navRowAction("Favoriler", "Kaydettiğin ayetler, hadisler, sözler ve kesitler") { startActivity(Intent(this, FavActivity::class.java)) }
         group("Geri bildirim")
-        navRowAction("Hata bildir / öneri gönder", "WhatsApp ile doğrudan geliştiriciye") { sendFeedback(ver) }
+        navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp ile geliştiriciye") { Feedback.send(this) }
         note("Sadece Telefon $ver · deneme sürümü\nİDADER Teknoloji Merkezi · Tüm hakları saklıdır.")
-    }
-
-    /** Geri bildirim: WhatsApp'ta geliştiriciye; sürüm ve cihaz bilgisi hazır yazılı */
-    private fun sendFeedback(ver: String) {
-        val info = "Sadece Telefon $ver · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}"
-        val text = "$info\n\nGeri bildirim: "
-        val uri = android.net.Uri.parse("https://wa.me/905355589122?text=" + android.net.Uri.encode(text))
-        try { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-        catch (_: Exception) {
-            safeStart(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:+905355589122")).putExtra("sms_body", text))
-        }
     }
 
     private fun navRowAction(t: String, sub: String, onClick: () -> Unit) {
@@ -1268,7 +1256,7 @@ class SettingsActivity : PageActivity() {
         section("Geri yükle")
         action("Yedekten geri yükle  ›") {
             @Suppress("DEPRECATION")
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_RESTORE)
+            startActivityForResult(Backup.pickIntent(), REQ_RESTORE)
         }
         note("Kitaplar dosyasını da aynı yerden seçersin; ayarlarına dokunmaz, yalnız kitapları yerleştirir. Dosyayı İndirilenler'den, Drive'dan ya da WhatsApp'tan seçebilirsin (WhatsApp'ta dosyaya dokunup önce telefona kaydetmek gerekebilir). Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.")
     }
@@ -1323,28 +1311,7 @@ class SettingsActivity : PageActivity() {
                 if (ok) Db.lastBackup = System.currentTimeMillis()
                 runOnUiThread { backupInfo?.text = Backup.lastText(); toast(if (ok) "Yedek kaydedildi" else "Kaydedilemedi") }
             }.start()
-            REQ_RESTORE -> slowConfirm("Geri yüklensin mi?", "Şimdiki veriler silinip yedektekiler yüklenecek. Uygulama yeniden başlayacak.", 5, quick = true) {
-                Thread {
-                    var err: Throwable? = null
-                    val ok = runCatching { contentResolver.openInputStream(uri)?.use { Backup.restore(applicationContext, it) } ?: false }
-                        .onFailure { err = it }.getOrDefault(false)
-                    runOnUiThread {
-                        if (!ok) {
-                            // sebebi göster: dosya mı yanlış, yoksa okurken mi hata oldu
-                            if (err != null) android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Geri yüklenemedi")
-                                .setMessage("Yedek okunurken hata oldu:\n${err!!.javaClass.simpleName}: ${err!!.message ?: ""}\n\nBu mesajın ekran görüntüsünü gönderirsen sebebini bulurum.")
-                                .setPositiveButton("Tamam", null).show()
-                            else android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Bu dosya geri yüklenemedi")
-                                .setMessage((Backup.lastError ?: "Dosya açılamadı.") + "\n\nYedek dosyalarının adı \"SadeceTelefon-yedek-tarih.zip\" diye başlar; İndirilenler › SadeceTelefon klasöründe durur.")
-                                .setPositiveButton("Tamam", null).show()
-                            return@runOnUiThread
-                        }
-                        toast("Geri yüklendi, yeniden başlıyor…")
-                        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-                        handler.postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 600)
-                    }
-                }.start()
-            }
+            REQ_RESTORE -> restoreBackup(uri)
         }
     }
 

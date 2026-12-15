@@ -132,6 +132,14 @@ class SetupActivity : BaseActivity() {
         super.onDestroy()
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_PICK && resultCode == RESULT_OK) data?.data?.let { restoreBackup(it) }
+    }
+    private val REQ_PICK = 61
+
     override fun onBack() { if (idx > 0) { idx--; render() } else finish() }
 
     // ================================================================ adımlar
@@ -323,6 +331,18 @@ class SetupActivity : BaseActivity() {
             }
         })
         body.addView(label("Sonra Ayarlar › Görünüm'den istediğin zaman değiştirebilirsin.", 13f, Look.gray).apply { setPadding(0, dp(10), 0, 0) })
+        // daha önce kullandıysa: yedeğini yüklesin (telefonda bu kurulumun yedeği varsa doğrudan, yoksa dosya seçici İndirilenler/SadeceTelefon'da açılır)
+        space(18)
+        body.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Look.card); setStroke(dp(1), Look.cardStroke) }
+            addView(label("Daha önce kullandın mı?", 16f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+            addView(label("Yedeğin varsa yükle: ayarların, temanın, Ahiret Yolum kayıtların ve ezberlerin geri gelir. Yedekler İndirilenler › SadeceTelefon klasöründe durur.", 13f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
+            addView(label("Yedeğimi yükle  ›", 16f, Look.accent).apply {
+                setPadding(0, dp(4), 0, dp(4))
+                setOnClickListener { buzz(); val u = Backup.latest(this@SetupActivity); if (u != null) restoreBackup(u) else runCatching { startActivityForResult(Backup.pickIntent(), REQ_PICK) }.onFailure { toast("Dosya seçici açılamadı") } }
+            })
+        })
         body.addView(label("Kaynak: Digital 2026 Global Overview Report (GWI, We Are Social, Meltwater); RTÜK Medyametre 2025.", 11f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
     }
 

@@ -280,6 +280,18 @@ class MainActivity : BaseActivity() {
             setupOffered = true
             startActivity(Intent(this, TourActivity::class.java))
         }
+        // uygulama silinip yeniden kurulduysa Android (Google yedeği) eski ayarları geri getirebilir: kurulum "bitmiş" görünür. Bir kez haber ver.
+        runCatching {
+            val fit = packageManager.getPackageInfo(packageName, 0).firstInstallTime.toString()
+            val was = Db.flagStr("installAt")
+            if (was != fit) {
+                Db.setFlagStr("installAt", fit)
+                if (was.isNotEmpty() && Db.flag("setupDone")) android.app.AlertDialog.Builder(this, Look.dialogTheme)
+                    .setTitle("Önceki ayarların geri geldi")
+                    .setMessage("Uygulama yeniden kurulunca Android, Google yedeğindeki ayarlarını kendiliğinden geri yükledi: tema, planın, Ahiret Yolum kayıtların. Bu yüzden tanıtım ve sorular baştan gelmedi.\n\nİzinler yedeklenmez; eksik olanlar için kırmızı satıra dokun.")
+                    .setPositiveButton("Tamam", null).show()
+            }
+        }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
         else if (!SetupActivity.active) OnbActivity.next(this)?.let { startActivity(it) }
         if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}/${Wall.stamp(this)}") build()
