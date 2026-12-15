@@ -1089,9 +1089,25 @@ class YolPage(private val a: Activity) {
      * Açılır-kapanır bölüm başlığı. Kapalıyken yanında kısa özet görünür.
      * Döndürür: bölüm açık mı.
      */
+    /** Bildirimden gelince: bölümü aç ve ekranın üstüne getir */
+    fun focus(key: String) {
+        Yol.setCollapsed(key, false)
+        if (key in setOf("namaz", "dua", "zikir")) Yol.setCollapsed("g_ibadet", false)
+        refresh()
+        val sv = view as ScrollView
+        sv.post {
+            val v = sv.findViewWithTag<View>("sec_$key") ?: return@post
+            // bölüm bir grup kartının içinde olabilir: kaydırma kabına göre konumu topla
+            var y = 0; var cur: View? = v
+            while (cur != null && cur !== sv) { y += cur.top; cur = cur.parent as? View }
+            sv.smoothScrollTo(0, (y - a.dp(8)).coerceAtLeast(0))
+        }
+    }
+
     private fun header(key: String, title: String, info: String, plus: (() -> Unit)? = null, accent: Boolean = false, closedByDefault: Boolean = false): Boolean {
         val open = !Yol.collapsed(key, closedByDefault)
         val th = LinearLayout(a).apply {
+            tag = "sec_$key"
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, a.dp(22), 0, a.dp(6))

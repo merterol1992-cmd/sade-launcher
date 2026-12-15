@@ -54,26 +54,26 @@ class OnbActivity : BaseActivity() {
 
     // ---------------------------------------------------------------- bildirimler
 
-    private var level = 2
+    private var level = 0 // gösterim sırası: sınırsız · dengeli · az · hiç
+    private val LEVELS = listOf("Sınırsız (önerilen)", "Dengeli: günde en çok 8", "Az: yalnızca namaz ve sabah", "Hiç istemiyorum")
     private var batch = -1
 
     private fun notif() {
         small("SON ADIM")
         h1("Bildirimler")
-        // 1 · izin
-        if (Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(this)) {
-            head("Hatırlatmalar gelebilsin")
-            p("Ezan, namaz, görev ve akıllı hatırlatmalar bildirim olarak gelir.")
-            space(10)
-            btn("İzin ver", true) { requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9) }
-        } else { head("Hatırlatmalar"); body.addView(label("✓  İzin tamam", 16f, Look.accent).apply { setPadding(0, dp(6), 0, 0) }) }
-
-        // 2 · ne kadar
-        space(26)
+        // 1 · ne kadar
         head("Ne kadar hatırlatma gelsin?")
-        p("Namaz hatırlatmaları (vakit girdi, 20 dk sonra kılmadıysan) her seçimde gelir; bu ayar diğerlerini sınırlar.")
+        p("Ezan, namaz, zikir, dua ve telefon kullanımı hatırlatmaları. Namaz hatırlatmaları \"Hiç\" dışında her seçimde gelir.")
         space(6)
-        Koc.PRESETS.forEachIndexed { i, t -> body.addView(choice(t, level == i) { level = i; render() }, lp(8)) }
+        LEVELS.forEachIndexed { i, t -> body.addView(choice(t, level == i) { level = i; render() }, lp(8)) }
+
+        // 2 · izin (hatırlatma istemiyorsa sorulmaz)
+        if (level != 3 && Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(this)) {
+            space(18)
+            p("Hatırlatmaların gelebilmesi için Android izni gerekiyor.")
+            space(8)
+            btn("Bildirim izni ver", true) { requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9) }
+        } else if (level != 3) body.addView(label("✓  Bildirim izni tamam", 14f, Look.accent).apply { setPadding(0, dp(10), 0, 0) })
 
         // 3 · iş mesajları
         space(26)
@@ -94,7 +94,7 @@ class OnbActivity : BaseActivity() {
 
         space(30)
         btn("Bitti, başlayalım", true) {
-            Koc.preset(level)
+            if (level == 3) remindersOff(this) else { Koc.preset(listOf(2, 1, 0)[level]); Db.setFlag("remindersOff", false) }
             Db.setFlagInt("notifBatch", listOf(0, 30, 60)[batch.coerceIn(0, 2)])
             Db.setFlagStr("priorityPeople", et.text.toString().trim())
             Db.setFlag("onbNotif", true)
@@ -106,6 +106,8 @@ class OnbActivity : BaseActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // reddetti: bilinçli seçim sayılır, bir daha hatırlatılmaz
+        if (grantResults.isNotEmpty() && grantResults[0] != android.content.pm.PackageManager.PERMISSION_GRANTED) Db.setFlag("notifDenied", true)
         render()
     }
 
@@ -133,6 +135,19 @@ class OnbActivity : BaseActivity() {
 
     companion object {
         const val PHASE = "phase"
+
+        /** "Hiç istemiyorum": bütün hatırlatmalar kapanır (ezan, namaz sorusu dahil); Ayarlar › Bildirimler'den geri açılır */
+        fun remindersOff(ctx: Context) {
+            Yol.init(ctx)
+            Db.setFlag("remindersOff", true)
+            Db.setFlag("koc", false); Db.setFlag("namazAsk", false); Db.setFlag("namazSoon", false)
+            Yol.setFlag("ezan", false); Yol.scheduleEzan(ctx)
+        }
+
+        /** Bugün kartı: hatırlatma izni yok, kişi bilinçli kapatmadı ve daha önce cevaplamadı */
+        fun reminderCardDue(ctx: Context): Boolean =
+            Build.VERSION.SDK_INT >= 33 && Db.flag("onbNotif") && !Reminders.canNotify(ctx) &&
+                !Db.flag("remindersOff") && !Db.flag("notifDenied") && !Db.flag("notifCardDone")
 
         /**
          * Yeni kurulumda sıradaki adım (ana ekran her dönüşte sorar): kurulum › tanıtım › akıllı planlama ›

@@ -293,7 +293,7 @@ class MainActivity : BaseActivity() {
         Update.check(this) { runOnUiThread { if (!isFinishing) refreshStatus() } }
         runCatching { Plan.tick(this) }
         if (Yol.refreshLocation(this)) toast("Konum değişti; namaz vakitleri güncellendi")
-        intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goLogical(p) }
+        intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goLogical(p); focusSec(p, intent) }
         handler.removeCallbacks(ticker)
         handler.post(ticker)
     }
@@ -313,7 +313,14 @@ class MainActivity : BaseActivity() {
         super.onNewIntent(intent)
         closeDrawer()
         val p = intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
-        if (::pager.isInitialized) goLogical(p)
+        if (::pager.isInitialized) { goLogical(p); focusSec(p, intent) }
+    }
+
+    /** Bildirimden gelen bölüm isteği (ör. Ahiret Yolum › Zikir): o bölüm açılır ve görünür */
+    private fun focusSec(p: Int, i: Intent?) {
+        val sec = i?.getStringExtra(EXTRA_SEC) ?: return
+        i.removeExtra(EXTRA_SEC)
+        if (p == P_YOL && ::yolPage.isInitialized) handler.postDelayed({ yolPage.focus(sec) }, 250)
     }
 
     @Deprecated("Deprecated in Java")
@@ -1566,6 +1573,7 @@ class MainActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_PAGE = "page"
+        const val EXTRA_SEC = "sec"
         const val P_YOL = 0
         const val P_TASKS = 1
         const val P_HOME = 2

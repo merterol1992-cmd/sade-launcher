@@ -60,6 +60,7 @@ object Koc {
 
     /** Hazır bildirim düzeyi: 0 az · 1 dengeli · 2 sınırsız (namaz hatırlatmaları her düzeyde gelir) */
     fun preset(w: Int) {
+        Db.setFlag("koc", true); Db.setFlag("remindersOff", false)
         for ((k, _) in TYPES) Db.setFlag("kocT_$k", when (w) { 0 -> k in ESSENTIAL; 1 -> k !in setOf("unlock", "good", "duaGece", "held"); else -> true })
         when (w) {
             0 -> { Db.setFlagInt("kocMax", 3); Db.setFlagInt("kocMaxY", 3) }
@@ -516,8 +517,9 @@ object Koc {
         TYPES.firstOrNull { key.startsWith(it.first) }?.let { if (!typeOn(it.first)) { markFired(key); return false } }
         if (!canSend(important, key) || !Reminders.canNotify(ctx)) return false
         val nm = channel(ctx)
+        // iki bildirim yuvası (Ahiret Yolu / telefon kullanımı) ayrı istek koduyla: yoksa biri ötekinin hedefini ezer
         val content = PendingIntent.getActivity(
-            ctx, 79, (open ?: Intent(ctx, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            ctx, if (isYol(key)) 81 else 79, (open ?: route(ctx, key)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val b = Notification.Builder(ctx, if (important) CH_NAMAZ else CH)
@@ -535,7 +537,46 @@ object Koc {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
         try { nm.notify(if (isYol(key)) NID + 5 else NID, b.build()) } catch (_: SecurityException) { return false }
         recordSent(key)
+        runCatching { tooMany(ctx) }
         return true
+    }
+
+    /** Hedefi verilmemiş bildirim: dokununca ilgili yere (zikir, namaz, Bugün…) */
+    private fun route(ctx: Context, key: String): Intent {
+        fun yol(sec: String? = null) = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL).apply { if (sec != null) putExtra(MainActivity.EXTRA_SEC, sec) }
+        fun today() = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TODAY)
+        return when {
+            key.startsWith("tesbih") -> yol("zikir")
+            key.startsWith("burst") -> if (dava) yol("zikir") else today()
+            key.startsWith("soon") || key.startsWith("kildin") -> yol("namaz")
+            key.startsWith("cuma") || key.startsWith("mubarek") || key.startsWith("orucH") || key.startsWith("infak") ||
+                key.startsWith("ybKilit") || key.startsWith("basari") || isYol(key) -> yol()
+            else -> today()
+        }
+    }
+
+    /**
+     * Sınırsız seçiliyken bir günde çok hatırlatma geldiyse bir kez sor: "Çok mu geliyor? Ayarlayalım."
+     * En çok iki kez, aralarında en az bir hafta.
+     */
+    private fun tooMany(ctx: Context) {
+        if (maxPerDay < SINIRSIZ && maxYol < SINIRSIZ) return
+        val n = Db.flagInt("kocCount") + Db.flagInt("kocCountY")
+        if (n < 8) return
+        val asked = Db.flagInt("tooManyN")
+        val last = Db.flagStr("tooManyAt").toLongOrNull() ?: 0L
+        val now = System.currentTimeMillis()
+        if (asked >= 2 || now - last < 7 * 86_400_000L) return
+        Db.setFlagInt("tooManyN", asked + 1); Db.setFlagStr("tooManyAt", now.toString())
+        val open = PendingIntent.getActivity(ctx, 82, Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "bildirim")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val b = Notification.Builder(ctx, CH)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle("Bugün $n hatırlatma geldi")
+            .setContentText("Çok mu geliyor? Gel, ayarlayalım: az, dengeli ya da türlerini tek tek seç.")
+            .setStyle(Notification.BigTextStyle().bigText("Çok mu geliyor? Gel, ayarlayalım: az, dengeli ya da türlerini tek tek seç. Namaz hatırlatmaları her seçimde gelir."))
+            .setContentIntent(open).setAutoCancel(true)
+        try { channel(ctx).notify(NID + 6, b.build()) } catch (_: SecurityException) { }
     }
 
     private fun sendPrayerAsk(ctx: Context, k: Int, name: String): Boolean {

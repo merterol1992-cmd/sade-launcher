@@ -680,11 +680,30 @@ class TodayPage(private val a: Activity) {
     fun refresh() {
         list.removeAllViews()
         list.addView(a.label("Bugün", 30f).apply { typeface = Look.thin })
+        if (OnbActivity.reminderCardDue(a)) reminderCard()
         // bölümler kişinin sırasıyla (başlığa basılı tut › sırala)
         for (id in Sirala.order(ORD_KEY, ORD_DEF)) when (id) {
             "notif" -> secNotif(); "plan" -> secPlan(); "week" -> secWeek()
             "seri" -> secSeri(); "advice" -> secAdvice(); "usage" -> secUsage()
         }
+    }
+
+    /** Kurulumun son adımı atlandı, bildirim izni yok: bir kez sor */
+    private fun reminderCard() {
+        val c = card()
+        c.addView(a.label("Hatırlatmalar kapalı", 17f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+        c.addView(a.label("Ezan, namaz ve diğer hatırlatmalar gelemiyor; bildirim izni verilmedi.", 14f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(10)) })
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(a.label("Aç", 16f, Look.accent).apply { setPadding(0, a.dp(6), a.dp(28), a.dp(6)); setOnClickListener {
+            a.buzz(); Db.setFlag("notifCardDone", true)
+            if (Build.VERSION.SDK_INT >= 33) a.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
+            refresh()
+        } })
+        row.addView(a.label("İstemiyorum", 16f, Look.gray).apply { setPadding(0, a.dp(6), 0, a.dp(6)); setOnClickListener {
+            a.buzz(); Db.setFlag("notifCardDone", true); OnbActivity.remindersOff(a); refresh()
+        } })
+        c.addView(row)
+        list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(12) })
     }
 
     private val ORD_KEY = "todayOrd"
