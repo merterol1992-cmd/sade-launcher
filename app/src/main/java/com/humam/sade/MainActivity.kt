@@ -268,18 +268,6 @@ class MainActivity : BaseActivity() {
                 }
             }
         }
-        // ilk açılışta ya da zorunlu izin eksikken adım adım kurulum (oturum başına bir kez)
-        // kurulum bir kez bitirilmiş olsa da zorunlu izin sonradan kapandıysa (güncelleme, Xiaomi vb.) günde bir kez yeniden açılır
-        if (!setupOffered && SetupActivity.needed(this) &&
-            (!Db.flag("setupDone") || Db.flagStr("setupAutoDay") != Db.today())) {
-            setupOffered = true
-            Db.setFlagStr("setupAutoDay", Db.today())
-            startActivity(Intent(this, SetupActivity::class.java))
-        }
-        else if (!setupOffered && Db.flag("setupDone") && !Db.flag("tourSeen")) {
-            setupOffered = true
-            startActivity(Intent(this, TourActivity::class.java))
-        }
         // uygulama silinip yeniden kurulduysa Android (Google yedeği) eski ayarları geri getirebilir: kurulum "bitmiş" görünür. Bir kez haber ver.
         runCatching {
             val fit = packageManager.getPackageInfo(packageName, 0).firstInstallTime.toString()
@@ -291,6 +279,18 @@ class MainActivity : BaseActivity() {
                     .setMessage("Uygulama yeniden kurulunca Android, Google yedeğindeki ayarlarını kendiliğinden geri yükledi: tema, planın, Ahiret Yolum kayıtların. Bu yüzden tanıtım ve sorular baştan gelmedi.\n\nİzinler yedeklenmez; eksik olanlar için kırmızı satıra dokun.")
                     .setPositiveButton("Tamam", null).show()
             }
+        }
+        // ilk açılışta ya da zorunlu izin eksikken adım adım kurulum (oturum başına bir kez)
+        // kurulum bir kez bitirilmiş olsa da zorunlu izin sonradan kapandıysa (güncelleme, Xiaomi vb.) günde bir kez yeniden açılır
+        if (!setupOffered && SetupActivity.needed(this) &&
+            (!Db.flag("setupDone") || Db.flagStr("setupAutoDay") != Db.today())) {
+            setupOffered = true
+            Db.setFlagStr("setupAutoDay", Db.today())
+            startActivity(Intent(this, SetupActivity::class.java))
+        }
+        else if (!setupOffered && Db.flag("setupDone") && !Db.flag("tourSeen")) {
+            setupOffered = true
+            startActivity(Intent(this, TourActivity::class.java))
         }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
         else if (!SetupActivity.active) OnbActivity.next(this)?.let { startActivity(it) }
