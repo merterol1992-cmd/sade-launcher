@@ -75,6 +75,7 @@
         <activity android:name=".SmartActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" />
         <activity android:name=".OnbActivity" android:exported="false" />
+        <activity android:name=".EzberActivity" android:exported="false" />
         <activity android:name=".TourActivity" android:exported="false" />
         <activity android:name=".FavActivity" android:exported="false" />
         <activity android:name=".RaporActivity" android:exported="false" />

@@ -801,10 +801,12 @@ class YolPage(private val a: Activity) {
             row.addView(chip("Favori", false) {
                 Favs.addText(Favs.guessKind(h.second), h.first, h.second); a.toast("Favorilere eklendi"); a.offerFavOnHome()
             }, chipLp())
+            row.addView(chip("Ezber", false) { addHadisEzber(h.first, h.second) }, chipLp())
             addView(row)
             setOnLongClickListener {
-                a.choose("Günün hadisi", listOf("Paylaş", "Kopyala", "Favorilere ekle")) { w ->
+                a.choose("Günün hadisi", listOf("Paylaş", "Kopyala", "Favorilere ekle", "Ezbere ekle")) { w ->
                     val full = "${h.first}\n— ${h.second}"
+                    if (w == 3) { addHadisEzber(h.first, h.second); return@choose }
                     when (w) {
                         0 -> a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
                         1 -> { (a.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("hadis", full)); a.toast("Kopyalandı") }
@@ -864,35 +866,50 @@ class YolPage(private val a: Activity) {
     private fun ezberBlock(o: org.json.JSONObject) {
         val all = Yol.ezberler()
         if (all.isEmpty()) { emptyRow("Ezber", "sure, dua, hadis ekle") { addEzber() }; return }
+        if (!Quran.ready) Thread { Quran.load(a); a.runOnUiThread { refresh() } }.start()
         if (!header("ezber", "Ezber", "${all.count { Yol.ezberDue(it) }} tekrar bekliyor", { addEzber() })) return
         val c = card()
-        if (all.isEmpty()) {
-            c.addView(a.label("Ezberlediğin ya da ezberlemek istediğin sure, dua, hadisleri ekle. Ezberlediklerin 1, 2, 4, 7, 15, 30, 60 gün arayla tekrar için karşına çıkar.", 14f, Look.dim).apply {
-                setOnClickListener { addEzber() }
+        // son işlem geri alınabilir (bir sonraki işleme kadar)
+        EzberUi.undo?.let { u ->
+            c.addView(a.label("↶  Geri al · ${u.label}", 13f, G).apply {
+                setPadding(0, 0, 0, a.dp(8)); setOnClickListener { a.buzz(); EzberUi.restore(); refresh() }
             })
-            list.addView(c, lp(0)); return
         }
         val learning = all.filter { !it.learned }
         val due = all.filter { Yol.ezberDue(it) }
+        fun nameCol(e: Yol.Ezber): LinearLayout = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(a.label(e.name, 16f))
+            val sub = a.label(EzberUi.subLine(e), 12f, Look.gray)
+            EzberUi.range(e)?.let { r -> sub.setTextColor(G); sub.setOnClickListener { a.buzz(); EzberUi.openQuran(a, r.first) } }
+            if (EzberUi.range(e) == null) openKuranOnTap(sub, e.name)
+            addView(sub)
+            // dokun: kendini sına · basılı tut: düzenle
+            setOnClickListener { a.buzz(); EzberUi.test(a, e) { refresh() } }
+            setOnLongClickListener { a.buzz(); EzberUi.menu(a, e) { refresh() }; true }
+        }
         for (e in learning) {
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(6), 0, a.dp(6)) }
-            row.addView(a.label(e.name, 16f).apply { setOnLongClickListener { ezberMenu(e); true }; openKuranOnTap(this, e.name) }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            row.addView(chip("Çalıştım", o.optBoolean("ez_${e.id}")) { Yol.edit { it.put("ez_${e.id}", true); it.put("ezber", true) }; refresh() }, chipLp())
-            row.addView(chip("Ezberledim", false) { Yol.markLearned(e.id); refresh() }, chipLp())
+            row.addView(nameCol(e), LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(chip(if (o.optBoolean("ez_${e.id}")) "Çalıştım ✓" else "Çalıştım", o.optBoolean("ez_${e.id}")) { EzberUi.studied(e); refresh() }, chipLp())
+            row.addView(chip("Ezberledim", false) { EzberUi.learned(e); refresh() }, chipLp())
             c.addView(row)
         }
         if (due.isNotEmpty()) {
-            c.addView(a.label("Bugün tekrar", 13f, G).apply { setPadding(0, a.dp(if (learning.isEmpty()) 0 else 12), 0, a.dp(2)) })
+            c.addView(a.label("Bugün tekrar · isme dokun, kendini sına", 13f, G).apply { setPadding(0, a.dp(if (learning.isEmpty()) 0 else 12), 0, a.dp(2)) })
             for (e in due) {
                 val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(6), 0, a.dp(6)) }
-                row.addView(a.label(e.name, 16f).apply { setOnLongClickListener { ezberMenu(e); true }; openKuranOnTap(this, e.name) }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                row.addView(chip("Zorlandım", false) { Yol.reviewEzber(e.id, false); refresh() }, chipLp())
-                row.addView(chip("Tamam", false) { Yol.reviewEzber(e.id, true); refresh() }, chipLp())
+                row.addView(nameCol(e), LinearLayout.LayoutParams(0, WRAP, 1f))
+                row.addView(chip("Zorlandım", false) { EzberUi.review(e, false); refresh() }, chipLp())
+                row.addView(chip("Tamam", false) { EzberUi.review(e, true); refresh() }, chipLp())
                 c.addView(row)
             }
         }
         val done = all.count { it.learned }
-        c.addView(a.label("Ezberde $done · tekrar bekleyen ${due.size} · uzun bas: düzenle", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
+        c.addView(a.label("Ezberde $done · tekrar bekleyen ${due.size} · Tümü  ›", 13f, G).apply {
+            setPadding(0, a.dp(10), 0, 0)
+            setOnClickListener { a.buzz(); a.startActivity(Intent(a, EzberActivity::class.java)) }
+        })
         list.addView(c, lp(0))
     }
 
@@ -911,27 +928,19 @@ class YolPage(private val a: Activity) {
         v.setOnClickListener { ReaderPage.jumpTo = m.groupValues[1].toInt() - 1; (a as? MainActivity)?.openKuran() }
     }
 
-    private fun addEzber() {
-        a.ask("Ne ezberliyorsun? (ör. Mülk suresi)", "") { n ->
-            if (n.isBlank()) return@ask
-            a.choose(n, listOf("Ezberliyorum", "Zaten ezberimde (tekrara al)")) { w ->
-                val l = Yol.ezberler()
-                l += Yol.Ezber(Goals.newId(), n.trim(), w == 1, 0, if (w == 1) Yol.dayKey() else "")
-                Yol.saveEzber(l); refresh()
-            }
-        }
-    }
+    private fun addEzber() = EzberUi.add(a) { refresh() }
 
-    private fun ezberMenu(e: Yol.Ezber) {
-        a.choose(e.name, listOf("Adını değiştir", if (e.learned) "Tekrar listesinden çıkar (yeniden ezberle)" else "Ezberledim", "Sil")) { w ->
-            val l = Yol.ezberler()
-            val x = l.firstOrNull { it.id == e.id } ?: return@choose
-            when (w) {
-                0 -> { a.ask("Ad", x.name) { n -> if (n.isNotBlank()) { x.name = n.trim(); Yol.saveEzber(l); refresh() } }; return@choose }
-                1 -> if (x.learned) { x.learned = false; x.level = 0; x.due = "" } else { x.learned = true; x.level = 0; x.due = Yol.dueKey(1) }
-                2 -> l.remove(x)
+    /** Günün hadisini ezbere al: adı ilk birkaç kelime, metni hadisin tamamı */
+    private fun addHadisEzber(text: String, src: String) {
+        val words = text.trim().split(Regex("\\s+"))
+        val name = words.take(5).joinToString(" ").trimEnd(',', '.', ';', ':') + if (words.size > 5) "…" else ""
+        a.ask("Ezber adı", name) { n ->
+            if (n.isBlank()) return@ask
+            EzberUi.askLearned(a, n) { learned ->
+                EzberUi.save(Yol.Ezber(Goals.newId(), n.trim(), learned, 0, if (learned) Yol.dayKey() else "", "hadis", "$text\n— $src"))
+                Yol.setFlag("ezber", true)
+                a.toast("Ezbere eklendi · Ahiret Yolum › Ezber"); refresh()
             }
-            Yol.saveEzber(l); refresh()
         }
     }
 

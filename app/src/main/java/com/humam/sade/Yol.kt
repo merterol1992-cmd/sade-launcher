@@ -425,7 +425,12 @@ object Yol {
 
     val INTERVALS = intArrayOf(1, 2, 4, 7, 15, 30, 60)
 
-    class Ezber(val id: Long, var name: String, var learned: Boolean, var level: Int, var due: String)
+    /**
+     * kind: "kuran" · "hadis" · "dua" · "diger" ("" = eski kayıt, adından çıkarılır)
+     * text: ezberlenecek metin (hadis, dua; Kur'an'da boş, metin mushaftan gelir) · g0..g1: Kur'an ayet aralığı (genel sıra), yoksa -1
+     */
+    class Ezber(val id: Long, var name: String, var learned: Boolean, var level: Int, var due: String,
+                var kind: String = "", var text: String = "", var g0: Int = -1, var g1: Int = -1)
 
     fun ezberler(): MutableList<Ezber> {
         val out = mutableListOf<Ezber>()
@@ -433,7 +438,8 @@ object Yol {
             val a = JSONArray(text("ezber", "[]"))
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                out += Ezber(o.getLong("id"), o.optString("n"), o.optBoolean("l"), o.optInt("v"), o.optString("d"))
+                out += Ezber(o.getLong("id"), o.optString("n"), o.optBoolean("l"), o.optInt("v"), o.optString("d"),
+                    o.optString("k"), o.optString("t"), o.optInt("g0", -1), o.optInt("g1", -1))
             }
         }
         return out
@@ -441,7 +447,13 @@ object Yol {
 
     fun saveEzber(list: List<Ezber>) {
         val a = JSONArray()
-        list.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("l", it.learned).put("v", it.level).put("d", it.due)) }
+        list.forEach {
+            val o = JSONObject().put("id", it.id).put("n", it.name).put("l", it.learned).put("v", it.level).put("d", it.due)
+            if (it.kind.isNotEmpty()) o.put("k", it.kind)
+            if (it.text.isNotEmpty()) o.put("t", it.text)
+            if (it.g0 >= 0) o.put("g0", it.g0).put("g1", maxOf(it.g0, it.g1))
+            a.put(o)
+        }
         setText("ezber", a.toString())
     }
 

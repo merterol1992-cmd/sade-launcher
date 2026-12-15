@@ -217,6 +217,9 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     private var full = false
 
     private var cBg = 0; private var cFg = 0; private var cSub = 0; private var cAcc = 0; private var cHl = 0
+    /** Ezberdeki ayetler: numarası yeşil (Ahiret Yolum › Ezber ile aynı liste) */
+    private var ezSet: Set<Int> = emptySet()
+    private val cEz = Color.rgb(46, 150, 90)
     private fun palette() {
         when (bgMode) {
             0 -> { cBg = Color.rgb(246, 238, 218); cFg = Color.rgb(38, 30, 20); cSub = Color.rgb(112, 96, 72); cAcc = Color.rgb(150, 100, 40); cHl = Color.rgb(234, 214, 166) }
@@ -346,6 +349,8 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         ayrac(true).takeIf { it > 0 }?.let { opts += "● Meal ayracı · s.$it" to { showPage(it) } }
         val fl = frees()
         fl.forEachIndexed { i, f -> opts += "● ${f.name.ifEmpty { "Ayraç ${i + 1}" }} · s.${f.p}" to { showPage(f.p) } }
+        // ezberler: her biri bir ayraç gibi (yeni ezber eklenince kendiliğinden)
+        for (e in Yol.ezberler()) EzberUi.range(e)?.let { r -> opts += "◆ Ezber: ${e.name} · s.${Quran.page(r.first)}" to { go(r.first) } }
         if (opts.isEmpty()) { a.toast("Henüz ayraç yok"); return }
         a.choose("Ayraçlar", opts.map { it.first }) { opts[it].second() }
     }
@@ -450,6 +455,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     private fun go(g: Int) { val gg = g.coerceIn(0, Quran.ar.size - 1); showPage(Quran.page(gg), gg) }
 
     private fun showPage(p: Int, mark: Int = -1) {
+        ezSet = runCatching { EzberUi.ayetSet() }.getOrDefault(emptySet())
         results = null
         curPage = p
         Db.setFlagInt(POS, p)
@@ -570,7 +576,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             sb.append(Quran.ar[g]).append(" ")
             val m0 = sb.length
             sb.append("﴿${Quran.arDigits(g - s.start + 1)}﴾")
-            sb.setSpan(android.text.style.ForegroundColorSpan(cAcc), m0, sb.length, 0)
+            sb.setSpan(android.text.style.ForegroundColorSpan(if (g in ezSet) cEz else cAcc), m0, sb.length, 0)
             ends[i] = sb.length
             if (g == hl) sb.setSpan(android.text.style.BackgroundColorSpan(cHl), starts[i], ends[i], 0)
             if (i < n - 1) sb.append(" ")
@@ -656,7 +662,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     private fun bindMeal(tv: TextView, g: Int) {
         val n = g - Quran.sureOf(g).start + 1
         val sb = android.text.SpannableStringBuilder("$n  ")
-        sb.setSpan(android.text.style.ForegroundColorSpan(cAcc), 0, sb.length, 0)
+        sb.setSpan(android.text.style.ForegroundColorSpan(if (g in ezSet) cEz else cAcc), 0, sb.length, 0)
         sb.setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, sb.length, 0)
         sb.append(Quran.tr[g])
         tv.text = sb; tv.setTextColor(cFg); tv.textSize = mealSize * Look.scale
@@ -682,7 +688,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         val sb = android.text.SpannableStringBuilder(Quran.ar[g]).append(" ")
         val m0 = sb.length
         sb.append("﴿${Quran.arDigits(n)}﴾")
-        sb.setSpan(android.text.style.ForegroundColorSpan(cAcc), m0, sb.length, 0)
+        sb.setSpan(android.text.style.ForegroundColorSpan(if (g in ezSet) cEz else cAcc), m0, sb.length, 0)
         arT.text = sb
         trT.textSize = 15f * Look.scale
         trT.text = "$n. ${Quran.tr[g]}"
@@ -820,9 +826,10 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
                     1 -> copyMenu(g, g1)
                     2 -> { Favs.addText("ayet", textOf(g, g1, true, false).substringBefore("\n—") + "\n\n" + textOf(g, g1, false, true).substringBefore("\n—"), rangeRef(g, g1)); a.toast("Favorilere eklendi") }
                     else -> {
-                        val l = Yol.ezberler()
-                        l += Yol.Ezber(System.currentTimeMillis(), "${rangeRef(g, g1)} · Kur'an ${s.no}:$n", false, 0, "")
-                        Yol.saveEzber(l); a.toast("Ezbere eklendi · Ahiret Yolum › Ezber")
+                        EzberUi.askLearned(a, EzberUi.rangeName(g..g1)) { learned ->
+                            EzberUi.save(Yol.Ezber(System.currentTimeMillis(), EzberUi.rangeName(g..g1), learned, 0, if (learned) Yol.dayKey() else "", "kuran", "", g, g1))
+                            a.toast("Ezbere eklendi · ayet numaraları yeşil"); showPage(curPage)
+                        }
                     }
                 }
             }
@@ -861,12 +868,12 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     private fun addEzber(g: Int) {
         val s = Quran.sureOf(g); val n = g - s.start + 1
         a.ask("Ezber: ${s.name} $n'den itibaren · kaça kadar? (boş: tek ayet)", "") { t ->
-            val end = t.trim().toIntOrNull()?.coerceIn(n, s.count)
-            val name = "${s.name} $n" + (if (end != null && end > n) "–$end" else "") + " · Kur'an ${s.no}:$n"
-            val l = Yol.ezberler()
-            l += Yol.Ezber(System.currentTimeMillis(), name, false, 0, "")
-            Yol.saveEzber(l)
-            a.toast("Ezbere eklendi · Ahiret Yolum › Ezber")
+            val end = (t.trim().toIntOrNull() ?: n).coerceIn(n, s.count)
+            val r = g..(s.start + end - 1)
+            EzberUi.askLearned(a, EzberUi.rangeName(r)) { learned ->
+                EzberUi.save(Yol.Ezber(System.currentTimeMillis(), EzberUi.rangeName(r), learned, 0, if (learned) Yol.dayKey() else "", "kuran", "", r.first, r.last))
+                a.toast("Ezbere eklendi · ayet numaraları yeşil"); showPage(curPage)
+            }
         }
     }
 

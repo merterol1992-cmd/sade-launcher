@@ -318,6 +318,7 @@ class MainActivity : BaseActivity() {
 
     /** Bildirimden gelen bölüm isteği (ör. Ahiret Yolum › Zikir): o bölüm açılır ve görünür */
     private fun focusSec(p: Int, i: Intent?) {
+        if (p == P_KURAN) { openKuran(); return }
         val sec = i?.getStringExtra(EXTRA_SEC) ?: return
         i.removeExtra(EXTRA_SEC)
         if (p == P_YOL && ::yolPage.isInitialized) handler.postDelayed({ yolPage.focus(sec) }, 250)
