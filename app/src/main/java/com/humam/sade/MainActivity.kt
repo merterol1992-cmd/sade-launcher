@@ -280,6 +280,8 @@ class MainActivity : BaseActivity() {
             setupOffered = true
             startActivity(Intent(this, TourActivity::class.java))
         }
+        // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
+        else if (!SetupActivity.active) OnbActivity.next(this)?.let { startActivity(it) }
         if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
@@ -288,6 +290,7 @@ class MainActivity : BaseActivity() {
         refreshPage(pager.page)
         Yol.scheduleEzan(this)
         Backup.autoIfDue(this)
+        Update.check(this) { runOnUiThread { if (!isFinishing) refreshStatus() } }
         runCatching { Plan.tick(this) }
         if (Yol.refreshLocation(this)) toast("Konum değişti; namaz vakitleri güncellendi")
         intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goLogical(p) }
@@ -415,8 +418,11 @@ class MainActivity : BaseActivity() {
         val opts = mutableListOf("Mod değiştir")
         if (!Tips.pageOff(P_TODAY)) opts += "Bildirimler ve Bugün"
         if (!Tips.pageOff(P_YOL)) opts += "Ahiret Yolum"
+        if (Update.available) opts.add(0, "Yeni sürümü yükle")
+        opts += "Hata bildir · öneri"
         choose(modeTv.text.toString().removeSuffix("  ›"), opts) { w ->
-            when (opts[w]) { "Mod değiştir" -> modeMenu(); "Bildirimler ve Bugün" -> goLogical(P_TODAY); "Ahiret Yolum" -> goLogical(P_YOL) }
+            when (opts[w]) { "Mod değiştir" -> modeMenu(); "Bildirimler ve Bugün" -> goLogical(P_TODAY); "Ahiret Yolum" -> goLogical(P_YOL)
+                "Hata bildir · öneri" -> Feedback.send(this); "Yeni sürümü yükle" -> Update.start(this) }
         }
     }
 
@@ -575,7 +581,8 @@ class MainActivity : BaseActivity() {
             setPadding(dp(4), dp(6), 0, 0)
         }
         warnTv = small(status, 13f, android.graphics.Color.rgb(229, 72, 77)) {
-            if (FocusService.instance == null && Perms.focusEnabledInSettings(this)) stuckHelp()
+            if (FocusService.instance != null && Update.available) Update.start(this)
+            else if (FocusService.instance == null && Perms.focusEnabledInSettings(this)) stuckHelp()
             else startActivity(Intent(this, SetupActivity::class.java))
         }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
@@ -773,8 +780,9 @@ class MainActivity : BaseActivity() {
         // ayarda açık görünüp çalışmıyorsa: telefonun arka plan temizliği kapatmış ("hatalı çalışıyor")
         val stuck = a11yOff && Perms.focusEnabledInSettings(this)
         if (stuck && Db.flag("recentLock")) Db.setFlag("recentLock", false)
-        warnTv.visibility = if (a11yOff) View.VISIBLE else View.GONE
-        warnTv.text = if (stuck) "Odak servisi takıldı (arka plan temizliği)  ›" else "Odak servisi kapalı, kurallar çalışmıyor  ›"
+        warnTv.visibility = if (a11yOff || Update.available) View.VISIBLE else View.GONE
+        warnTv.setTextColor(if (a11yOff) android.graphics.Color.rgb(229, 72, 77) else Look.accent)
+        warnTv.text = if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Odak servisi takıldı (arka plan temizliği)  ›" else "Odak servisi kapalı, kurallar çalışmıyor  ›"
         // namaz vakti
         prayerTv.text = if (!Db.hasLocation) "vakit için konum gir"
         else {
@@ -1045,6 +1053,7 @@ class MainActivity : BaseActivity() {
             is String -> { folder = r; search.setText(""); filter("", false) }
             is WebSearch -> webSearch(r.q)
             is Kisiler.Kisi -> kisiMenu(r)
+            is HiddenPin -> withParent("Gizli uygulama: ${r.e.label}") { open(r.e) }
             KisiIzin -> { Db.setFlag("kisiSorildi", true); requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 41) }
         }
     }
@@ -1100,11 +1109,20 @@ class MainActivity : BaseActivity() {
                     compareBy<AppEntry> { if (normalize(it.label).startsWith(n)) 0 else 1 }
                         .thenByDescending { last[it.pkg] ?: 0L }
                 ))
-                // gizlenenler listede yok ama adı yazılınca bulunur (açmak için; geri getirmek: Ayarlar › Tema ve ana ekran)
-                if (n.length >= 2) {
-                    val hid = apps.filter { Db.cfg(it.pkg).hidden && it.norm.contains(n) }
-                    if (hid.isNotEmpty()) { rows.add(Header("Gizli")); rows.addAll(hid) }
-                }
+                // gizlenenler: yalnız tam adı yazılınca; 5 sn bekleyip görünür (veli PIN'i açıksa PIN ister)
+                val hid = apps.filter { Db.cfg(it.pkg).hidden && normalize(it.label) == n }
+                if (hid.isNotEmpty()) {
+                    if (Db.pinOn) { rows.add(Header("Gizli")); hid.forEach { rows.add(HiddenPin(it)) } }
+                    else {
+                        val now = System.currentTimeMillis()
+                        if (hidQuery != n) { hidQuery = n; hidAt = now + 5_000L }
+                        if (now >= hidAt) { rows.add(Header("Gizli")); rows.addAll(hid) }
+                        else {
+                            rows.add(Header("Gizli uygulama · ${((hidAt - now + 999) / 1000)} sn"))
+                            handler.removeCallbacks(hidTick); handler.postDelayed(hidTick, 1000)
+                        }
+                    }
+                } else hidQuery = ""
                 if (Db.flag("kisiAra", true)) {
                     val ks = Kisiler.find(n)
                     if (ks.isNotEmpty()) { rows.add(Header("Kişiler")); rows.addAll(ks) }
@@ -1166,6 +1184,10 @@ class MainActivity : BaseActivity() {
     }
 
     class Header(val text: String)
+    class HiddenPin(val e: AppEntry)
+    private var hidQuery = ""
+    private var hidAt = 0L
+    private val hidTick = Runnable { if (::drawer.isInitialized && drawer.visibility == View.VISIBLE && hidQuery.isNotEmpty()) filter(search.text.toString(), false) }
     class WebSearch(val q: String)
     object KisiIzin
 
@@ -1230,6 +1252,9 @@ class MainActivity : BaseActivity() {
                 }
                 is Kisiler.Kisi -> {
                     style(tv); tv.text = r.name; tv.setTextColor(Look.fg)
+                }
+                is HiddenPin -> {
+                    style(tv); tv.text = "${r.e.label} · PIN ile aç"; tv.setTextColor(Look.accent)
                 }
                 KisiIzin -> {
                     style(tv); tv.text = "Kişilerde de ara (izin ver)"; tv.setTextColor(Look.accent); tv.textSize = 16f * Look.scale

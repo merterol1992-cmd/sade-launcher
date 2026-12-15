@@ -84,6 +84,8 @@ class SetupActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // yeni kurulum: kurulumdan sonra tanıtım › akıllı planlama › Ahiret Yolum › bildirimler sırayla gelir
+        if (!Db.flag("setupDone")) Db.setFlag("onb2", true)
         steps = buildSteps()
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(14), dp(24), dp(16)) }
         progress = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -140,6 +142,7 @@ class SetupActivity : BaseActivity() {
         val list = mutableListOf<Step>()
         // ilk kurulum: önce hoş geldin ve görünüm seçimi (sonra Ayarlar › Görünüm'den değişir)
         if (!Db.flag("setupDone")) list += Step("theme", "Hoş geldin",
+            "İnşallah birlikte başaracağız. Telefon amaç değil, araç: onu biz kullanacağız, o bizi değil.\n\n" +
             "Türkiye'de kısa videoya (Reels, Shorts, TikTok) haftada ortalama 8 saat 13 dakika gidiyor; dünya ortalaması 6 saat 39 dakika. " +
                 "Medya kullanırken zamanın geçtiğini fark etmediğini söyleyenler dört kişiden birinden fazla (%28).\n\n" +
                 "Sadece Telefon bu saatleri geri almak için. Önce görünümünü seç; sonra birkaç izinle kurulumu bitirelim.",
@@ -203,7 +206,8 @@ class SetupActivity : BaseActivity() {
             else listOf("Aşağıdaki düğmeye bas: \"Sadece Telefon · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas.",
                 "\"Sadece Telefon\" kartının simgesine ya da kartın kendisine basılı tut; \"Kilitle\" ya da \"Açık tut\" seçeneğini seç (telefonunda varsa).", "Buraya dön, \"Yaptım\"a bas."),
             "Kilit kartını aç", { if (Db.flag("recentLock")) true else null }, { a -> LockActivity.open(a) })
-        if (Build.VERSION.SDK_INT >= 33) list += Step("post", "Hatırlatmalar gelebilsin",
+        // yeni kurulumda bildirim izni en sonda, bildirim tercihleriyle birlikte sorulur
+        if (Build.VERSION.SDK_INT >= 33 && !(Db.flag("onb2") && !Db.flag("onbNotif"))) list += Step("post", "Hatırlatmalar gelebilsin",
             "Ezan, görev ve akıllı hatırlatmalar bildirim olarak gelsin.",
             listOf("Aşağıdaki düğmeye bas.", "\"İzin ver\"e bas."),
             "İzin ver", { Reminders.canNotify(it) },
@@ -279,7 +283,8 @@ class SetupActivity : BaseActivity() {
         space(16)
         body.addView(label("Hangi sayfalar olsun?", 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
         body.addView(label("Ana ekranın yanında kaydırarak açılır. Sonra da değiştirebilirsin.", 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
-        for ((k, t) in listOf(MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel", MainActivity.P_KURAN to "Kur'an: mushaf ve meal",
+        val newFlow = Db.flag("onb2") && !Db.flag("yolAsked")
+        for ((k, t) in listOfNotNull((MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel").takeIf { !newFlow }, MainActivity.P_KURAN to "Kur'an: mushaf ve meal",
                 MainActivity.P_OKU to "Okuma: PDF kitapların", MainActivity.P_PANO to "Pano: not ve çizim")) {
             fun on() = !Tips.pageOff(k)
             val v = label("", 16f).apply { setPadding(dp(14), dp(13), dp(14), dp(13)) }
@@ -289,9 +294,15 @@ class SetupActivity : BaseActivity() {
             v.setOnClickListener { buzz(); if (on()) { Pages.setHidden(k, true); if (k == MainActivity.P_YOL) Db.featYol = false } else Tips.enablePage(k); paint() }
             body.addView(v, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
         }
-        mainBtn.text = if (Smart.current == null) "Akıllı planlamaya geç" else "Ana ekrana dön"
+        mainBtn.text = if (newFlow) "Devam" else if (Smart.current == null) "Akıllı planlamaya geç" else "Ana ekrana dön"
         mainBtn.setOnClickListener {
             buzz()
+            if (newFlow) {
+                // sıra: tanıtım › akıllı planlama › Ahiret Yolum › bildirimler (ana ekran her dönüşte sıradakini açar)
+                if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java))
+                else OnbActivity.next(this)?.let { startActivity(it) }
+                finish(); return@setOnClickListener
+            }
             if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java))
             if (Smart.current == null) startActivity(Intent(this, SmartActivity::class.java))
             finish()

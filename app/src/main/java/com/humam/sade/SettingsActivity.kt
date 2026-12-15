@@ -237,6 +237,7 @@ class SettingsActivity : PageActivity() {
         title("Ayarlar")
         searchBox()
         setupSub = navRow("Kurulum ve izinler", "", "setup")
+        navRowAction("Hata bildir · öneri", "Gördüğün hatayı ya da fikrini e-postayla gönder") { Feedback.send(this) }
         // sessizlik ve sohbet: mod menüsünde de var; burada en üstte
         navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik ve Sohbet",
             if (Db.silenceActive) "${Policy.untilText(Db.silenceUntil)} · dokun: bitir" else "Belirli bir süre her şey sussun; sohbet için kürsü ekranı") {
@@ -375,6 +376,15 @@ class SettingsActivity : PageActivity() {
         section("Gezinme tuşları")
         note("Tuşları kaldırmak için Android'in hareketle gezinmesini aç: Ayarlar › Sistem › Hareketler › Sistem gezinmesi (Xiaomi: Ekran › Tam ekran › Hareketler). Kenardan içe kaydır = geri · alttan yukarı = ana ekran · alttan yukarı kaydırıp bekle = son uygulamalar.")
         action("Android ayarlarını aç  ›", 16f) { safeStart(Intent(Settings.ACTION_SETTINGS)) }
+        section("Sorun giderme")
+        action("Pencere kaydı  ›", 16f) {
+            val l = synchronized(FocusService.winLog) { FocusService.winLog.toList() }
+            android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Son pencere geçişleri")
+                .setMessage(if (l.isEmpty()) "Kayıt yok. Odak servisi açıkken uygulamalar arasında geçince dolar." else l.joinToString("\n"))
+                .setPositiveButton("Tamam", null).show()
+        }
+        note("Bir uygulama fark edilmediyse hemen buraya bak: \"atlandı\" yazan satır, telefonun o geçişi nasıl bildirdiğini gösterir. Ekran görüntüsünü hata bildirimine ekle.")
+        action("Hata bildir · öneri  ›", 16f, Look.accent) { Feedback.send(this) }
     }
 
     private fun renderSetup() {
@@ -491,13 +501,10 @@ class SettingsActivity : PageActivity() {
             "Telefon kullanımı" to listOf("burst", "cat", "night", "unlock", "reels", "risk", "held", "serbest", "uyku"),
             "Teşvik" to listOf("good", "basari"))
         section("Hazır seçim")
-        val names = listOf("Az: yalnızca namaz ve sabah", "Dengeli (önerilen)", "Hepsi")
-        action("Az · Dengeli · Hepsi  ›") {
+        val names = Koc.PRESETS
+        action("Az · Dengeli · Sınırsız  ›") {
             choose("Bildirim düzeyi", names) { w ->
-                for ((k, _) in Koc.TYPES) Db.setFlag("kocT_$k", when (w) { 0 -> k in ESSENTIAL; 1 -> k !in setOf("unlock", "good", "duaGece", "held"); else -> true })
-                if (w == 0) { Db.setFlagInt("kocMax", 3); Db.setFlagInt("kocMaxY", 3) }
-                if (w == 1) { Db.setFlagInt("kocMax", 8); Db.setFlagInt("kocMaxY", 10) }
-                if (w == 2) { Db.setFlagInt("kocMax", Koc.SINIRSIZ); Db.setFlagInt("kocMaxY", Koc.SINIRSIZ) }
+                Koc.preset(w)
                 toast(names[w].substringBefore(" ("))
                 recreate()
             }
@@ -750,10 +757,17 @@ class SettingsActivity : PageActivity() {
         title("Bildirimler")
         action("Bildirim kuralları  ›") { startActivity(Intent(this, NotifRulesActivity::class.java)) }
         val pp = Db.flagStr("priorityPeople")
-        action("Öncelikli kişiler: " + (if (pp.isBlank()) "yok" else pp) + "  ›") {
-            ask("Öncelikli kişiler (virgülle)", pp) { Db.setFlagStr("priorityPeople", it); recreate() }
+        action("Öncelikli kişi ve gruplar: " + (if (pp.isBlank()) "yok" else pp) + "  ›") {
+            ask("Öncelikli kişi ve gruplar (virgülle)", pp) { Db.setFlagStr("priorityPeople", it); recreate() }
         }
-        note("Mesaj bildiriminin başlığında bu adlar geçerse (WhatsApp, Telegram, SMS…) hiçbir modda bekletilmez. Rehberdeki adıyla yaz: \"Ahmet Hoca, Annem, Dernek Yönetim\".")
+        note("Mesajın başlığında ya da grup adında bu adlar geçerse (WhatsApp, Telegram, SMS…) hiçbir modda bekletilmez. Rehberdeki adıyla ya da grubun adıyla yaz: \"Ahmet Hoca, Annem, Dernek Yönetim, Müşteriler\".")
+        val bt = Db.flagInt("notifBatch")
+        action("Toplu teslim: " + (if (bt <= 0) "kapalı" else "her $bt dk") + "  ›") {
+            choose("Odakta mesajlar ne sıklıkla gelsin?", listOf("Kapalı: mod bitince", "Her 30 dakikada bir", "Her saat başı")) { w ->
+                Db.setFlagInt("notifBatch", listOf(0, 30, 60)[w]); recreate()
+            }
+        }
+        note("İşin mesajla yürüyorsa (müşteri, sipariş): odak ve kısıtlı modlarda bekletilen mesajlar saat başı ya da buçukta toplu gelir; hiçbir mesaj yarım saatten (ya da bir saatten) fazla gecikmez, araya gelenler dikkatini bölmez. Uyku ve namaz vaktinde uygulanmaz.")
         note("Uygulama başına: Öncelikli (hiç bekletilmez), Normal (moda göre), Her zaman beklet.")
         action("Bekleyen ve paneldeki bildirimler  ›") { startActivity(Intent(this, NotificationsActivity::class.java)) }
         note("Bugün sayfasında da (ana ekranın sağı) en üstte görünür.")

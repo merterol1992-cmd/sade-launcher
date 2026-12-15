@@ -339,7 +339,7 @@ class TourActivity : BaseActivity() {
         col.addView(label("En güzel başlangıç: birkaç soruya cevap ver, sana özel planı kuralım. İki dakika sürer, her hafta seninle birlikte iyileşir.", 15f, Look.gray).apply { setLineSpacing(0f, 1.35f) })
         col.addView(label("Planımı kur  ›", 16f, Look.accent).apply {
             typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(0, dp(26), 0, dp(8))
-            setOnClickListener { buzz(); startActivity(Intent(this@TourActivity, SmartActivity::class.java)); finish() }
+            setOnClickListener { buzz(); Db.setFlag("smartOffered", true); startActivity(Intent(this@TourActivity, SmartActivity::class.java)); finish() }
         })
         col.addView(label("Turu istediğin zaman Ayarlar › Tanıtım'dan yeniden açabilirsin.", 13f, Look.dim).apply { setPadding(0, dp(18), 0, 0) })
         return scroll(col)

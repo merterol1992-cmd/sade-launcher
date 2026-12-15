@@ -50,10 +50,23 @@ object Koc {
         return runCatching { if (Db.hasLocation) PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets)[5] + 30 else null }.getOrNull() ?: (21 * 60 + 30)
     }
     /** Telefon kullanımı uyarıları için günlük sınır; SINIRSIZ = sınır yok */
-    val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) 8 else it }
+    val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) SINIRSIZ else it }
     /** Ahiret Yolu bildirimleri (dua, sünnet, hedef, mübarek gün…) için ayrı sınır */
-    val maxYol: Int get() = Db.flagInt("kocMaxY").let { if (it <= 0) 10 else it }
+    val maxYol: Int get() = Db.flagInt("kocMaxY").let { if (it <= 0) SINIRSIZ else it }
     const val SINIRSIZ = 999
+
+    val PRESETS = listOf("Az: yalnızca namaz ve sabah", "Dengeli: günde en çok 8", "Sınırsız (varsayılan)")
+    private val ESSENTIAL = setOf("soon", "kildin", "morning", "tesbih", "cuma", "mubarek")
+
+    /** Hazır bildirim düzeyi: 0 az · 1 dengeli · 2 sınırsız (namaz hatırlatmaları her düzeyde gelir) */
+    fun preset(w: Int) {
+        for ((k, _) in TYPES) Db.setFlag("kocT_$k", when (w) { 0 -> k in ESSENTIAL; 1 -> k !in setOf("unlock", "good", "duaGece", "held"); else -> true })
+        when (w) {
+            0 -> { Db.setFlagInt("kocMax", 3); Db.setFlagInt("kocMaxY", 3) }
+            1 -> { Db.setFlagInt("kocMax", 8); Db.setFlagInt("kocMaxY", 10) }
+            else -> { Db.setFlagInt("kocMax", SINIRSIZ); Db.setFlagInt("kocMaxY", SINIRSIZ) }
+        }
+    }
     /** Ahiret Yolu türleri: kullanım uyarılarından ayrı sayılır */
     private val YOL_TYPES = listOf("ybKilit", "duaHatir", "ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
     private fun isYol(key: String) = YOL_TYPES.any { key.startsWith(it) }
@@ -517,7 +530,7 @@ object Koc {
             .setAutoCancel(true)
             .addAction(Notification.Action.Builder(null, "30 dk Sessizlik", pi(ctx, "sessiz")).build())
             .addAction(Notification.Action.Builder(null, "Bugün sus", pi(ctx, "mute")).build())
-            .addAction(Notification.Action.Builder(null, "Ayarla", PendingIntent.getActivity(ctx, 80,
+            .addAction(Notification.Action.Builder(null, "Yönet", PendingIntent.getActivity(ctx, 80,
                 Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "bildirim").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
         try { nm.notify(if (isYol(key)) NID + 5 else NID, b.build()) } catch (_: SecurityException) { return false }

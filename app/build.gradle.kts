@@ -69,6 +69,8 @@ kotlin {
 }
 
 dependencies {
+    // Play'den güncelleme haberi (ağ işini Play Store yapar; uygulamaya internet izni eklenmez)
+    implementation("com.google.android.play:app-update:2.1.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }

@@ -81,6 +81,14 @@ class NotifService : NotificationListenerService() {
          * Mod bitince (artık bekletme yoksa) ertelenen bildirimleri hemen geri getirir.
          * Ertelenmiş bildirimler sistemde durur; uygulama kapansa da kaybolmaz.
          */
+        /** Bir sonraki toplu teslim anı: saatin 30/60 dk'lık dilim sınırı (09:00, 09:30…) */
+        fun nextBatch(now: Long, min: Int): Long {
+            val c = java.util.Calendar.getInstance().apply { timeInMillis = now; set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+            val m = c.get(java.util.Calendar.MINUTE)
+            c.add(java.util.Calendar.MINUTE, min - (m % min))
+            return c.timeInMillis
+        }
+
         fun releaseAll() {
             val s = instance ?: return
             val keys = synchronized(held) { held.map { it.key }.also { held.clear() } }
@@ -214,9 +222,26 @@ class NotifService : NotificationListenerService() {
     private fun priorityPeople(): List<String> =
         Db.flagStr("priorityPeople").split(",").map { it.trim().lowercase(java.util.Locale("tr")) }.filter { it.length >= 2 }
 
-    /** Ne kadar ertelensin: modun bitişine kadar (en az 1 dk, en çok 12 saat). */
-    private fun holdFor(pkg: String): Long {
+    /** Toplu teslim: odakta mesajlar her 30/60 dk'da bir (saat başı ve buçuk) toplu gelir. Uyku ve namazda yok. */
+    private val batchDue = HashMap<String, Long>()
+
+    private fun batchMin(pkg: String): Int {
+        val b = Db.flagInt("notifBatch")
+        if (b <= 0 || Db.cfg(pkg).notif == 2 || !Kapi.isMsg(pkg)) return 0
+        val m = Policy.current().mode
+        if (Policy.isSleep(m) || m.id == Db.PRAYER_MODE) return 0
+        return b
+    }
+
+    /** Ne kadar ertelensin: modun bitişine kadar (en az 1 dk, en çok 12 saat); toplu teslimde bir sonraki teslim saatine kadar. */
+    private fun holdFor(pkg: String, key: String): Long {
         val now = System.currentTimeMillis()
+        val b = batchMin(pkg)
+        if (b > 0) {
+            val due = batchDue[key] ?: Companion.nextBatch(now, b).also { batchDue[key] = it }
+            val until = Policy.current().until
+            if (until == null || due < until) return (due - now + 2_000L).coerceAtLeast(30_000L)
+        }
         if (Db.cfg(pkg).notif == 2) return 12 * 3_600_000L
         val until = Policy.current().until ?: (now + 3 * 3_600_000L)
         return (until - now + 5_000L).coerceIn(60_000L, 12 * 3_600_000L)
@@ -250,6 +275,15 @@ class NotifService : NotificationListenerService() {
         }
         // öncelikli kişiler: başlıkta adı geçen mesajlar hiç bekletilmez; Rahatsız Etmeyin açıksa bizim kanaldan sesli haber ver
         if (isPriority(s)) { alertPriority(s); onChange?.invoke(); return }
+        // toplu teslim saati geldi: bekletilen mesaj geri döndü, bu sefer geçsin
+        batchDue[s.key]?.let { due ->
+            if (System.currentTimeMillis() >= due - 5_000L) {
+                batchDue.remove(s.key)
+                synchronized(held) { held.removeAll { it.key == s.key } }
+                onChange?.invoke(); return
+            }
+        }
+        if (batchDue.size > 300) batchDue.clear()
         if (!Policy.shouldHold(this, s.packageName)) { onChange?.invoke(); return }
         // grup özetini ertelemek grubun bütün mesajlarını (öncelikli kişininki dahil) da erteler: grupta öncelikli varsa özet kalsın
         if ((s.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 &&
@@ -268,7 +302,7 @@ class NotifService : NotificationListenerService() {
             }
         }
         // kaldırmak yerine ertele: sistem saklar, mod bitince geri getirir, uygulama kapansa da kaybolmaz
-        val ok = runCatching { snoozeNotification(s.key, holdFor(s.packageName)) }.isSuccess
+        val ok = runCatching { snoozeNotification(s.key, holdFor(s.packageName, s.key)) }.isSuccess
         if (!ok) try { cancelNotification(s.key) } catch (_: Exception) { }
         onChange?.invoke()
     }

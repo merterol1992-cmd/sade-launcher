@@ -44,6 +44,7 @@ class FocusService : AccessibilityService() {
         fun notifications(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) ?: false
 
         @Volatile var lastError: String? = null
+        val winLog = ArrayList<String>()
 
         /** Ekranda 4 sn test etiketi gösterir; hata varsa metnini döndürür. */
         fun testOverlay(): String? {
@@ -86,6 +87,7 @@ class FocusService : AccessibilityService() {
 
     private val tick = object : Runnable {
         override fun run() {
+            runCatching { verifyFg(null) }
             check()
             runCatching { nudges() }
             runCatching { current?.let { p -> if (p in Oturum.URL_BAR && web != null) { webAccount(); webEval(p) } } }
@@ -144,6 +146,8 @@ class FocusService : AccessibilityService() {
         if (event == null) return
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) { runCatching { onScroll(event) }; return }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            // başka bir uygulamanın içeriği değişiyor ama "geçiş" yakalanmadı (ör. WhatsApp'taki linkten açılan YouTube): öndeki pencereye bak
+            event.packageName?.toString()?.let { p -> if (p != current) runCatching { verifyFg(p) } }
             if (event.packageName?.toString() in Oturum.URL_BAR) runCatching { onWebContent(event) } else runCatching { onYtContent(event) }
             return
         }
@@ -154,7 +158,43 @@ class FocusService : AccessibilityService() {
         if (pkg in homePkgs) recentsAt = System.currentTimeMillis()
         // Yalnızca gerçek uygulama ekranları: sayacın kendi penceresi, açılır menüler,
         // diyaloglar ve sistem katmanları "uygulama değişti" sayılmaz.
-        if (!isActivity(pkg, event.className?.toString())) return
+        val cls = event.className?.toString()
+        if (!isActivity(pkg, cls)) { if (pkg != current) logWin(pkg, cls, "atlandı"); return }
+        if (pkg != current) logWin(pkg, cls, "geçiş")
+        switchTo(pkg)
+        check()
+    }
+
+    /** Pencere geçiş kaydı (Ayarlar › Kurulum › Pencere kaydı): algılanmayan geçişleri bulmak için, son 40 */
+    private fun logWin(pkg: String, cls: String?, what: String) {
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+        synchronized(winLog) { winLog.add(0, "$t  $what  ${Apps.labelOf(this, pkg)}  ${cls?.substringAfterLast('.') ?: "-"}"); while (winLog.size > 40) winLog.removeAt(winLog.size - 1) }
+    }
+
+    private var verifyAt = 0L
+    private var mismatchPkg: String? = null
+
+    /**
+     * Öndeki pencerenin sahibi, servisin "şu an burada" dediği uygulamadan farklıysa onu esas al.
+     * İçerik olayından gelince (pkg verilir) hemen; döngüden gelince aynı fark iki kez görülürse.
+     */
+    private fun verifyFg(hint: String?) {
+        if (hint != null && (hint == packageName || hint == "com.android.systemui" || hint == "android" || hint in homePkgs)) return
+        val now = System.currentTimeMillis()
+        if (hint != null && now - verifyAt < 1500) return
+        verifyAt = now
+        val root = rootInActiveWindow?.packageName?.toString() ?: return
+        if (root == current || root == packageName || root == "com.android.systemui" || root == "android" || root == imePackage() || root in homePkgs) { mismatchPkg = null; return }
+        if (hint != null && root != hint) return
+        if (hint == null && mismatchPkg != root) { mismatchPkg = root; return }
+        mismatchPkg = null
+        if (packageManager.getLaunchIntentForPackage(root) == null) return
+        logWin(root, null, "öndeki pencereden")
+        switchTo(root)
+        check()
+    }
+
+    private fun switchTo(pkg: String) {
         if (pkg != current) {
             val now = System.currentTimeMillis()
             current?.let { markLeft(it, now) }
@@ -184,7 +224,6 @@ class FocusService : AccessibilityService() {
             fgSince = now
             lastReminder = fgSince
         }
-        check()
     }
 
     // ---------------------------------------------------------------- akıllı oturum
