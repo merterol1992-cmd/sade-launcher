@@ -150,6 +150,8 @@ class FocusService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == "com.android.systemui" || pkg == "android" || pkg == imePackage()) return
+        // son uygulamalar ekranı (telefonun kendi ana ekran paketi): az önce açıksa bekleme ekranı hemen fırlatılmaz
+        if (pkg in homePkgs) recentsAt = System.currentTimeMillis()
         // Yalnızca gerçek uygulama ekranları: sayacın kendi penceresi, açılır menüler,
         // diyaloglar ve sistem katmanları "uygulama değişti" sayılmaz.
         if (!isActivity(pkg, event.className?.toString())) return
@@ -619,6 +621,7 @@ class FocusService : AccessibilityService() {
             }
             warnPkg = null
         }
+        if (d !is Policy.Decision.Allow && shouldDefer(pkg)) return
         when (d) {
             is Policy.Decision.Block -> { runCatching { Smart.logBlock(pkg) }; kick(GateActivity.block(this, pkg, d.reason, d.tasks)) }
             is Policy.Decision.Friction -> kick(GateActivity.friction(this, pkg, null, d.expired, d.workOnly, d.reason, d.over))
@@ -631,6 +634,35 @@ class FocusService : AccessibilityService() {
                 if (!counterRunning && counted(pkg)) { counterRunning = true; handler.post(counterTick) }
             }
         }
+    }
+
+    /** Telefonun kendi ana ekran / son uygulamalar paketleri (bizimki hariç) */
+    private val homePkgs: Set<String> by lazy {
+        val known = setOf("com.miui.home", "com.mi.android.globallauncher", "com.android.launcher3", "com.google.android.apps.nexuslauncher",
+            "com.sec.android.app.launcher", "com.huawei.android.launcher", "com.oppo.launcher", "com.bbk.launcher2", "com.android.quickstep")
+        val found = runCatching {
+            packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
+        }.getOrDefault(emptyList())
+        (known + found) - packageName
+    }
+    @Volatile private var recentsAt = 0L
+    private var deferPkg: String? = null
+    private var deferN = 0
+
+    /**
+     * Son uygulamalarda karta basılı tutma ya da geçiş animasyonu sürerken ana ekrana atmak ve bekleme ekranı açmak
+     * telefonun animasyonunu kilitliyor (Xiaomi): ekran gerçekten o uygulamaya geçene kadar biraz beklenir (en çok ~3 sn).
+     */
+    private fun shouldDefer(pkg: String): Boolean {
+        val now = System.currentTimeMillis()
+        val root = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        val busy = now - recentsAt < 1500 || (root != null && root != pkg && root in homePkgs)
+        if (!busy) { deferPkg = null; deferN = 0; return false }
+        if (deferPkg != pkg) { deferPkg = pkg; deferN = 0 }
+        if (deferN >= 4) { deferPkg = null; deferN = 0; return false }
+        deferN++
+        handler.postDelayed({ check() }, 750)
+        return true
     }
 
     private fun kick(gate: Intent) {

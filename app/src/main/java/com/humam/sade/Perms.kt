@@ -294,4 +294,10 @@ object Perms {
             .show()
     }
 
+
+    /** Erişilebilirlik ayarında Odak servisi açık mı (çalışıyor olmasa da) */
+    fun focusEnabledInSettings(ctx: android.content.Context): Boolean = runCatching {
+        val v = android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+        v.split(':').any { it.startsWith(ctx.packageName + "/") }
+    }.getOrDefault(false)
 }

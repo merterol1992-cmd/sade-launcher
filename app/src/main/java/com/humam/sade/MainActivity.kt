@@ -575,7 +575,8 @@ class MainActivity : BaseActivity() {
             setPadding(dp(4), dp(6), 0, 0)
         }
         warnTv = small(status, 13f, android.graphics.Color.rgb(229, 72, 77)) {
-            startActivity(Intent(this, SetupActivity::class.java))
+            if (FocusService.instance == null && Perms.focusEnabledInSettings(this)) stuckHelp()
+            else startActivity(Intent(this, SetupActivity::class.java))
         }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
         // tek özet satırı: mod · bildirim · Ahiret Yolum (dokununca seçenekler)
@@ -750,13 +751,30 @@ class MainActivity : BaseActivity() {
         b.text = when { n <= 0 -> ""; n > 9 -> "9+"; else -> "$n" }
     }
 
+    /** Servis ayarda açık ama çalışmıyor: kapatıp açmak ve bir daha olmaması için kilit + otomatik başlatma */
+    private fun stuckHelp() {
+        val xi = Perms.isXiaomi()
+        android.app.AlertDialog.Builder(this, Look.dialogTheme)
+            .setTitle("Odak servisi takıldı")
+            .setMessage("Arka planı temizleyince telefon Sadece Telefon'u kapattı; Android de servisi \"hatalı çalışıyor\" diye bıraktı.\n\n" +
+                "Şimdi: Erişilebilirlik'te \"Sadece Telefon · Odak\"ı kapatıp yeniden aç.\n\n" +
+                "Bir daha olmasın: " + (if (xi) "otomatik başlatmayı aç ve " else "") + "\"Sadece Telefon · kilit\" kartını son uygulamalarda kilitle.")
+            .setPositiveButton("Erişilebilirlik'i aç") { _, _ -> safeStart(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            .setNeutralButton("Kilit kartı") { _, _ -> LockActivity.open(this) }
+            .setNegativeButton("Kapat", null)
+            .show()
+    }
+
     private fun refreshStatus() {
         updateIdeaBadge()
         updateStoryRing()
         // Odak servisi kapalıysa hiçbir kural çalışmaz: göze batan tek satır
         val a11yOff = FocusService.instance == null
+        // ayarda açık görünüp çalışmıyorsa: telefonun arka plan temizliği kapatmış ("hatalı çalışıyor")
+        val stuck = a11yOff && Perms.focusEnabledInSettings(this)
+        if (stuck && Db.flag("recentLock")) Db.setFlag("recentLock", false)
         warnTv.visibility = if (a11yOff) View.VISIBLE else View.GONE
-        warnTv.text = "Odak servisi kapalı, kurallar çalışmıyor  ›"
+        warnTv.text = if (stuck) "Odak servisi takıldı (arka plan temizliği)  ›" else "Odak servisi kapalı, kurallar çalışmıyor  ›"
         // namaz vakti
         prayerTv.text = if (!Db.hasLocation) "vakit için konum gir"
         else {
