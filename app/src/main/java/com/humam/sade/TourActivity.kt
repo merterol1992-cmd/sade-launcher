@@ -37,7 +37,11 @@ class TourActivity : BaseActivity() {
         val mock: List<M>, val points: List<Pair<String, String>>,
         val action: String? = null, val act: ((TourActivity) -> Unit)? = null)
 
-    private val secs = listOf(
+    /** İlk kurulumdaki kısa tanıtım: izinlerden önce 4 ekran (ana ekran, bekleme, kısa video, gizlilik) */
+    private val short by lazy { intent.getBooleanExtra(SHORT, false) }
+    private val secs by lazy { if (short) listOf(0, 3, 5, allSecs.size - 1).map { allSecs[it] } else allSecs }
+
+    private val allSecs = listOf(
         Sec("◐", "Ana ekran", "Telefonun yeniden sade.", "Açtığında seni karşılayan şey bir vitrin değil; saat, namaz vakti ve gerçekten kullandıkların.",
             listOf(M.Small("17:06 · Akşama 36 dk"), M.Title("Telefon"), M.Title("Mesajlar"), M.Title("Kur'an"), M.Card("Söz", "Ameller ancak niyetlere göredir.")),
             listOf("Sayfalar" to "Sağa sola kaydır: Ahiret Yolum, Görevler, Bugün, Pano, Kur'an ve Okuma.",
@@ -154,9 +158,9 @@ class TourActivity : BaseActivity() {
         Db.setFlag("tourSeen", true)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; rootBg() }
         pager = HPager(this)
-        pager.add(menuPage())
+        pager.add(if (short) shortIntro() else menuPage())
         secs.forEachIndexed { i, s -> pager.add(secPage(i, s)) }
-        pager.add(endPage())
+        pager.add(if (short) shortEnd() else endPage())
         root.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(22), dp(6), dp(22), dp(16)) }
         backBtn = label("‹ Menü", 15f, Look.gray).apply { setPadding(0, dp(12), dp(16), dp(12)); setOnClickListener { buzz(); pager.go(0) } }
@@ -178,6 +182,12 @@ class TourActivity : BaseActivity() {
 
     private fun update() {
         val p = pager.page
+        if (short) {
+            nextBtn.text = when (p) { 0 -> "Göster  ›"; secs.size + 1 -> "İzinlere geç  ›"; else -> "İleri  ›" }
+            backBtn.text = if (p == 0) "Geç" else "‹ Geri"
+            backBtn.setOnClickListener { buzz(); if (pager.page == 0) finish() else pager.go(pager.page - 1) }
+            return
+        }
         nextBtn.text = when (p) { 0 -> "Tura başla  ›"; secs.size + 1 -> "Başlayalım"; else -> "İleri  ›" }
         backBtn.text = if (p == 0) "Kapat" else "‹ Menü"
         backBtn.setOnClickListener { buzz(); if (pager.page == 0) finish() else pager.go(0) }
@@ -331,6 +341,24 @@ class TourActivity : BaseActivity() {
     }
 
     // ------------------------------------------------------------------ son
+
+    private fun shortIntro(): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(40)) }
+        col.addView(label("DÖRT EKRANDA", 12f, Look.accent).apply { letterSpacing = 0.2f })
+        col.addView(bold("Sadece Telefon ne yapar?", 30f).apply { setPadding(0, dp(10), 0, dp(12)); setLineSpacing(0f, 1.1f) })
+        col.addView(label("İzin istemeden önce neye yaradığını görelim: sade ana ekran, açmadan önce bir nefes, kısa videoya sınır. Verin de telefonda kalır.", 15f, Look.gray).apply { setLineSpacing(0f, 1.35f) })
+        return scroll(col)
+    }
+
+    private fun shortEnd(): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(40)) }
+        col.addView(label("ŞİMDİ İZİNLER", 12f, Look.accent).apply { letterSpacing = 0.2f })
+        col.addView(bold("Bunların çalışması için birkaç izin gerekiyor.", 28f).apply { setPadding(0, dp(10), 0, dp(12)); setLineSpacing(0f, 1.1f) })
+        col.addView(label("Her adımda neden istediğimizi yazıyor. Sonra birkaç soruyla sana özel planı kuracağız.\n\nTanıtımın tamamı: Ayarlar › Uygulama turu.", 15f, Look.gray).apply { setLineSpacing(0f, 1.35f) })
+        return scroll(col)
+    }
+
+    companion object { const val SHORT = "short" }
 
     private fun endPage(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(40)) }

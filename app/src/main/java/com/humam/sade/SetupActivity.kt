@@ -265,7 +265,13 @@ class SetupActivity : BaseActivity() {
         body.animate().alpha(1f).setDuration(200).start()
     }
 
-    private fun next() { idx++; render() }
+    private fun next() {
+        // yeni kurulum: hoş geldin ve temadan sonra, izinlerden önce kısa tanıtım (4 ekran); dönünce izinler sürer
+        val leaving = steps.getOrNull(idx)
+        idx++; render()
+        if (leaving?.id == "theme" && Db.flag("onb2") && !Db.flag("tourSeen"))
+            startActivity(Intent(this, TourActivity::class.java).putExtra(TourActivity.SHORT, true))
+    }
 
     private fun checkAndAdvance() {
         if (idx >= steps.size || advancing) { if (idx >= steps.size) render(); return }
