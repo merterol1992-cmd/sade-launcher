@@ -155,7 +155,13 @@ class FocusService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         if (pkg == "com.android.systemui" || pkg == "android" || pkg == imePackage()) return
         // son uygulamalar ekranı (telefonun kendi ana ekran paketi): az önce açıksa bekleme ekranı hemen fırlatılmaz
-        if (pkg in homePkgs) recentsAt = System.currentTimeMillis()
+        // Son uygulamalar ekranı açıkken servis hiçbir şey yapmaz: ana ekrana atmak ya da bekleme ekranı açmak
+        // telefonun son uygulamalar ekranını kilitliyordu (Xiaomi: kartlar dokunmaya cevap vermiyor, sonra ana ekrana düşüyor)
+        if (pkg in homePkgs) {
+            if (!inRecents) logWin(pkg, event.className?.toString(), "son uygulamalar")
+            inRecents = true; recentsAt = System.currentTimeMillis(); hideCounter(); return
+        }
+        inRecents = false
         // Yalnızca gerçek uygulama ekranları: sayacın kendi penceresi, açılır menüler,
         // diyaloglar ve sistem katmanları "uygulama değişti" sayılmaz.
         val cls = event.className?.toString()
@@ -619,6 +625,12 @@ class FocusService : AccessibilityService() {
     }
 
     private fun checkInner() {
+        // son uygulamalar ekranı öndeyken dokunma; gerçekten çıkıldıysa (öndeki pencere başkasınınsa) devam
+        if (inRecents) {
+            val root = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            if (root == null || root in homePkgs || root == "com.android.systemui") return
+            inRecents = false
+        }
         val active = Policy.current()
         applyMode(active.mode)
 
@@ -685,6 +697,7 @@ class FocusService : AccessibilityService() {
         (known + found) - packageName
     }
     @Volatile private var recentsAt = 0L
+    @Volatile private var inRecents = false
     private var deferPkg: String? = null
     private var deferN = 0
 
