@@ -202,6 +202,7 @@ class SettingsActivity : PageActivity() {
             "plan" -> planPage()
             "koc" -> kocPage()
             "bildirim" -> notifTypesPage()
+            "apps" -> appsPage()
             else -> hub()
         }
     }
@@ -236,10 +237,31 @@ class SettingsActivity : PageActivity() {
     private fun hub() {
         title("Ayarlar")
         searchBox()
-        setupSub = navRow("Kurulum ve izinler", "", "setup")
-        // sessizlik ve sohbet: mod menüsünde de var; burada en üstte
-        navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik ve Sohbet",
-            if (Db.silenceActive) "${Policy.untilText(Db.silenceUntil)} · dokun: bitir" else "Belirli bir süre her şey sussun; sohbet için kürsü ekranı") {
+        // izin eksikse en üstte uyarı; tamamsa Yardım'da durur
+        val (pOk, pTotal) = Perms.summary(this)
+        if (pOk < pTotal) setupSub = navRow("Kurulum ve izinler", "", "setup")
+
+        val planned = Smart.current != null
+        if (planned) {
+            col.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = cardBg(14)
+                setPadding(dp(18), dp(16), dp(18), dp(16))
+                addView(label("Planım", 19f))
+                addView(label("${Plan.week}. hafta · kademe ${Smart.stage}/3 · şu an: ${Policy.current().mode.name}" +
+                    if (Plan.pending() != null) "\nHaftalık kontrol hazır  ›" else "  ›", 14f, if (Plan.pending() != null) Look.accent else Look.gray))
+                setOnClickListener { go("plan") }
+            }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18) })
+        } else navRow("Planım", "Birkaç soruyla sana özel plan", "plan")
+
+        // en sık yapılan işler: kısa ad, tek satır
+        navRow("Uygulamalarım", "Hangisi serbest, hangisi bekler", "apps")
+        navRow("Bildirimler", "Hatırlatmalar ve gelen mesajlar", "bildirim")
+        navRow("Namaz", "Vakitler, hatırlatma, kaza", "prayer")
+        navRow("Ahiret Yolum", "Bölümler ve hedefler", "yol")
+        navRow("Görünüm", "Tema, arka plan, yazı", "look")
+        navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik",
+            if (Db.silenceActive) "${Policy.untilText(Db.silenceUntil)} · dokun: bitir" else "Bir süre her şey sussun") {
             if (Db.silenceActive) looseConfirm("Bitsin mi?", "Takvimdeki moda dönülecek.", 10) { Policy.endSilence(); recreate() }
             else choose("Ne kadar?", listOf("Sessizlik 30 dk", "Sessizlik 1 saat", "Sessizlik 2 saat", "Sohbet 1 saat", "Sohbet 2 saat")) { w ->
                 val (m, sohbet) = listOf(30 to false, 60 to false, 120 to false, 60 to true, 120 to true)[w]
@@ -249,71 +271,109 @@ class SettingsActivity : PageActivity() {
             }
         }
 
-        val planned = Smart.current != null
-        if (planned) {
-            // plan açıkken en üstte: planın durumu
-            col.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = cardBg(14)
-                setPadding(dp(18), dp(16), dp(18), dp(16))
-                addView(label("Akıllı plan açık", 19f))
-                addView(label("${Plan.week}. hafta · kademe ${Smart.stage} / 3 · şu an: ${Policy.current().mode.name}" +
-                    if (Plan.pending() != null) "\nHaftalık kontrol hazır  ›" else "  ›", 14f, if (Plan.pending() != null) Look.accent else Look.gray))
-                setOnClickListener { go("plan") }
-            }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18) })
-        }
-
-        // basit görünüm: çoğu kişinin ihtiyacı olanlar; gerisi "Gelişmiş ayarlar"da (arama her şeyi bulur)
-        val adv = Db.flag("advSettings")
-        if (!adv) {
-            group("Temel")
-            if (!planned) navRow("Akıllı planlama", "Birkaç soru ve kullanım analizi: sana özel plan", "plan")
-            navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
-            navRow("Bildirimler", Koc.TYPES.sumOf { Koc.sentCount(it.first) }.let { n -> if (n > 0) "Son 7 günde $n bildirim · hangileri gelsin" else "Hangi bildirimler gelsin, hangileri gelmesin" }, "bildirim")
-            navRow("Ahiret Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
-            navRow("Tema ve ana ekran", "Renkler, düzen, yazı", "look")
-            navRow("Yedekleme", Backup.lastText(), "backup")
-            navRowAction("Gelişmiş ayarlar", "Bekleme ekranı, modlar, kategoriler, bildirimler, PIN, gizlilik…") { Db.setFlag("advSettings", true); recreate() }
-        } else {
-            group("Kurallar")
-            if (!planned) navRow("Akıllı planlama", "Sorular + kullanım analizi → sana özel takvim ve modlar", "plan")
-            navRow("Bekleme ekranı", "Zikir, niyet, sayaç, iş/ders oturumu, görev kilidi", "gate")
-            navRow("Gelen bildirimleri bekletme", "Diğer uygulamaların bildirimleri: öncelikli uygulamalar, bekletme", "notif")
-            if (planned) group("Elle ayarlar · plan yönetiyor")
-            navRow("Modlar ve takvim", if (planned) "Planın modları ve takvimi; kendi modların" else "Hangi saatte hangi uygulama kapalı", "limits")
-            navRow("Kategoriler", if (planned) "Plan açıkken kategori hakları kapalı; uygulama hakları geçerli" else "Sosyal medya, video, oyun: kural ve günlük hak", "cats")
-
-            group("Namaz ve dava")
-            navRow("Namaz", "Vakitler, namaz modu, hatırlatıcılar", "prayer")
-            navRow("Ahiret Yolum", "Namaz, Kur'an, zikir, hal hatır, muhasebe", "yol")
-            navRow("Akıllı bildirimler", "Hangileri gelsin; son 7 günde kaç kez geldi", "bildirim")
-
-            group("Görünüm")
-            navRow("Tema ve ana ekran", "Renkler, düzen, yazı, titreşim", "look")
-            navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
-
-            group("Güvenlik ve veri")
-            navRow("Gençler için kurulum", "Yaşa göre hazır ayar ve sorumlu PIN'i", "genc")
-            navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Kısıt gevşetmeyi PIN'e bağla", "security")
-            navRow("Yedekleme", Backup.lastText(), "backup")
-            navRow("Gizlilik", "Hangi veri ne için kullanılıyor", "privacy")
-            navRowAction("Basit görünüme dön", "Yalnızca temel ayarlar görünsün") { Db.setFlag("advSettings", false); recreate() }
-        }
-        note("\nİpucu: bir uygulamaya uzun basarak ona özel kategori, limit ve bildirim ayarı yapabilirsin.")
-        val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         group("Yardım")
-        navRowAction("Hikâyem", "Günün kısa özeti: ekran süresi, iraden, namazların, yarının niyeti") { startActivity(Intent(this, StoryActivity::class.java)) }
-        navRowAction("Uygulama turu", "Tüm özellikler sayfa sayfa: ne işe yarar, nerede") { startActivity(Intent(this, TourActivity::class.java)) }
-        navRowAction("Kurulum", "İzinleri adım adım yeniden kontrol et") { startActivity(Intent(this, SetupActivity::class.java)) }
-        toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
-        toggle("Ana ekranda söz kartı (ayet, hadis, söz)", Db.flag("quoteCard", true)) { Db.setFlag("quoteCard", it) }
-        navRowAction("Söz kartında", Content.SRC_NAMES[Db.flagInt("quoteSrc").coerceIn(0, 2)]) {
-            choose("Ana ekrandaki kartta", Content.SRC_NAMES) { k -> Db.setFlagInt("quoteSrc", k); recreate() }
+        navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
+        navRow("Yedekleme", Backup.lastText(), "backup")
+        if (pOk >= pTotal) setupSub = navRow("Kurulum ve izinler", "", "setup")
+        navRowAction("Uygulama turu", "Özellikler sayfa sayfa") { startActivity(Intent(this, TourActivity::class.java)) }
+        navRowAction("Hikâyem", "Günün kısa özeti") { startActivity(Intent(this, StoryActivity::class.java)) }
+        navRowAction("Favoriler", "Kaydettiğin ayet, hadis, söz") { startActivity(Intent(this, FavActivity::class.java)) }
+
+        // gelişmiş: hiçbir şey eksilmedi, yalnızca toplandı (arama her şeyi bulur)
+        val adv = Db.flag("advSettings")
+        col.addView(label((if (adv) "▾  " else "▸  ") + "GELİŞMİŞ", 12f, Look.accent).apply {
+            letterSpacing = 0.15f; setPadding(0, dp(30), 0, dp(4))
+            setOnClickListener { buzz(); Db.setFlag("advSettings", !adv); recreate() }
+        })
+        if (adv) {
+            navRow("Bekleme ekranı", "Zikir, niyet, sayaç, görev kilidi", "gate")
+            navRow("Gelen bildirimleri bekletme", "Öncelikli uygulamalar", "notif")
+            navRow("Modlar ve takvim", if (planned) "Plan yönetiyor; kendi modların" else "Saat saat kurallar", "limits")
+            navRow("Kategoriler", "Sosyal, video, oyun: kural ve hak", "cats")
+            navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
+            navRow("Gençler için kurulum", "Yaşa göre hazır ayar", "genc")
+            navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Gevşetmeyi PIN'e bağla", "security")
+            navRow("Gizlilik", "Hangi veri ne için", "privacy")
+            toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
+            toggle("Ana ekranda söz kartı", Db.flag("quoteCard", true)) { Db.setFlag("quoteCard", it) }
+            navRowAction("Söz kartında", Content.SRC_NAMES[Db.flagInt("quoteSrc").coerceIn(0, 2)]) {
+                choose("Ana ekrandaki kartta", Content.SRC_NAMES) { k -> Db.setFlagInt("quoteSrc", k); recreate() }
+            }
+        } else note("Bekleme ekranı, modlar, kategoriler, PIN, gizlilik…")
+        val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
+        note("\nSadece Telefon $ver · İDADER Teknoloji Merkezi")
+    }
+
+    // ================================================================ uygulamalarım
+
+    /** Bütün uygulamalar tek listede: şu anki durumu, türü, limiti. Dokun: ayarla. */
+    private fun appsPage() {
+        title("Uygulamalarım")
+        note("Dokun: tür, günlük süre, bekleme, engel, bildirim.")
+        val all = Apps.load(this).distinctBy { it.pkg }.sortedBy { it.label.lowercase(java.util.Locale("tr")) }
+        val groups = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.NONE)
+        for (k in groups) {
+            val l = all.filter { Auto.kindOf(it.pkg).let { x -> if (x in groups) x else Auto.NONE } == k }
+            if (l.isEmpty()) continue
+            section(if (k == Auto.NONE) "Diğer" else Auto.kindName(k))
+            for (e in l) {
+                val c = Db.cfg(e.pkg)
+                val st = runCatching { Policy.decide(this, e.pkg) }.getOrNull()
+                val now = when { c.block -> "engelli"; st is Policy.Decision.Block -> "şu an kapalı"; st is Policy.Decision.Friction -> "bekletmeli"; else -> "serbest" }
+                val bits = listOfNotNull(now, if (c.limit > 0) "${c.limit} dk/gün" else null, if (c.friction && !c.block) "her açılışta bekleme" else null,
+                    if (c.hidden) "gizli" else null, if (c.notif == 1) "bildirim öncelikli" else if (c.notif == 2) "bildirim hep bekler" else null)
+                col.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(0, dp(10), 0, dp(10))
+                    addView(label(e.label, 17f))
+                    addView(label(bits.joinToString(" · "), 13f, if (now == "serbest") Look.gray else Look.accent))
+                    setOnClickListener { buzz(); appMenu(e) }
+                })
+            }
         }
-        navRowAction("Favoriler", "Kaydettiğin ayetler, hadisler, sözler ve kesitler") { startActivity(Intent(this, FavActivity::class.java)) }
-        group("Geri bildirim")
-        navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp ile geliştiriciye") { Feedback.send(this) }
-        note("Sadece Telefon $ver · deneme sürümü\nİDADER Teknoloji Merkezi · Tüm hakları saklıdır.")
+    }
+
+    private fun appMenu(e: AppEntry) {
+        val c = Db.cfg(e.pkg)
+        val acts = ArrayList<Pair<String, () -> Unit>>()
+        acts += "Tür: ${Auto.kindName(Auto.reportKind(e.pkg))}" to {
+            val opts = listOf(-1 to "Otomatik", Auto.SOCIAL to "Sosyal medya", Auto.VIDEO to "Video",
+                Auto.GAME to "Oyun", Auto.AI to "Yapay zekâ", Auto.COMM to "İletişim", Auto.NONE to "Diğer")
+            choose("Tür", opts.map { it.second }) { w ->
+                val v = opts[w].first
+                val doIt = { Db.edit(e.pkg) { it.cat = v }; Auto.placeManual(e.pkg, v); FocusService.poke(); recreate() }
+                if (Db.pinOn) withParent("${e.label} türü değişsin mi?") { doIt() } else doIt()
+            }
+        }
+        acts += "Günlük süre: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" to {
+            val opts = intArrayOf(0, 10, 15, 30, 45, 60, 90, 120)
+            choose("Günlük süre", opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
+                val v = opts[w]
+                if (c.limit > 0 && (v == 0 || v > c.limit)) looseConfirm(e.label, "Süreyi gevşetmek istediğine emin misin?") { Db.edit(e.pkg) { it.limit = v }; recreate() }
+                else { Db.edit(e.pkg) { it.limit = v }; recreate() }
+            }
+        }
+        acts += (if (c.friction) "Her açılışta bekleme: açık" else "Her açılışta bekleme: kapalı") to {
+            if (c.friction) looseConfirm(e.label, "Bekleme ekranı kaldırılsın mı?") { Db.edit(e.pkg) { it.friction = false }; recreate() }
+            else { Db.edit(e.pkg) { it.friction = true }; recreate() }
+        }
+        acts += (if (c.block) "Engelli: kaldır" else "Tamamen engelle") to {
+            if (c.block) looseConfirm(e.label, "Engel kaldırılsın mı?") { Db.edit(e.pkg) { it.block = false }; recreate() }
+            else { Db.edit(e.pkg) { it.block = true }; recreate() }
+        }
+        acts += "Bildirim: ${arrayOf("normal", "öncelikli", "her zaman beklet")[c.notif]}" to {
+            choose("Bildirimler", listOf("Normal (moda göre)", "Öncelikli (hiç bekletme)", "Her zaman beklet")) { w -> Db.edit(e.pkg) { it.notif = w }; recreate() }
+        }
+        acts += (if (c.hidden) "Listede göster" else "Listeden gizle") to {
+            Db.edit(e.pkg) { it.hidden = !c.hidden }
+            if (!c.hidden) Db.favorites = Db.favorites - e.key
+            recreate()
+        }
+        acts += "Durumu: neden açık / kapalı?" to {
+            val st = runCatching { Policy.decide(this, e.pkg) }.getOrNull()
+            val why = when (st) { is Policy.Decision.Block -> st.reason; is Policy.Decision.Friction -> st.reason ?: "Açılışta bekleme ekranı gelir."; else -> "Şu an serbest." }
+            android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle(e.label).setMessage(why).setPositiveButton("Tamam", null).show()
+        }
+        choose(e.label, acts.map { it.first }) { acts[it].second() }
     }
 
     private fun navRowAction(t: String, sub: String, onClick: () -> Unit) {
@@ -474,6 +534,9 @@ class SettingsActivity : PageActivity() {
      */
     private fun notifTypesPage() {
         title("Bildirimler")
+        // gelen mesajlar (diğer uygulamalar): öncelikli kişiler, toplu teslim, bekletme
+        navRow("Gelen mesajlar", "Öncelikli kişiler, toplu teslim", "notif")
+        section("Hatırlatmalar")
         val total = Koc.TYPES.sumOf { Koc.sentCount(it.first) } + Koc.sentCount("ezan")
         note(if (total > 0) "Son 7 günde $total bildirim geldi (günde ~${(total + 6) / 7}). Hangisi fazla geliyorsa kapat; yanındaki sayı son 7 günü gösterir."
             else "Hangi bildirimler gelsin? Kapattığın tür bir daha gelmez; istediğin zaman geri açarsın.")
@@ -1071,6 +1134,11 @@ class SettingsActivity : PageActivity() {
         }
         note("Bildirimdeki \"Kıldım\" düğmesi namazı Ahiret Yolum'a işler; \"20 dk sonra sor\" erteler. Yalnızca ekran açıkken sorar. Bildirim gönderme izni gerekir.")
         toggle("Vakte 10 dk kala uyar (dikkat dağıtıcıdaysan)", Db.flag("namazSoon", true)) { Db.setFlag("namazSoon", it) }
+        section("Kaza")
+        action("Kendiliğinden kaza: ${Yol.KAZA_MODES[Yol.kazaMode]}  ›", 16f) {
+            choose("İşaretlenmeyen vakit", Yol.KAZA_MODES) { w -> Db.setFlagInt("kazaMode", w); recreate() }
+        }
+        note("Sor, sonra yaz: vakit çıkmadan 20 dk önce \"Kıldın mı?\" diye sorar; işaretlenmezse kazaya yazar ve \"Kılmıştım, düzelt\" düğmesiyle haber verir. Sormadan yaz: eskisi gibi sessizce yazar. Kapalı: kazayı yalnız sen işaretlersin.")
 
         section("Namaz modu")
         guardedToggle("Vakit girince namaz modu", Db.featPrayer) { Db.featPrayer = it; FocusService.poke() }

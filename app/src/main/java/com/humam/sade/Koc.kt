@@ -156,6 +156,10 @@ object Koc {
                 if (Db.flag("namazSoon", true) && k > 0 && distracting && min in (start - 10) until start && !fired("soon$k")) {
                     if (send(ctx, "soon$k", true, "${names[k]} vaktine ${start - min} dk", pick(SOON))) return
                 }
+                // vakit çıkmadan 20 dk önce, işaretlenmediyse: kazaya yazılmadan son soru (kaza "sor" modunda; kapatılamaz ama günde vakit başına bir kez)
+                if (Yol.kazaMode == 0 && k < 4 && Yol.on("namaz") && min in (end - 20) until end && !Yol.day().optBoolean("f$k") && !Yol.day().optBoolean("q$k") && !fired("end$k")) {
+                    if (sendPrayerEnd(ctx, k, names[k], end - min)) return
+                }
                 // vakit girdi, 40 dk geçti, işaretlenmedi
                 if (Db.flag("namazAsk", true) && min in (start + 40) until end && !Yol.day().optBoolean("f$k")) {
                     val snooze = Db.flagStr("kocSnooze$k").toLongOrNull() ?: 0L
@@ -166,8 +170,16 @@ object Koc {
             }
         }
 
+        // ---- bugün kazaya yazılanlar: bir dokunuşla düzelt ("sor" modunda)
+        Db.flagInt("kazaNew").let { bits ->
+            if (bits != 0) {
+                Db.setFlagInt("kazaNew", 0)
+                if (Yol.kazaMode == 0 && namazOn) sendKazaNew(ctx, bits)
+            }
+        }
+
         // ---- sabah: dün işaretlenmemiş vakitler (kıldıysan bir dokunuşla işaretle; değilse kazaya yaz)
-        if (namazOn && Db.flag("namazAsk", true) && Db.hasLocation && Yol.on("namaz") && !fired("dun")) {
+        if (namazOn && (Db.flag("namazAsk", true) || Yol.kazaMode == 0) && Db.hasLocation && Yol.on("namaz") && !fired("dun")) {
             val t0 = PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)
             if (min in (t0[1] + 30) until (12 * 60)) {
                 runCatching { Yol.autoKaza() }
@@ -602,6 +614,40 @@ object Koc {
         return true
     }
 
+    /** Vakit çıkmak üzere, işaretlenmedi: kazaya yazılmadan önce son soru (günlük sınıra takılmaz) */
+    private fun sendPrayerEnd(ctx: Context, k: Int, name: String, left: Int): Boolean {
+        if (!Reminders.canNotify(ctx)) return false
+        val content = PendingIntent.getActivity(ctx, 83, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL)
+            .putExtra(MainActivity.EXTRA_SEC, "namaz").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(ctx, CH_NAMAZ).setCategory(Notification.CATEGORY_REMINDER)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle("$name vakti $left dk sonra çıkıyor")
+            .setContentText("Kıldıysan işaretle; işaretlenmeyen vakit kazaya yazılır.")
+            .setContentIntent(content).setAutoCancel(true)
+            .addAction(Notification.Action.Builder(null, "Kıldım", pi(ctx, "kildim", k)).build())
+            .build()
+        try { channel(ctx).notify(NID + 1, n) } catch (_: SecurityException) { return false }
+        markFired("end$k")
+        return true
+    }
+
+    /** Bugün kazaya yazılan vakit(ler): kıldıysa bir dokunuşla düzelt */
+    private fun sendKazaNew(ctx: Context, bits: Int): Boolean {
+        if (!Reminders.canNotify(ctx)) return false
+        val names = (0..4).filter { bits and (1 shl it) != 0 }.joinToString(", ") { Rehber.VAKIT[it] }
+        val content = PendingIntent.getActivity(ctx, 84, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL)
+            .putExtra(MainActivity.EXTRA_SEC, "namaz").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(ctx, CH_NAMAZ).setCategory(Notification.CATEGORY_REMINDER)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle("$names kazaya yazıldı")
+            .setContentText("Kıldıysan ve işaretlemeyi unuttuysan düzelt.")
+            .setContentIntent(content).setAutoCancel(true)
+            .addAction(Notification.Action.Builder(null, "Kılmıştım, düzelt", pi(ctx, "bugunKildim", bits)).build())
+            .build()
+        try { channel(ctx).notify(NID + 3, n) } catch (_: SecurityException) { return false }
+        return true
+    }
+
     private fun sendYesterday(ctx: Context, bits: Int): Boolean {
         if (!canSend(true) || !Reminders.canNotify(ctx)) return false
         val names = (0..4).filter { bits and (1 shl it) != 0 }.joinToString(", ") { Rehber.VAKIT[it] }
@@ -635,6 +681,7 @@ object Koc {
             "kaza" -> { Yol.edit { it.put("q$k", true) }; Db.setFlagInt("kaza", Db.flagInt("kaza") + 1); nm.cancel(NID + 1) }
             // dünün boş vakitleri: k = vakit bitleri
             "dunKildim" -> { for (i in 0..4) if (k and (1 shl i) != 0) Yol.unKaza(Yol.dayKey(1), i); Db.setFlagStr("kazaAsked", Yol.dayKey()); nm.cancel(NID + 2) }
+            "bugunKildim" -> { for (i in 0..4) if (k and (1 shl i) != 0) Yol.unKaza(Yol.dayKey(), i); markPrayed(); nm.cancel(NID + 3) }
             "dunKaza" -> {
                 Yol.edit(Yol.dayKey(1)) { o -> for (i in 0..4) if (k and (1 shl i) != 0) o.put("q$i", true) }
                 Db.setFlagInt("kaza", Db.flagInt("kaza") + Integer.bitCount(k)); nm.cancel(NID + 2)

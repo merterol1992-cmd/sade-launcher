@@ -148,8 +148,12 @@ object Yol {
      * "Kaza ederim" diye bilerek bırakma seçeneği yoktur. Kılıp işaretlemeyi unuttuysa düzeltir (kaza geri alınır).
      * Vakit sonları: sabah → güneş, öğle → ikindi, ikindi → akşam, akşam → yatsı, yatsı → gün dönümü.
      */
+    /** Kendiliğinden kaza: 0 sor sonra yaz (vakit çıkmadan sorar, yazınca "Kılmıştım" der) · 1 sessizce yaz · 2 kapalı */
+    val KAZA_MODES = listOf("Sor, sonra yaz (önerilen)", "Sormadan yaz", "Kapalı: kazayı ben işaretlerim")
+    val kazaMode: Int get() = Db.flagInt("kazaMode").coerceIn(0, 2)
+
     fun autoKaza() {
-        if (!Db.featYol || !on("namaz") || !Db.hasLocation) return
+        if (!Db.featYol || !on("namaz") || !Db.hasLocation || kazaMode == 2) return
         val today = dayKey()
         var from = Db.flagStr("kazaAutoFrom")
         // 1.0.48'de özellik kurulduğu günü de işliyordu: o günün kendiliğinden kazalarını geri al
@@ -175,7 +179,16 @@ object Yol {
         val nowMin = if (dayFmt.format(c.time) == today) c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE) else 24 * 60
         val ends = intArrayOf(1, 3, 4, 5)
         val gone = (0..3).filter { nowMin >= t[ends[it]] }
-        if (gone.isNotEmpty()) added += markKaza(today, gone)
+        if (gone.isNotEmpty()) {
+            val n = markKaza(today, gone)
+            // bugün yeni yazılanlar: "Kılmıştım" bildirimi için (Koç gönderir)
+            if (n > 0) {
+                val d = day(today); var bits = 0
+                for (i in gone) if (d.optBoolean("qa$i")) bits = bits or (1 shl i)
+                Db.setFlagInt("kazaNew", Db.flagInt("kazaNew") or bits)
+            }
+            added += n
+        }
         if (added > 0) Db.setFlagInt("kaza", Db.flagInt("kaza") + added)
     }
 

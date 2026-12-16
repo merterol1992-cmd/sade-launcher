@@ -64,9 +64,10 @@ abstract class PageActivity : BaseActivity() {
     }
 
     protected fun note(text: String): TextView {
-        val tv = label(text, 13f, Look.dim).apply {
+        val tv = label("", 13f, Look.dim).apply {
             setLineSpacing(0f, 1.2f)
             setPadding(0, 0, 0, dp(6))
+            collapsible(text)
         }
         col.addView(tv)
         return tv

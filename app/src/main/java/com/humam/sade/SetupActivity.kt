@@ -240,13 +240,32 @@ class SetupActivity : BaseActivity() {
         val ok = s.done(this)
         stepTv.text = "ADIM ${idx + 1} / ${steps.size}"
         h1(s.title)
-        p(s.why)
+        // açık rıza metinleri (erişilebilirlik, kullanım, bildirim okuma) tam görünür; diğerlerinde ilk cümle, gerisi "Devamı ›"
+        if (s.id in setOf("a11y", "usage", "notif")) p(s.why)
+        else body.addView(label("", 16f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(10), 0, 0); collapsible(s.why, 90) })
         space(18)
         if (ok == true) {
             body.addView(label("✓  Tamam", 22f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
         } else {
-            if (s.todo.isNotEmpty()) label2("Ne yapacaksın")
-            s.todo.forEachIndexed { i, t -> numbered("${i + 1}", t) }
+            // adımlar: kısa (1–2 madde) olanlar açık; uzunlar "Nasıl yapılır ›" altında
+            if (s.todo.size <= 2 || s.id == "restrict") {
+                if (s.todo.isNotEmpty()) label2("Ne yapacaksın")
+                s.todo.forEachIndexed { i, t -> numbered("${i + 1}", t) }
+            } else {
+                val holder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+                body.addView(label("Nasıl yapılır  ›", 15f, Look.accent).apply {
+                    setPadding(0, dp(4), 0, dp(4))
+                    setOnClickListener { buzz(); holder.visibility = if (holder.visibility == View.GONE) View.VISIBLE else View.GONE }
+                })
+                body.addView(holder)
+                val keep = body
+                s.todo.forEachIndexed { i, t ->
+                    val before = keep.childCount
+                    numbered("${i + 1}", t)
+                    // numbered body'ye ekler: holder'a taşı
+                    val v = keep.getChildAt(before); keep.removeViewAt(before); holder.addView(v)
+                }
+            }
             s.extra?.invoke(this)
         }
         mainBtn.text = if (ok == true) "Devam" else s.button

@@ -251,8 +251,9 @@ object Db {
         get() = int("remind", 10)
         set(v) = putInt("remind", v.coerceIn(0, 120))
     var autoOpen: Boolean
-        get() = bool("autoOpen", true)
-        set(v) = putBool("autoOpen", v)
+        // varsayılan kapalı (tek sonuç kalınca kendiliğinden açılması kafa karıştırıyordu); eski "autoOpen" değeri yok sayılır
+        get() = bool("autoOpen2", false)
+        set(v) = putBool("autoOpen2", v)
     var customContent: String
         get() = str("content")
         set(v) = putStr("content", v)
