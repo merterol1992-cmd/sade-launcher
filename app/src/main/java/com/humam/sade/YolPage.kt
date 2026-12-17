@@ -759,7 +759,16 @@ class YolPage(private val a: Activity) {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, a.dp(10), 0, a.dp(10))
             }
-            row.addView(a.label(name, 16f), LinearLayout.LayoutParams(0, WRAP, 1f))
+            // adı ve (biliniyorsa) Arapçası; "Göster" seçimi burada da geçerli
+            val ar = DuaAr.zikir(name)
+            row.addView(LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL
+                if (ar.isEmpty() || DuaAr.mode != 1) addView(a.label(name, 16f))
+                if (ar.isNotEmpty() && DuaAr.mode != 2) addView(TextView(a).apply {
+                    text = ar; textSize = if (DuaAr.mode == 1) 20f else 17f; setTextColor(if (DuaAr.mode == 1) Look.fg else Look.gray)
+                    textDirection = View.TEXT_DIRECTION_RTL; Quran.font?.let { typeface = it }
+                })
+            }, LinearLayout.LayoutParams(0, WRAP, 1f))
             val cnt = a.label("$n / $target", 16f, if (n >= target) G else Look.gray)
             row.addView(cnt)
             row.setOnClickListener {

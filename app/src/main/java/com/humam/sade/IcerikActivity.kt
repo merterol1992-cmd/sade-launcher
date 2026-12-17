@@ -38,6 +38,7 @@ class IcerikActivity : BaseActivity() {
                     "Hâller" to listOf("Sıkıntı ve hâller"), "Nebevî" to listOf("Peygamberimizin duaları"), "Usul" to listOf("Dua etmenin usulü", "Duanın kabul vakitleri"))
                 val sel = Db.flagInt("ic_dua2").coerceIn(0, tabs.size - 1)
                 segmented(tabs.map { it.first }, sel) { Db.setFlagInt("ic_dua2", it); draw() }
+                showModeRow()
                 for (t in tabs[sel].second) {
                     val sec = Icerik.DUA.firstOrNull { it.title == t } ?: continue
                     col.addView(label(sec.title, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(0, dp(16), 0, 0) })
@@ -55,6 +56,7 @@ class IcerikActivity : BaseActivity() {
             else -> {
                 col.addView(label("Namaz nasıl kılınır", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
                 p("Hanefî mezhebine göre. Başlığa dokun, açılsın.")
+                showModeRow()
                 // akordeon: bir anda tek bölüm açık
                 val open = Db.flagInt("ic_namaz")
                 Icerik.NAMAZ.forEachIndexed { i, sec ->
@@ -71,6 +73,14 @@ class IcerikActivity : BaseActivity() {
                 col.addView(label(Icerik.OKUNUS_NOTU, 12f, Look.dim).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(20), 0, 0) })
             }
         }
+    }
+
+    /** Arapça / okunuş seçimi: dokun, sıradakine geç (bütün dualarda geçerli) */
+    private fun showModeRow() {
+        col.addView(label("Göster: ${DuaAr.MODES[DuaAr.mode]}  ›", 14f, Look.accent).apply {
+            setPadding(0, dp(12), 0, dp(2))
+            setOnClickListener { buzz(); Db.setFlagInt("duaShow", (DuaAr.mode + 1) % 3); draw() }
+        })
     }
 
     /** Eşit genişlikte, kaydırma gerektirmeyen sekmeler */
@@ -218,7 +228,15 @@ class IcerikActivity : BaseActivity() {
             textSize = 24f; setTextColor(Look.fg); gravity = Gravity.RIGHT; textDirection = View.TEXT_DIRECTION_RTL
             Quran.font?.let { typeface = it }; setLineSpacing(0f, 1.2f); setPadding(0, dp(10), 0, 0)
         })
-        if (i.okunus.isNotEmpty()) addView(label(i.okunus, 15f, Look.accent).apply { setTypeface(typeface, Typeface.ITALIC); setLineSpacing(0f, 1.3f); setPadding(0, dp(8), 0, 0) })
+        // duanın Arapçası (ayet olmayanlar): seçime göre Arapça, okunuş ya da ikisi; Arapçaya dokununca okunuşa geçer
+        val ar = if (gs.isEmpty()) DuaAr.of(i.title) else ""
+        val showAr = ar.isNotEmpty() && DuaAr.mode != 2
+        val showOk = i.okunus.isNotEmpty() && (DuaAr.mode != 1 || ar.isEmpty())
+        if (showAr) addView(TextView(this@IcerikActivity).apply {
+            text = ar; textSize = 23f; setTextColor(Look.fg); gravity = Gravity.RIGHT; textDirection = View.TEXT_DIRECTION_RTL
+            Quran.font?.let { typeface = it }; setLineSpacing(0f, 1.25f); setPadding(0, dp(10), 0, 0)
+        })
+        if (showOk) addView(label(i.okunus, 15f, Look.accent).apply { setTypeface(typeface, Typeface.ITALIC); setLineSpacing(0f, 1.3f); setPadding(0, dp(8), 0, 0) })
         val anlam = i.anlam.ifEmpty { if (gs.isNotEmpty()) gs.joinToString(" ") { Quran.tr[it] } else "" }
         if (anlam.isNotEmpty()) addView(label(anlam, 15f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(8), 0, 0) })
         if (i.kaynak.isNotEmpty()) addView(label("— ${i.kaynak}", 12f, Look.gray).apply { setPadding(0, dp(8), 0, 0) })
