@@ -237,10 +237,11 @@ object Perms {
     }
 
     private fun openAutostart(a: Activity) {
+        // önce uygulamanın kendi sayfası (otomatik başlatma anahtarı orada); olmazsa bütün liste
         val ok = tryStart(a,
-            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
             Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.appmanager.ApplicationsDetailsActivity"))
-                .putExtra("package_name", a.packageName)
+                .putExtra("package_name", a.packageName).putExtra("package_label", a.getString(R.string.app_name)),
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
         )
         if (!ok) openAppInfo(a)
     }

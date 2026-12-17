@@ -73,7 +73,7 @@
         <activity android:name=".ModeEditActivity" android:exported="false" />
         <activity android:name=".ScheduleActivity" android:exported="false" />
         <activity android:name=".SmartActivity" android:exported="false" />
-        <activity android:name=".SetupActivity" android:exported="false" />
+        <activity android:name=".SetupActivity" android:exported="false" android:taskAffinity="com.humam.sade.kurulum" />
         <activity android:name=".OnbActivity" android:exported="false" />
         <activity android:name=".EzberActivity" android:exported="false" />
         <activity android:name=".TourActivity" android:exported="false" />

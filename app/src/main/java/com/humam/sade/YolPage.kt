@@ -84,7 +84,8 @@ class YolPage(private val a: Activity) {
         // ilk açılışta anket (yeni kullanıcı); mevcut kullanıcıya davet kartı
         if (!Ahiret.done) {
             val fresh = (1..14).none { Yol.day(Yol.dayKey(it)).length() > 0 }
-            if (fresh && !Yol.flag("ayAuto", false)) { Yol.setFlag("ayAuto", true); a.startActivity(Intent(a, AhiretActivity::class.java)) }
+            // anket kendiliğinden açılmaz (kurulumun önüne geçiyordu); bu kart davet eder
+            @Suppress("UNUSED_VARIABLE") val unused = fresh
             list.addView(card().apply {
                 addView(a.label("Ahiret Yolum'u sana göre kuralım", 17f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
                 addView(a.label("Birkaç soru: namaz, Kur'an, vaktin ve istediklerin. Plan yavaş yavaş artar, senin onayınla değişir.", 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(4), 0, a.dp(8)) })

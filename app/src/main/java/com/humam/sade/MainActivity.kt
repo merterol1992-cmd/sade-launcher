@@ -282,11 +282,13 @@ class MainActivity : BaseActivity() {
         }
         // ilk açılışta ya da zorunlu izin eksikken adım adım kurulum (oturum başına bir kez)
         // kurulum bir kez bitirilmiş olsa da zorunlu izin sonradan kapandıysa (güncelleme, Xiaomi vb.) günde bir kez yeniden açılır
-        if (!setupOffered && SetupActivity.needed(this) &&
+        // kurulum yarımda kaldıysa (izin sayfasından dönüş, ana ekran tuşu…) kaldığı yerden geri gelir; "Kapat" denene kadar
+        if (Db.flag("setupRunning")) { setupOffered = true; SetupActivity.resume(this) }
+        else if (!setupOffered && SetupActivity.needed(this) &&
             (!Db.flag("setupDone") || Db.flagStr("setupAutoDay") != Db.today())) {
             setupOffered = true
             Db.setFlagStr("setupAutoDay", Db.today())
-            startActivity(Intent(this, SetupActivity::class.java))
+            startActivity(Intent(this, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         else if (!setupOffered && Db.flag("setupDone") && !Db.flag("tourSeen")) {
             setupOffered = true
@@ -1087,7 +1089,7 @@ class MainActivity : BaseActivity() {
                 apps = list
                 val placed = Auto.apply(list)
                 if (placed > 0) {
-                    toast("$placed dikkat dağıtıcı uygulama modlara eklendi (Ayarlar › Modlar)")
+                    if (!Db.flag("setupRunning")) toast("$placed dikkat dağıtıcı uygulama modlara eklendi (Ayarlar › Modlar)")
                     FocusService.poke()
                 }
                 filter(search.text.toString(), false)

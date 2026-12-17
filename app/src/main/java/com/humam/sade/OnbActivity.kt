@@ -97,7 +97,7 @@ class OnbActivity : BaseActivity() {
             if (level == 3) remindersOff(this) else { Koc.preset(listOf(2, 1, 0)[level]); Db.setFlag("remindersOff", false) }
             Db.setFlagInt("notifBatch", listOf(0, 30, 60)[batch.coerceIn(0, 2)])
             Db.setFlagStr("priorityPeople", et.text.toString().trim())
-            Db.setFlag("onbNotif", true)
+            Db.setFlag("onbNotif", true); Db.setFlag("onbNotifDone", true)
             toast("Bismillah")
             finish()
         }
@@ -154,7 +154,7 @@ class OnbActivity : BaseActivity() {
          * Ahiret Yolum sorusu › bildirimler. Güncelleyenlerde (onb2 yok) hiçbiri açılmaz.
          */
         fun next(ctx: Context): Intent? {
-            if (!Db.flag("onb2") || !Db.flag("setupDone") || !Db.flag("tourSeen")) return null
+            if (!Db.flag("onb2") || Db.flag("onb3") || !Db.flag("setupDone") || !Db.flag("tourSeen")) return null
             if (!Db.flag("smartOffered")) {
                 Db.setFlag("smartOffered", true)
                 if (Smart.current == null) return Intent(ctx, SmartActivity::class.java)
