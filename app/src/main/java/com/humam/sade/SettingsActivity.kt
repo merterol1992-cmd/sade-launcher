@@ -919,6 +919,7 @@ class SettingsActivity : PageActivity() {
 
     private fun lookPage() {
         title("Tema ve ana ekran")
+        toggle("Sade görünüm (Ahiret Yolum ve Bugün'de yalnız temel bölümler)", Db.simpleUi) { Db.setFlag("simpleUi", it) }
 
         section("Tema")
         themePicker()

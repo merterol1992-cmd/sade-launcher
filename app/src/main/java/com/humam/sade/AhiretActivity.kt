@@ -99,8 +99,13 @@ class AhiretActivity : BaseActivity() {
 
     private fun pIntro() {
         h1("Ahiret Yolum")
-        p("Bu telefonu ahiretin için en faydalı şekilde kullanman için küçük ama devamlı adımlar.")
-        p("Önce neredesin ona bakacağız: zaten yaptıkların ilk günden plana girer. Yolun geri kalanı sırayla eklenir; biri oturunca sıradakini öneririm, zorlanırsan hafifletirim. Senin onayın olmadan hiçbir şey değişmez.")
+        p("Günlük ibadetlerini takip ettiğin, küçük ama devamlı hedeflerle ilerlediğin sayfa.")
+        body.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = cardBg()
+            for ((n, t) in listOf("1" to "Birkaç soru: neredesin, ne istiyorsun.", "2" to "2–3 hedef seçersin. Her gün yaptığını işaretlersin.",
+                    "3" to "Bir hedef oturunca sıradakini öneririm; zorlanırsan hafifletirim.", "4" to "Senin onayın olmadan hiçbir şey değişmez. Kimse görmez, puan yok."))
+                addView(label("$n.  $t", 14f, Look.fg).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(4), 0, dp(4)) })
+        }, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(14) })
         quote(Ahiret.DEVAM)
         if (Ahiret.done) note("Planını yeniden kuruyorsun; kayıtların (namaz, Kur'an, hatim) silinmez.")
     }
@@ -151,15 +156,50 @@ class AhiretActivity : BaseActivity() {
         body.addView(info)
     }
 
+    /** Önce temel 6 madde; gerisi "Diğerleri" altında (seçili olan varsa açık gelir) */
+    private val BASIC = listOf("sunnet", "kuran", "meal", "hadis", "zikir", "icten")
+    private var showAll = false
+    private var countTv: TextView? = null
+
     private fun pItems() {
-        h1("Yolun tamamı")
-        p("Her biri için seç. Zaten yaptıkların ilk günden açılır ve korunur; henüz yapmadıkların sırayla eklenir. Dışarıda bıraktıklarını haftada bir hatırlatırım.")
-        for (it in Ahiret.ITEMS) if (it.key !in status) status[it.key] = if (it.key == "kuran" && read >= 1) 2 else 1
+        h1("Hedeflerin")
+        p("Az ama devamlı olan daha iyidir. Başlangıç için 2–3 hedef yeter.")
+        // seçeneklerin anlamı
+        body.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = cardBg()
+            addView(label("Hedefime ekle: bugünden Ahiret Yolum'da görünür, her gün işaretlersin.", 13f, Look.fg).apply { setLineSpacing(0f, 1.25f) })
+            addView(label("Şimdilik değil: görünmez. İstediğin zaman eklersin; haftada bir öneririm.", 13f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(6), 0, 0) })
+        }, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(12) })
+        // ilk açılışta hepsi "şimdilik değil" (eski kayıtta "henüz değil" olan da öyle sayılır)
+        for (it in Ahiret.ITEMS) if (it.key !in status || status[it.key] == 1) status[it.key] = 2
+        countTv = label("", 14f, Look.accent).apply { setPadding(0, dp(14), 0, 0) }
+        body.addView(countTv)
+        updateCount()
+        for (it in Ahiret.ITEMS.filter { it.key in BASIC }) body.addView(itemRow(it), LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
+        val rest = Ahiret.ITEMS.filter { it.key !in BASIC }
+        if (rest.any { status[it.key] == 0 }) showAll = true
+        val holder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = if (showAll) View.VISIBLE else View.GONE }
         var grp = ""
-        for (it in Ahiret.ITEMS) {
-            if (it.group != grp) { grp = it.group; body.addView(label(grp.uppercase(java.util.Locale("tr")), 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, dp(20), 0, 0) }) }
-            body.addView(itemRow(it), LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
+        for (it in rest) {
+            if (it.group != grp) { grp = it.group; holder.addView(label(grp.uppercase(java.util.Locale("tr")), 11f, Look.gray).apply { letterSpacing = 0.15f; setPadding(0, dp(20), 0, 0) }) }
+            holder.addView(itemRow(it), LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
         }
+        if (!showAll) body.addView(label("Diğerlerini göster (${rest.size})  ›", 15f, Look.accent).apply {
+            setPadding(0, dp(18), 0, dp(4))
+            setOnClickListener { buzz(); showAll = true; holder.visibility = View.VISIBLE; visibility = View.GONE }
+        })
+        body.addView(holder)
+    }
+
+    private fun updateCount() {
+        val n = status.count { (k, v) -> v == 0 && Ahiret.ITEMS.any { it.key == k } }
+        countTv?.text = when {
+            n == 0 -> "Henüz hedef seçmedin."
+            n <= 3 -> "$n hedef seçtin. Başlangıç için ideal."
+            n <= 5 -> "$n hedef seçtin."
+            else -> "$n hedef seçtin. Çok fazla olabilir: \"Amellerin Allah'a en sevimlisi, az da olsa devamlı olanıdır.\""
+        }
+        countTv?.setTextColor(if (n > 5) Look.amber else Look.accent)
     }
 
     private fun itemRow(it: Ahiret.Item): LinearLayout {
@@ -170,19 +210,21 @@ class AhiretActivity : BaseActivity() {
         if (k == "kuran" && read >= 1) box.addView(label("Okumayı bir hocadan öğrenince aç; o zamana kadar meal.", 12f, Look.amber).apply { setPadding(0, dp(4), 0, 0) })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
         val goalRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
-        val opts = listOf("Yapıyorum", "Henüz değil", "Dışarıda")
+        // iki seçenek: hedefime ekle (0: bugünden açık) · şimdilik değil (2)
+        val opts = listOf("Hedefime ekle", "Şimdilik değil")
+        val codes = listOf(0, 2)
         val chips = ArrayList<TextView>()
         fun paint() {
-            chips.forEachIndexed { i, c -> val on = status[k] == i
+            chips.forEachIndexed { i, c -> val on = status[k] == codes[i]
                 c.setTextColor(if (on) Color.WHITE else Look.fg)
-                c.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setColor(if (i == 2) Look.gray else Look.accent) else { setColor(0); setStroke(dp(1), Look.dim) } }
+                c.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setColor(if (i == 1) Look.gray else Look.accent) else { setColor(0); setStroke(dp(1), Look.dim) } }
             }
             goalRow.visibility = if (status[k] == 0 && k in GOAL_OPTS) View.VISIBLE else View.GONE
         }
         opts.forEachIndexed { i, t ->
-            val c = label(t, 13f).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)); setOnClickListener { buzz(); status[k] = i; paint() } }
+            val c = label(t, 13f).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)); setOnClickListener { buzz(); status[k] = codes[i]; paint(); updateCount() } }
             chips += c
-            row.addView(c, LinearLayout.LayoutParams(0, W, 1f).apply { if (i < 2) rightMargin = dp(6) })
+            row.addView(c, LinearLayout.LayoutParams(0, W, 1f).apply { if (i < 1) rightMargin = dp(6) })
         }
         box.addView(row)
         GOAL_OPTS[k]?.let { vals ->

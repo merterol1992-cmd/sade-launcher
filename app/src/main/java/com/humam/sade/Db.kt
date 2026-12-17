@@ -682,4 +682,7 @@ object Db {
         }
         e.apply()
     }
+
+    /** Sade görünüm: Ahiret Yolum ve Bugün sayfalarında yalnız temel bölümler (yeni kurulumda açık; gelişmiş için kapatılır) */
+    val simpleUi: Boolean get() = flag("simpleUi", flag("onb3"))
 }

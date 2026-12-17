@@ -682,10 +682,16 @@ class TodayPage(private val a: Activity) {
         list.addView(a.label("Bugün", 30f).apply { typeface = Look.thin })
         if (OnbActivity.reminderCardDue(a)) reminderCard()
         // bölümler kişinin sırasıyla (başlığa basılı tut › sırala)
-        for (id in Sirala.order(ORD_KEY, ORD_DEF)) when (id) {
+        // sade görünüm: bildirimler, plan, ekran süresi (seri, hafta, öneriler gelişmişte)
+        val simple = Db.simpleUi
+        for (id in Sirala.order(ORD_KEY, ORD_DEF).filter { !simple || it in setOf("notif", "plan", "usage") }) when (id) {
             "notif" -> secNotif(); "plan" -> secPlan(); "week" -> secWeek()
             "seri" -> secSeri(); "advice" -> secAdvice(); "usage" -> secUsage()
         }
+        list.addView(a.label(if (simple) "Gelişmiş görünüm: seri, hafta, öneriler  ›" else "Sade görünüm  ›", 14f, Look.gray).apply {
+            setPadding(0, a.dp(20), 0, a.dp(24))
+            setOnClickListener { a.buzz(); Db.setFlag("simpleUi", !simple); refresh() }
+        })
     }
 
     /** Kurulumun son adımı atlandı, bildirim izni yok: bir kez sor */

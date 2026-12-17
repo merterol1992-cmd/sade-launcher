@@ -117,8 +117,8 @@ object Ahiret {
         Yol.setFlag("namaz", true)
         for (it in ITEMS) Yol.setFlag(it.key, it.key in p.base)
         Yol.setNum("namazSet", 31)
-        // zaten yapılanlar: yaş şartı aranmaz, yalnız devamlılığına bakılır
-        for (k in p.base) Yol.setText("ayAdd_$k", Yol.dayKey(30))
+        // seçilen hedefler bugünden başlar; 3 hafta devam edince "oturdu" sayılır (beyana değil davranışa bakılır)
+        for (k in p.base) Yol.setText("ayAdd_$k", Yol.dayKey())
         for ((k, gk) in GOALS) Yol.setNum(gk, if (k in p.base) a.goals[k] ?: if (k == "kitap") 10 else 2 else if (k == "kitap") 5 else 1)
         for (k in GOALS.keys) Yol.setText("ayGoal_$k", Yol.dayKey())
         Yol.setNum("ayLevel", a.level); Yol.setText("ayLvlAt", Yol.dayKey())

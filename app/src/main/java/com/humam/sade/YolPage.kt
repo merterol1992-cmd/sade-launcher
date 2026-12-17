@@ -74,7 +74,7 @@ class YolPage(private val a: Activity) {
         // öğren: namaz, dualar, mübarek zamanlar
         list.addView(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
-            for ((t, k) in listOf("Dualar" to "dua", "Mübarek günler" to "zaman", "On Tavsiye" to "benna") + if (Yol.flag("duaDefter", false)) listOf("Dua defterim" to "defter") else emptyList())
+            for ((t, k) in (if (Db.simpleUi) listOf("Dualar" to "dua") else listOf("Dualar" to "dua", "Mübarek günler" to "zaman", "On Tavsiye" to "benna") + if (Yol.flag("duaDefter", false)) listOf("Dua defterim" to "defter") else emptyList()))
                 addView(a.label(t, 13f, G).apply {
                     setPadding(0, a.dp(2), a.dp(16), a.dp(4))
                     setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, k)) }
@@ -88,7 +88,7 @@ class YolPage(private val a: Activity) {
             @Suppress("UNUSED_VARIABLE") val unused = fresh
             list.addView(card().apply {
                 addView(a.label("Ahiret Yolum'u sana göre kuralım", 17f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
-                addView(a.label("Birkaç soru: namaz, Kur'an, vaktin ve istediklerin. Plan yavaş yavaş artar, senin onayınla değişir.", 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(4), 0, a.dp(8)) })
+                addView(a.label("2–3 küçük hedef seç (namaz, Kur'an, zikir…), her gün işaretle. Oturunca sıradakini öneririm; senin onayın olmadan hiçbir şey değişmez.", 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(4), 0, a.dp(8)) })
                 addView(a.label("Başla  ›", 16f, G))
                 setOnClickListener { a.buzz(); a.startActivity(Intent(a, AhiretActivity::class.java)) }
             }, lp(12))
@@ -98,8 +98,9 @@ class YolPage(private val a: Activity) {
         area = "genel"
         bugunBlock(o)
 
-        // bu hafta: yana kayan kartlar (öneri / hedef / mübarek gün / sünnet / On Tavsiye)
-        buHaftaStrip()
+        val simple = Db.simpleUi
+        // bu hafta: yana kayan kartlar (öneri / hedef / mübarek gün / sünnet / On Tavsiye) — gelişmiş görünümde
+        if (!simple) buHaftaStrip()
 
         if (Yol.on("muhasebe")) niyetBlock(o)
         if (Yol.on("muhasebe") && Yol.muhasebeOpen() && !Yol.muhasebeDone(o)) muhasebeBlock(o)
@@ -171,9 +172,13 @@ class YolPage(private val a: Activity) {
                 setOnClickListener { Yol.edit { it.remove("niyetOk"); it.remove("tq") }; refresh() }
             }, lp(0))
         }
-        list.addView(a.label("Haftalık muhasebe  ›", 15f, Look.gray).apply {
+        if (!simple) list.addView(a.label("Haftalık muhasebe  ›", 15f, Look.gray).apply {
             setPadding(0, a.dp(24), 0, a.dp(8))
             setOnClickListener { a.startActivity(Intent(a, WeekActivity::class.java)) }
+        })
+        list.addView(a.label(if (simple) "Gelişmiş görünüm: haftalık kartlar, mübarek günler, muhasebe  ›" else "Sade görünüm  ›", 14f, Look.gray).apply {
+            setPadding(0, a.dp(if (simple) 24 else 8), 0, a.dp(8))
+            setOnClickListener { a.buzz(); Db.setFlag("simpleUi", !simple); refresh() }
         })
         if (Ahiret.done) list.addView(a.label("Planı yeniden kur  ›", 15f, Look.gray).apply {
             setPadding(0, a.dp(8), 0, a.dp(8))
