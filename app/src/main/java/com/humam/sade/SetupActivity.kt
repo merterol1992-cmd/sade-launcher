@@ -234,7 +234,7 @@ class SetupActivity : BaseActivity() {
             "Kısıtlamayı kaldır", { Perms.ignoringBattery(it) }, { a -> Perms.items(a).first { it.id == "battery" }.open(a) })
         if (xi) list += Step("xiaomi", "Xiaomi ayarları",
             "Xiaomi, Android'in ayarlarından ayrı olarak uygulamaları kendisi kapatır. Üç kısa ayar; her birine dokun, açılan sayfada söyleneni yap, geri dön.",
-            listOf("Otomatik başlatma: açılan sayfada \"Otomatik başlatma\" anahtarını aç. Liste açılırsa aşağıda \"Sadece Telefon\"u bul ve anahtarını aç.",
+            listOf("Otomatik başlatma: açılan listede aşağı kaydır, \"Sadece Telefon\"u bul, anahtarını aç.",
                 "Pil tasarrufu: \"Kısıtlama yok\"u seç.",
                 "Diğer izinler: yalnız \"Arka planda çalışırken yeni pencereler açın\" ve \"Kilit ekranında görüntüle\" › \"Her zaman izin ver\". \"Ana ekran kısayolları\" gerekmez."),
             "Hepsini yaptım", { null }, { },

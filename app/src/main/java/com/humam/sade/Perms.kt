@@ -237,13 +237,14 @@ object Perms {
     }
 
     private fun openAutostart(a: Activity) {
-        // önce uygulamanın kendi sayfası (otomatik başlatma anahtarı orada); olmazsa bütün liste
+        // otomatik başlatma listesi (anahtarlar orada); uygulama bilgisi sayfasında bu anahtar her sürümde yok
         val ok = tryStart(a,
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
             Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.appmanager.ApplicationsDetailsActivity"))
-                .putExtra("package_name", a.packageName).putExtra("package_label", a.getString(R.string.app_name)),
-            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
+                .putExtra("package_name", a.packageName).putExtra("package_label", a.getString(R.string.app_name))
         )
-        if (!ok) openAppInfo(a)
+        if (ok) a.toast("Listede \"Sadece Telefon\"u bul, anahtarını aç")
+        else openAppInfo(a)
     }
 
     private fun openMiuiPerms(a: Activity) {
