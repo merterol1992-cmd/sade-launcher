@@ -431,6 +431,11 @@ class SettingsActivity : PageActivity() {
                 .setMessage(if (l.isEmpty()) "Kayıt yok. Odak servisi açıkken uygulamalar arasında geçince dolar." else l.joinToString("\n"))
                 .setPositiveButton("Tamam", null).show()
         }
+        action("Servis yükü  ›", 16f) {
+            android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Odak servisinin yükü (dakika dakika)")
+                .setMessage(Yuk.summary() + "\n\nYüzde, o dakikanın ne kadarında servisin çalıştığını gösterir. %1'in altı normaldir. Telefon kastığında bunun ekran görüntüsünü gönder.")
+                .setPositiveButton("Tamam", null).show()
+        }
         note("Bir uygulama fark edilmediyse hemen buraya bak: \"atlandı\" yazan satır, telefonun o geçişi nasıl bildirdiğini gösterir. Ekran görüntüsünü hata bildirimine ekle.")
         action("Hata bildir · öneri  ›", 16f, Look.accent) { Feedback.send(this) }
     }
@@ -920,6 +925,15 @@ class SettingsActivity : PageActivity() {
     private fun lookPage() {
         title("Tema ve ana ekran")
         toggle("Sade görünüm (Ahiret Yolum ve Bugün'de yalnız temel bölümler)", Db.simpleUi) { Db.setFlag("simpleUi", it) }
+
+        action("Sana nasıl seslensin: ${Hitap.label()}  ›", 17f) {
+            choose("Hitap", Hitap.OPTIONS.map { it.second }) { i ->
+                val k = Hitap.OPTIONS[i].first
+                if (k == "ad") ask("Adın", Db.flagStr("userName")) { v -> if (v.isNotBlank()) { Hitap.set("ad", v); recreate() } }
+                else { Hitap.set(k); recreate() }
+            }
+        }
+        note("Bekleme ekranı, hatırlatmalar ve günün hikâyesi bu hitapla konuşur.")
 
         section("Tema")
         themePicker()

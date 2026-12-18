@@ -27,7 +27,20 @@ object Quran {
     class Sure(val no: Int, val name: String, val arName: String, val count: Int, val start: Int)
 
     @Volatile var ready = false; private set
-    lateinit var sures: List<Sure>; private set
+    /**
+     * Sure listesi küçük (114 satır): ağır metinler yüklenmeden de ilk ihtiyaçta hemen okunur.
+     * (Soğuk açılışta ezber satırı Kur'an yüklenmeden çiziliyordu → çökme, 1.1.53)
+     */
+    @Volatile private var suresOrNull: List<Sure>? = null
+    val sures: List<Sure> get() = suresOrNull ?: loadIndex()
+    private fun parseSures(lines: List<String>): List<Sure> { var st = 0
+        return lines.map { l -> val p = l.split("\t"); Sure(p[0].toInt(), p[1], p[2], p[3].toInt(), st).also { st += it.count } } }
+    private fun loadIndex(): List<Sure> = synchronized(lock) {
+        suresOrNull ?: parseSures(Db.appCtx.assets.open("quran/sure.txt").bufferedReader(Charsets.UTF_8).readLines().filter { it.isNotEmpty() })
+            .also { suresOrNull = it }
+    }
+    /** Test için: soğuk açılışı taklit eder */
+    internal fun resetForTest() = synchronized(lock) { ready = false; suresOrNull = null }
     lateinit var ar: Array<String>; private set
     lateinit var tr: Array<String>; private set
     private lateinit var arPlain: Array<String>
@@ -50,8 +63,7 @@ object Quran {
             if (ready) return
             val am = ctx.assets
             fun lines(f: String) = am.open("quran/$f").bufferedReader(Charsets.UTF_8).readLines().filter { it.isNotEmpty() }
-            var st = 0
-            sures = lines("sure.txt").map { l -> val p = l.split("\t"); Sure(p[0].toInt(), p[1], p[2], p[3].toInt(), st).also { st += it.count } }
+            if (suresOrNull == null) suresOrNull = parseSures(lines("sure.txt"))
             ar = lines("ar.txt").toTypedArray()
             tr = lines("tr.txt").toTypedArray()
             arPlain = Array(ar.size) { plainAr(ar[it]) }

@@ -477,7 +477,32 @@ class SetupActivity : BaseActivity() {
         })
     }
 
+    /** Uygulama sana nasıl seslensin: bekleme ekranı, hatırlatmalar ve hikâyede bu hitap kullanılır */
+    private fun hitapChooser() {
+        label2("Sana nasıl seslenelim?")
+        val row = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val inner = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val cur = if (Hitap.chosen()) Db.flagStr("hitap") else null
+        for ((k, n) in Hitap.OPTIONS) {
+            val on = cur == k
+            inner.addView(label(if (k == "ad" && on) Hitap.word().ifEmpty { n } else n, 15f, if (on) Look.bg else Look.fg).apply {
+                setPadding(dp(16), dp(9), dp(16), dp(9))
+                background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); if (on) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }
+                setOnClickListener {
+                    buzz()
+                    if (k == "ad") ask("Adın", Db.flagStr("userName")) { v -> if (v.isNotBlank()) { Hitap.set("ad", v); intent.putExtra("start", idx); recreate() } }
+                    else { Hitap.set(k); intent.putExtra("start", idx); recreate() }
+                }
+            }, LinearLayout.LayoutParams(W, W).apply { marginEnd = dp(8) })
+        }
+        row.addView(inner)
+        body.addView(row, LinearLayout.LayoutParams(M, W))
+        body.addView(label(if (Hitap.chosen()) Hitap.fmt("{h}böyle konuşacağım.") else "Bekleme ekranında ve hatırlatmalarda böyle seslenirim.", 13f, Look.gray).apply { setPadding(0, dp(8), 0, 0) })
+        space(20)
+    }
+
     private fun themeChooser() {
+        hitapChooser()
         label2("Görünümünü seç")
         body.addView(themeGrid { i ->
             if (Db.theme != i) {

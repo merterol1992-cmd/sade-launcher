@@ -57,4 +57,15 @@ class EzberTest : DbTestBase() {
         val n60 = java.util.Calendar.getInstance().apply { timeInMillis = NotifService.nextBatch(c.timeInMillis, 60) }
         assertEquals(10, n60.get(java.util.Calendar.HOUR_OF_DAY)); assertEquals(0, n60.get(java.util.Calendar.MINUTE))
     }
+
+    /** 1.1.53 çökmesi: soğuk açılışta Kur'an metni yüklenmeden ezber satırı çizilir */
+    @Test fun sogukAcilistaCokmez() {
+        q()
+        val r = EzberUi.parse("Mülk 1-10")!!
+        Yol.setText("ezber", """[{"id":1,"n":"Mülk 1–10","l":false,"v":0,"d":"","k":"kuran","g0":${r.first},"g1":${r.last}}]""")
+        Quran.resetForTest()
+        val e = Yol.ezberler()[0]
+        assertTrue(EzberUi.subLine(e).startsWith("Mülk 1–10"))
+        Quran.load(ctx)
+    }
 }

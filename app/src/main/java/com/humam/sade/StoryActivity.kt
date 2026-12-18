@@ -113,7 +113,6 @@ class StoryActivity : BaseActivity() {
     }
 
     private fun build() {
-        val name = Db.flagStr("userName").ifEmpty { "kardeşim" }
         val granted = Usage.granted(this)
         val dayStart = Gun.startMs() - off * 86_400_000L
         val u = if (!granted) null else if (off == 0) Usage.today(this) else Usage.range(this, dayStart, Gun.startMs())
@@ -132,7 +131,7 @@ class StoryActivity : BaseActivity() {
 
         // 1 · açılış
         slides += Slide(c(1), if (off == 0) "BUGÜNÜN HİKÂYESİ" else "DÜNÜN HİKÂYESİ", "",
-            if (off == 0) "Gün bitmeden bakalım, $name: bugün nasıl geçti?" else "Günaydın, $name. Dün nasıl geçti, birlikte bakalım; eksik kalan varsa burada tamamlarız.")
+            if (off == 0) Hitap.fmt("Gün bitmeden bakalım{,h}: bugün nasıl geçti?") else Hitap.fmt("Günaydın{,h}. Dün nasıl geçti, birlikte bakalım; eksik kalan varsa burada tamamlarız."))
 
         // 2 · ekran
         if (granted) {

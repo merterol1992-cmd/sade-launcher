@@ -158,7 +158,7 @@ class GateActivity : BaseActivity() {
             val tries = Db.incBlockTry(pkg)
             if (tries > 1) col.addView(label("Bugün bu uygulamayı $tries. kez denedin.", 14f, Look.amber).apply { setPadding(0, dp(6), 0, 0) })
             // sebebe göre bir kardeş nasihati: sakin, renkli bir kartta
-            col.addView(label(Texts.blockAdvice(reason, intent.getBooleanExtra(TASKS, false)), 21f, Look.fg).apply {
+            col.addView(label(Nasihat.pick(this, pkg, reason, intent.getBooleanExtra(TASKS, false), wait = false), 21f, Look.fg).apply {
                 setLineSpacing(0f, 1.3f); setPadding(dp(20), dp(22), dp(20), dp(22))
                 background = tintBg(Look.SWATCH[if (reason.contains("Uyku") || reason.contains("uyku")) 7 else 0].second, 20, force = true)
             }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18); bottomMargin = dp(18) })
@@ -288,7 +288,7 @@ class GateActivity : BaseActivity() {
         if (zikrOn) paintZikr()
 
         // durup düşündüren soru
-        main.addView(label(Texts.question(), 17f, Look.fg).apply {
+        main.addView(label(Texts.question(this, pkg), 17f, Look.fg).apply {
             gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.15f); setPadding(dp(4), dp(2), dp(4), dp(10))
             typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.ITALIC)
         })
@@ -510,7 +510,7 @@ class GateActivity : BaseActivity() {
             setOnClickListener {
                 Db.logInc("cancel"); Db.setFlagInt("cancelTotal", Db.flagInt("cancelTotal") + 1)
                 val n = Db.logDay(Db.today()).optInt("cancel")
-                thanks(Texts.LEAVE.random(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
+                thanks(Nasihat.leave(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
             }
         })
         setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
@@ -594,7 +594,7 @@ class GateActivity : BaseActivity() {
             Db.setFlagInt("cancelTotal", Db.flagInt("cancelTotal") + 1)
             // vazgeçmek en değerli davranış: kısa bir teşekkür
             val n = Db.logDay(Db.today()).optInt("cancel")
-            thanks(Texts.LEAVE.random(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
+            thanks(Nasihat.leave(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
             return
         }
         goHome()
@@ -635,7 +635,7 @@ class GateActivity : BaseActivity() {
         if (acilLeft > 0) col.addView(label("Acil işim var · 5 dk  ›", 16f, Look.gray).apply {
             setPadding(0, dp(10), 0, dp(10))
             setOnClickListener {
-                looseConfirm("Gerçekten acil mi?", "5 dakika açılır; kısa videoya kayarsan kapanır. Haftalık kontrolde görünür. Bugün $acilLeft hakkın var.") {
+                looseConfirm("Gerçekten acil mi?", (if (Reels.watched(pkg)) "5 dakika açılır; kısa videoya kayarsan kapanır." else "5 dakika açılır, sonra kapanır.") + " Haftalık kontrolde görünür. Bugün $acilLeft hakkın var.") {
                     Db.logInc("acil"); grantAndOpen(5)
                 }
             }
@@ -836,47 +836,8 @@ class GateActivity : BaseActivity() {
     override fun onBack() = leave()
 
     private object Texts {
-        /** Engel ekranı: sebebe göre vakarlı, samimi bir nasihat */
-        fun blockAdvice(reason: String, tasks: Boolean): String {
-            val m = runCatching { Policy.current().mode }.getOrNull()
-            val pool = when {
-                reason.startsWith("Önce:") -> listOf(
-                    "Önce o iş. Bitince her şey serbest; söz.",
-                    "Günün ilk hakkı Rabbimizin. Sonrası zaten bekliyor.",
-                    "Birkaç dakikalık iş; bitirince içinin rahatlığı da cabası.")
-                tasks -> listOf(
-                    "Önce işlerimizi bitirelim, sonra rahat rahat bakarsın.",
-                    "İş bitmeden açılan uygulama işi bitirmez, uzatır. Hadi, az kaldı.",
-                    "Bir iş bitince gelen huzur, bir saatlik kaydırmadan iyidir.")
-                m != null && m.id == Db.PRAYER_MODE -> listOf(
-                    "Kardeşim, namaz vakti. Önce secde, sonra her şey.",
-                    "Ezan okundu; ekran bekler, vakit beklemez.",
-                    "Namazdan sonra hepsi yerinde olacak. Önce O'nun huzuruna.")
-                m != null && Policy.isSleep(m) -> listOf(
-                    "Kardeşim, uyku vakti. Bu saatte açılan hiçbir şey sabah namazından kıymetli değil.",
-                    "Yarınki sana bir iyilik yap: telefonu bırak, gözlerini kapat.",
-                    "Gece kaydırması sabahın bereketini yer. Hadi, yatağa.",
-                    "Uyku da ibadete hazırlıktır; niyet et, yat.")
-                m != null && m.id == Db.SILENCE_MODE -> listOf(
-                    "Sessizlik zamanı. Bu birkaç saat sana ait; kimse seni çekmesin.",
-                    "Şu an kalbin dinlensin. Ekran sonra da orada.")
-                reason.contains("hakkın doldu") -> listOf(
-                    "Bugünlük bu kadar. Yarın yine buradayız.",
-                    "Hakkını kullandın; geri kalan vakit artık senin.",
-                    "Az olsun, öz olsun. Yarın görüşürüz.")
-                else -> listOf(
-                    "Önce işlerimizi bitirelim; serbest saatin zaten geliyor.",
-                    "Şu an odak zamanı. Serbest vaktimiz var, onu bekleyelim.",
-                    "Bu saati kendine ayırdın; kendine verdiğin sözü tut.",
-                    "Az sonra gelecek serbest saat, şimdi çalınan dakikadan tatlıdır.")
-            }
-            // kendi sözün varsa bazen onu hatırlat
-            Smart.myWhy().takeIf { it.isNotEmpty() && Math.random() < 0.35 }?.let { return "Kendi sözün: \u201c$it\u201d" }
-            return pool.random()
-        }
-
         /** Kişinin beyan ettiği sebebe göre soru (yarı yarıya), yoksa genel */
-        fun question(): String {
+        fun question(ctx: android.content.Context, pkg: String): String {
             val tr = Db.flagInt("trig")
             val own = listOf(
                 "Canın mı sıkıldı? Sıkıntının ilacı ekran değil; bir sayfa Kur'an?",
@@ -886,36 +847,8 @@ class GateActivity : BaseActivity() {
                 "El alışkanlıkla mı uzandı? Fark ettin; bu bile bir kazanç.",
                 "İş için mi açıyorsun? O zaman iş bitince çık; söz mü?")
             val mine = own.indices.filter { tr and (1 shl it) != 0 }
-            return if (mine.isNotEmpty() && Math.random() < 0.5) own[mine.random()] else QUESTIONS.random()
+            return if (mine.isNotEmpty() && Math.random() < 0.3) own[mine.random()] else Nasihat.pick(ctx, pkg, null, false, wait = true)
         }
 
-        /** Durup düşündüren sorular */
-        val QUESTIONS = listOf(
-            "Gerçekten işin var mı, yoksa el alışkanlıkla mı uzandı?",
-            "Telefonu eline alırken aslında ne arıyordun?",
-            "Beş dakika sonra bu kararından memnun olacak mısın?",
-            "Az önce ne yapıyordun? Belki ona dönmek daha hayırlı.",
-            "Canın mı sıkıldı, işin mi var? İkisi de olur; yeter ki bil.",
-            "Bunu açmasan ne kaybedersin?",
-            "Şu an seni bekleyen daha güzel bir iş var mı?",
-            "Kalbin şu an neye ihtiyaç duyuyor: ekrana mı, sükûnete mi?",
-            "Bu vakit sana emanet. Nereye harcamak istersin?",
-            "Açtıktan sonra ne yapacağını biliyor musun?"
-        )
-        /** Vazgeçince: vakarlı ama samimi, biraz da tebessüm ettiren */
-        val LEAVE = listOf(
-            "Allah bereket versin. Vaktine sahip çıktın.",
-            "Aferin. Bence çok iyi bir tercihti.",
-            "Ben de olsam böyle yapardım.",
-            "Maşallah, irade sağlam.",
-            "Telefon kaybetti, sen kazandın.",
-            "Sosyal medya bir şey kaçırmadı; sen de kaçırmadın.",
-            "Nefis şaşırdı, sen gülümse.",
-            "Güzel. Şimdi bir bardak su iç, bir de dua et.",
-            "Boşa gitmeyen her dakika hayra yazılır inşallah.",
-            "Vazgeçmek de bir ibadet: vakti korumak.",
-            "Helal olsun. Bu kararın tadı o videolardan uzun sürer.",
-            "Seni tebrik ediyorum; bu kolay değildi."
-        )
     }
 }

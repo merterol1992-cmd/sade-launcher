@@ -793,7 +793,7 @@ object Koc {
         "Son bir saatte {n} kez girdin. \"Onlar boş ve yararsız şeylerden yüz çevirirler.\" (Mü'minûn, 3) Biz de çevirelim mi?",
         "{n} kez açtın, {n} kez aynı yere döndün. Aradığın orada değil gibi.",
         "Son bir saatte {n} giriş. Kalp neyle meşgulse ona döner; biraz zikirle meşgul edelim mi?",
-        "{n} kez mi? Kardeşim, telefon seni özledi ama sen onu özleme. Biraz ara verelim."
+        "{n} kez mi? Telefon seni özledi ama sen onu özleme. Biraz ara verelim."
     )
     private val BURST_S = listOf(
         "Son bir saatte {n} kez girdin. Aradığın şey orada değil gibi; biraz ara ver.",

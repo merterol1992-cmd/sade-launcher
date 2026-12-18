@@ -58,7 +58,8 @@ object EzberUi {
         return Quran.g(su.no, aa)..Quran.g(su.no, b.coerceIn(aa, su.count))
     }
 
-    fun rangeName(r: IntRange): String {
+    fun rangeName(r: IntRange): String = runCatching { rangeName0(r) }.getOrDefault("Kur'an")
+    private fun rangeName0(r: IntRange): String {
         val s = Quran.sureOf(r.first); val a = r.first - s.start + 1; val b = r.last - s.start + 1
         return if (a == 1 && b == s.count) "${s.name} suresi" else if (a == b) "${s.name} $a" else "${s.name} $a–$b"
     }

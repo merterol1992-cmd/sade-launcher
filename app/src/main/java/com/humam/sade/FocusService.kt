@@ -80,13 +80,16 @@ class FocusService : AccessibilityService() {
 
     private val counterTick = object : Runnable {
         override fun run() {
-            if (!updateCounter()) { counterRunning = false; return }
+            val t0 = System.nanoTime()
+            val ok = updateCounter(); Yuk.add(System.nanoTime() - t0, false)
+            if (!ok) { counterRunning = false; return }
             handler.postDelayed(this, 1000)
         }
     }
 
     private val tick = object : Runnable {
         override fun run() {
+            val t0 = System.nanoTime()
             runCatching { verifyFg(null) }
             check()
             runCatching { nudges() }
@@ -95,6 +98,7 @@ class FocusService : AccessibilityService() {
             current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             // ekran kapalıyken dakikada bir yeter (pil)
             val on = runCatching { (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
+            Yuk.add(System.nanoTime() - t0, false)
             handler.postDelayed(this, if (on) 5000 else 60_000)
         }
     }
@@ -143,6 +147,11 @@ class FocusService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val t0 = System.nanoTime()
+        try { onEvent(event) } finally { Yuk.add(System.nanoTime() - t0) }
+    }
+
+    private fun onEvent(event: AccessibilityEvent?) {
         if (event == null) return
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) { runCatching { onScroll(event) }; return }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
@@ -1045,5 +1054,39 @@ class FocusService : AccessibilityService() {
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
+    }
+}
+
+/**
+ * Odak servisinin yükü (Ayarlar › Sorun giderme › Pencere kaydı): dakika dakika kaç olay işlendi,
+ * toplam ne kadar sürdü. Telefon kastığında "servis mi, değil mi" sorusunu sayıyla cevaplamak için.
+ */
+object Yuk {
+    private var start = 0L; private var ev = 0; private var other = 0; private var ns = 0L; private var max = 0L
+    private val log = ArrayList<String>()
+    private val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT)
+
+    /** event: erişilebilirlik olayı mı (değilse sayaç/kontrol döngüsü) */
+    fun add(dt: Long, event: Boolean = true) = synchronized(this) {
+        val now = System.currentTimeMillis()
+        if (start == 0L) start = now
+        if (now - start >= 60_000L) roll(now)
+        if (event) ev++ else other++
+        ns += dt; if (dt > max) max = dt
+    }
+
+    private fun line(): String {
+        val ms = ns / 1_000_000; val pct = ns / 1_000_000.0 / 600.0   // 60 sn'nin yüzdesi
+        return "${fmt.format(java.util.Date(start))}  $ev olay + $other döngü · ${ms} ms (%${String.format(java.util.Locale.US, "%.1f", pct)}) · en uzun ${max / 1_000_000} ms"
+    }
+
+    private fun roll(now: Long) {
+        log.add(0, line()); while (log.size > 15) log.removeAt(log.size - 1)
+        start = now; ev = 0; other = 0; ns = 0L; max = 0L
+    }
+
+    fun summary(): String = synchronized(this) {
+        if (start == 0L) return "Kayıt yok (Odak servisi kapalı ya da yeni açıldı)."
+        (listOf(line() + "  ← şu an") + log).joinToString("\n")
     }
 }

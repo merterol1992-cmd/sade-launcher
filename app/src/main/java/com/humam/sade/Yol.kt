@@ -341,13 +341,16 @@ object Yol {
 
     // ---------------------------------------------------------------- hadis ve Arapça
 
+    /** Takvim günü sırası (1970'ten beri; yerel saate göre) */
+    fun dayNo(): Int { val c = Calendar.getInstance(); return ((c.timeInMillis + c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)) / 86_400_000L).toInt() }
+
     private val HADIS_SRC = Regex("Buhârî|Müslim|Tirmizî|Ebû Dâvûd|İbn Mâce|Nesâî|Ahmed|Hâkim|Beyhakî|Taberânî")
 
     /** Günün hadisi: dünya-ahiret dengesi üzerine ayet ve hadisler, seçkideki hadislerle karışık */
     fun hadisToday(): Pair<String, String>? {
         val list = Icerik.AHIRET_HADIS + Content.items().map { Content.split(it) }.filter { HADIS_SRC.containsMatchIn(it.second) && !it.second.contains("Hz. ") }
         if (list.isEmpty()) return null
-        val d = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        val d = dayNo()   // yıl dönünce sıra kaymasın
         return list[(d + 3) % list.size]
     }
 
@@ -386,7 +389,7 @@ object Yol {
     )
 
     fun arabicToday(): Pair<String, String> {
-        val d = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        val d = dayNo()   // yıl dönünce sıra kaymasın
         return ARABIC[d % ARABIC.size]
     }
 
