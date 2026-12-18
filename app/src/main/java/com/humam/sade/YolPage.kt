@@ -772,7 +772,9 @@ class YolPage(private val a: Activity) {
                 if (ar.isEmpty() || DuaAr.mode != 1) addView(a.label(name, 16f))
                 if (ar.isNotEmpty() && DuaAr.mode != 2) addView(TextView(a).apply {
                     text = ar; textSize = if (DuaAr.mode == 1) 20f else 17f; setTextColor(if (DuaAr.mode == 1) Look.fg else Look.gray)
-                    textDirection = View.TEXT_DIRECTION_RTL; Quran.font?.let { typeface = it }
+                    // adın altında, solda dursun (sağa yaslanınca sayacın üstüne biniyordu)
+                    textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.LEFT; textAlignment = View.TEXT_ALIGNMENT_GRAVITY
+                    setPadding(0, a.dp(2), a.dp(12), 0); Quran.font?.let { typeface = it }
                 })
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             val cnt = a.label("$n / $target", 16f, if (n >= target) G else Look.gray)
