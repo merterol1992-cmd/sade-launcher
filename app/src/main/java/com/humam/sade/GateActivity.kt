@@ -374,7 +374,13 @@ class GateActivity : BaseActivity() {
 
         // ikinci sayfa: nasihat, seri, önceki oturum, neden
         side.addView(label("Bir an dur", 28f).apply { typeface = Look.thin })
-        side.addView(label(Yol.gateAdvice(kind) ?: Content.randomTool(), 20f, Look.fg).apply { setPadding(0, dp(18), 0, dp(14)); setLineSpacing(0f, 1.3f) })
+        // nasihat: her açılışta farklı türden (ayet, hadis, zaman hesabı, akıllı uyarı…); dokununca bir sonraki
+        val nasihatTv = label(Nasihat.pick(this, pkg, null, false, wait = true, soru = false), 20f, Look.fg).apply { setPadding(0, dp(18), 0, dp(6)); setLineSpacing(0f, 1.3f) }
+        side.addView(nasihatTv)
+        side.addView(label("başka bir tane  ›", 13f, Look.accent).apply {
+            setPadding(0, dp(2), 0, dp(14))
+            setOnClickListener { buzz(); nasihatTv.text = Nasihat.pick(this@GateActivity, pkg, null, false, wait = true, soru = false) }
+        })
         Stats.gateLine(this, pkg)?.let { side.addView(label(it, 15f, Look.accent).apply { setPadding(0, dp(6), 0, 0) }) }
         resumeEnd().let { e -> if (e > 0) side.addView(label("Önceki oturumundan ${((e - System.currentTimeMillis()) / 60_000 + 1)} dk kaldı; çıkıp girmek süreyi yenilemez.", 14f, Look.gray).apply { setPadding(0, dp(10), 0, 0) }) }
         Smart.myWhy().takeIf { it.isNotEmpty() }?.let { side.addView(label("Kendi sözün: \u201c$it\u201d", 16f, Look.areaColor("dua")).apply { setPadding(0, dp(16), 0, 0) }) }

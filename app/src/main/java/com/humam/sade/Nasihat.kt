@@ -41,7 +41,7 @@ object Hitap {
  * Kısa video/kaydırma dili yalnız kısa videosu olan uygulamalarda kullanılır.
  */
 object Nasihat {
-    enum class T { DURUM, AKILLI, ZAMAN, AYET, HADIS, AHIRET, SEVGI, SORU, TEBESSUM }
+    enum class T { DURUM, AKILLI, ZAMAN, AYET, HADIS, AHIRET, SEVGI, SORU, TEBESSUM, BENNA }
 
     // ---------------------------------------------------------------- sabit havuzlar
 
@@ -278,7 +278,7 @@ object Nasihat {
      * @param wait bekleme ekranı (soru da gelebilir); false: engel ekranı
      * Namaz vaktinde tebessüm yok; ayet ve hadis ağırlıklı.
      */
-    fun pick(ctx: Context, pkg: String?, reason: String?, tasks: Boolean, wait: Boolean): String {
+    fun pick(ctx: Context, pkg: String?, reason: String?, tasks: Boolean, wait: Boolean, soru: Boolean = true): String {
         val name = pkg?.let { runCatching { Apps.labelOf(ctx, it) }.getOrNull() } ?: "Bu uygulama"
         val short = pkg != null && Reels.watched(pkg)
         val m = runCatching { Policy.current().mode }.getOrNull()
@@ -293,14 +293,16 @@ object Nasihat {
             T.AKILLI to akilli(ctx, pkg, name, wait),
             T.ZAMAN to zaman(ctx),
             T.AYET to AYET, T.HADIS to HADIS, T.AHIRET to AHIRET, T.SEVGI to SEVGI,
-            T.SORU to (if (wait) SORU else emptyList()),
+            T.SORU to (if (wait && soru) SORU else emptyList()),
+            // Hasan el-Bennâ'nın On Tavsiyesi (Ahiret Yolum açıksa ve ayarda kapatılmadıysa)
+            T.BENNA to (if (Db.featYol && Yol.flag("gateBenna", true)) Yol.BENNA.mapIndexed { i, b -> "$b\n— ${Yol.BENNA_SRC}, ${i + 1}" } else emptyList()),
             T.TEBESSUM to (if (prayer) emptyList() else TEBESSUM + (if (short) TEBESSUM_KISA else emptyList()))
         )
         val type: T = if (!prayer && Math.random() < 0.2) T.TEBESSUM else {
             val w = mapOf(
                 T.DURUM to 4, T.AKILLI to 3, T.ZAMAN to (if (sleep) 3 else 2),
                 T.AYET to (if (prayer) 4 else 2), T.HADIS to (if (prayer) 4 else 2),
-                T.AHIRET to 1, T.SEVGI to 2, T.SORU to 3
+                T.AHIRET to 1, T.SEVGI to 2, T.SORU to 3, T.BENNA to 1
             ).filter { pools[it.key]?.isNotEmpty() == true }
             var r = Math.random() * w.values.sum(); var t = w.keys.first()
             for ((k, v) in w) { r -= v; if (r < 0) { t = k; break } }
