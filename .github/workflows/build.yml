@@ -34,8 +34,11 @@ jobs:
 
       - name: Sürüm numarası
         run: |
-          P=$(( ${{ github.run_number }} - 171 ))
-          if [ $P -le 0 ]; then V=1.1; else V=1.1.$P; fi
+          # sürüm build.gradle.kts'ten okunur (verMajorMinor, verBase): uygulamanın içindeki numarayla aynı olsun
+          MM=$(grep -oP 'val verMajorMinor = "\K[^"]+' app/build.gradle.kts)
+          BASE=$(grep -oP 'val verBase = \K[0-9]+' app/build.gradle.kts)
+          P=$(( ${{ github.run_number }} - BASE ))
+          if [ $P -le 0 ]; then V=$MM; else V=$MM.$P; fi
           echo "VER=$V" >> $GITHUB_ENV
 
       - name: APK'yı adlandır
