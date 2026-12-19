@@ -30,4 +30,15 @@ class InkTest : DbTestBase() {
         assertTrue(Ink.erase(r, 0.18f, 0.10f, 0.01f))
         assertEquals(2, r.items.first { it.type == "ink" && it.x < 0.5f }.ink.size)
     }
+
+    @Test fun panoBoyutuKaydedilir() {
+        val b = Board(2, "t"); b.size = 4
+        b.strokes += st(0.1f, 0.1f)
+        val r = Board.from(b.toJson())
+        assertEquals(4, r.size)
+        val a = Boards.exportArea(r)
+        assertEquals(2f, a.width(), 0.001f); assertEquals(1.4142f, a.height(), 0.001f)
+        r.size = 5
+        assertTrue(Boards.exportArea(r).width() >= 1f)
+    }
 }

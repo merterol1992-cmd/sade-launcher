@@ -350,7 +350,7 @@ class BoardEditor(
                 canvasView.snapshot()
                 val w = 0.7f
                 val y = (canvasView.visibleCenterY() - w * r / 2).coerceAtLeast(0.02f)
-                board.items += BItem(Goals.newId(), "img", 0.15f, y, w, w * r, "", 0, p.file)
+                board.items += BItem(Goals.newId(), "img", (canvasView.visibleCenterX() - w / 2).coerceAtLeast(0.02f), y, w, w * r, "", 0, p.file)
                 Boards.save(); canvasView.invalidate()
             }
         }.start()
@@ -388,7 +388,8 @@ class BoardEditor(
                 canvasView.snapshot()
                 if (item == null) {
                     val y = canvasView.visibleCenterY() - 0.15f
-                    board.items += BItem(Goals.newId(), "note", 0.25f, y.coerceAtLeast(0.02f), 0.5f, 0.3f, t, 0)
+                    val x = (canvasView.visibleCenterX() - 0.25f).coerceAtLeast(0.02f)
+                    board.items += BItem(Goals.newId(), "note", x, y.coerceAtLeast(0.02f), 0.5f, 0.3f, t, 0)
                 } else item.text = t
                 Boards.save(); canvasView.invalidate()
             }
@@ -532,6 +533,9 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     }
 
     fun visibleCenterY(): Float = ((height / 2f - panY) / zoom) / u
+    fun visibleCenterX(): Float = ((width / 2f - panX) / zoom) / u
+    /** Bir öğe en fazla ne kadar genişleyebilir (büyük panoda daha çok) */
+    private fun maxW(): Float = maxOf(1.6f, dims().first)
 
     // ---------------------------------------------------------------- panoyu yakınlaştırma / kaydırma (iki parmak)
 
@@ -555,9 +559,13 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         Boards.fixedDims(board)?.let { return it }
         val viewH = height / u
         val (r, bt) = Boards.contentEnd(board)
-        return if (board.size == 5) maxOf(1f, r + 0.6f) to maxOf(viewH, bt + 0.6f)
-        else 1f to maxOf(viewH, bt + 0.35f)
+        val live = if (board.size == 5) maxOf(1f, r + 0.6f) to maxOf(viewH, bt + 0.6f)
+            else 1f to maxOf(viewH, bt + 0.35f)
+        // dokunuş sürerken pano küçülmez (taşınan şey yüzünden görüntü kaymasın, yakınlık zıplamasın)
+        val f = touchDims ?: return live
+        return maxOf(f.first, live.first) to maxOf(f.second, live.second)
     }
+    private var touchDims: Pair<Float, Float>? = null
 
     /** En uzak yakınlık: sabit ve sonsuz panoda tamamı ekrana sığar; ekran panosunda 1 */
     private fun minZoom(): Float {
@@ -567,11 +575,15 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     }
 
     private fun clampView() {
-        zoom = zoom.coerceIn(minZoom(), 5f)
+        // yakınlık burada zorla değiştirilmez (içerik silinince/taşınınca kendiliğinden yakınlaşmasın);
+        // sınırı iki parmakla yakınlaştırırken uygulanır
+        zoom = zoom.coerceIn(0.1f, 5f)
         val (bw, bh) = dims()
         val cw = bw * u * zoom; val ch = bh * u * zoom
-        panX = if (cw <= width) (width - cw) / 2 else panX.coerceIn(width - cw, 0f)
-        panY = if (ch <= height) (if (board.size == 0) 0f else (height - ch) / 2) else panY.coerceIn(height - ch, 0f)
+        // A4/A3 sayfası ortada; ekran ve sonsuz pano sola ve yukarı yaslı (solda boşluk olmaz)
+        val fixed = Boards.fixedDims(board) != null
+        panX = if (cw <= width) (if (fixed) (width - cw) / 2 else 0f) else panX.coerceIn(width - cw, 0f)
+        panY = if (ch <= height) (if (fixed) (height - ch) / 2 else 0f) else panY.coerceIn(height - ch, 0f)
         viewM.reset(); viewM.postScale(zoom, zoom); viewM.postTranslate(panX, panY); viewM.invert(invM)
     }
 
@@ -594,8 +606,16 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     /** İki parmak: pano yakınlaşır ve kayar. true = olay burada kaldı */
     private fun zoomTouch(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && e.pointerCount == 2 && !boardZoom) {
-            // Taşı modunda seçili bir şey varsa iki parmak onu büyütür (eski davranış)
-            if (mode == MOVE && selected != null) return false
+            // Taşı modunda iki parmak seçili öğenin üstündeyse onu büyütür; başka yerdeyse panoyu
+            val sel = selected
+            if (mode == MOVE && sel != null) {
+                val p = floatArrayOf((e.getX(0) + e.getX(1)) / 2, (e.getY(0) + e.getY(1)) / 2); invM.mapPoints(p)
+                val m = 0.06f
+                if (p[0] / u in (sel.x - m)..(sel.x + sel.w + m) && p[1] / u in (sel.y - m)..(sel.y + sel.h + m)) return false
+                // öğeye başlamış tek parmaklı sürüklemeyi bırak
+                pendingSnap?.let { snap -> if (snap != state()) { undoStack.addLast(snap); redoStack.clear(); onChange?.invoke() } }
+                resizing = false
+            }
             boardZoom = true
             drawing = null; shapeStart = null; selRect = null; pendingSnap = null
             lastFx = (e.getX(0) + e.getX(1)) / 2; lastFy = (e.getY(0) + e.getY(1)) / 2
@@ -774,10 +794,10 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         for (i in board.items.indices.reversed()) {
             val it = board.items[i]
             val r = RectF(it.x * u, it.y * u, (it.x + it.w) * u, (it.y + it.h) * u)
-            r.inset(-8f, -8f)
+            r.inset(-8f / zoom, -8f / zoom)
             if (!r.contains(x, y)) continue
             // el yazısı: seçiliyse kutunun her yeri, değilse yalnızca mürekkebin yakını
-            if (it.type == "ink" && it !== selected && !Ink.hitsInk(it, x / u, y / u, 0.035f)) continue
+            if (it.type == "ink" && it !== selected && !Ink.hitsInk(it, x / u, y / u, 0.035f / zoom)) continue
             return it
         }
         return null
@@ -794,7 +814,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         override fun onScale(d: ScaleGestureDetector): Boolean {
             val s = selected ?: return false
             val f = d.scaleFactor
-            val nw = (s.w * f).coerceIn(0.04f, 1.6f)
+            val nw = (s.w * f).coerceIn(0.04f, maxW())
             val k = nw / s.w
             val cx = s.x + s.w / 2; val cy = s.y + s.h / 2
             s.w = nw
@@ -856,6 +876,8 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         if (e.actionMasked == MotionEvent.ACTION_DOWN && !chip.isEmpty && chip.contains(e.x, e.y)) { chipDown = true; return true }
         if (chipDown) { if (e.actionMasked == MotionEvent.ACTION_UP) { chipDown = false; resetView(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
             if (e.actionMasked == MotionEvent.ACTION_CANCEL) chipDown = false; return true }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) touchDims = dims()
+        if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) post { touchDims = null; invalidate() }
         if (zoomTouch(e)) return true
         // olaylar pano koordinatına çevrilir (yakınlık ve kayma çıkarılır)
         val ev = MotionEvent.obtain(e); ev.transform(invM)
@@ -952,7 +974,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 // seçili öğenin sağ alt tutamacı: serbest boyutlandırma
                 val hs = prev
                 val d = resources.displayMetrics.density
-                if (hs != null && hypot(e.x - (hs.x + hs.w) * u, e.y - (hs.y + hs.h) * u) < 26 * d) {
+                if (hs != null && hypot(e.x - (hs.x + hs.w) * u, e.y - (hs.y + hs.h) * u) < 26 * d / zoom) {
                     resizing = true; moved = false
                     lastX = e.x; lastY = e.y
                     pendingSnap = state()
@@ -972,9 +994,9 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                     val dx = (e.x - lastX) / u; val dy = (e.y - lastY) / u
                     if (s.type == "img" || s.type == "ink") {
                         val ratio = s.h / s.w
-                        s.w = (s.w + dx).coerceIn(0.04f, 1.6f); s.h = s.w * ratio
+                        s.w = (s.w + dx).coerceIn(0.04f, maxW()); s.h = s.w * ratio
                     } else {
-                        s.w = (s.w + dx).coerceIn(0.04f, 1.6f); s.h = (s.h + dy).coerceIn(0.025f, 3f)
+                        s.w = (s.w + dx).coerceIn(0.04f, maxW()); s.h = (s.h + dy).coerceIn(0.025f, maxOf(3f, dims().second))
                     }
                     lastX = e.x; lastY = e.y; moved = true
                     invalidate(); return
@@ -983,8 +1005,11 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 val dx = e.x - lastX; val dy = e.y - lastY
                 if (!moved && abs(dx) + abs(dy) < 6) return
                 moved = true
-                s.x = (s.x + dx / u).coerceIn(-s.w + 0.05f, 0.95f)
-                s.y = (s.y + dy / u).coerceIn(-s.h + 0.05f, height / u - 0.05f)
+                // panonun boyutuna göre sınır: sonsuzda sağa ve aşağı serbest (pano büyür), sola taşmaz
+                val (bw, bh) = dims()
+                val inf = board.size == 5
+                s.x = (s.x + dx / u).coerceIn(if (inf) 0f else -s.w + 0.05f, if (inf) bw + 0.5f else bw - 0.05f)
+                s.y = (s.y + dy / u).coerceIn(if (inf) 0f else -s.h + 0.05f, if (inf) bh + 0.5f else bh - 0.05f)
                 lastX = e.x; lastY = e.y
                 invalidate()
             }
