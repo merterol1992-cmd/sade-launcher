@@ -104,8 +104,10 @@ object Pano {
             if (c !== bmp) bmp.recycle()
             bmp = c
         }
-        val nf = File(dir(ctx), "${Goals.newId()}.jpg")
-        FileOutputStream(nf).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        // saydam resim (resme çevrilmiş yazı) saydam kalsın
+        val png = bmp.hasAlpha()
+        val nf = File(dir(ctx), "${Goals.newId()}.${if (png) "png" else "jpg"}")
+        FileOutputStream(nf).use { if (png) bmp.compress(Bitmap.CompressFormat.PNG, 100, it) else bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
         bmp.recycle()
         nf.name
     } catch (_: Throwable) { null }

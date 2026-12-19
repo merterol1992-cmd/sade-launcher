@@ -836,15 +836,17 @@ class YolPage(private val a: Activity) {
     }
 
     private fun arapcaBlock(o: org.json.JSONObject) {
-        val (ar, tr) = Yol.arabicToday()
+        val g = Yol.arabicToday()
         if (!header("arapca", "Günün Arapçası", if (o.optBoolean("arapca")) "tamam" else "")) return
         list.addView(card().apply {
-            addView(a.label(ar, 26f).apply {
+            addView(a.label(g.ar, 28f).apply {
                 gravity = Gravity.END
                 textDirection = View.TEXT_DIRECTION_RTL
-                typeface = android.graphics.Typeface.DEFAULT
+                typeface = Quran.font ?: android.graphics.Typeface.DEFAULT
             }, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(a.label(tr, 15f, Look.gray).apply { setPadding(0, a.dp(6), 0, a.dp(8)) })
+            addView(a.label(g.okunus, 16f, Look.fg).apply { setTypeface(typeface, android.graphics.Typeface.ITALIC); setPadding(0, a.dp(8), 0, 0) })
+            addView(a.label(g.anlam, 15f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) })
+            addView(a.label(g.yer, 12f, Look.dim).apply { setPadding(0, a.dp(4), 0, a.dp(8)) })
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(chip(if (o.optBoolean("arapca")) "Kullandım ✓" else "Kullandım", o.optBoolean("arapca")) { Yol.toggle("arapca"); refresh() }, chipLp())
             addView(row)

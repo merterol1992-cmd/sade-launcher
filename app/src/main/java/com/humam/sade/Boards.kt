@@ -257,6 +257,45 @@ object Boards {
         if (s.pts.size == 2) c.drawPoint(s.pts[0] * u, s.pts[1] * u, sp) else c.drawPath(p, sp)
     }
 
+    /** Kutunun içinde kalan çizgiler (noktalarının en az %60'ı içeride) */
+    fun strokesIn(all: List<Stroke>, box: RectF): List<Stroke> = all.filter { s ->
+        val n = s.pts.size / 2; if (n == 0) return@filter false
+        var inside = 0; var i = 0
+        while (i + 1 < s.pts.size) { if (box.contains(s.pts[i], s.pts[i + 1])) inside++; i += 2 }
+        inside * 10 >= n * 6
+    }
+
+    class ImgResult(val file: String, val x: Float, val y: Float, val w: Float, val h: Float)
+
+    /**
+     * Çizgileri saydam zeminli bir PNG'ye çizer; pano üzerindeki yeri ve boyutu aynen korunur.
+     * Böylece yazı yerinden oynamadan resme dönüşür, sonra resim gibi taşınıp büyütülür.
+     */
+    fun strokesToImage(ctx: Context, strokes: List<Stroke>, paper: Boolean): ImgResult? = runCatching {
+        var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+        for (s in strokes) {
+            val h = s.width / 2; var i = 0
+            while (i + 1 < s.pts.size) {
+                x0 = minOf(x0, s.pts[i] - h); x1 = maxOf(x1, s.pts[i] + h)
+                y0 = minOf(y0, s.pts[i + 1] - h); y1 = maxOf(y1, s.pts[i + 1] + h); i += 2
+            }
+        }
+        val pad = 0.01f
+        x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
+        // birim başına piksel: büyütünce de net kalsın, ama dosya şişmesin
+        val scale = minOf(2000f, 2400f / maxOf(x1 - x0, y1 - y0))
+        val w = ((x1 - x0) * scale).toInt().coerceAtLeast(8); val h = ((y1 - y0) * scale).toInt().coerceAtLeast(8)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.translate(-x0 * scale, -y0 * scale)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        for (s in strokes) drawStroke(c, s, scale, p, paper)
+        val name = "${Goals.newId()}.png"
+        File(Pano.dir(ctx), name).outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        ImgResult(name, x0, y0, x1 - x0, y1 - y0)
+    }.getOrNull()
+
     /** Pano sayfası önizlemesi. */
     fun thumbnail(ctx: Context, b: Board, w: Int, h: Int): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

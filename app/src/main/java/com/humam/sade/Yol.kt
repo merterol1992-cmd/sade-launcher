@@ -344,53 +344,77 @@ object Yol {
     /** Takvim günü sırası (1970'ten beri; yerel saate göre) */
     fun dayNo(): Int { val c = Calendar.getInstance(); return ((c.timeInMillis + c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)) / 86_400_000L).toInt() }
 
-    private val HADIS_SRC = Regex("Buhârî|Müslim|Tirmizî|Ebû Dâvûd|İbn Mâce|Nesâî|Ahmed|Hâkim|Beyhakî|Taberânî")
 
-    /** Günün hadisi: dünya-ahiret dengesi üzerine ayet ve hadisler, seçkideki hadislerle karışık */
+    /** Günün hadisi: dünya-ahiret ve tövbe hadisleri (77), karışık ve turu bitmeden tekrarsız */
     fun hadisToday(): Pair<String, String>? {
-        val list = Icerik.AHIRET_HADIS + Content.items().map { Content.split(it) }.filter { HADIS_SRC.containsMatchIn(it.second) && !it.second.contains("Hz. ") }
+        val list = Icerik.AHIRET_HADIS
         if (list.isEmpty()) return null
-        val d = dayNo()   // yıl dönünce sıra kaymasın
-        return list[(d + 3) % list.size]
+        return list[mixedIndex(dayNo(), list.size)]
     }
 
-    /** Arapça ifade · okunuş yok, Türkçe anlam · kaynak (varsa) */
+    /** Kur'an'dan günlük hayatta söylenebilecek ifadeler (kolaydan zora) */
+    class Arapca(val ar: String, val okunus: String, val anlam: String, val yer: String)
+
     val ARABIC = listOf(
-        "السَّلَامُ عَلَيْكُمْ" to "Selam üzerinize olsun.",
-        "كَيْفَ حَالُكَ؟" to "Nasılsın?",
-        "بَارَكَ اللّٰهُ فِيكَ" to "Allah sana bereket versin.",
-        "جَزَاكَ اللّٰهُ خَيْرًا" to "Allah seni hayırla mükâfatlandırsın.",
-        "أُحِبُّكَ فِي اللّٰهِ" to "Seni Allah için seviyorum.",
-        "أَحَبَّكَ الَّذِي أَحْبَبْتَنِي لَهُ" to "Beni uğrunda sevdiğin Allah da seni sevsin. (önceki sözün cevabı)",
-        "تَفَضَّلْ" to "Buyur.",
-        "شُكْرًا" to "Teşekkürler.",
-        "عَفْوًا" to "Rica ederim / Affedersin.",
-        "مِنْ فَضْلِكَ" to "Lütfen.",
-        "صَبَاحَ الْخَيْرِ" to "Günaydın.",
-        "صَبَاحَ النُّورِ" to "Günaydın. (cevap)",
-        "مَسَاءَ الْخَيْرِ" to "İyi akşamlar.",
-        "مَعَ السَّلَامَةِ" to "Güle güle / Selametle.",
-        "هَيَّا بِنَا" to "Haydi gidelim.",
-        "لَا بَأْسَ" to "Sorun yok, zararı yok.",
-        "مَاذَا تَفْعَلُ؟" to "Ne yapıyorsun?",
-        "أَيْنَ الْمَسْجِدُ؟" to "Mescit nerede?",
-        "حَانَ وَقْتُ الصَّلَاةِ" to "Namaz vakti geldi.",
-        "أَنَا مَشْغُولٌ الْآنَ" to "Şu an meşgulüm.",
-        "اَلْعِلْمُ نُورٌ" to "İlim nurdur.",
-        "مَنْ جَدَّ وَجَدَ" to "Çalışan bulur.",
-        "مَنْ صَبَرَ ظَفِرَ" to "Sabreden zafere ulaşır.",
-        "الْوَقْتُ كَالسَّيْفِ" to "Vakit kılıç gibidir (sen onu kesmezsen o seni keser).",
-        "خَيْرُ الْأُمُورِ أَوْسَطُهَا" to "İşlerin hayırlısı orta olanıdır.",
-        "الدِّينُ النَّصِيحَةُ" to "Din nasihattir. — Müslim, Îmân",
-        "الْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ" to "Güzel söz sadakadır. — Buhârî, Müslim",
-        "يَسِّرُوا وَلَا تُعَسِّرُوا" to "Kolaylaştırın, zorlaştırmayın. — Buhârî, İlim",
-        "إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ" to "Ameller ancak niyetlere göredir. — Buhârî, Bed'ü'l-vahy",
-        "الْمُسْلِمُ أَخُو الْمُسْلِمِ" to "Müslüman Müslümanın kardeşidir. — Buhârî, Mezâlim"
+        Arapca("وَالْعَصْرِ", "Ve'l-asr", "Asra (zamana) yemin olsun.", "Asr 103/1"),
+        Arapca("فَصَبْرٌ جَمِيلٌ", "Fesabrun cemîl", "Artık güzel bir sabır.", "Yûsuf 12/18"),
+        Arapca("رَبِّ زِدْنِي عِلْمًا", "Rabbi zidnî ilmâ", "Rabbim, ilmimi artır.", "Tâhâ 20/114"),
+        Arapca("إِنَّ مَعَ الْعُسْرِ يُسْرًا", "İnne me'al-usri yüsrâ", "Şüphesiz zorlukla beraber kolaylık vardır.", "İnşirâh 94/6"),
+        Arapca("فَإِذَا فَرَغْتَ فَانْصَبْ", "Feizâ ferağte fensab", "Bir işi bitirince diğerine koyul.", "İnşirâh 94/7"),
+        Arapca("وَالْآخِرَةُ خَيْرٌ وَأَبْقَى", "Ve'l-âhiratu hayrun ve ebkâ", "Ahiret daha hayırlı ve daha kalıcıdır.", "A'lâ 87/17"),
+        Arapca("أَلْهَاكُمُ التَّكَاثُرُ", "Elhâkümüt-tekâsür", "Çoğalma yarışı sizi oyaladı.", "Tekâsür 102/1"),
+        Arapca("إِنَّمَا الْمُؤْمِنُونَ إِخْوَةٌ", "İnnemel-mü'minûne ihveh", "Müminler ancak kardeştir.", "Hucurât 49/10"),
+        Arapca("وَقُولُوا لِلنَّاسِ حُسْنًا", "Ve kûlû lin-nâsi husnâ", "İnsanlara güzel söz söyleyin.", "Bakara 2/83"),
+        Arapca("فَاسْتَبِقُوا الْخَيْرَاتِ", "Festebikul-hayrât", "Hayırlarda yarışın.", "Bakara 2/148"),
+        Arapca("فَاذْكُرُونِي أَذْكُرْكُمْ", "Fezkürûnî ezkürküm", "Beni anın ki ben de sizi anayım.", "Bakara 2/152"),
+        Arapca("إِنَّ اللَّهَ مَعَ الصَّابِرِينَ", "İnnallâhe me'as-sâbirîn", "Allah sabredenlerle beraberdir.", "Bakara 2/153"),
+        Arapca("إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ", "İnnâ lillâhi ve innâ ileyhi râci'ûn", "Biz Allah'a aitiz ve O'na döneceğiz.", "Bakara 2/156"),
+        Arapca("عَسَى أَنْ تَكْرَهُوا شَيْئًا وَهُوَ خَيْرٌ لَكُمْ", "Asâ en tekrahû şey'en ve huve hayrun leküm", "Hoşlanmadığınız bir şey sizin için hayırlı olabilir.", "Bakara 2/216"),
+        Arapca("لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", "Lâ yükellifullâhu nefsen illâ vus'ahâ", "Allah kimseye gücünün üstünde yük yüklemez.", "Bakara 2/286"),
+        Arapca("رَبَّنَا تَقَبَّلْ مِنَّا", "Rabbenâ tekabbel minnâ", "Rabbimiz, bizden kabul et.", "Bakara 2/127"),
+        Arapca("رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً", "Rabbenâ âtinâ fid-dünyâ haseneten ve fil-âhirati haseneh", "Rabbimiz, bize dünyada da ahirette de iyilik ver.", "Bakara 2/201"),
+        Arapca("حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ", "Hasbunallâhu ve ni'mel-vekîl", "Allah bize yeter, O ne güzel vekildir.", "Âl-i İmrân 3/173"),
+        Arapca("كُلُّ نَفْسٍ ذَائِقَةُ الْمَوْتِ", "Küllü nefsin zâikatül-mevt", "Her nefis ölümü tadacaktır.", "Âl-i İmrân 3/185"),
+        Arapca("وَمَا الْحَيَاةُ الدُّنْيَا إِلَّا مَتَاعُ الْغُرُورِ", "Ve mel-hayâtüd-dünyâ illâ metâ'ul-gurûr", "Dünya hayatı aldatıcı bir geçimlikten başka bir şey değildir.", "Âl-i İmrân 3/185"),
+        Arapca("قُلْ مَتَاعُ الدُّنْيَا قَلِيلٌ", "Kul metâ'ud-dünyâ kalîl", "De ki: Dünyanın geçimliği azdır.", "Nisâ 4/77"),
+        Arapca("إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَوْقُوتًا", "İnnes-salâte kânet alel-mü'minîne kitâben mevkûtâ", "Namaz müminlere vakitleri belirli bir farzdır.", "Nisâ 4/103"),
+        Arapca("وَتَعَاوَنُوا عَلَى الْبِرِّ وَالتَّقْوَى", "Ve te'âvenû alel-birri vet-takvâ", "İyilik ve takvada yardımlaşın.", "Mâide 5/2"),
+        Arapca("لَا تَحْزَنْ إِنَّ اللَّهَ مَعَنَا", "Lâ tahzen innallâhe me'anâ", "Üzülme, Allah bizimle beraberdir.", "Tevbe 9/40"),
+        Arapca("إِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ", "İnnallâhe lâ yudî'u ecral-muhsinîn", "Allah iyilik yapanların emeğini boşa çıkarmaz.", "Tevbe 9/120"),
+        Arapca("وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ", "Ve mâ tevfîkî illâ billâh", "Başarım ancak Allah'tandır.", "Hûd 11/88"),
+        Arapca("أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ", "Elâ bizikrillâhi tatmainnül-kulûb", "Bilin ki kalpler ancak Allah'ı anmakla huzur bulur.", "Ra'd 13/28"),
+        Arapca("لَئِنْ شَكَرْتُمْ لَأَزِيدَنَّكُمْ", "Lein şekertüm leezîdenneküm", "Şükrederseniz elbette size artırırım.", "İbrâhîm 14/7"),
+        Arapca("مَا عِنْدَكُمْ يَنْفَدُ وَمَا عِنْدَ اللَّهِ بَاقٍ", "Mâ indeküm yenfedu ve mâ indallâhi bâk", "Sizdeki tükenir, Allah katındaki kalıcıdır.", "Nahl 16/96"),
+        Arapca("وَقُلْ رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا", "Ve kur-rabbir-hamhümâ kemâ rabbeyânî sağîrâ", "De ki: Rabbim, küçükken beni yetiştirdikleri gibi onlara merhamet et.", "İsrâ 17/24"),
+        Arapca("وَلَا تَمْشِ فِي الْأَرْضِ مَرَحًا", "Ve lâ temşi fil-ardı merahâ", "Yeryüzünde böbürlenerek yürüme.", "İsrâ 17/37"),
+        Arapca("رَبِّ اشْرَحْ لِي صَدْرِي", "Rabbişrah lî sadrî", "Rabbim, göğsüme genişlik ver.", "Tâhâ 20/25"),
+        Arapca("يَوْمَ لَا يَنْفَعُ مَالٌ وَلَا بَنُونَ", "Yevme lâ yenfe'u mâlun ve lâ benûn", "O gün ne mal fayda verir ne evlat.", "Şuarâ 26/88"),
+        Arapca("وَلَا تَنْسَ نَصِيبَكَ مِنَ الدُّنْيَا", "Ve lâ tense nasîbeke mined-dünyâ", "Dünyadan da nasibini unutma.", "Kasas 28/77"),
+        Arapca("ادْعُونِي أَسْتَجِبْ لَكُمْ", "Ud'ûnî estecib leküm", "Bana dua edin, size icabet edeyim.", "Mü'min 40/60"),
+        Arapca("لَا تَقْنَطُوا مِنْ رَحْمَةِ اللَّهِ", "Lâ taknetû min rahmetillâh", "Allah'ın rahmetinden ümit kesmeyin.", "Zümer 39/53"),
+        Arapca("وَهُوَ مَعَكُمْ أَيْنَ مَا كُنْتُمْ", "Ve huve me'aküm eyne mâ küntüm", "Nerede olursanız O sizinle beraberdir.", "Hadîd 57/4"),
+        Arapca("وَمَنْ يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ", "Ve men yetevekkel alallâhi fehuve hasbuh", "Kim Allah'a tevekkül ederse O ona yeter.", "Talâk 65/3"),
+        Arapca("سَيَجْعَلُ اللَّهُ بَعْدَ عُسْرٍ يُسْرًا", "Seyec'alullâhu ba'de usrin yüsrâ", "Allah zorluktan sonra bir kolaylık verecektir.", "Talâk 65/7"),
+        Arapca("وَاللَّهُ خَيْرُ الرَّازِقِينَ", "Vallâhu hayrur-râzıkîn", "Allah rızık verenlerin en hayırlısıdır.", "Cuma 62/11"),
+        Arapca("كُلَّ يَوْمٍ هُوَ فِي شَأْنٍ", "Külle yevmin huve fî şe'n", "O her an yeni bir iştedir.", "Rahmân 55/29"),
+        Arapca("فَبِأَيِّ آلَاءِ رَبِّكُمَا تُكَذِّبَانِ", "Febieyyi âlâi rabbikümâ tükezzibân", "Rabbinizin hangi nimetlerini yalanlarsınız?", "Rahmân 55/13"),
+        Arapca("اقْتَرَبَتِ السَّاعَةُ", "İkterabetis-sâ'ah", "Kıyamet yaklaştı.", "Kamer 54/1"),
+        Arapca("وَجَعَلْنَا اللَّيْلَ لِبَاسًا", "Ve ce'alnel-leyle libâsâ", "Geceyi bir örtü yaptık.", "Nebe 78/10"),
+        Arapca("وَجَعَلْنَا النَّهَارَ مَعَاشًا", "Ve ce'alnen-nehâra me'âşâ", "Gündüzü geçim vakti yaptık.", "Nebe 78/11"),
+        Arapca("وَأَنْ لَيْسَ لِلْإِنْسَانِ إِلَّا مَا سَعَى", "Ve en leyse lil-insâni illâ mâ se'â", "İnsan için ancak çalıştığı vardır.", "Necm 53/39"),
+        Arapca("فَمَنْ يَعْمَلْ مِثْقَالَ ذَرَّةٍ خَيْرًا يَرَهُ", "Femen ya'mel miskâle zerratin hayran yerah", "Kim zerre kadar hayır yaparsa onu görür.", "Zilzâl 99/7"),
+        Arapca("وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَى", "Ve lesevfe yu'tîke rabbüke feterdâ", "Rabbin sana verecek, sen de razı olacaksın.", "Duhâ 93/5"),
+        Arapca("بَلْ تُؤْثِرُونَ الْحَيَاةَ الدُّنْيَا", "Bel tü'sirûnel-hayâted-dünyâ", "Fakat siz dünya hayatını tercih ediyorsunuz.", "A'lâ 87/16"),
+        Arapca("أَفَحَسِبْتُمْ أَنَّمَا خَلَقْنَاكُمْ عَبَثًا", "Efehasibtüm ennemâ halaknâküm abesâ", "Sizi boş yere yarattığımızı mı sandınız?", "Mü'minûn 23/115"),
     )
 
-    fun arabicToday(): Pair<String, String> {
-        val d = dayNo()   // yıl dönünce sıra kaymasın
-        return ARABIC[d % ARABIC.size]
+    fun arabicToday(): Arapca = ARABIC[dayNo() % ARABIC.size]
+
+    /** Her turda (liste boyu kadar gün) karışık ama tekrarsız sıra */
+    fun mixedIndex(day: Int, n: Int): Int {
+        val cycle = day / n
+        val perm = (0 until n).shuffled(java.util.Random(cycle * 7919L + 17)).toList()
+        return perm[day % n]
     }
 
     // ---------------------------------------------------------------- oruç

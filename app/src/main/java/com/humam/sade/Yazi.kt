@@ -59,8 +59,8 @@ object Yazi {
         return bmp
     }
 
-    fun start(a: Activity, board: Board) {
-        val bmp = render(board.strokes)
+    fun start(a: Activity, strokes: List<Stroke>) {
+        val bmp = render(strokes)
         if (bmp == null) { a.toast("Panoda kalemle yazılmış bir şey yok"); return }
         val go = {
             Thread {

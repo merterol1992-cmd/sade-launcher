@@ -112,6 +112,7 @@ class BoardEditor(
             tools.addView(v)
         }
         tool(BoardView.MOVE, "Taşı")
+        tool(BoardView.SELECT, "Seç")
         tool(BoardView.PEN, "Kalem")
         tool(BoardView.MARKER, "Fosforlu")
         tool(BoardView.LINE, "╱")
@@ -138,7 +139,7 @@ class BoardEditor(
         })
         tools.addView(a.label("Yazıya çevir", 15f, Look.accent).apply {
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            setOnClickListener { a.buzz(); Yazi.start(a, board) }
+            setOnClickListener { a.buzz(); Yazi.start(a, board.strokes) }
         })
         root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) }.also { editViews += it })
         // renk paleti: renkli yuvarlaklar
@@ -163,6 +164,7 @@ class BoardEditor(
             onMenu = { itemMenu(it) }
             onUnlock = { setEditing(true) }
             onFocusBack = { Yazi.onBack(a, board) { invalidate() } }
+            onSelection = { picked -> selectionMenu(picked) }
         }
         root.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
             setMargins(dp(10), 0, dp(10), dp(if (embedded) 4 else 10))
@@ -184,7 +186,42 @@ class BoardEditor(
         canvasView.invalidate()
     }
 
+    /** "Seç" ile çevrilen kalem yazıları: resme dönüşür (taşınır, büyür), Lens'e gider ya da silinir */
+    private fun selectionMenu(picked: List<Stroke>) {
+        var chosen = false
+        val dlg = android.app.AlertDialog.Builder(a, Look.dialogTheme)
+            .setTitle("${picked.size} çizgi seçildi")
+            .setItems(arrayOf("Resim yap (taşı, büyüt, küçült)", "Yazıya çevir (Google Lens)", "Sil")) { _, w ->
+                chosen = true
+                when (w) {
+                    0 -> toImage(picked)
+                    1 -> { canvasView.clearSelection(); Yazi.start(a, picked) }
+                    else -> { canvasView.snapshot(); board.strokes.removeAll { it in picked }; canvasView.clearSelection(); Boards.save() }
+                }
+            }
+            .setNegativeButton("Vazgeç", null)
+            .create()
+        dlg.setOnDismissListener { if (!chosen) canvasView.clearSelection() }
+        dlg.show()
+    }
+
+    private fun toImage(picked: List<Stroke>) {
+        val r = Boards.strokesToImage(a, picked, board.paper)
+        if (r == null) { a.toast("Resim yapılamadı"); canvasView.clearSelection(); return }
+        canvasView.snapshot()
+        board.strokes.removeAll { it in picked }
+        val item = BItem(Goals.newId(), "img", r.x, r.y, r.w, r.h, "", 0, r.file)
+        board.items += item
+        Boards.save()
+        canvasView.clearSelection()
+        setMode(BoardView.MOVE)
+        canvasView.selected = item
+        canvasView.invalidate()
+        a.toast("Artık resim: sürükle, köşeden büyüt")
+    }
+
     private fun setMode(m: Int) {
+        if (m != BoardView.SELECT && ::canvasView.isInitialized) canvasView.clearSelection()
         canvasView.mode = m
         paintTools()
     }
@@ -214,7 +251,7 @@ class BoardEditor(
         if (embedded) opts += "Pano sayfasını kaldır"
         a.choose(board.name, opts) { w ->
             when (opts[w]) {
-                "Yazıya çevir (Google Lens)" -> Yazi.start(a, board)
+                "Yazıya çevir (Google Lens)" -> Yazi.start(a, board.strokes)
                 "Yeni pano" -> a.ask("Yeni pano adı", "") { n ->
                     val nb = Board(Goals.newId(), n.ifBlank { "Pano ${Boards.list.size + 1}" })
                     Boards.list += nb; Boards.save(); onBoardsChanged()
@@ -384,7 +421,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
 
     companion object {
         const val MOVE = 0; const val PEN = 1; const val MARKER = 2; const val ERASE = 3
-        const val LINE = 4; const val RECT = 5; const val CIRCLE = 6
+        const val LINE = 4; const val RECT = 5; const val CIRCLE = 6; const val SELECT = 7
 
         /** Kenarları sık noktalarla doldurur ki yumuşatma köşeleri yuvarlamasın. */
         fun shapePoints(kind: Int, x0: Float, y0: Float, x1: Float, y1: Float): FloatArray {
@@ -497,6 +534,41 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         drawing?.let { pts ->
             if (pts.size >= 2) Boards.drawStroke(c, Stroke(penColor, strokeW(), strokeA(), pts.toFloatArray()), u, livePaint, board.paper)
         }
+        selRect?.let { r ->
+            val d = resources.displayMetrics.density
+            val rr = RectF(minOf(r.left, r.right) * u, minOf(r.top, r.bottom) * u, maxOf(r.left, r.right) * u, maxOf(r.top, r.bottom) * u)
+            selFill.color = Look.accent; selFill.alpha = 28; c.drawRoundRect(rr, 6 * d, 6 * d, selFill)
+            selLine.color = Look.accent; selLine.strokeWidth = 1.6f * d; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
+        }
+    }
+
+    // ---------------------------------------------------------------- seçim (kalem yazısını resme çevirmek için)
+
+    /** Birim cinsinden; sol/üst = başlangıç, sağ/alt = parmağın yeri */
+    private var selRect: RectF? = null
+    var onSelection: ((List<Stroke>) -> Unit)? = null
+    private val selFill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val selLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; pathEffect = android.graphics.DashPathEffect(floatArrayOf(14f, 10f), 0f)
+    }
+    fun clearSelection() { if (selRect != null) { selRect = null; invalidate() } }
+
+    private fun selectTouch(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { selRect = RectF(e.x / u, e.y / u, e.x / u, e.y / u); invalidate() }
+            MotionEvent.ACTION_MOVE -> { selRect?.let { it.right = e.x / u; it.bottom = e.y / u; invalidate() } }
+            MotionEvent.ACTION_UP -> {
+                val r = selRect ?: return
+                val box = RectF(minOf(r.left, r.right), minOf(r.top, r.bottom), maxOf(r.left, r.right), maxOf(r.top, r.bottom))
+                val picked = Boards.strokesIn(board.strokes, box)
+                if (picked.isEmpty()) {
+                    selRect = null; invalidate()
+                    if (box.width() > 0.02f || box.height() > 0.02f) context.toast("Seçtiğin alanda kalem yazısı yok")
+                    else context.toast("Yazının çevresine parmağınla bir kutu çiz")
+                } else onSelection?.invoke(picked)
+            }
+            MotionEvent.ACTION_CANCEL -> clearSelection()
+        }
     }
 
     /** Kalınlık: 0 ince · 1 orta · 2 kalın · 3 çok kalın */
@@ -590,6 +662,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             PEN, MARKER -> drawTouch(e)
             LINE, RECT, CIRCLE -> shapeTouch(e)
             ERASE -> eraseTouch(e)
+            SELECT -> selectTouch(e)
             else -> moveTouch(e)
         }
         return true
