@@ -25,7 +25,7 @@ class ShareProvider : ContentProvider() {
     }
 
     override fun onCreate() = true
-    override fun getType(uri: Uri) = "application/zip"
+    override fun getType(uri: Uri) = if (uri.lastPathSegment?.endsWith(".png") == true) "image/png" else "application/zip"
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? =
         fileOf(uri)?.let { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }
 

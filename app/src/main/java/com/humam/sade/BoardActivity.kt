@@ -136,6 +136,10 @@ class BoardEditor(
             setPadding(dp(10), dp(4), dp(10), dp(4))
             setOnClickListener { canvasView.redo() }
         })
+        tools.addView(a.label("Yazıya çevir", 15f, Look.accent).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { a.buzz(); Yazi.start(a, board) }
+        })
         root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) }.also { editViews += it })
         // renk paleti: renkli yuvarlaklar
         palette = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(2), dp(12), dp(8)); visibility = View.GONE }
@@ -158,6 +162,7 @@ class BoardEditor(
             onOpenImage = { a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file)) }
             onMenu = { itemMenu(it) }
             onUnlock = { setEditing(true) }
+            onFocusBack = { Yazi.onBack(a, board) { invalidate() } }
         }
         root.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
             setMargins(dp(10), 0, dp(10), dp(if (embedded) 4 else 10))
@@ -203,12 +208,13 @@ class BoardEditor(
     }
 
     private fun boardMenu() {
-        val opts = mutableListOf("Temizle…", "Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
+        val opts = mutableListOf("Yazıya çevir (Google Lens)", "Temizle…", "Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
         if (embedded) opts += "Tam ekran aç"
         opts += "Bu panoyu sil"
         if (embedded) opts += "Pano sayfasını kaldır"
         a.choose(board.name, opts) { w ->
             when (opts[w]) {
+                "Yazıya çevir (Google Lens)" -> Yazi.start(a, board)
                 "Yeni pano" -> a.ask("Yeni pano adı", "") { n ->
                     val nb = Board(Goals.newId(), n.ifBlank { "Pano ${Boards.list.size + 1}" })
                     Boards.list += nb; Boards.save(); onBoardsChanged()
@@ -298,6 +304,7 @@ class BoardEditor(
             .setTitle(if (item == null) "Yeni not" else "Not")
             .setView(a.fieldBox(et))
             .setNegativeButton("Vazgeç", null)
+            .setNeutralButton("El yazısı") { _, _ -> Yazi.handwritingTip(a) }
             .setPositiveButton("Kaydet") { _, _ ->
                 val t = et.text.toString().trim()
                 if (t.isEmpty()) return@setPositiveButton
@@ -313,7 +320,7 @@ class BoardEditor(
 
     private fun itemMenu(it: BItem) {
         val opts = mutableListOf("Öne getir", "Arkaya gönder")
-        if (it.type == "note") { opts += "Düzenle"; opts += "Not rengi"; opts += "Yazı rengi"; opts += "Yazı boyu" }
+        if (it.type == "note") { opts += "Görevlere ekle"; opts += "Düzenle"; opts += "Not rengi"; opts += "Yazı rengi"; opts += "Yazı boyu" }
         if (it.type == "img") { opts += "Döndür"; opts += "Kırp"; opts += "Tam ekran aç" }
         opts += "Kopyala"
         opts += "Sil"
@@ -323,6 +330,7 @@ class BoardEditor(
                 "Öne getir" -> { board.items.remove(it); board.items += it }
                 "Arkaya gönder" -> { board.items.remove(it); board.items.add(0, it) }
                 "Düzenle" -> editNote(it)
+                "Görevlere ekle" -> Yazi.toTasks(a, it.text)
                 "Not rengi" -> a.choose("Not rengi", Boards.NOTE_NAMES.toList()) { c -> it.color = c; Boards.save(); canvasView.invalidate() }
                 "Yazı rengi" -> a.choose("Yazı rengi", Boards.TEXT_NAMES.toList()) { c -> it.tc = c; Boards.save(); canvasView.invalidate() }
                 "Yazı boyu" -> a.choose("Yazı boyu", Boards.SIZE_NAMES.toList()) { c -> it.fs = c; Boards.save(); canvasView.invalidate() }
@@ -554,6 +562,12 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     /** Kilitliyken yalnızca basılı tutmayı dinler (düzenlemeyi açar); kaydırma sayfaya kalır */
     var locked = false
     var onUnlock: (() -> Unit)? = null
+    /** Başka uygulamadan (Lens) dönünce: pano ancak odak varken okunabilir */
+    var onFocusBack: (() -> Unit)? = null
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus && Yazi.pendingAt > 0L) post { onFocusBack?.invoke() }
+    }
     private var lockX = 0f; private var lockY = 0f; private var lockDown = 0L; private var lastTap = 0L
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
