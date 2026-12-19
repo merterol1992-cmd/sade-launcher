@@ -167,16 +167,17 @@ class BoardEditor(
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { a.buzz(); Yazi.start(a, allInk()) }
         })
-        root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) }.also { editViews += it })
+        // araçlar ve renkler altta: başparmakla ulaşmak kolay
+        val toolsRow = HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) }.also { editViews += it }
         // renk paleti: renkli yuvarlaklar
         // renkler her zaman görünür; seçili olan halkalı. Dokununca kalem o renkle hazır olur.
-        palette = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(2), dp(12), dp(8)) }
+        palette = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(6), dp(12), dp(2)) }
         for (i in Boards.PEN_COLORS.indices) {
             palette.addView(View(a).apply {
                 setOnClickListener { pickColor(i) }
             }.also { dots += it }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(8) })
         }
-        root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(palette) }.also { editViews += it })
+        val paletteRow = HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(palette) }.also { editViews += it }
 
         canvasView = BoardView(a, board).apply {
             penColor = Db.flagInt("penColor")
@@ -190,8 +191,10 @@ class BoardEditor(
             onSelection = { picked, blocks -> selectionMenu(picked, blocks) }
         }
         root.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-            setMargins(dp(10), 0, dp(10), dp(if (embedded) 4 else 10))
+            setMargins(dp(10), 0, dp(10), dp(4))
         })
+        root.addView(paletteRow)
+        root.addView(toolsRow)
         root.addView(a.label(
             if (embedded) "" else "İki parmak: panoyu büyüt ve kaydır (seçili öğe varsa onu büyütür) · uzun bas: seçenekler",
             11.5f, Look.dim
@@ -640,6 +643,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             selLine.color = Look.accent; selLine.strokeWidth = 1.6f * d; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
         }
         c.restore()
+        onDrawn?.invoke()
         // yakınlaştırılmışken: köşede yüzde ve "Sığdır"
         if (zoom > 1.01f || panY < -1f) {
             val d = resources.displayMetrics.density
@@ -691,6 +695,8 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     /** Yazma alanı açıkken panodaki hedef kutu (birim); dokunuş kutuyu taşır */
     var padBox: RectF? = null
     var onPadPlace: ((Float, Float) -> Unit)? = null
+    /** Pano her çizildiğinde (yazma alanındaki büyüteç de tazelensin) */
+    var onDrawn: (() -> Unit)? = null
     private val padPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private fun selectTouch(e: MotionEvent) {
