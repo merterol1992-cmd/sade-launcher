@@ -51,7 +51,7 @@ class BoardEditor(
         editViews.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
         doneTv?.visibility = if (on) View.VISIBLE else View.GONE
         canvasView.locked = !on
-        hintTv?.text = if (on) "Düzenleme açık · iki parmakla büyüt · uzun bas: seçenekler" else "Çizmek ve düzenlemek için panoya iki kez dokun"
+        hintTv?.text = if (on) "Düzenleme açık · iki parmak: panoyu büyüt, kaydır · uzun bas: seçenekler" else "Çizmek ve düzenlemek için panoya iki kez dokun"
         if (on) a.buzz()
     }
     private val toolBtns = HashMap<Int, TextView>()
@@ -193,7 +193,7 @@ class BoardEditor(
             setMargins(dp(10), 0, dp(10), dp(if (embedded) 4 else 10))
         })
         root.addView(a.label(
-            if (embedded) "" else "Taşı: sürükle · iki parmakla büyüt · resme çift dokun: tam ekran · uzun bas: seçenekler",
+            if (embedded) "" else "İki parmak: panoyu büyüt ve kaydır (seçili öğe varsa onu büyütür) · uzun bas: seçenekler",
             11.5f, Look.dim
         ).apply {
             gravity = Gravity.CENTER
@@ -512,7 +512,71 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         background = (ctx as android.app.Activity).cardBg(16)
     }
 
-    fun visibleCenterY(): Float = (height / 2f) / u
+    fun visibleCenterY(): Float = ((height / 2f - panY) / zoom) / u
+
+    // ---------------------------------------------------------------- panoyu yakınlaştırma / kaydırma (iki parmak)
+
+    /** Görünüm: yakınlık ve kayma (piksel). Pano verisi değişmez, yalnızca bakış. */
+    var zoom = 1f; private set
+    private var panX = 0f; private var panY = 0f
+    private val viewM = android.graphics.Matrix(); private val invM = android.graphics.Matrix()
+    /** İki parmakla pano yakınlaştırılıyor (bu dokunuş bitene kadar başka işe gitmez) */
+    private var boardZoom = false
+    private var lastFx = 0f; private var lastFy = 0f
+    private val chip = RectF()
+    private var chipDown = false
+    private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val chipText = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Panonun sanal yüksekliği (px, yakınlık 1'de): görünenden uzunsa aşağı kaydırılabilir */
+    private fun virtualH(): Float {
+        val bottom = maxOf(board.items.maxOfOrNull { it.y + it.h } ?: 0f, board.strokes.maxOfOrNull { s -> var m = 0f; var i = 1; while (i < s.pts.size) { m = maxOf(m, s.pts[i]); i += 2 }; m } ?: 0f)
+        return maxOf(height.toFloat(), (bottom + 0.35f) * u)
+    }
+
+    private fun clampView() {
+        zoom = zoom.coerceIn(1f, 5f)
+        panX = panX.coerceIn(width - width * zoom, 0f)
+        panY = panY.coerceIn(minOf(0f, height - virtualH() * zoom), 0f)
+        viewM.reset(); viewM.postScale(zoom, zoom); viewM.postTranslate(panX, panY); viewM.invert(invM)
+    }
+
+    fun resetView() { zoom = 1f; panX = 0f; panY = 0f; clampView(); invalidate() }
+
+    private val boardScaler = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            val nz = (zoom * d.scaleFactor).coerceIn(1f, 5f)
+            val fx = d.focusX; val fy = d.focusY
+            panX = fx - (fx - panX) * (nz / zoom); panY = fy - (fy - panY) * (nz / zoom)
+            zoom = nz
+            clampView(); invalidate(); return true
+        }
+    })
+
+    /** İki parmak: pano yakınlaşır ve kayar. true = olay burada kaldı */
+    private fun zoomTouch(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && e.pointerCount == 2 && !boardZoom) {
+            // Taşı modunda seçili bir şey varsa iki parmak onu büyütür (eski davranış)
+            if (mode == MOVE && selected != null) return false
+            boardZoom = true
+            drawing = null; shapeStart = null; selRect = null; pendingSnap = null
+            lastFx = (e.getX(0) + e.getX(1)) / 2; lastFy = (e.getY(0) + e.getY(1)) / 2
+            invalidate()
+        }
+        if (!boardZoom) return false
+        boardScaler.onTouchEvent(e)
+        if (e.actionMasked == MotionEvent.ACTION_MOVE && e.pointerCount >= 2) {
+            val fx = (e.getX(0) + e.getX(1)) / 2; val fy = (e.getY(0) + e.getY(1)) / 2
+            if (!boardScaler.isInProgress || true) { panX += fx - lastFx; panY += fy - lastFy; clampView(); invalidate() }
+            lastFx = fx; lastFy = fy
+        }
+        if (e.actionMasked == MotionEvent.ACTION_POINTER_UP && e.pointerCount == 2) {
+            val k = if (e.actionIndex == 0) 1 else 0
+            lastFx = e.getX(k); lastFy = e.getY(k)
+        }
+        if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) boardZoom = false
+        return true
+    }
 
     // ---------------------------------------------------------------- geri al / ileri al
 
@@ -547,10 +611,14 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+        clampView()
+        c.save()
+        c.concat(viewM)
         // ince nokta ızgarası
         val step = u / 20f
         var y = step
-        while (y < height) {
+        val vh = virtualH()
+        while (y < vh) {
             var x = step
             while (x < width) { c.drawCircle(x, y, 1.2f, dotPaint); x += step }
             y += step
@@ -571,6 +639,18 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             selFill.color = Look.accent; selFill.alpha = 28; c.drawRoundRect(rr, 6 * d, 6 * d, selFill)
             selLine.color = Look.accent; selLine.strokeWidth = 1.6f * d; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
         }
+        c.restore()
+        // yakınlaştırılmışken: köşede yüzde ve "Sığdır"
+        if (zoom > 1.01f || panY < -1f) {
+            val d = resources.displayMetrics.density
+            val t = "%${Math.round(zoom * 100)} · Sığdır"
+            chipText.textSize = 12 * d; chipText.color = Look.bg
+            val tw = chipText.measureText(t)
+            chip.set(width - tw - 30 * d, 8 * d, width - 8 * d, 36 * d)
+            chipPaint.color = Look.fg; chipPaint.alpha = 200
+            c.drawRoundRect(chip, 14 * d, 14 * d, chipPaint)
+            c.drawText(t, chip.left + 11 * d, chip.centerY() + 4.3f * d, chipText)
+        } else chip.setEmpty()
     }
 
     // ---------------------------------------------------------------- seçim (kalem yazısını resme çevirmek için)
@@ -723,18 +803,27 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             return true
         }
         parent?.requestDisallowInterceptTouchEvent(true)
-        if (padBox != null) {
-            // yazma alanı açık: panoya dokunmak kutuyu oraya taşır
-            if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) onPadPlace?.invoke(e.x / u, e.y / u)
-            return true
-        }
-        when (mode) {
-            PEN, MARKER -> drawTouch(e)
-            LINE, RECT, CIRCLE -> shapeTouch(e)
-            ERASE -> eraseTouch(e)
-            SELECT -> selectTouch(e)
-            else -> moveTouch(e)
-        }
+        // köşedeki "Sığdır"
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && !chip.isEmpty && chip.contains(e.x, e.y)) { chipDown = true; return true }
+        if (chipDown) { if (e.actionMasked == MotionEvent.ACTION_UP) { chipDown = false; resetView(); performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
+            if (e.actionMasked == MotionEvent.ACTION_CANCEL) chipDown = false; return true }
+        if (zoomTouch(e)) return true
+        // olaylar pano koordinatına çevrilir (yakınlık ve kayma çıkarılır)
+        val ev = MotionEvent.obtain(e); ev.transform(invM)
+        try {
+            if (padBox != null) {
+                // yazma alanı açık: panoya dokunmak kutuyu oraya taşır
+                if (ev.pointerCount == 1 && (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE)) onPadPlace?.invoke(ev.x / u, ev.y / u)
+                return true
+            }
+            when (mode) {
+                PEN, MARKER -> drawTouch(ev)
+                LINE, RECT, CIRCLE -> shapeTouch(ev)
+                ERASE -> eraseTouch(ev)
+                SELECT -> selectTouch(ev)
+                else -> moveTouch(ev)
+            }
+        } finally { ev.recycle() }
         return true
     }
 

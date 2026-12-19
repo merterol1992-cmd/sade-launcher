@@ -55,6 +55,8 @@ class WritePad(
     init {
         orientation = VERTICAL
         setBackgroundColor(Look.card)
+        // tutamaç: yukarı-aşağı sürükleyince yazma alanı büyür/küçülür
+        addView(Grip(a), LayoutParams(LayoutParams.MATCH_PARENT, dp(22)))
         // üst sıra: ‹ › ↵ · boyut · renkler · kapat
         val bar = LinearLayout(a).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(2)) }
         fun btn(t: String, sz: Float = 20f, click: () -> Unit) = a.label(t, sz).apply {
@@ -74,7 +76,7 @@ class WritePad(
         bar.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(colorRow) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(btn("✕", 18f) { close() })
         addView(bar)
-        addView(surface, LayoutParams(LayoutParams.MATCH_PARENT, dp(190)))
+        addView(surface, LayoutParams(LayoutParams.MATCH_PARENT, Db.flagInt("padH").takeIf { it in 100..600 }?.let { dp(it) } ?: dp(190)))
         addView(a.label("Büyük yaz · panoya dokun: kutu oraya gider · ↵ alt satır", 11f, Look.dim).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(2), 0, dp(6))
         })
@@ -146,6 +148,40 @@ class WritePad(
             surface.shiftTo(off)
         }
         place()
+    }
+
+    /** Yazma alanının yüksekliği değişince: kutu yerinde kalır, şerit baştan */
+    private fun resized() {
+        cx += off * (lineH / surface.height.coerceAtLeast(1)); off = 0f
+        if (cx > 0.9f) { cx = MARGIN; cy += lineH * 1.3f }
+        surface.clear(); place()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private inner class Grip(ctx: Context) : View(ctx) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var y0 = 0f; private var h0 = 0
+        override fun onDraw(c: Canvas) {
+            p.color = Look.gray; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = dp(4).toFloat()
+            c.drawLine(width / 2f - dp(22), height / 2f, width / 2f + dp(22), height / 2f, p)
+        }
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            parent?.requestDisallowInterceptTouchEvent(true)
+            val lp = surface.layoutParams
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { y0 = e.rawY; h0 = surface.height }
+                MotionEvent.ACTION_MOVE -> {
+                    val max = ((parent as? View)?.height ?: a.window.decorView.height) * 0.6f
+                    lp.height = (h0 - (e.rawY - y0)).toInt().coerceIn(dp(110), max.toInt().coerceAtLeast(dp(140)))
+                    surface.layoutParams = lp
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    Db.setFlagInt("padH", (lp.height / resources.displayMetrics.density).toInt())
+                    surface.post { resized() }
+                }
+            }
+            return true
+        }
     }
 
     /** Yazılan şerit: kılavuz çizgiler, bu satırdaki yazılar (kaydıkça sola kayar) */

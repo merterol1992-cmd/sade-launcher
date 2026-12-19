@@ -244,8 +244,10 @@ class MainActivity : BaseActivity() {
                 // düzenleme kapalıyken pano resim gibi: her yerinden sayfa kaydırılır
                 @Suppress("UNUSED_VARIABLE") val unusedEdge = inEdge
                 if (cv != null && ed.editing) {
-                    val loc = IntArray(2); cv.getLocationOnScreen(loc)
-                    touchOnBoard = ev.rawX >= loc[0] && ev.rawX <= loc[0] + cv.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + cv.height
+                    // düzenlerken panonun tamamı (araçlar, yazma alanı dahil) sayfa kaydırmaz; çıkmak için "Bitti"
+                    val v = ed.view
+                    val loc = IntArray(2); v.getLocationOnScreen(loc)
+                    touchOnBoard = ev.rawX >= loc[0] && ev.rawX <= loc[0] + v.width && ev.rawY >= loc[1] && ev.rawY <= loc[1] + v.height
                 }
             }
         }
