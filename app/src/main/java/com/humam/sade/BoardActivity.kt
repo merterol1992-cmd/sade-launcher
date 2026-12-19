@@ -51,7 +51,9 @@ class BoardEditor(
         editViews.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
         doneTv?.visibility = if (on) View.VISIBLE else View.GONE
         canvasView.locked = !on
-        hintTv?.text = if (on) "Düzenleme açık · iki parmak: panoyu büyüt, kaydır · uzun bas: seçenekler" else "Çizmek ve düzenlemek için panoya iki kez dokun"
+        // düzenlerken ipucu satırı kalkar: yazı alanı büyüsün
+        hintTv?.visibility = if (on) View.GONE else View.VISIBLE
+        hintTv?.text = "Çizmek ve yazmak için panoya iki kez dokun · sağa kaydır: yeni pano"
         if (on) a.buzz()
     }
     private val toolBtns = HashMap<Int, TextView>()
@@ -89,32 +91,29 @@ class BoardEditor(
         val head = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(if (embedded) 20 else 16), dp(6), dp(8), 0)
+            setPadding(dp(if (embedded) 16 else 12), dp(2), dp(6), 0)
         }
         if (!embedded) head.addView(a.label("←", 24f).apply {
             setPadding(dp(4), dp(8), dp(16), dp(8))
             setOnClickListener { onBack() }
         })
-        nameTv = a.label(board.name, if (embedded) 26f else 20f).apply {
-            maxLines = 1
-            if (embedded) typeface = Look.thin
+        nameTv = a.label(board.name, 18f).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             setOnClickListener { rename() }
         }
         head.addView(nameTv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(a.label("+ Resim", 15f, Look.gray).apply {
-            setPadding(dp(8), dp(10), dp(6), dp(10))
-            setOnClickListener { pickImage() }
-        }.also { editViews += it })
-        head.addView(a.label("+ Not", 15f, Look.gray).apply {
-            setPadding(dp(8), dp(10), dp(6), dp(10))
-            setOnClickListener { editNote(null) }
-        }.also { editViews += it })
+        // yeni pano: görünür bir düğme (menüde aranmasın)
+        head.addView(a.label("+ Pano", 14f, Look.accent).apply {
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setStroke(dp(1), Look.accent) }
+            setOnClickListener { a.buzz(); newBoard() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(4) })
         head.addView(a.label("⋯", 22f, Look.gray).apply {
             setPadding(dp(10), dp(6), dp(8), dp(6))
             setOnClickListener { boardMenu() }
         }.also { editViews += it })
         if (embedded) head.addView(a.label("Bitti", 16f, Look.accent).apply {
-            setPadding(dp(12), dp(10), dp(8), dp(10))
+            setPadding(dp(10), dp(6), dp(8), dp(6))
             setOnClickListener { setEditing(false) }
         }.also { doneTv = it })
         root.addView(head)
@@ -132,6 +131,12 @@ class BoardEditor(
             toolBtns[id] = v
             tools.addView(v)
         }
+        tools.addView(a.label("+ Not", 15f).apply {
+            setPadding(dp(11), dp(8), dp(11), dp(8)); setOnClickListener { a.buzz(); editNote(null) }
+        })
+        tools.addView(a.label("+ Resim", 15f).apply {
+            setPadding(dp(11), dp(8), dp(11), dp(8)); setOnClickListener { a.buzz(); pickImage() }
+        })
         tools.addView(a.label("✍ Yazma alanı", 15f, Look.accent).apply {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { a.buzz(); togglePad() }
@@ -191,16 +196,16 @@ class BoardEditor(
             onSelection = { picked, blocks -> selectionMenu(picked, blocks) }
         }
         root.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-            setMargins(dp(10), 0, dp(10), dp(4))
+            setMargins(dp(4), dp(2), dp(4), dp(2))
         })
         root.addView(paletteRow)
         root.addView(toolsRow)
         root.addView(a.label(
-            if (embedded) "" else "İki parmak: panoyu büyüt ve kaydır (seçili öğe varsa onu büyütür) · uzun bas: seçenekler",
-            11.5f, Look.dim
+            "", 11.5f, Look.dim
         ).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(12), 0, dp(12), dp(8))
+            if (!embedded) visibility = View.GONE
+            setPadding(dp(12), 0, dp(12), dp(6))
         }.also { hintTv = it })
         setMode(BoardView.MOVE)
         if (embedded) { editing = true; setEditing(false) }
@@ -264,6 +269,11 @@ class BoardEditor(
         colorBtn.setShadowLayer(if (Math.abs(android.graphics.Color.luminance(c) - android.graphics.Color.luminance(Look.bg)) < 0.2f) 3f else 0f, 0f, 0f, Look.gray)
     }
 
+    fun newBoard() = a.ask("Yeni pano adı (ör. Matematik, Ders programı)", "") { n ->
+        val nb = Board(Goals.newId(), n.ifBlank { "Pano ${Boards.list.size + 1}" })
+        Boards.list += nb; Boards.save(); onBoardsChanged()
+    }
+
     private fun rename() {
         a.ask("Pano adı", board.name) { n -> if (n.isNotEmpty()) { board.name = n; nameTv.text = n; Boards.save(); onBoardsChanged() } }
     }
@@ -276,10 +286,7 @@ class BoardEditor(
         a.choose(board.name, opts) { w ->
             when (opts[w]) {
                 "Yazıya çevir (Google Lens)" -> Yazi.start(a, allInk())
-                "Yeni pano" -> a.ask("Yeni pano adı", "") { n ->
-                    val nb = Board(Goals.newId(), n.ifBlank { "Pano ${Boards.list.size + 1}" })
-                    Boards.list += nb; Boards.save(); onBoardsChanged()
-                }
+                "Yeni pano" -> newBoard()
                 "Adını değiştir" -> rename()
                 "Tam ekran aç" -> a.startActivity(Intent(a, BoardActivity::class.java).putExtra("id", board.id))
                 "Temizle…" -> a.choose("Ne temizlensin?", listOf("Çizimler", "Notlar", "Resimler", "Hepsi")) { w2 ->

@@ -386,16 +386,40 @@ class MainActivity : BaseActivity() {
                 P_TODAY -> { pager.addPage(todayPage.view); slots += Slot(P_TODAY) }
                 P_KURAN -> { pager.addPage(quranPage.view); slots += Slot(P_KURAN) }
                 P_OKU -> { pager.addPage(bookPage.view); slots += Slot(P_OKU) }
-                P_PANO -> for ((i, b) in Boards.list.withIndex()) {
-                    val e = BoardEditor(this, b, embedded = true, onBoardsChanged = { onBoardsChanged(b.id) })
-                    boardEditors += e
-                    pager.addPage(e.view); slots += Slot(P_PANO, i)
+                P_PANO -> {
+                    for ((i, b) in Boards.list.withIndex()) {
+                        val e = BoardEditor(this, b, embedded = true, onBoardsChanged = { onBoardsChanged(b.id) })
+                        boardEditors += e
+                        pager.addPage(e.view); slots += Slot(P_PANO, i)
+                    }
+                    // son panodan sonra: yeni pano ekleme sayfası (sağa kaydırınca görünür)
+                    pager.addPage(addBoardPage()); slots += Slot(P_PANO, -2)
                 }
             }
         }
         if (pager.width > 0) pager.requestLayout()
         pager.post { pager.relayoutPages() }
         updateDots()
+    }
+
+    private fun addBoardPage(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+        setPadding(dp(32), dp(32), dp(32), dp(32))
+        addView(label("＋", 64f, Look.accent).apply { gravity = Gravity.CENTER })
+        addView(label("Yeni pano", 26f).apply { gravity = Gravity.CENTER; typeface = Look.thin })
+        addView(label("Her ders, proje ya da konu için ayrı bir pano açabilirsin.", 15f, Look.gray).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(20)) })
+        addView(label("Pano ekle", 17f, Look.bg).apply {
+            gravity = Gravity.CENTER; setPadding(dp(28), dp(12), dp(28), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Look.accent) }
+            setOnClickListener {
+                buzz()
+                ask("Yeni pano adı (ör. Matematik, Ders programı)", "") { n ->
+                    val nb = Board(Goals.newId(), n.ifBlank { "Pano ${Boards.list.size + 1}" })
+                    Boards.list += nb; Boards.save(); onBoardsChanged(nb.id)
+                }
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     private fun onBoardsChanged(fromId: Long) {
