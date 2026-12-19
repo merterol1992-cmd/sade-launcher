@@ -134,6 +134,43 @@ class GateActivity : BaseActivity() {
         setOnClickListener { showWhy(pkg) }
     }
 
+    /**
+     * "Yerine şunu yap": kart tekrarı, kitaba devam, bir sayfa Kur'an. Seçmek vazgeçmek sayılır.
+     * Ayarlar › Okuma ve öğrenme › Bekleme ekranında öneriler ile kapatılır.
+     */
+    private fun insteadRow(): android.view.View? {
+        if (!Db.flag("gateBridge", true)) return null
+        val opts = mutableListOf<Pair<String, () -> Unit>>()
+        Kart.init(this)
+        val due = Kart.dueCount()
+        if (due > 0) opts += "Kart tekrarı · $due" to { startActivity(Intent(this, KartActivity::class.java).putExtra(KartActivity.EXTRA_REVIEW, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        val books = runCatching { org.json.JSONArray(Db.flagStr("readerBooks").ifEmpty { "[]" }) }.getOrNull()
+        val last = books?.let { b -> (0 until b.length()).map { b.getJSONObject(it) }.maxByOrNull { it.optLong("at") } }
+        if (last != null) opts += "Kitaba devam" to {
+            if (last.optString("t") == "epub") startActivity(Intent(this, EpubActivity::class.java).putExtra(EpubActivity.EXTRA_FILE, last.optString("u")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            else startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_OKU).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        if (Db.featYol && Yol.on("kuran")) opts += "1 sayfa Kur'an" to {
+            startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_KURAN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        if (opts.isEmpty()) return null
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_HORIZONTAL; setPadding(0, dp(2), 0, dp(10)) }
+        col.addView(label("Yerine", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER }
+        for ((t, go) in opts) row.addView(label(t, 14f, Look.accent).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setStroke(dp(1), Look.accent) }
+            setOnClickListener {
+                buzz()
+                if (!cancelled) { Db.logInc("cancel"); cancelled = true }
+                Db.logInc("yerine")
+                go(); finish()
+            }
+        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(4), dp(6), dp(4), 0) })
+        col.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+        return col
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val p = intent.getStringExtra(PKG)
@@ -292,6 +329,7 @@ class GateActivity : BaseActivity() {
             gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.15f); setPadding(dp(4), dp(2), dp(4), dp(10))
             typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.ITALIC)
         })
+        insteadRow()?.let { main.addView(it) }
 
         if (Db.featIntent || workOnly || over != null) {
             val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }

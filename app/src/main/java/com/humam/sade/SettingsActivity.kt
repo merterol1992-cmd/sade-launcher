@@ -61,7 +61,7 @@ class SettingsActivity : PageActivity() {
         "setup" to "Kurulum ve izinler", "gate" to "Bekleme ekranı", "notif" to "Bildirimler", "limits" to "Modlar ve takvim",
         "cats" to "Kategoriler", "prayer" to "Namaz", "yol" to "Ahiret Yolum", "koc" to "Akıllı bildirimler",
         "look" to "Tema ve ana ekran", "content" to "Ayet, hadis ve sözler", "genc" to "Gençler için kurulum",
-        "security" to "PIN ve kilit", "backup" to "Yedekleme", "privacy" to "Gizlilik")
+        "security" to "PIN ve kilit", "backup" to "Yedekleme", "privacy" to "Gizlilik", "ogren" to "Okuma ve öğrenme")
 
     private class Hit(val text: String, val page: String, val pageTitle: String)
     private var index: List<Hit>? = null
@@ -203,6 +203,7 @@ class SettingsActivity : PageActivity() {
             "koc" -> kocPage()
             "bildirim" -> notifTypesPage()
             "apps" -> appsPage()
+            "ogren" -> learnPage()
             else -> hub()
         }
     }
@@ -234,6 +235,36 @@ class SettingsActivity : PageActivity() {
 
     // ================================================================ ana sayfa
 
+    /** Okuma ve öğrenme: basit anahtarlar; ayrıntılar Gelişmiş'te */
+    private fun learnPage() {
+        title("Okuma ve öğrenme")
+        note("Telefonu boş boş çevirmek yerine okumak, ezberlemek, tekrar etmek. Hepsi telefonda kalır; İnternet kullanılmaz.")
+        toggle("Okuma sayfası (PDF ve EPUB kitaplar)", !Tips.pageOff(MainActivity.P_OKU)) { if (it) Tips.enablePage(MainActivity.P_OKU) else Pages.setHidden(MainActivity.P_OKU, true) }
+        toggle("Tekrar kartları", Kart.on()) { Db.setFlag("featKart", it) }
+        note("Ezber, kelime, terim: kart yap, uygulama tekrar gününü kendisi seçer. Okuma sayfasında › Kartlarım.")
+        toggle("Bekleme ekranında “Yerine” önerileri", Db.flag("gateBridge", true)) { Db.setFlag("gateBridge", it) }
+        note("Bir uygulamayı açmak istediğinde “Kart tekrarı · Kitaba devam · 1 sayfa Kur'an” çıkar; seçmek vazgeçmek sayılır.")
+        navRowAction("Kartlarım", "Desteler ve bugünkü tekrar") { startActivity(Intent(this, KartActivity::class.java)) }
+        navRowAction("Alıntılarım", "Kitaplardan seçtiğin cümleler") { EpubActivity.showQuotes(this) }
+        val adv = Db.flag("advLearn")
+        col.addView(label((if (adv) "▾  " else "▸  ") + "GELİŞMİŞ", 12f, Look.accent).apply {
+            letterSpacing = 0.15f; setPadding(0, dp(30), 0, dp(4))
+            setOnClickListener { buzz(); Db.setFlag("advLearn", !adv); recreate() }
+        })
+        if (adv) {
+            navRowAction("Günde en çok yeni kart", "${Kart.newPerDay}") {
+                stepper("Günde en çok yeni kart", "Az başlamak devamı kolaylaştırır", Kart.newPerDay, 1, 100, "Kaydet") { v -> Db.setFlagInt("kartNew", v); recreate() }
+            }
+            navRowAction("EPUB yazı boyu", "%${Db.flagInt("epubFont").takeIf { it in 70..220 } ?: 110}") {
+                stepper("EPUB yazı boyu (%)", "Okurken Aa ile de değişir", Db.flagInt("epubFont").takeIf { it in 70..220 } ?: 110, 70, 220, "Kaydet") { v -> Db.setFlagInt("epubFont", v); recreate() }
+            }
+            navRowAction("EPUB zemini", EpubActivity.THEMES[Db.flagInt("epubTheme").coerceIn(0, 2)]) {
+                choose("EPUB zemini", EpubActivity.THEMES.toList()) { k -> Db.setFlagInt("epubTheme", k); recreate() }
+            }
+            note("PDF'e kalemle yazdığın notlar her sayfaya ayrı kaydedilir; kitabı listeden kaldırsan da notlar kalır, aynı dosyayı yeniden eklersen geri gelir.")
+        }
+    }
+
     private fun hub() {
         title("Ayarlar")
         searchBox()
@@ -259,6 +290,7 @@ class SettingsActivity : PageActivity() {
         navRow("Bildirimler", "Hatırlatmalar ve gelen mesajlar", "bildirim")
         navRow("Namaz", "Vakitler, hatırlatma, kaza", "prayer")
         navRow("Ahiret Yolum", "Bölümler ve hedefler", "yol")
+        navRow("Okuma ve öğrenme", "Kitaplar, kartlar, bekleme ekranında öneriler", "ogren")
         navRow("Görünüm", "Tema, arka plan, yazı", "look")
         navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik",
             if (Db.silenceActive) "${Policy.untilText(Db.silenceUntil)} · dokun: bitir" else "Bir süre her şey sussun") {

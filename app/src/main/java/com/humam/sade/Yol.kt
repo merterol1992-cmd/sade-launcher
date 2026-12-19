@@ -104,6 +104,12 @@ object Yol {
     val mealGoal get() = num("mealGoal", 1)
     /** Mushaf sayfa sayısı (metin Kur'an'ın sayfa düzeni) */
     const val HATIM = 605
+
+    /** Hatim planı: bitiş günü (dayNo); 0 plan yok */
+    fun hatimDaysLeft(): Int? { val e = num("hatimEnd", 0); return if (e <= 0) null else (e - dayNo()).coerceAtLeast(1) }
+    fun setHatimPlan(days: Int) { setNum("hatimEnd", dayNo() + days); hatimPlanGoal()?.let { setNum("kuranGoal", it) } }
+    /** Kalan sayfa / kalan gün (yukarı yuvarlanır) */
+    fun hatimPlanGoal(): Int? { val l = hatimDaysLeft() ?: return null; val rest = (HATIM - num("hatimPage", 0)).coerceAtLeast(1); return ((rest + l - 1) / l).coerceIn(1, 100) }
     val kitapGoal get() = num("kitapGoal", 10)
     val sporGoal get() = num("sporGoal", 3)
 

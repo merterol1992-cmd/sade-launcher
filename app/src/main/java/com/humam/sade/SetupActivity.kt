@@ -262,6 +262,9 @@ class SetupActivity : BaseActivity() {
                 "Namaz takibi, Kur'an, zikir, dua ve ezber; telefonu bıraktığın vakit yerine konacak şeyler. Açarsan kendi sayfasında birkaç soruyla sana göre kurulur, acele yok.",
                 listOf(), "Açılsın", { if (Db.flag("yolAsked")) true else false },
                 { a -> Db.featYol = true; Tips.enablePage(MainActivity.P_YOL); Db.setFlag("yolAsked", true); (a as SetupActivity).checkAndAdvance() })
+            list += Step("amac", "Telefonun sana ne kazandırsın?",
+                "Boş kalan vakitler nereye gitsin: seçtiklerin açılır, bekleme ekranında “Yerine” olarak önerilir. Sonra Ayarlar › Okuma ve öğrenme'den değişir.",
+                listOf(), "Devam", { null }, { }, extra = { s -> s.amacChooser() })
             list += Step("bildirim", "Bildirimler",
                 "Ne kadar hatırlatma gelsin, iş mesajların nasıl gelsin: tek sayfada.",
                 listOf(), "Ayarla", { Db.flag("onbNotifDone") },
@@ -330,14 +333,15 @@ class SetupActivity : BaseActivity() {
         mainBtn.text = if (ok == true) "Devam" else s.button
         mainBtn.setOnClickListener {
             buzz()
-            if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme" || s.id == "favs")) next()
+            if (s.id == "amac") Db.setFlag("amacAsked", true)
+            if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme" || s.id == "favs" || s.id == "amac")) next()
             else { Db.setFlag("disclosed_${s.id}", true); s.open(this) }
         }
         skipBtn.text = when {
             s.id == "yol" && ok != true -> "Şimdilik kapalı kalsın"
             ok == true -> ""
             ok == null && s.id == "restrict" -> "Yaptım, devam"
-            s.id == "theme" || s.id == "favs" -> ""
+            s.id == "theme" || s.id == "favs" || s.id == "amac" -> ""
             else -> "Bu adımı şimdilik atla"
         }
         skipBtn.setOnClickListener {
@@ -448,6 +452,34 @@ class SetupActivity : BaseActivity() {
     }
 
     /** Ana ekrana konacak uygulamalar: sık kullanılanlar önceden seçili (ilk açılışta), dokununca ekle/çıkar */
+    /** Kullanım amaçları: okuma, kartlar, hatim, pano. Seçilen özellik açılır; seçilmeyen kapanmaz, yalnızca öne çıkmaz. */
+    private fun amacChooser() {
+        data class A(val t: String, val sub: String, val on: () -> Boolean, val set: (Boolean) -> Unit)
+        val items = listOf(
+            A("Kitap ve makale okumak", "PDF ve EPUB kitaplığı; PDF'e kalemle not", { !Tips.pageOff(MainActivity.P_OKU) }) { v -> if (v) Tips.enablePage(MainActivity.P_OKU) else Pages.setHidden(MainActivity.P_OKU, true) },
+            A("Ezber ve kelime tekrarı", "Tekrar kartları: ayet, hadis, Arapça, kendi kartların", { Db.flag("featKart", true) && Db.flag("amacKart") }) { v ->
+                Db.setFlag("featKart", true); Db.setFlag("amacKart", v)
+                if (v) { Kart.init(this); if (Kart.decks.isEmpty()) Kart.addReady("arapca") }
+            },
+            A("Kur'an hatmi", "Kur'an sayfası ve hatim planı", { !Tips.pageOff(MainActivity.P_KURAN) && Db.flag("amacHatim") }) { v ->
+                Db.setFlag("amacHatim", v)
+                if (v) { Tips.enablePage(MainActivity.P_KURAN); if (Db.featYol && Yol.hatimDaysLeft() == null) Yol.setHatimPlan(120) }
+            },
+            A("Not ve çizim", "Pano: yazma alanı, şekil, PDF olarak kaydet", { !Tips.pageOff(MainActivity.P_PANO) }) { v -> if (v) Tips.enablePage(MainActivity.P_PANO) else Pages.setHidden(MainActivity.P_PANO, true) }
+        )
+        for (it in items) {
+            val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)) }
+            val t = label("", 16f); val s = label(it.sub, 13f, Look.gray)
+            v.addView(t); v.addView(s)
+            fun paint() { val on = it.on()
+                t.text = (if (on) "✓  " else "    ") + it.t
+                v.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (on) Look.card else 0); setStroke(dp(1), if (on) Look.accent else Look.dim) } }
+            paint()
+            v.setOnClickListener { _ -> buzz(); it.set(!it.on()); Db.setFlag("gateBridge", true); paint() }
+            body.addView(v, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
+        }
+    }
+
     private fun favsChooser() {
         val apps = runCatching { Apps.load(this) }.getOrDefault(emptyList()).distinctBy { it.pkg }
         val sms = runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()

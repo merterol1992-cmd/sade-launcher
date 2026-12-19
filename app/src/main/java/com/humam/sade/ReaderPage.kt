@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -179,16 +180,29 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     /** Seçilen PDF (MainActivity.onActivityResult'tan) */
     fun onPicked(uri: Uri) {
         runCatching { a.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        val name = runCatching {
+        val raw = runCatching {
             a.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-        }.getOrNull()?.removeSuffix(".pdf")?.removeSuffix(".PDF") ?: "Belge"
+        }.getOrNull() ?: ""
+        // EPUB: uygulamanın içine kopyalanır (dosya yerinden oynasa da açılsın), kendi okuyucusunda açılır
+        if (!quran && (raw.endsWith(".epub", true) || a.contentResolver.getType(uri) == "application/epub+zip")) {
+            val f = java.io.File(java.io.File(a.filesDir, "kitaplar").apply { mkdirs() }, "${System.currentTimeMillis()}.epub")
+            val ok = runCatching { a.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { i.copyTo(it) } } }.isSuccess
+            val title = if (ok) Epub.open(f)?.title else null
+            if (!ok || title == null) { f.delete(); a.toast("EPUB açılamadı (kilitli/DRM'li kitaplar açılmaz)"); return }
+            val d = JSONObject().put("u", f.absolutePath).put("t", "epub").put("n", title.ifBlank { raw.removeSuffix(".epub") }).put("ch", 0).put("fr", 0.0)
+            persist(d); show()
+            a.startActivity(Intent(a, EpubActivity::class.java).putExtra(EpubActivity.EXTRA_FILE, f.absolutePath))
+            return
+        }
+        val name = raw.ifEmpty { "Belge" }.removeSuffix(".pdf").removeSuffix(".PDF")
         val d = JSONObject().put("u", uri.toString()).put("n", if (quran) "Kur'an-ı Kerim" else name).put("p", 0).put("max", 0)
         persist(d)
         open(d)
     }
 
     private fun pick() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf")
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .apply { if (quran) setType("application/pdf") else { setType("*/*"); putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "application/epub+zip")) } }
         @Suppress("DEPRECATION")
         try { a.startActivityForResult(i, if (quran) PICK_QURAN else PICK_BOOK) } catch (_: Exception) { a.toast("Dosya seçici açılamadı") }
     }
@@ -242,13 +256,20 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         col.addView(a.label(title, 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
         col.addView(a.label(body, 15f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, a.dp(12), 0, a.dp(24)) })
         col.addView(a.label("$btn  ›", 18f, Look.accent).apply { setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { a.buzz(); pick() } })
+        if (!quran && Kart.on()) {
+            Kart.init(a)
+            val due = Kart.dueCount()
+            col.addView(a.label("Kartlarım" + (if (due > 0) " · bugün $due tekrar" else "") + "  ›", 17f, if (due > 0) Look.accent else Look.gray).apply {
+                setPadding(0, a.dp(14), 0, a.dp(10)); setOnClickListener { a.buzz(); a.startActivity(Intent(a, KartActivity::class.java)) }
+            })
+        }
         view.addView(col, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun library() {
         val list = books()
         if (list.length() == 0) {
-            empty("Okuma", "Kitaplarını PDF olarak ekle. Telefonu elinde boş boş çevirmek istediğinde Reels yerine buraya geç: kaldığın sayfadan devam edersin, okuduğun sayfalar Ahiret Yolum'a sayılır.", "PDF ekle")
+            empty("Okuma", "Kitaplarını PDF ya da EPUB olarak ekle. Telefonu elinde boş boş çevirmek istediğinde Reels yerine buraya geç: kaldığın yerden devam edersin, okuduğun sayfalar Ahiret Yolum'a sayılır. PDF'in üstüne kalemle not alabilirsin; EPUB'da yazı büyür, küçülür, alıntı toplanır.", "Kitap ekle")
             return
         }
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(24), a.dp(36), a.dp(24), a.dp(24)) }
@@ -256,23 +277,37 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         for (i in 0 until list.length()) {
             val d = list.getJSONObject(i)
             val c = d.optInt("c"); val p = d.optInt("p")
+            val epub = d.optString("t") == "epub"
             col.addView(LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(a.dp(16), a.dp(14), a.dp(16), a.dp(14)); background = a.cardBg(14)
                 addView(a.label(d.optString("n"), 18f).apply { maxLines = 2 })
-                addView(a.label(if (c > 0) "Sayfa ${p + 1} / $c · %${(p + 1) * 100 / c}" else "Başlanmadı", 13f, Look.gray))
-                setOnClickListener { a.buzz(); open(d) }
+                addView(a.label(if (epub) (if (d.optInt("chs") > 0) "EPUB · bölüm ${d.optInt("ch") + 1} / ${d.optInt("chs")}" else "EPUB · başlanmadı")
+                    else if (c > 0) "Sayfa ${p + 1} / $c · %${(p + 1) * 100 / c}" else "Başlanmadı", 13f, Look.gray))
+                setOnClickListener { a.buzz(); if (epub) a.startActivity(Intent(a, EpubActivity::class.java).putExtra(EpubActivity.EXTRA_FILE, d.optString("u"))) else open(d) }
                 setOnLongClickListener {
                     a.choose(d.optString("n"), listOf("Listeden kaldır")) {
                         val arr = books(); val out = JSONArray()
                         for (j in 0 until arr.length()) if (j != i) out.put(arr.get(j))
-                        saveBooks(out); show()
+                        saveBooks(out)
+                        if (epub) runCatching { java.io.File(d.optString("u")).delete() }
+                        show()
                     }
                     true
                 }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(10) })
         }
-        col.addView(a.label("+ PDF ekle", 17f, Look.accent).apply { setPadding(0, a.dp(20), 0, a.dp(10)); setOnClickListener { a.buzz(); pick() } })
+        col.addView(a.label("+ Kitap ekle (PDF, EPUB)", 17f, Look.accent).apply { setPadding(0, a.dp(20), 0, a.dp(10)); setOnClickListener { a.buzz(); pick() } })
+        if (Kart.on()) {
+            Kart.init(a)
+            val due = Kart.dueCount()
+            col.addView(a.label("Kartlarım" + (if (due > 0) " · bugün $due tekrar" else "") + "  ›", 17f, if (due > 0) Look.accent else Look.gray).apply {
+                setPadding(0, a.dp(6), 0, a.dp(10)); setOnClickListener { a.buzz(); a.startActivity(Intent(a, KartActivity::class.java)) }
+            })
+        }
+        if (Db.flagStr("alintilar").length > 4) col.addView(a.label("Alıntılarım  ›", 17f, Look.gray).apply {
+            setPadding(0, a.dp(6), 0, a.dp(10)); setOnClickListener { a.buzz(); EpubActivity.showQuotes(a) }
+        })
         col.addView(a.label("Favoriler  ›", 17f, Look.gray).apply { setPadding(0, a.dp(6), 0, a.dp(10)); setOnClickListener { a.buzz(); a.startActivity(Intent(a, FavActivity::class.java)) } })
         view.addView(ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(col) }, FrameLayout.LayoutParams(-1, -1))
     }
@@ -296,7 +331,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
             doc = null; show(); return
         }
         renderer = r
-        d.put("c", r.pageCount)
+        d.put("c", r.pageCount).put("at", System.currentTimeMillis())
         doc = d
         persist(d)
         view.removeAllViews()
@@ -308,6 +343,10 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         bar.addView(a.label(d.optString("n"), 15f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
         bar.addView(a.label("☾", 18f, if (night) Look.accent else Look.gray).apply {
             setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(6)); setOnClickListener { night = !night; render() }
+        })
+        bar.addView(a.label("✎", 19f, Look.gray).apply {
+            setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(6))
+            setOnClickListener { a.buzz(); setInk(if ((zoom?.inkMode ?: 0) == 0) 1 else 0) }
         })
         bar.addView(a.label("⋯", 20f, Look.gray).apply { setPadding(a.dp(10), a.dp(6), a.dp(8), a.dp(6)); setOnClickListener { menu() } })
         root.addView(bar)
@@ -332,6 +371,25 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         cropBarView = cropBar
         frame.addView(cropBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
+        zv.onInk = { saveInk() }
+
+        // kalemle not şeridi (✎ ile açılır)
+        val ib = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(2)) }
+        inkBar = ib
+        fun tool(t: String, m: Int) = a.label(t, 14f).apply {
+            setPadding(a.dp(10), a.dp(7), a.dp(10), a.dp(7)); tag = m
+            setOnClickListener { a.buzz(); setInk(m) }
+        }.also { inkTools += it; ib.addView(it) }
+        tool("Kalem", 1); tool("Fosforlu", 2); tool("Silgi", 3)
+        for (ci in intArrayOf(0, 2, 1, 3, 4)) ib.addView(View(a).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Boards.penColor(ci, true)); setStroke(a.dp(1), Look.cardStroke) }
+            setOnClickListener { a.buzz(); zv.inkColor = ci; Db.setFlagInt("readInkColor", ci + 1); if (zv.inkMode == 3 || zv.inkMode == 0) setInk(1) else paintInk() }
+        }, LinearLayout.LayoutParams(a.dp(24), a.dp(24)).apply { marginStart = a.dp(6) })
+        ib.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+        ib.addView(a.label("↶", 20f).apply { setPadding(a.dp(10), a.dp(4), a.dp(6), a.dp(4)); setOnClickListener { if (zv.undoInk()) a.buzz() } })
+        ib.addView(a.label("Bitti", 15f, Look.accent).apply { setPadding(a.dp(10), a.dp(6), a.dp(4), a.dp(6)); setOnClickListener { setInk(0) } })
+        zv.inkColor = (Db.flagInt("readInkColor") - 1).coerceAtLeast(0)
+        root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(ib) })
 
         // alt şerit
         val foot = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(14), a.dp(6), a.dp(14), a.dp(10)) }
@@ -491,8 +549,40 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
                 zoom?.filter = if (nightNow) ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
                     -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f))) else null
                 zoom?.setBitmap(bmp)
+                zoom?.ink = loadInk(p)
             }
         }.start()
+    }
+
+    // ---------------------------------------------------------------- kalemle not
+
+    private var inkBar: View? = null
+    private val inkTools = ArrayList<android.widget.TextView>()
+    private val inkSp by lazy { a.getSharedPreferences("okuma_ink", 0) }
+    private fun inkKey(p: Int) = "${doc?.optString("u")?.hashCode()}_$p"
+    private fun loadInk(p: Int): MutableList<Stroke> = runCatching { Board.strokesFrom(JSONArray(inkSp.getString(inkKey(p), "[]"))).toMutableList() }.getOrDefault(mutableListOf())
+    private fun saveInk() {
+        val p = doc?.optInt("p") ?: return
+        val l = zoom?.ink ?: return
+        inkSp.edit().apply { if (l.isEmpty()) remove(inkKey(p)) else putString(inkKey(p), Board.strokesJson(l, 100000.0).toString()) }.apply()
+    }
+
+    /** 0: kapalı (sayfa çevrilir), 1 kalem, 2 fosforlu, 3 silgi */
+    private fun setInk(m: Int) {
+        zoom?.inkMode = m
+        inkBar?.visibility = if (m > 0) View.VISIBLE else View.GONE
+        if (m > 0 && Db.flagInt("readInkTip") < 2) { Db.setFlagInt("readInkTip", Db.flagInt("readInkTip") + 1); a.toast("Tek parmak yazar, iki parmak yakınlaştırır · Bitti: sayfa çevirmeye dön") }
+        paintInk()
+    }
+
+    private fun paintInk() {
+        val m = zoom?.inkMode ?: 0
+        val pc = Boards.penColor(zoom?.inkColor ?: 0, true)
+        for (t in inkTools) {
+            val on = t.tag == m
+            t.setTextColor(if (on) Look.bg else Look.fg)
+            t.background = if (on) android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(14).toFloat(); setColor(if (t.tag == 3) Look.fg else pc) } else null
+        }
     }
 
     private fun close() {
@@ -520,6 +610,54 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     var onFlingX: ((Int) -> Unit)? = null
 
     fun setBitmap(b: Bitmap?) { bmp = b; scale = 1f; tx = 0f; ty = 0f; crop = null; invalidate() }
+
+    // ---- kalemle not: sayfanın üstüne yazılır (koordinatlar sayfa genişliğine göre, 0..1)
+    /** 0 kapalı, 1 kalem, 2 fosforlu, 3 silgi */
+    var inkMode = 0
+        set(v) { field = v; invalidate() }
+    var inkColor = 0
+    var ink: MutableList<Stroke> = mutableListOf()
+        set(v) { field = v; invalidate() }
+    var onInk: (() -> Unit)? = null
+    private var inkCur: ArrayList<Float>? = null
+    private val inkPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE; strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    private val undoInk = ArrayList<List<Stroke>>()
+    fun undoInk(): Boolean { val l = undoInk.removeLastOrNull() ?: return false; ink = l.toMutableList(); onInk?.invoke(); return true }
+
+    private fun inkTouch(e: android.view.MotionEvent) {
+        val b = bmp ?: return
+        val bw = b.width.toFloat()
+        val x = ix(e.x) / bw; val y = iy(e.y) / bw
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                if (inkMode == 3) { undoInk += ink.toList(); eraseAt(x, y) } else inkCur = arrayListOf(x, y)
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (inkMode == 3) { eraseAt(x, y); return }
+                val l = inkCur ?: return
+                for (h in 0 until e.historySize) { l += ix(e.getHistoricalX(h)) / bw; l += iy(e.getHistoricalY(h)) / bw }
+                l += x; l += y; invalidate()
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                if (inkMode == 3) { onInk?.invoke(); return }
+                val l = inkCur ?: return; inkCur = null
+                if (l.size < 2) return
+                undoInk += ink.toList()
+                ink.add(Stroke(inkColor, if (inkMode == 2) 0.018f else 0.0035f, if (inkMode == 2) 90 else 255, l.toFloatArray()))
+                onInk?.invoke(); invalidate()
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> { inkCur = null; invalidate() }
+        }
+    }
+
+    private fun eraseAt(x: Float, y: Float) {
+        val r = 0.02f / scale
+        if (ink.removeAll { s -> var hit = false; var i = 0
+                while (i + 1 < s.pts.size) { if (Math.hypot((s.pts[i] - x).toDouble(), (s.pts[i + 1] - y).toDouble()) < r + s.width / 2) { hit = true; break }; i += 2 }
+                hit }) invalidate()
+    }
     /** Görüntüyü yakınlaştırma ve konumu koruyarak değiştirir (vurgulama için) */
     fun swapBitmap(b: Bitmap?) { bmp = b; invalidate() }
 
@@ -600,6 +738,22 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
      * iki parmak yakınlaştırır ve kaydırır (seçim görüntüye bağlı kalır).
      */
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (inkMode > 0 && !cropMode) {
+            // kalem: tek parmak yazar, iki parmak yakınlaştırır ve kaydırır
+            parent?.requestDisallowInterceptTouchEvent(true)
+            if (e.pointerCount >= 2 || multi) {
+                if (!multi) { multi = true; inkCur = null }
+                sgd.onTouchEvent(e)
+                if (e.pointerCount >= 2) {
+                    val fx = (e.getX(0) + e.getX(1)) / 2; val fy = (e.getY(0) + e.getY(1)) / 2
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_POINTER_DOWN) { fx0 = fx; fy0 = fy }
+                    else if (e.actionMasked == android.view.MotionEvent.ACTION_MOVE) { tx += fx - fx0; ty += fy - fy0; fx0 = fx; fy0 = fy; clamp() }
+                }
+                if (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) multi = false
+                invalidate(); return true
+            }
+            inkTouch(e); return true
+        }
         if (cropMode) {
             parent?.requestDisallowInterceptTouchEvent(true)
             val b = bmp ?: return true
@@ -679,7 +833,12 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
         val b = bmp ?: return
         clamp()
         val s = base() * scale
-        c.save(); c.translate(tx, ty); c.scale(s, s); c.drawBitmap(b, 0f, 0f, paint); c.restore()
+        c.save(); c.translate(tx, ty); c.scale(s, s); c.drawBitmap(b, 0f, 0f, paint)
+        // kalem notları (sayfayla birlikte yakınlaşır)
+        val bw = b.width.toFloat()
+        for (st in ink) Boards.drawStroke(c, st, bw, inkPaint, true)
+        inkCur?.let { l -> if (l.size >= 2) Boards.drawStroke(c, Stroke(inkColor, if (inkMode == 2) 0.018f else 0.0035f, if (inkMode == 2) 90 else 255, l.toFloatArray()), bw, inkPaint, true) }
+        c.restore()
         if (cropMode) {
             val r0 = crop
             val r = r0?.let { android.graphics.RectF(sx(it.left), sy(it.top), sx(it.right), sy(it.bottom)) }

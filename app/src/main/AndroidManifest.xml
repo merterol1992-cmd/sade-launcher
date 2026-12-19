@@ -75,6 +75,8 @@
         <activity android:name=".LockActivity" android:exported="false" android:taskAffinity="com.humam.sade.kilit"
             android:label="Sadece Telefon" android:launchMode="singleTask" />
         <activity android:name=".ModesActivity" android:exported="false" />
+        <activity android:name=".KartActivity" android:exported="false" />
+        <activity android:name=".EpubActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout" />
         <activity android:name=".ModeEditActivity" android:exported="false" />
         <activity android:name=".ScheduleActivity" android:exported="false" />
         <activity android:name=".SmartActivity" android:exported="false" />

@@ -719,6 +719,8 @@ class YolPage(private val a: Activity) {
 
     /** Kur'an ve meal ayrı kartlar: bugünkü sayfa (sayaçla), hatim ayracı, kaldığın yerden oku */
     private fun readBlock(o: org.json.JSONObject, meal: Boolean) {
+        // hatim planı: bitiş gününe göre günlük hedef her gün kendiliğinden ayarlanır
+        if (!meal) Yol.hatimPlanGoal()?.let { if (it != Yol.kuranGoal) Yol.setNum("kuranGoal", it) }
         val f = if (meal) "meal" else "kuran"
         val goal = if (meal) Yol.mealGoal else Yol.kuranGoal
         val name = if (meal) "Kur'an meali" else "Kur'an"
@@ -747,6 +749,22 @@ class YolPage(private val a: Activity) {
             setOnClickListener { a.stepper("$name hatmi: kaldığın sayfa", "Ayracı elle düzelt (sayım yapılmaz)", hp, 0, Yol.HATIM - 1, "Kaydet") { v -> Yol.setNum(pk, v); refresh() } }
         })
         c.addView(progress(hp / Yol.HATIM.toFloat()))
+        if (!meal) {
+            val left = Yol.hatimDaysLeft()
+            c.addView(a.label(if (left != null) "Hatim planı: $left gün kaldı · günde $goal sayfa  ›" else "Hatim planı yap  ›", 14f, G).apply {
+                setPadding(0, a.dp(10), 0, 0)
+                setOnClickListener {
+                    a.buzz()
+                    val rest = (Yol.HATIM - hp).coerceAtLeast(1)
+                    val opts = listOf(30, 60, 90, 120, 180)
+                    a.choose("Hatmi kaç günde bitirmek istersin?", opts.map { "$it günde · günde ${(rest + it - 1) / it} sayfa" } + listOfNotNull("Planı kaldır".takeIf { left != null })) { w ->
+                        if (w < opts.size) { Yol.setHatimPlan(opts[w]); a.toast("Plan kuruldu · günde ${(rest + opts[w] - 1) / opts[w]} sayfa") }
+                        else Yol.setNum("hatimEnd", 0)
+                        refresh()
+                    }
+                }
+            })
+        }
         list.addView(c, lp(0))
     }
 
