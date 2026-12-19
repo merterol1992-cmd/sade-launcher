@@ -22,15 +22,17 @@ import java.io.File
  */
 class BItem(
     val id: Long,
-    val type: String,          // "img" | "note"
+    val type: String,          // "img" | "note" | "ink" (el yazısı bloğu)
     var x: Float, var y: Float, var w: Float, var h: Float,
     var text: String = "",
     var color: Int = 0,        // not rengi sırası
     var file: String = "",
     var tc: Int = 0,           // yazı rengi sırası (0 = otomatik)
-    var fs: Int = 1            // yazı boyu: 0 küçük, 1 normal, 2 büyük, 3 çok büyük
+    var fs: Int = 1,           // yazı boyu: 0 küçük, 1 normal, 2 büyük, 3 çok büyük
+    /** El yazısı bloğunun çizgileri: bloğa göre, genişliğe bölünmüş koordinatlar (0..1 yatay) */
+    var ink: List<Stroke> = emptyList()
 ) {
-    fun copy() = BItem(id, type, x, y, w, h, text, color, file, tc, fs)
+    fun copy() = BItem(id, type, x, y, w, h, text, color, file, tc, fs, ink)
 }
 
 class Stroke(val color: Int, val width: Float, val alpha: Int, val pts: FloatArray)
@@ -48,14 +50,9 @@ class Board(val id: Long, var name: String) {
         items.forEach {
             ia.put(JSONObject().put("id", it.id).put("t", it.type).put("x", it.x.toDouble()).put("y", it.y.toDouble())
                 .put("w", it.w.toDouble()).put("h", it.h.toDouble()).put("tx", it.text).put("c", it.color).put("f", it.file)
-                .put("tc", it.tc).put("fs", it.fs))
+                .put("tc", it.tc).put("fs", it.fs).apply { if (it.ink.isNotEmpty()) put("k", strokesJson(it.ink, 100000.0)) })
         }
-        val sa = JSONArray()
-        strokes.forEach { s ->
-            val p = JSONArray()
-            s.pts.forEach { v -> p.put(Math.round(v * 10000.0) / 10000.0) }
-            sa.put(JSONObject().put("c", s.color).put("w", s.width.toDouble()).put("a", s.alpha).put("p", p))
-        }
+        val sa = strokesJson(strokes, 10000.0)
         return JSONObject().put("id", id).put("n", name).put("i", ia).put("s", sa).put("bg", bg)
     }
 
@@ -68,16 +65,28 @@ class Board(val id: Long, var name: String) {
                 val i = ia.getJSONObject(k)
                 b.items += BItem(i.getLong("id"), i.getString("t"), i.getDouble("x").toFloat(), i.getDouble("y").toFloat(),
                     i.getDouble("w").toFloat(), i.getDouble("h").toFloat(), i.optString("tx"), i.optInt("c"), i.optString("f"),
-                    i.optInt("tc"), i.optInt("fs", 1))
+                    i.optInt("tc"), i.optInt("fs", 1), strokesFrom(i.optJSONArray("k")))
             }
-            val sa = o.optJSONArray("s") ?: JSONArray()
-            for (k in 0 until sa.length()) {
-                val s = sa.getJSONObject(k)
-                val p = s.getJSONArray("p")
-                b.strokes += Stroke(s.getInt("c"), s.getDouble("w").toFloat(), s.optInt("a", 255),
-                    FloatArray(p.length()) { p.getDouble(it).toFloat() })
-            }
+            b.strokes += strokesFrom(o.optJSONArray("s"))
             return b
+        }
+
+        fun strokesJson(l: List<Stroke>, q: Double): JSONArray {
+            val sa = JSONArray()
+            l.forEach { s ->
+                val p = JSONArray()
+                s.pts.forEach { v -> p.put(Math.round(v * q) / q) }
+                sa.put(JSONObject().put("c", s.color).put("w", Math.round(s.width * q) / q).put("a", s.alpha).put("p", p))
+            }
+            return sa
+        }
+
+        fun strokesFrom(sa: JSONArray?): List<Stroke> {
+            if (sa == null) return emptyList()
+            return (0 until sa.length()).map { k ->
+                val s = sa.getJSONObject(k); val p = s.getJSONArray("p")
+                Stroke(s.getInt("c"), s.getDouble("w").toFloat(), s.optInt("a", 255), FloatArray(p.length()) { p.getDouble(it).toFloat() })
+            }
         }
     }
 }
@@ -183,10 +192,13 @@ object Boards {
         val img = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(26, 26, 26) }
+        val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         val d = ctx.resources.displayMetrics.density
         for (it in b.items) {
             val r = RectF(it.x * u, it.y * u, (it.x + it.w) * u, (it.y + it.h) * u)
-            if (it.type == "img") {
+            if (it.type == "ink") {
+                for (s in Ink.toBoard(it)) drawStroke(c, s, u, inkPaint, b.paper)
+            } else if (it.type == "img") {
                 val bmp = bitmap(ctx, it.file, r.width().toInt())
                 if (bmp != null) {
                     c.save()
@@ -265,37 +277,6 @@ object Boards {
         inside * 10 >= n * 6
     }
 
-    class ImgResult(val file: String, val x: Float, val y: Float, val w: Float, val h: Float)
-
-    /**
-     * Çizgileri saydam zeminli bir PNG'ye çizer; pano üzerindeki yeri ve boyutu aynen korunur.
-     * Böylece yazı yerinden oynamadan resme dönüşür, sonra resim gibi taşınıp büyütülür.
-     */
-    fun strokesToImage(ctx: Context, strokes: List<Stroke>, paper: Boolean): ImgResult? = runCatching {
-        var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
-        for (s in strokes) {
-            val h = s.width / 2; var i = 0
-            while (i + 1 < s.pts.size) {
-                x0 = minOf(x0, s.pts[i] - h); x1 = maxOf(x1, s.pts[i] + h)
-                y0 = minOf(y0, s.pts[i + 1] - h); y1 = maxOf(y1, s.pts[i + 1] + h); i += 2
-            }
-        }
-        val pad = 0.01f
-        x0 -= pad; y0 -= pad; x1 += pad; y1 += pad
-        // birim başına piksel: büyütünce de net kalsın, ama dosya şişmesin
-        val scale = minOf(2000f, 2400f / maxOf(x1 - x0, y1 - y0))
-        val w = ((x1 - x0) * scale).toInt().coerceAtLeast(8); val h = ((y1 - y0) * scale).toInt().coerceAtLeast(8)
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.translate(-x0 * scale, -y0 * scale)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-        for (s in strokes) drawStroke(c, s, scale, p, paper)
-        val name = "${Goals.newId()}.png"
-        File(Pano.dir(ctx), name).outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        bmp.recycle()
-        ImgResult(name, x0, y0, x1 - x0, y1 - y0)
-    }.getOrNull()
-
     /** Pano sayfası önizlemesi. */
     fun thumbnail(ctx: Context, b: Board, w: Int, h: Int): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -304,4 +285,99 @@ object Boards {
         draw(ctx, c, b, w)
         return bmp
     }
+}
+
+
+/**
+ * El yazısı blokları: kalemle yazılan ve birbirine yakın çizgiler kendiliğinden tek parça olur.
+ * Çizgi olarak kalır (Lens'e gider, rengi değişir, silgi çalışır) ama not gibi taşınır ve büyütülür.
+ */
+object Ink {
+    /** Ne kadar yakın çizgiler aynı bloğa girer (pano genişliğinin oranı) */
+    const val GAP = 0.045f
+
+    fun bbox(l: List<Stroke>): RectF {
+        val r = RectF(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
+        for (s in l) { val h = s.width / 2; var i = 0
+            while (i + 1 < s.pts.size) {
+                r.left = minOf(r.left, s.pts[i] - h); r.right = maxOf(r.right, s.pts[i] + h)
+                r.top = minOf(r.top, s.pts[i + 1] - h); r.bottom = maxOf(r.bottom, s.pts[i + 1] + h); i += 2 } }
+        return r
+    }
+
+    /** Pano koordinatlarındaki çizgilerden blok */
+    fun make(id: Long, l: List<Stroke>): BItem {
+        val r = bbox(l); val pad = 0.008f
+        val x = r.left - pad; val y = r.top - pad
+        val w = (r.width() + 2 * pad).coerceAtLeast(0.02f); val h = (r.height() + 2 * pad).coerceAtLeast(0.02f)
+        val local = l.map { s -> Stroke(s.color, s.width / w, s.alpha, FloatArray(s.pts.size) { k -> if (k % 2 == 0) (s.pts[k] - x) / w else (s.pts[k] - y) / w }) }
+        return BItem(id, "ink", x, y, w, h, ink = local)
+    }
+
+    /** Bloğun çizgileri pano koordinatlarında */
+    fun toBoard(it: BItem): List<Stroke> = it.ink.map { s ->
+        Stroke(s.color, s.width * it.w, s.alpha, FloatArray(s.pts.size) { k -> if (k % 2 == 0) it.x + s.pts[k] * it.w else it.y + s.pts[k] * it.w })
+    }
+
+    private fun near(a: RectF, b: RectF, g: Float) =
+        a.left - g <= b.right && b.left - g <= a.right && a.top - g <= b.bottom && b.top - g <= a.bottom
+
+    /**
+     * Yeni yazılan çizgileri (panoda serbest duranlar) birbirine ve yakındaki bloklara bağlar.
+     * Çizgiler panodan alınıp bloklara girer. Bir şey değiştiyse true.
+     */
+    fun group(b: Board, fresh: Collection<Stroke>): Boolean {
+        val f = fresh.filter { s -> b.strokes.any { it === s } }
+        if (f.isEmpty()) return false
+        // kümeler: yakın çizgiler birleşir
+        val clusters = f.map { mutableListOf(it) to bbox(listOf(it)) }.toMutableList()
+        var merged = true
+        while (merged) {
+            merged = false
+            loop@ for (i in clusters.indices) for (j in i + 1 until clusters.size) {
+                if (near(clusters[i].second, clusters[j].second, GAP)) {
+                    clusters[i].first += clusters[j].first
+                    clusters[i] = clusters[i].first to bbox(clusters[i].first)
+                    clusters.removeAt(j); merged = true; break@loop
+                }
+            }
+        }
+        for ((l, box) in clusters) {
+            val hits = b.items.filter { it.type == "ink" && near(RectF(it.x, it.y, it.x + it.w, it.y + it.h), box, GAP) }
+            val all = hits.flatMap { toBoard(it) } + l
+            val at = hits.minOfOrNull { b.items.indexOf(it) } ?: b.items.size
+            b.items.removeAll { it in hits }
+            b.items.add(at.coerceAtMost(b.items.size), make(hits.firstOrNull()?.id ?: Goals.newId(), all))
+        }
+        b.strokes.removeAll { s -> f.any { it === s } }
+        return true
+    }
+
+    /** Dokunulan yer bloğun mürekkebine yakın mı (boş köşesine dokunmak alttakini seçebilsin) */
+    fun hitsInk(it: BItem, x: Float, y: Float, r: Float): Boolean {
+        val lx = (x - it.x) / it.w; val ly = (y - it.y) / it.w; val lr = r / it.w
+        return it.ink.any { s -> var i = 0; var h = false
+            while (i + 1 < s.pts.size) { if (Math.hypot((s.pts[i] - lx).toDouble(), (s.pts[i + 1] - ly).toDouble()) < lr + s.width / 2) { h = true; break }; i += 2 }
+            h }
+    }
+
+    /** Silgi: bloğun dokunulan çizgilerini siler; blok boşalırsa kendisi de gider */
+    fun erase(b: Board, x: Float, y: Float, r: Float): Boolean {
+        var changed = false
+        for (it in b.items.filter { it.type == "ink" }) {
+            if (x < it.x - r || x > it.x + it.w + r || y < it.y - r || y > it.y + it.h + r) continue
+            val lx = (x - it.x) / it.w; val ly = (y - it.y) / it.w; val lr = r / it.w
+            val keep = it.ink.filterNot { s -> var i = 0; var h = false
+                while (i + 1 < s.pts.size) { if (Math.hypot((s.pts[i] - lx).toDouble(), (s.pts[i + 1] - ly).toDouble()) < lr + s.width / 2) { h = true; break }; i += 2 }
+                h }
+            if (keep.size != it.ink.size) {
+                changed = true
+                if (keep.isEmpty()) b.items.remove(it)
+                else { val nb = make(it.id, toBoard(it.copy().also { c -> c.ink = keep })); val idx = b.items.indexOf(it); b.items[idx] = nb }
+            }
+        }
+        return changed
+    }
+
+    fun recolor(it: BItem, color: Int) { it.ink = it.ink.map { s -> Stroke(color, s.width, s.alpha, s.pts) } }
 }

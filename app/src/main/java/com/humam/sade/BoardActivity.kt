@@ -47,6 +47,7 @@ class BoardEditor(
     fun setEditing(on: Boolean) {
         if (!embedded || editing == on) return
         editing = on
+        if (!on) { pad?.close(); canvasView.flushGroup() }
         editViews.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
         doneTv?.visibility = if (on) View.VISIBLE else View.GONE
         canvasView.locked = !on
@@ -55,6 +56,26 @@ class BoardEditor(
     }
     private val toolBtns = HashMap<Int, TextView>()
     private lateinit var palette: LinearLayout
+    private val dots = ArrayList<View>()
+    private var pad: WritePad? = null
+    private lateinit var root: LinearLayout
+
+    fun pickColor(i: Int) {
+        a.buzz(); canvasView.penColor = i; Db.setFlagInt("penColor", i)
+        if (pad == null && (canvasView.mode == BoardView.MOVE || canvasView.mode == BoardView.ERASE || canvasView.mode == BoardView.SELECT)) setMode(BoardView.PEN)
+        paintTools()
+    }
+
+    /** Samsung Notes'taki gibi: altta geniş alana büyük yazılır, panodaki kutuya küçülerek yerleşir */
+    private fun togglePad() {
+        pad?.let { it.close(); return }
+        setMode(BoardView.PEN)
+        val p = WritePad(a, board, canvasView, onClose = { pad = null; paintTools() }, onColor = { pickColor(it) })
+        pad = p
+        val at = root.indexOfChild(canvasView) + 1
+        root.addView(p, at, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        p.open()
+    }
     private lateinit var sizeBtn: TextView
     private lateinit var colorBtn: TextView
     private lateinit var nameTv: TextView
@@ -63,7 +84,7 @@ class BoardEditor(
     private fun dp(v: Int) = a.dp(v)
 
     private fun build(): View {
-        val root = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        root = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
 
         val head = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -111,6 +132,10 @@ class BoardEditor(
             toolBtns[id] = v
             tools.addView(v)
         }
+        tools.addView(a.label("✍ Yazma alanı", 15f, Look.accent).apply {
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { a.buzz(); togglePad() }
+        })
         tool(BoardView.MOVE, "Taşı")
         tool(BoardView.SELECT, "Seç")
         tool(BoardView.PEN, "Kalem")
@@ -122,6 +147,7 @@ class BoardEditor(
         colorBtn = a.label("●", 22f).apply {
             setPadding(dp(12), dp(4), dp(12), dp(4))
             setOnClickListener { palette.visibility = if (palette.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+            visibility = View.GONE
         }
         tools.addView(colorBtn)
         sizeBtn = a.label("", 15f).apply {
@@ -139,19 +165,16 @@ class BoardEditor(
         })
         tools.addView(a.label("Yazıya çevir", 15f, Look.accent).apply {
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            setOnClickListener { a.buzz(); Yazi.start(a, board.strokes) }
+            setOnClickListener { a.buzz(); Yazi.start(a, allInk()) }
         })
         root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) }.also { editViews += it })
         // renk paleti: renkli yuvarlaklar
-        palette = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(2), dp(12), dp(8)); visibility = View.GONE }
+        // renkler her zaman görünür; seçili olan halkalı. Dokununca kalem o renkle hazır olur.
+        palette = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(2), dp(12), dp(8)) }
         for (i in Boards.PEN_COLORS.indices) {
             palette.addView(View(a).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(Boards.penColor(i, board.paper)); setStroke(dp(1), Look.cardStroke)
-                }
-                setOnClickListener { a.buzz(); canvasView.penColor = i; Db.setFlagInt("penColor", i); palette.visibility = View.GONE; if (canvasView.mode == BoardView.MOVE || canvasView.mode == BoardView.ERASE) setMode(BoardView.PEN); paintTools() }
-            }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(8) })
+                setOnClickListener { pickColor(i) }
+            }.also { dots += it }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(8) })
         }
         root.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(palette) }.also { editViews += it })
 
@@ -164,7 +187,7 @@ class BoardEditor(
             onMenu = { itemMenu(it) }
             onUnlock = { setEditing(true) }
             onFocusBack = { Yazi.onBack(a, board) { invalidate() } }
-            onSelection = { picked -> selectionMenu(picked) }
+            onSelection = { picked, blocks -> selectionMenu(picked, blocks) }
         }
         root.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
             setMargins(dp(10), 0, dp(10), dp(if (embedded) 4 else 10))
@@ -186,17 +209,21 @@ class BoardEditor(
         canvasView.invalidate()
     }
 
-    /** "Seç" ile çevrilen kalem yazıları: resme dönüşür (taşınır, büyür), Lens'e gider ya da silinir */
-    private fun selectionMenu(picked: List<Stroke>) {
+    /** "Seç" ile çevrilen kalem yazıları ve el yazısı blokları: Lens'e gider ya da silinir */
+    private fun selectionMenu(picked: List<Stroke>, blocks: List<BItem>) {
         var chosen = false
+        val all = picked + blocks.flatMap { Ink.toBoard(it) }
         val dlg = android.app.AlertDialog.Builder(a, Look.dialogTheme)
-            .setTitle("${picked.size} çizgi seçildi")
-            .setItems(arrayOf("Resim yap (taşı, büyüt, küçült)", "Yazıya çevir (Google Lens)", "Sil")) { _, w ->
+            .setTitle("Seçilen yazı")
+            .setItems(arrayOf("Yazıya çevir (Google Lens)", "Sil")) { _, w ->
                 chosen = true
-                when (w) {
-                    0 -> toImage(picked)
-                    1 -> { canvasView.clearSelection(); Yazi.start(a, picked) }
-                    else -> { canvasView.snapshot(); board.strokes.removeAll { it in picked }; canvasView.clearSelection(); Boards.save() }
+                canvasView.clearSelection()
+                if (w == 0) Yazi.start(a, all)
+                else {
+                    canvasView.snapshot()
+                    board.strokes.removeAll { s -> picked.any { it === s } }
+                    board.items.removeAll { it in blocks }
+                    Boards.save(); canvasView.invalidate()
                 }
             }
             .setNegativeButton("Vazgeç", null)
@@ -205,23 +232,11 @@ class BoardEditor(
         dlg.show()
     }
 
-    private fun toImage(picked: List<Stroke>) {
-        val r = Boards.strokesToImage(a, picked, board.paper)
-        if (r == null) { a.toast("Resim yapılamadı"); canvasView.clearSelection(); return }
-        canvasView.snapshot()
-        board.strokes.removeAll { it in picked }
-        val item = BItem(Goals.newId(), "img", r.x, r.y, r.w, r.h, "", 0, r.file)
-        board.items += item
-        Boards.save()
-        canvasView.clearSelection()
-        setMode(BoardView.MOVE)
-        canvasView.selected = item
-        canvasView.invalidate()
-        a.toast("Artık resim: sürükle, köşeden büyüt")
-    }
+    /** Panodaki tüm kalem yazısı: serbest çizgiler ve el yazısı blokları */
+    private fun allInk(): List<Stroke> { canvasView.flushGroup(); return board.strokes + board.items.filter { it.type == "ink" }.flatMap { Ink.toBoard(it) } }
 
     private fun setMode(m: Int) {
-        if (m != BoardView.SELECT && ::canvasView.isInitialized) canvasView.clearSelection()
+        if (::canvasView.isInitialized) { if (m != BoardView.SELECT) canvasView.clearSelection(); if (m != BoardView.PEN) canvasView.flushGroup() }
         canvasView.mode = m
         paintTools()
     }
@@ -235,6 +250,12 @@ class BoardEditor(
                 cornerRadius = dp(16).toFloat(); setColor(Look.fg)
             } else null
         }
+        for ((i, v) in dots.withIndex()) v.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(Boards.penColor(i, board.paper))
+            if (i == canvasView.penColor) setStroke(dp(3), Look.accent) else setStroke(dp(1), Look.cardStroke)
+        }
+        pad?.refreshColors()
         val c = Boards.penColor(canvasView.penColor, board.paper)
         colorBtn.setTextColor(c)
         colorBtn.setShadowLayer(if (Math.abs(android.graphics.Color.luminance(c) - android.graphics.Color.luminance(Look.bg)) < 0.2f) 3f else 0f, 0f, 0f, Look.gray)
@@ -251,7 +272,7 @@ class BoardEditor(
         if (embedded) opts += "Pano sayfasını kaldır"
         a.choose(board.name, opts) { w ->
             when (opts[w]) {
-                "Yazıya çevir (Google Lens)" -> Yazi.start(a, board.strokes)
+                "Yazıya çevir (Google Lens)" -> Yazi.start(a, allInk())
                 "Yeni pano" -> a.ask("Yeni pano adı", "") { n ->
                     val nb = Board(Goals.newId(), n.ifBlank { "Pano ${Boards.list.size + 1}" })
                     Boards.list += nb; Boards.save(); onBoardsChanged()
@@ -359,9 +380,10 @@ class BoardEditor(
         val opts = mutableListOf("Öne getir", "Arkaya gönder")
         if (it.type == "note") { opts += "Görevlere ekle"; opts += "Düzenle"; opts += "Not rengi"; opts += "Yazı rengi"; opts += "Yazı boyu" }
         if (it.type == "img") { opts += "Döndür"; opts += "Kırp"; opts += "Tam ekran aç" }
+        if (it.type == "ink") { opts += "Yazıya çevir (Google Lens)"; opts += "Renk" }
         opts += "Kopyala"
         opts += "Sil"
-        a.choose(if (it.type == "img") "Resim" else "Not", opts) { w ->
+        a.choose(when (it.type) { "img" -> "Resim"; "ink" -> "El yazısı"; else -> "Not" }, opts) { w ->
             canvasView.snapshot()
             when (opts[w]) {
                 "Öne getir" -> { board.items.remove(it); board.items += it }
@@ -374,7 +396,9 @@ class BoardEditor(
                 "Döndür" -> rotate(it)
                 "Kırp" -> a.startActivity(Intent(a, CropActivity::class.java).putExtra("board", board.id).putExtra("item", it.id))
                 "Tam ekran aç" -> a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file))
-                "Kopyala" -> board.items += BItem(Goals.newId(), it.type, it.x + 0.04f, it.y + 0.04f, it.w, it.h, it.text, it.color, it.file, it.tc, it.fs)
+                "Yazıya çevir (Google Lens)" -> Yazi.start(a, Ink.toBoard(it))
+                "Renk" -> a.choose("Yazı rengi", Boards.PEN_NAMES.toList()) { c -> Ink.recolor(it, c); Boards.save(); canvasView.invalidate() }
+                "Kopyala" -> board.items += BItem(Goals.newId(), it.type, it.x + 0.04f, it.y + 0.04f, it.w, it.h, it.text, it.color, it.file, it.tc, it.fs, it.ink)
                 "Sil" -> { board.items.remove(it); canvasView.selected = null }
             }
             Boards.save(); canvasView.invalidate()
@@ -498,6 +522,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         val b = Board.from(JSONObject(json))
         board.items.clear(); board.items.addAll(b.items)
         board.strokes.clear(); board.strokes.addAll(b.strokes)
+        fresh.clear(); removeCallbacks(groupRun)
         selected = null
         onChange?.invoke(); invalidate()
     }
@@ -534,6 +559,12 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         drawing?.let { pts ->
             if (pts.size >= 2) Boards.drawStroke(c, Stroke(penColor, strokeW(), strokeA(), pts.toFloatArray()), u, livePaint, board.paper)
         }
+        padBox?.let { r ->
+            val d = resources.displayMetrics.density
+            val rr = RectF(r.left * u, r.top * u, r.right * u, r.bottom * u)
+            padPaint.style = Paint.Style.FILL; padPaint.color = Look.accent; padPaint.alpha = 22; c.drawRect(rr, padPaint)
+            padPaint.style = Paint.Style.STROKE; padPaint.alpha = 255; padPaint.strokeWidth = 1.8f * d; c.drawRect(rr, padPaint)
+        }
         selRect?.let { r ->
             val d = resources.displayMetrics.density
             val rr = RectF(minOf(r.left, r.right) * u, minOf(r.top, r.bottom) * u, maxOf(r.left, r.right) * u, maxOf(r.top, r.bottom) * u)
@@ -546,12 +577,41 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
 
     /** Birim cinsinden; sol/üst = başlangıç, sağ/alt = parmağın yeri */
     private var selRect: RectF? = null
-    var onSelection: ((List<Stroke>) -> Unit)? = null
+    var onSelection: ((List<Stroke>, List<BItem>) -> Unit)? = null
     private val selFill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val selLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; pathEffect = android.graphics.DashPathEffect(floatArrayOf(14f, 10f), 0f)
     }
     fun clearSelection() { if (selRect != null) { selRect = null; invalidate() } }
+
+    // ---------------------------------------------------------------- el yazısı blokları
+
+    private val fresh = ArrayList<Stroke>()
+    private val groupRun = Runnable { flushGroup() }
+
+    /** Kalem çizgisi ekler; kalemle yazılanlar kısa bir duraksamadan sonra yakınlarıyla tek parça olur */
+    fun addStroke(s: Stroke, group: Boolean) {
+        snapshot()
+        board.strokes += s
+        if (group) { fresh += s; removeCallbacks(groupRun); postDelayed(groupRun, 1200) }
+        onChange?.invoke(); invalidate()
+    }
+
+    fun flushGroup() {
+        removeCallbacks(groupRun)
+        if (fresh.isEmpty()) return
+        val l = fresh.toList(); fresh.clear()
+        if (Ink.group(board, l)) { onChange?.invoke(); invalidate() }
+    }
+
+    override fun onDetachedFromWindow() { flushGroup(); super.onDetachedFromWindow() }
+
+    // ---------------------------------------------------------------- yazma alanı kutusu
+
+    /** Yazma alanı açıkken panodaki hedef kutu (birim); dokunuş kutuyu taşır */
+    var padBox: RectF? = null
+    var onPadPlace: ((Float, Float) -> Unit)? = null
+    private val padPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private fun selectTouch(e: MotionEvent) {
         when (e.actionMasked) {
@@ -560,12 +620,14 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             MotionEvent.ACTION_UP -> {
                 val r = selRect ?: return
                 val box = RectF(minOf(r.left, r.right), minOf(r.top, r.bottom), maxOf(r.left, r.right), maxOf(r.top, r.bottom))
+                flushGroup()
                 val picked = Boards.strokesIn(board.strokes, box)
-                if (picked.isEmpty()) {
+                val blocks = board.items.filter { it.type == "ink" && box.contains(it.x + it.w / 2, it.y + it.h / 2) }
+                if (picked.isEmpty() && blocks.isEmpty()) {
                     selRect = null; invalidate()
                     if (box.width() > 0.02f || box.height() > 0.02f) context.toast("Seçtiğin alanda kalem yazısı yok")
                     else context.toast("Yazının çevresine parmağınla bir kutu çiz")
-                } else onSelection?.invoke(picked)
+                } else onSelection?.invoke(picked, blocks)
             }
             MotionEvent.ACTION_CANCEL -> clearSelection()
         }
@@ -584,7 +646,10 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             val it = board.items[i]
             val r = RectF(it.x * u, it.y * u, (it.x + it.w) * u, (it.y + it.h) * u)
             r.inset(-8f, -8f)
-            if (r.contains(x, y)) return it
+            if (!r.contains(x, y)) continue
+            // el yazısı: seçiliyse kutunun her yeri, değilse yalnızca mürekkebin yakını
+            if (it.type == "ink" && it !== selected && !Ink.hitsInk(it, x / u, y / u, 0.035f)) continue
+            return it
         }
         return null
     }
@@ -621,7 +686,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
 
         override fun onDoubleTap(e: MotionEvent): Boolean {
             val it = hit(e.x, e.y) ?: return false
-            if (it.type == "img") onOpenImage?.invoke(it) else onEditNote?.invoke(it)
+            if (it.type == "img") onOpenImage?.invoke(it) else if (it.type == "note") onEditNote?.invoke(it)
             return true
         }
 
@@ -658,6 +723,11 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             return true
         }
         parent?.requestDisallowInterceptTouchEvent(true)
+        if (padBox != null) {
+            // yazma alanı açık: panoya dokunmak kutuyu oraya taşır
+            if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) onPadPlace?.invoke(e.x / u, e.y / u)
+            return true
+        }
         when (mode) {
             PEN, MARKER -> drawTouch(e)
             LINE, RECT, CIRCLE -> shapeTouch(e)
@@ -679,10 +749,8 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             }
             MotionEvent.ACTION_UP -> {
                 val d = drawing ?: return
-                snapshot()
-                board.strokes += Stroke(penColor, strokeW(), strokeA(), d.toFloatArray())
                 drawing = null
-                onChange?.invoke(); invalidate()
+                addStroke(Stroke(penColor, strokeW(), strokeA(), d.toFloatArray()), mode == PEN)
             }
             MotionEvent.ACTION_CANCEL -> { drawing = null; invalidate() }
         }
@@ -724,7 +792,8 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 }
                 hitIt
             }
-            if (removed) { invalidate() }
+            val inkGone = Ink.erase(board, x, y, r)
+            if (removed || inkGone) { invalidate() }
         }
         if (e.actionMasked == MotionEvent.ACTION_UP) {
             val snap = pendingSnap
@@ -763,7 +832,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 val s = selected ?: return
                 if (resizing) {
                     val dx = (e.x - lastX) / u; val dy = (e.y - lastY) / u
-                    if (s.type == "img") {
+                    if (s.type == "img" || s.type == "ink") {
                         val ratio = s.h / s.w
                         s.w = (s.w + dx).coerceIn(0.04f, 1.6f); s.h = s.w * ratio
                     } else {
