@@ -27,7 +27,7 @@ class InkTest : DbTestBase() {
         val r = Board.from(b.toJson())
         assertEquals(3, r.items.first { it.ink.size == 3 }.ink.size)
         // silgi: bloğun bir harfi
-        assertTrue(Ink.erase(r, 0.19f, 0.115f, 0.01f))
+        assertTrue(Ink.erase(r, 0.18f, 0.10f, 0.01f))
         assertEquals(2, r.items.first { it.type == "ink" && it.x < 0.5f }.ink.size)
     }
 }
