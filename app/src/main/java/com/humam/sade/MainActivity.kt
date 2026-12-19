@@ -414,7 +414,7 @@ class MainActivity : BaseActivity() {
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Look.accent) }
             setOnClickListener {
                 buzz()
-                ask("Yeni pano adı (ör. Matematik, Ders programı)", "") { n ->
+                ask("Pano adı", "") { n ->
                     val nb = Board(Goals.newId(), n.ifBlank { "Pano ${Boards.list.size + 1}" })
                     Boards.list += nb; Boards.save(); onBoardsChanged(nb.id)
                 }
