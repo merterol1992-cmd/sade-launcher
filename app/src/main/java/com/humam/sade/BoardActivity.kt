@@ -47,6 +47,8 @@ class BoardEditor(
     fun setEditing(on: Boolean) {
         if (!embedded || editing == on) return
         editing = on
+        // başka panoda araç çubuğunun yeri değiştiyse buna da uygula
+        if (on && ::toolsBox.isInitialized && toolPos != Db.flagInt("toolPos")) placeTools(Db.flagInt("toolPos"))
         if (!on) { pad?.close(); canvasView.flushGroup() }
         editViews.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
         doneTv?.visibility = if (on) View.VISIBLE else View.GONE
@@ -58,6 +60,35 @@ class BoardEditor(
     }
     private val toolBtns = HashMap<Int, TextView>()
     private val menuBtns = ArrayList<Pair<TextView, () -> Boolean>>()
+    private lateinit var toolsBox: LinearLayout
+    private lateinit var middle: LinearLayout
+    private var toolsScroll: View? = null
+    /** Araç çubuğunun yeri: 0 altta, 1 üstte, 2 solda, 3 sağda */
+    private var toolPos = 0
+    val TOOL_POS = arrayOf("Altta", "Üstte", "Solda", "Sağda")
+
+    /** Araç çubuğunu ekranın bir kenarına yerleştirir (yan kenarda dikey, alt/üstte yatay) */
+    private fun placeTools(pos: Int) {
+        toolPos = pos.coerceIn(0, 3)
+        toolsScroll?.let { (it.parent as? ViewGroup)?.removeView(it); editViews.remove(it) }
+        (toolsBox.parent as? ViewGroup)?.removeView(toolsBox)
+        val vertical = toolPos >= 2
+        toolsBox.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        toolsBox.gravity = if (vertical) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
+        if (vertical) toolsBox.setPadding(dp(2), dp(4), dp(2), dp(4)) else toolsBox.setPadding(dp(12), dp(2), dp(12), dp(6))
+        val sc: ViewGroup = if (vertical) android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false }
+            else HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false }
+        sc.addView(toolsBox)
+        when (toolPos) {
+            0 -> root.addView(sc, root.indexOfChild(middle) + 1)
+            1 -> root.addView(sc, root.indexOfChild(middle))
+            2 -> middle.addView(sc, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            else -> middle.addView(sc, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        sc.visibility = if (!embedded || editing) View.VISIBLE else View.GONE
+        editViews += sc
+        toolsScroll = sc
+    }
     private var lastShape = Db.flagInt("lastShape").takeIf { it in BoardView.SHAPES } ?: BoardView.RECT
     private lateinit var palette: LinearLayout
     private val dots = ArrayList<View>()
@@ -76,8 +107,8 @@ class BoardEditor(
         setMode(BoardView.PEN)
         val p = WritePad(a, board, canvasView, onClose = { pad = null; paintTools() }, onColor = { pickColor(it) })
         pad = p
-        val at = root.indexOfChild(canvasView) + 1
-        root.addView(p, at, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val col = canvasView.parent as LinearLayout
+        col.addView(p, col.indexOfChild(canvasView) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         p.open()
     }
     private lateinit var sizeBtn: TextView
@@ -125,6 +156,7 @@ class BoardEditor(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(2), dp(12), dp(6))
         }
+        toolsBox = tools
         fun tool(id: Int, t: String) {
             val v = a.label(t, 15f).apply {
                 setPadding(dp(11), dp(8), dp(11), dp(8))
@@ -172,7 +204,7 @@ class BoardEditor(
             setOnClickListener { a.buzz(); Yazi.start(a, allInk()) }
         })
         // araçlar ve renkler altta: başparmakla ulaşmak kolay
-        val toolsRow = HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(tools) }.also { editViews += it }
+
         // renk paleti: renkli yuvarlaklar
         // renkler her zaman görünür; seçili olan halkalı. Dokununca kalem o renkle hazır olur.
         palette = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(6), dp(12), dp(2)) }
@@ -194,10 +226,15 @@ class BoardEditor(
             onFocusBack = { Yazi.onBack(a, board) { invalidate() } }
             onSelection = { sel -> selectionMenu(sel) }
         }
-        root.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+        // orta: [sol araçlar] [pano + yazma alanı] [sağ araçlar]; üst/alt araçlar bunun üstünde/altında
+        val column = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
             setMargins(dp(4), dp(2), dp(4), dp(2))
         })
-        root.addView(toolsRow)
+        middle = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+        middle.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        root.addView(middle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        placeTools(Db.flagInt("toolPos"))
         root.addView(a.label(
             "", 11.5f, Look.dim
         ).apply {
@@ -333,10 +370,17 @@ class BoardEditor(
         build(box) { pw.dismiss() }
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val loc = IntArray(2); anchor.getLocationInWindow(loc)
-        val ww = a.window.decorView.width
-        val x = loc[0].coerceAtMost(ww - box.measuredWidth - dp(8)).coerceAtLeast(dp(8))
-        val y = (loc[1] - box.measuredHeight - dp(6)).coerceAtLeast(dp(8))
-        pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
+        val ww = a.window.decorView.width; val wh = a.window.decorView.height
+        // menü araç çubuğunun panoya bakan tarafında açılır
+        val (x, y) = when (toolPos) {
+            1 -> loc[0] to loc[1] + anchor.height + dp(6)
+            2 -> loc[0] + anchor.width + dp(6) to loc[1]
+            3 -> loc[0] - box.measuredWidth - dp(6) to loc[1]
+            else -> loc[0] to loc[1] - box.measuredHeight - dp(6)
+        }
+        pw.showAtLocation(anchor, Gravity.NO_GRAVITY,
+            x.coerceAtMost(ww - box.measuredWidth - dp(8)).coerceAtLeast(dp(8)),
+            y.coerceAtMost(wh - box.measuredHeight - dp(8)).coerceAtLeast(dp(8)))
     }
 
     private fun title(box: LinearLayout, t: String) = box.addView(a.label(t, 13f, Look.gray).apply { setPadding(dp(2), 0, 0, dp(8)) })
@@ -403,7 +447,7 @@ class BoardEditor(
     }
 
     private fun boardMenu() {
-        val opts = mutableListOf("Boyut: ${Boards.SIZE_LABELS[board.size.coerceIn(0, 5)]}", "Resim olarak kaydet", "Yazdır / PDF",
+        val opts = mutableListOf("Boyut: ${Boards.SIZE_LABELS[board.size.coerceIn(0, 5)]}", "Araç çubuğu: ${TOOL_POS[toolPos]}", "Resim olarak kaydet", "Yazdır / PDF",
             "Yazıya çevir (Google Lens)", "Temizle…", "Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
         if (embedded) opts += "Tam ekran aç"
         opts += "Bu panoyu sil"
@@ -412,6 +456,9 @@ class BoardEditor(
             when (opts[w]) {
                 "Yazıya çevir (Google Lens)" -> Yazi.start(a, allInk())
                 "Resim olarak kaydet" -> { canvasView.flushGroup(); PanoExport.saveImage(a, board) }
+                opts[1] -> a.choose("Araç çubuğu nerede olsun?", TOOL_POS.toList()) { p ->
+                    Db.setFlagInt("toolPos", p); placeTools(p)
+                }
                 "Yazdır / PDF" -> { canvasView.flushGroup(); PanoExport.print(a, board) }
                 opts[0] -> a.choose("Pano boyutu", listOf(
                     "Ekran · telefon genişliği, aşağı uzar", "A4 dikey", "A4 yatay", "A3 dikey", "A3 yatay",
