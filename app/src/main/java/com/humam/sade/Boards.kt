@@ -35,11 +35,20 @@ class BItem(
     fun copy() = BItem(id, type, x, y, w, h, text, color, file, tc, fs, ink)
 }
 
-class Stroke(val color: Int, val width: Float, val alpha: Int, val pts: FloatArray)
+class Stroke(val color: Int, val width: Float, val alpha: Int, val pts: FloatArray) {
+    /** Kapladığı alan (birim); ekranda görünmeyenler hiç çizilmesin diye */
+    val box: RectF by lazy {
+        val r = RectF(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE); val h = width / 2; var i = 0
+        while (i + 1 < pts.size) { r.left = minOf(r.left, pts[i] - h); r.right = maxOf(r.right, pts[i] + h); r.top = minOf(r.top, pts[i + 1] - h); r.bottom = maxOf(r.bottom, pts[i + 1] + h); i += 2 }
+        r
+    }
+}
 
 class Board(val id: Long, var name: String) {
     /** Zemin: 0 tema, 1 siyah, 2 beyaz kâğıt, 3 krem */
     var bg = 0
+    /** Boyut: 0 ekran, 1 A4 dikey, 2 A4 yatay, 3 A3 dikey, 4 A3 yatay, 5 sonsuz */
+    var size = 0
     /** Zemin açık renk mi (otomatik kalem/yazı rengi için) */
     val paper: Boolean get() = when (bg) { 1 -> false; 2, 3 -> true; else -> Look.light }
     val items = mutableListOf<BItem>()
@@ -53,13 +62,14 @@ class Board(val id: Long, var name: String) {
                 .put("tc", it.tc).put("fs", it.fs).apply { if (it.ink.isNotEmpty()) put("k", strokesJson(it.ink, 100000.0)) })
         }
         val sa = strokesJson(strokes, 10000.0)
-        return JSONObject().put("id", id).put("n", name).put("i", ia).put("s", sa).put("bg", bg)
+        return JSONObject().put("id", id).put("n", name).put("i", ia).put("s", sa).put("bg", bg).put("sz", size)
     }
 
     companion object {
         fun from(o: JSONObject): Board {
             val b = Board(o.getLong("id"), o.optString("n", "Pano"))
             b.bg = if (o.has("bg")) o.optInt("bg") else if (o.optBoolean("pp")) 2 else 0
+            b.size = o.optInt("sz")
             val ia = o.optJSONArray("i") ?: JSONArray()
             for (k in 0 until ia.length()) {
                 val i = ia.getJSONObject(k)
@@ -187,14 +197,18 @@ object Boards {
     fun dotColor(b: Board): Int = when (b.bg) { 1 -> Color.rgb(38, 38, 38); 2 -> Color.rgb(222, 222, 216); 3 -> Color.rgb(226, 216, 194); else -> Look.cardStroke }
 
     /** Panoyu verilen genişlikte çizer (düzenleyici ve önizleme ortak). */
-    fun draw(ctx: Context, c: Canvas, b: Board, widthPx: Int, selected: BItem? = null) {
+    fun draw(ctx: Context, c: Canvas, b: Board, widthPx: Int, selected: BItem? = null, vis: RectF? = null, textU: Float? = null) {
         val u = widthPx.toFloat()
+        // büyütülmüş çizimde (dışa aktarma, büyüteç) yazı ve köşeler ekrandaki oranda kalsın
+        val tk = if (textU != null && textU > 0f) u / textU else 1f
         val img = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(26, 26, 26) }
         val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-        val d = ctx.resources.displayMetrics.density
+        val d0 = ctx.resources.displayMetrics.density
+        val d = d0 * tk
         for (it in b.items) {
+            if (vis != null && (it.x > vis.right || it.x + it.w < vis.left || it.y > vis.bottom || it.y + it.h < vis.top)) continue
             val r = RectF(it.x * u, it.y * u, (it.x + it.w) * u, (it.y + it.h) * u)
             if (it.type == "ink") {
                 for (s in Ink.toBoard(it)) drawStroke(c, s, u, inkPaint, b.paper)
@@ -217,7 +231,7 @@ object Boards {
                 }
                 tp.color = if (it.tc in 1 until TEXT_COLORS.size) TEXT_COLORS[it.tc]
                     else if (clear) (if (b.paper) Color.rgb(26, 26, 26) else Color.WHITE) else Color.rgb(26, 26, 26)
-                tp.textSize = (0.045f * u).coerceIn(11 * d, 22 * d) * SIZE_F[it.fs.coerceIn(0, SIZE_F.size - 1)]
+                tp.textSize = (0.045f * u / tk).coerceIn(11 * d0, 22 * d0) * tk * SIZE_F[it.fs.coerceIn(0, SIZE_F.size - 1)]
                 val pad = if (clear) 0.01f * u else (0.03f * u).coerceAtMost(r.height() * 0.2f)
                 val lw = (r.width() - 2 * pad).toInt().coerceAtLeast(10)
                 val lineH = tp.fontSpacing * 1.15f
@@ -247,7 +261,44 @@ object Boards {
         val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
-        for (s in b.strokes) drawStroke(c, s, u, sp, b.paper)
+        for (s in b.strokes) {
+            if (vis != null && !RectF.intersects(s.box, vis)) continue
+            drawStroke(c, s, u, sp, b.paper)
+        }
+    }
+
+    // ---------------------------------------------------------------- boyut
+
+    val SIZE_LABELS = arrayOf("Ekran", "A4 dikey", "A4 yatay", "A3 dikey", "A3 yatay", "Sonsuz")
+    /** Sabit boyutlu panolar (birim; 1 = ekran genişliği) */
+    fun fixedDims(b: Board): Pair<Float, Float>? = when (b.size) {
+        1 -> 1f to 1.4142f; 2 -> 1.4142f to 1f; 3 -> 1.4142f to 2f; 4 -> 2f to 1.4142f; else -> null
+    }
+
+    /** İçeriğin sağ ve alt sınırı (birim) */
+    fun contentEnd(b: Board): Pair<Float, Float> {
+        var r = 0f; var bt = 0f
+        for (it in b.items) { r = maxOf(r, it.x + it.w); bt = maxOf(bt, it.y + it.h) }
+        for (s in b.strokes) { r = maxOf(r, s.box.right); bt = maxOf(bt, s.box.bottom) }
+        return r to bt
+    }
+
+    /** Dışa aktarılacak alan: sabit boyutta sayfanın tamamı, değilse içerik */
+    fun exportArea(b: Board): RectF {
+        fixedDims(b)?.let { return RectF(0f, 0f, it.first, it.second) }
+        val (r, bt) = contentEnd(b)
+        return RectF(0f, 0f, maxOf(1f, r + 0.03f), maxOf(0.3f, bt + 0.03f))
+    }
+
+    /** Panonun (ya da alanın) yüksek çözünürlüklü resmi */
+    fun render(ctx: Context, b: Board, area: RectF, longSide: Int = 3000): Bitmap {
+        val ppu = longSide / maxOf(area.width(), area.height())
+        val bmp = Bitmap.createBitmap((area.width() * ppu).toInt().coerceAtLeast(1), (area.height() * ppu).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(if (b.bg == 0) (if (Look.light) PAPER else Color.rgb(24, 24, 24)) else bgColor(b))
+        c.translate(-area.left * ppu, -area.top * ppu)
+        draw(ctx, c, b, ppu.toInt(), textU = ctx.resources.displayMetrics.widthPixels.toFloat())
+        return bmp
     }
 
     fun drawStroke(c: Canvas, s: Stroke, u: Float, sp: Paint, paper: Boolean = false) {

@@ -279,13 +279,22 @@ class BoardEditor(
     }
 
     private fun boardMenu() {
-        val opts = mutableListOf("Yazıya çevir (Google Lens)", "Temizle…", "Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
+        val opts = mutableListOf("Boyut: ${Boards.SIZE_LABELS[board.size.coerceIn(0, 5)]}", "Resim olarak kaydet", "Yazdır / PDF",
+            "Yazıya çevir (Google Lens)", "Temizle…", "Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
         if (embedded) opts += "Tam ekran aç"
         opts += "Bu panoyu sil"
         if (embedded) opts += "Pano sayfasını kaldır"
         a.choose(board.name, opts) { w ->
             when (opts[w]) {
                 "Yazıya çevir (Google Lens)" -> Yazi.start(a, allInk())
+                "Resim olarak kaydet" -> { canvasView.flushGroup(); PanoExport.saveImage(a, board) }
+                "Yazdır / PDF" -> { canvasView.flushGroup(); PanoExport.print(a, board) }
+                opts[0] -> a.choose("Pano boyutu", listOf(
+                    "Ekran · telefon genişliği, aşağı uzar", "A4 dikey", "A4 yatay", "A3 dikey", "A3 yatay",
+                    "Sonsuz · yazdıkça sağa ve aşağı büyür")) { k ->
+                    board.size = k; Boards.save(); canvasView.resetView()
+                    if (k != 0) a.toast("İki parmakla uzaklaşınca panonun tamamı görünür")
+                }
                 "Yeni pano" -> newBoard()
                 "Adını değiştir" -> rename()
                 "Tam ekran aç" -> a.startActivity(Intent(a, BoardActivity::class.java).putExtra("id", board.id))
@@ -538,24 +547,43 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val chipText = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    /** Panonun sanal yüksekliği (px, yakınlık 1'de): görünenden uzunsa aşağı kaydırılabilir */
-    private fun virtualH(): Float {
-        val bottom = maxOf(board.items.maxOfOrNull { it.y + it.h } ?: 0f, board.strokes.maxOfOrNull { s -> var m = 0f; var i = 1; while (i < s.pts.size) { m = maxOf(m, s.pts[i]); i += 2 }; m } ?: 0f)
-        return maxOf(height.toFloat(), (bottom + 0.35f) * u)
+    /**
+     * Panonun boyutu (birim). Ekran: genişlik 1, içerik aşağı uzadıkça uzar.
+     * A4/A3: sabit sayfa. Sonsuz: içerik sağa ve aşağı gittikçe pano da büyür.
+     */
+    fun dims(): Pair<Float, Float> {
+        Boards.fixedDims(board)?.let { return it }
+        val viewH = height / u
+        val (r, bt) = Boards.contentEnd(board)
+        return if (board.size == 5) maxOf(1f, r + 0.6f) to maxOf(viewH, bt + 0.6f)
+        else 1f to maxOf(viewH, bt + 0.35f)
+    }
+
+    /** En uzak yakınlık: sabit ve sonsuz panoda tamamı ekrana sığar; ekran panosunda 1 */
+    private fun minZoom(): Float {
+        if (board.size == 0) return 1f
+        val (bw, bh) = dims()
+        return minOf(1f, width / (bw * u), height / (bh * u)).coerceAtLeast(0.1f)
     }
 
     private fun clampView() {
-        zoom = zoom.coerceIn(1f, 5f)
-        panX = panX.coerceIn(width - width * zoom, 0f)
-        panY = panY.coerceIn(minOf(0f, height - virtualH() * zoom), 0f)
+        zoom = zoom.coerceIn(minZoom(), 5f)
+        val (bw, bh) = dims()
+        val cw = bw * u * zoom; val ch = bh * u * zoom
+        panX = if (cw <= width) (width - cw) / 2 else panX.coerceIn(width - cw, 0f)
+        panY = if (ch <= height) (if (board.size == 0) 0f else (height - ch) / 2) else panY.coerceIn(height - ch, 0f)
         viewM.reset(); viewM.postScale(zoom, zoom); viewM.postTranslate(panX, panY); viewM.invert(invM)
     }
 
-    fun resetView() { zoom = 1f; panX = 0f; panY = 0f; clampView(); invalidate() }
+    /** Ekranda görünen bölge (birim) */
+    private fun visible(): RectF = RectF(-panX / zoom / u, -panY / zoom / u, (width - panX) / zoom / u, (height - panY) / zoom / u)
+
+    /** "Sığdır": panonun tamamı (ekran panosunda genişlik) görünür */
+    fun resetView() { zoom = minZoom(); panX = 0f; panY = 0f; clampView(); invalidate() }
 
     private val boardScaler = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
-            val nz = (zoom * d.scaleFactor).coerceIn(1f, 5f)
+            val nz = (zoom * d.scaleFactor).coerceIn(minZoom(), 5f)
             val fx = d.focusX; val fy = d.focusY
             panX = fx - (fx - panX) * (nz / zoom); panY = fy - (fy - panY) * (nz / zoom)
             zoom = nz
@@ -620,20 +648,28 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     // ---------------------------------------------------------------- çizim
 
     override fun onDraw(c: Canvas) {
-        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
         clampView()
+        val (bw, bh) = dims()
+        val fixed = Boards.fixedDims(board) != null
+        if (fixed) {
+            // sayfa: dışı koyu, sayfa kenarlı
+            c.drawColor(if (Look.light) Color.rgb(214, 214, 210) else Color.rgb(12, 12, 12))
+        } else c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
         c.save()
         c.concat(viewM)
-        // ince nokta ızgarası
+        if (fixed) c.drawRect(0f, 0f, bw * u, bh * u, bgPaint)
+        // ince nokta ızgarası (yalnızca görünen kısım)
+        val vis = visible()
         val step = u / 20f
-        var y = step
-        val vh = virtualH()
-        while (y < vh) {
-            var x = step
-            while (x < width) { c.drawCircle(x, y, 1.2f, dotPaint); x += step }
+        val x0 = maxOf(step, (Math.floor((vis.left * u / step).toDouble()).toFloat() + 1) * step)
+        var y = maxOf(step, (Math.floor((vis.top * u / step).toDouble()).toFloat() + 1) * step)
+        val xEnd = minOf(bw * u, vis.right * u); val yEnd = minOf(bh * u, vis.bottom * u)
+        if ((xEnd - x0) / step * (yEnd - y) / step < 6000) while (y < yEnd) {
+            var x = x0
+            while (x < xEnd) { c.drawCircle(x, y, 1.2f / zoom.coerceAtMost(1f), dotPaint); x += step }
             y += step
         }
-        Boards.draw(context, c, board, width, if (mode == MOVE) selected else null)
+        Boards.draw(context, c, board, width, if (mode == MOVE) selected else null, vis)
         drawing?.let { pts ->
             if (pts.size >= 2) Boards.drawStroke(c, Stroke(penColor, strokeW(), strokeA(), pts.toFloatArray()), u, livePaint, board.paper)
         }
@@ -652,7 +688,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         c.restore()
         onDrawn?.invoke()
         // yakınlaştırılmışken: köşede yüzde ve "Sığdır"
-        if (zoom > 1.01f || panY < -1f) {
+        if (zoom > minZoom() + 0.01f || (board.size == 0 && panY < -1f)) {
             val d = resources.displayMetrics.density
             val t = "%${Math.round(zoom * 100)} · Sığdır"
             chipText.textSize = 12 * d; chipText.color = Look.bg

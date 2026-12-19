@@ -116,7 +116,7 @@ class WritePad(
     }
 
     private fun place() {
-        bx = bx.coerceIn(0f, maxOf(0f, 1f - boxW)); by = by.coerceAtLeast(0f)
+        bx = bx.coerceIn(0f, maxOf(0f, canvas.dims().first - boxW)); by = by.coerceAtLeast(0f)
         canvas.padBox = RectF(bx, by, bx + boxW, by + boxH)
         canvas.invalidate(); surface.invalidate()
     }
@@ -179,7 +179,8 @@ class WritePad(
             val ppu = 1f / k()
             c.save()
             c.translate(-bx * ppu, -by * ppu)
-            Boards.draw(context, c, board, ppu.toInt().coerceAtLeast(1))
+            Boards.draw(context, c, board, ppu.toInt().coerceAtLeast(1),
+                vis = RectF(bx - 0.05f, by - 0.05f, bx + boxW + 0.05f, by + boxH + 0.05f), textU = canvas.width.toFloat())
             c.restore()
             cur?.let { l ->
                 if (l.size < 2) return@let
