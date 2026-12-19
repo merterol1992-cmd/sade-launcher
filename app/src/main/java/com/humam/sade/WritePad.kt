@@ -181,6 +181,8 @@ class WritePad(
             c.translate(-bx * ppu, -by * ppu)
             Boards.draw(context, c, board, ppu.toInt().coerceAtLeast(1),
                 vis = RectF(bx - 0.05f, by - 0.05f, bx + boxW + 0.05f, by + boxH + 0.05f), textU = canvas.width.toFloat())
+            // silgi, şekil, seçim gibi araçların o anki izi
+            canvas.drawLive(c, ppu, ppu / canvas.width.coerceAtLeast(1))
             c.restore()
             cur?.let { l ->
                 if (l.size < 2) return@let
@@ -194,6 +196,14 @@ class WritePad(
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
             parent?.requestDisallowInterceptTouchEvent(true)
+            // kalem dışındaki araçlar (silgi, fosforlu, şekil, seç, kova, taşı) alanın içinde de çalışır
+            if (canvas.mode != BoardView.PEN) {
+                val u = canvas.width.toFloat()
+                val m = android.graphics.Matrix().apply { setScale(k() * u, k() * u); postTranslate(bx * u, by * u) }
+                canvas.padTouch(e, m, 1f / (k() * u))
+                invalidate()
+                return true
+            }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { cur = arrayListOf(e.x, e.y); invalidate() }
                 MotionEvent.ACTION_MOVE -> {

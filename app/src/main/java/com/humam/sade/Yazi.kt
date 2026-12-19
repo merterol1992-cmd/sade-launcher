@@ -31,7 +31,7 @@ object Yazi {
 
     /** Kalem izlerini (fosforlu hariç) beyaz zemine kalın koyu mürekkeple, kırpılmış olarak çizer. */
     fun render(strokes: List<Stroke>): Bitmap? {
-        val ink = strokes.filter { it.alpha >= 200 && it.pts.size >= 2 }
+        val ink = strokes.filter { it.alpha >= 200 && it.pts.size >= 2 && !it.fill }
         if (ink.isEmpty()) return null
         var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
         for (s in ink) { var i = 0; while (i + 1 < s.pts.size) {

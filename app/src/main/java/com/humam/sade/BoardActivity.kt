@@ -57,6 +57,8 @@ class BoardEditor(
         if (on) a.buzz()
     }
     private val toolBtns = HashMap<Int, TextView>()
+    private val menuBtns = ArrayList<Pair<TextView, () -> Boolean>>()
+    private var lastShape = Db.flagInt("lastShape").takeIf { it in BoardView.SHAPES } ?: BoardView.RECT
     private lateinit var palette: LinearLayout
     private val dots = ArrayList<View>()
     private var pad: WritePad? = null
@@ -143,23 +145,20 @@ class BoardEditor(
         })
         tool(BoardView.MOVE, "Taşı")
         tool(BoardView.SELECT, "Seç")
-        tool(BoardView.PEN, "Kalem")
-        tool(BoardView.MARKER, "Fosforlu")
-        tool(BoardView.LINE, "╱")
-        tool(BoardView.RECT, "□")
-        tool(BoardView.CIRCLE, "○")
+        // menülü araçlar: dokununca o araç seçilir ve küçük bir menü açılır; renk seçilince kapanır
+        fun menuTool(t: String, on: () -> Boolean, click: (View) -> Unit) {
+            val v = a.label(t, 15f).apply { setPadding(dp(11), dp(8), dp(11), dp(8)); setOnClickListener { a.buzz(); click(this) } }
+            menuBtns += v to on
+            tools.addView(v)
+        }
+        menuTool("● Kalem", { canvasView.mode == BoardView.PEN }) { setMode(BoardView.PEN); penMenu(it, "Kalem") }
+        menuTool("● Fosforlu", { canvasView.mode == BoardView.MARKER }) { setMode(BoardView.MARKER); penMenu(it, "Fosforlu") }
+        menuTool("Şekil ▾", { canvasView.mode in BoardView.SHAPES }) {
+            if (canvasView.mode !in BoardView.SHAPES) setMode(lastShape); shapeMenu(it)
+        }
+        menuTool("Kova ▾", { canvasView.mode == BoardView.FILL }) { setMode(BoardView.FILL); fillMenu(it) }
         tool(BoardView.ERASE, "Silgi")
-        colorBtn = a.label("●", 22f).apply {
-            setPadding(dp(12), dp(4), dp(12), dp(4))
-            setOnClickListener { palette.visibility = if (palette.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
-            visibility = View.GONE
-        }
-        tools.addView(colorBtn)
-        sizeBtn = a.label("", 15f).apply {
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            setOnClickListener { canvasView.size = (canvasView.size + 1) % 4; Db.setFlagInt("penSize", canvasView.size + 1); paintTools() }
-        }
-        tools.addView(sizeBtn)
+        colorBtn = a.label("", 1f)
         tools.addView(a.label("↶", 22f).apply {
             setPadding(dp(14), dp(4), dp(10), dp(4))
             setOnClickListener { canvasView.undo() }
@@ -198,7 +197,6 @@ class BoardEditor(
         root.addView(canvasView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
             setMargins(dp(4), dp(2), dp(4), dp(2))
         })
-        root.addView(paletteRow)
         root.addView(toolsRow)
         root.addView(a.label(
             "", 11.5f, Look.dim
@@ -236,7 +234,7 @@ class BoardEditor(
                         canvasView.snapshot()
                         val off = 0.05f
                         val copies = sel.items.map { it.copy().let { c -> BItem(Goals.newId(), c.type, c.x + off, c.y + off, c.w, c.h, c.text, c.color, c.file, c.tc, c.fs, c.ink) } } +
-                            (if (hasInk) listOf(Ink.make(Goals.newId(), sel.strokes.map { s -> Stroke(s.color, s.width, s.alpha, FloatArray(s.pts.size) { k -> s.pts[k] + off }) })) else emptyList())
+                            (if (hasInk) listOf(Ink.make(Goals.newId(), sel.strokes.map { s -> Stroke(s.color, s.width, s.alpha, FloatArray(s.pts.size) { k -> s.pts[k] + off }, s.fill) })) else emptyList())
                         board.items += copies; Boards.save()
                         startGroup(copies)
                         a.toast("Kopya hazır: sürükleyip yerleştir")
@@ -296,6 +294,15 @@ class BoardEditor(
 
     private fun paintTools() {
         if (::sizeBtn.isInitialized) sizeBtn.text = arrayOf("İnce", "Orta", "Kalın", "Çok kalın")[canvasView.size.coerceIn(0, 3)]
+        val pc = Boards.penColor(canvasView.penColor, board.paper)
+        for ((v, isOn) in menuBtns) {
+            val on = isOn()
+            v.setTextColor(if (on) Look.bg else Look.fg)
+            v.background = if (on) android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Look.fg) } else null
+            // ● işareti seçili rengi gösterir
+            val t = v.text.toString()
+            if (t.startsWith("●")) v.text = android.text.SpannableString(t).apply { setSpan(android.text.style.ForegroundColorSpan(pc), 0, 1, 0) }
+        }
         for ((id, v) in toolBtns) {
             val on = id == canvasView.mode
             v.setTextColor(if (on) Look.bg else Look.fg)
@@ -312,6 +319,78 @@ class BoardEditor(
         val c = Boards.penColor(canvasView.penColor, board.paper)
         colorBtn.setTextColor(c)
         colorBtn.setShadowLayer(if (Math.abs(android.graphics.Color.luminance(c) - android.graphics.Color.luminance(Look.bg)) < 0.2f) 3f else 0f, 0f, 0f, Look.gray)
+    }
+
+    // ---------------------------------------------------------------- araç menüleri
+
+    private fun popup(anchor: View, build: (LinearLayout, () -> Unit) -> Unit) {
+        val box = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Look.card); setStroke(dp(1), Look.cardStroke) }
+        }
+        val pw = android.widget.PopupWindow(box, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        pw.isOutsideTouchable = true; pw.elevation = dp(10).toFloat()
+        build(box) { pw.dismiss() }
+        box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val loc = IntArray(2); anchor.getLocationInWindow(loc)
+        val ww = a.window.decorView.width
+        val x = loc[0].coerceAtMost(ww - box.measuredWidth - dp(8)).coerceAtLeast(dp(8))
+        val y = (loc[1] - box.measuredHeight - dp(6)).coerceAtLeast(dp(8))
+        pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
+    }
+
+    private fun title(box: LinearLayout, t: String) = box.addView(a.label(t, 13f, Look.gray).apply { setPadding(dp(2), 0, 0, dp(8)) })
+
+    /** Renkler (6'lı sıralar); dokununca seçilir ve menü kapanır */
+    private fun colors(box: LinearLayout, close: () -> Unit) {
+        var row: LinearLayout? = null
+        for (i in Boards.PEN_COLORS.indices) {
+            if (i % 6 == 0) { row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, dp(3)) }; box.addView(row) }
+            row!!.addView(View(a).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Boards.penColor(i, board.paper))
+                    if (i == canvasView.penColor) setStroke(dp(3), Look.accent) else setStroke(dp(1), Look.cardStroke)
+                }
+                setOnClickListener { pickColor(i); close() }
+            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) })
+        }
+    }
+
+    /** Seçenek düğmeleri sırası (kalınlık, şekil): seçili olan dolu */
+    private fun chips(box: LinearLayout, names: List<String>, sel: () -> Int, pick: (Int) -> Unit) {
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(2), 0, dp(10)) }
+        val views = ArrayList<TextView>()
+        fun paint() = views.forEachIndexed { i, v ->
+            val on = i == sel()
+            v.setTextColor(if (on) Look.bg else Look.fg)
+            v.background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(14).toFloat(); if (on) setColor(Look.fg) else setStroke(dp(1), Look.cardStroke) }
+        }
+        names.forEachIndexed { i, n ->
+            row.addView(a.label(n, 15f).apply {
+                setPadding(dp(11), dp(7), dp(11), dp(7)); setOnClickListener { a.buzz(); pick(i); paint() }
+            }.also { views += it }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
+        }
+        paint(); box.addView(row)
+    }
+
+    private fun sizes(box: LinearLayout) = chips(box, listOf("İnce", "Orta", "Kalın", "Çok kalın"), { canvasView.size }) {
+        canvasView.size = it; Db.setFlagInt("penSize", it + 1); paintTools()
+    }
+
+    private fun penMenu(anchor: View, t: String) = popup(anchor) { box, close -> title(box, "$t · kalınlık"); sizes(box); title(box, "Renk"); colors(box, close) }
+
+    private fun shapeMenu(anchor: View) = popup(anchor) { box, close ->
+        title(box, "Şekil · sürükleyerek çiz")
+        chips(box, listOf("╱", "→", "□", "○", "△", "☆"), { BoardView.SHAPES.indexOf(canvasView.mode) }) {
+            lastShape = BoardView.SHAPES[it]; Db.setFlagInt("lastShape", lastShape); setMode(lastShape)
+        }
+        title(box, "Kalınlık"); sizes(box)
+        title(box, "Renk"); colors(box, close)
+    }
+
+    private fun fillMenu(anchor: View) = popup(anchor) { box, close ->
+        title(box, "Kova · şeklin içine dokun")
+        colors(box, close)
     }
 
     fun newBoard() = a.ask("Pano adı", "") { n ->
@@ -513,6 +592,8 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         const val LINE = 4; const val RECT = 5; const val CIRCLE = 6; const val SELECT = 7
         /** Seçilenleri birlikte sürükleme (Seç › Taşı / Kopyala) */
         const val GROUP = 8
+        const val FILL = 9; const val ARROW = 10; const val TRI = 11; const val STAR = 12
+        val SHAPES = intArrayOf(LINE, ARROW, RECT, CIRCLE, TRI, STAR)
 
         /** Kenarları sık noktalarla doldurur ki yumuşatma köşeleri yuvarlamasın. */
         fun shapePoints(kind: Int, x0: Float, y0: Float, x1: Float, y1: Float): FloatArray {
@@ -521,8 +602,28 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 val n = 24
                 for (i in 0 until n) { val t = i / n.toFloat(); out += ax + (bx - ax) * t; out += ay + (by - ay) * t }
             }
+            fun poly(vararg p: Float) { var i = 0; while (i + 3 < p.size) { seg(p[i], p[i + 1], p[i + 2], p[i + 3]); i += 2 }; out += p[p.size - 2]; out += p[p.size - 1] }
             when (kind) {
                 LINE -> { out += x0; out += y0; out += x1; out += y1 }
+                ARROW -> {
+                    val ang = Math.atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())
+                    val len = hypot(x1 - x0, y1 - y0); val h = (len * 0.28f).coerceIn(0.015f, 0.08f)
+                    val ax = x1 - h * Math.cos(ang - 0.45).toFloat(); val ay = y1 - h * Math.sin(ang - 0.45).toFloat()
+                    val bx = x1 - h * Math.cos(ang + 0.45).toFloat(); val by = y1 - h * Math.sin(ang + 0.45).toFloat()
+                    poly(x0, y0, x1, y1, ax, ay, x1, y1, bx, by)
+                }
+                TRI -> poly((x0 + x1) / 2, y0, x1, y1, x0, y1, (x0 + x1) / 2, y0)
+                STAR -> {
+                    val cx = (x0 + x1) / 2; val cy = (y0 + y1) / 2
+                    val rx = abs(x1 - x0) / 2; val ry = abs(y1 - y0) / 2
+                    val p = FloatArray(22)
+                    for (i in 0..10) {
+                        val r = if (i % 2 == 0) 1f else 0.42f
+                        val t = -Math.PI / 2 + Math.PI * i / 5
+                        p[2 * i] = cx + rx * r * Math.cos(t).toFloat(); p[2 * i + 1] = cy + ry * r * Math.sin(t).toFloat()
+                    }
+                    poly(*p)
+                }
                 RECT -> {
                     seg(x0, y0, x1, y0); seg(x1, y0, x1, y1); seg(x1, y1, x0, y1); seg(x0, y1, x0, y0)
                     out += x0; out += y0
@@ -715,6 +816,82 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
 
     // ---------------------------------------------------------------- çizim
 
+    /**
+     * Yarım kalan çizgi, şekil önizlemesi, seçim kutusu ve birlikte taşınanlar.
+     * uu: birim başına piksel; sc: ekrandaki büyütme (çizgi kalınlıkları için). Yazma alanı da çağırır.
+     */
+    fun drawLive(c: Canvas, uu: Float, sc: Float) {
+        val d = resources.displayMetrics.density / sc
+        drawing?.let { pts ->
+            if (pts.size >= 2) Boards.drawStroke(c, Stroke(penColor, strokeW(), strokeA(), pts.toFloatArray()), uu, livePaint, board.paper)
+        }
+        groupBounds()?.let { r ->
+            val rr = RectF(r.left * uu - 6 * d, r.top * uu - 6 * d, r.right * uu + 6 * d, r.bottom * uu + 6 * d)
+            selFill.color = Look.accent; selFill.alpha = 22; c.drawRoundRect(rr, 6 * d, 6 * d, selFill)
+            selLine.color = Look.accent; selLine.strokeWidth = 2f * d; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
+        }
+        selRect?.let { r ->
+            val rr = RectF(minOf(r.left, r.right) * uu, minOf(r.top, r.bottom) * uu, maxOf(r.left, r.right) * uu, maxOf(r.top, r.bottom) * uu)
+            selFill.color = Look.accent; selFill.alpha = 28; c.drawRoundRect(rr, 6 * d, 6 * d, selFill)
+            selLine.color = Look.accent; selLine.strokeWidth = 1.6f * d; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
+        }
+    }
+
+    /**
+     * Yazma alanından gelen dokunuş (kalem dışındaki araçlar: silgi, şekil, seç, kova, taşı…).
+     * m: alan pikselinden pano pikseline; sc: alandaki büyütme (dokunma alanları buna göre).
+     */
+    fun padTouch(e: MotionEvent, m: android.graphics.Matrix, sc: Float) {
+        if (e.pointerCount > 1) return
+        val ev = MotionEvent.obtain(e); ev.transform(m)
+        val z0 = zoom; zoom = sc
+        try { dispatchTool(ev) } finally { zoom = z0; ev.recycle() }
+    }
+
+    private fun dispatchTool(ev: MotionEvent) {
+        when (mode) {
+            PEN, MARKER -> drawTouch(ev)
+            LINE, RECT, CIRCLE, ARROW, TRI, STAR -> shapeTouch(ev)
+            ERASE -> eraseTouch(ev)
+            SELECT -> selectTouch(ev)
+            GROUP -> groupTouch(ev)
+            FILL -> fillTouch(ev)
+            else -> moveTouch(ev)
+        }
+    }
+
+    /** Boya kovası: dokunulan kapalı şeklin (en küçüğünün) içi seçili renkle dolar */
+    private fun fillTouch(e: MotionEvent) {
+        if (e.actionMasked != MotionEvent.ACTION_UP) return
+        flushGroup()
+        val x = e.x / u; val y = e.y / u
+        // adaylar: serbest çizgiler ve el yazısı bloklarındaki çizgiler
+        var best: Stroke? = null; var bestArea = Float.MAX_VALUE; var bestItem: BItem? = null; var bestIdx = -1
+        fun consider(s: Stroke, item: BItem?, idx: Int) {
+            if (!Boards.closed(s) || !s.box.contains(x, y) || !Boards.inside(s, x, y)) return
+            val a = s.box.width() * s.box.height()
+            if (a < bestArea) { bestArea = a; best = s; bestItem = item; bestIdx = idx }
+        }
+        board.strokes.forEachIndexed { i, s -> consider(s, null, i) }
+        for (it in board.items) if (it.type == "ink") Ink.toBoard(it).forEachIndexed { i, s -> consider(s, it, i) }
+        val target = best
+        if (target == null) { context.toast("Kapalı bir şeklin içine dokun"); return }
+        snapshot()
+        val item = bestItem
+        if (item == null) {
+            // aynı şeklin eski boyası varsa yenisiyle değişir
+            board.strokes.removeAll { it.fill && it.pts.contentEquals(target.pts) }
+            val at = board.strokes.indexOfFirst { it === target }.coerceAtLeast(0)
+            board.strokes.add(at, Stroke(penColor, 0f, 255, target.pts.copyOf(), true))
+        } else {
+            val local = item.ink[bestIdx]
+            val l = item.ink.filterNot { it.fill && it.pts.contentEquals(local.pts) }.toMutableList()
+            l.add(l.indexOfFirst { it === local }.coerceAtLeast(0), Stroke(penColor, 0f, 255, local.pts.copyOf(), true))
+            item.ink = l
+        }
+        onChange?.invoke(); invalidate()
+    }
+
     override fun onDraw(c: Canvas) {
         clampView()
         val (bw, bh) = dims()
@@ -738,26 +915,12 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             y += step
         }
         Boards.draw(context, c, board, width, if (mode == MOVE) selected else null, vis)
-        drawing?.let { pts ->
-            if (pts.size >= 2) Boards.drawStroke(c, Stroke(penColor, strokeW(), strokeA(), pts.toFloatArray()), u, livePaint, board.paper)
-        }
+        drawLive(c, u, zoom)
         padBox?.let { r ->
             val d = resources.displayMetrics.density
             val rr = RectF(r.left * u, r.top * u, r.right * u, r.bottom * u)
             padPaint.style = Paint.Style.FILL; padPaint.color = Look.accent; padPaint.alpha = 22; c.drawRect(rr, padPaint)
             padPaint.style = Paint.Style.STROKE; padPaint.alpha = 255; padPaint.strokeWidth = 1.8f * d; c.drawRect(rr, padPaint)
-        }
-        groupBounds()?.let { r ->
-            val d = resources.displayMetrics.density
-            val rr = RectF(r.left * u - 6 * d, r.top * u - 6 * d, r.right * u + 6 * d, r.bottom * u + 6 * d)
-            selFill.color = Look.accent; selFill.alpha = 22; c.drawRoundRect(rr, 6 * d, 6 * d, selFill)
-            selLine.color = Look.accent; selLine.strokeWidth = 2f * d / zoom; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
-        }
-        selRect?.let { r ->
-            val d = resources.displayMetrics.density
-            val rr = RectF(minOf(r.left, r.right) * u, minOf(r.top, r.bottom) * u, maxOf(r.left, r.right) * u, maxOf(r.top, r.bottom) * u)
-            selFill.color = Look.accent; selFill.alpha = 28; c.drawRoundRect(rr, 6 * d, 6 * d, selFill)
-            selLine.color = Look.accent; selLine.strokeWidth = 1.6f * d; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
         }
         c.restore()
         onDrawn?.invoke()
@@ -998,14 +1161,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 if (ev.pointerCount == 1 && (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE)) onPadPlace?.invoke(ev.x / u, ev.y / u)
                 return true
             }
-            when (mode) {
-                PEN, MARKER -> drawTouch(ev)
-                LINE, RECT, CIRCLE -> shapeTouch(ev)
-                ERASE -> eraseTouch(ev)
-                SELECT -> selectTouch(ev)
-                GROUP -> groupTouch(ev)
-                else -> moveTouch(ev)
-            }
+            dispatchTool(ev)
         } finally { ev.recycle() }
         return true
     }
@@ -1054,8 +1210,9 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) pendingSnap = state()
         if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) {
             val x = e.x / u; val y = e.y / u
-            val r = 0.03f
+            val r = 0.03f / zoom.coerceAtLeast(0.5f)
             val removed = board.strokes.removeAll { s ->
+                if (s.fill) return@removeAll s.box.contains(x, y) && Boards.inside(s, x, y)
                 var hitIt = false
                 var i = 0
                 while (i + 1 < s.pts.size) {
