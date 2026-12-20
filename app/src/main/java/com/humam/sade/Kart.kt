@@ -50,7 +50,9 @@ object Kart {
                         okunus = c.optString("ok"); src = c.optString("sr")
                         c.optJSONArray("w")?.let { w -> words = (0 until w.length()).map { i -> w.getJSONArray(i).let { it.optString(0) to it.optString(1) } } }
                     }
-                }.toMutableList(), o.optString("s"), o.optInt("k", -1), o.optBoolean("sh")).also { if (it.kind < 0) upgrade(it) }
+                }.toMutableList(), o.optString("s"), o.optInt("k", -1),
+                    // 1.2.16 öncesi eklenen hazır desteler: kütüphanedeki varsayılan (siyer hariç karışık)
+                    if (o.has("sh")) o.optBoolean("sh") else o.optString("s").let { it.startsWith("a:") && it != "a:siyer" }).also { if (it.kind < 0) upgrade(it) }
             }
         }
         loaded = true

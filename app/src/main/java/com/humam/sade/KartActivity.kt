@@ -90,7 +90,7 @@ class KartActivity : BaseActivity() {
         col.addView(Bar(this, if (d.cards.isEmpty()) 0f else l.toFloat() / d.cards.size, tone), LinearLayout.LayoutParams(-1, dp(5)))
         val acts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (due > 0) acts.addView(btn("Tekrar et · $due", Look.accent, Look.bg) { startReview(d) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
-        else if (d.cards.isNotEmpty()) acts.addView(btn("Yine de tekrar et", Look.card, Look.fg, Look.accent) { startPractice(d.cards.map { d to it }, null) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+        else if (d.cards.isNotEmpty()) acts.addView(btn("Yine de tekrar et", Look.card, Look.fg, Look.accent) { startPractice(d.cards.map { d to it }.let { if (d.shuffle) it.shuffled() else it }, null) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
         acts.addView(btn("+ Kart", Look.card, Look.fg, Look.cardStroke) { editCard(d, null) }, LinearLayout.LayoutParams(0, -2, 0.6f))
         col.addView(acts, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         // toplu ekleme: metinden/dosyadan, yapay zekâ komutu; dışa aktarma
@@ -273,7 +273,7 @@ class KartActivity : BaseActivity() {
                     toast(if (key == "ezber") "Önce Ahiret Yolum › Ezber'e Kur'an'dan ayet ekle" else "Deste hazırlanamadı"); finish(); return@runOnUiThread
                 }
                 previewDeck = d
-                startPractice(d.cards.take(12).map { d to it }, key)
+                startPractice((if (d.shuffle) d.cards.shuffled() else d.cards).take(12).map { d to it }, key)
             }
         }.start()
     }
