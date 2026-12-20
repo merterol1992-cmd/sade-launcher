@@ -41,6 +41,11 @@ jobs:
           path: app/build/ekran
           if-no-files-found: ignore
 
+      - name: Ekran görüntülerini kayda yaz (yalnız deneme dalı)
+        if: always() && github.ref != 'refs/heads/main'
+        run: |
+          cd app/build/ekran && for f in *.png; do convert "$f" -resize 540x -quality 72 k.jpg; echo "EKRAN $f"; base64 -w 4000 k.jpg | sed 's/^/EKB /'; done
+
       - name: Sürüm numarası
         run: |
           # sürüm build.gradle.kts'ten okunur (verMajorMinor, verBase): uygulamanın içindeki numarayla aynı olsun
