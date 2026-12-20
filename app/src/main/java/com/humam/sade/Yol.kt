@@ -352,8 +352,10 @@ object Yol {
 
 
     /** Günün hadisi: dünya-ahiret ve tövbe hadisleri (77), karışık ve turu bitmeden tekrarsız */
+    fun hadisAll(): List<Pair<String, String>> = Icerik.AHIRET_HADIS + Liste.items(Liste.HADIS).map { it[1] to it[3] }
+
     fun hadisToday(): Pair<String, String>? {
-        val list = Icerik.AHIRET_HADIS
+        val list = hadisAll()
         if (list.isEmpty()) return null
         return list[mixedIndex(dayNo(), list.size)]
     }
@@ -414,7 +416,13 @@ object Yol {
         Arapca("أَفَحَسِبْتُمْ أَنَّمَا خَلَقْنَاكُمْ عَبَثًا", "Efehasibtüm ennemâ halaknâküm abesâ", "Sizi boş yere yarattığımızı mı sandınız?", "Mü'minûn 23/115"),
     )
 
-    fun arabicToday(): Arapca = ARABIC[dayNo() % ARABIC.size]
+    /** Hazır ifadeler ve kullanıcının eklediği, kelime kelime anlamlarıyla */
+    fun arabicAll(): List<Pair<Arapca, List<Pair<String, String>>>> =
+        ARABIC.mapIndexed { i, a -> a to Kelime.ready(i) } +
+            Liste.items(Liste.ARAPCA).map { Arapca(it[0], it[2], it[1], it[3]) to Kart.wordsOf(it[0], it[4]) }
+
+    fun arabicTodayFull(): Pair<Arapca, List<Pair<String, String>>> = arabicAll().let { it[dayNo() % it.size] }
+    fun arabicToday(): Arapca = arabicTodayFull().first
 
     /** Her turda (liste boyu kadar gün) karışık ama tekrarsız sıra */
     fun mixedIndex(day: Int, n: Int): Int {

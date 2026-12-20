@@ -246,6 +246,10 @@ class SettingsActivity : PageActivity() {
         note("Bir uygulamayı açmak istediğinde “Kart tekrarı · Kitaba devam · 1 sayfa Kur'an” çıkar; seçmek vazgeçmek sayılır.")
         navRowAction("Kartlarım", "Desteler ve bugünkü tekrar") { startActivity(Intent(this, KartActivity::class.java)) }
         navRowAction("Favoriler", "Kitaplardan seçtiklerin, ayet, hadis, notlar; kategorileri düzenle") { startActivity(Intent(this, FavActivity::class.java)) }
+        section("Listeler · ekle, içe aktar, yapay zekâ")
+        for (k in Liste.ALL) navRowAction(Liste.title(k), "${Liste.builtin(k).size} hazır · ${Liste.items(k).size} eklenen") {
+            startActivity(Intent(this, ListeActivity::class.java).putExtra(ListeActivity.EXTRA_KIND, k))
+        }
         val adv = Db.flag("advLearn")
         col.addView(label((if (adv) "▾  " else "▸  ") + "GELİŞMİŞ", 12f, Look.accent).apply {
             letterSpacing = 0.15f; setPadding(0, dp(30), 0, dp(4))
@@ -1274,6 +1278,9 @@ class SettingsActivity : PageActivity() {
             setText(Db.customContent)
         }
         col.addView(contentEt)
+        navRowAction("Söz ekle · içe aktar · yapay zekâ", "${Liste.items(Liste.SOZ).size} eklenen söz; yukarıdaki listeye katılır") {
+            startActivity(Intent(this, ListeActivity::class.java).putExtra(ListeActivity.EXTRA_KIND, Liste.SOZ))
+        }
         action("Varsayılan listeyi buraya kopyala (düzenlemek için)") {
             contentEt?.setText((Content.DEFAULT + Content.TOOL).joinToString("\n\n"))
         }

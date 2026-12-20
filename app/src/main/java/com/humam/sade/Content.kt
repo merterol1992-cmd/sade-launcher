@@ -95,7 +95,10 @@ object Content {
         }
     }
 
-    private fun baseItems(): List<String> {
+    private fun baseItems(): List<String> = seed() + Liste.items(Liste.SOZ).map { if (it[3].isEmpty()) it[1] else "${it[1]}\n— ${it[3]}" }
+
+    /** Uygulamanın seçkisi ya da ayarlarda elle yazılan liste (içe aktarılanlar hariç) */
+    fun seed(): List<String> {
         val custom = Db.customContent.trim()
         if (custom.isEmpty()) return DEFAULT + TOOL
         val parts = custom.split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }

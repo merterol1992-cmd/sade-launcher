@@ -838,6 +838,7 @@ class YolPage(private val a: Activity) {
             }, chipLp())
             row.addView(chip("Ezber", false) { addHadisEzber(h.first, h.second) }, chipLp())
             addView(row)
+            addView(listLink(Liste.HADIS))
             setOnLongClickListener {
                 a.choose("Günün hadisi", listOf("Paylaş", "Kopyala", "Favorilere ekle", "Ezbere ekle")) { w ->
                     val full = "${h.first}\n— ${h.second}"
@@ -853,8 +854,36 @@ class YolPage(private val a: Activity) {
         }, lp(0))
     }
 
+    /** Listeye ekleme / içe-dışa aktarma / yapay zekâ komutu */
+    private fun listLink(k: String) = a.label("${Yol.let { if (k == Liste.HADIS) it.hadisAll().size else it.arabicAll().size }} ${Liste.unit(k)} · ekle, içe aktar, yapay zekâ  ›", 12.5f, Look.dim).apply {
+        setPadding(0, a.dp(10), 0, 0)
+        setOnClickListener { a.buzz(); a.startActivity(Intent(a, ListeActivity::class.java).putExtra(ListeActivity.EXTRA_KIND, k)) }
+    }
+
+    /** Kelime kelime anlam: sağdan sola, her kelimenin altında karşılığı */
+    private fun wordGrid(w: List<Pair<String, String>>): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(0, a.dp(10), 0, a.dp(4))
+        for (chunk in w.chunked(3)) {
+            val r = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+            for (i in 0 until 3) {
+                val p = chunk.getOrNull(i)
+                val cell = LinearLayout(a).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(4), a.dp(6), a.dp(4), a.dp(6))
+                    if (p != null) {
+                        addView(a.label(p.first, 21f).apply { gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL; Kelime.font(a)?.let { typeface = it } })
+                        addView(a.label(p.second.ifEmpty { "—" }, 12.5f, Look.gray).apply { gravity = Gravity.CENTER })
+                    }
+                }
+                r.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            addView(r)
+        }
+    }
+
+    private var showWords = false
+
     private fun arapcaBlock(o: org.json.JSONObject) {
-        val g = Yol.arabicToday()
+        val (g, words) = Yol.arabicTodayFull()
         if (!header("arapca", "Günün Arapçası", if (o.optBoolean("arapca")) "tamam" else "")) return
         list.addView(card().apply {
             addView(a.label(g.ar, 28f).apply {
@@ -866,8 +895,14 @@ class YolPage(private val a: Activity) {
             addView(a.label(g.anlam, 15f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) })
             addView(a.label(g.yer, 12f, Look.dim).apply { setPadding(0, a.dp(4), 0, a.dp(8)) })
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(chip(if (o.optBoolean("arapca")) "Kullandım ✓" else "Kullandım", o.optBoolean("arapca")) { Yol.toggle("arapca"); refresh() }, chipLp())
+            // "Kullandım" deyince kelime kelime anlamı da açılır
+            row.addView(chip(if (o.optBoolean("arapca")) "Kullandım ✓" else "Kullandım", o.optBoolean("arapca")) {
+                Yol.toggle("arapca"); if (Yol.day().optBoolean("arapca")) showWords = true; refresh()
+            }, chipLp())
+            if (words.isNotEmpty()) row.addView(chip(if (showWords) "Kelimeler ▾" else "Kelime kelime", showWords) { showWords = !showWords; refresh() }, chipLp())
             addView(row)
+            if (showWords && words.isNotEmpty()) addView(wordGrid(words))
+            addView(listLink(Liste.ARAPCA))
         }, lp(0))
     }
 

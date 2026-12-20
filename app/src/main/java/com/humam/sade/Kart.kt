@@ -191,14 +191,15 @@ object Kart {
             d.shuffle = lib.first != "siyer"   // siyer kronolojik kalsın
             val text = runCatching { ctx.assets.open("kartlar/${lib.first}.txt").bufferedReader(Charsets.UTF_8).readText() }.getOrDefault("")
             var n = 0L
-            for (a in parse(text, d.kind)) d.cards += Card(d.id + (n++), a[0], a[1]).also { it.okunus = a[2]; it.src = a[3] }
+            for (a in parse(text, d.kind)) d.cards += Card(d.id + (n++), a[0], a[1]).also { it.okunus = a[2]; it.src = a[3]; if (d.kind == ARAPCA) it.words = wordsOf(a[0], a[4]) }
             return d
         }
         var n = 0L
         fun add(f: String, b: String, source: String) = Card(d.id + (n++), f, b).also { it.src = source; d.cards += it }
         when (key) {
-            "arapca" -> { d.kind = ARAPCA; Yol.ARABIC.forEachIndexed { i, it -> add(it.ar, it.anlam, it.yer).apply { okunus = it.okunus; words = Kelime.ready(i) } } }
-            "hadis" -> { d.kind = HADIS; Icerik.AHIRET_HADIS.forEach { (t, s) -> add(hint(t), t, s) } }
+            // Ahiret Yolum'daki listeler: hazır olanlar ve kullanıcının eklediği
+            "arapca" -> { d.kind = ARAPCA; Yol.arabicAll().forEach { (it, w) -> add(it.ar, it.anlam, it.yer).apply { okunus = it.okunus; words = w } } }
+            "hadis" -> { d.kind = HADIS; Yol.hadisAll().forEach { (t, s) -> add(hint(t), t, s) } }
             "ezber" -> {
                 // Ahiret Yolum'daki Kur'an ezberleri: her ayet bir kart. Ön yüz: yeri ve ilk kelimeleri; arka: ayetin tamamı ve meali
                 if (!Quran.ready) Quran.load(ctx)
@@ -234,8 +235,15 @@ object Kart {
      *  Hadis:  hadis metni | kaynak
      * Sekmeyle ayrılmış (Excel/Sheets'ten yapıştırma) ve ";" ile ayrılmış satırlar da okunur.
      */
+    /** Kelime kelime anlam alanı ("Rabbim / bana artır / ilim"): Arapçanın kelimeleriyle sırayla eşleşir */
+    fun wordsOf(ar: String, m: String): List<Pair<String, String>> {
+        if (m.isBlank()) return emptyList()
+        val ms = m.split("/").map { it.trim() }
+        return Kelime.split(ar).mapIndexed { i, w -> w to ms.getOrElse(i) { "" } }
+    }
+
     fun formatHelp(kind: Int): String = when (kind) {
-        ARAPCA -> "Arapça | anlam | okunuş | kaynak"
+        ARAPCA -> "Arapça | anlam | okunuş | kaynak | kelime kelime anlam (isteğe bağlı, / ile)"
         HADIS -> "hadis metni | kaynak"
         else -> "ön yüz | arka yüz | kaynak (isteğe bağlı)"
     }
@@ -246,7 +254,7 @@ object Kart {
     fun export(d: Deck): String = buildString {
         append("# ${d.name} · ${formatHelp(d.kind)}\n")
         for (c in d.cards) append(when (d.kind) {
-            ARAPCA -> listOf(c.f, c.b, c.okunus, c.src)
+            ARAPCA -> listOf(c.f, c.b, c.okunus, c.src, c.words.joinToString(" / ") { it.second }).dropLastWhile { it.isEmpty() }
             HADIS -> listOf(c.b, c.src)
             else -> listOfNotNull(c.f, c.b, c.src.takeIf { it.isNotEmpty() })
         }.joinToString(" | ") { esc(it) }).append('\n')
@@ -259,9 +267,9 @@ object Kart {
         val sep = when { l.contains('|') -> "|"; l.contains('\t') -> "\t"; l.contains(';') -> ";"; else -> return@mapNotNull null }
         val p = l.split(sep).map { unesc(it) }
         when (kind) {
-            ARAPCA -> if (p.size >= 2 && p[0].isNotEmpty() && p[1].isNotEmpty()) arrayOf(p[0], p[1], p.getOrElse(2) { "" }, p.getOrElse(3) { "" }) else null
-            HADIS -> if (p[0].isNotEmpty()) arrayOf(hint(p[0]), p[0], "", p.getOrElse(1) { "" }) else null
-            else -> if (p.size >= 2 && p[0].isNotEmpty() && p[1].isNotEmpty()) arrayOf(p[0], p[1], "", p.getOrElse(2) { "" }) else null
+            ARAPCA -> if (p.size >= 2 && p[0].isNotEmpty() && p[1].isNotEmpty()) arrayOf(p[0], p[1], p.getOrElse(2) { "" }, p.getOrElse(3) { "" }, p.getOrElse(4) { "" }) else null
+            HADIS -> if (p[0].isNotEmpty()) arrayOf(hint(p[0]), p[0], "", p.getOrElse(1) { "" }, "") else null
+            else -> if (p.size >= 2 && p[0].isNotEmpty() && p[1].isNotEmpty()) arrayOf(p[0], p[1], "", p.getOrElse(2) { "" }, "") else null
         }
     }
 
@@ -291,7 +299,7 @@ object Kart {
         var n = 0
         for (a in parse(text, d.kind)) {
             if (d.cards.any { it.f == a[0] && it.b == a[1] }) continue
-            addCard(d, a[0], a[1]).apply { okunus = a[2]; src = a[3] }
+            addCard(d, a[0], a[1]).apply { okunus = a[2]; src = a[3]; if (d.kind == ARAPCA) words = wordsOf(a[0], a[4]) }
             n++
         }
         save(); return n
@@ -300,7 +308,8 @@ object Kart {
     /** Yapay zekâya (ChatGPT, Claude…) verilecek hazır komut: çıktısı doğrudan içe aktarılır */
     fun prompt(kind: Int, topic: String = "[KONU]", count: Int = 30): String = when (kind) {
         ARAPCA -> "$topic konusunda öğrenmek için $count tane Arapça kart hazırla. Her kart tek satır olsun ve tam şu biçimde yaz:\n" +
-            "Arapça (harekeli) | Türkçe anlamı | okunuşu | kaynak (ayetse sure/ayet no)\n" +
+            "Arapça (harekeli) | Türkçe anlamı | okunuşu | kaynak (ayetse sure/ayet no) | kelime kelime anlam\n" +
+            "Kelime kelime anlam: Arapçadaki boşlukla ayrılmış her kelimenin Türkçe karşılığı, aynı sırayla, aralarına / koyarak (karşılık sayısı kelime sayısına eşit olsun).\n" +
             "Başlık, numara, açıklama ya da boş satır yazma; sadece kart satırları. Harekeleri dikkatle yaz.\n" +
             "Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın)."
         HADIS -> "$topic konusunda $count hadis seç. Her hadis tek satır olsun ve tam şu biçimde yaz:\n" +
