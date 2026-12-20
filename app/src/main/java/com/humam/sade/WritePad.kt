@@ -17,7 +17,7 @@ import android.widget.TextView
 /**
  * Yazma alanı: panodaki mavi kutunun büyüteci. Kutunun altındaki her şey (önceki yazılar,
  * notlar) alanda büyük görünür; oraya yazılan, panoda kutunun içine küçülerek yerleşir.
- * Kutu kendiliğinden kaymaz: ‹ › bir kutu kadar yana, ˄ ˅ yarım kutu yukarı-aşağı, ↵ alt satırın başı.
+ * Kutu kendiliğinden kaymaz: ‹ › yarım kutu yana (yazının devamı alanda görünür kalsın), ˄ ˅ yarım kutu yukarı-aşağı, ↵ alt satırın başı.
  * Panoya dokunup sürüklemek kutuyu oraya taşır (örneğin bir kelimenin altına).
  */
 @SuppressLint("ViewConstructor")
@@ -60,8 +60,8 @@ class WritePad(
         fun btn(t: String, sz: Float = 20f, click: () -> Unit) = a.label(t, sz).apply {
             setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { a.buzz(); click() }
         }
-        bar.addView(btn("‹") { move(-boxW, 0f) })
-        bar.addView(btn("›") { move(boxW, 0f) })
+        bar.addView(btn("‹") { move(-boxW / 2, 0f) })
+        bar.addView(btn("›") { move(boxW / 2, 0f) })
         bar.addView(btn("˄", 18f) { move(0f, -boxH / 2) })
         bar.addView(btn("˅", 18f) { move(0f, boxH / 2) })
         bar.addView(btn("↵") { newLine() })

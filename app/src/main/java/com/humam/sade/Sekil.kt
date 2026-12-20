@@ -34,7 +34,10 @@ object Sekil {
     }
 
     /** Uçları tam birleşmeyen çizgilerde kapatılacak boşluklar (pano genişliğinin oranı): önce en küçüğü denenir */
-    private val GAPS = floatArrayOf(0f, 0.012f, 0.025f, 0.045f)
+    private val GAPS = floatArrayOf(0f, 0.012f, 0.025f, 0.045f, 0.065f)
+
+    /** Hesap resminin en çok piksel sayısı (büyük panolarda çözünürlük buna göre düşer) */
+    private const val MAX_PX = 3_000_000
 
     /**
      * Dokunulan noktayı çevreleyen alanın sınırı: hangi çizgilerden oluştuğu fark etmez.
@@ -43,11 +46,14 @@ object Sekil {
     fun region(lines: List<Stroke>, x: Float, y: Float): FloatArray? {
         val l = lines.filter { !it.fill && it.pts.size >= 4 }
         if (l.isEmpty()) return null
+        // pencere: noktayı çevreleyebilecek bütün çizgiler. Eskiden noktanın ±1.3 pano genişliğiyle sınırlıydı;
+        // bundan büyük bir alan pencereye sığmayınca "açık" sanılıyordu.
         val all = Ink.bbox(l)
-        val win = RectF(maxOf(all.left - 0.03f, x - 1.3f), maxOf(all.top - 0.03f, y - 1.3f), minOf(all.right + 0.03f, x + 1.3f), minOf(all.bottom + 0.03f, y + 1.3f))
-        if (!win.contains(x, y)) return null
-        // küçük çizimlerde daha ince ızgara
-        val res = minOf(600f, 2400f, 1500f / maxOf(win.width(), win.height())).coerceAtLeast(400f).let { if (maxOf(win.width(), win.height()) < 0.5f) 1400f else it }
+        if (!all.contains(x, y)) return null
+        val win = RectF(all.left - 0.03f, all.top - 0.03f, all.right + 0.03f, all.bottom + 0.03f)
+        // çözünürlük: küçük çizimde ince ızgara, büyükte piksel sınırına göre
+        val big = maxOf(win.width(), win.height())
+        val res = minOf(if (big < 0.5f) 1400f else 900f, Math.sqrt(MAX_PX / (win.width() * win.height()).toDouble()).toFloat()).coerceAtLeast(120f)
         val w = ceil(win.width() * res).toInt().coerceAtLeast(3); val h = ceil(win.height() * res).toInt().coerceAtLeast(3)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val paint = Paint().apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }

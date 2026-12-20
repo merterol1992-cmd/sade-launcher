@@ -345,7 +345,7 @@ class BoardEditor(
         // renk paleti: renkli yuvarlaklar
         // renkler her zaman görünür; seçili olan halkalı. Dokununca kalem o renkle hazır olur.
         palette = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(6), dp(12), dp(2)) }
-        for (i in Boards.PEN_COLORS.indices) {
+        for (i in Boards.PEN_ORDER) {
             palette.addView(View(a).apply {
                 setOnClickListener { pickColor(i) }
             }.also { dots += it }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(8) })
@@ -528,9 +528,10 @@ class BoardEditor(
         // "zemine göre" açık zeminde siyah, koyuda beyazdır: aynısı ikinci kez gösterilmez
         val dup = if (board.paper) 5 else 6
         var k = 0
-        for (i in Boards.PEN_COLORS.indices) {
-            if (i == dup && canvasView.penColor != i) continue
+        for (i in Boards.PEN_ORDER) {
             if (k++ % 6 == 0) { row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, dp(3)) }; box.addView(row) }
+            // aynısı ikinci kez gösterilmez; yeri boş kalır ki renk aileleri satır satır hizalı dursun
+            if (i == dup && canvasView.penColor != i) { row!!.addView(View(a), LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) }); continue }
             row!!.addView(View(a).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Boards.penColor(i, board.paper))
@@ -1138,7 +1139,19 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         val x = e.x / u; val y = e.y / u
         val lines = board.strokes.filter { !it.fill } + board.items.filter { it.type == "ink" }.flatMap { Ink.toBoard(it) }.filter { !it.fill }
         val shape = lines.filter { Boards.closed(it) && it.box.contains(x, y) && Boards.inside(it, x, y) }.minByOrNull { it.box.width() * it.box.height() }
-        val reg = Sekil.region(lines, x, y)
+        if (filling) return
+        filling = true
+        // büyük panoda alan hesabı yarım saniyeyi bulabilir: arka planda, ekran donmasın
+        Thread {
+            val reg = runCatching { Sekil.region(lines, x, y) }.getOrNull()
+            post { filling = false; applyFill(x, y, shape, reg) }
+        }.start()
+    }
+
+    private var filling = false
+    internal val fillBusy get() = filling
+
+    private fun applyFill(x: Float, y: Float, shape: Stroke?, reg: FloatArray?) {
         // alan tek şeklin kendisiyse onun pürüzsüz sınırı kullanılır
         val pts = when {
             reg == null -> shape?.pts

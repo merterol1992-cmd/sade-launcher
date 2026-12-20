@@ -38,7 +38,10 @@ class SekilTest : DbTestBase() {
         val t = SystemClock.uptimeMillis(); val e = MotionEvent.obtain(t, t, act, x * v.width, y * v.width, 0); v.onTouchEvent(e); e.recycle()
     }
     private fun bekle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
-    private fun tap(v: BoardView, x: Float, y: Float) { ev(v, MotionEvent.ACTION_DOWN, x, y); ev(v, MotionEvent.ACTION_UP, x, y); bekle(10) }
+    private fun tap(v: BoardView, x: Float, y: Float) {
+        ev(v, MotionEvent.ACTION_DOWN, x, y); ev(v, MotionEvent.ACTION_UP, x, y); bekle(10)
+        repeat(300) { if (!v.fillBusy) return; Thread.sleep(10); bekle(1) }   // boya arka planda hesaplanır
+    }
     private fun drag(v: BoardView, x0: Float, y0: Float, x1: Float, y1: Float, hold: Long = 0) {
         ev(v, MotionEvent.ACTION_DOWN, x0, y0); if (hold > 0) bekle(hold)
         for (i in 1..5) ev(v, MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5)
@@ -69,6 +72,17 @@ class SekilTest : DbTestBase() {
         v.penColor = 4; tap(v, 0.6f, 0.4f); assertEquals(2, b.strokes.count { it.fill })
         tap(v, 0.85f, 0.4f); assertEquals(2, b.strokes.count { it.fill })   // dışarısı boyanmaz
         shot(v, "pano_boya")
+    }
+
+    @Test fun buyukAlanBoyanir() {
+        // eskiden dokunulan noktanın ±1.3 genişliği dışına taşan alan "açık" sanılıyordu
+        val big = listOf(line(0.1f, 0.1f, 3.6f, 0.1f), line(3.6f, 0.1f, 3.6f, 2.6f), line(3.6f, 2.6f, 0.1f, 2.6f), line(0.1f, 2.6f, 0.1f, 0.1f))
+        val r = Sekil.region(big, 0.3f, 0.3f)
+        assertNotNull(r)
+        assertEquals(3.5f * 2.5f, Sekil.area(r!!), 0.25f)
+        assertNull(Sekil.region(big.take(3), 0.3f, 0.3f))
+        // biraz daha geniş uç boşluğu da kapanır
+        assertNotNull(Sekil.region(box(0.05f), 0.4f, 0.4f))
     }
 
     @Test fun acikAlanBoyanmaz() {

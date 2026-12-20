@@ -121,8 +121,18 @@ object Boards {
     // yeni renkler sona eklenir (kayıtlı çizgiler renk sırasıyla saklanır)
     val PEN_COLORS = intArrayOf(0, Color.rgb(229, 72, 77), Color.rgb(62, 123, 250), Color.rgb(47, 163, 107), Color.rgb(255, 196, 0),
         Color.rgb(20, 20, 20), Color.WHITE, Color.rgb(255, 140, 40), Color.rgb(150, 90, 220), Color.rgb(240, 110, 170),
-        Color.rgb(130, 90, 60), Color.rgb(140, 140, 140), Color.rgb(80, 200, 230))
-    val PEN_NAMES = arrayOf("Zemine göre", "Kırmızı", "Mavi", "Yeşil", "Sarı", "Siyah", "Beyaz", "Turuncu", "Mor", "Pembe", "Kahve", "Gri", "Turkuaz")
+        Color.rgb(130, 90, 60), Color.rgb(140, 140, 140), Color.rgb(80, 200, 230),
+        // 13-29: açık ve koyu tonlar
+        Color.rgb(200, 200, 200), Color.rgb(70, 70, 70),
+        Color.rgb(255, 138, 128), Color.rgb(183, 28, 28), Color.rgb(122, 20, 45), Color.rgb(250, 160, 122),
+        Color.rgb(255, 204, 153), Color.rgb(255, 236, 140), Color.rgb(200, 150, 20),
+        Color.rgb(150, 220, 140), Color.rgb(27, 94, 32), Color.rgb(128, 128, 0), Color.rgb(0, 105, 120),
+        Color.rgb(144, 190, 255), Color.rgb(20, 40, 110), Color.rgb(200, 170, 240), Color.rgb(74, 20, 140))
+    val PEN_NAMES = arrayOf("Zemine göre", "Kırmızı", "Mavi", "Yeşil", "Sarı", "Siyah", "Beyaz", "Turuncu", "Mor", "Pembe", "Kahve", "Gri", "Turkuaz",
+        "Açık gri", "Koyu gri", "Açık kırmızı", "Koyu kırmızı", "Bordo", "Somon", "Şeftali", "Açık sarı", "Hardal",
+        "Açık yeşil", "Koyu yeşil", "Zeytin", "Petrol", "Açık mavi", "Lacivert", "Lila", "Koyu mor")
+    /** Paletteki sıra: renk aileleri satır satır (6'şar): nötr, kırmızılar, turuncu-sarı-kahve, yeşiller, mavi-mor */
+    val PEN_ORDER = intArrayOf(0, 5, 6, 11, 13, 14, 1, 15, 16, 17, 18, 9, 7, 19, 4, 20, 21, 10, 3, 22, 23, 24, 12, 25, 2, 26, 27, 8, 28, 29)
     const val PAPER = 0xFFFAFAF7.toInt()
 
     fun load(ctx: Context) {
