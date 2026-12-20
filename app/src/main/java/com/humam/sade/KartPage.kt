@@ -33,6 +33,7 @@ class KartPage(private val a: Activity) {
             cornerRadius = ctx.dp(r).toFloat(); setColor(fill); if (stroke != 0) setStroke(ctx.dp(w), stroke)
         }
         fun glyph(d: Kart.Deck) = when { d.kind == Kart.ARAPCA -> "ع"; d.kind == Kart.HADIS -> "❝"; d.src == "bennaa" -> "10"; d.src == "ezber" -> "۝"; d.src == "sozler" -> "✦"
+            d.src == "a:matematik" -> "π"; d.src == "a:ingilizce" -> "En"; d.src == "a:tarih" || d.src == "a:siyer" -> "⌛"
             else -> d.name.trim().take(1).uppercase(java.util.Locale("tr")).ifEmpty { "·" } }
 
         /** Yeni deste: önce ad, sonra tür (tür, kart eklerken çıkan alanları belirler) */
@@ -57,7 +58,7 @@ class KartPage(private val a: Activity) {
         col.addView(hero(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(18) })
 
         // desteler: ikişer ikişer
-        val tiles = Kart.decks.map { deckTile(it) } + Kart.READY.filter { !Kart.hasReady(it.first) }.map { (k, n) -> readyTile(k, n) }
+        val tiles = Kart.decks.map { deckTile(it) }
         if (Kart.decks.isEmpty()) col.addView(a.label("Başlamak için hazır bir deste ekle ya da kendi desteni yap.", 14f, Look.gray).apply { setPadding(a.dp(2), a.dp(18), 0, 0) })
         tiles.chunked(2).forEachIndexed { i, pair ->
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
@@ -66,6 +67,19 @@ class KartPage(private val a: Activity) {
                 row.addView(v, LinearLayout.LayoutParams(0, a.dp(148), 1f).apply { if (k == 0) marginEnd = a.dp(6) else marginStart = a.dp(6) })
             }
             col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(if (i == 0) 18 else 12) })
+        }
+        // hazır desteler: küçük kutular; dokununca önce önizleme
+        val ready = Kart.READY.filter { !Kart.hasReady(it.first) }
+        if (ready.isNotEmpty()) {
+            col.addView(a.label("Hazır desteler · dokun, önce bak", 13f, Look.gray).apply { setPadding(a.dp(2), a.dp(26), 0, a.dp(2)) })
+            ready.chunked(2).forEach { pair ->
+                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+                for (k in 0 until 2) {
+                    val v = pair.getOrNull(k)?.let { (key, n) -> readyTile(key, n) } ?: View(a)
+                    row.addView(v, LinearLayout.LayoutParams(0, a.dp(76), 1f).apply { if (k == 0) marginEnd = a.dp(6) else marginStart = a.dp(6) })
+                }
+                col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(10) })
+            }
         }
     }
 
@@ -120,12 +134,11 @@ class KartPage(private val a: Activity) {
     }
 
     private fun readyTile(key: String, name: String): View {
-        val v = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(14), a.dp(14), a.dp(14), a.dp(14))
-            background = GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setStroke(a.dp(1), Look.dim, a.dp(5).toFloat(), a.dp(4).toFloat()) } }
-        v.addView(a.label("+", 26f, Look.accent))
+        val v = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(14), a.dp(10), a.dp(12), a.dp(10))
+            background = GradientDrawable().apply { cornerRadius = a.dp(16).toFloat(); setStroke(a.dp(1), Look.dim, a.dp(5).toFloat(), a.dp(4).toFloat()) } }
+        v.addView(a.label(name.substringBefore(" ("), 15f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         v.addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
-        v.addView(a.label(name.substringBefore(" ("), 16f).apply { maxLines = 2 })
-        v.addView(a.label("hazır deste · " + (if (name.contains("(")) name.substringAfter("(").removeSuffix(")") + " · " else "") + "önizle", 12f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0) })
+        v.addView(a.label((if (name.contains("(")) name.substringAfter("(").removeSuffix(")") + " kart · " else "") + "önizle  ›", 12f, Look.accent))
         // önce önizleme: kartlar çevrilerek görülür, beğenilirse eklenir
         v.setOnClickListener { a.buzz(); a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_READY, key)) }
         return v

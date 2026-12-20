@@ -1,0 +1,26 @@
+# Matematik formülleri · genel
+Dikdörtgenin alanı nasıl bulunur? | Kısa kenar × uzun kenar.
+Üçgenin alanı nasıl bulunur? | (Taban × yükseklik) ÷ 2.
+Dairenin alanı nedir? | π × r².
+Dairenin çevresi nedir? | 2 × π × r.
+Pisagor bağıntısı nedir? | Dik üçgende a² + b² = c² (c hipotenüs).
+Üçgenin iç açıları toplamı kaç derecedir? | 180°.
+n kenarlı çokgenin iç açıları toplamı nedir? | (n − 2) × 180°.
+Küpün hacmi nedir? | a³.
+Silindirin hacmi nedir? | π × r² × h.
+Koninin hacmi nedir? | (1/3) × π × r² × h.
+Kürenin hacmi nedir? | (4/3) × π × r³.
+(a + b)² neye eşittir? | a² + 2ab + b².
+(a − b)² neye eşittir? | a² − 2ab + b².
+a² − b² neye eşittir? | (a − b)(a + b).
+İkinci derece denklemin kökleri nasıl bulunur? | x = (−b ± √(b² − 4ac)) ÷ 2a.
+Doğrunun eğimi nasıl bulunur? | m = (y₂ − y₁) ÷ (x₂ − x₁).
+a⁰ kaçtır (a ≠ 0)? | 1.
+aᵐ × aⁿ neye eşittir? | aᵐ⁺ⁿ.
+(aᵐ)ⁿ neye eşittir? | aᵐ·ⁿ.
+Aritmetik dizide n. terim nedir? | aₙ = a₁ + (n − 1) × d.
+A sayısının yüzde p'si nasıl bulunur? | A × p ÷ 100.
+Aritmetik ortalama nasıl bulunur? | Sayıların toplamı ÷ sayı adedi.
+Asal sayı nedir? | 1'den büyük, 1 ve kendisinden başka böleni olmayan doğal sayı.
+sin²x + cos²x neye eşittir? | 1.
+5! kaçtır? | 120 (5 × 4 × 3 × 2 × 1).

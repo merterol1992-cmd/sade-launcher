@@ -1,0 +1,16 @@
+# Tecvid · genel
+Tecvid ne demektir? | Kur'an'ı harflerin çıkış yerlerine ve özelliklerine uyarak doğru ve güzel okumak.
+İzhar nedir? | Tenvin ya da sakin nundan sonra boğaz harflerinden biri gelince nunu açık okumak.
+İzhar (boğaz) harfleri nelerdir? | ء ه ع ح غ خ
+İdgam nedir? | Sakin nun ya da tenvini sonraki harfe katarak okumak.
+İdgam-ı maa'l-gunne harfleri nelerdir? | ي ن م و (YeNMû); genizden okunur.
+İdgam-ı bilâ gunne harfleri nelerdir? | ل ر; genizsiz okunur.
+İklab nedir? | Sakin nun ya da tenvinden sonra ب gelince nunu mime çevirip genizden okumak.
+İhfa nedir? | Sakin nun ya da tenvini, kalan 15 harften biri gelince genizden gizleyerek okumak.
+Kalkale harfleri nelerdir? | ق ط ب ج د (Kutbu ced); sakin olunca sesi yaylanarak okunur.
+Gunne nedir? | Sesi genizden getirmek; şeddeli nun ve mimde yapılır.
+İhfa-i şefevî nedir? | Sakin mimden sonra ب gelince mimi dudaktan gizleyerek, genizden okumak.
+Med-i tabîî kaç elif uzatılır? | Bir elif miktarı.
+Med-i muttasıl nedir? | Med harfinden sonra aynı kelimede hemze gelmesi; vâcip med, en az iki elif uzatılır. | Hafs okuyuşu
+Med-i munfasıl nedir? | Med harfinden sonra ayrı kelimede hemze gelmesi; câiz med. | Hafs okuyuşu
+Med-i lâzım nedir? | Med harfinden sonra aynı kelimede aslî sükûn ya da şedde gelmesi; üç elif uzatılır. | Hafs okuyuşu

@@ -156,7 +156,15 @@ object Kart {
     // ---------------------------------------------------------------- hazır desteler
 
     /** Uygulamadaki içerikten deste: Kur'an'dan Arapça ifadeler, hadisler */
-    val READY = listOf("ezber" to "Ezber ayetlerim", "arapca" to "Kur'an'dan Arapça (50 ifade)", "hadis" to "Hadisler (77)", "sozler" to "Ana ekrandaki sözler")
+    /** Uygulamanın içindeki hazır desteler (assets/kartlar/*.txt, içe aktarma biçiminde): anahtar, ad, tür */
+    val LIBRARY = listOf(
+        Triple("siyer", "Siyer-i Nebî (27)", GENEL), Triple("sahabe", "Sahabe (21)", GENEL), Triple("tarih", "İslam tarihi (20)", GENEL),
+        Triple("peygamberler", "Peygamberler (20)", GENEL), Triple("esma", "Esmâ-ül Hüsnâ (29)", ARAPCA), Triple("kavramlar", "Kur'an kavramları (20)", GENEL),
+        Triple("fikih", "Namaz ve abdest · Hanefî (17)", GENEL), Triple("tecvid", "Tecvid (15)", GENEL),
+        Triple("matematik", "Matematik formülleri (25)", GENEL), Triple("ingilizce", "Akademik İngilizce (30)", GENEL))
+
+    val READY = listOf("ezber" to "Ezber ayetlerim", "arapca" to "Kur'an'dan Arapça (50 ifade)", "hadis" to "Hadisler (77)", "sozler" to "Ana ekrandaki sözler") +
+        LIBRARY.map { "a:${it.first}" to it.second }
 
     fun hasReady(key: String) = decks.any { it.src == key }
 
@@ -164,6 +172,14 @@ object Kart {
     fun buildReady(ctx: Context, key: String): Deck {
         val name = READY.firstOrNull { it.first == key }?.second?.substringBefore(" (") ?: "Deste"
         val d = Deck(Goals.newId(), name, src = key)
+        if (key.startsWith("a:")) {
+            val lib = LIBRARY.firstOrNull { "a:${it.first}" == key } ?: return d
+            d.kind = lib.third
+            val text = runCatching { ctx.assets.open("kartlar/${lib.first}.txt").bufferedReader(Charsets.UTF_8).readText() }.getOrDefault("")
+            var n = 0L
+            for (a in parse(text, d.kind)) d.cards += Card(d.id + (n++), a[0], a[1]).also { it.okunus = a[2]; it.src = a[3] }
+            return d
+        }
         var n = 0L
         fun add(f: String, b: String, source: String) = Card(d.id + (n++), f, b).also { it.src = source; d.cards += it }
         when (key) {

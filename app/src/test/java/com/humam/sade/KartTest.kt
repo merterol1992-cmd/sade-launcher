@@ -122,4 +122,15 @@ class KartTest : DbTestBase() {
         // normal üç alanlı satır bozulmaz
         assertEquals("kaynak", Kart.parse("ön | arka | kaynak", Kart.GENEL)[0][3])
     }
+
+    @Test fun hazirKutuphane() {
+        // her hazır destenin dosyası okunur ve adındaki sayı kadar kart çıkar
+        for ((k, n, kind) in Kart.LIBRARY) {
+            val d = Kart.buildReady(ctx, "a:$k")
+            val want = Regex("\\((\\d+)\\)").find(n)!!.groupValues[1].toInt()
+            assertEquals("$k kart sayısı", want, d.cards.size)
+            assertEquals(kind, d.kind)
+        }
+        assertEquals("el-Vedûd", Kart.buildReady(ctx, "a:esma").cards.first { it.f.contains("الْوَدُودُ") }.okunus)
+    }
 }
