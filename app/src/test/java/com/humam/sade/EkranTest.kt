@@ -31,7 +31,8 @@ class EkranTest : DbTestBase() {
         val v = a.window.decorView
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(b))
-        File("build/ekran").apply { mkdirs() }.resolve("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val k = Bitmap.createScaledBitmap(b, 540, 540 * b.height / b.width, true)
+        File("build/ekran").apply { mkdirs() }.resolve("$name.jpg").outputStream().use { k.compress(Bitmap.CompressFormat.JPEG, 78, it) }
     }
 
     private fun prepare() {
