@@ -66,7 +66,7 @@ class YolPage(private val a: Activity) {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
             setOnClickListener { openRapor() }
         })
-        head.addView(Gosterge.editButton(a, "Ahiret Yolum", "ygOrder", "yol", YG_NAMES.toList(), emptySet()) { refresh() }.apply { textSize = 14f })
+        head.addView(Gosterge.editButton(a, "Ahiret Yolum", "ygOrder", "yol", YG_NAMES.toList(), emptySet()) { refresh() }.apply { (this as android.widget.TextView).textSize = 14f })
         head.addView(a.label("  ⚙", 16f, Look.gray).apply {
             setPadding(a.dp(8), a.dp(12), 0, a.dp(12))
             setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "yol")) }
