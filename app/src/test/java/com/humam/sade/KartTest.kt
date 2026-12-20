@@ -39,6 +39,31 @@ class KartTest : DbTestBase() {
         assertEquals(77, Kart.addReady("hadis")!!.cards.size)
     }
 
+    @Test fun kelimeMealiHerKelimeyeDenk() {
+        assertEquals(Yol.ARABIC.size, Kelime.size)
+        for (i in Yol.ARABIC.indices) assertEquals("${i + 1}. ${Yol.ARABIC[i].ar}", Kelime.split(Yol.ARABIC[i].ar).size, Kelime.count(i))
+        Kart.resetForTest()
+        assertTrue(Kart.addReady("arapca")!!.cards.all { it.words.isNotEmpty() && it.words.all { w -> w.second.isNotBlank() } })
+    }
+
+    @Test fun kelimelerYenidenAyrilir() {
+        val old = listOf("قُلْ" to "de ki", "هُوَ" to "O")
+        assertEquals(listOf("قُلْ" to "de ki", "هُوَ" to "O", "اللَّهُ" to ""), Kelime.resplit("قُلْ هُوَ اللَّهُ", old))
+    }
+
+    /** Önceki sürümün destesi açılınca: alanlar ayrılır, kelimeler gelir, tekrar günü değişmez */
+    @Test fun eskiDesteYukseltilir() {
+        val it = Yol.ARABIC[10]
+        val d = Kart.Deck(5, "Kur'an'dan Arapça", mutableListOf(Kart.Card(1, it.ar, "${it.okunus}\n\n${it.anlam}\n— ${it.yer}", due = 123, iv = 9, reps = 4)), "arapca")
+        Kart.upgrade(d)
+        val c = d.cards[0]
+        assertEquals(it.anlam, c.b); assertEquals(it.okunus, c.okunus); assertEquals(it.yer, c.src)
+        assertEquals(2, c.words.size); assertEquals(123, c.due); assertEquals(9, c.iv)
+        val h = Kart.Deck(6, "Hadisler", mutableListOf(Kart.Card(2, "Kişi …", "Kişi sevdiğiyle beraberdir.\n— Buhârî, Edeb 96")), "hadis")
+        Kart.upgrade(h)
+        assertEquals("Kişi sevdiğiyle beraberdir.", h.cards[0].b); assertEquals("Buhârî, Edeb 96", h.cards[0].src)
+    }
+
     @Test fun epubAcilir() {
         val f = File.createTempFile("kitap", ".epub")
         ZipOutputStream(f.outputStream()).use { z ->

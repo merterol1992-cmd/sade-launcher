@@ -154,22 +154,22 @@ class GateActivity : BaseActivity() {
             startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_KURAN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         if (opts.isEmpty()) return null
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_HORIZONTAL; setPadding(0, dp(2), 0, dp(10)) }
-        col.addView(label("Yerine", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER })
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER }
-        for ((t, go) in opts) row.addView(label(t, 14f, Look.accent).apply {
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setStroke(dp(1), Look.accent) }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        opts.forEachIndexed { i, (t, go) -> row.addView(label(t, 13f, Look.accent).apply {
+            gravity = android.view.Gravity.CENTER; maxLines = 2; setPadding(dp(6), 0, dp(6), 0)
+            background = KartPage.round(this@GateActivity, 16, 0, Look.accent)
             setOnClickListener {
                 buzz()
                 if (!cancelled) { Db.logInc("cancel"); cancelled = true }
                 Db.logInc("yerine")
                 go(); finish()
             }
-        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { setMargins(dp(4), dp(6), dp(4), 0) })
-        col.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
-        return col
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { if (i > 0) marginStart = dp(8) }) }
+        return row
     }
+
+    /** Bekleme ekranının ilk sayfası: testler sığdığını buradan ölçer */
+    internal var mainPage: LinearLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -235,14 +235,17 @@ class GateActivity : BaseActivity() {
         over?.let { left = (30 + Smart.extCount(it) * 30).coerceAtMost(180) }
         if (Kapi.nightMsg(pkg)) left = Kapi.nightMsgWait(pkg)
 
+        // Her şey tek sayfaya sığar: sabit bölümler sıkı, kalan yükseklik halkaya gider (halka ekrana göre büyür/küçülür).
+        // Kısa ekranda (tight) boşluklar ve yazılar bir kademe daha küçüktür.
+        val tight = resources.displayMetrics.let { it.heightPixels / it.density } / resources.configuration.fontScale.coerceAtLeast(1f) < 720
         // iki sayfa, sağa-sola: 1) dur, nefes al, zikir, niyet, süre  2) nasihat ve bilgiler
         val pager = HPager(this)
         fun page(): LinearLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_HORIZONTAL
-            setPadding(dp(28), dp(48), dp(28), dp(44))
+            setPadding(dp(24), dp(if (tight) 10 else 22), dp(24), dp(36))
         }
         fun scroll(v: android.view.View) = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(v) }
-        val main = page()
+        val main = page(); mainPage = main
         Oturum.naOpen(pkg)
         if (Oturum.suggestNeeded(pkg)) main.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)); background = cardBg(16)
@@ -255,12 +258,12 @@ class GateActivity : BaseActivity() {
         }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(14) })
         val side = page().apply { gravity = android.view.Gravity.CENTER_VERTICAL }
 
-        main.addView(label(if (expired) "Süre doldu." else name, 32f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER })
+        main.addView(label(if (expired) "Süre doldu." else name, if (tight) 25f else 30f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER })
         val info = buildString {
             append(if (count == 0) "Bugün ilk kez" else "Bugün $count. kez")
             if (usedToday >= 0) append("  ·  toplam ${Usage.fmt(usedToday)}")
         }
-        main.addView(label(info, 14f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(6), 0, 0) })
+        main.addView(label(info, 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(2), 0, 0) })
         if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))
             main.addView(label(Kapi.nightGateText(pkg), 15f, Look.accent).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.15f) })
         (over ?: if (workOnly) "" else null)?.let {
@@ -272,13 +275,13 @@ class GateActivity : BaseActivity() {
         // zikir: halkaya dokunarak (ayrı kart yok); adı ve ilerlemesi halkanın üstünde
         val zikrOn = Db.featZikr && !(Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))
         if (zikrOn) {
-            zikrName = label(nice(zText), 20f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(18), 0, 0) }
+            zikrName = label(nice(zText), if (tight) 17f else 19f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(if (tight) 6 else 14), 0, 0) }
             zikrCountTv = label("", 14f, Look.areaColor("dua")).apply { gravity = android.view.Gravity.CENTER }
             zikrDots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(6), 0, 0) }
             main.addView(zikrName); main.addView(zikrDots); main.addView(zikrCountTv)
         }
 
-        countTv = label("", 64f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER }
+        countTv = label("", if (tight) 46f else 56f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER }
         // nefes halkası: 4 sn al, 4 sn ver
         val ring = object : android.view.View(this) {
             val tone = Look.areaColor("ibadet").takeIf { Look.pastel } ?: Look.accent
@@ -287,7 +290,7 @@ class GateActivity : BaseActivity() {
             val gp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(1).toFloat(); color = tone; alpha = 50 }
             var f = 0f
             override fun onDraw(c: android.graphics.Canvas) {
-                val max = minOf(width, height) / 2f - dp(4)
+                val max = minOf(minOf(width, height) / 2f - dp(4), dp(124).toFloat())
                 val r = max * (0.55f + 0.45f * f)
                 c.drawCircle(width / 2f, height / 2f, max, gp)
                 fp.alpha = (18 + 40 * f).toInt()
@@ -317,19 +320,27 @@ class GateActivity : BaseActivity() {
                 }
             }
         }
-        frame.addView(ring, android.widget.FrameLayout.LayoutParams(dp(230), dp(230), android.view.Gravity.CENTER))
+        frame.minimumHeight = dp(if (tight) 124 else 150)
+        frame.addView(ring, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER }
         inner.addView(countTv); inner.addView(breathTv); inner.addView(zikrHint)
         frame.addView(inner, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP, android.view.Gravity.CENTER))
-        main.addView(frame, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(240)).apply { topMargin = dp(4) })
+        main.addView(frame, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(6); bottomMargin = dp(6) })
         if (zikrOn) paintZikr()
 
-        // durup düşündüren soru
-        main.addView(label(Texts.question(this, pkg), 17f, Look.fg).apply {
-            gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.15f); setPadding(dp(4), dp(2), dp(4), dp(10))
+        // durup düşündüren soru: ayet ve hadis kırpılmaz; uzun gelirse kısa bir başkası seçilir (uzunlar ikinci sayfada)
+        val limit = if (tight) 90 else 140
+        var soru = Texts.question(this, pkg); var n = 0
+        while (soru.length > limit && n++ < 10) Texts.question(this, pkg).let { if (it.length < soru.length) soru = it }
+        main.addView(label(soru, if (tight) 15f else if (soru.length > 95) 15.5f else 17f, Look.fg).apply {
+            gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.12f); setPadding(dp(4), dp(2), dp(4), dp(if (tight) 8 else 14))
+
             typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.ITALIC)
         })
-        insteadRow()?.let { main.addView(it) }
+        insteadRow()?.let { v ->
+            main.addView(label("Yerine", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, 0, 0, dp(4)) })
+            main.addView(v, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(if (tight) 8 else 14) })
+        }
 
         if (Db.featIntent || workOnly || over != null) {
             val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -342,7 +353,7 @@ class GateActivity : BaseActivity() {
                     val earnLeft = 3 - Db.logDay(Db.today()).optInt("earn")
                     val b = label(if (paid) (if (earnLeft > 0) "Boş vakit · önce 33 zikir" else "Boş vakit · bugünlük bitti") else INTENTS[idx], if (paid) 13f else 14f).apply {
                         gravity = android.view.Gravity.CENTER
-                        setPadding(dp(6), dp(10), dp(6), dp(10))
+                        setPadding(dp(6), 0, dp(6), 0)
                         if (paid && earnLeft <= 0) { isEnabled = false; alpha = 0.4f }
                         setOnClickListener {
                             buzz()
@@ -354,7 +365,7 @@ class GateActivity : BaseActivity() {
                         }
                     }
                     intentBtns += b
-                    row.addView(b, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+                    row.addView(b, LinearLayout.LayoutParams(0, dp(if (tight) 38 else 44), 1f).apply {
                         setMargins(if (c == 0) 0 else dp(4), dp(4), if (c == 0) dp(4) else 0, dp(4))
                     })
                 }
@@ -376,11 +387,11 @@ class GateActivity : BaseActivity() {
             }
         }
 
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(14), 0, 0) }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(if (tight) 4 else 8), 0, 0) }
         for (min in intArrayOf(2, 5, 15)) {
             val b = label("$min dk", 20f, Look.dim).apply {
                 isEnabled = false; tag = min; gravity = android.view.Gravity.CENTER
-                setPadding(dp(16), dp(10), dp(16), dp(10))
+                setPadding(dp(4), dp(if (tight) 7 else 10), dp(4), dp(if (tight) 7 else 10))
             }
             b.setOnClickListener { v ->
                 val m = v.tag as Int
@@ -389,7 +400,7 @@ class GateActivity : BaseActivity() {
                 proceed(if (work) minOf(m, workLeftMin()) else m, work)
             }
             durationBtns.add(b)
-            row.addView(b)
+            row.addView(b, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
         main.addView(row)
         workInfo = label("", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(2), 0, 0); visibility = android.view.View.GONE }
@@ -402,13 +413,10 @@ class GateActivity : BaseActivity() {
                 setOnClickListener { Db.logInc("acil"); Kapi.addNight(5); grantAndOpen(5) }
             })
         }
-        main.addView(label(if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) "Sabaha bırakıyorum" else "Vazgeç", 20f).apply {
-            gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(14), dp(24), dp(6))
+        main.addView(label(if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) "Sabaha bırakıyorum" else "Vazgeç", 18f).apply {
+            gravity = android.view.Gravity.CENTER; background = KartPage.round(this@GateActivity, 16, Look.card, Look.cardStroke)
             setOnClickListener { leave() }
-        })
-        main.addView(label("nasihat ve bilgiler  ›", 12f, Look.dim).apply {
-            gravity = android.view.Gravity.CENTER; setPadding(0, dp(4), 0, 0); setOnClickListener { pager.go(1) }
-        })
+        }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(if (tight) 42 else 50)).apply { topMargin = dp(if (tight) 6 else 10) })
 
         // ikinci sayfa: nasihat, seri, önceki oturum, neden
         side.addView(label("Bir an dur", 28f).apply { typeface = Look.thin })

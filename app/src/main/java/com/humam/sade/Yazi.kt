@@ -80,6 +80,29 @@ object Yazi {
             .show()
     }
 
+    // ---- kesilmiş sayfa ya da favori resmi: Lens'te aç, kopyalanan metni geri al
+    private var lensAt = 0L
+    private var lensDone: ((String) -> Unit)? = null
+
+    /** Resmi Google Lens'te açar (yazıyı seçme, kopyalama, tercüme orada). Metin kopyalanıp dönülünce onText çağrılır. */
+    fun lens(a: Activity, bmp: Bitmap?, onText: (String) -> Unit) {
+        if (bmp == null) { a.toast("Resim bulunamadı"); return }
+        Thread {
+            val f = File(ShareProvider.dir(a), "lens.png")
+            runCatching { f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            a.runOnUiThread { send(a, f); lensAt = pendingAt; pendingAt = 0L; lensDone = onText; if (lensAt > 0) a.toast("Lens'te metni kopyalarsan dönünce favoriye ekleyebilirim") }
+        }.start()
+    }
+
+    /** Ekran odağı geri gelince: Lens'te yeni bir metin kopyalandıysa verir (bir kez) */
+    fun lensBack(a: Activity) {
+        val go = lensDone ?: return
+        if (System.currentTimeMillis() - lensAt > 15 * 60_000L) { lensDone = null; return }
+        val t = clipText(a).trim()
+        if (t.isEmpty() || t.hashCode() == clipBefore) return
+        lensDone = null; go(t)
+    }
+
     private fun send(a: Activity, f: File) {
         val uri = ShareProvider.uriFor(f)
         val base = Intent(Intent.ACTION_SEND).setType("image/png")

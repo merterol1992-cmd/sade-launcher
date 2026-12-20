@@ -24,7 +24,7 @@ import java.util.zip.ZipOutputStream
  * (uygulama silinse de kalır), son 7 yedek tutulur.
  */
 object Backup {
-    private val PREFS = arrayOf("sade", "yol")
+    private val PREFS = arrayOf("sade", "yol", "kartlar", "okuma_ink")
     /** Geri yüklenmeyecek anlık durumlar */
     private val SKIP = setOf("appliedMode", "dndByUs", "ovMode", "ovUntil", "silUntil", "silStart", "silSohbet")
     const val FOLDER = "SadeceTelefon"
@@ -174,6 +174,10 @@ object Backup {
                     val r = v.replace(old, neu).replace(old.replace("/", "\\/"), neu.replace("/", "\\/"))
                     if (r != v) ed.putString(k, r)
                 }
+                // PDF'e kalemle yazılan notlar dosya adresine bağlıdır: yeni adrese taşınır
+                val ink = ctx.getSharedPreferences("okuma_ink", Context.MODE_PRIVATE); val ie = ink.edit()
+                for ((k, v) in ink.all) if (v is String && k.startsWith("${old.hashCode()}_")) { ie.remove(k); ie.putString("${neu.hashCode()}_" + k.substringAfterLast('_'), v) }
+                ie.commit()
             }
             ed.commit()
         }

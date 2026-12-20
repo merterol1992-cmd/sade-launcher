@@ -2,7 +2,8 @@ name: APK
 
 on:
   push:
-    branches: [main]
+    # deneme/**: derlenir ve test edilir, sürüm yayınlanmaz
+    branches: [main, 'deneme/**']
   workflow_dispatch:
 
 permissions:
@@ -32,6 +33,14 @@ jobs:
       - name: Derle
         run: gradle testReleaseUnitTest assembleRelease bundleRelease --no-daemon --stacktrace
 
+      # testlerin çizdiği ekran görüntüleri (bekleme ekranı, pano, kartlar, favoriler): elle göz atmak için
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ekranlar
+          path: app/build/ekran
+          if-no-files-found: ignore
+
       - name: Sürüm numarası
         run: |
           # sürüm build.gradle.kts'ten okunur (verMajorMinor, verBase): uygulamanın içindeki numarayla aynı olsun
@@ -56,6 +65,7 @@ jobs:
             SadeceTelefon-${{ env.VER }}.aab
 
       - name: Sürüm yayınla
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VER }}

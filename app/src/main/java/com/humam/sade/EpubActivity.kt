@@ -22,54 +22,27 @@ import java.io.File
 
 /**
  * EPUB okuyucu: yazı büyür/küçülür, açık/sepya/koyu zemin, içindekiler, kaldığın yer,
- * metni seçip "Alıntıla" (Alıntılarım'da toplanır, karta çevrilebilir). İnternete çıkmaz:
+ * metni seçip favorilere ekleme (her kitabın kendi bölümü olur), kopyalama, karta çevirme. İnternete çıkmaz:
  * kitabın sayfaları ve resimleri zip'ten doğrudan verilir, dışarıya giden her istek boş döner.
  */
 class EpubActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_FILE = "file"
+        /** Açılacak bölüm (favoriden gelince) */
+        const val EXTRA_CH = "ch"
         private const val HOST = "kitap.local"
         val THEMES = arrayOf("Açık", "Sepya", "Koyu")
         private val BG = arrayOf("#FBF8F1", "#F4ECD8", "#141414")
         private val FG = arrayOf("#1E1E1E", "#3B2F25", "#DADADA")
-
-        fun quotes(): JSONArray = runCatching { JSONArray(Db.flagStr("alintilar").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
-
-        fun addQuote(text: String, book: String, ch: String) {
-            val a = quotes()
-            a.put(JSONObject().put("t", text.trim()).put("b", book).put("c", ch).put("d", Db.today()))
-            Db.setFlagStr("alintilar", a.toString())
-        }
-
-        /** Alıntılarım: dokun › kopyala / karta çevir / sil */
-        fun showQuotes(a: Activity) {
-            val q = quotes()
-            if (q.length() == 0) { a.toast("Henüz alıntı yok: okurken metni seç › Alıntıla"); return }
-            val items = (q.length() - 1 downTo 0).map { i -> val o = q.getJSONObject(i); "\u201c${o.optString("t").take(140)}\u201d\n— ${o.optString("b")}" to i }
-            a.choose("Alıntılarım (${q.length()})", items.map { it.first }) { w ->
-                val i = items[w].second; val o = q.getJSONObject(i)
-                a.choose("Alıntı", listOf("Kopyala", "Karta çevir", "Sil")) { k ->
-                    when (k) {
-                        0 -> { (a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                            .setPrimaryClip(android.content.ClipData.newPlainText("alıntı", "\u201c${o.optString("t")}\u201d — ${o.optString("b")}")); a.toast("Kopyalandı") }
-                        1 -> {
-                            Kart.init(a)
-                            val d = Kart.decks.firstOrNull { it.src == "alinti" } ?: Kart.newDeck("Alıntılar", "alinti")
-                            val t = o.optString("t")
-                            Kart.addCard(d, (t.split(' ').take(6).joinToString(" ") + " …"), "$t\n— ${o.optString("b")}")
-                            a.toast("Kart yapıldı · Kartlarım › Alıntılar")
-                        }
-                        else -> { val out = JSONArray(); for (j in 0 until q.length()) if (j != i) out.put(q.get(j)); Db.setFlagStr("alintilar", out.toString()); a.toast("Silindi") }
-                    }
-                }
-            }
-        }
     }
 
     private var book: Epub? = null
     private lateinit var web: Reader
     private lateinit var info: TextView
+    private lateinit var foot: View
+    private lateinit var selBar: LinearLayout
+    private var mode: ActionMode? = null
     private lateinit var top: LinearLayout
     private var ch = 0
     private var restoreFr = 0.0
@@ -86,6 +59,7 @@ class EpubActivity : BaseActivity() {
         val d = entry()
         ch = (d?.optInt("ch") ?: 0).coerceIn(0, b.chapters.size - 1)
         restoreFr = d?.optDouble("fr", 0.0) ?: 0.0
+        intent.getIntExtra(EXTRA_CH, -1).takeIf { it in b.chapters.indices && savedInstanceState == null }?.let { if (it != ch) { ch = it; restoreFr = 0.0 } }
         screensSinceMark = (d?.optDouble("sm", 0.0) ?: 0.0).toFloat()
         update { it.put("at", System.currentTimeMillis()).put("chs", b.chapters.size) }
 
@@ -106,7 +80,14 @@ class EpubActivity : BaseActivity() {
         info = label("", 13f, Look.gray).apply { gravity = Gravity.CENTER }
         foot.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
         foot.addView(label("sonraki ›", 15f, Look.accent).apply { setOnClickListener { go(ch + 1, 0.0) } })
-        root.addView(foot)
+        // metin seçiliyken alt şeridin yerine geçer (telefonun kendi seçim menüsü farklı davransa da çalışır)
+        selBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; setPadding(dp(8), dp(4), dp(8), dp(8)) }
+        fun act(t: String, c: Int, w: Float, go: (String) -> Unit) = selBar.addView(label(t, 15f, c).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(10), dp(8), dp(10)); setOnClickListener { buzz(); withSel(go) } }, LinearLayout.LayoutParams(0, -2, w))
+        act("★ Favorilere ekle", Look.accent, 1.5f) { addFav(it) }
+        act("Kopyala", Look.gray, 1f) { copy(it) }
+        act("Karta çevir", Look.gray, 1.1f) { toCard(it) }
+        this.foot = foot
+        root.addView(android.widget.FrameLayout(this).apply { minimumHeight = dp(50); addView(foot, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL)); addView(selBar, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL)) })
         setContentView(root)
         paintChrome()
         load()
@@ -153,13 +134,28 @@ class EpubActivity : BaseActivity() {
         return "html,body{background:${BG[theme]} !important;color:${FG[theme]} !important}" +
             "body{font-size:$font% !important;line-height:1.65 !important;padding:6px 20px 80px !important;margin:0 !important;word-wrap:break-word;-webkit-text-size-adjust:none}" +
             "p,div,span,li,h1,h2,h3,h4,h5,blockquote{color:inherit !important;background:transparent !important}" +
-            "img,svg,image{max-width:100% !important;height:auto !important}a{color:$link !important}"
+            "*{-webkit-user-select:text !important;user-select:text !important}img,svg,image{max-width:100% !important;height:auto !important}a{color:$link !important}"
     }
 
     private fun injectCss() {
         val c = css().replace("'", "\\'")
         web.evaluateJavascript("(function(){var s=document.getElementById('st-css');if(!s){s=document.createElement('style');s.id='st-css';(document.head||document.documentElement).appendChild(s);}s.innerHTML='$c';})()", null)
     }
+
+    /** Seçili metni alır, iş bitince seçimi kapatır (önce kapatılırsa metin kayboluyordu) */
+    private fun withSel(go: (String) -> Unit) = web.evaluateJavascript("(function(){return window.getSelection().toString()})()") { v ->
+        val t = runCatching { JSONArray("[$v]").getString(0) }.getOrDefault("").trim()
+        if (t.isEmpty()) toast("Önce metni seç") else go(t)
+        mode?.finish(); web.evaluateJavascript("window.getSelection().removeAllRanges()", null)
+    }
+
+    private fun addFav(t: String) {
+        val b = book ?: return
+        val id = Favs.addBook(t, b.file.absolutePath, entry()?.optString("n")?.ifBlank { null } ?: b.title, "Bölüm ${ch + 1}", ch)
+        toast("Favorilere eklendi · ${Favs.kindName(Favs.byId(id)?.kind ?: "")}")
+    }
+    private fun copy(t: String) { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("kitap", t)); toast("Kopyalandı") }
+    private fun toCard(t: String) { Kart.init(this); Kart.fromText(t, "${book?.title ?: ""} · Bölüm ${ch + 1}"); toast("Kart yapıldı · Kartlar › Kitaplardan") }
 
     private fun load() {
         val b = book ?: return
@@ -201,7 +197,7 @@ class EpubActivity : BaseActivity() {
     }
 
     private fun moreMenu() {
-        choose(book?.title ?: "Kitap", listOf("Okudum (Ahiret Yolum'a say)", "Alıntılarım", "Alıntı nasıl alınır?")) { w ->
+        choose(book?.title ?: "Kitap", listOf("Okudum (Ahiret Yolum'a say)", "Favorilerim", "Favoriye nasıl eklenir?")) { w ->
             when (w) {
                 0 -> {
                     val sug = Math.round(screensSinceMark).coerceIn(1, 100)
@@ -210,8 +206,8 @@ class EpubActivity : BaseActivity() {
                         screensSinceMark = 0f; saveProgress()
                     }
                 }
-                1 -> showQuotes(this)
-                else -> toast("Metne uzun bas, seçimi genişlet, açılan menüden \u201cAlıntıla\u201d")
+                1 -> startActivity(android.content.Intent(this, FavActivity::class.java))
+                else -> toast("Metne uzun bas, seçimi genişlet, alttan \u201cFavorilere ekle\u201d")
             }
         }
     }
@@ -261,24 +257,25 @@ class EpubActivity : BaseActivity() {
             }
         }
 
-        /** Metin seçilince açılan menüye "Alıntıla" eklenir */
+        /** Metin seçilince: telefonun menüsüne "Favorilere ekle" eklenir, altta da kendi şeridimiz çıkar */
         override fun startActionMode(cb: ActionMode.Callback, type: Int): ActionMode? = super.startActionMode(wrap(cb), type)
         override fun startActionMode(cb: ActionMode.Callback): ActionMode? = super.startActionMode(wrap(cb))
 
+        // WebView seçim değişince menüyü silip yeniden kurar: düğme her hazırlıkta yerine konur
+        private fun ours(menu: Menu) { if (menu.findItem(7701) == null) menu.add(0, 7701, 0, "Favorilere ekle").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS) }
+
         private fun wrap(cb: ActionMode.Callback): ActionMode.Callback = object : ActionMode.Callback2() {
-            override fun onCreateActionMode(m: ActionMode, menu: Menu): Boolean { val r = cb.onCreateActionMode(m, menu); menu.add(0, 7701, 0, "Alıntıla"); return r }
-            override fun onPrepareActionMode(m: ActionMode, menu: Menu) = cb.onPrepareActionMode(m, menu)
+            override fun onCreateActionMode(m: ActionMode, menu: Menu): Boolean {
+                val r = cb.onCreateActionMode(m, menu)
+                if (r) { ours(menu); mode = m; selBar.visibility = View.VISIBLE; foot.visibility = View.INVISIBLE }
+                return r
+            }
+            override fun onPrepareActionMode(m: ActionMode, menu: Menu): Boolean { val r = cb.onPrepareActionMode(m, menu); ours(menu); return r }
             override fun onActionItemClicked(m: ActionMode, item: MenuItem): Boolean {
-                if (item.itemId == 7701) {
-                    evaluateJavascript("window.getSelection().toString()") { v ->
-                        val t = runCatching { JSONArray("[$v]").getString(0) }.getOrDefault("").trim()
-                        if (t.length >= 3) { addQuote(t, book?.title ?: "", "Bölüm ${ch + 1}"); toast("Alıntılarım'a eklendi") }
-                    }
-                    m.finish(); return true
-                }
+                if (item.itemId == 7701) { withSel { addFav(it) }; return true }
                 return cb.onActionItemClicked(m, item)
             }
-            override fun onDestroyActionMode(m: ActionMode) = cb.onDestroyActionMode(m)
+            override fun onDestroyActionMode(m: ActionMode) { cb.onDestroyActionMode(m); if (mode === m) mode = null; selBar.visibility = View.GONE; foot.visibility = View.VISIBLE }
             override fun onGetContentRect(m: ActionMode, view: View, outRect: android.graphics.Rect) {
                 if (cb is ActionMode.Callback2) cb.onGetContentRect(m, view, outRect) else super.onGetContentRect(m, view, outRect)
             }

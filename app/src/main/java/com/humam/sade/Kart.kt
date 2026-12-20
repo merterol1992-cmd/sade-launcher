@@ -12,12 +12,21 @@ import org.json.JSONObject
  */
 object Kart {
     class Card(val id: Long, var f: String, var b: String, var due: Int = 0, var iv: Int = 0, var ef: Float = 2.5f, var reps: Int = 0, var lapses: Int = 0) {
+        /** Okunuş (Arapça), kaynak (ayet yeri, hadis kitabı) ve kelime kelime karşılıklar */
+        var okunus = ""; var src = ""; var words: List<Pair<String, String>> = emptyList()
         val isNew get() = reps == 0
-        fun json() = JSONObject().put("id", id).put("f", f).put("b", b).put("d", due).put("i", iv).put("e", ef.toDouble()).put("r", reps).put("l", lapses)
+        fun json(): JSONObject = JSONObject().put("id", id).put("f", f).put("b", b).put("d", due).put("i", iv).put("e", ef.toDouble()).put("r", reps).put("l", lapses).apply {
+            if (okunus.isNotEmpty()) put("ok", okunus)
+            if (src.isNotEmpty()) put("sr", src)
+            if (words.isNotEmpty()) put("w", JSONArray().apply { words.forEach { put(JSONArray().put(it.first).put(it.second)) } })
+        }
     }
-    class Deck(val id: Long, var name: String, val cards: MutableList<Card> = mutableListOf(), var src: String = "") {
-        fun json() = JSONObject().put("id", id).put("n", name).put("s", src).put("c", JSONArray().apply { cards.forEach { put(it.json()) } })
+    /** kind: kart düzenleme alanlarını belirler. 0 genel (ön/arka), 1 Arapça, 2 hadis */
+    class Deck(val id: Long, var name: String, val cards: MutableList<Card> = mutableListOf(), var src: String = "", var kind: Int = 0) {
+        fun json(): JSONObject = JSONObject().put("id", id).put("n", name).put("s", src).put("k", kind).put("c", JSONArray().apply { cards.forEach { put(it.json()) } })
     }
+    const val GENEL = 0; const val ARAPCA = 1; const val HADIS = 2
+    val KINDS = listOf("Genel: ön yüz ve arka yüz", "Arapça: ifade, anlam, kelime kelime meal", "Hadis: metin ve kaynak")
 
     /** Puan: 0 tekrar (bilemedim), 1 zor, 2 iyi, 3 kolay */
     val GRADES = arrayOf("Bilemedim", "Zor", "İyi", "Kolay")
@@ -37,12 +46,34 @@ object Kart {
                 val cs = o.optJSONArray("c") ?: JSONArray()
                 decks += Deck(o.getLong("id"), o.optString("n"), (0 until cs.length()).map { k ->
                     val c = cs.getJSONObject(k)
-                    Card(c.getLong("id"), c.optString("f"), c.optString("b"), c.optInt("d"), c.optInt("i"), c.optDouble("e", 2.5).toFloat(), c.optInt("r"), c.optInt("l"))
-                }.toMutableList(), o.optString("s"))
+                    Card(c.getLong("id"), c.optString("f"), c.optString("b"), c.optInt("d"), c.optInt("i"), c.optDouble("e", 2.5).toFloat(), c.optInt("r"), c.optInt("l")).apply {
+                        okunus = c.optString("ok"); src = c.optString("sr")
+                        c.optJSONArray("w")?.let { w -> words = (0 until w.length()).map { i -> w.getJSONArray(i).let { it.optString(0) to it.optString(1) } } }
+                    }
+                }.toMutableList(), o.optString("s"), o.optInt("k", -1)).also { if (it.kind < 0) upgrade(it) }
             }
         }
         loaded = true
     }
+
+    /** Önceki sürümün hazır desteleri: okunuş, anlam ve kaynak ayrı alanlara; Arapça'ya kelime kelime meal eklenir. Tekrar günleri korunur. */
+    internal fun upgrade(d: Deck) {
+        d.kind = when (d.src) { "arapca" -> ARAPCA; "hadis" -> HADIS; else -> GENEL }
+        for (c in d.cards) when (d.kind) {
+            ARAPCA -> {
+                val i = Yol.ARABIC.indexOfFirst { it.ar == c.f }
+                if (i >= 0) c.words = Kelime.ready(i)
+                val parts = c.b.split("\n\n", limit = 2)
+                val cut = parts.getOrNull(1)?.lastIndexOf("\n— ") ?: -1
+                if (cut > 0) { c.okunus = parts[0]; c.b = parts[1].substring(0, cut); c.src = parts[1].substring(cut + 3) }
+            }
+            HADIS -> c.b.lastIndexOf("\n— ").let { cut -> if (cut > 0) { c.src = c.b.substring(cut + 3); c.b = c.b.substring(0, cut) } }
+        }
+    }
+
+    /** Hadis kartının ön yüzü: metnin başı (hatırlatıcı yazılmadıysa) */
+    fun hint(t: String): String = t.substringBefore(":").takeIf { it.length in 12..70 && t.contains(":") }?.let { "$it: …" }
+        ?: if (t.length <= 24) t.substringBefore(' ') + " …" else t.take(minOf(70, t.length * 2 / 3)).substringBeforeLast(' ') + " …"
 
     fun save() { sp?.edit()?.putString("decks", JSONArray().apply { decks.forEach { put(it.json()) } }.toString())?.apply() }
 
@@ -107,9 +138,20 @@ object Kart {
         return when { d < 30 -> "$d gün"; d < 365 -> "${d / 30} ay"; else -> "1 yıl" }
     }
 
-    fun newDeck(name: String, src: String = ""): Deck = Deck(Goals.newId(), name, src = src).also { decks += it; save() }
+    fun newDeck(name: String, src: String = "", kind: Int = GENEL): Deck = Deck(Goals.newId(), name, src = src, kind = kind).also { decks += it; save() }
 
-    fun addCard(d: Deck, f: String, b: String) { d.cards += Card(Goals.newId() + d.cards.size, f.trim(), b.trim()); save() }
+    fun addCard(d: Deck, f: String, b: String): Card = Card(Goals.newId() + d.cards.size, f.trim(), b.trim()).also { d.cards += it; save() }
+
+    /** Kitaplardan ve favorilerden yapılan kartların destesi */
+    fun fromText(t: String, source: String) {
+        val d = decks.firstOrNull { it.src == "alinti" } ?: newDeck("Kitaplardan", "alinti")
+        addCard(d, hint(t), t).src = source
+        save()
+    }
+
+    /** Öğrenilen: en az bir kez bilinmiş ve aralığı 7 günü geçmiş kartlar */
+    fun learned(d: Deck) = d.cards.count { it.iv >= 7 }
+    fun doneToday(): Int = Db.logDay(Db.today()).optInt("kart")
 
     // ---------------------------------------------------------------- hazır desteler
 
@@ -122,11 +164,11 @@ object Kart {
         if (hasReady(key)) return null
         val d = Deck(Goals.newId(), READY.first { it.first == key }.second.substringBefore(" ("), src = key)
         var n = 0L
-        fun add(f: String, b: String) { d.cards += Card(d.id + (n++), f, b) }
+        fun add(f: String, b: String, source: String) = Card(d.id + (n++), f, b).also { it.src = source; d.cards += it }
         when (key) {
-            "arapca" -> Yol.ARABIC.forEach { add(it.ar, "${it.okunus}\n\n${it.anlam}\n— ${it.yer}") }
-            "hadis" -> Icerik.AHIRET_HADIS.forEach { (t, s) -> add(t.substringBefore(":").takeIf { it.length in 12..70 && t.contains(":") }?.let { "$it: …" } ?: t.take(70).substringBeforeLast(' ') + " …", "$t\n— $s") }
-            else -> Yol.BENNA.forEachIndexed { i, t -> add("On Tavsiye ${i + 1}", "$t\n— ${Yol.BENNA_SRC}") }
+            "arapca" -> { d.kind = ARAPCA; Yol.ARABIC.forEachIndexed { i, it -> add(it.ar, it.anlam, it.yer).apply { okunus = it.okunus; words = Kelime.ready(i) } } }
+            "hadis" -> { d.kind = HADIS; Icerik.AHIRET_HADIS.forEach { (t, s) -> add(hint(t), t, s) } }
+            else -> Yol.BENNA.forEachIndexed { i, t -> add("On Tavsiye ${i + 1}", t, Yol.BENNA_SRC) }
         }
         decks += d; save()
         return d

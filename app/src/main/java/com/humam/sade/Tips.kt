@@ -16,7 +16,7 @@ object Tips {
     /** Kapalı bir sayfayı açar (özelliği kapalıysa onu da açar) */
     fun enablePage(k: Int) {
         Pages.setHidden(k, false)
-        when (k) { MainActivity.P_YOL -> Db.featYol = true; MainActivity.P_TASKS -> Db.featTasks = true }
+        when (k) { MainActivity.P_YOL -> Db.featYol = true; MainActivity.P_TASKS -> Db.featTasks = true; MainActivity.P_KART -> Db.setFlag("featKart", true) }
     }
 
     fun pageOff(k: Int) = k !in Pages.visibleOrder()

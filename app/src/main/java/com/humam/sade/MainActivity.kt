@@ -61,6 +61,7 @@ class MainActivity : BaseActivity() {
     private lateinit var yolPage: YolPage
     private val quranPage by lazy { ReaderPage(this, quran = true) }
     private val bookPage by lazy { ReaderPage(this, quran = false) }
+    private val kartPage by lazy { KartPage(this) }
     private var webMode = false
     private lateinit var contentCard: LinearLayout
     private lateinit var contentText: TextView
@@ -251,6 +252,8 @@ class MainActivity : BaseActivity() {
                 }
             }
         }
+        // okurken yazı seçildiyse parmak kalkmadan sağa-sola kaymak sayfa değiştirmesin
+        else if (ev.actionMasked == MotionEvent.ACTION_MOVE && !touchOnBoard && !dragging && ::pager.isInitialized && slots.getOrNull(pager.page)?.kind == P_OKU && bookPage.selecting()) touchOnBoard = true
         if (dragTouch(ev)) return true
         gestures.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
@@ -373,6 +376,7 @@ class MainActivity : BaseActivity() {
         // ilk kurulumda boş pano sayfası gizli gelir; "+" ile eklenir
         if (!Db.flag("pageInit")) {
             if (Boards.list.all { it.items.isEmpty() && it.strokes.isEmpty() }) Pages.setHidden(P_PANO, true)
+            Kart.init(this); if (Kart.decks.isEmpty()) Pages.setHidden(P_KART, true)
             Db.setFlag("pageInit", true)
         }
         pager.strip.removeAllViews()
@@ -386,6 +390,7 @@ class MainActivity : BaseActivity() {
                 P_TODAY -> { pager.addPage(todayPage.view); slots += Slot(P_TODAY) }
                 P_KURAN -> { pager.addPage(quranPage.view); slots += Slot(P_KURAN) }
                 P_OKU -> { pager.addPage(bookPage.view); slots += Slot(P_OKU) }
+                P_KART -> { pager.addPage(kartPage.view); slots += Slot(P_KART) }
                 P_PANO -> {
                     for ((i, b) in Boards.list.withIndex()) {
                         val e = BoardEditor(this, b, embedded = true, onBoardsChanged = { onBoardsChanged(b.id) })
@@ -438,7 +443,7 @@ class MainActivity : BaseActivity() {
     }
 
     /** Gizli (ya da kapatılmış) sayfalar: "+" ile geri eklenir */
-    private fun hiddenPages(): List<Int> = listOf(P_KURAN, P_OKU, P_YOL, P_TASKS, P_TODAY, P_PANO).filter { Tips.pageOff(it) }
+    private fun hiddenPages(): List<Int> = listOf(P_KURAN, P_OKU, P_KART, P_YOL, P_TASKS, P_TODAY, P_PANO).filter { Tips.pageOff(it) }
 
     // kenarda (sayfa yokken) iki kez kaydırınca: o tarafta kapalı bir sayfa varsa hatırlat
     private var bumpSide = 0; private var bumpCount = 0; private var bumpAt = 0L
@@ -456,7 +461,7 @@ class MainActivity : BaseActivity() {
         val k = candidates.firstOrNull() ?: return
         val what = mapOf(P_YOL to "Hasan el-Bennâ'nın 10 tavsiyesi, muhasebe, ezber", P_TASKS to "saatli hatırlatma ve alarmlı iş listesi",
             P_TODAY to "bekletilen bildirimler ve kullanım özeti", P_PANO to "resim, not ve ders programı panosu",
-            P_KURAN to "mushafını aç, kaldığın yerden oku, hatmini takip et", P_OKU to "PDF kitaplarını oku, sayfalar Ahiret Yolum'a sayılır")[k] ?: ""
+            P_KURAN to "mushafını aç, kaldığın yerden oku, hatmini takip et", P_OKU to "PDF kitaplarını oku, sayfalar Ahiret Yolum'a sayılır", P_KART to "ayet, hadis, Arapça kelime ve kendi kartlarını tekrar et")[k] ?: ""
         choose("Burada ${Pages.NAMES[k]} olabilir\n$what. Sayfayı açayım mı?", listOf("Aç", "Şimdi değil")) { w ->
             if (w == 0) { Tips.enablePage(k); build() }
         }
@@ -515,6 +520,7 @@ class MainActivity : BaseActivity() {
             P_PANO -> boardEditors.getOrNull(sl.board)?.refresh()
             P_KURAN -> quranPage.refresh()
             P_OKU -> bookPage.refresh()
+            P_KART -> kartPage.refresh()
         }
     }
 
@@ -1622,6 +1628,7 @@ class MainActivity : BaseActivity() {
         const val P_PANO = 4
         const val P_KURAN = 5
         const val P_OKU = 6
+        const val P_KART = 7
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     }

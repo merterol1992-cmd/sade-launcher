@@ -240,12 +240,12 @@ class SettingsActivity : PageActivity() {
         title("Okuma ve öğrenme")
         note("Telefonu boş boş çevirmek yerine okumak, ezberlemek, tekrar etmek. Hepsi telefonda kalır; İnternet kullanılmaz.")
         toggle("Okuma sayfası (PDF ve EPUB kitaplar)", !Tips.pageOff(MainActivity.P_OKU)) { if (it) Tips.enablePage(MainActivity.P_OKU) else Pages.setHidden(MainActivity.P_OKU, true) }
-        toggle("Tekrar kartları", Kart.on()) { Db.setFlag("featKart", it) }
-        note("Ezber, kelime, terim: kart yap, uygulama tekrar gününü kendisi seçer. Okuma sayfasında › Kartlarım.")
+        toggle("Kartlar sayfası (tekrar kartları)", !Tips.pageOff(MainActivity.P_KART)) { if (it) Tips.enablePage(MainActivity.P_KART) else { Db.setFlag("featKart", false) } }
+        note("Ezber, kelime, terim: kart yap, uygulama tekrar gününü kendisi seçer. Okuma sayfasının yanında ayrı sayfa olarak durur.")
         toggle("Bekleme ekranında “Yerine” önerileri", Db.flag("gateBridge", true)) { Db.setFlag("gateBridge", it) }
         note("Bir uygulamayı açmak istediğinde “Kart tekrarı · Kitaba devam · 1 sayfa Kur'an” çıkar; seçmek vazgeçmek sayılır.")
         navRowAction("Kartlarım", "Desteler ve bugünkü tekrar") { startActivity(Intent(this, KartActivity::class.java)) }
-        navRowAction("Alıntılarım", "Kitaplardan seçtiğin cümleler") { EpubActivity.showQuotes(this) }
+        navRowAction("Favoriler", "Kitaplardan seçtiklerin, ayet, hadis, notlar; kategorileri düzenle") { startActivity(Intent(this, FavActivity::class.java)) }
         val adv = Db.flag("advLearn")
         col.addView(label((if (adv) "▾  " else "▸  ") + "GELİŞMİŞ", 12f, Look.accent).apply {
             letterSpacing = 0.15f; setPadding(0, dp(30), 0, dp(4))

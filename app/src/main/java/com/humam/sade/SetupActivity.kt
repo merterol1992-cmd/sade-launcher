@@ -386,7 +386,7 @@ class SetupActivity : BaseActivity() {
         val newFlow = Db.flag("onb2") && !Db.flag("yolAsked") && !Db.flag("onb3")
         val flow3 = Db.flag("onb3")
         for ((k, t) in listOfNotNull((MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel").takeIf { !newFlow && !flow3 }, MainActivity.P_KURAN to "Kur'an: mushaf ve meal",
-                MainActivity.P_OKU to "Okuma: PDF kitapların", MainActivity.P_PANO to "Pano: not ve çizim")) {
+                MainActivity.P_OKU to "Okuma: PDF ve EPUB kitapların", MainActivity.P_KART to "Kartlar: ezber ve kelime tekrarı", MainActivity.P_PANO to "Pano: not ve çizim")) {
             fun on() = !Tips.pageOff(k)
             val v = label("", 16f).apply { setPadding(dp(14), dp(13), dp(14), dp(13)) }
             fun paint() { v.text = (if (on()) "✓  " else "    ") + t
@@ -459,7 +459,7 @@ class SetupActivity : BaseActivity() {
             A("Kitap ve makale okumak", "PDF ve EPUB kitaplığı; PDF'e kalemle not", { !Tips.pageOff(MainActivity.P_OKU) }) { v -> if (v) Tips.enablePage(MainActivity.P_OKU) else Pages.setHidden(MainActivity.P_OKU, true) },
             A("Ezber ve kelime tekrarı", "Tekrar kartları: ayet, hadis, Arapça, kendi kartların", { Db.flag("featKart", true) && Db.flag("amacKart") }) { v ->
                 Db.setFlag("featKart", true); Db.setFlag("amacKart", v)
-                if (v) { Kart.init(this); if (Kart.decks.isEmpty()) Kart.addReady("arapca") }
+                if (v) { Tips.enablePage(MainActivity.P_KART); Kart.init(this); if (Kart.decks.isEmpty()) Kart.addReady("arapca") }
             },
             A("Kur'an hatmi", "Kur'an sayfası ve hatim planı", { !Tips.pageOff(MainActivity.P_KURAN) && Db.flag("amacHatim") }) { v ->
                 Db.setFlag("amacHatim", v)

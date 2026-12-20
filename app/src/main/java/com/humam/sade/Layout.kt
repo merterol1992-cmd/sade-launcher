@@ -9,17 +9,21 @@ object Pages {
         MainActivity.P_TODAY to "Bugün",
         MainActivity.P_PANO to "Panolar",
         MainActivity.P_KURAN to "Kur'an",
-        MainActivity.P_OKU to "Okuma"
+        MainActivity.P_OKU to "Okuma",
+        MainActivity.P_KART to "Kartlar"
     )
 
     fun order(): MutableList<Int> {
-        // varsayılan: Okuma, Kur'an, Ahiret Yolum, Görevler, Ana ekran, Bugün, Pano
-        val all = listOf(6, 5, 0, 1, 2, 3, 4)
+        // varsayılan: Kartlar, Okuma, Kur'an, Ahiret Yolum, Görevler, Ana ekran, Bugün, Pano
+        val all = listOf(7, 6, 5, 0, 1, 2, 3, 4)
         val saved = Db.flagStr("pageOrder").split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in all }.distinct()
         // kayıtlı sırada olmayan yeni sayfalar (Kur'an, Okuma) en sola eklenir
         val missing = all.filter { it !in saved }
         val front = missing.filter { it == 6 || it == 5 }
-        return (front + saved + (missing - front.toSet())).toMutableList()
+        val out = (front + saved + (missing - front.toSet() - 7)).toMutableList()
+        // Kartlar: kitaptan hemen sonra (ana ekrandan uzaklaşan tarafta)
+        if (7 in missing) { val o = out.indexOf(6); out.add(if (o < out.indexOf(2)) o else o + 1, 7) }
+        return out
     }
 
     fun setOrder(o: List<Int>) = Db.setFlagStr("pageOrder", o.joinToString(","))
@@ -37,6 +41,7 @@ object Pages {
             MainActivity.P_HOME -> true
             MainActivity.P_YOL -> Db.featYol && !hidden(k)
             MainActivity.P_TASKS -> Db.featTasks && !hidden(k)
+            MainActivity.P_KART -> Kart.on() && !hidden(k)
             else -> !hidden(k)
         }
     }
@@ -69,7 +74,7 @@ object Gestures {
         IDEA to "Fikir yakala", CAMERA to "Kamera",
         PAGE + MainActivity.P_TODAY to "Bugün sayfası", PAGE + MainActivity.P_TASKS to "Görevler sayfası",
         PAGE + MainActivity.P_YOL to "Ahiret Yolum sayfası", PAGE + MainActivity.P_PANO to "Panolar",
-        PAGE + MainActivity.P_KURAN to "Kur'an", PAGE + MainActivity.P_OKU to "Okuma",
+        PAGE + MainActivity.P_KURAN to "Kur'an", PAGE + MainActivity.P_OKU to "Okuma", PAGE + MainActivity.P_KART to "Kartlar",
         APP to "Bir uygulama aç…", NONE to "Hiçbir şey"
     )
 

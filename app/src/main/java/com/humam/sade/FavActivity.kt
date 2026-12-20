@@ -22,8 +22,11 @@ class FavActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(10)) }
-        root.addView(label("Favoriler", 28f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
-        root.addView(label("Söz kartına uzun bas ya da okurken sayfaya uzun bas › \"Kes ve favorilere ekle\".", 13f, Look.gray).apply { setPadding(0, dp(4), 0, dp(10)) })
+        Favs.migrateQuotes()
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(12)) }
+        head.addView(label("Favoriler", 28f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(label("Kategoriler", 15f, Look.accent).apply { setPadding(dp(12), dp(8), 0, dp(8)); setOnClickListener { buzz(); editKinds() } })
+        root.addView(head)
         chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(24)) }
@@ -44,13 +47,17 @@ class FavActivity : BaseActivity() {
         val all = Favs.all()
         chips.removeAllViews()
         chips.addView(chip("Hepsi ${all.size}", filter == null) { filter = null; render() }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
-        for ((k, n) in Favs.KINDS) {
-            val c = all.count { it.kind == k }
-            if (c > 0 || filter == k) chips.addView(chip("$n $c", filter == k) { filter = k; render() }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
+        val kinds = Favs.kinds()
+        if (filter != null && kinds.none { it.key == filter }) { filter = null; render(); return }
+        for (k in kinds) {
+            val c = all.count { it.kind == k.key }
+            // boş hazır kategoriler yer kaplamasın; kendi açtıkların boşken de görünür
+            if (c > 0 || filter == k.key || k.key.startsWith("k")) chips.addView(chip((if (k.book.isNotEmpty()) "▤ " else "") + k.name.take(26) + " $c", filter == k.key) { filter = k.key; render() },
+                LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
         }
         list.removeAllViews()
         val shown = all.filter { filter == null || it.kind == filter }
-        if (shown.isEmpty()) { list.addView(label("Henüz favori yok.", 15f, Look.gray).apply { setPadding(0, dp(20), 0, 0) }); return }
+        if (shown.isEmpty()) { list.addView(label(if (filter != null) "Bu kategori boş." else "Henüz favori yok. Kitap okurken yazıya uzun bas › Favorilere ekle; ana ekrandaki söz kartına uzun basarak da eklenir.", 15f, Look.gray).apply { setPadding(0, dp(20), 0, 0) }); return }
         for (f in shown) list.addView(card(f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
     }
 
@@ -62,26 +69,34 @@ class FavActivity : BaseActivity() {
             c.addView(ImageView(this).apply { adjustViewBounds = true; setImageBitmap(bmp) }, LinearLayout.LayoutParams(-1, -2))
         }
         if (f.text.isNotEmpty()) c.addView(label(f.text, 16f).apply { setLineSpacing(0f, 1.3f); maxLines = 8; ellipsize = android.text.TextUtils.TruncateAt.END })
-        val meta = listOfNotNull(Favs.KINDS[f.kind], f.src.takeIf { it.isNotEmpty() }, f.note.takeIf { it.isNotEmpty() }).joinToString(" · ")
+        val meta = listOfNotNull(Favs.kindName(f.kind).takeIf { !f.src.startsWith(it) }, f.src.takeIf { it.isNotEmpty() }, f.note.takeIf { it.isNotEmpty() }).joinToString(" · ")
         c.addView(label(meta, 12f, Look.gray).apply { setPadding(0, dp(6), 0, 0) })
         c.setOnClickListener { buzz(); actions(f) }
         return c
     }
 
     private fun actions(f: Favs.Fav) {
-        val opts = mutableListOf("Paylaş", "Not yaz", "Türünü değiştir")
+        val opts = mutableListOf("Paylaş", "Kategorisini değiştir", "Not yaz")
+        if (f.text.isNotEmpty()) { opts += "Kopyala"; opts += "Karta çevir"; opts += "Yazıyı düzelt" }
+        if (f.img.isNotEmpty()) opts += "Google Lens'te aç (yazıya çevir, tercüme)"
         if (f.doc == "kuran" && f.page >= 0) opts += "Mushafta aç (s.${f.page + 1})"
-        if (f.text.isNotEmpty()) opts += "Kopyala"
+        else if (f.doc.isNotEmpty() && f.page >= 0 && hasBook(f.doc)) opts += "Kitapta aç"
         opts += "Sil"
-        choose(listOfNotNull(Favs.KINDS[f.kind], f.src.takeIf { it.isNotEmpty() }).joinToString(" · "), opts) { w ->
+        choose(listOfNotNull(Favs.kindName(f.kind), f.src.takeIf { it.isNotEmpty() }).distinct().joinToString(" · "), opts) { w ->
             when {
                 opts[w] == "Paylaş" -> share(f)
                 opts[w] == "Not yaz" -> ask("Not", f.note) { f.note = it; Favs.update(f); render() }
-                opts[w] == "Türünü değiştir" -> {
-                    val keys = Favs.KINDS.keys.toList()
-                    choose("Tür", Favs.KINDS.values.toList()) { k -> f.kind = keys[k]; Favs.update(f); render() }
+                opts[w] == "Kategorisini değiştir" -> pickKind("Hangi kategoriye?") { k -> f.kind = k; Favs.update(f); render() }
+                opts[w] == "Karta çevir" -> { Kart.init(this); Kart.fromText(f.text, f.src); toast("Kart yapıldı · Kartlar › Kitaplardan") }
+                opts[w] == "Yazıyı düzelt" -> editText(f.text) { f.text = it; Favs.update(f); render() }
+                opts[w].startsWith("Google Lens") -> Yazi.lens(this, BitmapFactory.decodeFile(File(Favs.dir(this), f.img).path)) { t ->
+                    editText(t, "Okunan yazı · düzeltebilirsin") { f.text = it; Favs.update(f); render(); toast("Yazı favoriye eklendi") }
                 }
                 opts[w].startsWith("Mushafta aç") -> { ReaderPage.jumpTo = f.page; startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_KURAN)); finish() }
+                opts[w] == "Kitapta aç" -> {
+                    if (f.doc.endsWith(".epub", true)) startActivity(Intent(this, EpubActivity::class.java).putExtra(EpubActivity.EXTRA_FILE, f.doc).putExtra(EpubActivity.EXTRA_CH, f.page))
+                    else { ReaderPage.openBook = f.doc to f.page; startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_OKU)); finish() }
+                }
                 opts[w] == "Kopyala" -> {
                     (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
                         .setPrimaryClip(android.content.ClipData.newPlainText("favori", fullText(f))); toast("Kopyalandı")
@@ -90,6 +105,33 @@ class FavActivity : BaseActivity() {
             }
         }
     }
+
+    private fun hasBook(doc: String) = runCatching { val a = org.json.JSONArray(Db.flagStr("readerBooks")); (0 until a.length()).any { a.getJSONObject(it).optString("u") == doc } }.getOrDefault(false)
+
+    private fun editText(t: String, title: String = "Yazı", done: (String) -> Unit) = favText(t, title, "Kaydet", done)
+
+    /** Kategoriler: ad, sıra, sil, yeni */
+    private fun editKinds() {
+        val l = Favs.kinds()
+        choose("Kategoriler\nDüzenlemek için birine dokun.", l.map { k -> (if (k.book.isNotEmpty()) "▤  " else "") + k.name } + "+ Yeni kategori") { w ->
+            if (w == l.size) { ask("Kategori adı", "") { n -> if (n.isNotBlank()) { Favs.addKind(n); render(); editKinds() } }; return@choose }
+            val k = l[w]; val n = Favs.all().count { it.kind == k.key }
+            val o = mutableListOf("Adını değiştir"); if (w > 0) o += "Yukarı al"; if (w < l.size - 1) o += "Aşağı al"; if (l.size > 1) o += "Sil"
+            choose("${k.name} · $n favori", o) { i ->
+                when (o[i]) {
+                    "Adını değiştir" -> ask("Kategori adı", k.name) { t -> if (t.isNotBlank()) { k.name = t.trim(); Favs.saveKinds(l) }; render(); editKinds() }
+                    "Yukarı al" -> { l.add(w - 1, l.removeAt(w)); Favs.saveKinds(l); render(); editKinds() }
+                    "Aşağı al" -> { l.add(w + 1, l.removeAt(w)); Favs.saveKinds(l); render(); editKinds() }
+                    else -> if (n == 0) { Favs.removeKind(k.key, ""); render(); editKinds() } else {
+                        val rest = l.filter { it.key != k.key }
+                        choose("$n favori nereye taşınsın?\nFavoriler silinmez.", rest.map { it.name }) { r -> Favs.removeKind(k.key, rest[r].key); render(); editKinds() }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) Yazi.lensBack(this) }
 
     private fun fullText(f: Favs.Fav) = listOfNotNull(f.text.takeIf { it.isNotEmpty() }, f.src.takeIf { it.isNotEmpty() }?.let { "— $it" }, f.note.takeIf { it.isNotEmpty() })
         .joinToString("\n")
@@ -106,4 +148,14 @@ class FavActivity : BaseActivity() {
     }
 
     private fun androidx_uri(file: File) = FavProvider.uriFor(this, file)
+}
+
+/** Uzun yazı düzenleme kutusu (Lens'ten gelen ya da favorideki yazı) */
+fun android.app.Activity.favText(t: String, title: String, ok: String, done: (String) -> Unit) {
+    val et = styleField(android.widget.EditText(this)).apply {
+        setText(t); minLines = 3; maxLines = 12; gravity = Gravity.TOP or Gravity.START
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    }
+    android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle(title).setView(fieldBox(et)).setNegativeButton("Vazgeç", null)
+        .setPositiveButton(ok) { _, _ -> et.text.toString().trim().let { if (it.isNotEmpty()) done(it) } }.show()
 }

@@ -57,10 +57,10 @@ class BoardEditor(
         // düzenlerken ipucu satırı kalkar: yazı alanı büyüsün
         hintTv?.visibility = if (on) View.GONE else View.VISIBLE
         hintTv?.text = "Çizmek ve yazmak için panoya iki kez dokun · sağa kaydır: yeni pano"
-        if (on) a.buzz()
+        if (on) { a.buzz(); stage.post { positionFloat() }
+            if (!Db.flag("toolIconTip")) { Db.setFlag("toolIconTip", true); a.toast("Simgeye basılı tutunca adı çıkar · noktalı tutamaçtan çubuğu taşı") } }
     }
-    private val toolBtns = HashMap<Int, TextView>()
-    private val menuBtns = ArrayList<Pair<TextView, () -> Boolean>>()
+    private val toolBtns = ArrayList<Pair<android.widget.ImageView, () -> Boolean>>()
     private lateinit var toolsBox: LinearLayout
     private lateinit var middle: LinearLayout
     private var toolsScroll: View? = null
@@ -72,25 +72,27 @@ class BoardEditor(
     //
     // Çubuk, panonun üstünde duran bir katmandır (yer değiştirince yeniden kurulmaz, sürükleme kesilmez).
     // Kenara yaslıyken pano o kadar daralır; ortada serbestken panonun üstünde yüzer.
-    // ≡ tutamacından sürüklenir; bir kenara yaklaşıp kısa bekleyince o kenar yanar, bırakınca oraya oturur.
+    // noktalı tutamaçtan sürüklenir; bir kenara yaklaşıp kısa bekleyince o kenar yanar, bırakınca oraya oturur.
     // Tutamaca dokunmak (sürüklemeden) çubuğu daraltır/açar.
 
     private lateinit var stage: android.widget.FrameLayout
     private lateinit var dock: LinearLayout
-    private lateinit var grip: TextView
+    private lateinit var grip: android.widget.ImageView
     private val edgeHint by lazy { View(a).apply { visibility = View.GONE; setBackgroundColor(Look.accent); alpha = 0.35f } }
     private var fx = 0.05f; private var fy = 0.75f
     private var collapsed = false
 
     private fun buildDock() {
         dock = LinearLayout(a).apply { gravity = Gravity.CENTER }
-        grip = a.label("≡", 22f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(6), dp(10), dp(6)) }
-        dock.addView(grip)
+        grip = android.widget.ImageView(a).apply { scaleType = android.widget.ImageView.ScaleType.CENTER; setImageDrawable(ToolIcon(a, "grip").apply { color = Look.gray }); contentDescription = "Araç çubuğunu taşı" }
+        dock.addView(grip, LinearLayout.LayoutParams(dp(38), dp(42)))
         Db.flagStr("toolXY").split(",").takeIf { it.size == 2 }?.let { p -> p[0].toFloatOrNull()?.let { fx = it }; p[1].toFloatOrNull()?.let { fy = it } }
         stage.addView(edgeHint, android.widget.FrameLayout.LayoutParams(0, 0))
         stage.addView(dock)
         editViews += dock
-        dock.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> padBody() }
+        dock.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> padBody(); if (!gripDrag) clampFloat() }
+        // sahne boyutu belli olunca ya da değişince (sayfa yeni kuruldu, ekran döndü, klavye) serbest çubuk yeniden ölçülür
+        stage.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) stage.post { positionFloat() } }
         grip.setOnTouchListener(GripTouch())
     }
 
@@ -111,14 +113,15 @@ class BoardEditor(
         toolsScroll?.let { dock.removeView(it) }
         (toolsBox.parent as? ViewGroup)?.removeView(toolsBox)
         toolsBox.orientation = dock.orientation
+        dock.gravity = if (vertical) Gravity.TOP or Gravity.CENTER_HORIZONTAL else Gravity.START or Gravity.CENTER_VERTICAL
         toolsBox.gravity = if (vertical) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
-        if (vertical) toolsBox.setPadding(dp(2), 0, dp(2), dp(4)) else toolsBox.setPadding(0, dp(2), dp(10), dp(2))
+        if (vertical) toolsBox.setPadding(dp(3), 0, dp(3), dp(6)) else toolsBox.setPadding(0, dp(3), dp(8), dp(3))
         val sc: ViewGroup = if (vertical) android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false }
             else HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false }
         sc.addView(toolsBox)
         sc.visibility = if (collapsed) View.GONE else View.VISIBLE
         dock.addView(sc, LinearLayout.LayoutParams(if (vertical) ViewGroup.LayoutParams.WRAP_CONTENT else 0, if (vertical) 0 else ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            if (toolPos == 4) { width = ViewGroup.LayoutParams.WRAP_CONTENT; weight = 0f }
+            if (toolPos == 4) { width = floatW(); weight = 0f }
         })
         toolsScroll = sc
         val M = ViewGroup.LayoutParams.MATCH_PARENT; val W = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -138,24 +141,40 @@ class BoardEditor(
             dock.background = android.graphics.drawable.ColorDrawable(Look.bg)
             dock.elevation = 0f; dock.translationX = 0f; dock.translationY = 0f
         }
-        grip.setPadding(dp(10), dp(if (vertical) 8 else 6), dp(10), dp(if (vertical) 8 else 6))
         padBody()
     }
 
-    /** Serbest çubuk ekrana sığsın: uzunsa kaydırılabilir kalır */
-    private fun positionFloat() {
-        if (toolPos != 4) return
-        val maxW = stage.width - dp(16)
-        (toolsScroll?.layoutParams as? LinearLayout.LayoutParams)?.let { p ->
-            toolsBox.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-            val want = minOf(toolsBox.measuredWidth, maxW - grip.width.coerceAtLeast(dp(40)))
-            if (p.width != want) { p.width = want; toolsScroll?.layoutParams = p }
-        }
-        dock.post {
-            dock.translationX = (fx * stage.width).coerceIn(0f, (stage.width - dock.width).coerceAtLeast(0).toFloat())
-            dock.translationY = (fy * stage.height).coerceIn(0f, (stage.height - dock.height).coerceAtLeast(0).toFloat())
-        }
+    /**
+     * Serbest çubukta araçların genişliği: sığıyorsa tamamı, sığmıyorsa ekranda kalan kadar (gerisi kaydırılır).
+     * Sahne henüz ölçülmediyse telefon genişliği esas alınır. Eskiden burada eksi genişlik çıkıyor, çubuk ekrandan
+     * geniş açılıyordu: tutamaç solda ekran dışında kalıyor, araçlar da kaymıyordu.
+     */
+    private fun floatW(): Int {
+        val sw = stage.width.takeIf { it > 0 } ?: a.resources.displayMetrics.widthPixels
+        toolsBox.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        return minOf(toolsBox.measuredWidth, sw - dp(38) - dp(24)).coerceAtLeast(dp(84))
     }
+
+    private fun positionFloat() {
+        if (toolPos != 4 || stage.width <= 0) return
+        (toolsScroll?.layoutParams as? LinearLayout.LayoutParams)?.let { p -> val w = floatW(); if (p.width != w) { p.width = w; toolsScroll?.layoutParams = p } }
+        clampFloat()
+    }
+
+    /** Serbest çubuk her zaman bütünüyle ekranın içinde */
+    private fun clampFloat() {
+        if (toolPos != 4 || stage.width <= 0 || dock.width <= 0) return
+        val x = (fx * stage.width).coerceIn(0f, (stage.width - dock.width).coerceAtLeast(0).toFloat())
+        val y = (fy * stage.height).coerceIn(0f, (stage.height - dock.height).coerceAtLeast(0).toFloat())
+        if (dock.translationX != x) dock.translationX = x
+        if (dock.translationY != y) dock.translationY = y
+    }
+
+    /** Testler için: tutamaç ve araçlar sahnenin içinde mi */
+    internal fun dockFits(): Boolean { val x = dock.left + dock.translationX; return x >= -0.5f && x + dock.width <= stage.width + 0.5f && grip.left >= 0 && grip.right <= dock.width && (toolsScroll?.right ?: 0) <= dock.width }
+    internal fun toolsCanScroll(): Boolean = toolsScroll?.let { it.canScrollHorizontally(1) || it.canScrollVertically(1) } ?: false
+
+    private var gripDrag = false
 
     private inner class GripTouch : View.OnTouchListener {
         private var downX = 0f; private var downY = 0f
@@ -171,7 +190,7 @@ class BoardEditor(
                 MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; dragging = false; v.parent?.requestDisallowInterceptTouchEvent(true) }
                 MotionEvent.ACTION_MOVE -> {
                     if (!dragging && Math.hypot((e.rawX - downX).toDouble(), (e.rawY - downY).toDouble()) > dp(8)) {
-                        dragging = true; a.buzz()
+                        dragging = true; gripDrag = true; a.buzz()
                         if (toolPos != 4) {
                             // kenardan kopar: tutamaç parmağın altında kalacak şekilde serbest çubuk olur
                             fx = (x - dp(20)) / stage.width.coerceAtLeast(1); fy = (y - dp(20)) / stage.height.coerceAtLeast(1)
@@ -192,7 +211,7 @@ class BoardEditor(
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    grip.removeCallbacks(arm); showEdge(-1)
+                    grip.removeCallbacks(arm); showEdge(-1); gripDrag = false
                     if (!dragging) {
                         if (e.actionMasked == MotionEvent.ACTION_UP) { a.buzz(); collapsed = !collapsed; toolsScroll?.visibility = if (collapsed) View.GONE else View.VISIBLE; if (toolPos == 4) stage.post { positionFloat() } }
                         return true
@@ -232,6 +251,7 @@ class BoardEditor(
 
     fun pickColor(i: Int) {
         a.buzz(); canvasView.penColor = i; Db.setFlagInt("penColor", i)
+        if (i == 5 && !board.paper) a.toast("Siyah, koyu zeminde görünmez. İlk renk zemine göre kendisi değişir.")
         if (pad == null && (canvasView.mode == BoardView.MOVE || canvasView.mode == BoardView.ERASE || canvasView.mode == BoardView.SELECT)) setMode(BoardView.PEN)
         paintTools()
     }
@@ -241,7 +261,7 @@ class BoardEditor(
         pad?.let { it.close(); return }
         setMode(BoardView.PEN)
         val p = WritePad(a, board, canvasView, onClose = { pad = null; paintTools() }, onColor = { pickColor(it) })
-        pad = p
+        pad = p; paintTools()
         val col = canvasView.parent as LinearLayout
         col.addView(p, col.indexOfChild(canvasView) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         p.open()
@@ -292,52 +312,30 @@ class BoardEditor(
             setPadding(dp(12), dp(2), dp(12), dp(6))
         }
         toolsBox = tools
-        fun tool(id: Int, t: String) {
-            val v = a.label(t, 15f).apply {
-                setPadding(dp(11), dp(8), dp(11), dp(8))
-                setOnClickListener { a.buzz(); setMode(id) }
+        // her araç bir simge; adı basılı tutunca çıkar
+        fun icon(kind: String, name: String, on: () -> Boolean = { false }, click: (View) -> Unit) {
+            val v = android.widget.ImageView(a).apply {
+                scaleType = android.widget.ImageView.ScaleType.CENTER; setImageDrawable(ToolIcon(a, kind)); contentDescription = name; tooltipText = name
+                setOnClickListener { a.buzz(); click(this) }
             }
-            toolBtns[id] = v
-            tools.addView(v)
+            toolBtns += v to on
+            tools.addView(v, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
         }
-        tools.addView(a.label("+ Not", 15f).apply {
-            setPadding(dp(11), dp(8), dp(11), dp(8)); setOnClickListener { a.buzz(); editNote(null) }
-        })
-        tools.addView(a.label("+ Resim", 15f).apply {
-            setPadding(dp(11), dp(8), dp(11), dp(8)); setOnClickListener { a.buzz(); pickImage() }
-        })
-        tools.addView(a.label("✍ Yazma alanı", 15f, Look.accent).apply {
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setOnClickListener { a.buzz(); togglePad() }
-        })
-        tool(BoardView.MOVE, "Taşı")
-        tool(BoardView.SELECT, "Seç")
-        // menülü araçlar: dokununca o araç seçilir ve küçük bir menü açılır; renk seçilince kapanır
-        fun menuTool(t: String, on: () -> Boolean, click: (View) -> Unit) {
-            val v = a.label(t, 15f).apply { setPadding(dp(11), dp(8), dp(11), dp(8)); setOnClickListener { a.buzz(); click(this) } }
-            menuBtns += v to on
-            tools.addView(v)
-        }
-        menuTool("● Kalem", { canvasView.mode == BoardView.PEN }) { setMode(BoardView.PEN); penMenu(it, "Kalem") }
-        menuTool("● Fosforlu", { canvasView.mode == BoardView.MARKER }) { setMode(BoardView.MARKER); penMenu(it, "Fosforlu") }
-        menuTool("Şekil ▾", { canvasView.mode in BoardView.SHAPES }) {
-            if (canvasView.mode !in BoardView.SHAPES) setMode(lastShape); shapeMenu(it)
-        }
-        menuTool("Kova ▾", { canvasView.mode == BoardView.FILL }) { setMode(BoardView.FILL); fillMenu(it) }
-        tool(BoardView.ERASE, "Silgi")
+        // dokununca araç seçilir ve küçük menüsü (kalınlık, renk, şekil) açılır
+        icon("pen", "Kalem", { canvasView.mode == BoardView.PEN }) { setMode(BoardView.PEN); penMenu(it, "Kalem") }
+        icon("marker", "Fosforlu kalem", { canvasView.mode == BoardView.MARKER }) { setMode(BoardView.MARKER); penMenu(it, "Fosforlu") }
+        icon("erase", "Silgi", { canvasView.mode == BoardView.ERASE }) { setMode(BoardView.ERASE) }
+        icon("undo", "Geri al") { canvasView.undo() }
+        icon("redo", "İleri al") { canvasView.redo() }
+        icon("shape", "Şekil", { canvasView.mode in BoardView.SHAPES }) { if (canvasView.mode !in BoardView.SHAPES) setMode(lastShape); shapeMenu(it) }
+        icon("select", "Seç: kutu çizerek", { canvasView.mode == BoardView.SELECT }) { setMode(BoardView.SELECT) }
+        icon("move", "Taşı", { canvasView.mode == BoardView.MOVE }) { setMode(BoardView.MOVE) }
+        icon("fill", "Boya kovası", { canvasView.mode == BoardView.FILL }) { setMode(BoardView.FILL); fillMenu(it) }
+        icon("note", "Not ekle") { editNote(null) }
+        icon("image", "Resim ekle") { pickImage() }
+        icon("pad", "Yazma alanı: büyük yaz, küçük yerleşsin", { pad != null }) { togglePad() }
+        icon("lens", "El yazısını metne çevir (Google Lens)") { Yazi.start(a, allInk()) }
         colorBtn = a.label("", 1f)
-        tools.addView(a.label("↶", 22f).apply {
-            setPadding(dp(14), dp(4), dp(10), dp(4))
-            setOnClickListener { canvasView.undo() }
-        })
-        tools.addView(a.label("↷", 22f).apply {
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            setOnClickListener { canvasView.redo() }
-        })
-        tools.addView(a.label("Yazıya çevir", 15f, Look.accent).apply {
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setOnClickListener { a.buzz(); Yazi.start(a, allInk()) }
-        })
         // araçlar ve renkler altta: başparmakla ulaşmak kolay
 
         // renk paleti: renkli yuvarlaklar
@@ -470,20 +468,10 @@ class BoardEditor(
     private fun paintTools() {
         if (::sizeBtn.isInitialized) sizeBtn.text = arrayOf("İnce", "Orta", "Kalın", "Çok kalın")[canvasView.size.coerceIn(0, 3)]
         val pc = Boards.penColor(canvasView.penColor, board.paper)
-        for ((v, isOn) in menuBtns) {
+        for ((v, isOn) in toolBtns) {
             val on = isOn()
-            v.setTextColor(if (on) Look.bg else Look.fg)
-            v.background = if (on) android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Look.fg) } else null
-            // ● işareti seçili rengi gösterir
-            val t = v.text.toString()
-            if (t.startsWith("●")) v.text = android.text.SpannableString(t).apply { setSpan(android.text.style.ForegroundColorSpan(pc), 0, 1, 0) }
-        }
-        for ((id, v) in toolBtns) {
-            val on = id == canvasView.mode
-            v.setTextColor(if (on) Look.bg else Look.fg)
-            v.background = if (on) android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat(); setColor(Look.fg)
-            } else null
+            (v.drawable as ToolIcon).apply { color = if (on) Look.bg else Look.fg; pen = pc }
+            v.background = if (on) android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(13).toFloat(); setColor(Look.fg) } else null
         }
         for ((i, v) in dots.withIndex()) v.background = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.OVAL
@@ -595,7 +583,7 @@ class BoardEditor(
             when (opts[w]) {
                 "Yazıya çevir (Google Lens)" -> Yazi.start(a, allInk())
                 "Resim olarak kaydet" -> { canvasView.flushGroup(); PanoExport.saveImage(a, board) }
-                opts[1] -> a.choose("Araç çubuğu (≡ tutamacından sürükleyerek de taşınır)", TOOL_POS.toList()) { p ->
+                opts[1] -> a.choose("Araç çubuğu (noktalı tutamaçtan sürükleyerek de taşınır)", TOOL_POS.toList()) { p ->
                     Db.setFlagInt("toolPos", p); placeTools(p)
                 }
                 "Yazdır / PDF" -> { canvasView.flushGroup(); PanoExport.print(a, board) }
