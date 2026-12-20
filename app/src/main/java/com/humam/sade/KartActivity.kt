@@ -112,7 +112,7 @@ class KartActivity : BaseActivity() {
         val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(13), dp(16), dp(13)); background = cardBg(16) }
         v.addView(label(if (d.kind == Kart.HADIS) c.b else c.f, if (ar) 21f else 16f).apply {
             maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
-            if (ar) { textDirection = View.TEXT_DIRECTION_RTL; Kelime.font(this@KartActivity)?.let { typeface = it } }
+            if (ar) { textDirection = View.TEXT_DIRECTION_RTL; includeFontPadding = false; setLineSpacing(0f, 0.8f); Kelime.font(this@KartActivity)?.let { typeface = it } }
         }, LinearLayout.LayoutParams(-1, -2))
         val second = if (d.kind == Kart.HADIS) c.src else c.b.substringBefore('\n')
         if (second.isNotEmpty()) v.addView(label(second, 14f, Look.gray).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(3), 0, 0) })
@@ -261,7 +261,7 @@ class KartActivity : BaseActivity() {
         val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(22), dp(48), dp(22), dp(26)) }
         // hadiste arka yüz metnin tamamıdır; hatırlatıcı tekrar yazılmaz
         if (!back || d.kind != Kart.HADIS) inner.addView(label(c.f, if (ar) (if (back) 27f else 36f) else if (back) 18f else 25f, if (back && !ar) Look.gray else Look.fg).apply {
-            gravity = Gravity.CENTER; setLineSpacing(0f, if (ar) 1.1f else 1.25f)
+            gravity = Gravity.CENTER; setLineSpacing(0f, if (ar) 0.82f else 1.25f)
             if (ar) { textDirection = View.TEXT_DIRECTION_RTL; Kelime.font(this@KartActivity)?.let { typeface = it } }
         }, LinearLayout.LayoutParams(-1, -2))
         if (back) {

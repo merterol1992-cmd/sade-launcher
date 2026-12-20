@@ -118,10 +118,13 @@ class BoardEditor(
         if (vertical) toolsBox.setPadding(dp(3), 0, dp(3), dp(6)) else toolsBox.setPadding(0, dp(3), dp(8), dp(3))
         val sc: ViewGroup = if (vertical) android.widget.ScrollView(a).apply { isVerticalScrollBarEnabled = false }
             else HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false }
+        // devamı olduğu kenarın solmasından anlaşılır
+        if (vertical) sc.isVerticalFadingEdgeEnabled = true else sc.isHorizontalFadingEdgeEnabled = true
+        sc.setFadingEdgeLength(dp(28))
         sc.addView(toolsBox)
         sc.visibility = if (collapsed) View.GONE else View.VISIBLE
         dock.addView(sc, LinearLayout.LayoutParams(if (vertical) ViewGroup.LayoutParams.WRAP_CONTENT else 0, if (vertical) 0 else ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            if (toolPos == 4) { width = floatW(); weight = 0f }
+            if (toolPos == 4) { width = floatW(); weight = 0f; marginEnd = dp(12) }
         })
         toolsScroll = sc
         val M = ViewGroup.LayoutParams.MATCH_PARENT; val W = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -152,7 +155,7 @@ class BoardEditor(
     private fun floatW(): Int {
         val sw = stage.width.takeIf { it > 0 } ?: a.resources.displayMetrics.widthPixels
         toolsBox.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        return minOf(toolsBox.measuredWidth, sw - dp(38) - dp(24)).coerceAtLeast(dp(84))
+        return minOf(toolsBox.measuredWidth, sw - dp(38) - dp(12) - dp(24)).coerceAtLeast(dp(84))
     }
 
     private fun positionFloat() {

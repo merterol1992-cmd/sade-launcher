@@ -98,16 +98,15 @@ class KartPage(private val a: Activity) {
         return box
     }
 
-    private fun badge(t: String, c: Int, d: Kart.Deck?) = a.label(t, 19f, Look.textFor(c)).apply {
+    private fun badge(t: String, c: Int) = a.label(t, 19f, Look.textFor(c)).apply {
         gravity = Gravity.CENTER; background = round(a, 12, soft(c, 46))
-        if (d?.kind == Kart.ARAPCA) Kelime.font(a)?.let { typeface = it; includeFontPadding = false }
     }
 
     private fun deckTile(d: Kart.Deck): View {
         val c = tone(d); val due = Kart.dueCards(d).size
         val v = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(14), a.dp(14), a.dp(14), a.dp(14)); background = a.cardBg(18) }
         val top = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(badge(glyph(d), c, d), LinearLayout.LayoutParams(a.dp(40), a.dp(40)))
+        top.addView(badge(glyph(d), c), LinearLayout.LayoutParams(a.dp(40), a.dp(40)))
         top.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
         if (due > 0) top.addView(a.label("bugün $due", 12f, Look.textFor(c)).apply { setPadding(a.dp(9), a.dp(4), a.dp(9), a.dp(4)); background = round(a, 11, soft(c)) })
         v.addView(top)

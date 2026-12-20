@@ -49,6 +49,7 @@ class EkranTest : DbTestBase() {
         shot(a, name)
         val m = a.mainPage!!
         val room = (m.parent as View).height
+        File("build/ekran/$name.txt").writeText("$room ${m.height}")
         assertTrue("sayfa yüksekliği $room, içerik ${m.height}", m.height in 1..room)
         // düğmelerin hiçbiri yandan taşmıyor
         fun walk(v: View) { if (v is ViewGroup) for (i in 0 until v.childCount) { val k = v.getChildAt(i)

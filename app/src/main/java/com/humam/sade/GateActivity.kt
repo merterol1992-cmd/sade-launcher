@@ -164,7 +164,7 @@ class GateActivity : BaseActivity() {
                 Db.logInc("yerine")
                 go(); finish()
             }
-        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { if (i > 0) marginStart = dp(8) }) }
+        }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { if (i > 0) marginStart = dp(8) }) }
         return row
     }
 
@@ -291,7 +291,9 @@ class GateActivity : BaseActivity() {
             var f = 0f
             override fun onDraw(c: android.graphics.Canvas) {
                 val max = minOf(minOf(width, height) / 2f - dp(4), dp(124).toFloat())
-                val r = max * (0.55f + 0.45f * f)
+                // en küçük hâlinde de içindeki yazıyı sarar
+                val lo = (dp(66) / max).coerceIn(0.55f, 0.86f)
+                val r = max * (lo + (1 - lo) * f)
                 c.drawCircle(width / 2f, height / 2f, max, gp)
                 fp.alpha = (18 + 40 * f).toInt()
                 c.drawCircle(width / 2f, height / 2f, r, fp)
@@ -320,7 +322,7 @@ class GateActivity : BaseActivity() {
                 }
             }
         }
-        frame.minimumHeight = dp(if (tight) 124 else 150)
+        frame.minimumHeight = dp(if (tight) 108 else 150)
         frame.addView(ring, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER }
         inner.addView(countTv); inner.addView(breathTv); inner.addView(zikrHint)
@@ -584,8 +586,8 @@ class GateActivity : BaseActivity() {
         val c = zikrCountTv ?: return
         val done = zikrDone()
         val n = Db.zikrCount
-        c.text = if (done) "Allah kabul etsin" else if (n > 15) "$zikr / $n" else ""
-        zikrHint?.text = if (done) "" else "dokun · zikir"
+        c.text = "$zikr / $n"; c.visibility = if (n > 15) android.view.View.VISIBLE else android.view.View.GONE
+        zikrHint?.apply { text = if (done) "Allah kabul etsin" else "dokun · zikir"; setTextColor(if (done) Look.areaColor("dua") else Look.gray) }
         val dots = zikrDots ?: return
         dots.removeAllViews()
         if (n in 1..15) for (i in 0 until n) dots.addView(android.view.View(this).apply {
