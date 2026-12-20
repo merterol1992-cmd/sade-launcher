@@ -20,9 +20,9 @@ class MuhasebeActivity : PageActivity() {
         private val LEN = intArrayOf(1, 7, 30)
         private const val ORD = "muhOrd2"
         /** Başta yalnız birkaçı açık; gerisi Düzenle'den */
-        val DEF_ON = setOf("konusma", "ozet", "gunler", "kategori", "oneriler")
+        val DEF_ON = setOf("ozet", "gunler", "kategori", "oneriler")
         val NATIVES get() = Gosterge.TIPS.filter { it.id != "kartlar" }.map { it.id to it.name }
-        private val DEF_ORDER = listOf("konusma", "ozet", "gunler", "kategori", "oneriler")
+        private val DEF_ORDER = listOf("ozet", "gunler", "kategori", "oneriler")
         fun defHidden() = NATIVES.map { it.first }.filter { it !in DEF_ON }.toSet()
     }
 
@@ -32,6 +32,8 @@ class MuhasebeActivity : PageActivity() {
     private var off = 0
     private var job = 0
     private var data: Gosterge.Data? = null
+    /** Konuşma açık mı: şartlar oluşunca kendiliğinden, ya da "Bir sorun mu var?" ile */
+    private var talk = false
     private val tr = Locale("tr")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,6 +101,14 @@ class MuhasebeActivity : PageActivity() {
         val d = data ?: return
         body.removeAllViews()
         if (!Usage.granted(this)) body.addView(label("Ekran süresi için Kullanım erişimi izni gerekli (Ayarlar › Kurulum). Ahiret Yolum ve bekleme ekranı kutucukları yine çalışır.", 13f, Look.dim))
+        // konuşma: şartlar oluşunca en başta soru ve seçenekler
+        val reason = Konusma.dueReason(this)
+        if (reason != null && !talk) { talk = true; Konusma.step = 0 }
+        if (talk) {
+            val c = Gosterge.frame(this, body, "Muhasebe konuşması", null, 8)
+            Konusma.draw(this, c, d, reason, { render() }) { talk = false; render() }
+        }
+        Konusma.hedefNote()?.let { body.addView(label(it, 15f, Look.accent).apply { setPadding(0, dp(14), 0, 0) }) }
         val nat = natives(); val names = nat.toMap()
         for (id in Gosterge.visible(ORD, "_muh", nat.map { it.first }, defHidden())) {
             val c = Gosterge.frame(this, body, names[id] ?: id, {
@@ -107,6 +117,10 @@ class MuhasebeActivity : PageActivity() {
             })
             runCatching { Gosterge.full(this, c, id, d, { m, o -> mode = m; off = o; Db.setFlagInt("muhMode", m); load() }) { Gosterge.invalidate(); load() } }
         }
+        if (!talk) body.addView(label("Bir sorun mu var?  ›", 16f, Look.accent).apply {
+            setPadding(0, dp(26), 0, dp(4))
+            setOnClickListener { buzz(); talk = true; Konusma.step = 0; render(); scroller.post { scroller.smoothScrollTo(0, 0) } }
+        })
         body.addView(label("Düzenle: sağ üstte ya da bir kutucuğa basılı tut. ${Gosterge.hidden(ORD, defHidden()).size} kutucuk daha kapalı.", 12.5f, Look.dim).apply { setPadding(0, dp(22), 0, 0) })
         body.addView(label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 13f, Look.dim).apply { setPadding(0, dp(14), 0, dp(10)) })
     }

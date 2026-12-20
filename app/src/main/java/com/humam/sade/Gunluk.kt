@@ -48,6 +48,12 @@ object Gunluk {
         return d
     }
 
+    /** Yalnız kayıtlıysa (hesap yapmaz; ana iş parçacığında güvenle çağrılır) */
+    fun stored(ctx: Context, back: Int): Day? {
+        val s = start(back)
+        return sp(ctx).getString(keyOf(s), null)?.let { runCatching { parse(back, s, JSONObject(it)) }.getOrNull() }
+    }
+
     fun range(ctx: Context, from: Int, count: Int): List<Day> = (from until from + count).map { get(ctx, it) }
 
     /** Geçmiş günleri (Android'in hâlâ tuttuğu kadarını) arka planda kaydeder; günde bir kez yeter */

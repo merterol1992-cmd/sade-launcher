@@ -14,25 +14,88 @@ import org.json.JSONObject
  * Kararları kişi verir; uygulama sessizce bir şey değiştirmez.
  */
 object Konusma {
-    val CEVAP = listOf("İyi gidiyor", "Zorlanıyorum", "Çok sıkıyor", "Silesim geliyor")
-    private val SABIR = listOf(
-        "Sabredenlere ecirleri hesapsız verilir. — Zümer 39/10",
-        "Allah sabredenlerle beraberdir. — Bakara 2/153",
-        "Amellerin Allah katında en sevimlisi, az da olsa devamlı olanıdır. — Buhârî, Rikâk 18",
-        "Kim sabretmeye çalışırsa Allah ona sabır verir. — Buhârî, Zekât 50")
+    private const val DAY = 86_400_000L
 
-    private fun week() = WeekActivity.weekKey()
-    fun answer(): Int = Db.flagStr("hisW").split(":").let { if (it.size == 2 && it[0] == week()) it[1].toIntOrNull() ?: -1 else -1 }
-    private fun setAnswer(i: Int) { Db.setFlagStr("hisW", "${week()}:$i"); Db.logInc("his$i") }
+    /** "Dayanabilirim" diyene: kısa, sakin, tatmin edici */
+    private val DAYAN = listOf(
+        "Allah sabredenlerle beraberdir. — Bakara 2/153",
+        "Zorlukla beraber bir kolaylık vardır. — İnşirah 94/5",
+        "Amellerin Allah katında en sevimlisi, az da olsa devamlı olanıdır. — Buhârî, Rikâk 18",
+        "Kim sabretmeye çalışırsa Allah ona sabır verir. — Buhârî, Zekât 50",
+        "Allah kimseye gücünün yetmeyeceği bir yük yüklemez. — Bakara 2/286",
+        "Bugün dayandığın her an, yarın için biraz daha güç demek.",
+        "En zor kısım ilk günler. Sonra yol kendiliğinden açılır.",
+        "Vazgeçmediğin sürece kaybetmiş sayılmazsın.")
+
+    /** "Çok sıkılıyorum" diyene: gaz veren ama abartmayan */
+    private val GAZ = listOf(
+        "Bu istek bir dalga gibi. Çoğu zaman 15-20 dakika içinde tepe yapar ve geçer. Üstünde dur, seni devirmesine izin verme.",
+        "Sıkıntı, beynin alıştığı kolay hazzı araması. Haftalar içinde alışkanlık değişir, istek de zayıflar.",
+        "İki nimet vardır ki insanların çoğu onlarda aldanmıştır: sağlık ve boş vakit. — Buhârî, Rikâk 1",
+        "Kaydırınca geçen yarım saat iz bırakmaz. Elinle yaptığın beş dakika bırakır.",
+        "Güçlü kimse, öfkelendiği zaman kendine hâkim olandır. — Buhârî, Edeb 76",
+        "Şu an sıkılman yolda olduğunu gösteriyor. Alışkanlık değişirken ilk hissedilen şey budur.",
+        "Canın sıkılınca telefona değil, bir işe uzan. Sıkıntı oyalanınca değil, uğraşınca geçer.",
+        "Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer")
+
+    /** Sıkılınca: kişinin açık özelliklerinden; en çok seçilen öne çıkar */
+    class Alt(val id: String, val text: String, val go: (Activity) -> Unit)
+
+    private fun page(a: Activity, p: Int) = a.startActivity(Intent(a, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, p)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+
+    fun alts(a: Activity): List<Alt> {
+        val l = ArrayList<Alt>()
+        l += Alt("pano", "Panoda bir resim yap") { page(it, MainActivity.P_PANO) }
+        runCatching { Kart.init(a) }
+        val due = runCatching { Kart.dueCards().size }.getOrDefault(0)
+        if (Kart.decks.isNotEmpty()) l += Alt("kart", if (due > 0) "Kartlarla öğren · $due kart bekliyor" else "Kartlarla bir şeyler öğren") {
+            it.startActivity(Intent(it, KartActivity::class.java).apply { if (due > 0) putExtra(KartActivity.EXTRA_REVIEW, true) else putExtra(KartActivity.EXTRA_MODE, "mix") }) }
+        if (Db.featYol) l += Alt("hadis", "Günün hadisini oku") { page(it, MainActivity.P_YOL) }
+        l += Alt("kuran", "Kur'an'dan bir sayfa ya da meal oku") { page(it, MainActivity.P_KURAN) }
+        l += Alt("kitap", "Kitaplığından bir kitap aç ya da eğlenceli bir kitap yükle") { page(it, MainActivity.P_OKU) }
+        l += Alt("paylas", "Alıntılarını ve favori hadislerini birine gönder") { it.startActivity(Intent(it, FavActivity::class.java)) }
+        l += Alt("ara", "Bir arkadaşını ara, halini hatırını sor") { a2 -> runCatching { a2.startActivity(Intent(Intent.ACTION_DIAL)) } }
+        l += Alt("yuru", "Kalk, abdest al, beş dakika yürü") { it.toast("Hadi bakalım. Dönünce iyi geleceğini göreceksin.") }
+        return l.sortedByDescending { Db.flagInt("altN_${it.id}") }
+    }
+
+    // ---------------------------------------------------------------- ne zaman sorulur
+
+    private fun esn(o: JSONObject) = o.optInt("acil") + o.optInt("kapiAcil") + o.optInt("loosen") + o.optInt("planLoose") + o.optInt("ltDevam") + o.optInt("nightDevam")
+
+    /** Soru şartları: art arda esnetme, haftalık birikim, kullanımda sıçrama, pazar akşamı. Cevaptan sonra 3 gün sorulmaz. */
+    fun dueReason(ctx: android.content.Context): String? {
+        if (System.currentTimeMillis() - (Db.flagStr("konusAt").toLongOrNull() ?: 0L) < 3 * DAY) return null
+        val t = esn(Db.logDay(Db.today()))
+        if (t >= 3) return "Bugün $t kez esnettin."
+        val w = weekStats()
+        if (w.esnetme >= 5) return "Son 7 günde ${w.esnetme} kez esnettin."
+        runCatching {
+            val a = (1..7).mapNotNull { Gunluk.stored(ctx, it) }.filter { !it.empty }; val b = (8..14).mapNotNull { Gunluk.stored(ctx, it) }.filter { !it.empty }
+            if (a.size >= 4 && b.size >= 4) { val x = a.sumOf { it.total } / a.size; val y = b.sumOf { it.total } / b.size
+                if (y > 30 * 60_000 && x >= y * 1.3) return "Bu hafta kullanım geçen haftadan %${(x - y) * 100 / y} fazla." }
+        }
+        val c = java.util.Calendar.getInstance()
+        if (c.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY && c.get(java.util.Calendar.HOUR_OF_DAY) >= 18) return "Haftanın muhasebesi."
+        return null
+    }
+
+    private fun done(i: Int) { Db.setFlagStr("konusAt", System.currentTimeMillis().toString()); Db.setFlagStr("hisW", "${WeekActivity.weekKey()}:$i"); Db.logInc("his$i") }
+
+    // ---------------------------------------------------------------- akış
+
+    /** Konuşmanın adımı (ekran açıkken): 0 soru, 1 zorlanıyorum, 2 sıkılıyorum, 3 silesin mi, 4 gevşet, 10 iyi, 11 dayan, 12 seçti, 13 geçer */
+    var step = 0
+    private var shownAt = 0L
 
     private fun chip(a: Activity, t: String, strong: Boolean, click: () -> Unit) = a.label(t, 14.5f, if (strong) Look.bg else Look.fg).apply {
-        gravity = Gravity.CENTER; setPadding(a.dp(14), a.dp(9), a.dp(14), a.dp(9))
+        gravity = Gravity.CENTER; setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10))
         background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); if (strong) setColor(Look.accent) else setStroke(a.dp(1), Look.cardStroke) }
         setOnClickListener { a.buzz(); click() }
     }
 
     private fun flow(a: Activity, c: LinearLayout, views: List<android.view.View>) {
-        // dar ekranda alt alta kayar
         var row: LinearLayout? = null
         views.forEachIndexed { i, v ->
             if (i % 2 == 0) { row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(4), 0, a.dp(4)) }; c.addView(row) }
@@ -40,55 +103,84 @@ object Konusma {
         }
     }
 
-    fun draw(a: Activity, c: LinearLayout, d: Gosterge.Data, reload: () -> Unit) {
+    private fun text(a: Activity, c: LinearLayout, t: String, size: Float = 16f, color: Int = Look.fg, top: Int = 4) =
+        c.addView(a.label(t, size, color).apply { setLineSpacing(0f, 1.22f); setPadding(0, a.dp(top), 0, a.dp(6)) })
+
+    private fun pick(l: List<String>) = l[((System.currentTimeMillis() / 60_000) % l.size).toInt()]
+
+    /** reason: neden soruluyor (null: kişi kendisi açtı). close: konuşmayı kapat */
+    fun draw(a: Activity, c: LinearLayout, d: Gosterge.Data, reason: String?, reload: () -> Unit, close: () -> Unit) {
         val hit = Hitap.word().let { if (it.isEmpty()) "" else ", $it" }
         if (Rahat.active) {
-            c.addView(a.label("Rahat hafta · ${Rahat.daysLeft()} gün kaldı", 16f, Look.accent))
-            c.addView(a.label("Kapalı olanlar şimdilik bekletmeli. Sayaçlar ve muhasebe çalışıyor; hafta bitince kurallar kendiliğinden geri gelir.", 13.5f, Look.gray).apply { setPadding(0, a.dp(4), 0, a.dp(6)); setLineSpacing(0f, 1.2f) })
-            c.addView(a.label("Erken bitir  ›", 14f, Look.accent).apply { setPadding(0, a.dp(4), 0, a.dp(10)); setOnClickListener { a.buzz(); Rahat.stop(); reload() } })
-        } else if (Rahat.justEnded()) {
-            c.addView(a.label("Rahat hafta bitti; kurallar geri geldi. Zorlandığın bir yer olursa \"Çok sıkıyor\" de, birlikte tek tek gevşetelim.", 13.5f, Look.gray).apply { setPadding(0, 0, 0, a.dp(8)); setLineSpacing(0f, 1.2f) })
+            text(a, c, "Rahat hafta · ${Rahat.daysLeft()} gün kaldı", 15f, Look.accent, 0)
+            c.addView(a.label("Erken bitir  ›", 14f, Look.accent).apply { setPadding(0, 0, 0, a.dp(10)); setOnClickListener { a.buzz(); Rahat.stop(); reload() } })
         }
-        val ans = answer()
-        if (ans < 0) {
-            c.addView(a.label("Bu hafta nasıl geçti$hit?", 18f))
-            c.addView(a.label("Cevabına göre birlikte bakalım.", 13f, Look.gray).apply { setPadding(0, a.dp(2), 0, a.dp(8)) })
-            flow(a, c, CEVAP.mapIndexed { i, t -> chip(a, t, false) { setAnswer(i); reload() } })
-            pendingList(a, c, reload)
-            return
-        }
-        c.addView(a.label("Bu hafta: ${CEVAP[ans].lowercase(java.util.Locale("tr"))}", 15f, Look.gray))
-        val week = weekStats()
-        when (ans) {
+        fun go(s: Int) { step = s; shownAt = System.currentTimeMillis(); reload() }
+        when (step) {
             0 -> {
-                c.addView(a.label("Elhamdülillah$hit. İstikrar her şeyden kıymetli; aynı yoldan devam.", 16f).apply { setPadding(0, a.dp(6), 0, a.dp(6)); setLineSpacing(0f, 1.2f) })
-                if (week.esnetme == 0 && week.days >= 5) c.addView(a.label("Bu hafta hiç esnetmedin. İstersen \"Öneriler\"den bir adım ileri gidebilirsin.", 13.5f, Look.dim).apply { setLineSpacing(0f, 1.2f) })
+                if (reason != null) text(a, c, reason, 13f, Look.gray, 0)
+                text(a, c, "Bu hafta nasıl gidiyor$hit?", 18f)
+                flow(a, c, listOf(chip(a, "İyi gidiyor", false) { done(0); go(10) }, chip(a, "Zorlanıyorum", false) { go(1) }))
             }
             1 -> {
-                c.addView(a.label(SABIR[(week.seed) % SABIR.size], 15f).apply { setPadding(0, a.dp(6), 0, a.dp(6)); setLineSpacing(0f, 1.2f) })
-                hardest(d, week)?.let { c.addView(a.label(it, 14f, Look.gray).apply { setPadding(0, 0, 0, a.dp(8)); setLineSpacing(0f, 1.2f) }) }
-                flow(a, c, listOf(chip(a, "Bir hafta daha dayanayım", true) { Db.logInc("hisDayan"); a.toast("Allah kolaylaştırsın"); reload() },
-                    chip(a, "Biraz değiştirelim", false) { gevset(a, d, reload) }))
+                text(a, c, "Anlıyorum. Ne kadar zorlanıyorsun?", 17f)
+                flow(a, c, listOf(chip(a, "Dayanabilirim", false) { done(1); Db.setFlagStr("hedef3", Db.today()); go(11) }, chip(a, "Çok sıkılıyorum", false) { go(2) }))
             }
             2 -> {
-                c.addView(a.label("Plan seni yormamalı; yorarsa bırakırsın. Neyi gevşetelim? Değişiklik yarın başlar.", 15f).apply { setPadding(0, a.dp(6), 0, a.dp(6)); setLineSpacing(0f, 1.2f) })
-                hardest(d, week)?.let { c.addView(a.label(it, 14f, Look.gray).apply { setPadding(0, 0, 0, a.dp(8)); setLineSpacing(0f, 1.2f) }) }
-                flow(a, c, listOf(chip(a, "Gevşetilecekleri seç", true) { gevset(a, d, reload) }))
+                text(a, c, pick(GAZ), 15.5f)
+                text(a, c, "Şunlardan birini dene:", 13.5f, Look.gray, 6)
+                for (x in alts(a)) c.addView(a.label("›  ${x.text}", 15.5f).apply {
+                    setPadding(0, a.dp(9), 0, a.dp(9))
+                    setOnClickListener { a.buzz(); Db.setFlagInt("altN_${x.id}", Db.flagInt("altN_${x.id}") + 1); Db.logInc("alt_${x.id}"); done(2); step = 12; x.go(a) }
+                })
+                c.addView(a.label("Hiçbiri iyi gelmiyor", 14.5f, Look.gray).apply { setPadding(0, a.dp(12), 0, a.dp(4)); setOnClickListener { a.buzz(); go(3) } })
             }
             3 -> {
-                if (Db.pinOn) c.addView(a.label("Ayarlar veli kilidinde. Bunu velinle birlikte konuşalım; zorlandığın yeri ona söyle.", 15f).apply { setPadding(0, a.dp(6), 0, a.dp(6)); setLineSpacing(0f, 1.2f) })
-                else if (!Rahat.active) {
-                    c.addView(a.label("Silmeden önce bir hafta dene: bütün kapalılar bekletmeli olur, sayaçlar ve muhasebe çalışmaya devam eder. Hafta bitince kurallar geri gelir; sonra zorlandığın yerleri tek tek gevşetiriz.", 15f).apply { setPadding(0, a.dp(6), 0, a.dp(8)); setLineSpacing(0f, 1.2f) })
-                    flow(a, c, listOf(chip(a, "Rahat haftayı başlat", true) {
-                        a.slowConfirm("Rahat hafta başlasın mı?", "7 gün boyunca kapalı uygulamalar bekleme ekranıyla açılır. Hemen geçerli.", 10, force = true) {
-                            Rahat.start(); a.toast("Rahat hafta başladı"); reload()
-                        }
-                    }, chip(a, "Önce tek tek bakalım", false) { gevset(a, d, reload) }))
-                }
+                text(a, c, "Silesin mi geliyor?", 18f)
+                flow(a, c, listOf(chip(a, "Evet", false) {
+                    a.slowConfirm("Bir dakika", "Biraz bekle, sonra birlikte bakalım.", 15, force = true) { done(3); go(4) }
+                }, chip(a, "Hayır, geçer", false) { done(2); go(13) }))
             }
+            4 -> {
+                if (Db.pinOn) { text(a, c, "Ayarlar veli kilidinde. Bunu velinle konuşalım; zorlandığın yeri ona söyle.", 15.5f); c.addView(closeLink(a, close)); return }
+                text(a, c, "Silmeden önce, en çok zorlandığın yeri biraz gevşetelim. Değişiklik yarın başlar.", 15.5f)
+                flow(a, c, listOf(chip(a, "Gevşetilecekleri seç", true) { gevset(a, d, false, reload) }, chip(a, "Bir hafta rahat bırak", false) {
+                    AlertDialog.Builder(a, Look.dialogTheme).setTitle("Rahat hafta başlasın mı?").setMessage("7 gün boyunca kapalı uygulamalar bekleme ekranıyla açılır. Sayaçlar ve muhasebe çalışmaya devam eder; hafta bitince kurallar geri gelir. Hemen geçerli.")
+                        .setNegativeButton("Vazgeç", null).setPositiveButton("Başlat") { _, _ -> Rahat.start(); go(14) }.show()
+                }))
+                pendingList(a, c, reload)
+            }
+            10 -> {
+                text(a, c, "Elhamdülillah$hit. Böyle devam.", 17f)
+                if (weekStats().let { it.esnetme == 0 && it.days >= 5 }) text(a, c, "Bu hafta hiç esnetmedin. İstersen Öneriler'den bir adım ileri gidebilirsin.", 13.5f, Look.dim)
+                c.addView(closeLink(a, close))
+            }
+            11 -> {
+                text(a, c, pick(DAYAN), 16f)
+                text(a, c, "Küçük bir hedef: üç gün hiçbir kuralı esnetmeden dene.", 13.5f, Look.gray)
+                // cevap hemen değiştirilemez: anlık istekle geri dönülmesin
+                val ch = a.label("Cevabı değiştir", 13f, Look.dim).apply { setPadding(0, a.dp(10), 0, 0); visibility = android.view.View.INVISIBLE
+                    setOnClickListener { a.buzz(); Db.setFlagStr("konusAt", ""); Db.setFlagStr("hedef3", ""); go(1) } }
+                c.addView(ch)
+                val wait = 10_000 - (System.currentTimeMillis() - shownAt)
+                if (wait <= 0) ch.visibility = android.view.View.VISIBLE else ch.postDelayed({ ch.visibility = android.view.View.VISIBLE }, wait)
+                c.addView(closeLink(a, close))
+            }
+            12 -> { text(a, c, "Hayırlı olsun. Döndüğünde buradayım.", 16f); c.addView(closeLink(a, close)) }
+            13 -> { text(a, c, pick(DAYAN), 16f); text(a, c, "Geçer. Ne zaman istersen en alttaki \"Bir sorun mu var?\"a dokun.", 13.5f, Look.gray); c.addView(closeLink(a, close)) }
+            14 -> { text(a, c, "Rahat hafta başladı. Bir hafta sonra kurallar kendiliğinden geri gelir; o zaman zorlandığın yerleri tek tek konuşuruz.", 15.5f); c.addView(closeLink(a, close)) }
         }
-        c.addView(a.label("Cevabı değiştir", 13f, Look.dim).apply { setPadding(0, a.dp(10), 0, 0); setOnClickListener { a.buzz(); Db.setFlagStr("hisW", ""); reload() } })
-        pendingList(a, c, reload)
+    }
+
+    private fun closeLink(a: Activity, close: () -> Unit) = a.label("Kapat", 14f, Look.accent).apply { setPadding(0, a.dp(12), 0, 0); setOnClickListener { a.buzz(); step = 0; close() } }
+
+    /** Üç gün esnetmeden: tuttuysa bir kez tebrik (null: gösterilecek bir şey yok) */
+    fun hedefNote(): String? {
+        val s = Db.flagStr("hedef3"); if (s.isEmpty()) return null
+        val days = (0 until 4).map { Gun.key(it) }.filter { it >= s }
+        if (days.size < 4) return null
+        Db.setFlagStr("hedef3", "")
+        return if (days.all { esn(Db.logDay(it)) == 0 }) "Üç gün hiçbir kuralı esnetmedin. Maşallah, devam." else null
     }
 
     private fun pendingList(a: Activity, c: LinearLayout, reload: () -> Unit) {
@@ -108,7 +200,7 @@ object Konusma {
         var e = 0; var n = 0
         for (b in 0 until 7) { val o = Db.logDay(Gunluk.keyOf(Gunluk.start(b))); if (o.length() > 0) n++
             e += o.optInt("acil") + o.optInt("kapiAcil") + o.optInt("loosen") + o.optInt("planLoose") + o.optInt("ltDevam") + o.optInt("nightDevam") }
-        return Week(e, n, week().hashCode().let { if (it < 0) -it else it })
+        return Week(e, n, WeekActivity.weekKey().hashCode().let { if (it < 0) -it else it })
     }
 
     /** En çok zorlanılan yer: oyalanmanın en yoğun saati ve uygulaması, en çok esnetilen kural türü */
@@ -145,16 +237,15 @@ object Konusma {
         return out.filter { it.item.t + it.item.k !in pending }.sortedByDescending { it.weight }
     }
 
-    fun gevset(a: Activity, d: Gosterge.Data, reload: () -> Unit) {
+    fun gevset(a: Activity, d: Gosterge.Data, wait: Boolean = true, reload: () -> Unit) {
         if (Db.pinOn && !Veli.parentNow()) { a.toast("Bu ayarlar veli kilidinde"); return }
         val ks = kurallar(d)
         if (ks.isEmpty()) { a.toast("Gevşetilecek bir kural bulamadım"); return }
         a.choose("Neyi gevşetelim?\nEn çok kullandıkların üstte. Değişiklik yarın başlar.", ks.map { it.text }) { w ->
             val k = ks[w]
-            a.looseConfirm("Gevşetilsin mi?", "${k.text}\n\nYarın başlar; o zamana kadar vazgeçebilirsin.", 10) {
-                AlertDialog.Builder(a, Look.dialogTheme).setTitle("Emin misin?").setMessage(k.text)
-                    .setNegativeButton("Vazgeç", null).setPositiveButton("Evet, yarın başlasın") { _, _ -> Bekleyen.add(k.item); a.toast("Yarın başlayacak"); reload() }.show()
-            }
+            val ok = { AlertDialog.Builder(a, Look.dialogTheme).setTitle("Emin misin?").setMessage("${k.text}\n\nYarın başlar; o zamana kadar vazgeçebilirsin.")
+                    .setNegativeButton("Vazgeç", null).setPositiveButton("Evet, yarın başlasın") { _, _ -> Db.logInc("loosen"); Bekleyen.add(k.item); a.toast("Yarın başlayacak"); reload() }.show(); Unit }
+            if (wait) a.slowConfirm("Gevşetilsin mi?", k.text, 10, force = true) { ok() } else ok()
         }
     }
 
@@ -176,7 +267,7 @@ object Konusma {
             flow(a, c, buttons.mapIndexed { i, (t, f) -> chip(a, t, i == 0, f) })
         }
         if (w.esnetme >= 5 && !snoozed("esn")) card("Bir kural fazla sıkı olabilir", "Son 7 günde ${w.esnetme} kez esnettin. Sık esnetilen kural ya çok sıkıdır ya yanlış saattedir.",
-            listOf("Gevşetilecekleri seç" to { gevset(a, d, reload) }, "Bu hafta değil" to { snooze("esn"); reload() }))
+            listOf("Gevşetilecekleri seç" to { gevset(a, d, true, reload) }, "Bu hafta değil" to { snooze("esn"); reload() }))
         for (s in d.advice.filter { !snoozed(it.pkg) && it.pkg !in Db.adviceIgnored }) {
             val lim = Advice.suggestedLimit(s)
             card("${Apps.labelOf(a, s.pkg)}: günde $lim dk", "${s.reason}. Sınır hemen başlar.",

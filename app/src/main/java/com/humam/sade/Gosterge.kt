@@ -29,7 +29,6 @@ object Gosterge {
     class Tip(val id: String, val name: String, val group: String, val half: Boolean, val period: Boolean = true)
 
     val TIPS = listOf(
-        Tip("konusma", "Muhasebe konuşması", "Muhasebe", false, false),
         Tip("oneriler", "Öneriler", "Muhasebe", false, false),
         Tip("ozet", "Toplam süre", "Telefon", true),
         Tip("gunler", "Günler grafiği", "Telefon", false),
@@ -396,7 +395,6 @@ object Gosterge {
         fun pct(x: Long, y: Long): String { if (y <= 0) return ""; val p = ((x - y) * 100 / y).toInt(); return when { p <= -3 -> "%${-p} az ↓"; p >= 3 -> "%$p fazla ↑"; else -> "aynı" } }
         fun arrow(x: Long, y: Long) = when { y <= 0 -> ""; x < y * 0.9 -> "  ↓"; x > y * 1.1 -> "  ↑"; else -> "" }
         when (id) {
-            "konusma" -> Konusma.draw(a, c, d, reload)
             "oneriler" -> Konusma.suggestions(a, c, d, reload)
             "kartlar" -> {
                 Kart.init(a)

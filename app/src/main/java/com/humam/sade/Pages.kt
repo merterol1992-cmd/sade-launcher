@@ -826,9 +826,10 @@ class TodayPage(private val a: Activity) {
 
     /** Muhasebe: her zaman burada (taşınabilir); pazar akşamı "haftanın muhasebesi hazır" diye öne çıkar */
     private fun secWeek() {
-        val due = WeekActivity.due()
+        val ask = Konusma.dueReason(a) != null
+        val due = WeekActivity.due() || ask
         list.addView(card().apply {
-            addView(a.label(if (due) "Haftanın muhasebesi hazır  ›" else "Muhasebe  ›", 17f, if (due && Look.colored) Look.accent else Look.fg))
+            addView(a.label(if (ask) "Muhasebe · bir sorum var ?" else if (due) "Haftanın muhasebesi hazır  ›" else "Muhasebe  ›", 17f, if (due) Look.accent else Look.fg))
             addView(a.label("Gün, hafta, ay · kıyas, halka, saatler, esnetmeler", 13f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0) })
             sortable("week")
             setOnClickListener { a.buzz(); a.startActivity(Intent(a, MuhasebeActivity::class.java).apply { if (due) putExtra(MuhasebeActivity.EXTRA_MODE, 1) }) }

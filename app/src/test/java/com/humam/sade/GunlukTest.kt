@@ -35,4 +35,13 @@ class GunlukTest : DbTestBase() {
         // rahat hafta
         Rahat.start(); assertTrue(Rahat.active); Rahat.stop(); assertTrue(!Rahat.active)
     }
+
+    @Test fun konusmaSartla() {
+        Db.setFlagStr("konusAt", "")
+        repeat(3) { Db.logInc("acil") }
+        assertTrue(Konusma.dueReason(ctx)!!.contains("3"))
+        Db.setFlagStr("konusAt", System.currentTimeMillis().toString())
+        assertEquals(null, Konusma.dueReason(ctx))       // cevaptan sonra 3 gün sorulmaz
+        assertTrue(Konusma.alts(Robolectric.buildActivity(EkranTest.Bos::class.java).setup().get()).isNotEmpty())
+    }
 }
