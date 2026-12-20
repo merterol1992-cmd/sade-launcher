@@ -154,7 +154,10 @@ object Policy {
     }
 
     fun decide(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Decision {
-        val d = decideRaw(ctx, pkg, now)
+        val d0 = decideRaw(ctx, pkg, now)
+        // rahat hafta ("silesim geliyor"): kişinin kendi kapalıları bekletmeli olur; veli ve "her zaman engelli" kuralları kalır
+        val d = if (d0 is Decision.Block && Rahat.active && !d0.tasks && d0.reason != Veli.NEW_APP && !d0.reason.startsWith("İlk ") && !Db.cfg(pkg).block)
+            (if (Db.sessionActive(pkg, now)) Decision.Allow else Decision.Friction(false, reason = "Rahat hafta: kapalılar şimdilik bekletmeli.")) else d0
         if (d is Decision.Allow || pkg == ctx.packageName || !Oturum.niyetNow(pkg)) return d
         // gece mesajlaşma kendi akışında (yalnız uyarı)
         if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) return d

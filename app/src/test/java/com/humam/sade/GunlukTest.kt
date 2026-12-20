@@ -12,10 +12,27 @@ class GunlukTest : DbTestBase() {
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         Thread.sleep(300); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue(!a.isFinishing)
-        MuhasebeActivity.setHidden(setOf("ozet"))
-        assertEquals(setOf("ozet"), MuhasebeActivity.hidden())
+        Gosterge.setHidden("muhOrd2", setOf("ozet"))
+        assertEquals(setOf("ozet"), Gosterge.hidden("muhOrd2", MuhasebeActivity.defHidden()))
         val d = Gunluk.get(ctx, 3)
         assertTrue(d.empty)
         assertEquals(Gunluk.keyOf(Gunluk.start(3)), d.key)
+    }
+
+    @Test fun gostergeEklenirVeBekleyenUygulanir() {
+        val i = Gosterge.addInst("bugun", "ozet", 7, true)
+        assertEquals(listOf("w1"), Gosterge.insts("bugun").map { it.id })
+        assertTrue(Gosterge.visible("todayOrd", "bugun", listOf("notif", "usage")).contains("w1"))
+        Gosterge.setHidden("todayOrd", setOf("w1"))
+        assertTrue(!Gosterge.visible("todayOrd", "bugun", listOf("notif", "usage")).contains("w1"))
+        Gosterge.removeInst("bugun", i.id); assertTrue(Gosterge.insts("bugun").isEmpty())
+        // gevşetme bugün eklenir, yarın uygulanır
+        Db.setCatLimit(Auto.SOCIAL, 60)
+        Bekleyen.add(Bekleyen.Item("catLim", "${Auto.SOCIAL}", 75, Db.today(), "x"))
+        Bekleyen.apply(); assertEquals(60, Db.catLimit(Auto.SOCIAL))
+        Bekleyen.add(Bekleyen.Item("catLim", "${Auto.SOCIAL}", 75, "20000101", "x"))
+        Bekleyen.apply(); assertEquals(75, Db.catLimit(Auto.SOCIAL)); assertTrue(Bekleyen.list().isEmpty())
+        // rahat hafta
+        Rahat.start(); assertTrue(Rahat.active); Rahat.stop(); assertTrue(!Rahat.active)
     }
 }

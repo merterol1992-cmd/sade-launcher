@@ -105,6 +105,7 @@ class TasksPage(private val a: Activity) {
         list.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.label("Görevler", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(Gosterge.editButton(a, "Görevler", "tgOrder", "gorev", taskNames().toList(), emptySet()) { refresh() })
         head.addView(a.label("+ grup", 15f, Look.gray).apply {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
             setOnClickListener { newGroup() }
@@ -207,7 +208,9 @@ class TasksPage(private val a: Activity) {
 
 
         }
-        for (k in Sirala.order("tgOrder", sections.keys.toList())) sections[k]?.invoke()
+        // bölümler ve eklenen göstergeler (Düzenle: sağ üstte)
+        val tnames = taskNames()
+        Gosterge.layout(a, list, "tgOrder", "gorev", "Görevler", sections, tnames, emptySet()) { refresh() }
 
         if (Goals.groups.isEmpty() && !Arama.callsGroup && !Arama.halGroup) {
             list.addView(a.label("Grup yok. Sağ üstten ekle.", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
@@ -391,6 +394,11 @@ class TasksPage(private val a: Activity) {
         if (!open) return
         Arama.halBlock(a, cardBox()) { refresh() }
         if (Db.featYol && Yol.on("ilgi")) list.addView(a.label("Bu liste Ahiret Yolum'daki hal hatır listesiyle aynıdır.", 12f, Look.dim).apply { setPadding(0, a.dp(6), 0, 0) })
+    }
+
+    private fun taskNames(): LinkedHashMap<String, String> = linkedMapOf<String, String>("today" to "Bugün").apply {
+        put("remind", "Hatırlatıcılar"); Goals.groups.forEach { put("g:${it.id}", it.name) }
+        if (Arama.callsGroup) put("calls", "Arayacaklarım"); if (Arama.halGroup) put("hal", "Hal hatır"); if (Fikir.enabled && inboxShown) put("inbox", "Gelen kutusu")
     }
 
     /** Görevler'deki bölümleri sürükleyerek sırala */
@@ -679,15 +687,17 @@ class TodayPage(private val a: Activity) {
 
     fun refresh() {
         list.removeAllViews()
-        list.addView(a.label("Bugün", 30f).apply { typeface = Look.thin })
+        val top = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(a.label("Bugün", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(Gosterge.editButton(a, "Bugün", ORD_KEY, "bugun", ORD_DEF.map { it to ORD_NAMES[it]!! }, defHidden()) { refresh() })
+        list.addView(top)
         if (OnbActivity.reminderCardDue(a)) reminderCard()
-        // bölümler kişinin sırasıyla (başlığa basılı tut › sırala)
-        // sade görünüm: bildirimler, plan, ekran süresi (seri, hafta, öneriler gelişmişte)
+        // bölümler ve eklenen göstergeler kişinin sırasıyla (Düzenle ya da başlığa basılı tut)
+        // sade görünüm: seri ve öneriler başta kapalı
         val simple = Db.simpleUi
-        for (id in Sirala.order(ORD_KEY, ORD_DEF).filter { !simple || it in setOf("notif", "plan", "usage", "week") }) when (id) {
-            "notif" -> secNotif(); "plan" -> secPlan(); "week" -> secWeek()
-            "seri" -> secSeri(); "advice" -> secAdvice(); "usage" -> secUsage()
-        }
+        Gosterge.layout(a, list, ORD_KEY, "bugun", "Bugün", linkedMapOf(
+            "notif" to { secNotif() }, "plan" to { secPlan() }, "week" to { secWeek() },
+            "seri" to { secSeri() }, "advice" to { secAdvice() }, "usage" to { secUsage() }), ORD_NAMES, defHidden()) { refresh() }
         list.addView(a.label(if (simple) "Gelişmiş görünüm: seri, hafta, öneriler  ›" else "Sade görünüm  ›", 14f, Look.gray).apply {
             setPadding(0, a.dp(20), 0, a.dp(24))
             setOnClickListener { a.buzz(); Db.setFlag("simpleUi", !simple); refresh() }
@@ -712,6 +722,7 @@ class TodayPage(private val a: Activity) {
         list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(12) })
     }
 
+    private fun defHidden(): Set<String> = if (Db.simpleUi) setOf("seri", "advice") else emptySet()
     private val ORD_KEY = "todayOrd"
     private val ORD_DEF = listOf("notif", "plan", "week", "seri", "advice", "usage")
     private val ORD_NAMES = mapOf("notif" to "Bildirimler", "plan" to "Akıllı plan", "week" to "Muhasebe",
@@ -720,7 +731,8 @@ class TodayPage(private val a: Activity) {
     /** Bugün sayfasının bölümlerini sürükleyerek sırala */
     private fun sortSheet(lifted: String?) {
         a.buzz()
-        Sirala.sheet(a, "Bölümleri sırala", Sirala.order(ORD_KEY, ORD_DEF).map { it to ORD_NAMES[it]!! }, lifted) { res -> Sirala.save(ORD_KEY, res); refresh() }
+        Gosterge.pressMenu(a, ORD_NAMES[lifted] ?: "Bölüm", ORD_KEY, "bugun", lifted ?: "", ORD_DEF.map { it to ORD_NAMES[it]!! }, defHidden(),
+            { Gosterge.editor(a, "Bugün", ORD_KEY, "bugun", ORD_DEF.map { it to ORD_NAMES[it]!! }, defHidden(), lifted) { refresh() } }) { refresh() }
     }
 
     private fun View.sortable(id: String): View = apply { setOnLongClickListener { sortSheet(id); true } }

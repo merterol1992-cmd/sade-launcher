@@ -52,6 +52,7 @@ object Gunluk {
 
     /** Geçmiş günleri (Android'in hâlâ tuttuğu kadarını) arka planda kaydeder; günde bir kez yeter */
     fun ensure(ctx: Context, days: Int = 14) {
+        runCatching { Bekleyen.apply() }   // ertesi güne bırakılan gevşetmeler
         val today = keyOf(start(0))
         if (Db.flagStr("gunlukDay") == today || !Usage.granted(ctx)) return
         Db.setFlagStr("gunlukDay", today)

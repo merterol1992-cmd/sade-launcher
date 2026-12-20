@@ -66,6 +66,7 @@ class YolPage(private val a: Activity) {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
             setOnClickListener { openRapor() }
         })
+        head.addView(Gosterge.editButton(a, "Ahiret Yolum", "ygOrder", "yol", YG_NAMES.toList(), emptySet()) { refresh() }.apply { textSize = 14f })
         head.addView(a.label("  ⚙", 16f, Look.gray).apply {
             setPadding(a.dp(8), a.dp(12), 0, a.dp(12))
             setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "yol")) }
@@ -160,7 +161,7 @@ class YolPage(private val a: Activity) {
                 // hal hatır: bir görev gibi, en altta ve hep açık
                 if (Yol.on("ilgi")) { area = "kardes"; ilgiBlock(); area = "genel" }
             })
-        for (k in Sirala.order("ygOrder", groups.keys.toList())) groups[k]?.invoke()
+        Gosterge.layout(a, list, "ygOrder", "yol", "Ahiret Yolum", groups, YG_NAMES, emptySet()) { refresh() }
         if (Yol.on("muhasebe") && Yol.muhasebeOpen() && Yol.muhasebeDone(o)) {
             section("Gün sonu muhasebesi")
             list.addView(card().apply {
@@ -202,11 +203,12 @@ class YolPage(private val a: Activity) {
         return open
     }
 
-    /** Ahiret Yolum gruplarını sürükleyerek sırala */
+    private val YG_NAMES = linkedMapOf("g_ibadet" to "İbadet", "g_kuran" to "Kur'an", "g_ilim" to "İlim", "g_hayat" to "Hayat", "ilgi" to "Hal hatır")
+
+    /** Ahiret Yolum grubuna basılı tut: kısa menü (sırala, gizle, düzenle) */
     private fun sortGroups(lifted: String?) {
-        val names = linkedMapOf("g_ibadet" to "İbadet", "g_kuran" to "Kur'an", "g_ilim" to "İlim", "g_hayat" to "Hayat", "ilgi" to "Hal hatır")
-        val ord = Sirala.order("ygOrder", names.keys.toList())
-        Sirala.sheet(a, "Grupları sırala", ord.map { it to names[it]!! }, lifted) { res -> Sirala.save("ygOrder", res); refresh() }
+        Gosterge.pressMenu(a, YG_NAMES[lifted] ?: "Grup", "ygOrder", "yol", lifted ?: "", YG_NAMES.toList(), emptySet(),
+            { Gosterge.editor(a, "Ahiret Yolum", "ygOrder", "yol", YG_NAMES.toList(), emptySet(), lifted) { refresh() } }) { refresh() }
     }
 
     /** Bugün: günün halkası, sıradaki vakit, en uzun seri */

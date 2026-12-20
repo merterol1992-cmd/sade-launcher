@@ -47,6 +47,7 @@ class KartPage(private val a: Activity) {
     private fun mode(m: String) = a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_MODE, m))
 
     private var showArchive = false
+    private val KART_NAMES = linkedMapOf("hero" to "Bugünün tekrarı", "desteler" to "Destelerim", "arsiv" to "Arşiv", "hazir" to "Hazır desteler")
 
     fun refresh() {
         Kart.init(a)
@@ -57,9 +58,12 @@ class KartPage(private val a: Activity) {
             setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8)); background = round(a, 18, 0, Look.accent)
             setOnClickListener { a.buzz(); newDeck(a) { refresh(); open(it) } }
         })
+        head.addView(Gosterge.editButton(a, "Kartlar", "kartOrd", "kart", KART_NAMES.toList(), emptySet()) { refresh() })
         col.addView(head)
-        col.addView(hero(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(18) })
-
+        // bölümler ve eklenen göstergeler (Düzenle: sağ üstte)
+        Gosterge.layout(a, col, "kartOrd", "kart", "Kartlar", linkedMapOf(
+            "hero" to { col.addView(hero(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(18) }) },
+            "desteler" to {
         // desteler: ikişer ikişer
         val tiles = Kart.active().map { deckTile(it) }
         if (Kart.active().isEmpty()) col.addView(a.label("Başlamak için hazır bir deste ekle ya da kendi desteni yap.", 14f, Look.gray).apply { setPadding(a.dp(2), a.dp(18), 0, 0) })
@@ -71,6 +75,8 @@ class KartPage(private val a: Activity) {
             }
             col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(if (i == 0) 18 else 12) })
         }
+            },
+            "arsiv" to {
         // arşiv: kapalı durur, dokununca açılır
         val arch = Kart.archivedDecks()
         if (arch.isNotEmpty()) {
@@ -86,6 +92,8 @@ class KartPage(private val a: Activity) {
                 col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(10) })
             }
         }
+            },
+            "hazir" to {
         // hazır desteler: küçük kutular; dokununca önce önizleme
         val ready = Kart.READY.filter { !Kart.hasReady(it.first) }
         if (ready.isNotEmpty()) {
@@ -99,6 +107,7 @@ class KartPage(private val a: Activity) {
                 col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(10) })
             }
         }
+            }), KART_NAMES, emptySet()) { refresh() }
     }
 
     private fun hero(): View {
