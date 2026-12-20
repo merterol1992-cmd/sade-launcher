@@ -421,7 +421,8 @@ object Yol {
         ARABIC.mapIndexed { i, a -> a to Kelime.ready(i) } +
             Liste.items(Liste.ARAPCA).map { Arapca(it[0], it[2], it[1], it[3]) to Kart.wordsOf(it[0], it[4]) }
 
-    fun arabicTodayFull(): Pair<Arapca, List<Pair<String, String>>> = arabicAll().let { it[dayNo() % it.size] }
+    /** Karışık ve turu bitmeden tekrarsız (hadis ve ana ekran sözleri gibi) */
+    fun arabicTodayFull(): Pair<Arapca, List<Pair<String, String>>> = arabicAll().let { it[mixedIndex(dayNo(), it.size)] }
     fun arabicToday(): Arapca = arabicTodayFull().first
 
     /** Her turda (liste boyu kadar gün) karışık ama tekrarsız sıra */

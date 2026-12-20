@@ -22,7 +22,7 @@ object Kart {
         }
     }
     /** kind: kart düzenleme alanlarını belirler. 0 genel (ön/arka), 1 Arapça, 2 hadis */
-    class Deck(val id: Long, var name: String, val cards: MutableList<Card> = mutableListOf(), var src: String = "", var kind: Int = 0, var shuffle: Boolean = false) {
+    class Deck(val id: Long, var name: String, val cards: MutableList<Card> = mutableListOf(), var src: String = "", var kind: Int = 0, var shuffle: Boolean = true) {
         fun json(): JSONObject = JSONObject().put("id", id).put("n", name).put("s", src).put("k", kind).put("sh", shuffle).put("c", JSONArray().apply { cards.forEach { put(it.json()) } })
     }
     const val GENEL = 0; const val ARAPCA = 1; const val HADIS = 2
@@ -54,6 +54,11 @@ object Kart {
                     // 1.2.16 öncesi eklenen hazır desteler: kütüphanedeki varsayılan (siyer hariç karışık)
                     if (o.has("sh")) o.optBoolean("sh") else o.optString("s").let { it.startsWith("a:") && it != "a:siyer" }).also { if (it.kind < 0) upgrade(it) }
             }
+        }
+        // 1.2.19: karışık varsayılan oldu; o güne kadarki desteler bir kez karışığa alınır (siyer kronolojik kalır)
+        if (!sp!!.getBoolean("mix1", false)) {
+            decks.forEach { if (it.src != "a:siyer") it.shuffle = true }
+            sp!!.edit().putBoolean("mix1", true).apply(); save()
         }
         loaded = true
     }
@@ -97,18 +102,26 @@ object Kart {
         val src = if (deck != null) listOf(deck) else decks
         val due = src.flatMap { d -> d.cards.filter { !it.isNew && it.due <= t }.map { d to it } }.sortedBy { it.second.due }
         val room = (newPerDay - newToday()).coerceAtLeast(0)
-        // karışık destelerde yeni kartlar da rastgele seçilir; sıralı destelerde baştan sona
-        val fresh = src.flatMap { d -> d.cards.filter { it.isNew }.let { if (d.shuffle) it.shuffled() else it }.map { d to it } }.take(room)
+        // yeni kart payı destelere sırayla dağıtılır (ilk deste hepsini yemesin); karışık destede rastgele, sıralıda baştan
+        val pools = src.map { d -> ArrayDeque(d.cards.filter { it.isNew }.let { if (d.shuffle) it.shuffled() else it }.map { d to it }) }.filter { it.isNotEmpty() }
+        val fresh = ArrayList<Pair<Deck, Card>>()
+        while (fresh.size < room && pools.any { it.isNotEmpty() }) for (p in pools) { if (fresh.size >= room) break; p.removeFirstOrNull()?.let { fresh += it } }
         return order(due + fresh)
     }
 
-    /** Karışık destelerin kartları kendi aralarında yer değiştirir; sıralı destelerinkiler yerinde kalır */
-    fun order(list: List<Pair<Deck, Card>>): List<Pair<Deck, Card>> {
-        val slots = list.indices.filter { list[it].first.shuffle }
-        if (slots.size < 2) return list
-        val mixed = slots.map { list[it] }.shuffled()
-        val out = list.toMutableList()
-        slots.forEachIndexed { i, s -> out[s] = mixed[i] }
+    /**
+     * Desteler birbirine karışır: her adımda kalan kart sayısına göre rastgele bir desteden sıradaki kart gelir.
+     * Karışık destenin kendi içi de karışır; sıralı destenin (siyer gibi) kendi sırası korunur.
+     */
+    fun order(list: List<Pair<Deck, Card>>, rnd: java.util.Random = java.util.Random()): List<Pair<Deck, Card>> {
+        if (list.size < 2) return list
+        val groups = list.groupBy { it.first.id }.values.map { g -> ArrayDeque(if (g.first().first.shuffle) g.shuffled(rnd) else g) }
+        val out = ArrayList<Pair<Deck, Card>>(list.size)
+        while (out.size < list.size) {
+            var r = rnd.nextInt(groups.sumOf { it.size })
+            val g = groups.first { r -= it.size; r < 0 }
+            out += g.removeFirst()
+        }
         return out
     }
 

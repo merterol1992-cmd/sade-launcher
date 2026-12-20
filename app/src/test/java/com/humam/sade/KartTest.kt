@@ -136,11 +136,19 @@ class KartTest : DbTestBase() {
 
     @Test fun karisikSira() {
         val a = Kart.Deck(1, "sıralı"); val b = Kart.Deck(2, "karışık", shuffle = true)
+        // yeni kart payı destelere dağılır
+        Kart.resetForTest(); Kart.decks += a; Kart.decks += b
+        (0 until 20).forEach { Kart.addCard(a, "a$it", "x"); Kart.addCard(b, "b$it", "y") }
+        val due = Kart.dueCards()
+        assertTrue(due.count { it.first === a } in 4..6 && due.count { it.first === b } in 4..6)
+        a.cards.clear(); b.cards.clear()
         val list = (0 until 5).map { a to Kart.Card(it.toLong(), "a$it", "") } + (0 until 30).map { b to Kart.Card(100L + it, "b$it", "") }
-        val out = Kart.order(list)
-        assertEquals((0 until 5).map { "a$it" }, out.take(5).map { it.second.f })   // sıralı deste yerinde
-        assertEquals(list.drop(5).map { it.second.f }.toSet(), out.drop(5).map { it.second.f }.toSet())
-        assertTrue(out.drop(5).map { it.second.f } != list.drop(5).map { it.second.f })
+        a.shuffle = false
+        val out = Kart.order(list, java.util.Random(3))
+        assertEquals((0 until 5).map { "a$it" }, out.filter { it.first === a }.map { it.second.f })   // sıralı destenin kendi sırası korunur
+        assertTrue(out.take(5).any { it.first === b })                                                 // desteler birbirine karışır
+        assertEquals(list.map { it.second.f }.toSet(), out.map { it.second.f }.toSet())
+        assertTrue(out.filter { it.first === b }.map { it.second.f } != (0 until 30).map { "b$it" })
         val t = Kart.buildReady(ctx, "a:tarih").cards.first()
         assertTrue(t.b.contains("\n\nİbret: "))
     }
