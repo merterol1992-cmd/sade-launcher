@@ -208,7 +208,16 @@ object Boards {
         val inkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         val d0 = ctx.resources.displayMetrics.density
         val d = d0 * tk
+        // boya, üstüne elle yazılanı örtmez: kesiştiği ilk el yazısı bloğundan önce çizilir
+        val under = b.strokes.filter { it.fill }.toMutableList()
+        val early = HashSet<Stroke>()
         for (it in b.items) {
+            if (it.type == "ink" && under.isNotEmpty()) {
+                val ir = RectF(it.x, it.y, it.x + it.w, it.y + it.h)
+                // boyaların kendi sırası korunur: kesişenden öncekiler de birlikte çizilir
+                val last = under.indexOfLast { f -> RectF.intersects(f.box, ir) }
+                repeat(last + 1) { val f = under.removeAt(0); early += f; drawStroke(c, f, u, inkPaint, b.paper) }
+            }
             if (vis != null && (it.x > vis.right || it.x + it.w < vis.left || it.y > vis.bottom || it.y + it.h < vis.top)) continue
             val r = RectF(it.x * u, it.y * u, (it.x + it.w) * u, (it.y + it.h) * u)
             if (it.type == "ink") {
@@ -263,7 +272,7 @@ object Boards {
             style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
         for (s in b.strokes) {
-            if (vis != null && !RectF.intersects(s.box, vis)) continue
+            if (s in early || vis != null && !RectF.intersects(s.box, vis)) continue
             drawStroke(c, s, u, sp, b.paper)
         }
     }
@@ -436,9 +445,7 @@ object Ink {
     /** Dokunulan yer bloğun mürekkebine yakın mı (boş köşesine dokunmak alttakini seçebilsin) */
     fun hitsInk(it: BItem, x: Float, y: Float, r: Float): Boolean {
         val lx = (x - it.x) / it.w; val ly = (y - it.y) / it.w; val lr = r / it.w
-        return it.ink.any { s -> var i = 0; var h = false
-            while (i + 1 < s.pts.size) { if (Math.hypot((s.pts[i] - lx).toDouble(), (s.pts[i + 1] - ly).toDouble()) < lr + s.width / 2) { h = true; break }; i += 2 }
-            h }
+        return it.ink.any { s -> Sekil.near(s, lx, ly, lr) }
     }
 
     /** Silgi: bloğun dokunulan çizgilerini siler; blok boşalırsa kendisi de gider */
@@ -447,9 +454,7 @@ object Ink {
         for (it in b.items.filter { it.type == "ink" }) {
             if (x < it.x - r || x > it.x + it.w + r || y < it.y - r || y > it.y + it.h + r) continue
             val lx = (x - it.x) / it.w; val ly = (y - it.y) / it.w; val lr = r / it.w
-            val keep = it.ink.filterNot { s -> var i = 0; var h = false
-                while (i + 1 < s.pts.size) { if (Math.hypot((s.pts[i] - lx).toDouble(), (s.pts[i + 1] - ly).toDouble()) < lr + s.width / 2) { h = true; break }; i += 2 }
-                h }
+            val keep = it.ink.filterNot { s -> Sekil.near(s, lx, ly, lr) }
             if (keep.size != it.ink.size) {
                 changed = true
                 if (keep.isEmpty()) b.items.remove(it)

@@ -1,0 +1,113 @@
+package com.humam.sade
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.Duration
+
+/** Pano: düz çizgi silinir, çizgilerle çevrili alan boyanır, şekil basılı tutup taşınır. Gerçek dokunuşlarla. */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w393dp-h790dp-440dpi")
+class SekilTest : DbTestBase() {
+    private fun line(x0: Float, y0: Float, x1: Float, y1: Float) = Stroke(1, 0.008f, 255, BoardView.shapePoints(BoardView.LINE, x0, y0, x1, y1))
+    private fun shape(k: Int, x0: Float, y0: Float, x1: Float, y1: Float) = Stroke(1, 0.008f, 255, BoardView.shapePoints(k, x0, y0, x1, y1))
+    /** Ayrı dört çizgi; köşelerde küçük boşluklar */
+    private fun box(gap: Float = 0.015f) = listOf(line(0.2f, 0.2f, 0.7f, 0.2f), line(0.7f, 0.2f + gap, 0.7f, 0.6f), line(0.7f - gap, 0.6f, 0.2f, 0.6f), line(0.2f, 0.6f - gap, 0.2f, 0.2f))
+
+    private fun view(b: Board): BoardView {
+        Boards.load(ctx)
+        val a = Robolectric.buildActivity(EkranTest.Bos::class.java).setup().get()
+        val v = BoardView(a, b); a.setContentView(v); shadowOf(Looper.getMainLooper()).idle()
+        return v
+    }
+    private fun ev(v: BoardView, act: Int, x: Float, y: Float) {
+        val t = SystemClock.uptimeMillis(); val e = MotionEvent.obtain(t, t, act, x * v.width, y * v.width, 0); v.onTouchEvent(e); e.recycle()
+    }
+    private fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    private fun tap(v: BoardView, x: Float, y: Float) { ev(v, MotionEvent.ACTION_DOWN, x, y); ev(v, MotionEvent.ACTION_UP, x, y); wait(10) }
+    private fun drag(v: BoardView, x0: Float, y0: Float, x1: Float, y1: Float, hold: Long = 0) {
+        ev(v, MotionEvent.ACTION_DOWN, x0, y0); if (hold > 0) wait(hold)
+        for (i in 1..5) ev(v, MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5)
+        ev(v, MotionEvent.ACTION_UP, x1, y1); wait(10)
+    }
+    private fun shot(v: View, name: String) {
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
+        val k = Bitmap.createScaledBitmap(b, 540, 540 * b.height / b.width, true)
+        File("build/ekran").apply { mkdirs() }.resolve("$name.jpg").outputStream().use { k.compress(Bitmap.CompressFormat.JPEG, 78, it) }
+    }
+
+    @Test fun duzCizgiOrtasindanSilinir() {
+        val b = Board(1, "t"); b.strokes += line(0.1f, 0.3f, 0.9f, 0.3f); b.strokes += line(0.1f, 0.6f, 0.9f, 0.6f)
+        val v = view(b); v.mode = BoardView.ERASE
+        tap(v, 0.5f, 0.45f); assertEquals(2, b.strokes.size)      // boşluk
+        tap(v, 0.5f, 0.3f); assertEquals(1, b.strokes.size)
+        v.undo(); assertEquals(2, b.strokes.size)
+        drag(v, 0.5f, 0.2f, 0.5f, 0.8f); assertEquals(0, b.strokes.size)   // üstünden hızlı geçmek
+    }
+
+    @Test fun cizgilerleCevriliAlanBoyanir() {
+        val b = Board(1, "t"); b.strokes += box(); b.strokes += line(0.45f, 0.15f, 0.45f, 0.65f)   // ortadan bölünmüş
+        val v = view(b); v.mode = BoardView.FILL; v.penColor = 2
+        tap(v, 0.3f, 0.4f)
+        val f = b.strokes.single { it.fill }
+        assertEquals(0.25f * 0.4f, Sekil.area(f.pts), 0.012f)      // yalnız sol yarı
+        v.penColor = 3; tap(v, 0.3f, 0.4f); assertEquals(3, b.strokes.single { it.fill }.color)   // renk değişir, üst üste binmez
+        v.penColor = 4; tap(v, 0.6f, 0.4f); assertEquals(2, b.strokes.count { it.fill })
+        tap(v, 0.85f, 0.4f); assertEquals(2, b.strokes.count { it.fill })   // dışarısı boyanmaz
+        shot(v, "pano_boya")
+    }
+
+    @Test fun acikAlanBoyanmaz() {
+        assertNull(Sekil.region(box().take(3), 0.4f, 0.4f))
+        assertNotNull(Sekil.region(listOf(line(0.5f, 0.2f, 0.8f, 0.7f), line(0.8f, 0.7f, 0.2f, 0.7f), line(0.2f, 0.7f, 0.5f, 0.2f)), 0.5f, 0.5f))
+    }
+
+    @Test fun basiliTutuncaSekilTasinir() {
+        val b = Board(1, "t"); b.strokes += shape(BoardView.RECT, 0.2f, 0.2f, 0.5f, 0.4f); b.strokes += line(0.1f, 0.8f, 0.9f, 0.8f)
+        val v = view(b); v.mode = BoardView.RECT
+        drag(v, 0.35f, 0.3f, 0.55f, 0.5f, hold = 600)             // içinden
+        assertEquals(2, b.strokes.size); assertEquals(0.4f, b.strokes[0].pts[0], 0.01f); assertEquals(0.4f, b.strokes[0].pts[1], 0.01f)
+        v.undo(); assertEquals(0.2f, b.strokes[0].pts[0], 0.001f)
+        drag(v, 0.5f, 0.8f, 0.5f, 0.7f, hold = 600); assertEquals(0.7f, b.strokes[1].pts[1], 0.01f)   // düz çizgi
+        drag(v, 0.35f, 0.3f, 0.6f, 0.6f); assertEquals(3, b.strokes.size)   // beklemeden: yeni şekil çizilir
+        assertFalse(v.grabbing)
+    }
+
+    @Test fun tasiAraciBeklemedenTasir() {
+        val b = Board(1, "t"); b.strokes += shape(BoardView.CIRCLE, 0.2f, 0.2f, 0.5f, 0.5f)
+        val v = view(b); v.mode = BoardView.MOVE
+        drag(v, 0.35f, 0.35f, 0.45f, 0.35f); assertEquals(0.3f, b.strokes[0].box.left, 0.015f)
+    }
+
+    /** Boyalı çokgen çizgileriyle birlikte gider; ilgisiz çizgi yerinde kalır */
+    @Test fun boyaliAlanCizgileriyleTasinir() {
+        val b = Board(1, "t"); b.strokes += box(); b.strokes += line(0.1f, 1.0f, 0.9f, 1.0f)
+        val v = view(b); v.mode = BoardView.FILL; v.penColor = 2; tap(v, 0.45f, 0.4f)
+        drag(v, 0.45f, 0.4f, 0.55f, 0.5f, hold = 600)
+        val (f, l) = b.strokes.partition { it.fill }
+        assertEquals(1, f.size); assertEquals(0.3f, f[0].box.left, 0.02f)
+        assertEquals(0.3f, l[0].pts[0], 0.01f); assertEquals(0.8f, l[1].pts[0], 0.01f); assertEquals(1.0f, l[4].pts[1], 0.001f)
+        shot(v, "pano_tasindi")
+    }
+
+    @Test fun kalemleYazarkenSekilIciTutmaz() {
+        val b = Board(1, "t"); b.strokes += shape(BoardView.RECT, 0.1f, 0.2f, 0.9f, 0.9f)
+        val v = view(b); v.mode = BoardView.PEN
+        drag(v, 0.5f, 0.5f, 0.6f, 0.5f, hold = 600)
+        assertEquals(0.1f, b.strokes[0].pts[0], 0.001f); assertTrue(b.strokes.size + b.items.size == 2)
+    }
+}

@@ -466,6 +466,7 @@ class BoardEditor(
         if (::canvasView.isInitialized) { if (m != BoardView.SELECT) canvasView.clearSelection(); if (m != BoardView.PEN) canvasView.flushGroup() }
         canvasView.mode = m
         paintTools()
+        if (m in BoardView.SHAPES && !Db.flag("holdTip")) { Db.setFlag("holdTip", true); a.toast("Çizdiğin şekli taşımak için üstüne basılı tut, sonra sürükle") }
     }
 
     private fun paintTools() {
@@ -941,7 +942,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 pendingSnap?.let { snap -> if (snap != state()) { undoStack.addLast(snap); redoStack.clear(); onChange?.invoke() } }
                 resizing = false
             }
-            boardZoom = true
+            boardZoom = true; endGrab()
             drawing = null; shapeStart = null; selRect = null; pendingSnap = null
             lastFx = (e.getX(0) + e.getX(1)) / 2; lastFy = (e.getY(0) + e.getY(1)) / 2
             invalidate()
@@ -971,7 +972,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         board.strokes.clear(); board.strokes.addAll(b.strokes)
         fresh.clear(); removeCallbacks(groupRun)
         if (group != null) { group = null; groupDrag = false; post { onGroupDone?.invoke() } }
-        selected = null
+        selected = null; grab = null; removeCallbacks(holdRun)
         onChange?.invoke(); invalidate()
     }
 
@@ -1002,7 +1003,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         drawing?.let { pts ->
             if (pts.size >= 2) Boards.drawStroke(c, Stroke(penColor, strokeW(), strokeA(), pts.toFloatArray()), uu, livePaint, board.paper)
         }
-        groupBounds()?.let { r ->
+        (grab?.let { g -> RectF(g.box).apply { offset(g.dx, g.dy) } } ?: groupBounds())?.let { r ->
             val rr = RectF(r.left * uu - 6 * d, r.top * uu - 6 * d, r.right * uu + 6 * d, r.bottom * uu + 6 * d)
             selFill.color = Look.accent; selFill.alpha = 22; c.drawRoundRect(rr, 6 * d, 6 * d, selFill)
             selLine.color = Look.accent; selLine.strokeWidth = 2f * d; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
@@ -1025,7 +1026,87 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         try { dispatchTool(ev) } finally { zoom = z0; ev.recycle() }
     }
 
+    // ---------------------------------------------------------------- basılı tutup taşıma (her araçta)
+
+    /** Taşınan şekil, onunla giden boya ve kenar çizgileri, el yazısı blokları ya da öğeler; hepsi başlangıç yerleriyle */
+    private class Grab(val x: Float, val y: Float, val at: List<Pair<Int, Stroke>>, val items: List<Triple<BItem, Float, Float>>, val box: RectF, val snap: String) { var dx = 0f; var dy = 0f }
+    private var grab: Grab? = null
+    internal val grabbing get() = grab != null
+    private var holdX = 0f; private var holdY = 0f; private var holdR = 0f
+    private val holdRun = Runnable {
+        val x = holdX; val y = holdY
+        // kalemle yazarken yalnız şeklin çizgisi tutar; öbür araçlarda şeklin içi ve not/resim de
+        val pen = mode == PEN || mode == MARKER
+        if (pen && board.strokes.none { s -> fresh.none { it === s } && Sekil.near(s, x, y, holdR) }) return@Runnable
+        flushGroup()
+        val s = lineAt(x, y, holdR)
+        val item = if (s == null && !pen) hit(x * u, y * u) else null
+        val t = s ?: if (item == null && !pen) areaAt(x, y) else null
+        if (t != null || item != null) { startGrab(x, y, t, item); performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
+    }
+
+    private fun lineAt(x: Float, y: Float, r: Float) = board.strokes.lastOrNull { !it.fill && Sekil.near(it, x, y, r) }
+    /** Dokunulan boyalı alan ya da kapalı şekil (en küçüğü) */
+    private fun areaAt(x: Float, y: Float) = board.strokes.filter { (it.fill || Boards.closed(it)) && it.box.contains(x, y) && Boards.inside(it, x, y) }.minByOrNull { it.box.width() * it.box.height() }
+
+    private fun startGrab(x: Float, y: Float, s: Stroke?, item: BItem?) {
+        val snap = state()
+        val (ss, blocks) = if (s != null) Sekil.linked(board, s) else emptyList<Stroke>() to listOfNotNull(item)
+        val at = ss.map { k -> board.strokes.indexOfFirst { it === k } to k }
+        val box = RectF(); var first = true
+        fun add(r: RectF) { if (first) { box.set(r); first = false } else box.set(minOf(box.left, r.left), minOf(box.top, r.top), maxOf(box.right, r.right), maxOf(box.bottom, r.bottom)) }
+        ss.forEach { add(it.box) }; blocks.forEach { add(RectF(it.x, it.y, it.x + it.w, it.y + it.h)) }
+        drawing = null; shapeStart = null; selRect = null; pendingSnap = null; selected = null
+        grab = Grab(x, y, at, blocks.map { Triple(it, it.x, it.y) }, box, snap)
+        invalidate()
+    }
+
+    private fun grabTo(x: Float, y: Float) {
+        val g = grab ?: return
+        val (bw, bh) = dims(); val m = 0.05f
+        // sola ve yukarı taşmaz (zaten taşmışsa olduğu kadar); sağda ve altta bir parçası hep panoda kalır. Sonsuz panoda sağ ve alt serbest.
+        g.dx = (x - g.x).coerceAtLeast(minOf(0f, -g.box.left)); g.dy = (y - g.y).coerceAtLeast(minOf(0f, -g.box.top))
+        if (board.size != 5) { g.dx = g.dx.coerceAtMost(maxOf(0f, bw - m - g.box.left)); if (Boards.fixedDims(board) != null) g.dy = g.dy.coerceAtMost(maxOf(0f, bh - m - g.box.top)) }
+        for ((i, s) in g.at) board.strokes[i] = Sekil.moved(s, g.dx, g.dy)
+        for ((it, x0, y0) in g.items) { it.x = x0 + g.dx; it.y = y0 + g.dy }
+        invalidate()
+    }
+
+    private fun endGrab() {
+        removeCallbacks(holdRun)
+        val g = grab ?: return
+        grab = null
+        if (g.dx != 0f || g.dy != 0f) { undoStack.addLast(g.snap); while (undoStack.size > 40) undoStack.removeFirst(); redoStack.clear(); onChange?.invoke() }
+        invalidate()
+    }
+
+    /** true: dokunuş taşımaya ait, araca gitmez */
+    private fun grabTouch(e: MotionEvent): Boolean {
+        val x = e.x / u; val y = e.y / u
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                endGrab()
+                if (mode == ERASE || mode == GROUP) return false
+                holdX = x; holdY = y; holdR = 0.03f / zoom
+                if (mode == MOVE) {
+                    // Taşı aracı: beklemeden sürüklenir. Seçili öğenin tutamacı ve üstteki not/resim önce gelir.
+                    val sel = selected
+                    if (sel != null && hypot(e.x - (sel.x + sel.w) * u, e.y - (sel.y + sel.h) * u) < 26 * resources.displayMetrics.density / zoom) return false
+                    val s = lineAt(x, y, holdR * 0.7f) ?: if (hit(e.x, e.y) == null) areaAt(x, y) else null
+                    if (s != null) { startGrab(x, y, s, null); return true }
+                } else postDelayed(holdRun, 420)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (grab != null) { if (e.pointerCount == 1) grabTo(x, y); return true }
+                if (hypot(x - holdX, y - holdY) * u * zoom > 9 * resources.displayMetrics.density) removeCallbacks(holdRun)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { val had = grab != null; endGrab(); return had }
+        }
+        return grab != null
+    }
+
     private fun dispatchTool(ev: MotionEvent) {
+        if (grabTouch(ev)) return
         when (mode) {
             PEN, MARKER -> drawTouch(ev)
             LINE, RECT, CIRCLE, ARROW, TRI, STAR -> shapeTouch(ev)
@@ -1037,35 +1118,32 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         }
     }
 
-    /** Boya kovası: dokunulan kapalı şeklin (en küçüğünün) içi seçili renkle dolar */
+    /**
+     * Boya kovası: dokunulan noktayı çevreleyen alan dolar. Alan tek bir kapalı şekil de olabilir,
+     * birbirine değen çizgilerin arası da (uçlarda küçük boşluk kalsa bile).
+     */
     private fun fillTouch(e: MotionEvent) {
         if (e.actionMasked != MotionEvent.ACTION_UP) return
         flushGroup()
         val x = e.x / u; val y = e.y / u
-        // adaylar: serbest çizgiler ve el yazısı bloklarındaki çizgiler
-        var best: Stroke? = null; var bestArea = Float.MAX_VALUE; var bestItem: BItem? = null; var bestIdx = -1
-        fun consider(s: Stroke, item: BItem?, idx: Int) {
-            if (!Boards.closed(s) || !s.box.contains(x, y) || !Boards.inside(s, x, y)) return
-            val a = s.box.width() * s.box.height()
-            if (a < bestArea) { bestArea = a; best = s; bestItem = item; bestIdx = idx }
+        val lines = board.strokes.filter { !it.fill } + board.items.filter { it.type == "ink" }.flatMap { Ink.toBoard(it) }.filter { !it.fill }
+        val shape = lines.filter { Boards.closed(it) && it.box.contains(x, y) && Boards.inside(it, x, y) }.minByOrNull { it.box.width() * it.box.height() }
+        val reg = Sekil.region(lines, x, y)
+        // alan tek şeklin kendisiyse onun pürüzsüz sınırı kullanılır
+        val pts = when {
+            reg == null -> shape?.pts
+            shape != null && abs(Sekil.area(reg) / Sekil.area(shape.pts).coerceAtLeast(1e-6f) - 1f) < 0.15f -> shape.pts
+            else -> reg
         }
-        board.strokes.forEachIndexed { i, s -> consider(s, null, i) }
-        for (it in board.items) if (it.type == "ink") Ink.toBoard(it).forEachIndexed { i, s -> consider(s, it, i) }
-        val target = best
-        if (target == null) { context.toast("Kapalı bir şeklin içine dokun"); return }
+        if (pts == null) { context.toast("Burası kapalı değil: çizgilerin uçlarını birleştir"); return }
         snapshot()
-        val item = bestItem
-        if (item == null) {
-            // aynı şeklin eski boyası varsa yenisiyle değişir
-            board.strokes.removeAll { it.fill && it.pts.contentEquals(target.pts) }
-            val at = board.strokes.indexOfFirst { it === target }.coerceAtLeast(0)
-            board.strokes.add(at, Stroke(penColor, 0f, 255, target.pts.copyOf(), true))
-        } else {
-            val local = item.ink[bestIdx]
-            val l = item.ink.filterNot { it.fill && it.pts.contentEquals(local.pts) }.toMutableList()
-            l.add(l.indexOfFirst { it === local }.coerceAtLeast(0), Stroke(penColor, 0f, 255, local.pts.copyOf(), true))
-            item.ink = l
-        }
+        val f = Stroke(penColor, 0f, 255, pts.copyOf(), true); val a = Sekil.area(pts)
+        // aynı alanın eski boyası yenisiyle değişir (el yazısı bloğunun içindeki eski boya da)
+        fun same(o: Stroke) = o.fill && o.box.contains(x, y) && Boards.inside(o, x, y) && abs(Sekil.area(o.pts) / a - 1f) < 0.12f
+        board.strokes.removeAll { same(it) }
+        for (it in board.items) if (it.type == "ink") { val l = Ink.toBoard(it); if (l.any { s -> same(s) }) it.ink = it.ink.filterIndexed { i, _ -> !same(l[i]) } }
+        // çizgilerin altına; daha büyük boyalı bir alanın içindeyse onun üstüne
+        board.strokes.add(board.strokes.indexOfLast { it.fill && it.box.contains(x, y) && Boards.inside(it, x, y) } + 1, f)
         onChange?.invoke(); invalidate()
     }
 
@@ -1198,7 +1276,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         if (Ink.group(board, l)) { onChange?.invoke(); invalidate() }
     }
 
-    override fun onDetachedFromWindow() { flushGroup(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { endGrab(); flushGroup(); super.onDetachedFromWindow() }
 
     // ---------------------------------------------------------------- yazma alanı kutusu
 
@@ -1383,23 +1461,26 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         }
     }
 
+    private var eraseX = 0f; private var eraseY = 0f
     private fun eraseTouch(e: MotionEvent) {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) pendingSnap = state()
         if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) {
             val x = e.x / u; val y = e.y / u
             val r = 0.03f / zoom.coerceAtLeast(0.5f)
-            val removed = board.strokes.removeAll { s ->
-                if (s.fill) return@removeAll s.box.contains(x, y) && Boards.inside(s, x, y)
-                var hitIt = false
-                var i = 0
-                while (i + 1 < s.pts.size) {
-                    if (hypot(s.pts[i] - x, s.pts[i + 1] - y) < r + s.width / 2) { hitIt = true; break }
-                    i += 2
-                }
-                hitIt
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) { eraseX = x; eraseY = y }
+            // parmak hızlı gidince iki olay arası boş kalmasın: aradaki yol da silinir
+            val n = Math.ceil((hypot(x - eraseX, y - eraseY) / r).toDouble()).toInt().coerceIn(1, 60)
+            var removed = false
+            for (k in 1..n) {
+                val px = eraseX + (x - eraseX) * k / n; val py = eraseY + (y - eraseY) * k / n
+                if (board.strokes.removeAll { s -> !s.fill && Sekil.near(s, px, py, r) }) removed = true
+                if (Ink.erase(board, px, py, r)) removed = true
             }
-            val inkGone = Ink.erase(board, x, y, r)
-            if (removed || inkGone) { invalidate() }
+            eraseX = x; eraseY = y
+            // çizgiye değmeden boyaya dokunmak boyayı siler
+            if (e.actionMasked == MotionEvent.ACTION_DOWN && !removed)
+                board.strokes.lastOrNull { it.fill && it.box.contains(x, y) && Boards.inside(it, x, y) }?.let { f -> board.strokes.removeAll { it === f }; removed = true }
+            if (removed) invalidate()
         }
         if (e.actionMasked == MotionEvent.ACTION_UP) {
             val snap = pendingSnap
