@@ -223,7 +223,7 @@ object Kart {
     }
 
     /** Satırları kartlara çevirir; (ön, arka, okunuş, kaynak). Boş ve # ile başlayan satırlar atlanır. */
-    fun parse(text: String, kind: Int): List<Array<String>> = text.lines().mapNotNull { raw ->
+    fun parse(text: String, kind: Int): List<Array<String>> = (if (kind == GENEL) text.lines().flatMap { unjoin(it) } else text.lines()).mapNotNull { raw ->
         val l = raw.trim().removePrefix("-").removePrefix("•").trim()
         if (l.isEmpty() || l.startsWith("#")) return@mapNotNull null
         val sep = when { l.contains('|') -> "|"; l.contains('\t') -> "\t"; l.contains(';') -> ";"; else -> return@mapNotNull null }
@@ -233,6 +233,27 @@ object Kart {
             HADIS -> if (p[0].isNotEmpty()) arrayOf(hint(p[0]), p[0], "", p.getOrElse(1) { "" }) else null
             else -> if (p.size >= 2 && p[0].isNotEmpty() && p[1].isNotEmpty()) arrayOf(p[0], p[1], "", p.getOrElse(2) { "" }) else null
         }
+    }
+
+    /**
+     * Kopyalarken satır sonları kaybolup tüm kartlar tek satıra yapışırsa ("soru? | cevap. Soru? | cevap.")
+     * ayırır: iki "|" arasındaki parçada son cümle bir sonraki kartın ön yüzüdür.
+     */
+    internal fun unjoin(line: String): List<String> {
+        val segs = line.split('|').map { it.trim() }
+        if (segs.size < 4) return listOf(line)
+        val out = ArrayList<String>()
+        var q = segs[0]
+        for (i in 1 until segs.size) {
+            val s = segs[i]
+            if (i == segs.size - 1) { out += "$q | $s"; break }
+            // son cümle sonu (. ! ? … ve ardından boşluk): ondan sonrası yeni soru
+            val m = Regex("[.!?…][\"”')\\]]?\\s+").findAll(s).lastOrNull()
+            if (m == null) { q = "$q | $s"; continue }   // ayrılamadı: olduğu gibi bırak
+            out += "$q | ${s.substring(0, m.range.first + 1).trim()}"
+            q = s.substring(m.range.last + 1).trim()
+        }
+        return out
     }
 
     /** Satırları desteye ekler; aynı ön yüzlü kart varsa atlar. Eklenen sayı. */
@@ -250,13 +271,16 @@ object Kart {
     fun prompt(kind: Int, topic: String = "[KONU]", count: Int = 30): String = when (kind) {
         ARAPCA -> "$topic konusunda öğrenmek için $count tane Arapça kart hazırla. Her kart tek satır olsun ve tam şu biçimde yaz:\n" +
             "Arapça (harekeli) | Türkçe anlamı | okunuşu | kaynak (ayetse sure/ayet no)\n" +
-            "Başlık, numara, açıklama ya da boş satır yazma; sadece kart satırları. Harekeleri dikkatle yaz."
+            "Başlık, numara, açıklama ya da boş satır yazma; sadece kart satırları. Harekeleri dikkatle yaz.\n" +
+            "Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın)."
         HADIS -> "$topic konusunda $count hadis seç. Her hadis tek satır olsun ve tam şu biçimde yaz:\n" +
             "Hadisin Türkçe metni | Kaynak (kitap, bölüm, hadis no)\n" +
-            "Sadece sahih ve kaynağı belli hadisleri yaz; emin olmadığın kaynağı uydurma. Başlık ya da açıklama yazma."
+            "Sadece sahih ve kaynağı belli hadisleri yaz; emin olmadığın kaynağı uydurma. Başlık ya da açıklama yazma.\n" +
+            "Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın)."
         else -> "$topic konusunda öğrenmem için $count tane tekrar kartı hazırla. Her kart tek satır olsun ve tam şu biçimde yaz:\n" +
             "Ön yüz (kısa soru ya da terim) | Arka yüz (kısa ve net cevap)\n" +
-            "Ön yüz tek bir şeyi sorsun, cevap 1-2 cümleyi geçmesin. Başlık, numara ya da açıklama yazma; sadece kart satırları."
+            "Ön yüz tek bir şeyi sorsun, cevap 1-2 cümleyi geçmesin. Başlık, numara ya da açıklama yazma.\n" +
+            "Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın)."
     }
 
     /** Arapça ifade kartında ön yüz sağdan sola yazılır */

@@ -109,4 +109,17 @@ class KartTest : DbTestBase() {
         assertTrue(Kart.prompt(Kart.GENEL, "anatomi").contains("Ön yüz"))
         assertTrue(Kart.buildReady(ctx, "sozler").cards.isNotEmpty())
     }
+
+    @Test fun tekSatiraYapisanKartlar() {
+        val t = "Kalbin temel görevi nedir? | Kanı pompalamaktır. Kalp nerede bulunur? | Göğüs boşluğunda, iki akciğer arasında bulunur. " +
+            "Kalbin apeksi (ucu) hangi yöne bakar? | Aşağıya, öne ve sola doğru bakar. SA düğüm nedir? | Sinoatriyal düğümdür; kalbin doğal pacemaker'ıdır. AV düğümün görevi nedir? | Uyarıyı kısa süre geciktirir."
+        val p = Kart.parse(t, Kart.GENEL)
+        assertEquals(5, p.size)
+        assertEquals("Kalp nerede bulunur?", p[1][0])
+        assertEquals("Kalbin apeksi (ucu) hangi yöne bakar?", p[2][0])
+        assertEquals("Sinoatriyal düğümdür; kalbin doğal pacemaker'ıdır.", p[3][1])
+        assertEquals("Uyarıyı kısa süre geciktirir.", p[4][1])
+        // normal üç alanlı satır bozulmaz
+        assertEquals("kaynak", Kart.parse("ön | arka | kaynak", Kart.GENEL)[0][3])
+    }
 }
