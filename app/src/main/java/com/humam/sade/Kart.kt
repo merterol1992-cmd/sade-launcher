@@ -26,7 +26,10 @@ object Kart {
     }
     /** kind: kart düzenleme alanlarını belirler. 0 genel (ön/arka), 1 Arapça, 2 hadis */
     class Deck(val id: Long, var name: String, val cards: MutableList<Card> = mutableListOf(), var src: String = "", var kind: Int = 0, var shuffle: Boolean = true) {
-        fun json(): JSONObject = JSONObject().put("id", id).put("n", name).put("s", src).put("k", kind).put("sh", shuffle).put("c", JSONArray().apply { cards.forEach { put(it.json()) } })
+        /** Arşivdeki deste günlük tekrara ve karışık çalışmaya girmez; arşivlendiği gün (tekrar günleri donar) */
+        var archivedAt = -1
+        val archived get() = archivedAt >= 0
+        fun json(): JSONObject = JSONObject().put("id", id).put("n", name).put("s", src).put("k", kind).put("sh", shuffle).put("ar", archivedAt).put("c", JSONArray().apply { cards.forEach { put(it.json()) } })
     }
     const val GENEL = 0; const val ARAPCA = 1; const val HADIS = 2
     val KINDS = listOf("Genel: ön yüz ve arka yüz", "Arapça: ifade, anlam, kelime kelime meal", "Hadis: metin ve kaynak")
@@ -55,7 +58,7 @@ object Kart {
                     }
                 }.toMutableList(), o.optString("s"), o.optInt("k", -1),
                     // 1.2.16 öncesi eklenen hazır desteler: kütüphanedeki varsayılan (siyer hariç karışık)
-                    if (o.has("sh")) o.optBoolean("sh") else o.optString("s").let { it.startsWith("a:") && it != "a:siyer" }).also { if (it.kind < 0) upgrade(it) }
+                    if (o.has("sh")) o.optBoolean("sh") else o.optString("s").let { it.startsWith("a:") && it != "a:siyer" }).also { it.archivedAt = o.optInt("ar", -1); if (it.kind < 0) upgrade(it) }
             }
         }
         // 1.2.19: karışık varsayılan oldu; o güne kadarki desteler bir kez karışığa alınır (siyer kronolojik kalır)
@@ -99,10 +102,31 @@ object Kart {
     /** Bugün başlanan yeni kart sayısı */
     private fun newToday(): Int = Db.logDay(Db.today()).optInt("kartYeni")
 
+    /** Arşivde olmayan desteler: günlük tekrar, bilemediklerim ve karışık çalışma bunlardan */
+    fun active(): List<Deck> = decks.filter { !it.archived }
+    fun archivedDecks(): List<Deck> = decks.filter { it.archived }
+
+    /** Arşivle: tekrar günleri donar. Geri alınca arşivde geçen gün kadar ileri kayar, birikmiş yığın çıkmaz. */
+    fun archive(d: Deck) { if (!d.archived) { d.archivedAt = today(); save() } }
+    fun unarchive(d: Deck) {
+        if (!d.archived) return
+        val shift = (today() - d.archivedAt).coerceAtLeast(0)
+        d.cards.forEach { if (!it.isNew) it.due += shift }
+        d.archivedAt = -1; save()
+    }
+
+    /** Karışık çalışmada seçili desteler (hatırlanır); seçim boşsa ya da seçilenlerin hepsi silinmiş/arşivdeyse bütün aktif desteler */
+    fun mixDecks(): List<Deck> {
+        val ids = Db.flagStr("kartMix").split(",").mapNotNull { it.toLongOrNull() }.toSet()
+        return active().filter { it.id in ids }.ifEmpty { active() }
+    }
+    fun setMixDecks(l: List<Deck>) = Db.setFlagStr("kartMix", l.joinToString(",") { it.id.toString() })
+
     /** Bugünün tekrar listesi: vakti gelenler + günlük yeni kart payı */
     fun dueCards(deck: Deck? = null): List<Pair<Deck, Card>> {
         val t = today()
-        val src = if (deck != null) listOf(deck) else decks
+        if (deck?.archived == true) return emptyList()
+        val src = if (deck != null) listOf(deck) else active()
         val due = src.flatMap { d -> d.cards.filter { !it.isNew && it.due <= t }.map { d to it } }.sortedBy { it.second.due }
         val room = (newPerDay + bonusToday() - newToday()).coerceAtLeast(0)
         // yeni kart payı destelere sırayla dağıtılır (ilk deste hepsini yemesin); karışık destede rastgele, sıralıda baştan
@@ -129,9 +153,9 @@ object Kart {
 
     /** Bilemediklerim: oturumdaki ilk gösterimde "bilemedim" ya da "zor" denen kartlar; ilk seferde bilinince listeden çıkar */
     fun weak(c: Card) = c.lg in 0..1 || (c.lg < 0 && c.lapses > 0 && c.iv <= 1)
-    fun weakCards(deck: Deck? = null): List<Pair<Deck, Card>> = (if (deck != null) listOf(deck) else decks).flatMap { d -> d.cards.filter { weak(it) }.map { d to it } }
-    fun allCards(): List<Pair<Deck, Card>> = decks.flatMap { d -> d.cards.map { d to it } }
-    fun newLeft(): Int = decks.sumOf { d -> d.cards.count { it.isNew } }
+    fun weakCards(deck: Deck? = null): List<Pair<Deck, Card>> = (if (deck != null) listOf(deck) else active()).flatMap { d -> d.cards.filter { weak(it) }.map { d to it } }
+    fun allCards(): List<Pair<Deck, Card>> = active().flatMap { d -> d.cards.map { d to it } }
+    fun newLeft(): Int = active().sumOf { d -> d.cards.count { it.isNew } }
     fun learning(d: Deck) = d.cards.count { !it.isNew && it.iv < 7 && !weak(it) }
     fun fresh(d: Deck) = d.cards.count { it.isNew }
 

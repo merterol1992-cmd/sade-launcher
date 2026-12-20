@@ -46,6 +46,8 @@ class KartPage(private val a: Activity) {
     private fun review() = a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_REVIEW, true))
     private fun mode(m: String) = a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_MODE, m))
 
+    private var showArchive = false
+
     fun refresh() {
         Kart.init(a)
         col.removeAllViews()
@@ -59,8 +61,8 @@ class KartPage(private val a: Activity) {
         col.addView(hero(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(18) })
 
         // desteler: ikişer ikişer
-        val tiles = Kart.decks.map { deckTile(it) }
-        if (Kart.decks.isEmpty()) col.addView(a.label("Başlamak için hazır bir deste ekle ya da kendi desteni yap.", 14f, Look.gray).apply { setPadding(a.dp(2), a.dp(18), 0, 0) })
+        val tiles = Kart.active().map { deckTile(it) }
+        if (Kart.active().isEmpty()) col.addView(a.label("Başlamak için hazır bir deste ekle ya da kendi desteni yap.", 14f, Look.gray).apply { setPadding(a.dp(2), a.dp(18), 0, 0) })
         tiles.chunked(2).forEachIndexed { i, pair ->
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
             for (k in 0 until 2) {
@@ -68,6 +70,21 @@ class KartPage(private val a: Activity) {
                 row.addView(v, LinearLayout.LayoutParams(0, a.dp(148), 1f).apply { if (k == 0) marginEnd = a.dp(6) else marginStart = a.dp(6) })
             }
             col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(if (i == 0) 18 else 12) })
+        }
+        // arşiv: kapalı durur, dokununca açılır
+        val arch = Kart.archivedDecks()
+        if (arch.isNotEmpty()) {
+            col.addView(a.label((if (showArchive) "▾  " else "▸  ") + "Arşiv (${arch.size}) · günlük tekrara ve karışığa girmez", 13f, Look.gray).apply {
+                setPadding(a.dp(2), a.dp(26), 0, a.dp(2)); setOnClickListener { a.buzz(); showArchive = !showArchive; refresh() }
+            })
+            if (showArchive) arch.chunked(2).forEach { pair ->
+                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; alpha = 0.6f }
+                for (k in 0 until 2) {
+                    val v = pair.getOrNull(k)?.let { deckTile(it) } ?: View(a)
+                    row.addView(v, LinearLayout.LayoutParams(0, a.dp(120), 1f).apply { if (k == 0) marginEnd = a.dp(6) else marginStart = a.dp(6) })
+                }
+                col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(10) })
+            }
         }
         // hazır desteler: küçük kutular; dokununca önce önizleme
         val ready = Kart.READY.filter { !Kart.hasReady(it.first) }
@@ -99,7 +116,7 @@ class KartPage(private val a: Activity) {
             setOnClickListener { a.buzz(); review() }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(18) })
         // bugünlük bitse de çalışmak isteyene: karışık çalışma, bilemediklerim, ek yeni kart
-        val total = Kart.decks.sumOf { it.cards.size }; val weak = Kart.weakCards().size
+        val total = Kart.active().sumOf { it.cards.size }; val weak = Kart.weakCards().size
         if (total > 0) {
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
             fun tile(t: String, sub: String, c: Int, primary: Boolean, click: () -> Unit) = row.addView(LinearLayout(a).apply {
@@ -109,7 +126,8 @@ class KartPage(private val a: Activity) {
                 addView(a.label(sub, 12f, if (primary) Look.bg else Look.gray).apply { gravity = Gravity.CENTER; alpha = if (primary) 0.85f else 1f })
                 setOnClickListener { a.buzz(); click() }
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = a.dp(5); marginStart = a.dp(5) })
-            tile("Karışık çalış", "$total kart", Look.accent, due == 0) { mode("mix") }
+            val mix = Kart.mixDecks()
+            tile("Karışık çalış", if (mix.size == Kart.active().size) "$total kart" else "${mix.size} deste · ${mix.sumOf { it.cards.size }} kart", Look.accent, due == 0) { mode("mix") }
             if (weak > 0) tile("Bilemediklerim", "$weak kart", Look.red, false) { mode("weak") }
             box.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(if (due > 0) 10 else 18); marginStart = -a.dp(5); marginEnd = -a.dp(5) })
             if (due == 0 && Kart.newLeft() > 0) box.addView(a.label("+10 yeni kart aç  ›", 14f, Look.accent).apply {

@@ -112,6 +112,8 @@ class KartActivity : BaseActivity() {
             stat(weak, "bilemediklerim", Look.red) { startWeak(d) }
             col.addView(st)
         }
+        if (d.archived) col.addView(btn("Arşivde · tekrar günleri donuk  ·  Arşivden çıkar", Look.card, Look.fg, Look.accent) {
+            Kart.unarchive(d); toast("Arşivden çıktı, kaldığı yerden devam"); deck(d) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
         val acts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (due > 0) acts.addView(btn("Tekrar et · $due", Look.accent, Look.bg) { startReview(d) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
         else if (d.cards.isNotEmpty()) acts.addView(btn("Karışık çalış", Look.card, Look.fg, Look.accent) { mixDialog(d) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
@@ -180,7 +182,7 @@ class KartActivity : BaseActivity() {
     }
 
     private fun deckMenu(d: Kart.Deck) = choose(d.name, listOf("Serbest çalış (tekrar günleri değişmez)", "İçe aktar", "Yapay zekâ ile kart hazırla", "Dışa aktar",
-        "Adını değiştir", "Kart türü: ${Kart.KINDS[d.kind].substringBefore(":")}", if (d.shuffle) "Sıra: karışık  ›  sıraya koy" else "Sıra: sırayla  ›  karıştır", "Desteyi sil")) { w ->
+        "Adını değiştir", "Kart türü: ${Kart.KINDS[d.kind].substringBefore(":")}", if (d.shuffle) "Sıra: karışık  ›  sıraya koy" else "Sıra: sırayla  ›  karıştır", if (d.archived) "Arşivden çıkar" else "Arşivle", "Desteyi sil")) { w ->
         when (w) {
             0 -> if (d.cards.isEmpty()) toast("Deste boş") else mixDialog(d)
             6 -> { d.shuffle = !d.shuffle; Kart.save(); toast(if (d.shuffle) "Kartlar karışık gelecek" else "Kartlar eklendiği sırayla gelecek"); deck(d) }
@@ -188,6 +190,9 @@ class KartActivity : BaseActivity() {
             2 -> promptDialog(d)
             3 -> exportDeck(d)
             4 -> ask("Deste adı", d.name) { n -> if (n.isNotBlank()) { d.name = n.trim(); Kart.save(); deck(d) } }
+            7 -> if (d.archived) { Kart.unarchive(d); toast("Arşivden çıktı, kaldığı yerden devam"); deck(d) }
+                else confirm("${d.name} arşivlensin mi?", "Günlük tekrara ve karışık çalışmaya girmez. Tekrar günleri donar; arşivden çıkarınca kaldığı yerden devam eder.") {
+                    Kart.archive(d); toast("Arşivlendi"); if (direct) finish() else home() }
             5 -> choose("Kart türü\nKart eklerken çıkan alanları belirler; mevcut kartlar değişmez.", Kart.KINDS) { k -> d.kind = k; Kart.save(); deck(d) }
             else -> confirm("${d.name} silinsin mi?", "${d.cards.size} kart ve tekrar geçmişi birlikte silinir.") { Kart.decks.remove(d); Kart.save(); if (direct) finish() else home() }
         }
@@ -281,13 +286,51 @@ class KartActivity : BaseActivity() {
     /** Zamanlamayı değiştirmeden çevirerek bakmak: önizleme, bugünlük bitince yine de tekrar */
     /** Karışık çalışma: bütün destelerden (ya da bir desteden), destelerin büyüklüğü oranında */
     private fun mixDialog(d: Kart.Deck?) {
-        val all = if (d != null) d.cards.map { d to it } else Kart.allCards()
+        if (d == null) { pickDecks(); return }
+        sizeDialog(d.cards.map { d to it }, "${d.name} · karışık çalış", "${d.name} · karışık")
+    }
+
+    /** Karışık çalışma için deste seçimi: seçim hatırlanır, arşivdekiler listede yok */
+    private fun pickDecks() {
+        val act = Kart.active().filter { it.cards.isNotEmpty() }
+        if (act.isEmpty()) { toast("Henüz kart yok"); return }
+        val sel = Kart.mixDecks().toMutableSet()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(6), dp(20), dp(4)) }
+        val sum = label("", 14f, Look.accent).apply { setPadding(dp(2), dp(4), 0, dp(10)) }
+        val checks = ArrayList<android.widget.CheckBox>()
+        fun upd() { val s = act.filter { it in sel }; sum.text = if (s.isEmpty()) "Deste seç" else "${s.size} deste · ${s.sumOf { it.cards.size }} kart" }
+        val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun q(t: String, all: Boolean) = quick.addView(label(t, 14f, Look.accent).apply {
+            setPadding(dp(2), dp(4), dp(22), dp(8)); setOnClickListener { buzz(); sel.clear(); if (all) sel += act; checks.forEachIndexed { i, c -> c.isChecked = act[i] in sel }; upd() } })
+        q("Hepsi", true); q("Hiçbiri", false)
+        box.addView(quick); box.addView(sum)
+        for (x in act) box.addView(android.widget.CheckBox(this).apply {
+            text = "${x.name}  ·  ${x.cards.size}"; textSize = 16f; setTextColor(Look.fg); isChecked = x in sel
+            buttonTintList = android.content.res.ColorStateList.valueOf(KartPage.tone(x)); setPadding(dp(6), dp(10), 0, dp(10))
+            setOnCheckedChangeListener { _, v -> if (v) sel += x else sel -= x; upd() }
+            checks += this
+        })
+        upd()
+        val arch = Kart.archivedDecks().size
+        if (arch > 0) box.addView(label("Arşivdeki $arch deste burada yok.", 12f, Look.gray).apply { setPadding(dp(2), dp(10), 0, 0) })
+        android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Karışık çalış")
+            .setView(ScrollView(this).apply { addView(box) })
+            .setNegativeButton("Vazgeç") { _, _ -> if (direct && !inReview) finish() }
+            .setPositiveButton("Devam") { _, _ ->
+                val s = act.filter { it in sel }
+                if (s.isEmpty()) { toast("En az bir deste seç"); pickDecks(); return@setPositiveButton }
+                Kart.setMixDecks(s)
+                sizeDialog(s.flatMap { x -> x.cards.map { x to it } }, "Kaç kart?\nSeçtiğin desteler büyüklükleri oranında karışık gelir; tekrar günleri değişmez.", "Karışık çalışma")
+            }.show()
+    }
+
+    private fun sizeDialog(all: List<Pair<Kart.Deck, Kart.Card>>, title: String, sessionTitle: String) {
         if (all.isEmpty()) { toast("Henüz kart yok"); return }
         val sizes = listOf(20, 50).filter { it < all.size }
         val opts = sizes.map { "$it kart" } + "Hepsi · ${all.size} kart"
-        choose(if (d != null) "${d.name} · karışık çalış" else "Karışık çalış\nDestelerin büyüklüğü oranında karışık gelir; tekrar günleri değişmez.", opts) { w ->
+        choose(title, opts) { w ->
             val n = sizes.getOrNull(w) ?: all.size
-            loading { startPractice(Kart.order(all).take(n), null, if (d != null) "${d.name} · karışık" else "Karışık çalışma") }
+            loading { startPractice(Kart.order(all).take(n), null, sessionTitle) }
         }
     }
 

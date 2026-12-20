@@ -173,4 +173,24 @@ class KartTest : DbTestBase() {
         Kart.addBonus(10)
         assertEquals(before + 10, Kart.dueCards().size)
     }
+
+    @Test fun arsivVeSecim() {
+        Kart.resetForTest()
+        val a = Kart.Deck(10, "A"); val b = Kart.Deck(20, "B"); Kart.decks += a; Kart.decks += b
+        (0 until 5).forEach { Kart.addCard(a, "a$it", "x"); Kart.addCard(b, "b$it", "y") }
+        val c = b.cards[0]; Kart.answer(c, 2)              // yarın gelecek
+        val due0 = c.due
+        Kart.archive(b)
+        assertTrue(Kart.dueCards().none { it.first === b })
+        assertTrue(Kart.allCards().none { it.first === b })
+        assertEquals(listOf(a), Kart.mixDecks())
+        b.archivedAt -= 30                                 // 30 gün arşivde kalmış gibi
+        Kart.unarchive(b)
+        assertEquals(due0 + 30, c.due)                     // tekrar günü dondu, yığılma yok
+        assertTrue(c.due > Kart.today())
+        // seçim hatırlanır; seçilen arşivlenirse bütün aktif desteler
+        Kart.setMixDecks(listOf(b)); assertEquals(listOf(b), Kart.mixDecks())
+        Kart.archive(b); assertEquals(listOf(a), Kart.mixDecks())
+        Kart.unarchive(b); Kart.setMixDecks(emptyList())
+    }
 }
