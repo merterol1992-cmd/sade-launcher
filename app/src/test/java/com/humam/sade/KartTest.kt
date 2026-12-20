@@ -133,4 +133,15 @@ class KartTest : DbTestBase() {
         }
         assertEquals("el-Vedûd", Kart.buildReady(ctx, "a:esma").cards.first { it.f.contains("الْوَدُودُ") }.okunus)
     }
+
+    @Test fun karisikSira() {
+        val a = Kart.Deck(1, "sıralı"); val b = Kart.Deck(2, "karışık", shuffle = true)
+        val list = (0 until 5).map { a to Kart.Card(it.toLong(), "a$it", "") } + (0 until 30).map { b to Kart.Card(100L + it, "b$it", "") }
+        val out = Kart.order(list)
+        assertEquals((0 until 5).map { "a$it" }, out.take(5).map { it.second.f })   // sıralı deste yerinde
+        assertEquals(list.drop(5).map { it.second.f }.toSet(), out.drop(5).map { it.second.f }.toSet())
+        assertTrue(out.drop(5).map { it.second.f } != list.drop(5).map { it.second.f })
+        val t = Kart.buildReady(ctx, "a:tarih").cards.first()
+        assertTrue(t.b.contains("\n\nİbret: "))
+    }
 }

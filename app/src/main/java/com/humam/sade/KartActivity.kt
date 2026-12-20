@@ -156,9 +156,10 @@ class KartActivity : BaseActivity() {
     }
 
     private fun deckMenu(d: Kart.Deck) = choose(d.name, listOf("Serbest tekrar (zamanlama değişmez)", "İçe aktar", "Yapay zekâ ile kart hazırla", "Dışa aktar",
-        "Adını değiştir", "Kart türü: ${Kart.KINDS[d.kind].substringBefore(":")}", "Desteyi sil")) { w ->
+        "Adını değiştir", "Kart türü: ${Kart.KINDS[d.kind].substringBefore(":")}", if (d.shuffle) "Sıra: karışık  ›  sıraya koy" else "Sıra: sırayla  ›  karıştır", "Desteyi sil")) { w ->
         when (w) {
-            0 -> if (d.cards.isEmpty()) toast("Deste boş") else startPractice(d.cards.map { d to it }.shuffled(), null)
+            0 -> if (d.cards.isEmpty()) toast("Deste boş") else startPractice(d.cards.map { d to it }.let { if (d.shuffle) it.shuffled() else it }, null)
+            6 -> { d.shuffle = !d.shuffle; Kart.save(); toast(if (d.shuffle) "Kartlar karışık gelecek" else "Kartlar eklendiği sırayla gelecek"); deck(d) }
             1 -> importDialog(d)
             2 -> promptDialog(d)
             3 -> exportDeck(d)

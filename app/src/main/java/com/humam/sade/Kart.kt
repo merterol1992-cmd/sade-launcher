@@ -22,8 +22,8 @@ object Kart {
         }
     }
     /** kind: kart düzenleme alanlarını belirler. 0 genel (ön/arka), 1 Arapça, 2 hadis */
-    class Deck(val id: Long, var name: String, val cards: MutableList<Card> = mutableListOf(), var src: String = "", var kind: Int = 0) {
-        fun json(): JSONObject = JSONObject().put("id", id).put("n", name).put("s", src).put("k", kind).put("c", JSONArray().apply { cards.forEach { put(it.json()) } })
+    class Deck(val id: Long, var name: String, val cards: MutableList<Card> = mutableListOf(), var src: String = "", var kind: Int = 0, var shuffle: Boolean = false) {
+        fun json(): JSONObject = JSONObject().put("id", id).put("n", name).put("s", src).put("k", kind).put("sh", shuffle).put("c", JSONArray().apply { cards.forEach { put(it.json()) } })
     }
     const val GENEL = 0; const val ARAPCA = 1; const val HADIS = 2
     val KINDS = listOf("Genel: ön yüz ve arka yüz", "Arapça: ifade, anlam, kelime kelime meal", "Hadis: metin ve kaynak")
@@ -50,7 +50,7 @@ object Kart {
                         okunus = c.optString("ok"); src = c.optString("sr")
                         c.optJSONArray("w")?.let { w -> words = (0 until w.length()).map { i -> w.getJSONArray(i).let { it.optString(0) to it.optString(1) } } }
                     }
-                }.toMutableList(), o.optString("s"), o.optInt("k", -1)).also { if (it.kind < 0) upgrade(it) }
+                }.toMutableList(), o.optString("s"), o.optInt("k", -1), o.optBoolean("sh")).also { if (it.kind < 0) upgrade(it) }
             }
         }
         loaded = true
@@ -95,8 +95,19 @@ object Kart {
         val src = if (deck != null) listOf(deck) else decks
         val due = src.flatMap { d -> d.cards.filter { !it.isNew && it.due <= t }.map { d to it } }.sortedBy { it.second.due }
         val room = (newPerDay - newToday()).coerceAtLeast(0)
-        val fresh = src.flatMap { d -> d.cards.filter { it.isNew }.map { d to it } }.take(room)
-        return due + fresh
+        // karışık destelerde yeni kartlar da rastgele seçilir; sıralı destelerde baştan sona
+        val fresh = src.flatMap { d -> d.cards.filter { it.isNew }.let { if (d.shuffle) it.shuffled() else it }.map { d to it } }.take(room)
+        return order(due + fresh)
+    }
+
+    /** Karışık destelerin kartları kendi aralarında yer değiştirir; sıralı destelerinkiler yerinde kalır */
+    fun order(list: List<Pair<Deck, Card>>): List<Pair<Deck, Card>> {
+        val slots = list.indices.filter { list[it].first.shuffle }
+        if (slots.size < 2) return list
+        val mixed = slots.map { list[it] }.shuffled()
+        val out = list.toMutableList()
+        slots.forEachIndexed { i, s -> out[s] = mixed[i] }
+        return out
     }
 
     fun dueCount(): Int = if (!on()) 0 else dueCards().size
@@ -158,7 +169,7 @@ object Kart {
     /** Uygulamadaki içerikten deste: Kur'an'dan Arapça ifadeler, hadisler */
     /** Uygulamanın içindeki hazır desteler (assets/kartlar klasöründeki txt dosyaları, içe aktarma biçiminde): anahtar, ad, tür */
     val LIBRARY = listOf(
-        Triple("siyer", "Siyer-i Nebî (27)", GENEL), Triple("sahabe", "Sahabe (21)", GENEL), Triple("tarih", "İslam tarihi (20)", GENEL),
+        Triple("siyer", "Siyer-i Nebî (27)", GENEL), Triple("sahabe", "Sahabe (21)", GENEL), Triple("tarih", "İslam tarihinden ibretler (20)", GENEL),
         Triple("peygamberler", "Peygamberler (20)", GENEL), Triple("esma", "Esmâ-ül Hüsnâ (29)", ARAPCA), Triple("kavramlar", "Kur'an kavramları (20)", GENEL),
         Triple("fikih", "Namaz ve abdest · Hanefî (17)", GENEL), Triple("tecvid", "Tecvid (15)", GENEL),
         Triple("matematik", "Matematik formülleri (25)", GENEL), Triple("ingilizce", "Akademik İngilizce (30)", GENEL))
@@ -175,6 +186,7 @@ object Kart {
         if (key.startsWith("a:")) {
             val lib = LIBRARY.firstOrNull { "a:${it.first}" == key } ?: return d
             d.kind = lib.third
+            d.shuffle = lib.first != "siyer"   // siyer kronolojik kalsın
             val text = runCatching { ctx.assets.open("kartlar/${lib.first}.txt").bufferedReader(Charsets.UTF_8).readText() }.getOrDefault("")
             var n = 0L
             for (a in parse(text, d.kind)) d.cards += Card(d.id + (n++), a[0], a[1]).also { it.okunus = a[2]; it.src = a[3] }
