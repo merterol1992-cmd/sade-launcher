@@ -156,7 +156,7 @@ object Kart {
     // ---------------------------------------------------------------- hazır desteler
 
     /** Uygulamadaki içerikten deste: Kur'an'dan Arapça ifadeler, hadisler */
-    /** Uygulamanın içindeki hazır desteler (assets/kartlar/*.txt, içe aktarma biçiminde): anahtar, ad, tür */
+    /** Uygulamanın içindeki hazır desteler (assets/kartlar klasöründeki txt dosyaları, içe aktarma biçiminde): anahtar, ad, tür */
     val LIBRARY = listOf(
         Triple("siyer", "Siyer-i Nebî (27)", GENEL), Triple("sahabe", "Sahabe (21)", GENEL), Triple("tarih", "İslam tarihi (20)", GENEL),
         Triple("peygamberler", "Peygamberler (20)", GENEL), Triple("esma", "Esmâ-ül Hüsnâ (29)", ARAPCA), Triple("kavramlar", "Kur'an kavramları (20)", GENEL),
