@@ -37,12 +37,12 @@ class SekilTest : DbTestBase() {
     private fun ev(v: BoardView, act: Int, x: Float, y: Float) {
         val t = SystemClock.uptimeMillis(); val e = MotionEvent.obtain(t, t, act, x * v.width, y * v.width, 0); v.onTouchEvent(e); e.recycle()
     }
-    private fun wait(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
-    private fun tap(v: BoardView, x: Float, y: Float) { ev(v, MotionEvent.ACTION_DOWN, x, y); ev(v, MotionEvent.ACTION_UP, x, y); wait(10) }
+    private fun bekle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    private fun tap(v: BoardView, x: Float, y: Float) { ev(v, MotionEvent.ACTION_DOWN, x, y); ev(v, MotionEvent.ACTION_UP, x, y); bekle(10) }
     private fun drag(v: BoardView, x0: Float, y0: Float, x1: Float, y1: Float, hold: Long = 0) {
-        ev(v, MotionEvent.ACTION_DOWN, x0, y0); if (hold > 0) wait(hold)
+        ev(v, MotionEvent.ACTION_DOWN, x0, y0); if (hold > 0) bekle(hold)
         for (i in 1..5) ev(v, MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * i / 5, y0 + (y1 - y0) * i / 5)
-        ev(v, MotionEvent.ACTION_UP, x1, y1); wait(10)
+        ev(v, MotionEvent.ACTION_UP, x1, y1); bekle(10)
     }
     private fun shot(v: View, name: String) {
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
