@@ -35,6 +35,12 @@ class WeekActivity : PageActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // artık Muhasebe ekranı (hafta görünümü); eski bağlantılar oraya gider
+        startActivity(android.content.Intent(this, MuhasebeActivity::class.java).putExtra(MuhasebeActivity.EXTRA_MODE, 1)); finish(); return
+    }
+
+    @Suppress("unused")
+    private fun legacy() {
         title("Haftalık muhasebe")
         note("Son 7 gün, önceki 7 günle karşılaştırılır: ekran süresi, Ahiret Yolum ve gün sonu muhasebeleri bir arada.")
         body = box()

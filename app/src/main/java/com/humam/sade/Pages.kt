@@ -684,7 +684,7 @@ class TodayPage(private val a: Activity) {
         // bölümler kişinin sırasıyla (başlığa basılı tut › sırala)
         // sade görünüm: bildirimler, plan, ekran süresi (seri, hafta, öneriler gelişmişte)
         val simple = Db.simpleUi
-        for (id in Sirala.order(ORD_KEY, ORD_DEF).filter { !simple || it in setOf("notif", "plan", "usage") }) when (id) {
+        for (id in Sirala.order(ORD_KEY, ORD_DEF).filter { !simple || it in setOf("notif", "plan", "usage", "week") }) when (id) {
             "notif" -> secNotif(); "plan" -> secPlan(); "week" -> secWeek()
             "seri" -> secSeri(); "advice" -> secAdvice(); "usage" -> secUsage()
         }
@@ -714,7 +714,7 @@ class TodayPage(private val a: Activity) {
 
     private val ORD_KEY = "todayOrd"
     private val ORD_DEF = listOf("notif", "plan", "week", "seri", "advice", "usage")
-    private val ORD_NAMES = mapOf("notif" to "Bildirimler", "plan" to "Akıllı plan", "week" to "Haftalık muhasebe",
+    private val ORD_NAMES = mapOf("notif" to "Bildirimler", "plan" to "Akıllı plan", "week" to "Muhasebe",
         "seri" to "Seri", "advice" to "Öneriler", "usage" to "Ekran süresi")
 
     /** Bugün sayfasının bölümlerini sürükleyerek sırala */
@@ -812,14 +812,15 @@ class TodayPage(private val a: Activity) {
         }
     }
 
+    /** Muhasebe: her zaman burada (taşınabilir); pazar akşamı "haftanın muhasebesi hazır" diye öne çıkar */
     private fun secWeek() {
-        if (WeekActivity.due()) {
-            list.addView(card().apply {
-                addView(a.label("Haftalık muhasebe hazır  ›", 17f))
-                sortable("week")
-                setOnClickListener { a.startActivity(Intent(a, WeekActivity::class.java)) }
-            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(16) })
-        }
+        val due = WeekActivity.due()
+        list.addView(card().apply {
+            addView(a.label(if (due) "Haftanın muhasebesi hazır  ›" else "Muhasebe  ›", 17f, if (due && Look.colored) Look.accent else Look.fg))
+            addView(a.label("Gün, hafta, ay · kıyas, halka, saatler, esnetmeler", 13f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0) })
+            sortable("week")
+            setOnClickListener { a.buzz(); a.startActivity(Intent(a, MuhasebeActivity::class.java).apply { if (due) putExtra(MuhasebeActivity.EXTRA_MODE, 1) }) }
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(16) })
     }
 
     private fun secSeri() {
@@ -885,9 +886,8 @@ class TodayPage(private val a: Activity) {
             }
             list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP))
             val links = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-            links.addView(link("Ayrıntılar  ›") { a.startActivity(Intent(a, UsageActivity::class.java)) })
-            links.addView(View(a), LinearLayout.LayoutParams(a.dp(24), 1))
-            links.addView(link("Haftalık muhasebe  ›") { a.startActivity(Intent(a, WeekActivity::class.java)) })
+            c.setOnClickListener { a.buzz(); a.startActivity(Intent(a, MuhasebeActivity::class.java).putExtra(MuhasebeActivity.EXTRA_MODE, 0)) }
+            links.addView(link("Muhasebe: günler, haftalar, halka  ›") { a.startActivity(Intent(a, MuhasebeActivity::class.java)) })
             list.addView(links)
         }
     }

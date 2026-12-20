@@ -271,6 +271,14 @@ class SettingsActivity : PageActivity() {
 
     private fun hub() {
         title("Ayarlar")
+        // hitap: bir bakışta görünür, dokununca değişir (kurulumdan sonra eklendiği için çoğu kişi görmedi)
+        action(if (Hitap.chosen()) "Merhaba, ${Hitap.label().lowercase(java.util.Locale("tr")).let { if (Db.flagStr("hitap") == "ad") Hitap.word() else it }}  ›" else "Merhaba · sana nasıl seslenelim?  ›", 16f, Look.accent) {
+            choose("Sana nasıl seslenelim?\nBekleme ekranı, hatırlatmalar ve hikâye bu hitapla konuşur.", Hitap.OPTIONS.map { it.second }) { i ->
+                val k = Hitap.OPTIONS[i].first
+                if (k == "ad") ask("Adın", Db.flagStr("userName")) { v -> if (v.isNotBlank()) { Hitap.set("ad", v); recreate() } }
+                else { Hitap.set(k); recreate() }
+            }
+        }
         searchBox()
         // izin eksikse en üstte uyarı; tamamsa Yardım'da durur
         val (pOk, pTotal) = Perms.summary(this)
@@ -897,8 +905,7 @@ class SettingsActivity : PageActivity() {
         section("Diğer")
         waitEt = field("Kategorisiz bekletmeli uygulamalarda bekleme (sn)", Db.waitSeconds.toString(), InputType.TYPE_CLASS_NUMBER)
         note("Sosyal medya, video ve oyunun bekleme süresi Kategoriler sayfasında.")
-        action("Kullanım istatistiği  ›", 16f) { startActivity(Intent(this, UsageActivity::class.java)) }
-        action("Haftalık muhasebe  ›", 16f) { startActivity(Intent(this, WeekActivity::class.java)) }
+        action("Muhasebe (kullanım istatistiği)  ›", 16f) { startActivity(Intent(this, MuhasebeActivity::class.java)) }
     }
 
     // ================================================================ görünüm

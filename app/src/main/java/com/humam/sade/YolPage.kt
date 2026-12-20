@@ -172,7 +172,7 @@ class YolPage(private val a: Activity) {
                 setOnClickListener { Yol.edit { it.remove("niyetOk"); it.remove("tq") }; refresh() }
             }, lp(0))
         }
-        if (!simple) list.addView(a.label("Haftalık muhasebe  ›", 15f, Look.gray).apply {
+        if (!simple) list.addView(a.label("Muhasebe  ›", 15f, Look.gray).apply {
             setPadding(0, a.dp(24), 0, a.dp(8))
             setOnClickListener { a.startActivity(Intent(a, WeekActivity::class.java)) }
         })

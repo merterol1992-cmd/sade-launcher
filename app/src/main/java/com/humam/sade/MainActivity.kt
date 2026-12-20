@@ -265,6 +265,7 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         Veli.migrate()
+        Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
         if (!crashAsked) {
             crashAsked = true
             Crash.pending(this)?.let { txt ->

@@ -534,7 +534,7 @@ object Db {
 
     // ---------------------------------------------------------------- günlük kayıt (muhasebe için)
 
-    /** gün (yyyyMMdd) → {"cancel":n, "open":n, "i0":n ... "i3":n} — son 35 gün tutulur */
+    /** gün (yyyyMMdd) → {"cancel":n, "open":n, "i0":n ... "i3":n} — son 400 gün tutulur */
     private fun logObj(): JSONObject = runCatching { JSONObject(str("log", "{}")) }.getOrDefault(JSONObject())
 
     fun logDay(day: String): JSONObject = logObj().optJSONObject(day) ?: JSONObject()
@@ -549,7 +549,7 @@ object Db {
         all.put(t, d)
         // eskileri buda
         val keys = all.keys().asSequence().toList().sorted()
-        if (keys.size > 35) keys.take(keys.size - 35).forEach { all.remove(it) }
+        if (keys.size > 400) keys.take(keys.size - 400).forEach { all.remove(it) }   // muhasebe aylar sonra da kıyaslar
         putStr("log", all.toString())
     }
 
