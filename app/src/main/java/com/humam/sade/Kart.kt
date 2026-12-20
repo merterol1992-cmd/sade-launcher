@@ -156,22 +156,107 @@ object Kart {
     // ---------------------------------------------------------------- hazır desteler
 
     /** Uygulamadaki içerikten deste: Kur'an'dan Arapça ifadeler, hadisler */
-    val READY = listOf("arapca" to "Kur'an'dan Arapça (50 ifade)", "hadis" to "Hadisler (77)", "bennaa" to "On Tavsiye (10)")
+    val READY = listOf("ezber" to "Ezber ayetlerim", "arapca" to "Kur'an'dan Arapça (50 ifade)", "hadis" to "Hadisler (77)", "sozler" to "Ana ekrandaki sözler")
 
     fun hasReady(key: String) = decks.any { it.src == key }
 
-    fun addReady(key: String): Deck? {
-        if (hasReady(key)) return null
-        val d = Deck(Goals.newId(), READY.first { it.first == key }.second.substringBefore(" ("), src = key)
+    /** Hazır destenin kartları (kaydetmeden; önizleme için). Ezber ayetleri için Kur'an metni yüklü olmalı. */
+    fun buildReady(ctx: Context, key: String): Deck {
+        val name = READY.firstOrNull { it.first == key }?.second?.substringBefore(" (") ?: "Deste"
+        val d = Deck(Goals.newId(), name, src = key)
         var n = 0L
         fun add(f: String, b: String, source: String) = Card(d.id + (n++), f, b).also { it.src = source; d.cards += it }
         when (key) {
             "arapca" -> { d.kind = ARAPCA; Yol.ARABIC.forEachIndexed { i, it -> add(it.ar, it.anlam, it.yer).apply { okunus = it.okunus; words = Kelime.ready(i) } } }
             "hadis" -> { d.kind = HADIS; Icerik.AHIRET_HADIS.forEach { (t, s) -> add(hint(t), t, s) } }
+            "ezber" -> {
+                // Ahiret Yolum'daki Kur'an ezberleri: her ayet bir kart. Ön yüz: yeri ve ilk kelimeleri; arka: ayetin tamamı ve meali
+                if (!Quran.ready) Quran.load(ctx)
+                for (e in Yol.ezberler()) {
+                    val r = EzberUi.range(e) ?: continue
+                    for (g in r) {
+                        val ar = Quran.ar.getOrNull(g) ?: continue
+                        val head = ar.split(' ').filter { it.isNotBlank() }.take(3).joinToString(" ")
+                        add("${Quran.ref(g)}\n$head …", ar + "\n\n" + (Quran.tr.getOrNull(g) ?: ""), Quran.ref(g))
+                    }
+                }
+            }
+            "sozler" -> Content.items().forEach { s -> val (t, src) = Content.split(s); if (t.isNotBlank()) add(hint(t), t, src) }
             else -> Yol.BENNA.forEachIndexed { i, t -> add("On Tavsiye ${i + 1}", t, Yol.BENNA_SRC) }
         }
+        return d
+    }
+
+    fun addReady(key: String, ctx: Context? = null): Deck? {
+        if (hasReady(key)) return null
+        val d = buildReady(ctx ?: Db.appCtx, key)
+        if (d.cards.isEmpty()) return null
         decks += d; save()
         return d
+    }
+
+    // ---------------------------------------------------------------- içe / dışa aktarma
+
+    /**
+     * Metin biçimi: her satır bir kart, alanlar " | " ile ayrılır. Kart içindeki yeni satır: \n
+     *  Genel:  ön yüz | arka yüz | kaynak (isteğe bağlı)
+     *  Arapça: Arapça | anlam | okunuş | kaynak
+     *  Hadis:  hadis metni | kaynak
+     * Sekmeyle ayrılmış (Excel/Sheets'ten yapıştırma) ve ";" ile ayrılmış satırlar da okunur.
+     */
+    fun formatHelp(kind: Int): String = when (kind) {
+        ARAPCA -> "Arapça | anlam | okunuş | kaynak"
+        HADIS -> "hadis metni | kaynak"
+        else -> "ön yüz | arka yüz | kaynak (isteğe bağlı)"
+    }
+
+    private fun esc(s: String) = s.replace("|", "/").replace("\r", "").replace("\n", "\\n")
+    private fun unesc(s: String) = s.replace("\\n", "\n").trim()
+
+    fun export(d: Deck): String = buildString {
+        append("# ${d.name} · ${formatHelp(d.kind)}\n")
+        for (c in d.cards) append(when (d.kind) {
+            ARAPCA -> listOf(c.f, c.b, c.okunus, c.src)
+            HADIS -> listOf(c.b, c.src)
+            else -> listOfNotNull(c.f, c.b, c.src.takeIf { it.isNotEmpty() })
+        }.joinToString(" | ") { esc(it) }).append('\n')
+    }
+
+    /** Satırları kartlara çevirir; (ön, arka, okunuş, kaynak). Boş ve # ile başlayan satırlar atlanır. */
+    fun parse(text: String, kind: Int): List<Array<String>> = text.lines().mapNotNull { raw ->
+        val l = raw.trim().removePrefix("-").removePrefix("•").trim()
+        if (l.isEmpty() || l.startsWith("#")) return@mapNotNull null
+        val sep = when { l.contains('|') -> "|"; l.contains('\t') -> "\t"; l.contains(';') -> ";"; else -> return@mapNotNull null }
+        val p = l.split(sep).map { unesc(it) }
+        when (kind) {
+            ARAPCA -> if (p.size >= 2 && p[0].isNotEmpty() && p[1].isNotEmpty()) arrayOf(p[0], p[1], p.getOrElse(2) { "" }, p.getOrElse(3) { "" }) else null
+            HADIS -> if (p[0].isNotEmpty()) arrayOf(hint(p[0]), p[0], "", p.getOrElse(1) { "" }) else null
+            else -> if (p.size >= 2 && p[0].isNotEmpty() && p[1].isNotEmpty()) arrayOf(p[0], p[1], "", p.getOrElse(2) { "" }) else null
+        }
+    }
+
+    /** Satırları desteye ekler; aynı ön yüzlü kart varsa atlar. Eklenen sayı. */
+    fun import(d: Deck, text: String): Int {
+        var n = 0
+        for (a in parse(text, d.kind)) {
+            if (d.cards.any { it.f == a[0] && it.b == a[1] }) continue
+            addCard(d, a[0], a[1]).apply { okunus = a[2]; src = a[3] }
+            n++
+        }
+        save(); return n
+    }
+
+    /** Yapay zekâya (ChatGPT, Claude…) verilecek hazır komut: çıktısı doğrudan içe aktarılır */
+    fun prompt(kind: Int, topic: String = "[KONU]", count: Int = 30): String = when (kind) {
+        ARAPCA -> "$topic konusunda öğrenmek için $count tane Arapça kart hazırla. Her kart tek satır olsun ve tam şu biçimde yaz:\n" +
+            "Arapça (harekeli) | Türkçe anlamı | okunuşu | kaynak (ayetse sure/ayet no)\n" +
+            "Başlık, numara, açıklama ya da boş satır yazma; sadece kart satırları. Harekeleri dikkatle yaz."
+        HADIS -> "$topic konusunda $count hadis seç. Her hadis tek satır olsun ve tam şu biçimde yaz:\n" +
+            "Hadisin Türkçe metni | Kaynak (kitap, bölüm, hadis no)\n" +
+            "Sadece sahih ve kaynağı belli hadisleri yaz; emin olmadığın kaynağı uydurma. Başlık ya da açıklama yazma."
+        else -> "$topic konusunda öğrenmem için $count tane tekrar kartı hazırla. Her kart tek satır olsun ve tam şu biçimde yaz:\n" +
+            "Ön yüz (kısa soru ya da terim) | Arka yüz (kısa ve net cevap)\n" +
+            "Ön yüz tek bir şeyi sorsun, cevap 1-2 cümleyi geçmesin. Başlık, numara ya da açıklama yazma; sadece kart satırları."
     }
 
     /** Arapça ifade kartında ön yüz sağdan sola yazılır */

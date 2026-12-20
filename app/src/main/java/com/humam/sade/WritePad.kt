@@ -86,7 +86,7 @@ class WritePad(
     /** Hızlı renkler: zemine göre, siyah, mavi, kırmızı, yeşil, mor. Yalnızca bundan sonra yazılanın rengi. */
     fun refreshColors() {
         colorRow.removeAllViews()
-        for (i in intArrayOf(0, 5, 2, 1, 3, 8)) {
+        for (i in intArrayOf(0, 2, 1, 3, 8, 7)) {
             colorRow.addView(View(a).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL; setColor(Boards.penColor(i, board.paper))

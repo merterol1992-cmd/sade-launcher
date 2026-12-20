@@ -45,6 +45,7 @@ class BoardEditor(
     private var doneTv: TextView? = null
 
     fun setEditing(on: Boolean) {
+        if (!on) dismissPopups()
         if (!embedded || editing == on) return
         editing = on
         // başka panoda araç çubuğunun yeri değiştiyse buna da uygula
@@ -490,12 +491,17 @@ class BoardEditor(
 
     // ---------------------------------------------------------------- araç menüleri
 
+    /** Açık araç menüsü: ana ekrana dönünce, sayfa değişince ya da düzenleme bitince kapanır */
+    private var curPopup: android.widget.PopupWindow? = null
+    fun dismissPopups() { runCatching { curPopup?.dismiss() }; curPopup = null }
+
     private fun popup(anchor: View, build: (LinearLayout, () -> Unit) -> Unit) {
         val box = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Look.card); setStroke(dp(1), Look.cardStroke) }
         }
         val pw = android.widget.PopupWindow(box, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        curPopup?.dismiss(); curPopup = pw
         pw.isOutsideTouchable = true; pw.elevation = dp(10).toFloat()
         build(box) { pw.dismiss() }
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
@@ -519,8 +525,12 @@ class BoardEditor(
     /** Renkler (6'lı sıralar); dokununca seçilir ve menü kapanır */
     private fun colors(box: LinearLayout, close: () -> Unit) {
         var row: LinearLayout? = null
+        // "zemine göre" açık zeminde siyah, koyuda beyazdır: aynısı ikinci kez gösterilmez
+        val dup = if (board.paper) 5 else 6
+        var k = 0
         for (i in Boards.PEN_COLORS.indices) {
-            if (i % 6 == 0) { row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, dp(3)) }; box.addView(row) }
+            if (i == dup && canvasView.penColor != i) continue
+            if (k++ % 6 == 0) { row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, dp(3)) }; box.addView(row) }
             row!!.addView(View(a).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Boards.penColor(i, board.paper))

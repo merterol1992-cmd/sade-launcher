@@ -93,4 +93,20 @@ class KartTest : DbTestBase() {
         assertEquals(10, Yol.hatimPlanGoal())              // 600 sayfa / 60 gün
         assertEquals(10, Yol.kuranGoal)
     }
+
+    @Test fun iceDisaAktar() {
+        Kart.resetForTest()
+        val d = Kart.newDeck("Deneme")
+        val n = Kart.import(d, "# başlık\nkalp | 4 odacıklı organ\n\n- akciğer\tnefes | kaynak\nbozuk satır\nçok satır | bir\\niki")
+        assertEquals(3, n)
+        assertEquals("bir\niki", d.cards[2].b)
+        assertEquals(0, Kart.import(d, Kart.export(d)))              // aynısı tekrar eklenmez
+        val e = Kart.newDeck("Kopya"); assertEquals(3, Kart.import(e, Kart.export(d)))
+        assertEquals("bir\niki", e.cards[2].b)
+        val ar = Kart.newDeck("Ar", kind = Kart.ARAPCA)
+        assertEquals(1, Kart.import(ar, "كِتَابٌ | kitap | kitâbun | Bakara 2/2"))
+        assertEquals("kitâbun", ar.cards[0].okunus); assertEquals("Bakara 2/2", ar.cards[0].src)
+        assertTrue(Kart.prompt(Kart.GENEL, "anatomi").contains("Ön yüz"))
+        assertTrue(Kart.buildReady(ctx, "sozler").cards.isNotEmpty())
+    }
 }

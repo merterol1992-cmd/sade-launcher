@@ -318,6 +318,7 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        boardEditors.forEach { it.dismissPopups() }
         handler.removeCallbacks(ticker)
         NotifService.onChange = null
         super.onPause()
@@ -331,6 +332,7 @@ class MainActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         closeDrawer()
+        boardEditors.forEach { it.dismissPopups() }
         val p = intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
         if (::pager.isInitialized) { goLogical(p); focusSec(p, intent) }
     }

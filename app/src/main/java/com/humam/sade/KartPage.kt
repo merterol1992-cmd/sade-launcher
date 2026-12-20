@@ -32,7 +32,7 @@ class KartPage(private val a: Activity) {
         fun round(ctx: Context, r: Int, fill: Int = 0, stroke: Int = 0, w: Int = 1) = GradientDrawable().apply {
             cornerRadius = ctx.dp(r).toFloat(); setColor(fill); if (stroke != 0) setStroke(ctx.dp(w), stroke)
         }
-        fun glyph(d: Kart.Deck) = when { d.kind == Kart.ARAPCA -> "ع"; d.kind == Kart.HADIS -> "❝"; d.src == "bennaa" -> "10"
+        fun glyph(d: Kart.Deck) = when { d.kind == Kart.ARAPCA -> "ع"; d.kind == Kart.HADIS -> "❝"; d.src == "bennaa" -> "10"; d.src == "ezber" -> "۝"; d.src == "sozler" -> "✦"
             else -> d.name.trim().take(1).uppercase(java.util.Locale("tr")).ifEmpty { "·" } }
 
         /** Yeni deste: önce ad, sonra tür (tür, kart eklerken çıkan alanları belirler) */
@@ -125,8 +125,9 @@ class KartPage(private val a: Activity) {
         v.addView(a.label("+", 26f, Look.accent))
         v.addView(View(a), LinearLayout.LayoutParams(1, 0, 1f))
         v.addView(a.label(name.substringBefore(" ("), 16f).apply { maxLines = 2 })
-        v.addView(a.label("hazır deste · " + name.substringAfter("(").removeSuffix(")"), 12f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0) })
-        v.setOnClickListener { a.buzz(); Kart.addReady(key)?.let { a.toast("${it.cards.size} kart eklendi") }; refresh() }
+        v.addView(a.label("hazır deste · " + (if (name.contains("(")) name.substringAfter("(").removeSuffix(")") + " · " else "") + "önizle", 12f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0) })
+        // önce önizleme: kartlar çevrilerek görülür, beğenilirse eklenir
+        v.setOnClickListener { a.buzz(); a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_READY, key)) }
         return v
     }
 
