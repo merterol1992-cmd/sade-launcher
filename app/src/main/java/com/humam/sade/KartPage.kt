@@ -44,6 +44,7 @@ class KartPage(private val a: Activity) {
 
     private fun open(d: Kart.Deck?) = a.startActivity(Intent(a, KartActivity::class.java).apply { if (d != null) putExtra(KartActivity.EXTRA_DECK, d.id) })
     private fun review() = a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_REVIEW, true))
+    private fun mode(m: String) = a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_MODE, m))
 
     fun refresh() {
         Kart.init(a)
@@ -97,6 +98,25 @@ class KartPage(private val a: Activity) {
             gravity = Gravity.CENTER; setPadding(0, a.dp(14), 0, a.dp(14)); background = round(a, 16, Look.accent)
             setOnClickListener { a.buzz(); review() }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(18) })
+        // bugünlük bitse de çalışmak isteyene: karışık çalışma, bilemediklerim, ek yeni kart
+        val total = Kart.decks.sumOf { it.cards.size }; val weak = Kart.weakCards().size
+        if (total > 0) {
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+            fun tile(t: String, sub: String, c: Int, primary: Boolean, click: () -> Unit) = row.addView(LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(a.dp(8), a.dp(12), a.dp(8), a.dp(12))
+                background = round(a, 16, if (primary) Look.accent else soft(c, 30), if (primary) 0 else c)
+                addView(a.label(t, 16f, if (primary) Look.bg else c).apply { gravity = Gravity.CENTER })
+                addView(a.label(sub, 12f, if (primary) Look.bg else Look.gray).apply { gravity = Gravity.CENTER; alpha = if (primary) 0.85f else 1f })
+                setOnClickListener { a.buzz(); click() }
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = a.dp(5); marginStart = a.dp(5) })
+            tile("Karışık çalış", "$total kart", Look.accent, due == 0) { mode("mix") }
+            if (weak > 0) tile("Bilemediklerim", "$weak kart", Look.red, false) { mode("weak") }
+            box.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(if (due > 0) 10 else 18); marginStart = -a.dp(5); marginEnd = -a.dp(5) })
+            if (due == 0 && Kart.newLeft() > 0) box.addView(a.label("+10 yeni kart aç  ›", 14f, Look.accent).apply {
+                gravity = Gravity.CENTER; setPadding(0, a.dp(14), 0, 0)
+                setOnClickListener { a.buzz(); Kart.addBonus(10); review() }
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
         // son 7 gün
         val days = (6 downTo 0).map { Db.logDay(Gun.key(it)).optInt("kart") }
         if (days.any { it > 0 }) {

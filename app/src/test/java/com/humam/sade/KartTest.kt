@@ -152,4 +152,25 @@ class KartTest : DbTestBase() {
         val t = Kart.buildReady(ctx, "a:tarih").cards.first()
         assertTrue(t.b.contains("\n\nİbret: "))
     }
+
+    @Test fun bilemediklerimVeOran() {
+        Kart.resetForTest()
+        val a = Kart.Deck(10, "A"); val b = Kart.Deck(20, "B"); Kart.decks += a; Kart.decks += b
+        (0 until 50).forEach { Kart.addCard(a, "a$it", "x") }; (0 until 20).forEach { Kart.addCard(b, "b$it", "y") }
+        // oran: ilk 14 kartta 50'lik desteden ~10, 20'likten ~4; art arda 4'ten fazla aynı deste yok
+        val o = Kart.order(Kart.allCards(), java.util.Random(1))
+        assertTrue(o.take(14).count { it.first === b } in 3..5)
+        assertTrue(o.windowed(5).none { w -> w.all { it.first === a } })
+        // ilk seferde bilemedim → listede; sonra bilmek çıkarmaz; sonraki oturumda ilk seferde bilmek çıkarır
+        val c = a.cards[0]
+        Kart.practiced(c, 0, true); assertTrue(Kart.weak(c))
+        Kart.practiced(c, 2, false); assertTrue(Kart.weak(c))
+        Kart.practiced(c, 2, true); assertFalse(Kart.weak(c))
+        Kart.answer(c, 1); assertTrue(Kart.weak(c))
+        assertEquals(1, Kart.weakCards().size)
+        // ek yeni kart
+        val before = Kart.dueCards().size
+        Kart.addBonus(10)
+        assertEquals(before + 10, Kart.dueCards().size)
+    }
 }

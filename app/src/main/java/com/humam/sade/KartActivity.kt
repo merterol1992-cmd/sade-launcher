@@ -21,12 +21,18 @@ class KartActivity : BaseActivity() {
         const val EXTRA_REVIEW = "review"; const val EXTRA_DECK = "deck"
         /** Hazır destenin önizlemesi: kartlar eklenmeden çevrilerek görülür */
         const val EXTRA_READY = "ready"
+        /** "mix": bütün kartlardan karışık serbest çalışma · "weak": bilemediklerim */
+        const val EXTRA_MODE = "mode"
         private const val PICK_TEXT = 7710
     }
     /** Serbest tekrar / önizleme: zamanlama değişmez */
     private var practice = false
     private var previewKey: String? = null
     private var previewDeck: Kart.Deck? = null
+    private var practiceTitle = "Serbest tekrar"
+    /** Oturumda gösterilen ve ilk gösterimde bilinemeyen kartlar (kimlik ile) */
+    private val shown = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Kart.Card, Boolean>())
+    private val missed = ArrayList<Pair<Kart.Deck, Kart.Card>>()
 
     private var queue = ArrayList<Pair<Kart.Deck, Kart.Card>>()
     private var done = 0
@@ -42,6 +48,10 @@ class KartActivity : BaseActivity() {
         Kart.init(this)
         val d = Kart.decks.firstOrNull { it.id == intent.getLongExtra(EXTRA_DECK, -1) }
         intent.getStringExtra(EXTRA_READY)?.let { key -> direct = true; previewReady(key); return }
+        when (intent.getStringExtra(EXTRA_MODE)) {
+            "mix" -> { direct = true; home(); mixDialog(null); return }
+            "weak" -> { direct = true; home(); startWeak(null); return }
+        }
         when {
             intent.getBooleanExtra(EXTRA_REVIEW, false) && Kart.dueCount() > 0 -> { direct = true; startReview(null) }
             d != null -> { direct = true; deck(d) }
@@ -85,12 +95,26 @@ class KartActivity : BaseActivity() {
         top.addView(label("⋯", 24f, Look.gray).apply { setPadding(dp(16), 0, dp(2), dp(4)); setOnClickListener { buzz(); deckMenu(d) } })
         col.addView(top)
         col.addView(label(d.name, 28f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
-        val due = Kart.dueCards(d).size; val l = Kart.learned(d)
-        col.addView(label("${d.cards.size} kart · $l yerleşti" + (if (due > 0) " · bugün $due" else ""), 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(10)) })
+        val due = Kart.dueCards(d).size; val l = Kart.learned(d); val weak = Kart.weakCards(d).size
+        col.addView(label("${d.cards.size} kart" + (if (due > 0) " · bugün $due" else " · bugünlük bitti") + (if (d.shuffle) " · karışık" else " · sırayla"), 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(10)) })
         col.addView(Bar(this, if (d.cards.isEmpty()) 0f else l.toFloat() / d.cards.size, tone), LinearLayout.LayoutParams(-1, dp(5)))
+        // durum: yeni / öğreniliyor / yerleşti / bilemediklerim (dokununca çalışılır)
+        if (d.cards.isNotEmpty()) {
+            val st = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0) }
+            fun stat(n: Int, t: String, c: Int, click: (() -> Unit)? = null) = st.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8))
+                background = KartPage.round(this@KartActivity, 12, if (click != null && n > 0) KartPage.soft(c, 34) else 0, if (click != null && n > 0) c else Look.cardStroke)
+                addView(label("$n", 18f, if (n > 0) c else Look.dim).apply { gravity = Gravity.CENTER })
+                addView(label(t, 11f, Look.gray).apply { gravity = Gravity.CENTER })
+                if (click != null && n > 0) setOnClickListener { buzz(); click() }
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+            stat(Kart.fresh(d), "yeni", Look.fg); stat(Kart.learning(d), "öğreniliyor", Look.fg); stat(l, "yerleşti", Look.textFor(Look.SWATCH[0].second))
+            stat(weak, "bilemediklerim", Look.red) { startWeak(d) }
+            col.addView(st)
+        }
         val acts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (due > 0) acts.addView(btn("Tekrar et · $due", Look.accent, Look.bg) { startReview(d) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
-        else if (d.cards.isNotEmpty()) acts.addView(btn("Yine de tekrar et", Look.card, Look.fg, Look.accent) { startPractice(d.cards.map { d to it }.let { if (d.shuffle) it.shuffled() else it }, null) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+        else if (d.cards.isNotEmpty()) acts.addView(btn("Karışık çalış", Look.card, Look.fg, Look.accent) { mixDialog(d) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
         acts.addView(btn("+ Kart", Look.card, Look.fg, Look.cardStroke) { editCard(d, null) }, LinearLayout.LayoutParams(0, -2, 0.6f))
         col.addView(acts, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         // toplu ekleme: metinden/dosyadan, yapay zekâ komutu; dışa aktarma
@@ -155,10 +179,10 @@ class KartActivity : BaseActivity() {
         return v
     }
 
-    private fun deckMenu(d: Kart.Deck) = choose(d.name, listOf("Serbest tekrar (zamanlama değişmez)", "İçe aktar", "Yapay zekâ ile kart hazırla", "Dışa aktar",
+    private fun deckMenu(d: Kart.Deck) = choose(d.name, listOf("Serbest çalış (tekrar günleri değişmez)", "İçe aktar", "Yapay zekâ ile kart hazırla", "Dışa aktar",
         "Adını değiştir", "Kart türü: ${Kart.KINDS[d.kind].substringBefore(":")}", if (d.shuffle) "Sıra: karışık  ›  sıraya koy" else "Sıra: sırayla  ›  karıştır", "Desteyi sil")) { w ->
         when (w) {
-            0 -> if (d.cards.isEmpty()) toast("Deste boş") else startPractice(d.cards.map { d to it }.let { if (d.shuffle) it.shuffled() else it }, null)
+            0 -> if (d.cards.isEmpty()) toast("Deste boş") else mixDialog(d)
             6 -> { d.shuffle = !d.shuffle; Kart.save(); toast(if (d.shuffle) "Kartlar karışık gelecek" else "Kartlar eklendiği sırayla gelecek"); deck(d) }
             1 -> importDialog(d)
             2 -> promptDialog(d)
@@ -255,9 +279,37 @@ class KartActivity : BaseActivity() {
     // ---------------------------------------------------------------- serbest tekrar ve önizleme
 
     /** Zamanlamayı değiştirmeden çevirerek bakmak: önizleme, bugünlük bitince yine de tekrar */
-    private fun startPractice(cards: List<Pair<Kart.Deck, Kart.Card>>, previewOf: String?) {
+    /** Karışık çalışma: bütün destelerden (ya da bir desteden), destelerin büyüklüğü oranında */
+    private fun mixDialog(d: Kart.Deck?) {
+        val all = if (d != null) d.cards.map { d to it } else Kart.allCards()
+        if (all.isEmpty()) { toast("Henüz kart yok"); return }
+        val sizes = listOf(20, 50).filter { it < all.size }
+        val opts = sizes.map { "$it kart" } + "Hepsi · ${all.size} kart"
+        choose(if (d != null) "${d.name} · karışık çalış" else "Karışık çalış\nDestelerin büyüklüğü oranında karışık gelir; tekrar günleri değişmez.", opts) { w ->
+            val n = sizes.getOrNull(w) ?: all.size
+            loading { startPractice(Kart.order(all).take(n), null, if (d != null) "${d.name} · karışık" else "Karışık çalışma") }
+        }
+    }
+
+    private fun startWeak(d: Kart.Deck?) {
+        val w = Kart.weakCards(d)
+        if (w.isEmpty()) { toast("Bilemediğin kart yok"); return }
+        loading { startPractice(Kart.order(w), null, "Bilemediklerim") }
+    }
+
+    /** Kısa bir "karıştırılıyor" ekranı: ne olduğunu gösterir, gecikme hissettirmez */
+    private fun loading(then: () -> Unit) {
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            addView(android.widget.ProgressBar(this@KartActivity), LinearLayout.LayoutParams(dp(36), dp(36)))
+            addView(label("Kartlar karıştırılıyor…", 15f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
+        })
+        handler.postDelayed({ if (!isFinishing) then() }, 350)
+    }
+
+    private fun startPractice(cards: List<Pair<Kart.Deck, Kart.Card>>, previewOf: String?, title: String = "Serbest tekrar") {
         if (cards.isEmpty()) { toast("Kart yok"); return }
-        practice = true; previewKey = previewOf
+        practice = true; previewKey = previewOf; practiceTitle = title; shown.clear(); missed.clear()
         reviewDeck = cards.first().first.takeIf { d -> cards.all { it.first === d } && d.id != previewDeck?.id }
         queue = ArrayList(cards); done = 0
         inReview = true
@@ -366,7 +418,7 @@ class KartActivity : BaseActivity() {
     // ---------------------------------------------------------------- tekrar
 
     private fun startReview(d: Kart.Deck?) {
-        practice = false; previewKey = null
+        practice = false; previewKey = null; shown.clear(); missed.clear()
         reviewDeck = d
         queue = ArrayList(Kart.dueCards(d))
         done = 0
@@ -390,7 +442,7 @@ class KartActivity : BaseActivity() {
             setOnClickListener { buzz(); addPreviewed() }
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
         root.addView(top)
-        if (practice) root.addView(label(if (previewKey != null) "Önizleme · ${previewDeck?.cards?.size ?: 0} karttan ilk ${done + queue.size}" else "Serbest tekrar · zamanlama değişmez", 12f, Look.gray).apply {
+        if (practice) root.addView(label(if (previewKey != null) "Önizleme · ${previewDeck?.cards?.size ?: 0} karttan ${done + queue.size}" else "$practiceTitle · tekrar günleri değişmez", 12f, Look.gray).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
         cardBox = FrameLayout(this).apply { cameraDistance = 12000 * resources.displayMetrics.density }
         root.addView(cardBox, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(16); bottomMargin = dp(16) })
@@ -471,7 +523,13 @@ class KartActivity : BaseActivity() {
     private fun grade(g: Int) {
         if (flipping || queue.isEmpty()) return
         val (d, c) = queue.removeAt(0)
-        val again = if (practice) g == 0 else Kart.answer(c, g)
+        val first = shown.add(c)
+        if (first && g <= 1) missed += d to c
+        val again = when {
+            previewKey != null -> g == 0
+            practice -> { Kart.practiced(c, g, first); g == 0 }
+            else -> Kart.answer(c, g, first)
+        }
         if (again) queue.add(minOf(queue.size, 3), d to c)   // birkaç kart sonra yeniden
         else done++
         showCard()
@@ -482,19 +540,31 @@ class KartActivity : BaseActivity() {
         if (practice) {
             val wasPreview = previewKey != null
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(28), dp(28), dp(28), dp(28)) }
-            col.addView(label(if (wasPreview) "Önizleme bitti" else "Serbest tekrar bitti", 26f).apply { gravity = Gravity.CENTER })
+            col.addView(label(if (wasPreview) "Önizleme bitti" else "$practiceTitle bitti", 26f).apply { gravity = Gravity.CENTER })
             col.addView(label(if (wasPreview) "Destede ${previewDeck?.cards?.size ?: 0} kart var. Eklersen her gün birkaçı tekrar için gelir."
-                else "$done kart. Zamanlama değişmedi; vakti gelince yine gelecekler.", 15f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(30)); setLineSpacing(0f, 1.2f) })
+                else "${shown.size} kart · ilk seferde ${shown.size - missed.size} bildin" + (if (missed.isNotEmpty()) " · ${missed.size} bilemedin" else "") +
+                    "\nBilemediklerin \"Bilemediklerim\"e eklendi ve yarın tekrar gelir; ilk seferde bildiklerin listeden çıktı.", 15f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(30)); setLineSpacing(0f, 1.25f) })
+            if (!wasPreview && missed.isNotEmpty()) {
+                val again = ArrayList(missed)
+                col.addView(btn("Bilemediklerini hemen tekrar et · ${again.size}", Look.accent, Look.bg) { startPractice(Kart.order(again), null, "Bilemediklerim") }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            }
             if (wasPreview) {
                 col.addView(btn("Desteyi ekle", Look.accent, Look.bg) { addPreviewed() }, LinearLayout.LayoutParams(-1, -2))
                 col.addView(btn("Vazgeç", Look.card, Look.fg, Look.cardStroke) { finish() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-            } else col.addView(btn("Tamam", Look.accent, Look.bg) { practice = false; val d = reviewDeck ?: openDeck; if (d != null) deck(d) else if (direct) finish() else home() }, LinearLayout.LayoutParams(-1, -2))
+            } else col.addView(btn("Tamam", if (missed.isEmpty()) Look.accent else Look.card, if (missed.isEmpty()) Look.bg else Look.fg, if (missed.isEmpty()) 0 else Look.cardStroke) { practice = false; val d = reviewDeck ?: openDeck; if (d != null) deck(d) else if (direct) finish() else home() }, LinearLayout.LayoutParams(-1, -2))
             setContentView(col); return
         }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(28), dp(28), dp(28), dp(28)) }
         col.addView(label("✓", 44f, Look.SWATCH[0].second.let { Look.textFor(it) }).apply { gravity = Gravity.CENTER; background = KartPage.round(this@KartActivity, 48, KartPage.soft(Look.SWATCH[0].second)) }, LinearLayout.LayoutParams(dp(96), dp(96)))
         col.addView(label("Bugünlük bu kadar", 26f).apply { gravity = Gravity.CENTER; setPadding(0, dp(24), 0, 0) })
-        col.addView(label("$done kart tekrar edildi. Az ama her gün: kalıcı olan böyle olur.", 15f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(34)); setLineSpacing(0f, 1.2f) })
+        col.addView(label("$done kart tekrar edildi" + (if (missed.isNotEmpty()) ", ${missed.size} tanesini ilk seferde bilemedin" else "") + ". Az ama her gün: kalıcı olan böyle olur.", 15f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(26)); setLineSpacing(0f, 1.2f) })
+        // devam etmek isteyene: bilemediklerim, karışık çalışma, ek yeni kart
+        val weak = Kart.weakCards(reviewDeck).size
+        if (weak > 0) col.addView(btn("Bilemediklerim · $weak", Look.card, Look.fg, Look.red) { startWeak(reviewDeck) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        col.addView(btn("Karışık çalış", Look.card, Look.fg, Look.cardStroke) { mixDialog(reviewDeck) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        if ((reviewDeck?.let { Kart.fresh(it) } ?: Kart.newLeft()) > 0) col.addView(btn("+10 yeni kart aç", Look.card, Look.fg, Look.cardStroke) {
+            Kart.addBonus(10); startReview(reviewDeck)
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         col.addView(btn("Tamam", Look.accent, Look.bg) { if (reviewDeck != null) deck(reviewDeck!!) else if (direct) finish() else home() }, LinearLayout.LayoutParams(-1, -2))
         setContentView(col)
     }

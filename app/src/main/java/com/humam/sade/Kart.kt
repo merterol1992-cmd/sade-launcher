@@ -14,8 +14,11 @@ object Kart {
     class Card(val id: Long, var f: String, var b: String, var due: Int = 0, var iv: Int = 0, var ef: Float = 2.5f, var reps: Int = 0, var lapses: Int = 0) {
         /** Okunuş (Arapça), kaynak (ayet yeri, hadis kitabı) ve kelime kelime karşılıklar */
         var okunus = ""; var src = ""; var words: List<Pair<String, String>> = emptyList()
+        /** Son değerlendirme (oturumdaki ilk gösterimde): 0 bilemedim, 1 zor, 2 iyi, 3 kolay; -1 hiç */
+        var lg = -1
         val isNew get() = reps == 0
         fun json(): JSONObject = JSONObject().put("id", id).put("f", f).put("b", b).put("d", due).put("i", iv).put("e", ef.toDouble()).put("r", reps).put("l", lapses).apply {
+            if (lg >= 0) put("g", lg)
             if (okunus.isNotEmpty()) put("ok", okunus)
             if (src.isNotEmpty()) put("sr", src)
             if (words.isNotEmpty()) put("w", JSONArray().apply { words.forEach { put(JSONArray().put(it.first).put(it.second)) } })
@@ -47,7 +50,7 @@ object Kart {
                 decks += Deck(o.getLong("id"), o.optString("n"), (0 until cs.length()).map { k ->
                     val c = cs.getJSONObject(k)
                     Card(c.getLong("id"), c.optString("f"), c.optString("b"), c.optInt("d"), c.optInt("i"), c.optDouble("e", 2.5).toFloat(), c.optInt("r"), c.optInt("l")).apply {
-                        okunus = c.optString("ok"); src = c.optString("sr")
+                        okunus = c.optString("ok"); src = c.optString("sr"); lg = c.optInt("g", -1)
                         c.optJSONArray("w")?.let { w -> words = (0 until w.length()).map { i -> w.getJSONArray(i).let { it.optString(0) to it.optString(1) } } }
                     }
                 }.toMutableList(), o.optString("s"), o.optInt("k", -1),
@@ -101,7 +104,7 @@ object Kart {
         val t = today()
         val src = if (deck != null) listOf(deck) else decks
         val due = src.flatMap { d -> d.cards.filter { !it.isNew && it.due <= t }.map { d to it } }.sortedBy { it.second.due }
-        val room = (newPerDay - newToday()).coerceAtLeast(0)
+        val room = (newPerDay + bonusToday() - newToday()).coerceAtLeast(0)
         // yeni kart payı destelere sırayla dağıtılır (ilk deste hepsini yemesin); karışık destede rastgele, sıralıda baştan
         val pools = src.map { d -> ArrayDeque(d.cards.filter { it.isNew }.let { if (d.shuffle) it.shuffled() else it }.map { d to it }) }.filter { it.isNotEmpty() }
         val fresh = ArrayList<Pair<Deck, Card>>()
@@ -115,15 +118,37 @@ object Kart {
      */
     fun order(list: List<Pair<Deck, Card>>, rnd: java.util.Random = java.util.Random()): List<Pair<Deck, Card>> {
         if (list.size < 2) return list
-        val groups = list.groupBy { it.first.id }.values.map { g -> ArrayDeque(if (g.first().first.shuffle) g.shuffled(rnd) else g) }
-        val out = ArrayList<Pair<Deck, Card>>(list.size)
-        while (out.size < list.size) {
-            var r = rnd.nextInt(groups.sumOf { it.size })
-            val g = groups.first { r -= it.size; r < 0 }
-            out += g.removeFirst()
-        }
-        return out
+        // her destenin kartları 0..1 aralığına eşit aralıkla yayılır (biraz oynatılarak) ve hepsi birlikte sıralanır:
+        // 50 kartlık desteden 5, 20 kartlıktan 2 gelir; aynı desteden art arda yığılma olmaz, ilk 10 kart da oranı korur
+        val groups = list.groupBy { it.first.id }.values.map { g -> if (g.first().first.shuffle) g.shuffled(rnd) else g }
+        return groups.flatMap { g -> g.mapIndexed { i, p -> (i + 0.5 + (rnd.nextDouble() - 0.5) * 0.8) / g.size to p } }
+            .sortedBy { it.first }.map { it.second }
     }
+
+    // ---------------------------------------------------------------- bilemediklerim, serbest çalışma, ek yeni kart
+
+    /** Bilemediklerim: oturumdaki ilk gösterimde "bilemedim" ya da "zor" denen kartlar; ilk seferde bilinince listeden çıkar */
+    fun weak(c: Card) = c.lg in 0..1 || (c.lg < 0 && c.lapses > 0 && c.iv <= 1)
+    fun weakCards(deck: Deck? = null): List<Pair<Deck, Card>> = (if (deck != null) listOf(deck) else decks).flatMap { d -> d.cards.filter { weak(it) }.map { d to it } }
+    fun allCards(): List<Pair<Deck, Card>> = decks.flatMap { d -> d.cards.map { d to it } }
+    fun newLeft(): Int = decks.sumOf { d -> d.cards.count { it.isNew } }
+    fun learning(d: Deck) = d.cards.count { !it.isNew && it.iv < 7 && !weak(it) }
+    fun fresh(d: Deck) = d.cards.count { it.isNew }
+
+    /**
+     * Serbest çalışmada cevap: tekrar günü değişmez, ama "bilemedim" denen kart yarından geç gelmesin diye öne çekilir.
+     * first: oturumda ilk gösterim mi (sonradan bilinen kart "bilemediklerim"den çıkmaz)
+     */
+    fun practiced(c: Card, g: Int, first: Boolean) {
+        Db.logInc("kartSerbest")
+        if (first) c.lg = g else if (g <= 1) c.lg = g
+        if (g == 0 && !c.isNew) c.due = minOf(c.due, today() + 1)
+        save()
+    }
+
+    /** Bugün ek yeni kart ("+10 yeni kart"): günün payına eklenir, ertesi gün sıfırlanır */
+    fun bonusToday(): Int = Db.flagStr("kartBonus").split(":").let { if (it.size == 2 && it[0] == today().toString()) it[1].toIntOrNull() ?: 0 else 0 }
+    fun addBonus(n: Int) = Db.setFlagStr("kartBonus", "${today()}:${bonusToday() + n}")
 
     fun dueCount(): Int = if (!on()) 0 else dueCards().size
 
@@ -131,8 +156,9 @@ object Kart {
      * Cevap: kartın bir sonraki tekrar günü. Bilemedim: aynı oturumda tekrar gelir, ertesi gün yine.
      * Dönüş: kart bu oturumda tekrar gösterilmeli mi
      */
-    fun answer(c: Card, g: Int): Boolean {
+    fun answer(c: Card, g: Int, first: Boolean = true): Boolean {
         val t = today()
+        if (first || g <= 1) c.lg = g
         if (c.isNew) Db.logInc("kartYeni")
         Db.logInc("kart")
         when (g) {
