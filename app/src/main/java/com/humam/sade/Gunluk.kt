@@ -63,7 +63,9 @@ object Gunluk {
         if (Db.flagStr("gunlukDay") == today || !Usage.granted(ctx)) return
         Db.setFlagStr("gunlukDay", today)
         val app = ctx.applicationContext
-        Thread { runCatching { for (b in 1..days) get(app, b) } }.start()
+        // telefonun kullanım kaydı servisini yormamak için gün gün, aralarda dinlenerek
+        Thread { runCatching { for (b in 1..days) { if (sp(app).contains(keyOf(start(b)))) continue; get(app, b); Thread.sleep(400) } } }
+            .apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
     /** Kayıtlı ve boş olmayan gün sayısı (bugün dahil) */

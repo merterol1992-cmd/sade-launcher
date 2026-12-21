@@ -81,7 +81,7 @@ class FocusService : AccessibilityService() {
     private val counterTick = object : Runnable {
         override fun run() {
             val t0 = System.nanoTime()
-            val ok = updateCounter(); Yuk.add(System.nanoTime() - t0, false)
+            val ok = updateCounter(); Yuk.add(System.nanoTime() - t0, false, "sayaç")
             if (!ok) { counterRunning = false; return }
             handler.postDelayed(this, 1000)
         }
@@ -98,7 +98,7 @@ class FocusService : AccessibilityService() {
             current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             // ekran kapalıyken dakikada bir yeter (pil)
             val on = runCatching { (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
-            Yuk.add(System.nanoTime() - t0, false)
+            Yuk.add(System.nanoTime() - t0, false, "kontrol")
             handler.postDelayed(this, if (on) 5000 else 60_000)
         }
     }
@@ -148,7 +148,10 @@ class FocusService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val t0 = System.nanoTime()
-        try { onEvent(event) } finally { Yuk.add(System.nanoTime() - t0) }
+        try { onEvent(event) } finally {
+            Yuk.add(System.nanoTime() - t0, true) { (when (event?.eventType) { AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> "geçiş"; AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> "içerik"
+                AccessibilityEvent.TYPE_VIEW_SCROLLED -> "kaydırma"; else -> "olay" }) + " " + (event?.packageName?.toString()?.let { Apps.labelOf(this, it) } ?: "") }
+        }
     }
 
     private fun onEvent(event: AccessibilityEvent?) {
@@ -198,7 +201,20 @@ class FocusService : AccessibilityService() {
         val now = System.currentTimeMillis()
         if (hint != null && now - verifyAt < 1500) return
         verifyAt = now
-        val root = rootInActiveWindow?.packageName?.toString() ?: return
+        // öndeki pencerenin sahibini sormak o uygulamaya bir çağrıdır; uygulama meşgulse (video, gizli klasör, uygulama kilidi)
+        // cevap saniyeler sürebilir. Ana iş parçacığında beklenmez: ayrı iş parçacığında sorulur, sonucu buraya döner.
+        if (rootAsking) return
+        rootAsking = true
+        rootExec.execute {
+            val root = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            handler.post { rootAsking = false; if (root != null) runCatching { afterRoot(root, hint) } }
+        }
+    }
+
+    private val rootExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var rootAsking = false
+
+    private fun afterRoot(root: String, hint: String?) {
         if (root == current || root == packageName || root == "com.android.systemui" || root == "android" || root == imePackage() || root in homePkgs) { mismatchPkg = null; return }
         if (hint != null && root != hint) return
         if (hint == null && mismatchPkg != root) { mismatchPkg = root; return }
@@ -822,6 +838,12 @@ class FocusService : AccessibilityService() {
     }
 
     /** false dönerse sayaç durur. */
+    private var tcKey = ""; private var tcAt = 0L; private var tcVal = 0L
+    private fun todayCached(key: String, now: Long, f: () -> Long): Long {
+        if (key != tcKey || now - tcAt > 20_000L || now < tcAt) { tcKey = key; tcAt = now; tcVal = f() }
+        return tcVal + (now - tcAt)
+    }
+
     private fun updateCounter(): Boolean {
         val pkg = current
         val warning = pkg != null && warnPkg == pkg && warnUntil > System.currentTimeMillis()
@@ -829,11 +851,12 @@ class FocusService : AccessibilityService() {
         val now = System.currentTimeMillis()
         val end = Db.sessionEnd(pkg)
         val kind = Auto.kindOf(pkg)
+        // bugünkü toplam her saniye yeniden hesaplanmaz: 20 sn'de bir sorulur, arada geçen süre eklenir
         val today = when {
             !Usage.granted(this) -> ""
             kind != Auto.NONE && Db.catLimit(kind) > 0 ->
-                "  ·  ${Auto.kindName(kind).lowercase(java.util.Locale("tr"))} ${Stats.catTodayMs(this, kind) / 60_000}/${Db.catLimit(kind)} dk"
-            else -> "  ·  bugün ${Usage.fmt(Usage.todayMs(this, pkg))}"
+                "  ·  ${Auto.kindName(kind).lowercase(java.util.Locale("tr"))} ${todayCached("k$kind", now) { Stats.catTodayMs(this, kind) } / 60_000}/${Db.catLimit(kind)} dk"
+            else -> "  ·  bugün ${Usage.fmt(todayCached(pkg, now) { Usage.todayMs(this, pkg) })}"
         }
         // ileri sayım: bu girişten beri geçen süre; oturum varsa sınırı da yazar
         val sec = ((now - fgSince) / 1000).coerceAtLeast(0)
@@ -1067,22 +1090,25 @@ object Yuk {
     private val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT)
 
     /** event: erişilebilirlik olayı mı (değilse sayaç/kontrol döngüsü) */
-    fun add(dt: Long, event: Boolean = true) = synchronized(this) {
+    private var maxTag = ""
+    fun add(dt: Long, event: Boolean = true, tag: String) = add(dt, event) { tag }
+    /** tag yalnız en uzun iş olursa hesaplanır (ucuz kalsın) */
+    fun add(dt: Long, event: Boolean = true, tag: (() -> String)? = null) = synchronized(this) {
         val now = System.currentTimeMillis()
         if (start == 0L) start = now
         if (now - start >= 60_000L) roll(now)
         if (event) ev++ else other++
-        ns += dt; if (dt > max) max = dt
+        ns += dt; if (dt > max) { max = dt; maxTag = runCatching { tag?.invoke() ?: "" }.getOrDefault("") }
     }
 
     private fun line(): String {
         val ms = ns / 1_000_000; val pct = ns / 1_000_000.0 / 600.0   // 60 sn'nin yüzdesi
-        return "${fmt.format(java.util.Date(start))}  $ev olay + $other döngü · ${ms} ms (%${String.format(java.util.Locale.US, "%.1f", pct)}) · en uzun ${max / 1_000_000} ms"
+        return "${fmt.format(java.util.Date(start))}  $ev olay + $other döngü · ${ms} ms (%${String.format(java.util.Locale.US, "%.1f", pct)}) · en uzun ${max / 1_000_000} ms${if (maxTag.isNotEmpty() && max > 100_000_000L) " ($maxTag)" else ""}"
     }
 
     private fun roll(now: Long) {
         log.add(0, line()); while (log.size > 15) log.removeAt(log.size - 1)
-        start = now; ev = 0; other = 0; ns = 0L; max = 0L
+        start = now; ev = 0; other = 0; ns = 0L; max = 0L; maxTag = ""
     }
 
     fun summary(): String = synchronized(this) {
