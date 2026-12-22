@@ -18,6 +18,13 @@ class SessionTest : DbTestBase() {
         if (light) Db.setFlag("lt_$P", true)
     }
 
+    @Test fun sessionTextShowsGrace() {
+        val n = now(); Db.setSession(P, n - 28 * MIN, n + 32 * MIN); Db.setWork(P, true)
+        assertEquals("iş/ders oturumu · 32 dk kaldı", Db.sessionText(P, n))
+        Db.setSessionLeft(P, n - MIN); assertTrue(Db.sessionText(P, n)!!.endsWith("2 dk içinde dönmezsen kapanır"))
+        Db.setSessionLeft(P, n - 4 * MIN); assertNull(Db.sessionText(P, n))
+    }
+
     @Test fun noLeaveIsActive() { session(); assertTrue(Db.sessionActive(P)) }
 
     @Test fun expiredIsNotActive() {

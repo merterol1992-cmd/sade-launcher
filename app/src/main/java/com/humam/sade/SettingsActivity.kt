@@ -362,7 +362,7 @@ class SettingsActivity : PageActivity() {
             for (e in l) {
                 val c = Db.cfg(e.pkg)
                 val st = runCatching { Policy.decide(this, e.pkg) }.getOrNull()
-                val now = when { c.block -> "engelli"; st is Policy.Decision.Block -> "şu an kapalı"; st is Policy.Decision.Friction -> "bekletmeli"; else -> "serbest" }
+                val now = when { c.block -> "engelli"; st is Policy.Decision.Block -> "şu an kapalı"; st is Policy.Decision.Friction -> "bekletmeli"; else -> Db.sessionText(e.pkg)?.let { "şimdilik açık: $it" } ?: "serbest" }
                 val bits = listOfNotNull(now, if (c.limit > 0) "${c.limit} dk/gün" else null, if (c.friction && !c.block) "her açılışta bekleme" else null,
                     if (c.hidden) "gizli" else null, if (c.notif == 1) "bildirim öncelikli" else if (c.notif == 2) "bildirim hep bekler" else null)
                 col.addView(LinearLayout(this).apply {

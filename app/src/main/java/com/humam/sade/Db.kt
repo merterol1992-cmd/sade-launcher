@@ -619,6 +619,16 @@ object Db {
         return left > 0 && left >= sessionStart(pkg) && (sp.getBoolean("sessX_$pkg", false) || now - left > leaveGrace(pkg))
     }
 
+    /** Süren oturumun açık adı ("iş/ders oturumu · 31 dk kaldı · 2 dk içinde dönmezsen kapanır"); oturum yoksa null */
+    fun sessionText(pkg: String, now: Long = System.currentTimeMillis()): String? {
+        if (!sessionActive(pkg, now)) return null
+        val out = sessionLeft(pkg).takeIf { it > 0 && endOnLeave }
+        val min = ((sessionEnd(pkg) - (out ?: now)) / 60_000L).toInt().coerceAtLeast(1)
+        if (min >= Kapi.FREE_SESSION - 1) return null
+        return (if (sp.getBoolean("sessW_$pkg", false)) "iş/ders oturumu" else "oturum") + " · $min dk kaldı" +
+            (out?.let { val s = ((leaveGrace(pkg) - (now - it)) / 1000).coerceAtLeast(1); " · " + (if (s > 60) "${(s + 59) / 60} dk" else "$s sn") + " içinde dönmezsen kapanır" } ?: "")
+    }
+
     /** Oturum sürüyor mu: süresi dolmadı ve dışarıda fazla kalınmadı (dışarıdaki süre sayılmaz) */
     fun sessionActive(pkg: String, now: Long = System.currentTimeMillis()): Boolean {
         val end = sessionEnd(pkg); if (end <= 0) return false

@@ -361,6 +361,7 @@ object Policy {
             }
         }
         if (c.friction) out += "Uygulama ayarı: her açılışta bekleme." to 1
+        Db.sessionText(pkg)?.let { out.add(0, "Şu an açık: $it." to 0) }
         if (Db.workCap > 0) {
             val wl = Db.workCap - Stats.workUsedTotal(ctx) / 60_000
             out += "İş/ders hakkı: bugün ${wl.coerceAtLeast(0)} dk kaldı (oturum açılırsa haktan düşmez)." to 0
