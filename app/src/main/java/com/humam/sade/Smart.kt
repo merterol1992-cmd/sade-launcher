@@ -901,7 +901,7 @@ object Smart {
         "Can sıkıntısı için hazır bir yedek belirle: bir sayfa Kur'an, kısa bir yürüyüş, bir kitap. Bekleme ekranında \"Boş vakit\" seçince önce bunlar önerilir.",
         "Yorgunken açılan ekran dinlendirmez; 10 dakika göz kapamak ya da abdest tazelemek daha çok dinlendirir.",
         "Yalnız hissettiğinde ekran yerine bir kardeşini ara. Ahiret Yolu'ndaki hal hatır listesi tam bunun için.",
-        "Seni bildirimler çekiyorsa, öncelikli olmayanları bekletmek yeterli: Ayarlar › Gelişmiş › Bildirimler.",
+        "Seni bildirimler çekiyorsa, öncelikli olmayanları bekletmek yeterli: Ayarlar › Bildirimler.",
         "Farkında olmadan açıyorsan bekleme ekranı tam sana göre: her açılışta bir an durdurur. Dikkat dağıtıcıları ana ekrandan kaldırmak da işe yarar.",
         "İş için açıp takılıyorsan bekleme ekranında \"iş/ders\" seç: kısa videoya geçince uyarır, sürerse kapatır.")
 

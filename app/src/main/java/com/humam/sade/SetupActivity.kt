@@ -303,7 +303,7 @@ class SetupActivity : BaseActivity() {
         progress.removeAllViews()
         val total = steps.size + 2
         val pos = idx + 1
-        for (i in 0 until total) progress.addView(View(this).apply { setBackgroundColor(if (i <= pos) Look.accent else Look.dim) },
+        if (one == null) for (i in 0 until total) progress.addView(View(this).apply { setBackgroundColor(if (i <= pos) Look.accent else Look.dim) },
             LinearLayout.LayoutParams(0, M, 1f).apply { if (i < total - 1) rightMargin = dp(3) })
 
         if (idx >= steps.size) { Db.setFlagStr("setupStep", "finish"); finishPage(); return }
