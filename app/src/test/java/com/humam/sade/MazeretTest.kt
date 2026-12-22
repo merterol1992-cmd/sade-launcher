@@ -44,6 +44,21 @@ class MazeretTest : DbTestBase() {
         assertEquals(5, Rehber.namazStats(9)[0].total)
     }
 
+    @Test fun beklemeEtkisi() {
+        assertEquals(5, Etki.step(Etki.Oran(2, 3))); assertEquals(0, Etki.step(Etki.Oran(8, 6))); assertEquals(5, Etki.step(Etki.Oran(4, 12)))
+        assertEquals(0, Etki.step(Etki.Oran(1, 24))); assertTrue(Etki.useless(Etki.Oran(1, 24))); assertFalse(Etki.useless(Etki.Oran(0, 9)))
+        repeat(3) { Etki.cancel("a.b") }; Etki.enter("a.b"); assertEquals(75, Etki.of("a.b").pct)
+    }
+
+    @Test fun yalnizIsSaatindeGerekli() {
+        val p = Smart.Profile(role = 1); p.needed += setOf("yt", "wa"); p.needWork += "yt"
+        val q = Smart.Profile.from(p.toJson())
+        assertTrue(q.neededIn("yt", Smart.T_WORK)); assertFalse(q.neededIn("yt", Smart.T_BED)); assertTrue(q.neededIn("wa", Smart.T_BED)); assertFalse(q.neededIn("x", Smart.T_WORK))
+        q.role = 3; assertTrue("işi yoksa her zaman", q.neededIn("yt", Smart.T_OTHER))
+        // eski kayıtta alan yok: hepsi her zaman gerekli
+        val eski = p.toJson().apply { remove("nw") }; assertTrue(Smart.Profile.from(eski).neededIn("yt", Smart.T_BED))
+    }
+
     /** İşaretlemeyi unutmak "yapmadı" değildir */
     @Test fun unutulanGunHafifletmez() {
         hazirla(); Yol.setFlag("zikir", true); Yol.setText("zikir", "Salavat = 10")

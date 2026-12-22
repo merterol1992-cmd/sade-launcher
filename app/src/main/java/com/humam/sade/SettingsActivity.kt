@@ -629,7 +629,7 @@ class SettingsActivity : PageActivity() {
         types("namaz", "Namaz", listOf("soon", "kildin", "tesbih", "cuma"), ezan = true)
         if (Db.featYol) types("yol", "Ahiret Yolu", listOf("morning", "gunDua", "sunGun", "duaEzan", "duaCuma", "duaGece", "duaHatir", "ogut", "mubarek", "orucH", "infak", "ybKilit"))
         types("kullanim", "Telefon kullanımı", listOf("burst", "cat", "night", "unlock", "reels", "risk", "held", "serbest", "uyku"))
-        types("tesvik", "Teşvik", listOf("good", "basari"))
+        types("tesvik", "Özet ve teşvik", listOf("hikaye", "good", "basari"))
 
         section("Gelen mesajlar")
         val pp = Db.flagStr("priorityPeople")
@@ -665,7 +665,7 @@ class SettingsActivity : PageActivity() {
         fold("nasil", "Ne zaman gelir, ne zaman susar", "") {
             col.addView(label("Gelir:\n• Son bir saatte dikkat dağıtan uygulamalara 8 kez girdiysen\n• Bir kategoride günlük hakkının %80'ine geldiysen (hak yoksa 90 dk)\n• Gece 23:30'dan sonra sosyal medya, video ya da oyundaysan\n• Vakte 10 dk kala dikkat dağıtıcıdaysan; vakitten 40 dk sonra namaz işaretlenmediyse\n\n" +
                 "Susar:\n• Ekran kapalıyken, Sessizlik ve Sohbet sırasında\n• Aynı gruptan son bildirimin üstünden 20-30 dk geçmediyse\n• Günlük sınır dolunca ya da \"Bugün sus\"a basınca\n\n" +
-                "Hikâyem bildirimi akşam günde bir kez gelir. Görev hatırlatmaları görevin kendisinden açılıp kapanır. Hepsi telefonda çalışan kurallardır; hiçbir veri dışarı gitmez.", 14f, Look.gray).apply { setLineSpacing(0f, 1.3f) })
+                "Görev hatırlatmaları görevin kendisinden açılıp kapanır. Hepsi telefonda çalışan kurallardır; hiçbir veri dışarı gitmez.", 14f, Look.gray).apply { setLineSpacing(0f, 1.3f) })
         }
     }
 

@@ -46,6 +46,11 @@ object Smart {
         var tempo: Int = 1,
         val needed: MutableSet<String> = HashSet()   // ders/iş/iletişim için gerekli
     ) {
+        /** Gerekli ama yalnız iş/ders saatinde (YouTube derste gerekli, gece değil); needed'ın alt kümesi */
+        val needWork: MutableSet<String> = HashSet()
+        /** O blok türünde gerekli mi */
+        fun neededIn(pkg: String, type: Int) = pkg in needed && (pkg !in needWork || !hasWork || type == T_WORK)
+
         /** İş/okul arasındaki molalar (başlangıç, bitiş dk); brSet: soru cevaplandı mı (eski profillerde false) */
         val breaks: MutableList<IntArray> = ArrayList()
         var brSet = false
@@ -61,7 +66,7 @@ object Smart {
         var days: IntArray? = null
 
         fun copy(): Profile = Profile(role, workDays, workStart, workEnd, wake, sleep, windows, socialMin, goals, tempo).also {
-            it.needed.addAll(needed); it.breaks.addAll(breaks.map { b -> b.copyOf() }); it.brSet = brSet; winT.copyInto(it.winT)
+            it.needed.addAll(needed); it.needWork.addAll(needWork); it.breaks.addAll(breaks.map { b -> b.copyOf() }); it.brSet = brSet; winT.copyInto(it.winT)
             it.shift = shift; it.shifts.addAll(shifts.map { s -> s.copyOf() })
             it.gameMin = gameMin; it.days = days?.copyOf()
         }
@@ -95,7 +100,7 @@ object Smart {
         fun workName() = when (role) { 0 -> "Okul"; 1 -> "İş"; 2 -> "Okul / iş"; else -> "" }
         fun toJson() = JSONObject().put("r", role).put("wd", workDays).put("ws", workStart).put("we", workEnd)
             .put("wk", wake).put("sl", sleep).put("w", windows).put("sm", socialMin).put("g", goals).put("t", tempo)
-            .put("n", JSONArray(needed.toList()))
+            .put("n", JSONArray(needed.toList())).put("nw", JSONArray(needWork.filter { it in needed }))
             .put("br", JSONArray().apply { breaks.forEach { put(JSONArray().put(it[0]).put(it[1])) } }).put("brs", brSet)
             .put("wt", JSONArray().apply { winT.forEach { put(it) } })
             .put("sh", shift).put("shs", JSONArray().apply { shifts.forEach { s -> put(JSONArray().apply { s.forEach { put(it) } }) } })
@@ -104,6 +109,7 @@ object Smart {
             fun from(o: JSONObject) = Profile(o.optInt("r", -1), o.optInt("wd", 0x1F), o.optInt("ws", 510), o.optInt("we", 930),
                 o.optInt("wk", 420), o.optInt("sl", 1380), o.optInt("w"), o.optInt("sm", 60), o.optInt("g"), o.optInt("t", 1)).apply {
                 o.optJSONArray("n")?.let { a -> for (i in 0 until a.length()) needed += a.getString(i) }
+                o.optJSONArray("nw")?.let { a -> for (i in 0 until a.length()) needWork += a.getString(i) }
                 o.optJSONArray("br")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { b -> breaks += intArrayOf(b.optInt(0), b.optInt(1)) } }
                 brSet = o.optBoolean("brs")
                 o.optJSONArray("wt")?.let { a -> for (i in 0 until minOf(8, a.length())) winT[i] = a.optInt(i, -1) }
@@ -122,6 +128,12 @@ object Smart {
     val hasProfile get() = Db.flagStr("smartProfile").isNotEmpty()
 
     // ================================================================ engel kayıtları (kaçış ölçümü için)
+
+    /** Şu an iş/ders saatinde mi (molalar hariç) */
+    fun workNow(): Boolean { val c = java.util.Calendar.getInstance()
+        return runCatching { grid(effectiveProfile(), Policy.dayIndex(c))[c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)] == T_WORK }.getOrDefault(false) }
+    /** Uygulama şu an gerekli mi: "yalnız iş/ders saatinde" işaretliler o saat dışında olağan kurala uyar */
+    fun neededNow(pkg: String): Boolean = runCatching { val p = profile; pkg in p.needed && (pkg !in p.needWork || !p.hasWork || workNow()) }.getOrDefault(false)
 
     fun logBlock(pkg: String) {
         val a = runCatching { JSONArray(Db.flagStr("blockLog").ifEmpty { "[]" }) }.getOrDefault(JSONArray())
@@ -250,6 +262,13 @@ object Smart {
         if (s.workMin >= 600 && s.reelsWork >= 10) f += Finding("İş/ders bahanesi", "Bu hafta iş/ders oturumlarında ${dur(s.workMin)}; bunların içinde ${s.reelsWork} kısa video. \"İş/ders\" seçeneği bir kaçış kapısına dönüşüyor olabilir.", 2)
         if (s.ybMiss >= 3) f += Finding("Ahiret Yolu kilidi tutmuyor", "Son 7 günde ${s.ybMiss} kez kilitli iş gün bitmeden yapılmadı. Daha az iş ya da \"saate kadar\" kilit daha gerçekçi olabilir.", 1)
         else if (s.ybOk >= 5) f += Finding("Ahiret Yolu kilidi tuttu", "Bu hafta ${s.ybOk} kilitli işin tamamı sosyal medyadan önce yapıldı.", 0)
+        // bekleme ekranının uygulama uygulama etkisi
+        Apps.cache.map { it.pkg }.distinct().filter { Auto.kindOf(it) in Plan.KINDS }.map { it to Etki.of(it) }.filter { it.second.n >= 20 }.sortedByDescending { it.second.n }.take(6).let { l ->
+            l.firstOrNull { Etki.useless(it.second) }?.let { (pkg, o) -> f += Finding("Bekleme burada durdurmuyor: ${name(ctx, pkg)}",
+                "Son iki haftada ${o.n} kez bekleme ekranı geldi, yalnız ${o.cancel} kez vazgeçtin. Beklemeyi uzatmıyorum; günlük süre koymak daha çok işe yarar.", 1) }
+            l.maxByOrNull { it.second.pct }?.takeIf { it.second.pct >= 40 }?.let { (pkg, o) -> f += Finding("Bekleme işe yarıyor: ${name(ctx, pkg)}",
+                "Son iki haftada %${o.pct} oranında vazgeçtin. Kısa bekleme yetiyor, süreyi uzatmıyorum.", 0) }
+        }
         Koc.bestNudge()?.let { (t, r) -> if (r >= 30) f += Finding("Seni en çok durduran söz", "\u201c$t\u201d · gösterildiğinde %$r oranında bıraktın. Bildirimler bu sözü daha sık seçiyor.", 0) }
         val tr = Db.flagInt("trig")
         TRIGGERS.indices.filter { tr and (1 shl it) != 0 }.take(2).forEach { i -> f += Finding("Seni çeken: ${TRIGGERS[i].first.lowercase(java.util.Locale("tr"))}", TRIGGER_TIP[i], 1) }
@@ -413,7 +432,7 @@ object Smart {
     private fun rule(a: Analysis, p: Profile, st: AppStat?, pkg: String, type: Int, stg: Int, ctx: Context): Rule {
         val noData = a.days < 5
         val esc = st?.escapes ?: 0
-        if (pkg in p.needed) {
+        if (p.neededIn(pkg, type)) {
             // gerekli ama dikkat dağıtıcı (YouTube, Instagram…): işe yarar ama en çok da oyalar.
             // Serbest saat dışında her açılışta bekleme; "iş/ders" seçilirse süre günlük haktan düşmez.
             val k = Auto.kindOf(pkg)

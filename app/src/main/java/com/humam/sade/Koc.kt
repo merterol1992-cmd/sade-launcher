@@ -28,7 +28,7 @@ object Koc {
     val TYPES = listOf(
         "burst" to "Son bir saatte çok sık giriş", "cat" to "Günlük hakkın %80'i", "night" to "Gece kullanımı",
         "unlock" to "Çok kilit açma", "morning" to "Sabah: günün tavsiyesi ve 3 işi", 
-        "tesbih" to "Namaz sonrası: tesbihat", "cuma" to "Cuma sabahı", "held" to "Bekleyen bildirim özeti", "good" to "Olumlu geri bildirim",
+        "tesbih" to "Namaz sonrası: tesbihat", "cuma" to "Cuma sabahı", "held" to "Bekleyen bildirim özeti", "good" to "Olumlu geri bildirim", "hikaye" to "Hikâyem: akşam günün özeti",
         "ogut" to "Eksiğe göre: haftanın hedefi ve tavsiye", "mubarek" to "Mübarek günler (bir gün önce)",
         "orucH" to "Pazartesi-perşembe orucu (bir akşam önce)", "infak" to "İnfak günü",
         "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)",
@@ -56,7 +56,7 @@ object Koc {
     const val SINIRSIZ = 999
 
     val PRESETS = listOf("Az: yalnızca namaz ve sabah", "Dengeli: günde en çok 8 kullanım, 10 Ahiret Yolu", "Sınırsız: hepsi gelsin")
-    private val ESSENTIAL = setOf("soon", "kildin", "morning", "tesbih", "cuma", "mubarek")
+    private val ESSENTIAL = setOf("hikaye", "soon", "kildin", "morning", "tesbih", "cuma", "mubarek")
 
     /** Hazır bildirim düzeyi: 0 az · 1 dengeli · 2 sınırsız (namaz hatırlatmaları her düzeyde gelir) */
     fun preset(w: Int) {
@@ -205,10 +205,10 @@ object Koc {
         }
 
         // ---- günün hikâyesi: yatmadan yarım saat önce (yatış saati bilinmiyorsa yatsıdan sonra / 21:30).
-        // Sınıra takılmaz, kapatılamaz: günü kapatmanın yeri burası.
+        // Sınıra takılmaz: günü kapatmanın yeri burası. Ayarlar › Bildirimler › Teşvik'ten kapatılır.
         val st = storyMin()
         val inWin = if (st + 90 < 24 * 60) min in st until st + 90 else (min >= st || min < (st + 90) % (24 * 60))
-        if (inWin && !fired("hikaye") && Db.flagStr("storySeen") != Db.today()) {
+        if (inWin && typeOn("hikaye") && !fired("hikaye") && Db.flagStr("storySeen") != Db.today()) {
             val today = runCatching { Stats.distractToday(ctx) / 60_000 }.getOrDefault(0L)
             val body = buildString {
                 if (Db.featYol && Yol.on("namaz") && Mazeret.count(Yol.day()) == 0) { val f = (0..4).count { Yol.day().optBoolean("f$it") }; append("Namaz $f/5. ") }

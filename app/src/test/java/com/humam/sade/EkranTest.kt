@@ -55,6 +55,15 @@ class EkranTest : DbTestBase() {
         fun walk(v: View) { if (v is ViewGroup) for (i in 0 until v.childCount) { val k = v.getChildAt(i)
             if (k.visibility == View.VISIBLE) { assertTrue("${k.javaClass.simpleName} taşıyor", k.right <= v.width + 1 && k.bottom <= v.height + 1); walk(k) } } }
         walk(m)
+        // üç an: süre ve zikir bitmeden geçilmez; sonra niyet, sonra süre
+        val next = findText(a.window.decorView, "Yine de devam et")!!
+        assertTrue(!next.isEnabled && findText(a.window.decorView, "Ne için açıyorsun?")!!.isShown.not())
+        idle(130_000); findText(a.window.decorView, "dokun · zikir")?.let { h -> var v: View = h; while (!v.hasOnClickListeners()) v = v.parent as View; repeat(Db.zikrCount) { v.performClick() } }; idle()
+        assertTrue(next.isEnabled); next.performClick(); idle(400)
+        assertTrue(findText(a.window.decorView, "Ne için açıyorsun?")!!.isShown); shot(a, name + "_niyet"); walk(m)
+        assertTrue("niyet sığar", m.height <= room)
+        findText(a.window.decorView, "Boş vakit")!!.performClick(); idle(400)
+        assertTrue(findText(a.window.decorView, "Ne kadar?")!!.isShown && findText(a.window.decorView, "2 dk")!!.isEnabled); shot(a, name + "_sure"); assertTrue("süre sığar", m.height <= room)
     }
 
     @Test fun beklemeEkraniSigar() = gate("bekleme")

@@ -483,6 +483,15 @@ class SmartActivity : BaseActivity() {
             val cur = Db.flagInt("ntT").takeIf { it > 0 } ?: 30
             for (m in intArrayOf(10, 20, 30, 45)) option("$m dakika", null, cur == m) { Db.setFlagInt("ntT", m); render() }
         }
+        // dikkat dağıtan gerekliler: her zaman mı, yalnız iş/ders saatinde mi
+        val split = prof.needed.filter { Auto.kindOf(it) in intArrayOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME) }
+        if (prof.hasWork && split.isNotEmpty()) {
+            space(10)
+            note("Bunlar ne zaman gerekli? İşaretlersen yalnız ${prof.workName().lowercase(java.util.Locale("tr"))} saatinde gerekli sayılır; akşam ve hafta sonu olağan kurala uyar.", Look.gray)
+            for (pkg in split) option("${Apps.labelOf(this, pkg)} · yalnız ${prof.workName().lowercase(java.util.Locale("tr"))} saatinde", null, pkg in prof.needWork, multi = true) {
+                if (pkg in prof.needWork) prof.needWork.remove(pkg) else prof.needWork.add(pkg); render()
+            }
+        }
         // gerekli ama kısa video içeren uygulamalar: üçüncü durum
         val guard = prof.needed.filter { it in Reels.PKGS }
         if (guard.isNotEmpty()) {
@@ -678,6 +687,7 @@ class SmartActivity : BaseActivity() {
             for (d in 0 until s.length()) s.optJSONArray(d)?.let { a -> for (h in 0 until a.length()) if (a.optInt(h) < 0) n++ }; return n }
         val fo = freeHours(cur); val fn = freeHours(pl)
         if (cur != null && fn > fo) out += "haftada ${fn - fo} saat daha serbest"
+        if ((old.needWork - prof.needWork).any { it in prof.needed }) out += "gerekli uygulama iş/ders saati dışında da gerekli oldu"
         if ((prof.needed - old.needed).isNotEmpty()) out += "${(prof.needed - old.needed).size} uygulama gerekli olarak eklendi"
         prof.days?.let { d -> Smart.DAY_CATS.forEachIndexed { i, k -> val add = d[i] and Db.catDays(k).inv()
             if (add != 0) out += "${Auto.kindName(k).lowercase(java.util.Locale("tr"))} ${Veli.daysText(add)} açılıyor" } }

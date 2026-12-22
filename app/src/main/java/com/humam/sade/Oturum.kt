@@ -23,7 +23,7 @@ object Oturum {
     private fun distracting(pkg: String): Boolean = Auto.kindOf(pkg).let { it == Auto.SOCIAL || it == Auto.VIDEO || it == Auto.GAME }
 
     /** Gerekli işaretli ve dikkat dağıtıcı (akıllı oturumla açılır). */
-    fun risky(pkg: String): Boolean = runCatching { pkg in Smart.profile.needed }.getOrDefault(false) && distracting(pkg)
+    fun risky(pkg: String): Boolean = Smart.neededNow(pkg) && distracting(pkg)
 
     // ---------------------------------------------------------------- "gerekli mi?" önerisi
 
@@ -48,7 +48,7 @@ object Oturum {
      */
     fun suggestNeeded(pkg: String): Boolean {
         // Kararlı'da gerekli eklemek gevşetmedir (24 saat kuralı): öneri yok; Akıllı planlamadan eklenir
-        if (distracting(pkg) || niyet(pkg) || Db.flag("naNo_$pkg") || Db.pinOn || Kapi.tempo == 2) return false
+        if (distracting(pkg) || niyet(pkg) || runCatching { pkg in Smart.profile.needed }.getOrDefault(false) || Db.flag("naNo_$pkg") || Db.pinOn || Kapi.tempo == 2) return false
         val o = naRead(pkg)
         var days = 0; var opens = 0; var work = 0
         for (k in o.keys()) { val a = o.optJSONArray(k) ?: continue; if (a.optInt(0) > 0) days++; opens += a.optInt(0); work += a.optInt(1) }
@@ -58,7 +58,7 @@ object Oturum {
     fun declineNeeded(pkg: String) { Db.setFlag("naNo_$pkg", true); Db.logInc("naNo") }
 
     /** Niyet ekranı: gerekli işaretlenen her uygulama ve yapay zekâ uygulamaları (bekleme yerine "işim var / bakıp çıkacağım") */
-    fun niyet(pkg: String): Boolean = runCatching { pkg in Smart.profile.needed }.getOrDefault(false) ||
+    fun niyet(pkg: String): Boolean = Smart.neededNow(pkg) ||
         (Auto.kindOf(pkg) == Auto.AI && !Db.pinOn)     // veli PIN'i açıkken yapay zekâ da velinin kuralına bağlı (gerekli seçilmedikçe)
 
     /** Niyet ekranı şu an geçerli mi: namaz ve sessizlikte yok; uykuda dikkat dağıtıcı gerekliler (YouTube gibi) olağan kurala bağlı */
@@ -257,7 +257,7 @@ object Oturum {
     /** Sitesini okuyamadığımız tarayıcı */
     fun unknownBrowser(ctx: android.content.Context, pkg: String): Boolean = pkg !in URL_BAR && pkg in browsers(ctx)
 
-    fun needed(pkg: String): Boolean = runCatching { pkg in Smart.profile.needed }.getOrDefault(false)
+    fun needed(pkg: String): Boolean = Smart.neededNow(pkg)
 
     /** Haftalık değerlendirme için özet */
     fun weekly(): JSONObject = JSONObject()
