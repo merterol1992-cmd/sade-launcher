@@ -135,7 +135,7 @@ object Perms {
             "Devam edersen Android ayarları açılır; anahtarı aç."
 
     fun disclose(a: Activity, key: String, text: String, onAccept: () -> Unit) {
-        AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle("Bu izin ne için?")
             .setMessage(text)
             .setNegativeButton("Şimdi değil", null)
@@ -189,7 +189,7 @@ object Perms {
 
     fun openAccessibility(a: Activity) {
         if (Db.flag("a11yConsent") || Db.flag("disclosed_a11y")) { openAccessibilityNow(a); return }
-        android.app.AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle("Erişilebilirlik izni")
             .setMessage("Sadece Telefon, erişilebilirlik iznini (AccessibilityService API) şunlar için kullanır:\n\n" +
                 "• Hangi uygulamanın açıldığını görüp senin kurduğun engel, bekleme ekranı ve sürelerini uygulamak\n" +
@@ -273,7 +273,7 @@ object Perms {
         if (SystemCtl.canGray(a)) {
             try {
                 Settings.Global.putInt(a.contentResolver, "force_fsg_nav_bar", 1)
-                AlertDialog.Builder(a, Look.dialogTheme)
+                Pencere(a)
                     .setTitle("Hareketler açıldı")
                     .setMessage("Çalışmazsa: Ayarlar › Ek ayarlar › Tam ekran › Sistem navigasyonu › Hareketler'i seç. \"Başlatıcıyı değiştir\" uyarısı çıkarsa İptal de.\n\nGeri almak için bu satıra tekrar dokunabilirsin.")
                     .setPositiveButton("Tamam", null)
@@ -284,7 +284,7 @@ object Perms {
                 return
             } catch (_: Exception) { }
         }
-        AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle("Xiaomi'de hareketler")
             .setMessage(
                 "Xiaomi bu ayarı yalnızca bilgisayardan açmaya izin veriyor. USB hata ayıklama açıkken bir kez şu satırı çalıştır:\n\n" +

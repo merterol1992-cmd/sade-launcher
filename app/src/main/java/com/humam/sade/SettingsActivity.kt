@@ -162,7 +162,7 @@ class SettingsActivity : PageActivity() {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             hint = "PIN"
         }
-        android.app.AlertDialog.Builder(this, Look.dialogTheme)
+        Pencere(this)
             .setTitle("Ayarlar kilitli")
             .setMessage("Sorumlunun PIN'ini gir.")
             .setView(LinearLayout(this).apply {
@@ -296,52 +296,49 @@ class SettingsActivity : PageActivity() {
             }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18) })
         } else navRow("Planım", "Birkaç soruyla sana özel plan", "plan")
 
-        // en sık yapılan işler: kısa ad, tek satır
-        navRow("Uygulamalarım", "Hangisi serbest, hangisi bekler", "apps")
-        navRow("Bildirimler", "Hatırlatmalar ve gelen mesajlar", "bildirim")
-        navRow("Namaz", "Vakitler, hatırlatma, kaza", "prayer")
-        navRow("Ahiret Yolum", "Bölümler ve hedefler", "yol")
-        navRow("Okuma ve öğrenme", "Kitaplar, kartlar, bekleme ekranında öneriler", "ogren")
-        navRow("Görünüm", "Tema, arka plan, yazı", "look")
-        navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik",
-            if (Db.silenceActive) "${Policy.untilText(Db.silenceUntil)} · dokun: bitir" else "Bir süre her şey sussun") {
-            if (Db.silenceActive) looseConfirm("Bitsin mi?", "Takvimdeki moda dönülecek.", 10) { Policy.endSilence(); recreate() }
-            else choose("Ne kadar?", listOf("Sessizlik 30 dk", "Sessizlik 1 saat", "Sessizlik 2 saat", "Sohbet 1 saat", "Sohbet 2 saat")) { w ->
-                val (m, sohbet) = listOf(30 to false, 60 to false, 120 to false, 60 to true, 120 to true)[w]
-                Policy.startSilence(m, sohbet)
-                if (sohbet) startActivity(Intent(this, SohbetActivity::class.java))
-                recreate()
+        // dört grup; başlığa dokununca açılır. Açık bırakılanlar hatırlanır.
+        hubGroup("gun", "Günlük", "Namaz, Ahiret Yolum, okuma, bildirimler") {
+            navRow("Namaz", "Vakitler, hatırlatma, kaza", "prayer")
+            navRow("Ahiret Yolum", "Bölümler ve hedefler", "yol")
+            navRow("Okuma ve öğrenme", "Kitaplar, kartlar, bekleme ekranında öneriler", "ogren")
+            navRow("Bildirimler", "Hatırlatmalar ve gelen mesajlar", "bildirim")
+            navRowAction(if (Db.silenceActive) "${Policy.current().mode.name} açık" else "Sessizlik",
+                if (Db.silenceActive) "${Policy.untilText(Db.silenceUntil)} · dokun: bitir" else "Bir süre her şey sussun") {
+                if (Db.silenceActive) looseConfirm("Bitsin mi?", "Takvimdeki moda dönülecek.", 10) { Policy.endSilence(); recreate() }
+                else choose("Ne kadar?", listOf("Sessizlik 30 dk", "Sessizlik 1 saat", "Sessizlik 2 saat", "Sohbet 1 saat", "Sohbet 2 saat")) { w ->
+                    val (m, sohbet) = listOf(30 to false, 60 to false, 120 to false, 60 to true, 120 to true)[w]
+                    Policy.startSilence(m, sohbet)
+                    if (sohbet) startActivity(Intent(this, SohbetActivity::class.java))
+                    recreate()
+                }
             }
+            navRowAction("Favoriler", "Kaydettiğin ayet, hadis, söz") { startActivity(Intent(this, FavActivity::class.java)) }
+            navRowAction("Hikâyem", "Günün kısa özeti") { startActivity(Intent(this, StoryActivity::class.java)) }
         }
-
-        group("Yardım")
-        navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
-        navRow("Yedekleme", Backup.lastText(), "backup")
-        if (pOk >= pTotal) setupSub = navRow("Kurulum ve izinler", "", "setup")
-        navRowAction("Uygulama turu", "Özellikler sayfa sayfa") { startActivity(Intent(this, TourActivity::class.java)) }
-        navRowAction("Hikâyem", "Günün kısa özeti") { startActivity(Intent(this, StoryActivity::class.java)) }
-        navRowAction("Favoriler", "Kaydettiğin ayet, hadis, söz") { startActivity(Intent(this, FavActivity::class.java)) }
-
-        // gelişmiş: hiçbir şey eksilmedi, yalnızca toplandı (arama her şeyi bulur)
-        val adv = Db.flag("advSettings")
-        col.addView(label((if (adv) "▾  " else "▸  ") + "GELİŞMİŞ", 12f, Look.accent).apply {
-            letterSpacing = 0.15f; setPadding(0, dp(30), 0, dp(4))
-            setOnClickListener { buzz(); Db.setFlag("advSettings", !adv); recreate() }
-        })
-        if (adv) {
+        hubGroup("kural", "Kurallar", "Hangi uygulama ne zaman, bekleme ekranı, PIN") {
+            navRow("Uygulamalarım", "Hangisi serbest, hangisi bekler", "apps")
             navRow("Bekleme ekranı", "Zikir, niyet, sayaç, görev kilidi", "gate")
-            navRow("Modlar ve takvim", if (planned) "Plan yönetiyor; kendi modların" else "Saat saat kurallar", "limits")
             navRow("Kategoriler", "Sosyal, video, oyun: kural ve hak", "cats")
-            navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
-            navRow("Gençler için kurulum", "Yaşa göre hazır ayar", "genc")
+            navRow("Modlar ve takvim", if (planned) "Plan yönetiyor; kendi modların" else "Saat saat kurallar", "limits")
             navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Gevşetmeyi PIN'e bağla", "security")
-            navRow("Gizlilik", "Hangi veri ne için", "privacy")
-            toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
-            toggle("Ana ekranda söz kartı", Db.flag("quoteCard", true)) { Db.setFlag("quoteCard", it) }
+            navRow("Gençler için kurulum", "Yaşa göre hazır ayar", "genc")
+        }
+        hubGroup("gorunum", "Görünüm", "Tema, yazı, ana ekran, söz kartı") {
+            navRow("Tema ve ana ekran", "Renkler, arka plan, yazı, sayfalar", "look")
+            navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
             navRowAction("Söz kartında", Content.SRC_NAMES[Db.flagInt("quoteSrc").coerceIn(0, 2)]) {
                 choose("Ana ekrandaki kartta", Content.SRC_NAMES) { k -> Db.setFlagInt("quoteSrc", k); recreate() }
             }
-        } else note("Bekleme ekranı, modlar, kategoriler, PIN, gizlilik…")
+            toggle("Ana ekranda söz kartı", Db.flag("quoteCard", true)) { Db.setFlag("quoteCard", it) }
+            toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
+        }
+        hubGroup("yardim", "Yardım", "Tur, hata bildir, yedekleme, izinler") {
+            navRowAction("Uygulama turu", "Özellikler sayfa sayfa") { startActivity(Intent(this, TourActivity::class.java)) }
+            navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
+            navRow("Yedekleme", Backup.lastText(), "backup")
+            if (pOk >= pTotal) setupSub = navRow("Kurulum ve izinler", "", "setup")
+            navRow("Gizlilik", "Hangi veri ne için", "privacy")
+        }
         val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         note("\nSadece Telefon $ver · İDADER Teknoloji Merkezi")
     }
@@ -413,7 +410,7 @@ class SettingsActivity : PageActivity() {
         acts += "Durumu: neden açık / kapalı?" to {
             val st = runCatching { Policy.decide(this, e.pkg) }.getOrNull()
             val why = when (st) { is Policy.Decision.Block -> st.reason; is Policy.Decision.Friction -> st.reason ?: "Açılışta bekleme ekranı gelir."; else -> "Şu an serbest." }
-            android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle(e.label).setMessage(why).setPositiveButton("Tamam", null).show()
+            Pencere(this).setTitle(e.label).setMessage(why).setPositiveButton("Tamam", null).show()
         }
         choose(e.label, acts.map { it.first }) { acts[it].second() }
     }
@@ -421,11 +418,34 @@ class SettingsActivity : PageActivity() {
     private fun navRowAction(t: String, sub: String, onClick: () -> Unit) {
         col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(14), 0, dp(10))
-            addView(label(t, 20f))
-            addView(label(sub, 13f, Look.gray))
+            setPadding(0, dp(12), 0, dp(12))
+            addView(LinearLayout(this@SettingsActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(label(t, 18f), LinearLayout.LayoutParams(0, WRAP, 1f)); addView(label("›", 20f, Look.gray)) })
+            addView(label(sub, 13f, Look.gray).apply { setPadding(0, dp(2), dp(24), 0) })
             setOnClickListener { buzz(); onClick() }
         })
+    }
+
+    /** Ayarlar'ın ana sayfasındaki dört gruptan biri: kart, başlığına dokununca açılır */
+    private fun hubGroup(id: String, t: String, sub: String, build: () -> Unit) {
+        val k = "hub_$id"; val open = Db.flag(k, id == "gun")
+        lateinit var box: LinearLayout; lateinit var ok: TextView; lateinit var st: TextView
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = cardBg(18); setPadding(dp(18), dp(4), dp(18), dp(4)) }
+        card.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, dp(14))
+            addView(LinearLayout(this@SettingsActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label(t, 20f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
+                st = label(sub, 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0); visibility = if (open) View.GONE else View.VISIBLE }; addView(st)
+            }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            ok = label(if (open) "−" else "+", 24f, Look.accent); addView(ok)
+            setOnClickListener { buzz(); val o = box.visibility == View.VISIBLE; Db.setFlag(k, !o)
+                box.visibility = if (o) View.GONE else View.VISIBLE; st.visibility = if (o) View.VISIBLE else View.GONE; ok.text = if (o) "+" else "−" }
+        })
+        box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = if (open) View.VISIBLE else View.GONE; setPadding(0, 0, 0, dp(6)) }
+        val outer = col; col = box; build(); col = outer
+        card.addView(box)
+        col.addView(card, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(12) })
     }
 
     private fun group(t: String) {
@@ -438,11 +458,11 @@ class SettingsActivity : PageActivity() {
     private fun navRow(t: String, sub: String, p: String): TextView {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(14), 0, dp(14))
+            setPadding(0, dp(12), 0, dp(12))
             setOnClickListener { go(p) }
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(label(t, 19f), LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(label(t, 18f), LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(label("›", 20f, Look.gray))
         box.addView(head)
         val s = label(sub, 13f, Look.gray).apply { setPadding(0, dp(3), dp(24), 0) }
@@ -469,12 +489,12 @@ class SettingsActivity : PageActivity() {
         section("Sorun giderme")
         action("Pencere kaydı  ›", 16f) {
             val l = synchronized(FocusService.winLog) { FocusService.winLog.toList() }
-            android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Son pencere geçişleri")
+            Pencere(this).setTitle("Son pencere geçişleri")
                 .setMessage(if (l.isEmpty()) "Kayıt yok. Odak servisi açıkken uygulamalar arasında geçince dolar." else l.joinToString("\n"))
                 .setPositiveButton("Tamam", null).show()
         }
         action("Servis yükü  ›", 16f) {
-            android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Odak servisinin yükü (dakika dakika)")
+            Pencere(this).setTitle("Odak servisinin yükü (dakika dakika)")
                 .setMessage(Yuk.summary() + "\n\nYüzde, o dakikanın ne kadarında servisin çalıştığını gösterir. %1'in altı normaldir. Telefon kastığında bunun ekran görüntüsünü gönder.")
                 .setPositiveButton("Tamam", null).show()
         }
@@ -1090,7 +1110,7 @@ class SettingsActivity : PageActivity() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
         box.addView(label("Her yola \"Dene\" de; telefonun titrediğini \"Seç\". Xiaomi'de genelde güçlü kanal çalışır (sessiz modda da titrer)." +
             if (!v.hasVibrator()) "\nBu telefonda titreşim motoru bulunamadı." else "", 14f, Look.gray))
-        val dlg = android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Titreşim").setView(box)
+        val dlg = Pencere(this).setTitle("Titreşim").setView(box)
             .setNegativeButton("Kapat", null).create()
         hm.forEachIndexed { i, n ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)) }

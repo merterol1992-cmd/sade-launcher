@@ -92,6 +92,31 @@ class EkranTest : DbTestBase() {
     @Test fun solCubukEkranda() { assertTrue(board(2, "pano_sol").dockFits()) }
     @Test fun sagCubukEkranda() { assertTrue(board(3, "pano_sag").dockFits()) }
 
+    /** C paketi: tek başlık, tek menü, dört gruplu ayarlar, kendi penceremiz */
+    @Test fun gorunum() {
+        prepare(); Yol.init(ctx); Goals.load(ctx)
+        val s = Robolectric.buildActivity(SettingsActivity::class.java).setup(); idle(); shot(s.get(), "ayarlar")
+        val t = texts(s.get().window.decorView); for (g in listOf("Günlük", "Kurallar", "Görünüm", "Yardım")) assertTrue(g, t.contains(g)); assertTrue(!t.contains("GELİŞMİŞ"))
+        findText(s.get().window.decorView, "Kurallar")!!.let { (it.parent.parent as View).performClick() }; idle(); assertTrue(findText(s.get().window.decorView, "Bekleme ekranı")!!.isShown); shot(s.get(), "ayarlar_kural")
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get()
+        val y = YolPage(a); a.setContentView(y.view); y.refresh(); idle(); shot(a, "yol")
+        assertEquals("Rapor yalnız menüde ve kartta", 0, texts(y.view).split("\n").count { it.trim() == "Rapor" })
+        Goals.groups.clear(); Goals.groups += Goal(1, "Okul"); Goals.groups += Goal(2, "Dernek").apply { tasks += GoalTask(3, "Kermes afişi") }; Goals.groups += Goal(4, "Ev")
+        val g = TasksPage(a); a.setContentView(g.view); g.refresh(); idle(); shot(a, "gorevler")
+        assertTrue(!texts(g.view).contains("İş ekle"))
+        val b = TodayPage(a); a.setContentView(b.view); b.refresh(); idle(); shot(a, "bugun")
+        a.setContentView(android.widget.LinearLayout(a).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 60, 40, 0)
+            addView(DaysView(a, listOf(95L, 210L, 60L, 12L, 180L, 240L, 75L).map { it * 60_000 }, listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"), 124 * 60_000L, null), android.widget.LinearLayout.LayoutParams(-1, a.dp(140)))
+            addView(HistView(a, LongArray(24) { if (it in 8..22) (it * 7 % 40) * 60_000L else 0L }), android.widget.LinearLayout.LayoutParams(-1, a.dp(104)).apply { topMargin = 60 }) })
+        idle(); shot(a, "grafik")
+        a.ask("Pano adı\nÖr. Ders programı", "Dersler") {}; idle()
+        val d = org.robolectric.shadows.ShadowDialog.getLatestDialog(); val v = d.window!!.decorView
+        val w = a.dp(353); v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.AT_MOST)); v.layout(0, 0, w, v.measuredHeight)
+        val bm = Bitmap.createBitmap(w, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(bm))
+        File("build/ekran/pencere.jpg").outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        assertTrue(findText(v, "Pano adı") != null && findText(v, "Tamam") != null)
+    }
+
     /** Yalnız iş/ders kipinde boş vakit süre sayfasına geçirmez; geri tuşu süreden niyete döner */
     @Test fun beklemeYalnizIs() {
         val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false, workOnly = true).putExtra("full", true)).setup().get(); idle()

@@ -51,19 +51,23 @@ class DaysView(ctx: Context, private val values: List<Long>, private val labels:
 
     override fun onDraw(c: Canvas) {
         val n = values.size; if (n == 0) return
-        val lh = txt.textSize + 6f; val h = height - lh; val w = width / n.toFloat()
+        val lh = txt.textSize + 6f; val t0 = txt.textSize + 6f; val h = height - lh - t0; val w = width / n.toFloat()
         val max = (values.maxOrNull() ?: 0L).coerceAtLeast(60_000L).toFloat()
         val rr = minOf(w * 0.3f, 8f)
         for (i in 0 until n) {
             val v = values[i] / max; if (v <= 0f) continue
             val bh = (h * v).coerceAtLeast(3f)
             val pad = w * (if (n > 14) 0.12f else 0.22f)
-            c.drawRoundRect(i * w + pad, h - bh, (i + 1) * w - pad, h, rr, rr, if (i == n - 1) last else bar)
+            c.drawRoundRect(i * w + pad, t0 + h - bh, (i + 1) * w - pad, t0 + h, rr, rr, if (i == n - 1) last else bar)
+            // az çubukta her birinin süresi üstünde; çok çubukta yalnız en uzunun
+            if (n <= 8 || values[i] == values.max()) c.drawText(short(values[i]), (i * w + w / 2).coerceIn(txt.textSize * 1.4f, width - txt.textSize * 1.4f), t0 + h - bh - 4f, txt)
         }
-        if (avg > 0) { val y = h - h * (avg / max); c.drawLine(0f, y, width.toFloat(), y, line) }
+        if (avg > 0) { val y = t0 + h - h * (avg / max); c.drawLine(0f, y, width.toFloat(), y, line) }
         val step = if (n > 14) n / 6 else 1
         for (i in 0 until n) if (i % step == 0 || i == n - 1) c.drawText(labels.getOrElse(i) { "" }, i * w + w / 2, height - 3f, txt)
     }
+
+    private fun short(ms: Long): String { val m = (ms / 60_000).toInt(); return if (m < 60) "$m dk" else "${m / 60}:${"%02d".format(m % 60)}" }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (onPick == null) return false

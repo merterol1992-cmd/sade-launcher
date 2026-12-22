@@ -217,7 +217,7 @@ object Arama {
                 }
             }
         }
-        val b = AlertDialog.Builder(a, Look.dialogTheme)
+        val b = Pencere(a)
             .setTitle(if (c == null) "Arayacağım" else "Düzenle")
             .setView(f.view())
             .setPositiveButton("Kaydet") { _, _ ->
@@ -251,7 +251,7 @@ object Arama {
         f.box.addView(wrap, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dp(8) })
         f.label("Not", "İsteğe bağlı; neden aramak istediğin. Örn. hastaydı, yeni iş buldu, uzun zamandır görüşmedik.")
         val note = f.field("Örn. ameliyat oldu, hal hatır", pp?.note ?: "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
-        val b = AlertDialog.Builder(a, Look.dialogTheme)
+        val b = Pencere(a)
             .setTitle(if (pp == null) "Hal hatır" else "Düzenle")
             .setView(f.view())
             .setPositiveButton("Kaydet") { _, _ ->
@@ -285,7 +285,7 @@ object Arama {
         box.addView(q)
         val res = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(2), a.dp(4), 0, 0) }
         box.addView(ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(res) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(240)))
-        val dlg = AlertDialog.Builder(a, Look.dialogTheme).setView(box).setNegativeButton("İptal", null).create()
+        val dlg = Pencere(a).setView(box).setNegativeButton("İptal", null).create()
         fun show(t: String) {
             res.removeAllViews()
             val n = normalize(t.trim())

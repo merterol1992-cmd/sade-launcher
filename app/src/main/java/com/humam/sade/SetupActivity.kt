@@ -178,7 +178,7 @@ class SetupActivity : BaseActivity() {
     override fun onBack() { if (one != null) finish() else if (idx > 0) { idx--; render() } else if (Db.flag("setupRunning")) askClose() else finish() }
 
     private fun askClose() {
-        android.app.AlertDialog.Builder(this, Look.dialogTheme)
+        Pencere(this)
             .setTitle("Kurulum kapansın mı?")
             .setMessage("Kaldığın yer saklanır. Devam etmek için: Ayarlar › Kurulum ve izinler.")
             .setNegativeButton("Devam et", null)

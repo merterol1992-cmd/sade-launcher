@@ -63,7 +63,7 @@ class ListeActivity : BaseActivity() {
         mine.forEachIndexed { i, a -> list.addView(item(a) { confirmDelete(i) }) }
         if (mine.size > 1) list.addView(label("Eklediklerimin hepsini sil", 14f, Look.gray).apply {
             setPadding(dp(2), dp(12), 0, dp(4))
-            setOnClickListener { buzz(); android.app.AlertDialog.Builder(this@ListeActivity, Look.dialogTheme).setTitle("${mine.size} ${Liste.unit(k)} silinsin mi?")
+            setOnClickListener { buzz(); Pencere(this@ListeActivity).setTitle("${mine.size} ${Liste.unit(k)} silinsin mi?")
                 .setMessage("Uygulamanın hazır listesi kalır.").setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> Liste.clear(k); render() }.show() }
         })
 
@@ -88,7 +88,7 @@ class ListeActivity : BaseActivity() {
     }
 
     private fun confirmDelete(i: Int) {
-        android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Silinsin mi?").setNegativeButton("Vazgeç", null)
+        Pencere(this).setTitle("Silinsin mi?").setNegativeButton("Vazgeç", null)
             .setPositiveButton("Sil") { _, _ -> Liste.remove(k, i); render() }.show()
     }
 
@@ -110,7 +110,7 @@ class ListeActivity : BaseActivity() {
         val f2 = if (ar) field(box, "Okunuşu", "Rabbi zidnî ilmâ") else null
         val f3 = field(box, "Kaynak", if (ar) "Tâhâ 20/114" else if (k == Liste.HADIS) "Buhârî, Rikâk 3" else "Hz. Ali")
         val f4 = if (ar) field(box, "Kelime kelime anlam (sırayla, / ile)", "Rabbim / bana artır / ilim") else null
-        android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Ekle · ${Liste.title(k)}")
+        Pencere(this).setTitle("Ekle · ${Liste.title(k)}")
             .setView(ScrollView(this).apply { addView(box) })
             .setNegativeButton("Vazgeç", null)
             .setPositiveButton("Ekle") { _, _ ->

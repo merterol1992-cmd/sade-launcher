@@ -156,6 +156,6 @@ fun android.app.Activity.favText(t: String, title: String, ok: String, done: (St
         setText(t); minLines = 3; maxLines = 12; gravity = Gravity.TOP or Gravity.START
         inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }
-    android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle(title).setView(fieldBox(et)).setNegativeButton("Vazgeç", null)
+    Pencere(this).setTitle(title).setView(fieldBox(et)).setNegativeButton("Vazgeç", null)
         .setPositiveButton(ok) { _, _ -> et.text.toString().trim().let { if (it.isNotEmpty()) done(it) } }.show()
 }

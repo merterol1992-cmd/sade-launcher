@@ -9,4 +9,13 @@
         <!-- Telefonun koyu modu (MIUI/HyperOS "zorla koyu") renkleri ters çevirmesin; temayı uygulama yönetir -->
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
+    <!-- Pencereler: üreticinin ve Material You'nun renklerinden bağımsız; ayrıntı Pencere.kt'de -->
+    <style name="PencereKoyu" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FF8AB4F8</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+    </style>
+    <style name="PencereAcik" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#FF1A66E8</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+    </style>
 </resources>

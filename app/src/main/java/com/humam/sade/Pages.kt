@@ -104,12 +104,8 @@ class TasksPage(private val a: Activity) {
         Goals.load(a)
         list.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(a.label("Görevler", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.pageTitle("Görevler"), LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(Gosterge.editButton(a, "Görevler", "tgOrder", "gorev", taskNames().toList(), emptySet()) { refresh() })
-        head.addView(a.label("+ grup", 15f, Look.gray).apply {
-            setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
-            setOnClickListener { newGroup() }
-        })
         list.addView(head)
 
         // bölümler kişinin sırasıyla (basılı tut › sırala)
@@ -122,7 +118,7 @@ class TasksPage(private val a: Activity) {
                 val openToday = todays.count { !it.done }
                 val openPicks = picks.count { !YolBugun.done(it.k) }
                 head("Bugün", Look.accent, Look.accent, openToday + openPicks, todayCol,
-                    { Db.setFlag("todayCollapsed", !todayCol); refresh() }, { addTodayMenu() }) {
+                    { Db.setFlag("todayCollapsed", !todayCol); refresh() }, null) {
                     a.choose("Bugün", listOf(if (todayCol) "Aç" else "Kapat", "Bölümleri sırala")) { w ->
                         if (w == 0) { Db.setFlag("todayCollapsed", !todayCol); refresh() } else sortSections("today")
                     }
@@ -131,7 +127,7 @@ class TasksPage(private val a: Activity) {
                     val tcard = cardBox()
                     for (p in picks.filter { !YolBugun.done(it.k) } + picks.filter { YolBugun.done(it.k) }) tcard.addView(pickRow(p))
                     if (todays.isEmpty() && picks.isEmpty()) {
-                        tcard.addView(a.label("Bugün yapacağın işleri ekle. Bir işe uzun basıp \"Bugüne ekle\" de diyebilirsin.", 14f, Look.dim).apply {
+                        if (Goals.groups.none { it.tasks.isNotEmpty() }) tcard.addView(a.label("Bugün yapacağın işleri ekle. Bir işe uzun basıp \"Bugüne ekle\" de diyebilirsin.", 14f, Look.dim).apply {
                             setPadding(0, a.dp(10), 0, a.dp(10))
                             setOnClickListener { addTodayMenu() }
                         })
@@ -213,8 +209,9 @@ class TasksPage(private val a: Activity) {
         Gosterge.layout(a, list, "tgOrder", "gorev", "Görevler", sections, tnames, emptySet()) { refresh() }
 
         if (Goals.groups.isEmpty() && !Arama.callsGroup && !Arama.halGroup) {
-            list.addView(a.label("Grup yok. Sağ üstten ekle.", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
+            list.addView(a.label("İşlerini gruplara ayırabilirsin: okul, ev, dernek…", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
         }
+        list.addView(a.label("+  Yeni grup", 15f, Look.accent).apply { setPadding(0, a.dp(20), 0, a.dp(8)); setOnClickListener { newGroup() } })
         val arch = Goals.archived()
         if (arch.isNotEmpty()) {
             val open = archiveOpen
@@ -247,7 +244,7 @@ class TasksPage(private val a: Activity) {
                 card.addView(a.label("Arşivi boşalt", 13f, Look.gray).apply {
                     setPadding(0, a.dp(10), 0, a.dp(6))
                     setOnClickListener {
-                        android.app.AlertDialog.Builder(a, Look.dialogTheme)
+                        Pencere(a)
                             .setTitle("Arşiv boşaltılsın mı?")
                             .setMessage("${arch.size} iş kalıcı olarak silinir.")
                             .setNegativeButton("Vazgeç", null)
@@ -283,18 +280,14 @@ class TasksPage(private val a: Activity) {
             { addTask(g) }, dotClick = { pickColor(g) }, menu = { groupMenu(g) })
         if (isCollapsed) return
 
+        // boş grup yalnız başlık satırıdır; ekleme başlıktaki + ile
+        if (g.tasks.none { !it.archived }) return
         // özel tasarımda gruba dokunmak grubun rengini değiştirir
         val card = cardBox(tone?.let { a.tintBg(it, 16, force = true) }) {
             g.color = if (g.color + 1 >= Look.SWATCH.size) -1 else g.color + 1
             Goals.save(); refresh()
         }
         val ordered = g.tasks.filter { !it.done && !it.archived } + g.tasks.filter { it.done && !it.archived }
-        if (ordered.isEmpty()) {
-            card.addView(a.label("+  İş ekle", 14f, Look.accent).apply {
-                setPadding(0, a.dp(10), 0, a.dp(8))
-                setOnClickListener { addTask(g) }
-            })
-        }
         for (t in ordered) card.addView(taskRow(t))
     }
 
@@ -436,7 +429,7 @@ class TasksPage(private val a: Activity) {
     private fun head(title: String, titleColor: Int, dot: Int?, count: Int, collapsed: Boolean,
                      toggle: () -> Unit, add: (() -> Unit)?, dotClick: (() -> Unit)? = null, menu: () -> Unit) {
         list.addView(LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(24), 0, a.dp(6))
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(18), 0, a.dp(4))
             setOnClickListener { toggle() }
             setOnLongClickListener { a.buzz(); menu(); true }
             addView(android.widget.FrameLayout(a).apply {
@@ -532,7 +525,7 @@ class TasksPage(private val a: Activity) {
                 0 -> a.ask("Grup adı", g.name) { n -> if (n.isNotEmpty()) { g.name = n; Goals.save(); refresh() } }
                 1 -> { g.tasks.filter { it.done }.forEach { it.archived = true }; Goals.save(); refresh() }
                 2 -> sortSections("g:${g.id}")
-                3 -> android.app.AlertDialog.Builder(a, Look.dialogTheme)
+                3 -> Pencere(a)
                     .setTitle("${g.name} silinsin mi?")
                     .setMessage("İçindeki ${g.tasks.size} iş de silinir.")
                     .setNegativeButton("Vazgeç", null)
@@ -640,7 +633,7 @@ class TasksPage(private val a: Activity) {
         a.choose("Nasıl haber verilsin?", listOf("Bildirim", "Alarm (titreşerek çalar, Tamam diyene kadar)")) { w ->
             if (w == 0) { t.alarm = false; setReminder(t, r); return@choose }
             if (!TaskAlarm.canFullScreen(a)) {
-                android.app.AlertDialog.Builder(a, Look.dialogTheme).setTitle("Tam ekran bildirim kapalı")
+                Pencere(a).setTitle("Tam ekran bildirim kapalı")
                     .setMessage("Bu izin kapalıyken alarm kilit ekranında açılmaz, yalnızca bildirim olarak gelir; düzgün çalışmaz. Açmak ister misin?")
                     .setPositiveButton("Aç") { _, _ -> runCatching { a.startActivity(android.content.Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", android.net.Uri.parse("package:${a.packageName}"))) } }
                     .setNegativeButton("Böyle kalsın", null).show()
@@ -688,7 +681,7 @@ class TodayPage(private val a: Activity) {
     fun refresh() {
         list.removeAllViews()
         val top = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(a.label("Bugün", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(a.pageTitle("Bugün"), LinearLayout.LayoutParams(0, WRAP, 1f))
         top.addView(Gosterge.editButton(a, "Bugün", ORD_KEY, "bugun", ORD_DEF.map { it to ORD_NAMES[it]!! }, defHidden()) { refresh() })
         list.addView(top)
         if (OnbActivity.reminderCardDue(a)) reminderCard()
@@ -800,7 +793,6 @@ class TodayPage(private val a: Activity) {
         list.addView(link("Bildirim kuralları (öncelikli uygulamalar)  ›") {
             a.startActivity(Intent(a, NotifRulesActivity::class.java))
         })
-        list.addView(a.label("Dokun: aç · ×: sil · başlığa basılı tut: bölümleri sırala", 12f, Look.dim).apply { setPadding(0, a.dp(8), 0, 0) })
     }
 
     private fun secPlan() {
@@ -1015,14 +1007,20 @@ class HistView(ctx: Context, private val hours: LongArray) : View(ctx) {
 
     override fun onDraw(canvas: android.graphics.Canvas) {
         val labelH = txt.textSize + 4f
-        val h = height - labelH
+        val top0 = txt.textSize + 6f
+        val h = height - labelH - top0
         val w = width / 24f
         val max = (hours.maxOrNull() ?: 0L).coerceAtLeast(60_000L).toFloat()
         for (i in 0 until 24) {
             val v = hours[i] / max
             if (v <= 0f) continue
             val bh = (h * v).coerceAtLeast(2f)
-            canvas.drawRect(i * w + w * 0.18f, h - bh, (i + 1) * w - w * 0.18f, h, if (i == cur) now else bar)
+            canvas.drawRect(i * w + w * 0.18f, top0 + h - bh, (i + 1) * w - w * 0.18f, top0 + h, if (i == cur) now else bar)
+        }
+        // ölçek: en uzun saat, tepedeki ince çizgide yazar
+        if ((hours.maxOrNull() ?: 0L) >= 60_000L) {
+            txt.textAlign = Paint.Align.RIGHT; canvas.drawText("en çok ${Usage.fmt(max.toLong())}", width.toFloat(), txt.textSize, txt); txt.textAlign = Paint.Align.LEFT
+            txt.alpha = 90; canvas.drawLine(0f, top0, width.toFloat(), top0, txt); txt.alpha = 255
         }
         for (i in intArrayOf(0, 6, 12, 18)) canvas.drawText("$i", i * w + w * 0.18f, height.toFloat() - 2f, txt)
     }

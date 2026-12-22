@@ -89,7 +89,7 @@ class KartActivity : BaseActivity() {
     override fun onDestroy() { if (owner === this) { alive = false; owner = null }; super.onDestroy() }
 
     private fun confirm(title: String, msg: String, ok: () -> Unit) {
-        android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle(title).setMessage(msg)
+        Pencere(this).setTitle(title).setMessage(msg)
             .setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> ok() }.show()
     }
 
@@ -258,7 +258,7 @@ class KartActivity : BaseActivity() {
         upd()
         val arch = Kart.archivedDecks().size
         if (arch > 0) box.addView(label("Arşivdeki $arch deste burada yok.", 12f, Look.gray).apply { setPadding(dp(2), dp(10), 0, 0) })
-        android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Karışık çalış")
+        Pencere(this).setTitle("Karışık çalış")
             .setView(ScrollView(this).apply { addView(box) })
             .setNegativeButton("Vazgeç") { _, _ -> if (direct && !inReview) finish() }
             .setPositiveButton("Devam") { _, _ ->
@@ -373,7 +373,7 @@ class KartActivity : BaseActivity() {
             }
             src = field("Kaynak", c?.src ?: "", if (arabic) "ör. Bakara 2/152" else "İstersen")
         }
-        val dlg = android.app.AlertDialog.Builder(this, Look.dialogTheme)
+        val dlg = Pencere(this)
             .setTitle(if (c == null) "Yeni kart" else "Kartı düzenle")
             .setView(ScrollView(this).apply { addView(box) })
             .setNegativeButton("Vazgeç", null)

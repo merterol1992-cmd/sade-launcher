@@ -115,7 +115,7 @@ fun Context.dayChips(init: Int, onChange: (Int) -> Unit): LinearLayout {
 /** PIN konduktan hemen sonra: kurtarma kodunu bir kez göster */
 fun Activity.showRecovery() {
     val code = Db.newRecovery()
-    AlertDialog.Builder(this, Look.dialogTheme)
+    Pencere(this)
         .setTitle("Kurtarma kodu")
         .setMessage("$code\n\nPIN'i unutursan bu kodla sıfırlayabilirsin. Bir kâğıda yaz ve korunan kişinin göremeyeceği bir yerde sakla.\n\nBu kod bir daha gösterilmez.")
         .setCancelable(false)
@@ -130,7 +130,7 @@ fun Activity.forgotPin(after: (() -> Unit)? = null) {
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
         hint = "XXXX-XXXX"
     }
-    AlertDialog.Builder(this, Look.dialogTheme)
+    Pencere(this)
         .setTitle("Kurtarma kodu")
         .setMessage("PIN konurken gösterilen 8 haneli kodu yaz. Kod yoksa tek yol uygulamayı silip yeniden kurmak (ayarlar silinir).")
         .setView(fieldBox(et))

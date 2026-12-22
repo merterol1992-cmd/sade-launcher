@@ -55,7 +55,7 @@ class ScheduleActivity : PageActivity() {
     /** Sırasıyla: günler → başlangıç → bitiş → mod. existing null ise yeni dilim. */
     private fun edit(existing: Slot?) {
         val checked = BooleanArray(7) { existing?.has(it) ?: (it < 5) }
-        AlertDialog.Builder(this, Look.dialogTheme)
+        Pencere(this)
             .setTitle("Günler")
             .setMultiChoiceItems(arrayOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"), checked) { _, w, c -> checked[w] = c }
             .setNegativeButton("Vazgeç", null)

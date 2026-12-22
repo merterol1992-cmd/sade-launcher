@@ -286,7 +286,7 @@ class MainActivity : BaseActivity() {
             val was = Db.flagStr("installAt")
             if (was != fit) {
                 Db.setFlagStr("installAt", fit)
-                if (was.isNotEmpty() && Db.flag("setupDone")) android.app.AlertDialog.Builder(this, Look.dialogTheme)
+                if (was.isNotEmpty() && Db.flag("setupDone")) Pencere(this)
                     .setTitle("Önceki ayarların geri geldi")
                     .setMessage("Uygulama yeniden kurulunca Android, Google yedeğindeki ayarlarını kendiliğinden geri yükledi: tema, planın, Ahiret Yolum kayıtların. Bu yüzden tanıtım ve sorular baştan gelmedi.\n\nİzinler yedeklenmez; eksik olanlar için kırmızı satıra dokun.")
                     .setPositiveButton("Tamam", null).show()
@@ -491,7 +491,7 @@ class MainActivity : BaseActivity() {
     private fun addPageMenu() {
         val h = hiddenPages()
         if (h.isEmpty()) return
-        choose("Sayfa ekle\nSıra ve gizleme: Ayarlar › Tema ve ana ekran › Sayfalar", h.map { Pages.NAMES[it] ?: "" }) { w ->
+        choose("Sayfa ekle\nSıra ve gizleme: Ayarlar › Görünüm › Tema ve ana ekran › Sayfalar", h.map { Pages.NAMES[it] ?: "" }) { w ->
             Tips.enablePage(h[w]); build()
         }
     }
@@ -652,7 +652,7 @@ class MainActivity : BaseActivity() {
         }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
         // tek özet satırı: mod · bildirim · Ahiret Yolum (dokununca seçenekler)
-        modeTv = small(status, 13f, Look.gray) { summaryMenu() }
+        modeTv = small(status, 13f, Look.gray) { summaryMenu() }.apply { maxLines = 2; setLineSpacing(0f, 1.15f) }
         notifTv = small(status, 13f, Look.gray) { goLogical(P_TODAY) }.apply { visibility = View.GONE }
         yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }.apply { visibility = View.GONE }
         // keşif ipucu: dokun → ilgili yere git · uzun bas → bir daha gösterme
@@ -828,7 +828,7 @@ class MainActivity : BaseActivity() {
     /** Servis ayarda açık ama çalışmıyor: kapatıp açmak ve bir daha olmaması için kilit + otomatik başlatma */
     private fun stuckHelp() {
         val xi = Perms.isXiaomi()
-        android.app.AlertDialog.Builder(this, Look.dialogTheme)
+        Pencere(this)
             .setTitle("Odak servisi takıldı")
             .setMessage("Arka planı temizleyince telefon Sadece Telefon'u kapattı; Android de servisi \"hatalı çalışıyor\" diye bıraktı.\n\n" +
                 "Şimdi: Erişilebilirlik'te \"Sadece Telefon · Odak\"ı kapatıp yeniden aç.\n\n" +
@@ -1569,7 +1569,7 @@ class MainActivity : BaseActivity() {
             // günlük Serbest bütçesi
             val left = if (loosening) Kapi.freeLeft() else Int.MAX_VALUE
             if (loosening && left <= 0) {
-                android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Bugünkü Serbest süren bitti")
+                Pencere(this).setTitle("Bugünkü Serbest süren bitti")
                     .setMessage("${Kapi.NAMES[Kapi.tempo]} tempoda günde ${Kapi.budget()} dk Serbest moda geçebilirsin; bugünkü süre doldu. Planın kendi serbest saatleri ayrı. Gerçekten gerekiyorsa uygulamanın bekleme ekranında \"Acil işim var · 5 dk\" var.")
                     .setPositiveButton("Tamam", null).show()
                 return@choose

@@ -128,7 +128,7 @@ class FikirActivity : BaseActivity() {
         }
         setContentView(col)
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(label("Gelen kutusuna", 26f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(pageTitle("Gelen kutusuna"), LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_mic); setColorFilter(Look.fg)
             setPadding(dp(14), dp(14), dp(14), dp(14))

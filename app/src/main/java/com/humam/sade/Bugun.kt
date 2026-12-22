@@ -121,7 +121,7 @@ object YolBugun {
         val ch = choices()
         val cur = picks().map { it.k }.toSet()
         val checked = BooleanArray(ch.size) { ch[it].first in cur }
-        AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle("Ahiret Yolu'ndan bugüne")
             .setMultiChoiceItems(ch.map { it.second }.toTypedArray(), checked) { _, i, v -> checked[i] = v }
             .setNegativeButton("Vazgeç", null)

@@ -179,7 +179,7 @@ object EzberUi {
             show.setOnClickListener { a.buzz(); tv.text = body; show.visibility = android.view.View.GONE }
         }
         val sv = ScrollView(a).apply { addView(col) }
-        val d = AlertDialog.Builder(a, Look.dialogTheme).setTitle(e.name).setView(sv)
+        val d = Pencere(a).setTitle(e.name).setView(sv)
         if (e.learned) {
             d.setPositiveButton("Tamam") { _, _ -> review(e, true); done() }
             d.setNegativeButton("Zorlandım") { _, _ -> review(e, false); done() }
@@ -210,7 +210,7 @@ object EzberUi {
             done()
         }
         opts += "Sil" to {
-            AlertDialog.Builder(a, Look.dialogTheme).setTitle("${e.name} silinsin mi?").setNegativeButton("Vazgeç", null)
+            Pencere(a).setTitle("${e.name} silinsin mi?").setNegativeButton("Vazgeç", null)
                 .setPositiveButton("Sil") { _, _ -> snapshot("${e.name}: silindi"); val l = Yol.ezberler(); l.removeAll { it.id == e.id }; Yol.saveEzber(l); done() }.show()
         }
         a.choose(e.name, opts.map { it.first }) { opts[it].second() }
@@ -230,7 +230,7 @@ fun Activity.askLong(title: String, initial: String, skippable: Boolean = true, 
         setTextColor(Look.fg); setHintTextColor(Look.gray); textSize = 16f * Look.scale; hint = "Yapıştırabilir ya da yazabilirsin"
     }
     val box = LinearLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(et, LinearLayout.LayoutParams(-1, -2)) }
-    AlertDialog.Builder(this, Look.dialogTheme).setTitle(title).setView(box)
+    Pencere(this).setTitle(title).setView(box)
         .apply { if (skippable) setNegativeButton("Geç") { _, _ -> onOk("") } else setNegativeButton("Vazgeç", null) }
         .setPositiveButton("Tamam") { _, _ -> onOk(et.text.toString()) }
         .show()
@@ -254,7 +254,7 @@ class EzberActivity : BaseActivity() {
     private fun render() {
         body.removeAllViews()
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(label("Ezberlerim", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(pageTitle("Ezberlerim"), LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(label("+ Ekle", 16f, Look.accent).apply { setPadding(dp(12), dp(8), 0, dp(8)); setOnClickListener { buzz(); EzberUi.add(this@EzberActivity) { render() } } })
         body.addView(head)
         EzberUi.undo?.let { u ->

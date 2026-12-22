@@ -72,7 +72,7 @@ object Yazi {
         val n = Db.flagInt("yaziUsed")
         if (n >= 2) { go(); return }
         Db.setFlagInt("yaziUsed", n + 1)
-        android.app.AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle("Yazıya çevir")
             .setMessage("Kalemle yazdıkların resim olarak Google Lens'e gönderilir (uygulamamız internete bağlanmaz; tanımayı Lens yapar).\n\nLens'te: Metin › Tümünü seç › Kopyala. Sonra buraya dön; metni not ya da görev olarak eklerim.\n\nİpucu: harfleri ayrık ve büyük yazarsan daha iyi okur.")
             .setNegativeButton("Vazgeç", null)
@@ -148,7 +148,7 @@ object Yazi {
             setText(text); minLines = 3; gravity = Gravity.TOP or Gravity.START
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
-        android.app.AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle("Okunan yazı · düzeltebilirsin")
             .setView(a.fieldBox(et))
             .setNegativeButton("Vazgeç", null)
@@ -182,7 +182,7 @@ object Yazi {
 
     /** Not yazarken el yazısı: Gboard'un el yazısı düzeni internetsiz çalışır. */
     fun handwritingTip(a: Activity) {
-        android.app.AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle("El yazısıyla yaz")
             .setMessage("Gboard klavyesi parmakla yazdığını internetsiz yazıya çevirir.\n\n1. Klavyede ⚙ (Ayarlar) › Diller › Türkçe\n2. Düzenlerden \u201cEl yazısı\u201du işaretle, Bitti\n3. Yazarken klavyedeki 🌐 tuşuyla el yazısına geç\n\nKlavyen Gboard değilse önce Gboard'u seç.")
             .setNegativeButton("Tamam", null)

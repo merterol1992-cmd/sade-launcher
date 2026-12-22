@@ -202,7 +202,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     private fun startScreen() {
         view.removeAllViews()
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(28), a.dp(32), a.dp(28), a.dp(32)) }
-        col.addView(a.label("Kur'an-ı Kerim", 30f).apply { typeface = Look.thin; setPadding(0, 0, 0, a.dp(20)) })
+        col.addView(a.pageTitle("Kur'an-ı Kerim").apply { setPadding(0, 0, 0, a.dp(20)) })
         val pdf = Db.flag("kuranPdf") && quranDoc() != null
         val m = Db.flagInt("qtMode").coerceIn(0, 2)
         val p = Db.flagInt("qtPage").coerceAtLeast(1)

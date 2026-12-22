@@ -142,7 +142,8 @@ class BoardEditor(
             dock.elevation = dp(8).toFloat()
             stage.post { positionFloat() }
         } else {
-            dock.background = android.graphics.drawable.ColorDrawable(Look.bg)
+            // zeminden ayrılan ince bir yüzey: çubuğun nerede bittiği belli olsun
+            dock.background = KartPage.round(a, 18, Look.card, Look.cardStroke)
             dock.elevation = 0f; dock.translationX = 0f; dock.translationY = 0f
         }
         padBody()
@@ -339,10 +340,11 @@ class BoardEditor(
         icon("select", "Seç: kutu çizerek", { canvasView.mode == BoardView.SELECT }) { setMode(BoardView.SELECT) }
         icon("move", "Taşı", { canvasView.mode == BoardView.MOVE }) { setMode(BoardView.MOVE) }
         icon("fill", "Boya kovası", { canvasView.mode == BoardView.FILL }) { setMode(BoardView.FILL); fillMenu(it) }
-        icon("note", "Not ekle") { editNote(null) }
-        icon("image", "Resim ekle") { pickImage() }
         icon("pad", "Yazma alanı: büyük yaz, küçük yerleşsin", { pad != null }) { togglePad() }
-        icon("lens", "El yazısını metne çevir (Google Lens)") { Yazi.start(a, allInk()) }
+        // seyrek kullanılanlar tek düğmede, adlarıyla
+        icon("plus", "Ekle: not, resim, el yazısını çevir") {
+            a.choose("Panoya ekle", listOf("Not", "Resim", "El yazısını metne çevir (Google Lens)")) { w -> when (w) { 0 -> editNote(null); 1 -> pickImage(); else -> Yazi.start(a, allInk()) } }
+        }
         colorBtn = a.label("", 1f)
         // araçlar ve renkler altta: başparmakla ulaşmak kolay
 
@@ -404,7 +406,7 @@ class BoardEditor(
         if (hasInk) opts += "Yazıya çevir (Google Lens)"
         opts += "Sil"
         val n = sel.strokes.size + sel.items.size
-        val dlg = android.app.AlertDialog.Builder(a, Look.dialogTheme)
+        val dlg = Pencere(a)
             .setTitle(if (sel.items.isEmpty()) "Seçilen yazı" else "Seçilenler ($n)")
             .setItems(opts.toTypedArray()) { _, w ->
                 chosen = true
@@ -480,7 +482,7 @@ class BoardEditor(
         for ((v, isOn) in toolBtns) {
             val on = isOn()
             (v.drawable as ToolIcon).apply { color = if (on) Look.bg else Look.fg; pen = pc }
-            v.background = if (on) android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(13).toFloat(); setColor(Look.fg) } else null
+            v.background = if (on) android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(13).toFloat(); setColor(Look.accent) } else null
         }
         for ((i, v) in dots.withIndex()) v.background = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.OVAL
@@ -741,7 +743,7 @@ class BoardEditor(
             gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
-        android.app.AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle(if (item == null) "Yeni not" else "Not")
             .setView(a.fieldBox(et))
             .setNegativeButton("Vazgeç", null)

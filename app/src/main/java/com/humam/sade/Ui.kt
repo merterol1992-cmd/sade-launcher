@@ -121,7 +121,9 @@ object Look {
     var font: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
     var thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
     var scale = 1f
-    var dialogTheme = android.R.style.Theme_DeviceDefault_Dialog_Alert
+    var dialogTheme = R.style.PencereKoyu
+    /** Pencere ve alttan açılan menülerin zemini */
+    val pane get() = if (light) Color.WHITE else Color.rgb(22, 22, 24)
     var card = Color.rgb(20, 20, 20)
     /** Yalnızca ayarlarda "açık" durumunu göstermek için. */
     var accent = Color.rgb(77, 141, 255)
@@ -178,8 +180,7 @@ object Look {
                 accent = Color.rgb(77, 141, 255)
             }
         }
-        dialogTheme = if (light) android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
-        else android.R.style.Theme_DeviceDefault_Dialog_Alert
+        dialogTheme = if (light) R.style.PencereAcik else R.style.PencereKoyu
         font = Typeface.create(FONTS[Db.font.coerceIn(0, FONTS.size - 1)].second, Typeface.NORMAL)
         scale = floatArrayOf(0.88f, 1f, 1.15f)[Db.textSize.coerceIn(0, 2)]
     }
@@ -363,7 +364,7 @@ fun Activity.choose(title: String, items: List<String>, onPick: (Int) -> Unit) {
         background = GradientDrawable().apply {
             val r = dp(22).toFloat()
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            setColor(if (Look.light) Color.WHITE else Color.rgb(22, 22, 24))
+            setColor(Look.pane)
         }
     }
     col.addView(android.view.View(this).apply {
@@ -416,7 +417,7 @@ fun Activity.ask(title: String, initial: String, onOk: (String) -> Unit) {
         isSingleLine = true
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }
-    AlertDialog.Builder(this, Look.dialogTheme)
+    Pencere(this)
         .setTitle(title)
         .setView(fieldBox(et))
         .setNegativeButton("Vazgeç", null)
@@ -441,7 +442,7 @@ fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: B
     // force: ana ekrandaki kaçış kapıları (mod değiştirme) ayardan bağımsız her zaman bekletir
     if (!Db.slowSettings && !force) {
         if (quick) { onOk(); return }
-        AlertDialog.Builder(this, Look.dialogTheme)
+        Pencere(this)
             .setTitle(title)
             .apply { if (msg.isNotEmpty()) setMessage(msg) }
             .setNegativeButton("Vazgeç", null)
@@ -449,7 +450,7 @@ fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: B
             .show()
         return
     }
-    val d = AlertDialog.Builder(this, Look.dialogTheme)
+    val d = Pencere(this)
         .setTitle(title)
         .setMessage(msg)
         .setNegativeButton("Vazgeç", null)
@@ -486,7 +487,7 @@ fun Activity.askPin(title: String, forgot: Boolean = true, onCancel: (() -> Unit
         hint = "PIN"
     }
     var done = false
-    AlertDialog.Builder(this, Look.dialogTheme)
+    Pencere(this)
         .setTitle(title)
         .setView(fieldBox(et))
         .setNegativeButton("Vazgeç", null)
@@ -521,7 +522,7 @@ fun android.app.Activity.showWhy(pkg: String) {
     val mark = arrayOf("✓", "◐", "✕")
     val txt = lines.joinToString("\n\n") { (t, s) -> "${mark[s.coerceIn(0, 2)]}  $t" } +
         "\n\nÇıkış yolları: iş/ders oturumu (haktan düşmez) · hak dolunca bekleyip kısa ek süre · Akıllı plan › Soruları yeniden yanıtla."
-    android.app.AlertDialog.Builder(this, Look.dialogTheme)
+    Pencere(this)
         .setTitle(Apps.labelOf(this, pkg))
         .setMessage(txt)
         .setPositiveButton("Tamam", null)
@@ -542,7 +543,7 @@ fun Activity.stepper(title: String, sub: String, value: Int, min: Int, max: Int,
         setPadding(dp(22), dp(18), dp(22), dp(16))
         background = GradientDrawable().apply {
             val r = dp(22).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            setColor(if (Look.light) Color.WHITE else Color.rgb(22, 22, 24))
+            setColor(Look.pane)
         }
     }
     col.addView(label(title, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })

@@ -940,7 +940,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
                      else a.choose("Arapça yazı", listOf("Küçük", "Orta", "Büyük", "Çok büyük")) { k -> arSize = listOf(22, 26, 31, 37)[k]; rebuild() }
                 7 -> a.startActivity(Intent(a, FavActivity::class.java))
                 8 -> toPdf()
-                else -> android.app.AlertDialog.Builder(a, Look.dialogTheme).setTitle("Kullanım ve kaynak")
+                else -> Pencere(a).setTitle("Kullanım ve kaynak")
                     .setMessage("Mushaf: sayfa sabit bir resim gibidir. İki parmakla yakınlaş, sürükleyerek gez, çift dokun: yakınlaş/geri.\nSayfa alttaki oklarla çevrilir (‹ sonraki, › önceki; basılı tut: 10 sayfa). Sayfa numarasına dokun: sayaçla git.\n\nAyraç: Kur'an (yeşil) ve meal (turuncu) hatmi ayrı; ayracı ileri taşıyınca okuduğun sayfa sayısı sorulur ve Ahiret Yolum'a eklenir. Kur'an açılınca ayracın olduğu sayfa gelir. 3 serbest ayraç da koyabilirsin.\n\nAyete uzun bas: meali, favori, paylaş, kopyala, ezber.\n\nArapça metin ve sayfa düzeni: Türkiye mushafı (Muhammet Abay hazırlığı).\nMeal: Elmalılı Hamdi Yazır, sadeleştirilmiş.\nYazı tipi: Amiri Quran (SIL Open Font License).")
                     .setPositiveButton("Tamam", null).show()
             }

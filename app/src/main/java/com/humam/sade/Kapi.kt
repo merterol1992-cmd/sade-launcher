@@ -68,12 +68,12 @@ object Kapi {
             val left = acilLeft()
             val why = if (kind == "bp") "Kararlı tempoda bugünlük plan günde bir kez gevşetilebilir." else "Kararlı tempoda bugün $CAP kez gevşettin."
             if (left <= 0) {
-                AlertDialog.Builder(a, Look.dialogTheme).setTitle(title)
+                Pencere(a).setTitle(title)
                     .setMessage("$why Bu ayın acil durum hakları da bitti. Yarın yeniden açılır.\n\nKendi sözün: “${Smart.myWhy().ifEmpty { "—" }}”")
                     .setPositiveButton("Tamam", null).show()
                 return
             }
-            AlertDialog.Builder(a, Look.dialogTheme).setTitle(title)
+            Pencere(a).setTitle(title)
                 .setMessage("$why Gerçekten acilse acil durum hakkını kullanabilirsin (bu ay $left hakkın var). Planı değiştirmez; seçtiğin süre için askıya alır.")
                 .setNegativeButton("Vazgeç", null)
                 .setPositiveButton("Acil durum") { _, _ -> acil(a) }.show()
@@ -101,7 +101,7 @@ object Kapi {
             et = a.styleField(EditText(a)).apply { hint = "ör. yarınki toplantı için dosyaya bakmam lazım"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
             box.addView(a.fieldBox(et))
         }
-        val d = AlertDialog.Builder(a, Look.dialogTheme).setTitle(title).setView(box)
+        val d = Pencere(a).setTitle(title).setView(box)
             .setNegativeButton("Vazgeç", null).setPositiveButton("Onayla", null).create()
         d.show()
         val btn = d.getButton(AlertDialog.BUTTON_POSITIVE) ?: return
@@ -153,7 +153,7 @@ object Kapi {
             return
         }
         pending()?.let { p ->
-            AlertDialog.Builder(a, Look.dialogTheme).setTitle("Bekleyen bir istek var")
+            Pencere(a).setTitle("Bekleyen bir istek var")
                 .setMessage("“${p.label}” isteğin bekliyor. Aynı anda tek istek olabilir; önce onu onayla ya da vazgeç (Planım).")
                 .setPositiveButton("Tamam", null).show()
             return
@@ -170,7 +170,7 @@ object Kapi {
     fun confirmPending(a: Activity, done: () -> Unit) {
         val p = pending() ?: return
         if (!p.ready()) return
-        AlertDialog.Builder(a, Look.dialogTheme).setTitle(p.label)
+        Pencere(a).setTitle(p.label)
             .setMessage("Dün bunu istedin" + (if (p.why.isNotEmpty()) ": “${p.why}”" else "") + ".\n\nŞimdi sakin kafayla: hâlâ istiyor musun?")
             .setNegativeButton("Vazgeçtim") { _, _ -> clearPending(); Db.logInc("kapiCancel"); a.toast("İstek iptal edildi"); done() }
             .setPositiveButton("Evet, uygula") { _, _ ->
@@ -203,7 +203,7 @@ object Kapi {
     fun acil(a: Activity, done: (() -> Unit)? = null) {
         if (acilLeft() <= 0) { a.toast("Bu ayın acil durum hakları bitti"); return }
         if (sleepNow()) {
-            AlertDialog.Builder(a, Look.dialogTheme).setTitle("Uyku saatindesin")
+            Pencere(a).setTitle("Uyku saatindesin")
                 .setMessage("Acil durum hakkı uykuda kullanılamaz. Gerekiyorsa uygulamanın bekleme ekranında \"Acil işim var · 5 dk\" var; arama ve rehber her zaman açık.")
                 .setPositiveButton("Tamam", null).show()
             return
@@ -306,14 +306,14 @@ object Kapi {
      */
     fun nightFree(a: Activity, onOk: (Int) -> Unit) {
         if (tempo > 0) {
-            AlertDialog.Builder(a, Look.dialogTheme).setTitle("Uyku saatindesin")
+            Pencere(a).setTitle("Uyku saatindesin")
                 .setMessage("${NAMES[tempo]} tempoda uyku saatinde Serbest moda geçilmez. Gerçekten gerekiyorsa uygulamanın bekleme ekranında \"Acil işim var · 5 dk\" var. Arama ve rehber her zaman açık.\n\nKendi sözün: \u201c${Smart.myWhy().ifEmpty { "—" }}\u201d")
                 .setPositiveButton("Tamam", null).show()
             return
         }
         val last = Db.flagStr("kapiNight").toLongOrNull() ?: 0L
         if (System.currentTimeMillis() - last < 12 * 3_600_000L) {
-            AlertDialog.Builder(a, Look.dialogTheme).setTitle("Bu gecenin hakkı kullanıldı")
+            Pencere(a).setTitle("Bu gecenin hakkı kullanıldı")
                 .setMessage("Uyku saatinde gecede bir kez, en çok 15 dk Serbest. Gerekirse uygulamada 5 dk acil var.").setPositiveButton("Tamam", null).show()
             return
         }

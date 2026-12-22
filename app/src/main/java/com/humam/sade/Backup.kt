@@ -348,13 +348,13 @@ fun android.app.Activity.restoreBackup(uri: Uri, wait: Int = 5) {
         val at = Backup.metaAt(applicationContext, uri)
         runOnUiThread {
             if (at == null) {
-                android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Bu dosya yüklenemez")
+                Pencere(this).setTitle("Bu dosya yüklenemez")
                     .setMessage("Bu bir Sadece Telefon yedeği değil. Yedek dosyalarının adı \"SadeceTelefon-yedek-tarih.zip\" diye başlar; İndirilenler › SadeceTelefon klasöründe durur.")
                     .setPositiveButton("Tamam", null).show()
                 return@runOnUiThread
             }
             val date = if (at > 0) SimpleDateFormat("d MMMM yyyy · HH:mm", Locale("tr")).format(Date(at)) else "tarihi bilinmeyen"
-            android.app.AlertDialog.Builder(this, Look.dialogTheme)
+            Pencere(this)
                 .setTitle("Yedek bulundu")
                 .setMessage("$date yedeği yüklensin mi?\n\nAyarlar, tema, görevler, Ahiret Yolum kayıtları ve ezberler geri gelir; şimdiki veriler silinir. Uygulama yeniden başlar.")
                 .setNegativeButton("Vazgeç", null)
@@ -366,7 +366,7 @@ fun android.app.Activity.restoreBackup(uri: Uri, wait: Int = 5) {
                             .onFailure { err = it }.getOrDefault(false)
                         runOnUiThread {
                             if (!ok) {
-                                android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("Geri yüklenemedi")
+                                Pencere(this).setTitle("Geri yüklenemedi")
                                     .setMessage(err?.let { "Yedek okunurken hata oldu:\n${it.javaClass.simpleName}: ${it.message ?: ""}" } ?: (Backup.lastError ?: "Dosya açılamadı."))
                                     .setPositiveButton("Tamam", null).show()
                                 return@runOnUiThread

@@ -58,6 +58,7 @@ class ToolIcon(ctx: Context, kind: String) : Drawable() {
                 c.drawPath(path(9f, 6.5f, 12f, 3.5f, 15f, 6.5f), p) }
             "lens" -> { for (q in 0..3) { c.save(); c.rotate(90f * q, 12f, 12f); c.drawPath(path(3.5f, 8f, 3.5f, 3.5f, 8f, 3.5f), p); c.restore() }
                 c.drawLine(8f, 8.5f, 16f, 8.5f, p); c.drawLine(12f, 8.5f, 12f, 16.5f, p) }
+            "plus" -> { c.drawCircle(12f, 12f, 8.5f, p); c.drawLine(12f, 8f, 12f, 16f, p); c.drawLine(8f, 12f, 16f, 12f, p) }
             "grip" -> for (x in intArrayOf(9, 15)) for (y in intArrayOf(6, 12, 18)) c.drawCircle(x.toFloat(), y.toFloat(), 1.5f, fp)
         }
         c.restore()
@@ -68,7 +69,7 @@ class ToolIcon(ctx: Context, kind: String) : Drawable() {
         if (pen == 0) return
         val r = RectF(x, 19.6f, 20f, 23f)
         fp.color = pen; c.drawRoundRect(r, 1.7f, 1.7f, fp)
-        val w = p.strokeWidth; p.strokeWidth = 0.8f; p.color = Color.argb(150, 140, 140, 140); c.drawRoundRect(r, 1.7f, 1.7f, p); p.strokeWidth = w
+        val w = p.strokeWidth; val dark = Color.luminance(pen) < 0.08f && !Look.light; p.strokeWidth = if (dark) 1.2f else 0.8f; p.color = if (dark) Color.rgb(200, 200, 205) else Color.argb(150, 140, 140, 140); c.drawRoundRect(r, 1.7f, 1.7f, p); p.strokeWidth = w
         p.color = color; fp.color = color
     }
 }

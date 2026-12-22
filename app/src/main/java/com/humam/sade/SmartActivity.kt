@@ -464,7 +464,7 @@ class SmartActivity : BaseActivity() {
                     .sortedBy { Apps.labelOf(this@SmartActivity, it).lowercase(java.util.Locale("tr")) }
                 val names = apps.map { Apps.labelOf(this@SmartActivity, it) }.toTypedArray()
                 val checked = apps.map { it in prof.needed }.toBooleanArray()
-                android.app.AlertDialog.Builder(this@SmartActivity, Look.dialogTheme)
+                Pencere(this@SmartActivity)
                     .setTitle("Gerekli uygulamalar")
                     .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
                     .setNegativeButton("Vazgeç", null)
@@ -732,7 +732,7 @@ class SmartActivity : BaseActivity() {
             else {
                 val left = ((pd.readyAt - System.currentTimeMillis()) / 3_600_000L).toInt().coerceAtLeast(0)
                 bigAction("Bekleyen istek: ${pd.label}", "${left + 1} saat içinde onayına sunulacak. Vazgeçmek için dokun.") {
-                    android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle("İstekten vazgeç?").setMessage(pd.label)
+                    Pencere(this).setTitle("İstekten vazgeç?").setMessage(pd.label)
                         .setNegativeButton("Beklesin", null).setPositiveButton("Vazgeç") { _, _ -> Kapi.clearPending(); Db.logInc("kapiCancel"); render() }.show()
                 }
             }

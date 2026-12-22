@@ -16,7 +16,7 @@ class LockActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(40)) }
-        col.addView(label("Bu kartı kilitle", 28f).apply { typeface = Look.thin; setPadding(0, 0, 0, dp(16)) })
+        col.addView(pageTitle("Bu kartı kilitle").apply { setPadding(0, 0, 0, dp(16)) })
         val xi = Perms.isXiaomi()
         val steps = if (xi) listOf(
             "Son uygulamalar tuşuna bas (kare tuş ya da alttan yukarı kaydırıp bekle).",

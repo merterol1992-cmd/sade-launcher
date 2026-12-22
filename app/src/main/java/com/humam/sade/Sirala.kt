@@ -78,7 +78,7 @@ object Sirala {
             }
             rows.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = a.dp(8) })
         }
-        AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle(title)
             .setView(ScrollView(a).apply { addView(col) })
             .setNegativeButton("Vazgeç", null)

@@ -57,30 +57,12 @@ class YolPage(private val a: Activity) {
 
         // başlık
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(a.label("Ahiret Yolum", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        head.addView(a.label("Hikâyem", 14f, G).apply {
-            setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
-            setOnClickListener { a.buzz(); StoryActivity.open(a) }
-        })
-        head.addView(a.label("Rapor", 14f, Look.gray).apply {
-            setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
-            setOnClickListener { openRapor() }
-        })
-        head.addView(Gosterge.editButton(a, "Ahiret Yolum", "ygOrder", "yol", YG_NAMES.toList(), emptySet()) { refresh() }.apply { (this as android.widget.TextView).textSize = 14f })
-        head.addView(a.label("  ⚙", 16f, Look.gray).apply {
-            setPadding(a.dp(8), a.dp(12), 0, a.dp(12))
-            setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "yol")) }
+        head.addView(a.pageTitle("Ahiret Yolum"), LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.label("⋯", 24f, Look.gray).apply {
+            contentDescription = "Ahiret Yolum menüsü"
+            setPadding(a.dp(16), a.dp(4), a.dp(4), a.dp(8)); setOnClickListener { a.buzz(); topMenu() }
         })
         list.addView(head)
-        // öğren: namaz, dualar, mübarek zamanlar
-        list.addView(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            for ((t, k) in (if (Db.simpleUi) listOf("Dualar" to "dua") else listOf("Dualar" to "dua", "Mübarek günler" to "zaman", "On Tavsiye" to "benna") + if (Yol.flag("duaDefter", false)) listOf("Dua defterim" to "defter") else emptyList()))
-                addView(a.label(t, 13f, G).apply {
-                    setPadding(0, a.dp(2), a.dp(16), a.dp(4))
-                    setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, k)) }
-                })
-        }) })
 
         // ilk açılışta anket (yeni kullanıcı); mevcut kullanıcıya davet kartı
         if (!Ahiret.done) {
@@ -98,6 +80,16 @@ class YolPage(private val a: Activity) {
         // en üstte: bugün
         area = "genel"
         bugunBlock(o)
+        // öğren: namaz, dualar, mübarek zamanlar
+        list.addView(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(12), 0, 0)
+            for ((t, k) in (if (Db.simpleUi) listOf("Dualar" to "dua") else listOf("Dualar" to "dua", "Mübarek günler" to "zaman", "On Tavsiye" to "benna") + if (Yol.flag("duaDefter", false)) listOf("Dua defterim" to "defter") else emptyList()))
+                addView(a.label(t, 13f, G).apply {
+                    setPadding(a.dp(12), a.dp(7), a.dp(12), a.dp(7)); background = KartPage.round(a, 14, 0, Look.cardStroke)
+                    setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, k)) }
+                })
+        }) })
+
 
         val simple = Db.simpleUi
         // bu hafta: yana kayan kartlar (öneri / hedef / mübarek gün / sünnet / On Tavsiye) — gelişmiş görünümde
@@ -173,18 +165,20 @@ class YolPage(private val a: Activity) {
                 setOnClickListener { Yol.edit { it.remove("niyetOk"); it.remove("tq") }; refresh() }
             }, lp(0))
         }
-        if (!simple) list.addView(a.label("Muhasebe  ›", 15f, Look.gray).apply {
-            setPadding(0, a.dp(24), 0, a.dp(8))
-            setOnClickListener { a.startActivity(Intent(a, WeekActivity::class.java)) }
-        })
-        list.addView(a.label(if (simple) "Gelişmiş görünüm: haftalık kartlar, mübarek günler, muhasebe  ›" else "Sade görünüm  ›", 14f, Look.gray).apply {
-            setPadding(0, a.dp(if (simple) 24 else 8), 0, a.dp(8))
-            setOnClickListener { a.buzz(); Db.setFlag("simpleUi", !simple); refresh() }
-        })
-        if (Ahiret.done) list.addView(a.label("Planı yeniden kur  ›", 15f, Look.gray).apply {
-            setPadding(0, a.dp(8), 0, a.dp(8))
-            setOnClickListener { a.startActivity(Intent(a, AhiretActivity::class.java)) }
-        })
+    }
+
+    /** Sayfanın bütün işleri tek menüde: başlık satırında yalnız ⋯ durur */
+    private fun topMenu() {
+        val simple = Db.simpleUi
+        val acts = listOfNotNull<Pair<String, () -> Unit>>(
+            "Rapor" to { openRapor() },
+            "Hikâyem" to { StoryActivity.open(a) },
+            "Muhasebe" to { a.startActivity(Intent(a, MuhasebeActivity::class.java)) },
+            "Bölümleri düzenle" to { Gosterge.editor(a, "Ahiret Yolum", "ygOrder", "yol", YG_NAMES.toList(), emptySet()) { refresh() } },
+            (if (simple) "Gelişmiş görünüm (haftalık kartlar, mübarek günler)" else "Sade görünüm") to { Db.setFlag("simpleUi", !simple); refresh() },
+            if (Ahiret.done) "Planı yeniden kur" to { a.startActivity(Intent(a, AhiretActivity::class.java)) } else null,
+            "Ayarlar" to { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "yol")) })
+        a.choose("Ahiret Yolum", acts.map { it.first }) { acts[it].second() }
     }
 
     /** Grup başlığı: büyük yeşil başlık, kapalıyken tek satır özet. Döndürür: açık mı */
@@ -1171,7 +1165,7 @@ class YolPage(private val a: Activity) {
 
     private fun showBenna() {
         val msg = Yol.BENNA.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n\n")
-        AlertDialog.Builder(a, Look.dialogTheme)
+        Pencere(a)
             .setTitle("On Tavsiye — Hasan el-Bennâ")
             .setMessage(msg + "\n\n(Anlam olarak aktarılmıştır.)")
             .setPositiveButton("Tamam", null)
@@ -1186,7 +1180,7 @@ class YolPage(private val a: Activity) {
             setText(cur.toString()); setSelection(text.length)
         }
         val box = LinearLayout(a).apply { setPadding(a.dp(20), a.dp(8), a.dp(20), 0); addView(et, LinearLayout.LayoutParams(MATCH, WRAP)) }
-        AlertDialog.Builder(a, Look.dialogTheme).setTitle(title).setView(box)
+        Pencere(a).setTitle(title).setView(box)
             .setPositiveButton("Tamam") { _, _ -> et.text.toString().toIntOrNull()?.let { onOk(it.coerceIn(0, 100000)) } }
             .setNegativeButton("İptal", null).show()
     }

@@ -32,8 +32,8 @@ object Gosterge {
         Tip("oneriler", "Öneriler", "Muhasebe", false, false),
         Tip("ozet", "Toplam süre", "Telefon", true),
         Tip("gunler", "Günler grafiği", "Telefon", false),
-        Tip("kategori", "Nereye gitti (halka)", "Telefon", true),
-        Tip("uygulama", "Uygulama halkası", "Telefon", false),
+        Tip("kategori", "Nereye gitti", "Telefon", true),
+        Tip("uygulama", "Uygulamalara göre", "Telefon", false),
         Tip("encok", "En çok kullanılanlar", "Telefon", false),
         Tip("saat", "Günün saatleri", "Telefon", false),
         Tip("kilit", "Kilit açma ve açılışlar", "Telefon", true),
@@ -181,13 +181,13 @@ object Gosterge {
         col.addView(a.label("Varsayılana dön", 14f, Look.gray).apply {
             setPadding(a.dp(4), a.dp(10), 0, a.dp(4))
             setOnClickListener {
-                a.buzz(); AlertDialog.Builder(a, Look.dialogTheme).setTitle("Varsayılana dönülsün mü?").setMessage("Sıra ve görünürlük ilk hâline döner; eklediğin göstergeler kaldırılır.")
+                a.buzz(); Pencere(a).setTitle("Varsayılana dönülsün mü?").setMessage("Sıra ve görünürlük ilk hâline döner; eklediğin göstergeler kaldırılır.")
                     .setNegativeButton("Vazgeç", null).setPositiveButton("Dön") { _, _ ->
                         Db.setFlagStr(key, ""); Db.setFlag("${key}Hs", false); if (page != null) Db.setFlagStr("gl_$page", ""); dlg?.dismiss(); onDone()
                     }.show()
             }
         })
-        dlg = AlertDialog.Builder(a, Look.dialogTheme).setTitle(title).setView(ScrollView(a).apply { addView(col) })
+        dlg = Pencere(a).setTitle(title).setView(ScrollView(a).apply { addView(col) })
             .setNegativeButton("Vazgeç", null).setPositiveButton("Bitti") { _, _ -> save(); onDone() }.show()
     }
 
@@ -423,16 +423,16 @@ object Gosterge {
             }
             "gunler" -> {
                 if (len == 1) {
-                    c.addView(HistView(a, cur.hours), LinearLayout.LayoutParams(-1, a.dp(84)))
+                    c.addView(HistView(a, cur.hours), LinearLayout.LayoutParams(-1, a.dp(104)))
                     if (cur.days.isNotEmpty()) {
                         val vals = prev.days.reversed().map { it.total } + cur.total
                         val labs = prev.days.reversed().map { dayFmt.format(it.start) } + dayFmt.format(cur.days[0].start)
                         hint("Son 8 gün" + if (nav != null) " · bir güne dokun:" else ":")
-                        c.addView(DaysView(a, vals, labs, 0L, nav?.let { n -> { i: Int -> n(0, off + vals.size - 1 - i) } }), LinearLayout.LayoutParams(-1, a.dp(80)).apply { topMargin = a.dp(6) })
+                        c.addView(DaysView(a, vals, labs, 0L, nav?.let { n -> { i: Int -> n(0, off + vals.size - 1 - i) } }), LinearLayout.LayoutParams(-1, a.dp(104)).apply { topMargin = a.dp(6) })
                     }
                 } else {
                     val ds = cur.days.reversed()
-                    c.addView(DaysView(a, ds.map { it.total }, ds.map { dayFmt.format(it.start) }, cur.avg, nav?.let { n -> { i: Int -> n(0, ds[i].back) } }), LinearLayout.LayoutParams(-1, a.dp(120)))
+                    c.addView(DaysView(a, ds.map { it.total }, ds.map { dayFmt.format(it.start) }, cur.avg, nav?.let { n -> { i: Int -> n(0, ds[i].back) } }), LinearLayout.LayoutParams(-1, a.dp(140)))
                     hint("Kesikli çizgi: günlük ortalama." + if (nav != null) " Bir güne dokununca o gün açılır." else "")
                     cur.data.maxByOrNull { it.total }?.let { pair("En yoğun gün", "${SimpleDateFormat("d MMM EEEE", tr).format(it.start)} · ${Usage.fmt(it.total)}") }
                 }
@@ -469,7 +469,7 @@ object Gosterge {
                 hint("Dokun: o uygulamanın son 14 günü.")
             }
             "saat" -> {
-                c.addView(HistView(a, cur.hours), LinearLayout.LayoutParams(-1, a.dp(84)))
+                c.addView(HistView(a, cur.hours), LinearLayout.LayoutParams(-1, a.dp(104)))
                 val peak = cur.hours.indices.maxByOrNull { cur.hours[it] } ?: 0
                 val night = listOf(23, 0, 1, 2, 3, 4).sumOf { cur.hours[it] }
                 if (cur.total > 0) pair("En yoğun saat", String.format(Locale.US, "%02d:00–%02d:00", peak, (peak + 1) % 24))
@@ -578,7 +578,7 @@ object Gosterge {
                 if (op > 0) box.addView(a.label("$op kez açıldı · oturum başına ${Usage.fmt(vals.sum() / op)}", 14f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) })
                 val lim = Policy.limitOf(pkg)
                 if (lim > 0) box.addView(a.label("Günlük sınır: $lim dk · ${ds.count { (it.perApp[pkg] ?: 0L) > lim * 60_000L }} gün aşıldı", 14f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) })
-                AlertDialog.Builder(a, Look.dialogTheme).setTitle(Apps.labelOf(a, pkg)).setView(box).setPositiveButton("Tamam", null)
+                Pencere(a).setTitle(Apps.labelOf(a, pkg)).setView(box).setPositiveButton("Tamam", null)
                     .setNeutralButton("Türü: ${Auto.kindName(Auto.reportKind(pkg))}") { _, _ ->
                         val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.COMM, Auto.NONE)
                         a.choose("${Apps.labelOf(a, pkg)} hangi türde sayılsın?\nHalka ve raporlar buna göre hesaplanır.", kinds.map { Auto.kindName(it) }) { i ->

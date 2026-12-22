@@ -53,7 +53,7 @@ class KartPage(private val a: Activity) {
         Kart.init(a)
         col.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(a.label("Kartlar", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(a.pageTitle("Kartlar"), LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(a.label("+ Deste", 15f, Look.accent).apply {
             setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8)); background = round(a, 18, 0, Look.accent)
             setOnClickListener { a.buzz(); newDeck(a) { refresh(); a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_DECK, it.id).putExtra(KartActivity.EXTRA_ADD, true)) } }
@@ -177,7 +177,7 @@ class KartPage(private val a: Activity) {
         acts += if (d.archived) "Arşivden çıkar" to { Kart.unarchive(d); a.toast("Arşivden çıktı, kaldığı yerden devam"); refresh() }
             else "Arşivle" to { Kart.archive(d); a.toast("Arşivlendi: günlük tekrara girmez"); refresh() }
         acts += "Sil" to {
-            android.app.AlertDialog.Builder(a, Look.dialogTheme).setTitle("${d.name} silinsin mi?").setMessage("${d.cards.size} kart ve tekrar geçmişi birlikte silinir. Yalnız ara vermek istiyorsan arşivle.")
+            Pencere(a).setTitle("${d.name} silinsin mi?").setMessage("${d.cards.size} kart ve tekrar geçmişi birlikte silinir. Yalnız ara vermek istiyorsan arşivle.")
                 .setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> Kart.decks.remove(d); Kart.save(); refresh() }.show(); Unit }
         a.choose("${d.name}\n${d.cards.size} kart", acts.map { it.first }) { acts[it].second() }
     }

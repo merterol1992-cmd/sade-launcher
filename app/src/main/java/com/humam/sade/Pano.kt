@@ -147,7 +147,7 @@ class PanoPage(private val a: Activity) {
         Boards.load(a)
         list.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(a.label("Pano", 30f).apply { typeface = Look.thin }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(a.pageTitle("Pano"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(a.label("+ yeni pano", 15f, Look.gray).apply {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
             setOnClickListener {
@@ -203,7 +203,7 @@ class PanoPage(private val a: Activity) {
             when (w) {
                 0 -> a.ask("Pano adı", b.name) { n -> if (n.isNotEmpty()) { b.name = n; Boards.save(); refresh() } }
                 1 -> if (i > 0) { Boards.list.removeAt(i); Boards.list.add(i - 1, b); Boards.save(); refresh() }
-                2 -> android.app.AlertDialog.Builder(a, Look.dialogTheme)
+                2 -> Pencere(a)
                     .setTitle("${b.name} silinsin mi?")
                     .setMessage("İçindeki resimler ve notlar da silinir.")
                     .setNegativeButton("Vazgeç", null)

@@ -145,7 +145,7 @@ object Konusma {
                 if (Db.pinOn) { text(a, c, "Ayarlar veli kilidinde. Bunu velinle konuşalım; zorlandığın yeri ona söyle.", 15.5f); c.addView(closeLink(a, close)); return }
                 text(a, c, "Silmeden önce, en çok zorlandığın yeri biraz gevşetelim. Değişiklik yarın başlar.", 15.5f)
                 flow(a, c, listOf(chip(a, "Gevşetilecekleri seç", true) { gevset(a, d, false, reload) }, chip(a, "Bir hafta rahat bırak", false) {
-                    AlertDialog.Builder(a, Look.dialogTheme).setTitle("Rahat hafta başlasın mı?").setMessage("7 gün boyunca kapalı uygulamalar bekleme ekranıyla açılır. Sayaçlar ve muhasebe çalışmaya devam eder; hafta bitince kurallar geri gelir. Hemen geçerli.")
+                    Pencere(a).setTitle("Rahat hafta başlasın mı?").setMessage("7 gün boyunca kapalı uygulamalar bekleme ekranıyla açılır. Sayaçlar ve muhasebe çalışmaya devam eder; hafta bitince kurallar geri gelir. Hemen geçerli.")
                         .setNegativeButton("Vazgeç", null).setPositiveButton("Başlat") { _, _ -> Rahat.start(); go(14) }.show()
                 }))
                 pendingList(a, c, reload)
@@ -243,7 +243,7 @@ object Konusma {
         if (ks.isEmpty()) { a.toast("Gevşetilecek bir kural bulamadım"); return }
         a.choose("Neyi gevşetelim?\nEn çok kullandıkların üstte. Değişiklik yarın başlar.", ks.map { it.text }) { w ->
             val k = ks[w]
-            val ok = { AlertDialog.Builder(a, Look.dialogTheme).setTitle("Emin misin?").setMessage("${k.text}\n\nYarın başlar; o zamana kadar vazgeçebilirsin.")
+            val ok = { Pencere(a).setTitle("Emin misin?").setMessage("${k.text}\n\nYarın başlar; o zamana kadar vazgeçebilirsin.")
                     .setNegativeButton("Vazgeç", null).setPositiveButton("Evet, yarın başlasın") { _, _ -> Db.logInc("loosen"); Bekleyen.add(k.item); a.toast("Yarın başlayacak"); reload() }.show(); Unit }
             if (wait) a.slowConfirm("Gevşetilsin mi?", k.text, 10, force = true) { ok() } else ok()
         }
