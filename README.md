@@ -73,3 +73,11 @@ Kenardan içe kaydır = geri, alttan yukarı = ana ekran, alttan yukarı kaydır
 GitHub Actions her `main` push'unda imzalı APK derler ve Release olarak yayınlar.
 Yerelde: Android Studio ile aç, *Run*. Gradle 8.7+, JDK 17.
 İmza anahtarı (`app/sade.keystore`) depoda; böylece her sürüm öncekinin üstüne kurulur ve ayarlar korunur.
+
+## Lisans
+
+GNU General Public License v3.0 (GPL-3.0). Kodu kullanan, değiştiren ve dağıtan herkes kendi sürümünü de aynı lisansla açık kaynak yapmak zorundadır. Ayrıntı: `LICENSE`.
+
+## İmza anahtarı
+
+İmza anahtarı ve şifreleri depoda tutulmaz; derleme GitHub Secrets'tan (`SIGN_KEYSTORE_B64`, `SIGN_STORE_PASS`, `SIGN_KEY_ALIAS`, `SIGN_KEY_PASS`) okur.

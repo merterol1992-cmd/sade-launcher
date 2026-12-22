@@ -30,7 +30,19 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-android-all-34
 
+      # imza anahtarı GitHub Secrets'tan (Settings › Secrets and variables › Actions); depoda durmaz
+      - name: İmza anahtarı
+        env:
+          KS: ${{ secrets.SIGN_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/sign.keystore"; echo "SIGN_KEYSTORE_FILE=$RUNNER_TEMP/sign.keystore" >> $GITHUB_ENV; echo "imza: secrets"
+          else echo "::warning::SIGN_KEYSTORE_B64 yok: depodaki eski anahtar kullanılıyor"; fi
+
       - name: Derle
+        env:
+          SIGN_STORE_PASS: ${{ secrets.SIGN_STORE_PASS }}
+          SIGN_KEY_ALIAS: ${{ secrets.SIGN_KEY_ALIAS }}
+          SIGN_KEY_PASS: ${{ secrets.SIGN_KEY_PASS }}
         run: gradle testReleaseUnitTest assembleRelease bundleRelease --no-daemon --stacktrace
 
       # testlerin çizdiği ekran görüntüleri (bekleme ekranı, pano, kartlar, favoriler): elle göz atmak için

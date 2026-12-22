@@ -26,12 +26,15 @@ android {
 
     // Sabit imza: her derleme aynı anahtarla imzalanır, böylece güncellemeler
     // eski sürümün üstüne kurulur ve ayarlar silinmez.
+    // Anahtar ve şifreler depoda durmaz: CI, GitHub Secrets'tan (SIGN_*) okur.
+    // Secrets henüz eklenmediyse geçiş için eski dosyaya düşer; secrets eklenince o dosya depodan silinecek.
     signingConfigs {
         create("sade") {
-            storeFile = file("sade.keystore")
-            storePassword = "sadesade"
-            keyAlias = "sade"
-            keyPassword = "sadesade"
+            val ks = System.getenv("SIGN_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+            storeFile = file(ks ?: "sade.keystore")
+            storePassword = System.getenv("SIGN_STORE_PASS")?.takeIf { it.isNotBlank() } ?: "sadesade"
+            keyAlias = System.getenv("SIGN_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "sade"
+            keyPassword = System.getenv("SIGN_KEY_PASS")?.takeIf { it.isNotBlank() } ?: "sadesade"
         }
     }
 
