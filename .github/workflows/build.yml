@@ -36,7 +36,7 @@ jobs:
           KS: ${{ secrets.SIGN_KEYSTORE_B64 }}
         run: |
           if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/sign.keystore"; echo "SIGN_KEYSTORE_FILE=$RUNNER_TEMP/sign.keystore" >> $GITHUB_ENV; echo "imza: secrets"
-          else echo "::warning::SIGN_KEYSTORE_B64 yok: depodaki eski anahtar kullanılıyor"; fi
+          else echo "::error::SIGN_KEYSTORE_B64 secret'ı yok"; exit 1; fi
 
       - name: Derle
         env:
