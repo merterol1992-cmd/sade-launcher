@@ -11,7 +11,8 @@ import android.graphics.RectF
 import android.graphics.drawable.Drawable
 
 /** Pano araçlarının çizgi simgeleri (24 birimlik ızgarada, tek kalınlık). pen: kalem ve fosforluda seçili rengi gösteren alt çizgi. */
-class ToolIcon(ctx: Context, private val kind: String) : Drawable() {
+class ToolIcon(ctx: Context, kind: String) : Drawable() {
+    var kind = kind; set(v) { field = v; invalidateSelf() }
     private val px = ctx.dp(24)
     var color = Look.fg; set(v) { field = v; invalidateSelf() }
     var pen = 0; set(v) { field = v; invalidateSelf() }
@@ -34,6 +35,7 @@ class ToolIcon(ctx: Context, private val kind: String) : Drawable() {
         when (kind) {
             "pen" -> { c.drawPath(path(4.5f, 16.5f, 5.6f, 12.4f, 15.4f, 2.6f, 18.9f, 6.1f, 9.1f, 15.9f, close = true), p); c.drawLine(12.9f, 5.1f, 16.4f, 8.6f, p); bar(c, 4f) }
             "marker" -> { c.drawPath(path(7f, 11f, 14f, 3f, 19f, 7.4f, 12f, 15.4f, close = true), p); c.drawPath(path(7f, 11f, 5.6f, 16.4f, 8.6f, 17f, 12f, 15.4f), p); bar(c, 4f) }
+            "eraseCut" -> { c.drawPath(path(3.5f, 14f, 12.5f, 5f, 19.5f, 12f, 12.5f, 19f, 8.5f, 19f, close = true), p); c.drawLine(8f, 9.5f, 15f, 16.5f, p); p.pathEffect = DashPathEffect(floatArrayOf(1.6f, 2.2f), 0f); c.drawLine(12.5f, 21f, 21.5f, 21f, p); p.pathEffect = null }
             "erase" -> { c.drawPath(path(3.5f, 14f, 12.5f, 5f, 19.5f, 12f, 12.5f, 19f, 8.5f, 19f, close = true), p); c.drawLine(8f, 9.5f, 15f, 16.5f, p); c.drawLine(12.5f, 19f, 20.5f, 19f, p) }
             "shape" -> { c.drawRoundRect(3.5f, 3.5f, 14f, 14f, 1.5f, 1.5f, p); c.drawCircle(15.3f, 15.3f, 5.2f, p) }
             "select" -> { p.pathEffect = DashPathEffect(floatArrayOf(3.1f, 3f), 0f); c.drawRoundRect(3.5f, 3.5f, 20.5f, 20.5f, 2f, 2f, p) }

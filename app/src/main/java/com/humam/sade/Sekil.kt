@@ -21,6 +21,38 @@ object Sekil {
         return false
     }
 
+    /**
+     * Normal silgi: çizginin silgi dairesine giren kısmı kesilir, kalan parçalar ayrı çizgi olur.
+     * Değmediyse null; tamamen silindiyse boş liste.
+     */
+    fun cut(s: Stroke, x: Float, y: Float, r: Float): List<Stroke>? {
+        if (s.fill || s.pts.size < 2) return null
+        val lim = r + s.width * 0.35f
+        if (x < s.box.left - lim || x > s.box.right + lim || y < s.box.top - lim || y > s.box.bottom + lim) return null
+        if (!near(s, x, y, r)) return null
+        val p = s.pts
+        // kesim yeri düzgün olsun: daireye yakın kısımlar sık noktalarla bölünür
+        val step = (lim / 3f).coerceAtLeast(1e-4f)
+        val d = ArrayList<Float>(p.size + 64)
+        d += p[0]; d += p[1]
+        var i = 2
+        while (i + 1 < p.size) {
+            val ax = p[i - 2]; val ay = p[i - 1]; val bx = p[i]; val by = p[i + 1]
+            val n = if (segDist(x, y, ax, ay, bx, by) < lim * 2) ceil(hypot(bx - ax, by - ay) / step).toInt().coerceIn(1, 400) else 1
+            for (k in 1..n) { d += ax + (bx - ax) * k / n; d += ay + (by - ay) * k / n }
+            i += 2
+        }
+        val out = ArrayList<Stroke>(); var run = ArrayList<Float>(); var cutAny = false
+        fun flush() { if (run.size >= 2) out += Stroke(s.color, s.width, s.alpha, run.toFloatArray()); run = ArrayList() }
+        var j = 0
+        while (j + 1 < d.size) {
+            if (hypot(d[j] - x, d[j + 1] - y) < lim) { cutAny = true; flush() } else { run += d[j]; run += d[j + 1] }
+            j += 2
+        }
+        flush()
+        return if (cutAny) out else null
+    }
+
     private fun segDist(x: Float, y: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
         val dx = bx - ax; val dy = by - ay; val l = dx * dx + dy * dy
         val t = if (l == 0f) 0f else (((x - ax) * dx + (y - ay) * dy) / l).coerceIn(0f, 1f)

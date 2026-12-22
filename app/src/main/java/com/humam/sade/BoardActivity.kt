@@ -317,10 +317,11 @@ class BoardEditor(
         }
         toolsBox = tools
         // her araç bir simge; adı basılı tutunca çıkar
-        fun icon(kind: String, name: String, on: () -> Boolean = { false }, click: (View) -> Unit) {
+        fun icon(kind: String, name: String, on: () -> Boolean = { false }, long: ((View) -> Unit)? = null, click: (View) -> Unit) {
             val v = android.widget.ImageView(a).apply {
                 scaleType = android.widget.ImageView.ScaleType.CENTER; setImageDrawable(ToolIcon(a, kind)); contentDescription = name; tooltipText = name
                 setOnClickListener { a.buzz(); click(this) }
+                if (long != null) setOnLongClickListener { a.buzz(); long(this); true }
             }
             toolBtns += v to on
             tools.addView(v, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
@@ -328,7 +329,10 @@ class BoardEditor(
         // dokununca araç seçilir ve küçük menüsü (kalınlık, renk, şekil) açılır
         icon("pen", "Kalem", { canvasView.mode == BoardView.PEN }) { setMode(BoardView.PEN); penMenu(it, "Kalem") }
         icon("marker", "Fosforlu kalem", { canvasView.mode == BoardView.MARKER }) { setMode(BoardView.MARKER); penMenu(it, "Fosforlu") }
-        icon("erase", "Silgi", { canvasView.mode == BoardView.ERASE }) { setMode(BoardView.ERASE) }
+        icon(if (canvasView.eraseCut) "eraseCut" else "erase", "Silgi (basılı tut: silgi türü)", { canvasView.mode == BoardView.ERASE }, { setMode(BoardView.ERASE); eraseMenu(it) }) {
+            if (canvasView.mode == BoardView.ERASE) eraseMenu(it) else setMode(BoardView.ERASE)
+        }
+        eraseBtn = toolBtns.last().first
         icon("undo", "Geri al") { canvasView.undo() }
         icon("redo", "İleri al") { canvasView.redo() }
         icon("shape", "Şekil", { canvasView.mode in BoardView.SHAPES }) { if (canvasView.mode !in BoardView.SHAPES) setMode(lastShape); shapeMenu(it) }
@@ -572,6 +576,18 @@ class BoardEditor(
         }
         title(box, "Kalınlık"); sizes(box)
         title(box, "Renk"); colors(box, close)
+    }
+
+    private var eraseBtn: android.widget.ImageView? = null
+    private fun eraseMenu(anchor: View) = popup(anchor) { box, _ ->
+        title(box, "Silgi")
+        chips(box, listOf("Normal silgi", "Çizgiyi sil"), { if (canvasView.eraseCut) 0 else 1 }) {
+            canvasView.eraseCut = it == 0; Db.setFlag("eraseCut", it == 0)
+            (eraseBtn?.drawable as? ToolIcon)?.kind = if (it == 0) "eraseCut" else "erase"
+        }
+        box.addView(a.label("Normal silgi değdiği yeri siler. Çizgiyi sil, dokunduğun çizginin tamamını siler.", 12f, Look.gray).apply { setPadding(dp(2), 0, 0, dp(10)) })
+        title(box, "Boyu")
+        chips(box, listOf("Küçük", "Orta", "Büyük"), { canvasView.eraseSize }) { canvasView.eraseSize = it; Db.setFlagInt("eraseSz", it + 1) }
     }
 
     private fun fillMenu(anchor: View) = popup(anchor) { box, close ->
@@ -851,6 +867,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     private val u: Float get() = width.toFloat().coerceAtLeast(1f)
     private val bgPaint = Paint().apply { color = Boards.bgColor(board) }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Boards.dotColor(board) }
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     /** Sağ alt tutamaçtan boyutlandırma */
     private var resizing = false
     private var shapeStart: Pair<Float, Float>? = null
@@ -919,8 +936,15 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         val cw = bw * u * zoom; val ch = bh * u * zoom
         // A4/A3 sayfası ortada; ekran ve sonsuz pano sola ve yukarı yaslı (solda boşluk olmaz)
         val fixed = Boards.fixedDims(board) != null
-        panX = if (cw <= width) (if (fixed) (width - cw) / 2 else 0f) else panX.coerceIn(width - cw, 0f)
-        panY = if (ch <= height) (if (fixed) (height - ch) / 2 else 0f) else panY.coerceIn(height - ch, 0f)
+        if (board.size == 5) {
+            // sonsuz pano: köşeye ve kenara rahat yaklaşılsın diye her yanda ekranın üçte biri kadar boşluk
+            val mx = width * 0.35f; val my = height * 0.35f
+            panX = panX.coerceIn(minOf(0f, width - cw) - mx, mx)
+            panY = panY.coerceIn(minOf(0f, height - ch) - my, my)
+        } else {
+            panX = if (cw <= width) (if (fixed) (width - cw) / 2 else 0f) else panX.coerceIn(width - cw, 0f)
+            panY = if (ch <= height) (if (fixed) (height - ch) / 2 else 0f) else panY.coerceIn(height - ch, 0f)
+        }
         viewM.reset(); viewM.postScale(zoom, zoom); viewM.postTranslate(panX, panY); viewM.invert(invM)
     }
 
@@ -1166,7 +1190,8 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         board.strokes.removeAll { same(it) }
         for (it in board.items) if (it.type == "ink") { val l = Ink.toBoard(it); if (l.any { s -> same(s) }) it.ink = it.ink.filterIndexed { i, _ -> !same(l[i]) } }
         // çizgilerin altına; daha büyük boyalı bir alanın içindeyse onun üstüne
-        board.strokes.add(board.strokes.indexOfLast { it.fill && it.box.contains(x, y) && Boards.inside(it, x, y) } + 1, f)
+        if (!Ink.putFill(board, f, x, y))
+            board.strokes.add(board.strokes.indexOfLast { it.fill && it.box.contains(x, y) && Boards.inside(it, x, y) } + 1, f)
         onChange?.invoke(); invalidate()
     }
 
@@ -1181,6 +1206,11 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         c.save()
         c.concat(viewM)
         if (fixed) c.drawRect(0f, 0f, bw * u, bh * u, bgPaint)
+        if (board.size == 5 && (panX > 0f || panY > 0f)) {
+            val d = resources.displayMetrics.density; val v = visible()
+            edgePaint.color = Boards.dotColor(board); edgePaint.strokeWidth = 1.5f * d / zoom
+            c.drawLine(0f, 0f, maxOf(0f, v.right) * u, 0f, edgePaint); c.drawLine(0f, 0f, 0f, maxOf(0f, v.bottom) * u, edgePaint)
+        }
         // ince nokta ızgarası (yalnızca görünen kısım)
         val vis = visible()
         val step = u / 20f
@@ -1194,6 +1224,11 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         }
         Boards.draw(context, c, board, width, if (mode == MOVE) selected else null, vis)
         drawLive(c, u, zoom)
+        if (eraseShow && mode == ERASE) {
+            val d = resources.displayMetrics.density
+            erasePaint.strokeWidth = 1.5f * d / zoom; erasePaint.color = Look.gray
+            c.drawCircle(eraseX * u, eraseY * u, eraseR() * u, erasePaint)
+        }
         padBox?.let { r ->
             val d = resources.displayMetrics.density
             val rr = RectF(r.left * u, r.top * u, r.right * u, r.bottom * u)
@@ -1446,11 +1481,11 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
 
     private fun drawTouch(e: MotionEvent) {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> drawing = mutableListOf(e.x / u, e.y / u)
+            MotionEvent.ACTION_DOWN -> drawing = mutableListOf(maxOf(0f, e.x / u), maxOf(0f, e.y / u))
             MotionEvent.ACTION_MOVE -> {
                 val d = drawing ?: return
-                for (h in 0 until e.historySize) { d += e.getHistoricalX(h) / u; d += e.getHistoricalY(h) / u }
-                d += e.x / u; d += e.y / u
+                for (h in 0 until e.historySize) { d += maxOf(0f, e.getHistoricalX(h) / u); d += maxOf(0f, e.getHistoricalY(h) / u) }
+                d += maxOf(0f, e.x / u); d += maxOf(0f, e.y / u)
                 invalidate()
             }
             MotionEvent.ACTION_UP -> {
@@ -1485,26 +1520,42 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     }
 
     private var eraseX = 0f; private var eraseY = 0f
+    /** Silgi türü: true = normal silgi (yalnız değdiği kısmı siler), false = dokunduğu çizgiyi tümüyle siler */
+    var eraseCut = Db.flag("eraseCut")
+    /** Silgi boyu: 0 küçük, 1 orta, 2 büyük */
+    var eraseSize = Db.flagInt("eraseSz").let { if (it == 0) 1 else it - 1 }
+    private fun eraseR() = floatArrayOf(0.012f, 0.025f, 0.05f)[eraseSize.coerceIn(0, 2)] / zoom.coerceAtLeast(0.5f)
+    private var eraseShow = false
+    private val erasePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private fun eraseTouch(e: MotionEvent) {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) pendingSnap = state()
         if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_MOVE) {
             val x = e.x / u; val y = e.y / u
-            val r = 0.03f / zoom.coerceAtLeast(0.5f)
+            val r = eraseR()
+            eraseShow = true
             if (e.actionMasked == MotionEvent.ACTION_DOWN) { eraseX = x; eraseY = y }
             // parmak hızlı gidince iki olay arası boş kalmasın: aradaki yol da silinir
             val n = Math.ceil((hypot(x - eraseX, y - eraseY) / r).toDouble()).toInt().coerceIn(1, 60)
             var removed = false
             for (k in 1..n) {
                 val px = eraseX + (x - eraseX) * k / n; val py = eraseY + (y - eraseY) * k / n
-                if (board.strokes.removeAll { s -> !s.fill && Sekil.near(s, px, py, r) }) removed = true
-                if (Ink.erase(board, px, py, r)) removed = true
+                if (eraseCut) {
+                    var ch = false; val nl = ArrayList<Stroke>(board.strokes.size)
+                    for (s in board.strokes) { val c = Sekil.cut(s, px, py, r); if (c == null) nl += s else { nl += c; ch = true } }
+                    if (ch) { fresh.removeAll { f -> nl.none { it === f } }; board.strokes.clear(); board.strokes.addAll(nl); removed = true }
+                    if (Ink.cut(board, px, py, r)) removed = true
+                } else {
+                    if (board.strokes.removeAll { s -> !s.fill && Sekil.near(s, px, py, r) }) removed = true
+                    if (Ink.erase(board, px, py, r)) removed = true
+                }
             }
             eraseX = x; eraseY = y
             // çizgiye değmeden boyaya dokunmak boyayı siler
             if (e.actionMasked == MotionEvent.ACTION_DOWN && !removed)
                 board.strokes.lastOrNull { it.fill && it.box.contains(x, y) && Boards.inside(it, x, y) }?.let { f -> board.strokes.removeAll { it === f }; removed = true }
-            if (removed) invalidate()
+            invalidate()
         }
+        if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { eraseShow = false; invalidate() }
         if (e.actionMasked == MotionEvent.ACTION_UP) {
             val snap = pendingSnap
             pendingSnap = null

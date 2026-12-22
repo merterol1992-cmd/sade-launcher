@@ -99,6 +99,33 @@ class SekilTest : DbTestBase() {
         assertTrue(!Boards.inside(Sekil.moved(back, 1f, 0f), 1.5f, 0.5f))
     }
 
+    @Test fun normalSilgiParcaSiler() {
+        val l = line(0.1f, 0.5f, 0.9f, 0.5f)
+        val c = Sekil.cut(l, 0.5f, 0.5f, 0.03f)!!
+        assertEquals(2, c.size)                                   // ortadan kesildi: iki parça
+        assertTrue(c.all { it.pts.size >= 4 && !Sekil.near(it, 0.5f, 0.5f, 0.02f) })
+        assertTrue(Sekil.near(c[0], 0.15f, 0.5f, 0.01f) && Sekil.near(c[1], 0.85f, 0.5f, 0.01f))
+        assertNull(Sekil.cut(l, 0.5f, 0.8f, 0.03f))               // değmedi
+        assertEquals(0, Sekil.cut(line(0.5f, 0.5f, 0.51f, 0.5f), 0.5f, 0.5f, 0.05f)!!.size) // tamamı silindi
+        // el yazısı bloğunda da
+        val b = Board(1, "t"); b.strokes += line(0.1f, 0.3f, 0.9f, 0.3f); Ink.group(b, b.strokes.toList())
+        assertTrue(Ink.cut(b, 0.5f, 0.3f, 0.03f))
+        assertEquals(2, Ink.toBoard(b.items.single { it.type == "ink" }).size)
+    }
+
+    @Test fun bloktakiBoyanınUstuneBoyanir() {
+        // eski boya el yazısı bloğunun içindeyse yeni boya da o bloğa, onun üstüne girer
+        val b = Board(1, "t"); b.strokes += line(0.1f, 0.1f, 0.9f, 0.1f); Ink.group(b, b.strokes.toList())
+        val it = b.items.single { it.type == "ink" }
+        val red = Stroke(2, 0f, 255, floatArrayOf(0.1f, 0.1f, 0.9f, 0.1f, 0.9f, 0.9f, 0.1f, 0.9f), true)
+        b.items[0] = Ink.make(it.id, Ink.toBoard(it) + red)
+        val gray = Stroke(3, 0f, 255, floatArrayOf(0.4f, 0.4f, 0.6f, 0.4f, 0.6f, 0.6f, 0.4f, 0.6f), true)
+        assertTrue(Ink.putFill(b, gray, 0.5f, 0.5f))
+        val l = Ink.toBoard(b.items[0])
+        assertTrue(l.indexOfFirst { it.color == 3 } > l.indexOfFirst { it.color == 2 })
+        assertTrue(!Ink.putFill(b, gray, 0.95f, 0.95f))
+    }
+
     @Test fun acikAlanBoyanmaz() {
         assertNull(Sekil.region(box().take(3), 0.4f, 0.4f))
         assertNotNull(Sekil.region(listOf(line(0.5f, 0.2f, 0.8f, 0.7f), line(0.8f, 0.7f, 0.2f, 0.7f), line(0.2f, 0.7f, 0.5f, 0.2f)), 0.5f, 0.5f))

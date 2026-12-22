@@ -488,5 +488,36 @@ object Ink {
         return changed
     }
 
+    /** Normal silgi: bloğun dokunulan çizgilerinin yalnız o kısmı silinir */
+    fun cut(b: Board, x: Float, y: Float, r: Float): Boolean {
+        var changed = false
+        for (it in b.items.filter { it.type == "ink" }) {
+            if (x < it.x - r || x > it.x + it.w + r || y < it.y - r || y > it.y + it.h + r) continue
+            val l = toBoard(it); var ch = false
+            val nl = ArrayList<Stroke>()
+            for (s in l) { val c = Sekil.cut(s, x, y, r); if (c == null) nl += s else { nl += c; ch = true } }
+            if (!ch) continue
+            changed = true
+            if (nl.isEmpty()) b.items.remove(it) else { val idx = b.items.indexOf(it); b.items[idx] = make(it.id, nl) }
+        }
+        return changed
+    }
+
+    /**
+     * Yeni boya, dokunulan yeri kaplayan eski boya bir el yazısı bloğunun içindeyse o bloğa, onun üstüne girer
+     * (blok, panodaki boyaların üstünde çizildiği için yoksa yeni boya altta kalıp görünmüyordu). Girdiyse true.
+     */
+    fun putFill(b: Board, f: Stroke, x: Float, y: Float): Boolean {
+        for (k in b.items.indices.reversed()) {
+            val it = b.items[k]
+            if (it.type != "ink") continue
+            val l = toBoard(it).toMutableList()
+            val at = l.indexOfLast { s -> s.fill && s.box.contains(x, y) && Boards.inside(s, x, y) }
+            if (at < 0) continue
+            l.add(at + 1, f); b.items[k] = make(it.id, l); return true
+        }
+        return false
+    }
+
     fun recolor(it: BItem, color: Int) { it.ink = it.ink.map { s -> Stroke(color, s.width, s.alpha, s.pts, s.fill, s.holes) } }
 }
