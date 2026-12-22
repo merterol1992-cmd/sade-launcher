@@ -111,6 +111,18 @@ class EkranTest : DbTestBase() {
         assertTrue(o.get().isFinishing && Db.flag("amacAsked")); assertEquals("finish", Db.flagStr("setupStep"))
     }
 
+    @Test fun desteyeBasiliTut() {
+        prepare(); val d = Kart.newDeck("Biyoloji 9")
+        val c = Robolectric.buildActivity(KartActivity::class.java).setup(); idle()
+        var v: View = findText(c.get().window.decorView, "Biyoloji 9")!!
+        while (!v.isLongClickable) v = v.parent as View
+        v.performLongClick(); idle()
+        val dlg = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        assertTrue(texts(dlg.window!!.decorView).let { it.contains("Arşivle") && it.contains("Sil") && it.contains("Kart ekle") })
+        findText(dlg.window!!.decorView, "Arşivle")!!.performClick(); idle(); assertTrue(d.archived)
+        shot(c.get(), "kart_sayfa")
+    }
+
     @Test fun haftaSirasi() {
         val ids = listOf("a", "b", "c")
         assertEquals("b", IlkHafta.pick(ids, setOf("a"), emptyMap())); assertEquals("a", IlkHafta.pick(ids, emptySet(), mapOf("a" to 1, "b" to 1, "c" to 1)))

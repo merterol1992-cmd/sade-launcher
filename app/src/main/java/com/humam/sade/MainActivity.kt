@@ -647,6 +647,7 @@ class MainActivity : BaseActivity() {
             if (FocusService.instance != null && KartTaslak.pending() != null) KartEkleActivity.resume(this)
             else if (FocusService.instance != null && Update.available) Update.start(this)
             else if (FocusService.instance == null && Perms.focusEnabledInSettings(this)) stuckHelp()
+            else if (FocusService.instance == null) startActivity(Intent(this, SetupActivity::class.java).putExtra(SetupActivity.ONE, "a11y").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             else startActivity(Intent(this, SetupActivity::class.java))
         }
         prayerTv = small(status, 14f, Look.fg) { openSettings() }
@@ -848,8 +849,12 @@ class MainActivity : BaseActivity() {
         if (stuck && Db.flag("recentLock")) Db.setFlag("recentLock", false)
         val draft = KartTaslak.pending()   // yapay zekâya gidilip dönülmüş: kart hazırlığına tek dokunuş
         warnTv.visibility = if (a11yOff || Update.available || draft != null) View.VISIBLE else View.GONE
-        warnTv.setTextColor(if (a11yOff) android.graphics.Color.rgb(229, 72, 77) else Look.accent)
-        warnTv.text = if (!a11yOff && draft != null) "Kart hazırlığına dön: ${KartTaslak.title(draft)}  ›" else if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Odak servisi takıldı (arka plan temizliği)  ›" else "Odak servisi kapalı, kurallar çalışmıyor  ›"
+        // kurallar durduysa dolu kırmızı kutu: ince yazı gözden kaçıyordu
+        warnTv.setTextColor(if (a11yOff) android.graphics.Color.WHITE else Look.accent)
+        warnTv.maxLines = if (a11yOff) 3 else 1
+        warnTv.background = if (a11yOff) KartPage.round(this, 14, android.graphics.Color.rgb(196, 48, 54)) else null
+        if (a11yOff) warnTv.setPadding(dp(14), dp(10), dp(14), dp(10)) else warnTv.setPadding(0, dp(3), 0, dp(3))
+        warnTv.text = if (!a11yOff && draft != null) "Kart hazırlığına dön: ${KartTaslak.title(draft)}  ›" else if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Kurallar çalışmıyor\nOdak servisi takıldı. Düzelt  ›" else "Kurallar çalışmıyor\nOdak servisi kapalı. Aç  ›"
         // namaz vakti
         prayerTv.text = if (!Db.hasLocation) "vakit için konum gir"
         else {

@@ -194,13 +194,13 @@ class StoryActivity : BaseActivity() {
         }
 
         // 7 · namaz: her vakit için açıkça "Kıldım" / "Kılamadım"
-        if (Db.featYol && Yol.on("namaz")) {
+        if (Db.featYol && Yol.on("namaz") && Mazeret.count(o) < 5) {
             val farz = (0..4).count { o.optBoolean("f$it") }
             slides += Slide(c(0), "NAMAZ", "$farz / 5",
                 if (farz == 5) "Beş vakit tam. Allah kabul etsin."
                 else "Her vaktin yanında durumu yazıyor. Kıldıysan \"Kıldım\"a bas; kılamadıysan \"Kılamadım\" de, kazaya yazılır. Yanlış bastıysan öbürüne bas, düzelir.") { col ->
                 val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(12), 0, 0) }
-                for (v in 0..4) if (Ahiret.vakitOn(v)) {
+                for (v in 0..4) if (Ahiret.vakitOn(v) && !o.optBoolean("m$v")) {
                     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
                     val st = label("", 16f, Look.fg)
                     lateinit var yes: TextView; lateinit var no: TextView

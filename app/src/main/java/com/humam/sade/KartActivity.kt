@@ -60,7 +60,8 @@ class KartActivity : BaseActivity() {
             "weak" -> { direct = true; home(); startWeak(null); return }
         }
         when {
-            intent.getBooleanExtra(EXTRA_REVIEW, false) && Kart.dueCount() > 0 -> { direct = true; startReview(null) }
+            intent.getBooleanExtra(EXTRA_REVIEW, false) && d != null && Kart.dueIn(d) > 0 -> { direct = true; deck(d); startReview(d) }
+            intent.getBooleanExtra(EXTRA_REVIEW, false) && d == null && Kart.dueCount() > 0 -> { direct = true; startReview(null) }
             d != null -> { direct = true; deck(d); if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_ADD, false)) addMenu(d) }
             else -> home()
         }
@@ -556,7 +557,7 @@ class KartActivity : BaseActivity() {
         if (weak > 0) col.addView(btn("Bilemediklerim · $weak", Look.card, Look.fg, Look.red) { startWeak(reviewDeck) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         col.addView(btn("Karışık çalış", Look.card, Look.fg, Look.cardStroke) { mixDialog(reviewDeck) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         if ((reviewDeck?.let { Kart.fresh(it) } ?: Kart.newLeft()) > 0) col.addView(btn("+10 yeni kart aç", Look.card, Look.fg, Look.cardStroke) {
-            Kart.addBonus(10); startReview(reviewDeck)
+            Kart.addBonus(10, reviewDeck); startReview(reviewDeck)
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         col.addView(btn("Tamam", Look.accent, Look.bg) { if (reviewDeck != null) deck(reviewDeck!!) else if (direct) finish() else home() }, LinearLayout.LayoutParams(-1, -2))
         setContentView(col)

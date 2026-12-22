@@ -47,13 +47,13 @@ object Rehber {
     private fun days(n: Int): List<JSONObject> = (1..n).map { Yol.day(Yol.dayKey(it)) }
 
     /** Kayıt girilmiş günler (uygulama kullanılmadan önceki günleri saymamak için) */
-    private fun recorded(l: List<JSONObject>) = l.filter { it.length() > 0 }
+    private fun recorded(l: List<JSONObject>) = l.filter { Yol.touched(it) || Mazeret.count(it) == 5 }
 
     class VakitStat(val idx: Int, val done: Int, val total: Int) { val rate get() = if (total == 0) 1f else done.toFloat() / total }
 
     fun namazStats(n: Int): List<VakitStat> {
         val d = recorded(days(n))
-        return (0..4).map { i -> VakitStat(i, d.count { it.optBoolean("f$i") }, d.size) }
+        return (0..4).map { i -> VakitStat(i, d.count { it.optBoolean("f$i") }, d.count { !it.optBoolean("m$i") }) }
     }
 
     // ---------------------------------------------------------------- tavsiye
@@ -78,7 +78,7 @@ object Rehber {
         }
         fun rateOf(f: (JSONObject) -> Boolean) = d.count(f).toFloat() / d.size
         if (Yol.on("kuran")) {
-            val r = rateOf { it.optInt("kuran") > 0 || it.optInt("meal") > 0 }
+            val r = rateOf { it.optInt("kuran") > 0 || it.optInt("meal") > 0 || Mazeret.count(it) == 5 }
             if (r < 0.5f) { val s = KURAN_SOZ[day % 2]; out += (0.3f + r) to Advice("kuran", "Her gün Kur'an", "Son ${d.size} günün ${d.count { it.optInt("kuran") > 0 || it.optInt("meal") > 0 }} gününde okundu.", s.first, s.second, 5) }
         }
         if (Yol.on("zikir")) {
@@ -99,8 +99,10 @@ object Rehber {
     fun praise(): Pair<String, String>? {
         val d = recorded(days(14))
         if (d.size < 7) return null
-        val full = d.count { Yol.met("namaz", it) == true }
-        return if (full >= d.size - 1) "Son ${d.size} günde beş vakit tamam." to "${DEVAM_SOZ.first} (${DEVAM_SOZ.second})" else null
+        val n = d.filter { Yol.met("namaz", it) != null }
+        if (n.size < 7) return null
+        val full = n.count { Yol.met("namaz", it) == true }
+        return if (full >= n.size - 1) "Son ${n.size} günde beş vakit tamam." to "${DEVAM_SOZ.first} (${DEVAM_SOZ.second})" else null
     }
 
     fun sozFor(key: String): Pair<String, String> = when {
@@ -138,7 +140,7 @@ object Rehber {
     fun daysLeft(g: Goal): Int = (6 - daysSince(g.start)).coerceAtLeast(0)
 
     fun doneOn(key: String, o: JSONObject): Boolean = when {
-        key.startsWith("namaz") -> o.optBoolean("f" + key.removePrefix("namaz"))
+        key.startsWith("namaz") -> key.removePrefix("namaz").let { o.optBoolean("f$it") || o.optBoolean("m$it") }
         key == "kuran" -> o.optInt("kuran") > 0 || o.optInt("meal") > 0
         key == "zikir" -> Yol.met("zikir", o) == true
         key == "hadis" -> o.optBoolean("hadis")

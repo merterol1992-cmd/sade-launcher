@@ -244,4 +244,18 @@ class KartTest : DbTestBase() {
         fun g(id: Long, at: Long, done: Boolean = false) = GoalTask(id, "g$id", done, at)
         assertEquals(listOf(1L), Reminders.missed(listOf(g(1, n - HOUR), g(2, n + HOUR), g(3, n - HOUR, true), g(4, n - 3 * HOUR), g(5, 0)), n, n - 2 * HOUR).map { it.id })
     }
+
+    /** Destelerin "bugün" sayıları toplamı, sayfadaki toplamla aynı; bitirilen destenin payı yeniden dolmaz */
+    @Test fun desteSayilariToplamiTutar() {
+        Kart.resetForTest()
+        repeat(12) { k -> Kart.Deck(k + 1L, "d$k").also { d -> Kart.decks += d; repeat(30) { Kart.addCard(d, "$k-$it", "x") } } }
+        fun toplam() = Kart.decks.sumOf { Kart.dueIn(it) }
+        assertEquals(10, Kart.dueCount()); assertEquals(10, toplam())
+        val d = Kart.decks.first { Kart.dueIn(it) > 0 }
+        assertEquals(Kart.dueIn(d), Kart.dueCards(d).size)
+        Kart.dueCards(d).forEach { Kart.answer(it.second, 2) }
+        assertEquals(0, Kart.dueIn(d)); assertEquals(9, Kart.dueCount()); assertEquals(9, toplam())
+        Kart.addBonus(10, d); assertEquals(10, Kart.dueIn(d)); assertEquals(19, Kart.dueCount())
+        Kart.archive(d); assertEquals(0, Kart.dueIn(d)); assertEquals(Kart.dueCount(), toplam())
+    }
 }

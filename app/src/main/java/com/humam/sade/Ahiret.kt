@@ -163,8 +163,14 @@ object Ahiret {
     private fun recent(n: Int) = (1..n).map { Yol.day(Yol.dayKey(it)) }
 
     /** Takip edilen vakitlerin hepsi kılınmış gün oranı (son n gün) */
-    private fun namazRate(n: Int): Float { val d = recent(n); return d.count { o -> (0..4).filter { vakitOn(it) }.all { o.optBoolean("f$it") } }.toFloat() / n }
-    private fun metRate(k: String, n: Int): Float { val d = recent(n); return d.count { Yol.met(k, it) == true }.toFloat() / n }
+    private fun namazRate(n: Int): Float { val d = valid("namaz", n); return if (d.isEmpty()) 0f else d.count { Yol.met("namaz", it) == true }.toFloat() / d.size }
+    /** Ölçülebilen son n gün: mazeretli günler atlanır, yerine öncekiler gelir */
+    private fun valid(k: String, n: Int) = recent(n + 16).filter { Yol.met(k, it) != null }.take(n)
+    /**
+     * Hedefi hafifletme kararı için oran: hiç işaretleme yapılmamış gün "yapmadı" sayılmaz (unutulmuş olabilir).
+     * Yeterli kayıt yoksa 1: kanıt yokken hafifletme önerilmez.
+     */
+    internal fun metRate(k: String, n: Int): Float { val d = valid(k, n).filter { Yol.touched(it) }; return if (d.size < n / 2) 1f else d.count { Yol.met(k, it) == true }.toFloat() / d.size }
 
     private fun rejected(id: String) = daysSince(Yol.text("ayNo_$id", "19700101")) < 14
     fun reject(id: String) { if (id.startsWith("out")) outSeen() else Yol.setText("ayNo_$id", Yol.dayKey()) }
@@ -193,7 +199,7 @@ object Ahiret {
     private fun goalAge(k: String): Int = daysSince(Yol.text("ayGoal_$k", Yol.text("ayAdd_$k", Yol.text("ayStart", "19700101"))))
 
     /** Son 14 gün (dün geriye): yapıldı mı */
-    private fun hist(k: String): List<Boolean> = recent(14).map { Yol.met(k, it) == true }
+    private fun hist(k: String): List<Boolean> = valid(k, 14).map { Yol.met(k, it) == true }
 
     fun continuity(k: String): Boolean {
         val h = hist(k)
@@ -218,7 +224,7 @@ object Ahiret {
 
     fun settled(k: String): Boolean {
         if (!Yol.on(k)) return true
-        if (Yol.met(k, Yol.day()) == null) return ageOf(k) >= 21          // ölçülemeyen amel: yalnızca süre
+        if (k !in MEASURED) return ageOf(k) >= 21          // ölçülemeyen amel: yalnızca süre
         if (ageOf(k) < 21 || (k in GOALS && goalAge(k) < 14)) return false
         return continuity(k) && (consistentTime(k) || auto(k) >= 1)
     }
@@ -287,7 +293,7 @@ object Ahiret {
             }
         }
         // ---- dinlendir: sonradan eklenmiş, iki haftadır yarıdan azı tutan amel (zaten yaptıkların dinlendirilmez, korunur)
-        MEASURED.filter { it !in GOALS && Yol.on(it) && !isBase(it) && !rejected("down$it") && ageOf(it) >= 14 && Yol.met(it, Yol.day()) != null && metRate(it, 14) < 0.5f }
+        MEASURED.filter { it !in GOALS && Yol.on(it) && !isBase(it) && !rejected("down$it") && ageOf(it) >= 14 && metRate(it, 14) < 0.5f }
             .minByOrNull { ageOf(it) }?.let { k ->
                 return Sug("down$k", false, "${nameOf(k)}: biraz dinlendirelim mi?",
                     "İki haftadır yarıdan az tuttu. Önce oturmuş amellerini sağlamlaştıralım; sırası gelince yeniden önereceğim.", DEVAM) {

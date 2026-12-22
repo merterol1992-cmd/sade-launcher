@@ -1158,6 +1158,9 @@ class SettingsActivity : PageActivity() {
         }
         note("Bildirimdeki \"Kıldım\" düğmesi namazı Ahiret Yolum'a işler; \"20 dk sonra sor\" erteler. Yalnızca ekran açıkken sorar. Bildirim gönderme izni gerekir.")
         toggle("Vakte 10 dk kala uyar (dikkat dağıtıcıdaysan)", Db.flag("namazSoon", true)) { Db.setFlag("namazSoon", it) }
+        section("Kadınlar için")
+        toggle("Mazeretli günler", Mazeret.enabled) { Mazeret.choose(it) }
+        note("Açınca Ahiret Yolum'daki namaz kartında başlatıp bitirirsin. O günlerin namazı sorulmaz, kazaya yazılmaz; seri ve raporlar bozulmaz. Telefonda ve aldığın yedekte durur, paylaşılan karneye yazılmaz.")
         section("Kaza")
         action("Kendiliğinden kaza: ${Yol.KAZA_MODES[Yol.kazaMode]}  ›", 16f) {
             choose("İşaretlenmeyen vakit", Yol.KAZA_MODES) { w -> Db.setFlagInt("kazaMode", w); recreate() }

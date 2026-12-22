@@ -609,7 +609,9 @@ object Smart {
             val lim = o.optInt("to"); if (lim <= 0) return@let
             all += week7.size; ok += week7.count { it.min(o.getString("p")) <= lim }
         }
-        val ratio = if (all == 0) 1.0 else ok.toDouble() / all
+        // ölçülecek hak yoksa başarı kanıtı da yok: plan kendiliğinden sıkılaşmaz
+        if (all == 0) return cur
+        val ratio = ok.toDouble() / all
         val esc = a.escapes.count { System.currentTimeMillis() - it.at < 7 * 86_400_000L }
         // odakta kısa videoya kayma sürüyorsa kademe ilerlemez
         val s = runCatching { signals() }.getOrNull()
@@ -927,7 +929,9 @@ object Smart {
 
     /** Hafta dolunca arka planda yeni planı hazırlar. */
     fun weeklyIfDue(ctx: Context) {
-        if (Plan.phase != 2 || current == null || pendingPlan != null) return
+        if (Plan.phase != 2 || current == null) return
+        // onaylanmamış haftalık kontrol eskimesin: üç günde bir güncel kullanımla yeniden hazırlanır
+        pendingPlan?.let { if (System.currentTimeMillis() - it.optLong("at") < 3 * 86_400_000L) return }
         if (System.currentTimeMillis() - Plan.since < 7 * 86_400_000L) return
         val p = effectiveProfile()
         val a = analyze(ctx, p)

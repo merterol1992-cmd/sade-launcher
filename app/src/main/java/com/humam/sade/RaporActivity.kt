@@ -60,7 +60,7 @@ class RaporActivity : Activity() {
 
         val keys = (1..range).map { Yol.dayKey(it) }
         val days = keys.map { Yol.day(it) }
-        val rec = days.count { it.length() > 0 }
+        val rec = days.count { Yol.touched(it) }
         list.addView(label("Dün dahil son $range gün · $rec gün kayıt var · bugün hariç", 12f, Look.gray).apply { setPadding(0, dp(8), 0, 0) })
         list.addView(label("Haftalık karneyi paylaş (hoca, veli, arkadaş)  ›", 15f, Look.accent).apply {
             setPadding(0, dp(12), 0, 0); setOnClickListener { buzz(); shareKarne() }
@@ -76,7 +76,8 @@ class RaporActivity : Activity() {
             val tot = days.sumOf { o -> (0..4).count { o.optBoolean("f$it") } }
             val full = days.count { o -> (0..4).all { o.optBoolean("f$it") } }
             val base = rec.coerceAtLeast(1)
-            c.addView(label("Farz: $tot / ${base * 5} · %${tot * 100 / (base * 5)}", 20f))
+            val den = (base * 5 - days.filter { Yol.touched(it) }.sumOf { Mazeret.count(it) }).coerceAtLeast(maxOf(1, tot))
+            c.addView(label("Farz: $tot / $den · %${tot * 100 / den}", 20f))
             c.addView(label("Beş vakti tam gün: $full / $base · seri ${Yol.streak("namaz")} gün · kaza ${Db.flagInt("kaza")} vakit", 13f, Look.gray).apply { setPadding(0, dp(4), 0, dp(10)) })
             for (st in Rehber.namazStats(range)) {
                 val pct = (st.rate * 100).toInt()
@@ -89,7 +90,7 @@ class RaporActivity : Activity() {
             }
             if (Yol.on("sunnet")) {
                 val sn = days.sumOf { o -> (0..4).count { o.optBoolean("s$it") } }
-                c.addView(label("Sünnet: $sn / ${base * 5}", 14f, Look.gray).apply { setPadding(0, dp(4), 0, 0) })
+                c.addView(label("Sünnet: $sn / $den", 14f, Look.gray).apply { setPadding(0, dp(4), 0, 0) })
             }
             list.addView(c, lp(6))
 
@@ -108,8 +109,8 @@ class RaporActivity : Activity() {
                 g.addView(LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(5), 0, dp(5))
                     addView(label(name, 14f, if (o.length() == 0) Look.dim else Look.fg), LinearLayout.LayoutParams(0, -2, 1f))
-                    for (k in 0..4) addView(label(if (o.optBoolean("f$k")) "●" else "○", 16f,
-                        if (o.optBoolean("f$k")) Look.accent else if (o.length() == 0) Look.dim else Look.amber).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(34), -2))
+                    for (k in 0..4) addView(label(if (o.optBoolean("f$k")) "●" else if (o.optBoolean("m$k")) "–" else "○", 16f,
+                        if (o.optBoolean("f$k")) Look.accent else if (!Yol.touched(o) || o.optBoolean("m$k")) Look.dim else Look.amber).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(34), -2))
                 })
             }
             if (range > 31) g.addView(label("Çizelgede son 31 gün gösterilir.", 12f, Look.gray).apply { setPadding(0, dp(6), 0, 0) })
@@ -162,8 +163,10 @@ class RaporActivity : Activity() {
         val sb = StringBuilder("Ahiret Yolum · son 7 gün\n")
         if (Yol.on("namaz")) {
             val tot = d.sumOf { o -> (0..4).count { o.optBoolean("f$it") } }
-            sb.append("Namaz: $tot/35 vakit")
-            val weak = Rehber.namazStats(7).filter { it.rate < 0.7f && Ahiret.vakitOn(it.idx) }.joinToString(", ") { "${Rehber.VAKIT[it.idx]} ${it.done}/7" }
+            // mazeretli gün varsa paydası ve eksik listesi yazılmaz: paylaşılan karneden anlaşılmasın
+            val gizli = d.any { Mazeret.count(it) > 0 }
+            sb.append(if (gizli) "Namaz: $tot vakit" else "Namaz: $tot/35 vakit")
+            val weak = if (gizli) "" else Rehber.namazStats(7).filter { it.rate < 0.7f && Ahiret.vakitOn(it.idx) }.joinToString(", ") { "${Rehber.VAKIT[it.idx]} ${it.done}/7" }
             if (weak.isNotEmpty()) sb.append(" (eksik: $weak)")
             sb.append("\n")
         }

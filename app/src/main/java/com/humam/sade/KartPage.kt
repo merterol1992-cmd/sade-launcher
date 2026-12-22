@@ -69,7 +69,7 @@ class KartPage(private val a: Activity) {
             "hero" to { col.addView(hero(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(18) }) },
             "desteler" to {
         // desteler: ikişer ikişer
-        val tiles = Kart.active().map { deckTile(it) }
+        val pay = Kart.shares(); val tiles = Kart.active().map { deckTile(it, pay) }
         if (Kart.active().isEmpty()) col.addView(a.label("Başlamak için hazır bir deste ekle ya da kendi desteni yap.", 14f, Look.gray).apply { setPadding(a.dp(2), a.dp(18), 0, 0) })
         tiles.chunked(2).forEachIndexed { i, pair ->
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
@@ -167,8 +167,23 @@ class KartPage(private val a: Activity) {
         gravity = Gravity.CENTER; background = round(a, 12, soft(c, 46))
     }
 
-    private fun deckTile(d: Kart.Deck): View {
-        val c = tone(d); val due = Kart.dueCards(d).size
+    /** Desteye basılı tutunca: içine girmeden yapılacak işler */
+    private fun deckMenu(d: Kart.Deck) {
+        val acts = ArrayList<Pair<String, () -> Unit>>()
+        val due = Kart.dueIn(d)
+        if (due > 0) acts += "Tekrar et · $due" to { a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_DECK, d.id).putExtra(KartActivity.EXTRA_REVIEW, true)) }
+        acts += "Kart ekle" to { a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_DECK, d.id).putExtra(KartActivity.EXTRA_ADD, true)) }
+        acts += "Adını değiştir" to { a.ask("Deste adı", d.name) { n -> if (n.isNotBlank()) { d.name = n.trim(); Kart.save(); refresh() } } }
+        acts += if (d.archived) "Arşivden çıkar" to { Kart.unarchive(d); a.toast("Arşivden çıktı, kaldığı yerden devam"); refresh() }
+            else "Arşivle" to { Kart.archive(d); a.toast("Arşivlendi: günlük tekrara girmez"); refresh() }
+        acts += "Sil" to {
+            android.app.AlertDialog.Builder(a, Look.dialogTheme).setTitle("${d.name} silinsin mi?").setMessage("${d.cards.size} kart ve tekrar geçmişi birlikte silinir. Yalnız ara vermek istiyorsan arşivle.")
+                .setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> Kart.decks.remove(d); Kart.save(); refresh() }.show(); Unit }
+        a.choose("${d.name}\n${d.cards.size} kart", acts.map { it.first }) { acts[it].second() }
+    }
+
+    private fun deckTile(d: Kart.Deck, pay: Map<Long, Int> = Kart.shares()): View {
+        val c = tone(d); val due = Kart.dueIn(d, pay)
         val v = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(14), a.dp(14), a.dp(14), a.dp(14)); background = a.cardBg(18) }
         val top = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(badge(glyph(d), c), LinearLayout.LayoutParams(a.dp(40), a.dp(40)))
@@ -181,6 +196,7 @@ class KartPage(private val a: Activity) {
         v.addView(a.label(if (d.cards.isEmpty()) "boş · kart ekle" else "$l / ${d.cards.size} yerleşti", 12f, Look.gray).apply { setPadding(0, a.dp(2), 0, a.dp(7)) })
         v.addView(Bar(a, if (d.cards.isEmpty()) 0f else l.toFloat() / d.cards.size, c), LinearLayout.LayoutParams(-1, a.dp(4)))
         v.setOnClickListener { a.buzz(); open(d) }
+        v.setOnLongClickListener { a.buzz(); deckMenu(d); true }
         return v
     }
 

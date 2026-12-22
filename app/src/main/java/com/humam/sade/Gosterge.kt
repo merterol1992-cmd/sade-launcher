@@ -368,7 +368,7 @@ object Gosterge {
                 val p = prev.log("acil") + prev.log("kapiAcil") + prev.log("loosen") + prev.log("planLoose") + prev.log("ltDevam") + prev.log("nightDevam")
                 "$n" to ("esnetme" + if (p > 0) " · önceki $p" else "") }
             "yol" -> { val keys = Yol.STREAK_KEYS.filter { Yol.on(it) }; val n = cur.days.size
-                val done = cur.days.sumOf { d0 -> keys.count { Yol.met(it, d0.yol) == true } }; val all = keys.size * n
+                val done = cur.days.sumOf { d0 -> keys.count { Yol.met(it, d0.yol) == true } }; val all = cur.days.sumOf { d0 -> keys.count { Yol.met(it, d0.yol) != null } }
                 (if (all > 0) "%${done * 100 / all}" else "—") to "hedefler tutuldu" }
             "ogrenme" -> "${cur.log("kart") + cur.log("kartSerbest")}" to "kart tekrarı · ${cur.days.sumOf { it.yol.optInt("kuran") + it.yol.optInt("kitap") }} sayfa"
             "takas" -> { val m = (cur.perApp.filter { Auto.reportKind(it.key) in setOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME) }.values.sum() / 60_000).toInt(); "${m / 2} sayfa" to "oyalanmanın karşılığı (yaklaşık)" }
@@ -376,7 +376,10 @@ object Gosterge {
         }
     }
 
-    fun kindColor(k: Int, i: Int): Int = if (Look.colored) Look.catColor(k).takeIf { it != Look.gray } ?: DonutView.PALETTE[i % DonutView.PALETTE.size] else DonutView.shades(6)[i % 6]
+    fun kindColor(k: Int, i: Int): Int = if (Look.colored && k == Auto.NONE) DIGER else if (Look.colored) Look.catColor(k).takeIf { it != Look.gray } ?: DonutView.PALETTE[i % DonutView.PALETTE.size] else DonutView.shades(6)[i % 6]
+
+    /** "Diğer": hiçbir türle karışmayan nötr gri */
+    private val DIGER = android.graphics.Color.rgb(150, 152, 166)
 
     // ---------------------------------------------------------------- tam göstergeler
 
@@ -537,7 +540,7 @@ object Gosterge {
                 }
                 if (Yol.on("kuran")) pair("Kur'an okunan", "${now.sumOf { it.optInt("kuran") }} sayfa")
                 if (Yol.on("kitap")) pair("Kitap okunan", "${now.sumOf { it.optInt("kitap") }} sayfa")
-                if (n >= 7) Yol.STREAK_KEYS.filter { Yol.on(it) }.minByOrNull { k -> now.count { Yol.met(k, it) == true } }?.let { k ->
+                if (n >= 7) Yol.STREAK_KEYS.filter { k -> Yol.on(k) && now.none { Yol.met(k, it) == null } }.minByOrNull { k -> now.count { Yol.met(k, it) == true } }?.let { k ->
                     val x = now.count { Yol.met(k, it) == true }
                     if (x * 2 < n) hint("En çok atlanan: ${Yol.PILLARS.first { it.first == k }.second} ($x / $n gün). Hedefi küçültmek bırakmaktan iyidir.")
                 }

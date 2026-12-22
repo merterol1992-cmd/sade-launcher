@@ -122,17 +122,39 @@ object Kart {
     }
     fun setMixDecks(l: List<Deck>) = Db.setFlagStr("kartMix", l.joinToString(",") { it.id.toString() })
 
+    /** Bugün hangi desteden kaç yeni kart başlandı: "gün|deste:n,deste:n" */
+    private fun dayMap(key: String): Map<Long, Int> = Db.flagStr(key).split('|').let { p -> if (p.size == 2 && p[0] == today().toString())
+        p[1].split(',').mapNotNull { e -> e.split(':').let { if (it.size == 2) (it[0].toLongOrNull() ?: return@mapNotNull null) to (it[1].toIntOrNull() ?: 0) else null } }.toMap() else emptyMap() }
+    private fun dayAdd(key: String, id: Long, n: Int) { val m = dayMap(key) + (id to (dayMap(key)[id] ?: 0) + n); Db.setFlagStr(key, "${today()}|" + m.entries.joinToString(",") { "${it.key}:${it.value}" }) }
+
+    /**
+     * Günün yeni kart payı destelere paylaştırılır; destede ve toplamda aynı sayı görünür (eskiden her deste payın tamamını kendine sayıyordu).
+     * Sıra her gün bir kayar: deste sayısı paydan çoksa sondakiler hiç gelmiyordu. Dönüş: destede bugün kalan yeni kart.
+     */
+    fun shares(): Map<Long, Int> {
+        val act = active(); if (act.isEmpty()) return emptyMap()
+        val began = dayMap("kartYeniD"); val extra = dayMap("kartBonusD")
+        val l = act.drop(today() % act.size) + act.take(today() % act.size)
+        val cap = l.associate { it.id to fresh(it) + (began[it.id] ?: 0) }
+        val give = HashMap<Long, Int>(); var left = newPerDay + bonusToday()
+        while (left > 0) { var any = false
+            for (d in l) if (left > 0 && (give[d.id] ?: 0) < cap.getValue(d.id)) { give[d.id] = (give[d.id] ?: 0) + 1; left--; any = true }
+            if (!any) break }
+        var room = (newPerDay + bonusToday() + extra.values.sum() - newToday()).coerceAtLeast(0)
+        return l.associate { d -> val n = ((give[d.id] ?: 0) + (extra[d.id] ?: 0) - (began[d.id] ?: 0)).coerceIn(0, minOf(room, fresh(d))); room -= n; d.id to n }
+    }
+
+    /** Destenin bugünkü sayısı */
+    fun dueIn(d: Deck, pay: Map<Long, Int> = shares()): Int = if (d.archived) 0 else today().let { t -> d.cards.count { !it.isNew && it.due <= t } } + (pay[d.id] ?: 0)
+
     /** Bugünün tekrar listesi: vakti gelenler + günlük yeni kart payı */
     fun dueCards(deck: Deck? = null): List<Pair<Deck, Card>> {
         val t = today()
         if (deck?.archived == true) return emptyList()
         val src = if (deck != null) listOf(deck) else active()
         val due = src.flatMap { d -> d.cards.filter { !it.isNew && it.due <= t }.map { d to it } }.sortedBy { it.second.due }
-        val room = (newPerDay + bonusToday() - newToday()).coerceAtLeast(0)
-        // yeni kart payı destelere sırayla dağıtılır (ilk deste hepsini yemesin); karışık destede rastgele, sıralıda baştan
-        val pools = src.map { d -> ArrayDeque(d.cards.filter { it.isNew }.let { if (d.shuffle) it.shuffled() else it }.map { d to it }) }.filter { it.isNotEmpty() }
-        val fresh = ArrayList<Pair<Deck, Card>>()
-        while (fresh.size < room && pools.any { it.isNotEmpty() }) for (p in pools) { if (fresh.size >= room) break; p.removeFirstOrNull()?.let { fresh += it } }
+        val pay = shares()
+        val fresh = src.flatMap { d -> d.cards.filter { it.isNew }.let { if (d.shuffle) it.shuffled() else it }.take(pay[d.id] ?: 0).map { d to it } }
         return order(due + fresh)
     }
 
@@ -172,7 +194,7 @@ object Kart {
 
     /** Bugün ek yeni kart ("+10 yeni kart"): günün payına eklenir, ertesi gün sıfırlanır */
     fun bonusToday(): Int = Db.flagStr("kartBonus").split(":").let { if (it.size == 2 && it[0] == today().toString()) it[1].toIntOrNull() ?: 0 else 0 }
-    fun addBonus(n: Int) = Db.setFlagStr("kartBonus", "${today()}:${bonusToday() + n}")
+    fun addBonus(n: Int, d: Deck? = null) = if (d != null) dayAdd("kartBonusD", d.id, n) else Db.setFlagStr("kartBonus", "${today()}:${bonusToday() + n}")
 
     fun dueCount(): Int = if (!on()) 0 else dueCards().size
 
@@ -183,7 +205,7 @@ object Kart {
     fun answer(c: Card, g: Int, first: Boolean = true): Boolean {
         val t = today()
         if (first || g <= 1) c.lg = g
-        if (c.isNew) Db.logInc("kartYeni")
+        if (c.isNew) { Db.logInc("kartYeni"); decks.firstOrNull { d -> d.cards.any { it === c } }?.let { dayAdd("kartYeniD", it.id, 1) } }
         Db.logInc("kart")
         when (g) {
             // kolaylık puanı bir oturumda en çok bir kez düşer: aynı kartı üç kez bilememek onu aylarca sık getirmesin

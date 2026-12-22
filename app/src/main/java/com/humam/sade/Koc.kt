@@ -153,7 +153,7 @@ object Koc {
             val idx = intArrayOf(0, 2, 3, 4, 5)
             val names = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")
             for (k in 0..4) {
-                if (!Ahiret.vakitOn(k)) continue
+                if (!Ahiret.vakitOn(k) || Yol.day().optBoolean("m$k")) continue
                 val start = t[idx[k]]
                 val end = if (k == 0) t[1] else if (k == 4) 24 * 60 else t[idx[k + 1]]
                 // vakit yaklaşırken dikkat dağıtan uygulamadaysa
@@ -199,7 +199,7 @@ object Koc {
 
         // ---- yatsı gece yarısından sonra da kılınabilir (imsaka kadar): Ahiret Yolum günü imsakla döner
         if (namazOn && Db.flag("namazAsk", true) && Db.hasLocation && min < Yol.dayStartMin(c) - 20 && min >= 30 &&
-            !Yol.day().optBoolean("f4") && !fired("ask4late")) {
+            !Yol.day().optBoolean("f4") && !Yol.day().optBoolean("m4") && !fired("ask4late")) {
             val snooze = Db.flagStr("kocSnooze4").toLongOrNull() ?: 0L
             if (now > snooze && sendPrayerAsk(ctx, 4, "Yatsı")) { markFired("ask4late"); return }
         }
@@ -211,7 +211,7 @@ object Koc {
         if (inWin && !fired("hikaye") && Db.flagStr("storySeen") != Db.today()) {
             val today = runCatching { Stats.distractToday(ctx) / 60_000 }.getOrDefault(0L)
             val body = buildString {
-                if (Db.featYol && Yol.on("namaz")) { val f = (0..4).count { Yol.day().optBoolean("f$it") }; append("Namaz $f/5. ") }
+                if (Db.featYol && Yol.on("namaz") && Mazeret.count(Yol.day()) == 0) { val f = (0..4).count { Yol.day().optBoolean("f$it") }; append("Namaz $f/5. ") }
                 append("Dikkat dağıtıcılar $today dk. ")
                 Reels.today().takeIf { it > 0 }?.let { append("$it kısa video. ") }
                 append("Dokun, günü birlikte kapatalım.")
@@ -248,7 +248,7 @@ object Koc {
                 val idx = intArrayOf(0, 2, 3, 4, 5)
                 val due = when {
                     vk == 0 -> min in (t[5] + 45) until (23 * 60 + 30)                       // sabah: bir gece önce
-                    vk != null -> min in (t[idx[vk]] + 15) until (if (vk == 4) 23 * 60 + 30 else t[idx[vk + 1]]) && !Yol.day().optBoolean("f$vk")
+                    vk != null -> min in (t[idx[vk]] + 15) until (if (vk == 4) 23 * 60 + 30 else t[idx[vk + 1]]) && !Yol.day().optBoolean("f$vk") && !Yol.day().optBoolean("m$vk")
                     else -> min in (t[4] + 30) until (23 * 60) && !Rehber.doneOn(g.key, Yol.day())
                 }
                 if (due) {

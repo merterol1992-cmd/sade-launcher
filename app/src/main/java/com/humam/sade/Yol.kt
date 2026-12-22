@@ -159,6 +159,7 @@ object Yol {
     val kazaMode: Int get() = Db.flagInt("kazaMode").coerceIn(0, 2)
 
     fun autoKaza() {
+        Mazeret.sync()
         if (!Db.featYol || !on("namaz") || !Db.hasLocation || kazaMode == 2) return
         val today = dayKey()
         var from = Db.flagStr("kazaAutoFrom")
@@ -200,7 +201,7 @@ object Yol {
 
     private fun markKaza(key: String, idx: Iterable<Int>): Int {
         val d = day(key)
-        val todo = idx.filter { Ahiret.vakitOn(it) && !d.optBoolean("f$it") && !d.optBoolean("q$it") }
+        val todo = idx.filter { Ahiret.vakitOn(it) && !d.optBoolean("f$it") && !d.optBoolean("q$it") && !d.optBoolean("m$it") }
         if (todo.isEmpty()) return 0
         edit(key) { o -> for (i in todo) { o.put("q$i", true); o.put("qa$i", true) } }
         return todo.size
@@ -295,11 +296,16 @@ object Yol {
 
     // ---------------------------------------------------------------- hedef durumu
 
-    /** Gün içinde bir sütunun hedefi tutturuldu mu? null = ölçülmez / kapalı */
+    /** Kişinin kendisi bir şey işaretledi mi? Kendiliğinden yazılan kaza, mazeret ve saat kayıtları sayılmaz. */
+    fun touched(o: JSONObject): Boolean = o.keys().asSequence().any { !AUTO_KEY.matches(it) }
+    private val AUTO_KEY = Regex("(q|qa|m)[0-4]|t_.*")
+
+    /** Gün içinde bir sütunun hedefi tutturuldu mu? null = ölçülmez / kapalı / mazeretli gün */
     fun met(k: String, o: JSONObject): Boolean? = when (k) {
-        "namaz" -> (0..4).filter { Ahiret.vakitOn(it) }.all { o.optBoolean("f$it") }
-        "sunnet" -> (0..4).count { o.optBoolean("s$it") } >= 3
-        "kuran" -> o.optInt("kuran") >= kuranGoal
+        "namaz" -> (0..4).filter { Ahiret.vakitOn(it) && !o.optBoolean("m$it") }.let { l -> if (l.isEmpty()) null else l.all { o.optBoolean("f$it") } }
+        "sunnet" -> (5 - Mazeret.count(o)).let { n -> if (n == 0) null else (0..4).count { o.optBoolean("s$it") } >= minOf(3, n) }
+        // mazeretli günde okuma mezhebe göre değişir: okunduysa sayılır, okunmadıysa eksik sayılmaz
+        "kuran" -> if (o.optInt("kuran") >= kuranGoal) true else if (Mazeret.count(o) == 5) null else false
         "meal" -> o.optInt("meal") >= mealGoal
         "zikir" -> zikirItems().withIndex().all { (i, z) -> o.optInt("z$i") >= z.second }
         "hadis" -> o.optBoolean("hadis")
@@ -325,7 +331,9 @@ object Yol {
         val start = if (today) 0 else 1
         for (d in start until 400) {
             val o = day(dayKey(d))
-            if (met(k, o) == true) { n++; continue }
+            val m = met(k, o)
+            if (m == true) { n++; continue }
+            if (m == null) continue                    // mazeretli gün: seri durur, bozulmaz
             if (o.length() > 0 && n > 0 && d - lastMiss > 7) { lastMiss = d; continue }
             break
         }
@@ -335,7 +343,7 @@ object Yol {
     /** Bugün: tutturulan / açık sütun sayısı */
     fun todayScore(): Pair<Int, Int> {
         val o = day()
-        val keys = STREAK_KEYS.filter { on(it) }
+        val keys = STREAK_KEYS.filter { on(it) && met(it, o) != null }
         return keys.count { met(it, o) == true } to keys.size
     }
 
@@ -819,7 +827,7 @@ class EzanReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Db.init(ctx)
         Yol.init(ctx)
-        if (Yol.flag("ezan", true)) Yol.showEzan(ctx)
+        if (Yol.flag("ezan", true) && !Mazeret.active) Yol.showEzan(ctx)
         Yol.scheduleEzan(ctx)
     }
 }

@@ -88,7 +88,8 @@ object YolBugun {
         if (k in Yol.text(manualKey(day)).split(',')) return true
         val o = Yol.day(day)
         return when (k) {
-            "sabah" -> o.optBoolean("f0")
+            "sabah" -> o.optBoolean("f0") || o.optBoolean("m0")
+            "namaz", "sunnet", "kuran" -> Yol.met(k, o) != false      // mazeretli günde kilit tutmaz
             "dua" -> o.optBoolean("dua")
             else -> Yol.met(k, o) == true
         }

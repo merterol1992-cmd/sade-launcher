@@ -113,7 +113,7 @@ class YolPage(private val a: Activity) {
                 val zs = Yol.zikirItems().withIndex().count { (i, z) -> o.optInt("z$i") >= z.second }
                 val farz = (0..4).count { o.optBoolean("f$it") }
                 if (group("g_ibadet", "İbadet", listOfNotNull(
-                        if (Yol.on("namaz")) "farz $farz/5" else null,
+                        if (!Yol.on("namaz")) null else if (Mazeret.count(o) == 5) "mazeretli" else "farz $farz/5",
                         if (o.optBoolean("dua")) "dua ✓" else "dua",
                         if (Yol.on("zikir")) "zikir $zs/${Yol.zikirItems().size}" else null).joinToString(" · "), true)) {
                     area = "ibadet"
@@ -263,7 +263,7 @@ class YolPage(private val a: Activity) {
         list.addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(20), 0, a.dp(6))
             addView(a.label("BU HAFTA", 11f, G).apply { letterSpacing = 0.15f }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(a.label("${cards.size} kart · kaydır", 11f, Look.dim))
+            addView(a.label(if (cards.size > 1) "${cards.size} kart · kaydır" else "", 11f, Look.dim))
         })
         val w = a.resources.displayMetrics.widthPixels - a.dp(48) - a.dp(28)
         val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
@@ -629,7 +629,7 @@ class YolPage(private val a: Activity) {
     private fun namazBlock(o0: org.json.JSONObject) {
         runCatching { Yol.autoKaza() }
         val o = Yol.day()
-        if (!header("namaz", "Namaz", "${(0..4).count { o.optBoolean("f$it") }}/5 farz" +
+        if (!header("namaz", "Namaz", if (Mazeret.count(o) == 5) "mazeretli" else "${(0..4).count { o.optBoolean("f$it") }}/5 farz" +
                 if (Yol.on("sunnet")) " · ${(0..4).count { o.optBoolean("s$it") }}/5 sünnet" else "")) return
         val c = card()
         val times = if (Db.hasLocation) runCatching { PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets) }.getOrNull() else null
@@ -639,16 +639,16 @@ class YolPage(private val a: Activity) {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, a.dp(4), 0, a.dp(4))
             }
-            val t = (times?.let { " " + PrayerTimes.hhmm(it[VAKIT_IDX[i]]) } ?: "") + if (o.optBoolean("q$i") && !o.optBoolean("f$i")) "  · maalesef kaza" else ""
+            val t = (times?.let { " " + PrayerTimes.hhmm(it[VAKIT_IDX[i]]) } ?: "") + if (o.optBoolean("q$i") && !o.optBoolean("f$i")) "  · maalesef kaza" else if (o.optBoolean("m$i")) "  · mazeretli" else ""
             row.addView(a.label(VAKIT[i], 16f).apply {
                 append(android.text.SpannableString(t).apply {
                     setSpan(android.text.style.ForegroundColorSpan(Look.gray), 0, length, 0)
                     setSpan(android.text.style.RelativeSizeSpan(0.8f), 0, length, 0)
                 })
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            if (Yol.on("sunnet")) row.addView(chip("Sünnet", o.optBoolean("s$i")) { Yol.toggle("s$i"); refresh() }, chipLp())
+            if (Yol.on("sunnet") && !o.optBoolean("m$i")) row.addView(chip("Sünnet", o.optBoolean("s$i")) { Yol.toggle("s$i"); refresh() }, chipLp())
             if (Yol.on("tesbihat")) row.addView(chip("Tesbihat", o.optBoolean("t$i")) { Yol.toggle("t$i"); refresh() }, chipLp())
-            if (Yol.on("namaz")) row.addView(chip("Farz", o.optBoolean("f$i")) {
+            if (Yol.on("namaz") && !o.optBoolean("m$i")) row.addView(chip("Farz", o.optBoolean("f$i")) {
                 val was = o.optBoolean("f$i")
                 when {
                     // kazaya yazılmıştı: kıldıysan düzelt
@@ -666,6 +666,7 @@ class YolPage(private val a: Activity) {
             }
             c.addView(row)
         }
+        if (Yol.on("namaz")) mazeretRow(c)
         // seferi
         if (Db.flag("seferi")) c.addView(a.label("Seferi görünüyorsun (evden ~${Db.flagInt("seferKm")} km). Dört rekâtlı farzlar kısaltılır; cem ve sefer süresi mezhebe göre farklıdır.", 13f, Look.amber).apply {
             setPadding(0, a.dp(10), 0, 0); setLineSpacing(0f, 1.2f)
@@ -692,6 +693,27 @@ class YolPage(private val a: Activity) {
             }
         }
         list.addView(c, lp(0))
+    }
+
+    /** Mazeretli günler: bir kez sorulur; açıksa başlat / bitti */
+    private fun mazeretRow(c: LinearLayout) {
+        fun text(t: String) = c.addView(a.label(t, 13f, Look.gray).apply { setPadding(0, a.dp(10), 0, a.dp(4)); setLineSpacing(0f, 1.2f) })
+        fun chips(vararg l: Pair<String, () -> Unit>) = c.addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL
+            l.forEachIndexed { i, (t, f) -> addView(chip(t, false) { f(); refresh() }, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (i > 0) leftMargin = a.dp(8) }) } })
+        when {
+            !Mazeret.asked -> {
+                text("Kadınlar için: mazeretli günlerin namazı sorulmasın, kazaya yazılmasın mı?")
+                chips("Kullanacağım" to { Mazeret.choose(true) }, "Bana gerekmez" to { Mazeret.choose(false) })
+            }
+            !Mazeret.enabled -> {}
+            Mazeret.active -> {
+                val n = Mazeret.dayNo()
+                text("Mazeretli günler · $n. gün. Dua, zikir ve salavat serbest; Kur'an okumak mezhebe göre değişir." +
+                    if (n > Mazeret.limit) "\n${Mazeret.limit} gün geçti (Hanefî'de en uzun süre). Bittiyse \"Bitti\"ye bas; emin değilsen bir hocaya sor." else "")
+                chips("Bitti" to { Mazeret.end(); a.toast("Gusledip içinde bulunduğun vakitten başla. Allah kabul etsin") })
+            }
+            else -> c.addView(a.label("Mazeretli günler başladı  ›", 14f, Look.gray).apply { setPadding(0, a.dp(10), 0, a.dp(2)); setOnClickListener { a.buzz(); Mazeret.askStart(a) { refresh() } } })
+        }
     }
 
     private fun rehberBlock() {

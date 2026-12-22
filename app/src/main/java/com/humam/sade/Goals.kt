@@ -169,7 +169,7 @@ object Reminders {
         Build.VERSION.SDK_INT < 33 ||
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    fun show(ctx: Context, id: Long, text: String) {
+    private fun channel(ctx: Context): NotificationManager {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
@@ -180,6 +180,19 @@ object Reminders {
             )
             runCatching { nm.deleteNotificationChannel("reminders") }
         }
+        return nm
+    }
+
+    fun focusOff(ctx: Context) {
+        val open = PendingIntent.getActivity(ctx, 84, Intent(ctx, SetupActivity::class.java).putExtra(SetupActivity.ONE, "a11y").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_bell).setContentTitle("Kurallar çalışmıyor")
+            .setContentText("Odak servisi kapalı. Açmak için dokun.").setContentIntent(open).setAutoCancel(true).build()
+        try { channel(ctx).notify(7820, n) } catch (_: SecurityException) { }
+    }
+
+    fun show(ctx: Context, id: Long, text: String) {
+        val nm = channel(ctx)
         Goals.load(ctx)
         val task = Goals.find(id)
         val group = task?.let { Goals.groupOf(it)?.name } ?: "Sadece Telefon"
@@ -242,6 +255,8 @@ class BootReceiver : BroadcastReceiver() {
             }
             Yol.init(ctx)
             Yol.scheduleEzan(ctx)
+            // yeniden başlatma ya da güncelleme sonrası Odak servisi kapalı kaldıysa haber ver: kurallar sessizce durmasın
+            if (Db.flag("setupDone") && !Perms.focusEnabledInSettings(ctx)) Reminders.focusOff(ctx)
         }
         // saat dilimi ya da saat elle değişti: ezan ve hatırlatmalar yeniden kurulur
         if (intent.action == Intent.ACTION_TIMEZONE_CHANGED || intent.action == Intent.ACTION_TIME_CHANGED) {
