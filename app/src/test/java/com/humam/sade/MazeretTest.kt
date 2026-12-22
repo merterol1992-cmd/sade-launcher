@@ -14,7 +14,7 @@ class MazeretTest : DbTestBase() {
         hazirla()
         val dun = Yol.dayKey(1)
         Yol.edit(dun) { o -> for (i in 0..4) { o.put("q$i", true); o.put("qa$i", true) } }; Db.setFlagInt("kaza", 12)
-        Mazeret.choose(true); Mazeret.start(Gun.startMs() - 24 * HOUR, false)
+        Mazeret.start(Gun.startMs() - 24 * HOUR, false)
         assertTrue(Mazeret.active); assertEquals(5, Mazeret.count(Yol.day(dun))); assertEquals(7, Db.flagInt("kaza"))
         assertEquals(5, Mazeret.count(Yol.day())); assertEquals(null, Yol.met("namaz", Yol.day()))
         Db.setFlagStr("kazaAutoFrom", Yol.dayKey(5)); Db.setFlag("kazaFix1", true); Yol.autoKaza()

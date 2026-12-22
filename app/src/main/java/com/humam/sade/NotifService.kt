@@ -250,6 +250,7 @@ class NotifService : NotificationListenerService() {
 
     /** Ertelemenin kendisi dışındaki her kaldırma (okundu, silindi, uygulama iptal etti): bekletilen listesinden de çıkar */
     override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: RankingMap?, reason: Int) {
+        if (sbn != null && reason == REASON_CLICK) BildirimOneri.clicked(sbn.packageName)
         if (sbn != null && reason != REASON_SNOOZED) synchronized(held) { held.removeAll { it.key == sbn.key } }
         onChange?.invoke()
     }
@@ -265,6 +266,7 @@ class NotifService : NotificationListenerService() {
         if (s.packageName == packageName) return
         if (s.isOngoing || !s.isClearable) return
         Db.init(this)
+        if ((s.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0) BildirimOneri.posted(s.packageName, s.key, s.postTime)
         // okunmuş/silinmiş bekletilen bildirim erteleme bitince geri geldiyse: kaldır
         if (isDismissed(s)) {
             try { cancelNotification(s.key) } catch (_: Exception) { }

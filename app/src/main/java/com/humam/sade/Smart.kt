@@ -858,6 +858,24 @@ object Smart {
     /** Bugünün planı sade bir dille: [başlangıç dk, bitiş dk, mod adı, ne oluyor] */
     class Seg(val from: Int, val to: Int, val name: String, val what: String, val now: Boolean)
 
+    /** İlk hafta cevabına göre kademe: 0 sıkı → bir geri, 2 gevşek → bir ileri, 1 → ölçümün önerdiği */
+    fun stageFor(nasil: Int, cur: Int, proposed: Int) = when (nasil) { 0 -> minOf(proposed, cur - 1); 2 -> maxOf(proposed, cur + 1); else -> proposed }.coerceIn(0, 3)
+
+    /** Henüz başlamamış planın yarını: kalkıştan uykuya, saat saat ne olacak */
+    fun tomorrow(plan: JSONObject, p: Profile): List<Seg> {
+        val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, 1) }
+        val day = Policy.dayIndex(cal); val g = grid(p, day); val dp = p.forDay(day)
+        val modes = plan.optJSONArray("modes") ?: return emptyList(); val byType = HashMap<Int, Mode>()
+        for (i in 0 until modes.length()) { val o = modes.getJSONObject(i)
+            val m = Mode(o.getInt("id"), o.getString("name")).apply { mute = o.optBoolean("mute"); dnd = o.optBoolean("dnd")
+                o.getJSONArray("rules").let { rs -> for (j in 0 until rs.length()) rs.getJSONObject(j).let { when (it.getInt("r")) { 2 -> block += it.getString("p"); 1 -> friction += it.getString("p") } } } }
+            o.getJSONArray("types").let { ts -> for (j in 0 until ts.length()) byType[ts.getInt(j)] = m } }
+        val out = ArrayList<Seg>(); var s = 0
+        for (k in 1..1440) if (k == 1440 || g[(dp.wake + k) % 1440] != g[(dp.wake + s) % 1440]) {
+            val t = g[(dp.wake + s) % 1440]; out += Seg((dp.wake + s) % 1440, (dp.wake + k) % 1440, typeName(t, p), byType[t]?.let { describe(it) } ?: "serbest", false); s = k }
+        return out
+    }
+
     fun todayPlan(): List<Seg> {
         val start = Gun.startMs(); val now = System.currentTimeMillis()
         val types = modeTypes()

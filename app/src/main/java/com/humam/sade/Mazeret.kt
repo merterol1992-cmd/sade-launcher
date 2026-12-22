@@ -8,14 +8,10 @@ import java.util.Locale
 /**
  * Mazeretli günler (âdet, lohusalık): o günlerin namazı sorulmaz, kazaya yazılmaz, seriyi ve oranları bozmaz.
  * Kural: vaktin SONUNDA mazeret sürüyorsa o vakit düşer; mazeret vakit çıkmadan bittiyse o vakit kılınır (Hanefî).
- * Kayıt gün kaydında "m0..m4" (mazeretli vakit). Yalnız isteyen açar; telefonda kalır, paylaşılan karneye yazılmaz.
+ * Kayıt gün kaydında "m0..m4" (mazeretli vakit). Yalnız namaz ayarlarından (⚙) açılır; sayfada, bildirimde ve paylaşılan
+ * karnede adı geçmez: telefonu eline alan anlamasın.
  */
 object Mazeret {
-    val enabled get() = Db.flag("mazeretOn")
-    /** Bir kez sorulur: "Kullanacağım" / "Bana gerekmez" */
-    val asked get() = Db.flag("mazeretAsk")
-    fun choose(on: Boolean) { Db.setFlag("mazeretAsk", true); Db.setFlag("mazeretOn", on); if (!on && active) end() }
-
     private val from: Long get() = Db.flagStr("mazeretFrom").toLongOrNull() ?: 0L
     val active get() = from > 0L
     private val lohusa get() = Db.flag("mazeretLohusa")
@@ -47,12 +43,20 @@ object Mazeret {
             val key = Yol.dayKey(off)
             val hit = (0..4).filter { endMs(key, it) > f }
             if (hit.isEmpty()) break
-            var undo = 0
-            Yol.edit(key) { o -> for (i in hit) if (!o.optBoolean("f$i")) { o.put("m$i", true); if (o.optBoolean("q$i")) { o.remove("q$i"); o.remove("qa$i"); undo++ } } }
-            if (undo > 0) Db.setFlagInt("kaza", (Db.flagInt("kaza") - undo).coerceAtLeast(0))
+            mark(key, hit)
         }
         Db.setFlagStr("mazeretSync", Yol.dayKey())
     }
+
+    /** Vakitleri mazeretli yazar; kazaya yazılmışsa geri alır */
+    private fun mark(key: String, idx: List<Int>) {
+        var undo = 0
+        Yol.edit(key) { o -> for (i in idx) if (!o.optBoolean("f$i")) { o.put("m$i", true); if (o.optBoolean("q$i")) { o.remove("q$i"); o.remove("qa$i"); undo++ } } }
+        if (undo > 0) Db.setFlagInt("kaza", (Db.flagInt("kaza") - undo).coerceAtLeast(0))
+    }
+
+    /** Geçmiş, bitmiş günler: ago gün önce başladı, days gün sürdü (bugün dahil edilmez) */
+    fun past(ago: Int, days: Int) { for (off in ago downTo maxOf(1, ago - days + 1)) mark(Yol.dayKey(off), (0..4).toList()) }
 
     /** Bitti: çıkmamış vakitler (içinde bulunulan dahil) yeniden kılınacak olur */
     fun end(now: Long = System.currentTimeMillis()) {
@@ -65,10 +69,17 @@ object Mazeret {
     fun dayNo(): Int = ((System.currentTimeMillis() - from) / 86_400_000L).toInt() + 1
     fun count(o: org.json.JSONObject) = (0..4).count { o.optBoolean("m$it") }
 
-    fun askStart(a: Activity, done: () -> Unit) = a.choose("Ne zaman başladı?\nNamaz sorulmaz ve kazaya yazılmaz. Ramazan orucu ise sonra kaza edilir. (Buhârî, Hayz 20; Müslim, Hayz 67-69)",
-        listOf("Şimdi", "Bugün, sabahtan beri", "Dün", "Lohusalık: bugün başladı")) { w ->
+    private val BASLA = listOf("Şimdi", "Bugün, sabahtan beri", "Dün", "2 gün önce", "3 gün önce", "4 gün önce", "5 gün önce")
+    fun askStart(a: Activity, done: () -> Unit) = a.choose("Mazeretli gün ne zaman başladı?\nNamaz sorulmaz ve kazaya yazılmaz; yazılmışsa silinir. Ramazan orucu ise sonra kaza edilir. (Buhârî, Hayz 20; Müslim, Hayz 67-69)",
+        BASLA + listOf("Lohusalık: bugün başladı", "Geçmişte kaldı, işaretlemeyi unuttum")) { w ->
         val today = Gun.startMs()
-        start(when (w) { 0 -> System.currentTimeMillis(); 2 -> today - 86_400_000L; else -> today }, w == 3)
-        done()
+        fun ok() { a.toast("Kaydedildi"); done() }
+        when {
+            w == 0 -> { start(System.currentTimeMillis(), false); ok() }
+            w < BASLA.size -> { start(today - (w - 1) * 86_400_000L, false); ok() }
+            w == BASLA.size -> { start(today, true); ok() }
+            else -> a.stepper("Kaç gün önce başladı?", "Son 40 güne kadar", 7, 1, 40, "İleri") { ago ->
+                a.stepper("Kaç gün sürdü?", "O günlere yazılan kaza da silinir", minOf(6, ago), 1, minOf(40, ago), "Kaydet") { d -> past(ago, d); ok() } }
+        }
     }
 }

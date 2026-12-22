@@ -284,17 +284,20 @@ class SettingsActivity : PageActivity() {
         if (pOk < pTotal) setupSub = navRow("Kurulum ve izinler", "", "setup")
 
         val planned = Smart.current != null
-        if (planned) {
-            col.addView(LinearLayout(this).apply {
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = cardBg(14)
+            setPadding(dp(18), dp(14), dp(8), dp(14))
+            addView(LinearLayout(this@SettingsActivity).apply {
                 orientation = LinearLayout.VERTICAL
-                background = cardBg(14)
-                setPadding(dp(18), dp(16), dp(18), dp(16))
-                addView(label("Planım", 19f))
-                addView(label("${Plan.week}. hafta · kademe ${Smart.stage}/3 · şu an: ${Policy.current().mode.name}" +
-                    if (Plan.pending() != null) "\nHaftalık kontrol hazır  ›" else "  ›", 14f, if (Plan.pending() != null) Look.accent else Look.gray))
-                setOnClickListener { go("plan") }
-            }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18) })
-        } else navRow("Planım", "Birkaç soruyla sana özel plan", "plan")
+                addView(label(if (planned) "Planım" else "Akıllı planlama", 19f))
+                val pend = Plan.pending() != null
+                addView(label(if (!planned) "Birkaç soruyla sana özel takvim  ›" else "${Plan.week}. hafta · kademe ${Smart.stage}/3 · şu an: ${Policy.current().mode.name}" +
+                    if (pend) "\nHaftalık kontrol hazır  ›" else "  ›", 14f, if (pend && planned) Look.accent else Look.gray))
+            }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(yardim("plan"))
+            setOnClickListener { go("plan") }
+        }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18) })
 
         // dört grup; başlığa dokununca açılır. Açık bırakılanlar hatırlanır.
         hubGroup("gun", "Günlük", "Namaz, Ahiret Yolum, okuma, bildirimler") {
@@ -1151,6 +1154,10 @@ class SettingsActivity : PageActivity() {
 
     // ================================================================ namaz vakti
 
+    /** Açık soru penceresi varken sayfa yeniden kurulmaz; yalnız satırın yazısı tazelenir */
+    private var kazaTv: TextView? = null
+    private fun refreshPrayer() { kazaTv?.text = "Kendiliğinden kaza: ${Yol.KAZA_MODES[Yol.kazaMode]}  ›" }
+
     private fun prayerPage() {
         title("Namaz")
         section("Hatırlatıcılar")
@@ -1179,14 +1186,16 @@ class SettingsActivity : PageActivity() {
         }
         note("Bildirimdeki \"Kıldım\" düğmesi namazı Ahiret Yolum'a işler; \"20 dk sonra sor\" erteler. Yalnızca ekran açıkken sorar. Bildirim gönderme izni gerekir.")
         toggle("Vakte 10 dk kala uyar (dikkat dağıtıcıdaysan)", Db.flag("namazSoon", true)) { Db.setFlag("namazSoon", it) }
-        section("Kadınlar için")
-        toggle("Mazeretli günler", Mazeret.enabled) { Mazeret.choose(it) }
-        note("Açınca Ahiret Yolum'daki namaz kartında başlatıp bitirirsin. O günlerin namazı sorulmaz, kazaya yazılmaz; seri ve raporlar bozulmaz. Telefonda ve aldığın yedekte durur, paylaşılan karneye yazılmaz.")
         section("Kaza")
-        action("Kendiliğinden kaza: ${Yol.KAZA_MODES[Yol.kazaMode]}  ›", 16f) {
-            choose("İşaretlenmeyen vakit", Yol.KAZA_MODES) { w -> Db.setFlagInt("kazaMode", w); recreate() }
+        kazaTv = action("Kendiliğinden kaza: ${Yol.KAZA_MODES[Yol.kazaMode]}  ›", 16f) {
+            choose("İşaretlenmeyen vakit", Yol.KAZA_MODES) { w ->
+                if (w == 2 && Yol.kazaMode != 2) NamazAyar.kapat(this) { refreshPrayer() } else if (Yol.kazaMode == 2 && w != 2) { NamazAyar.ac(w); recreate() } else { Db.setFlagInt("kazaMode", w); recreate() } }
         }
         note("Sor, sonra yaz: vakit çıkmadan 20 dk önce \"Kıldın mı?\" diye sorar; işaretlenmezse kazaya yazar ve \"Kılmıştım, düzelt\" düğmesiyle haber verir. Sormadan yaz: eskisi gibi sessizce yazar. Kapalı: kazayı yalnız sen işaretlersin.")
+
+        toggle("Kaza sayacı görünsün", Yol.flag("kazaGoster", true)) { Yol.setFlag("kazaGoster", it) }
+        action("Mazeretli gün  ›", 16f) { NamazAyar.mazeret(this) { } }
+        note("Bu ayarların kısası Ahiret Yolum'da Namaz başlığının yanındaki ⚙ içinde.")
 
         section("Namaz modu")
         guardedToggle("Vakit girince namaz modu", Db.featPrayer) { Db.featPrayer = it; FocusService.poke() }

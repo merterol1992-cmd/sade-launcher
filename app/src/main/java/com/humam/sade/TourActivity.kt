@@ -61,7 +61,7 @@ class TourActivity : BaseActivity() {
                 "Serbest bütçesi" to "Elle Serbest moda geçiş günde 30–90 dakika; bitince yalnız acil açılır."),
             "Modları aç", { it.startActivity(Intent(it, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "limits")) }),
         Sec("○", "Bekleme ekranı", "Açmadan önce bir nefes.", "Sosyal medya ya da video açmadan önce birkaç saniye. Çoğu zaman o birkaç saniye yeter.",
-            listOf(M.Ring("nefes al", "Sübhânallah · 12"), M.Chips(listOf("Kart tekrarı", "Kitaba devam")), M.Btn("Vazgeç"), M.Small("Yine de devam et")),
+            listOf(M.Ring("nefes al", "Sübhânallah · 12"), M.Chips(listOf("Kart tekrarı", "Kitaba devam")), M.Btn("Vazgeç"), M.Small("Devam etmek istiyor musun?")),
             listOf("Üç adım" to "Önce dur, sonra niyetini söyle, sonra süreyi seç. Her adım ayrı sayfadadır.",
                 "Niyet" to "Ne için açtığını sorar; “iş / ders” dersen günlük hakkından düşmez.",
                 "Zikir" to "Halkaya dokundukça zikir sayılır. Beklemek ibadete döner.",

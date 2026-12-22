@@ -56,10 +56,13 @@ class EkranTest : DbTestBase() {
             if (k.visibility == View.VISIBLE) { assertTrue("${k.javaClass.simpleName} taşıyor", k.right <= v.width + 1 && k.bottom <= v.height + 1); walk(k) } } }
         walk(m)
         // üç an: süre ve zikir bitmeden geçilmez; sonra niyet, sonra süre
-        val next = findText(a.window.decorView, "Yine de devam et")!!
-        assertTrue(!next.isEnabled && findText(a.window.decorView, "Ne için açıyorsun?")!!.isShown.not())
-        idle(130_000); findText(a.window.decorView, "dokun · zikir")?.let { h -> var v: View = h; while (!v.hasOnClickListeners()) v = v.parent as View; repeat(Db.zikrCount) { v.performClick() } }; idle()
-        assertTrue(next.isEnabled); next.performClick(); idle(400)
+        fun tv(t: String) = findText(a.window.decorView, t)
+        fun daire(): View { var v: View = tv("dokun · zikir") ?: tv("dokun") ?: tv("Allah kabul etsin")!!; while (!v.hasOnClickListeners()) v = v.parent as View; return v }
+        assertTrue(!tv("Ne için açıyorsun?")!!.isShown)
+        idle(130_000); val d = daire(); repeat(Db.zikrCount) { d.performClick() }
+        // son zikirden hemen sonraki dokunuş geçirmez
+        d.performClick(); idle(400); assertTrue(!tv("Ne için açıyorsun?")!!.isShown); assertTrue(tv("Devam etmek\nistiyor musun?")!!.isShown); shot(a, name + "_hazir")
+        idle(1200); d.performClick(); idle(400)
         assertTrue(findText(a.window.decorView, "Ne için açıyorsun?")!!.isShown); shot(a, name + "_niyet"); walk(m)
         assertTrue("niyet sığar", m.height <= room)
         findText(a.window.decorView, "Boş vakit")!!.performClick(); idle(400)
@@ -92,11 +95,43 @@ class EkranTest : DbTestBase() {
     @Test fun solCubukEkranda() { assertTrue(board(2, "pano_sol").dockFits()) }
     @Test fun sagCubukEkranda() { assertTrue(board(3, "pano_sag").dockFits()) }
 
+    /** Namaz ⚙: sayfada mazeret adı geçmez; kendiliğinden kaza kapanınca yalnız uygulamanın yazdığı silinir */
+    @Test fun namazAyari() {
+        prepare(); Yol.init(ctx); ctx.getSharedPreferences("yol", 0).edit().clear().commit(); Yol.init(ctx); Db.setFlagStr("mazeretFrom", "")
+        for (i in 1..2) Yol.edit(Yol.dayKey(i)) { o -> for (k in 0..4) { o.put("q$k", true); o.put("qa$k", true) } }; Db.setFlagInt("kaza", 13)
+        assertEquals(10, Yol.autoCount()); Mazeret.past(2, 1); assertEquals(8, Db.flagInt("kaza")); assertEquals(5, Yol.autoCount())
+        Yol.clearAuto(); assertEquals("elle eklenen kalır", 3, Db.flagInt("kaza")); assertEquals(0, Yol.autoCount())
+        Mazeret.start(Gun.startMs() - 86_400_000L, false)
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val y = YolPage(a); a.setContentView(y.view); y.refresh(); idle(); (y.view as android.widget.ScrollView).scrollTo(0, 900); shot(a, "yol_namaz")
+        assertTrue(!texts(y.view).lowercase().contains("mazeret")); assertTrue(findText(y.view, "Namaz ayarları") != null); Mazeret.end()
+    }
+
+    /** Resmin üstüne yazı: dokunulan yerde, köşeden büyür, tek adımda geri alınır */
+    @Test fun panoyaYazi() {
+        val e = board(0, "pano_x2"); val n = e.board.items.size
+        findText(e.view, "Yazı ekle: panoya ya da resmin üstüne")!!.performClick(); idle(); e.canvasView.onText!!.invoke(0.2f, 0.3f); idle()
+        e.textEt!!.setText("Uludağ\n2026"); idle(); assertEquals(n + 1, e.board.items.size); e.textDlg!!.dismiss(); idle()
+        val t = e.board.items.last(); assertEquals("text", t.type); assertEquals(0.15f, t.h, 0.001f); assertTrue(t.w > 0.15f)
+        t.color = 2; e.board.items += BItem(7, "text", 0.2f, 0.6f, 0.1f, 0.12f, "Gölgeli", 1, "", 4, 1).also { Boards.fitText(it) }; e.canvasView.invalidate(); shot(e.view.context as Activity, "pano_yazi")
+        e.board.items.removeAt(e.board.items.size - 1); e.canvasView.undo(); assertEquals(n, e.board.items.size)
+        e.canvasView.onText!!.invoke(0.2f, 0.3f); idle(); e.textDlg!!.dismiss(); idle(); assertEquals("boş yazı eklenmez", n, e.board.items.size)
+        assertEquals("text", Board.from(Board(1, "x").apply { items += BItem(1, "text", 0f, 0f, 1f, 1f, "a") }.toJson()).items[0].type)
+    }
+
+    @Test fun oneriler() {
+        assertTrue(BildirimOneri.oner(20, 0, 5)); assertTrue(!BildirimOneri.oner(20, 1, 5)); assertTrue(!BildirimOneri.oner(20, 0, 60)); assertTrue(!BildirimOneri.oner(9, 0, 0)); assertTrue(BildirimOneri.protectedPkg("com.ziraat.ziraatmobil"))
+        assertEquals(0, Smart.stageFor(0, 1, 2)); assertEquals(3, Smart.stageFor(2, 2, 2)); assertEquals(2, Smart.stageFor(1, 1, 2)); assertEquals(0, Smart.stageFor(0, 0, 1))
+        val p = Smart.Profile(role = 1); val pl = org.json.JSONObject().put("modes", JSONArray().put(JSONObject().put("id", 101).put("name", "İş").put("types", JSONArray().put(Smart.T_WORK)).put("rules", JSONArray())))
+        val l = Smart.tomorrow(pl, p); assertEquals(p.wake, l.first().from); assertEquals(p.wake, l.last().to); assertEquals("Uyku", l.last().name)
+        prepare(); Db.setFlagStr("smartPlan", ""); Db.setFlag("planTanitim", true)
+        val a = Robolectric.buildActivity(SmartActivity::class.java).setup(); idle(300); assertTrue(findText(a.get().window.decorView, "Akıllı plan ne işe yarar?  ›") != null); shot(a.get(), "plan_giris")
+    }
+
     /** Hareketli anlatım: her kare her anında çizilir, metin ve düğme ekrana sığar */
     @Test fun anlatim() {
         prepare()
         for (k in Anlatim.KONULAR) {
-            assertTrue(k.kareler.size in 3..5)
+            assertTrue(k.kareler.size in 3..6)
             val s = Bitmap.createBitmap(300 * k.kareler.size, 600, Bitmap.Config.ARGB_8888); val c = Canvas(s); c.drawColor(Look.bg)
             k.kareler.forEachIndexed { i, kr -> for (n in 0..20) { val b = Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)); b.scale(3f, 3f); kr.ciz(Sahne(ctx, b, n / 20f)) }
                 for ((r, t) in listOf(0.45f, 1f).withIndex()) { c.save(); c.translate(i * 300f, r * 300f); c.scale(3f, 3f); c.clipRect(0f, 0f, 100f, 100f); kr.ciz(Sahne(ctx, c, t)); c.restore() } }

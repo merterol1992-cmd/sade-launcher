@@ -789,6 +789,12 @@ class TodayPage(private val a: Activity) {
                 notifGroups(active, fromPanel = true)
             }
         }
+        // hiç açılmayan bildirimler: kapatmayı önerir
+        val oneri = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; list.addView(oneri)
+        Thread { val l = runCatching { BildirimOneri.list(a.applicationContext) }.getOrDefault(emptyList())
+            if (l.isNotEmpty()) a.runOnUiThread { l.firstOrNull()?.let { i -> oneri.addView(card().apply {
+                addView(a.label("${Apps.labelOf(a, i.pkg)}: ${i.n} bildirim, hiç açmadın", 16f)); addView(a.label("Kapatayım mı?  ›", 14f, Look.accent).apply { setPadding(0, a.dp(3), 0, 0) })
+                setOnClickListener { a.buzz(); BildirimOneri.menu(a, i) { refresh() } } }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(10) }) } } }.start()
         list.addView(link("Bildirim kuralları (öncelikli uygulamalar)  ›") {
             a.startActivity(Intent(a, NotifRulesActivity::class.java))
         })
@@ -978,6 +984,7 @@ class TodayPage(private val a: Activity) {
 
 /** Bekletilen bir bildirimi açar (Android 14 arka plan başlatma kuralına uygun). */
 fun Activity.openHeld(h: NotifService.Held) {
+    BildirimOneri.clicked(h.pkg)
     val pi = h.intent
     if (pi == null) { Apps.start(this, null, h.pkg); return }
     try {

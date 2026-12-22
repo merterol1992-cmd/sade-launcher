@@ -67,7 +67,11 @@ class SmartActivity : BaseActivity() {
         root.addView(foot)
         setContentView(root)
 
-        if (Smart.current != null) showHome() else startSetup(fresh = true)
+        if (Smart.current != null) showHome() else {
+            startSetup(fresh = true)
+            // ilk kez: sorulardan önce ne işe yaradığını anlatan kareler (✕ ile geçilir)
+            if (!Db.flag("planTanitim")) { Db.setFlag("planTanitim", true); AnlatimActivity.open(this, "plan") }
+        }
     }
 
     override fun onBack() { if (pages.isNotEmpty() && idx > 0 && !homeMode) go(idx - 1) else finish() }
@@ -109,6 +113,9 @@ class SmartActivity : BaseActivity() {
         prof = Smart.profile
         plan = Smart.pendingPlan
         pages.clear()
+        // ilk haftanın sonunda kişiye sorulur; ölçüm tek başına karar vermez
+        nasil = 1
+        if (Plan.week <= 1) pages += { pNasil() }
         pages += { pChanges(plan!!) }
         pages += { pDiagnosis(plan!!) }
         pages += { pTreatment(plan!!) }
@@ -165,6 +172,7 @@ class SmartActivity : BaseActivity() {
         backBtn.visibility = View.INVISIBLE
         nextBtn.text = "Başlayalım"
         h1("Önce seni tanıyalım.")
+        body.addView(label("Akıllı plan ne işe yarar?  ›", 16f, Look.accent).apply { setPadding(0, dp(10), 0, 0); setOnClickListener { buzz(); AnlatimActivity.open(this@SmartActivity, "plan") } })
         p("Telefon alışkanlığı bir anda değil, anlaşılarak değişir. Bu yüzden önce birkaç soru, sonra kullanım verine bakış, sonra sana özel bir plan.")
         space(18)
         listOf(
@@ -611,6 +619,33 @@ class SmartActivity : BaseActivity() {
         else nextBtn.text = "Devam"
     }
 
+    /** İlk hafta: 0 sıkı, 1 tam, 2 gevşek */
+    private var nasil = 1
+    private fun pNasil() {
+        step("İlk haftan")
+        backBtn.visibility = View.INVISIBLE
+        h1("Plan nasıl geldi?")
+        p("Cevabın yeni haftaya yansır.")
+        space(8)
+        listOf("Sıkı geldi" to "Bir adım yumuşatırım", "Tam geldi" to "Kullanımına göre devam ederim", "Gevşek geldi" to "Bir adım ilerletirim")
+            .forEachIndexed { i, (t, sub) -> option(t, sub, nasil == i) { nasil = i; render() } }
+        nextBtn.text = "Devam"
+        nextBtn.setOnClickListener {
+            buzz()
+            val pend = Smart.pendingPlan ?: return@setOnClickListener go(idx + 1)
+            val cur = Smart.stage; val want = Smart.stageFor(nasil, cur, pend.optInt("stage"))
+            Db.setFlagInt("planNasil", nasil + 1)
+            // en alt kademede de sıkı geldiyse yumuşatacak yer tempodur
+            prof = Smart.profile.also { if (nasil == 0 && cur == 0 && it.tempo > 0) it.tempo-- }
+            if (want == pend.optInt("stage") && prof.tempo == Smart.profile.tempo) { plan = pend; go(idx + 1); return@setOnClickListener }
+            setNext(false); nextBtn.text = "Hazırlanıyor…"
+            Thread {
+                val pl = runCatching { val ep = prof.copy(); Smart.build(applicationContext, Smart.analyze(applicationContext, ep), ep, Smart.current, want).put("weekly", true) }.getOrNull()
+                runOnUiThread { if (!isFinishing) { plan = pl ?: pend; go(idx + 1) } }
+            }.start()
+        }
+    }
+
     private fun pChanges(pl: JSONObject) {
         step("Haftalık kontrol")
         backBtn.visibility = View.INVISIBLE
@@ -638,7 +673,16 @@ class SmartActivity : BaseActivity() {
         p("Takvimin tamamen bu planla değişir. " + (if (Db.flagStr("smartBackup").isEmpty()) "Şu anki takvimin saklanır; planı durdurunca geri gelir." else "Plan öncesi takvimin saklı.") +
             " Namaz ve Sessizlik değişmez.")
         space(10)
-        bullet("Planım sayfası: Bugün › Akıllı plan kartı ya da Ayarlar › Akıllı planlama")
+        plan?.let { pl -> runCatching { Smart.tomorrow(pl, prof) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { l ->
+            label2("Yarın şöyle geçecek")
+            for (sg in l) body.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, dp(7))
+                addView(label("${Smart.hh(sg.from)}–${Smart.hh(sg.to)}", 15f, Look.gray), LinearLayout.LayoutParams(dp(112), W))
+                addView(LinearLayout(this@SmartActivity).apply { orientation = LinearLayout.VERTICAL; addView(label(sg.name, 16f)); addView(label(sg.what, 13f, Look.gray)) }, LinearLayout.LayoutParams(0, W, 1f))
+            })
+            space(12)
+        } }
+        bullet("Planım sayfası: Bugün › Akıllı plan kartı ya da Ayarlar › Planım")
         bullet("7 gün sonra haftalık kontrol hazırlanır; değişiklikler gerekçesiyle gösterilir.")
         bullet("Bekleme ekranında \"iş/ders\" seçtiğin oturumlar sayılmaz.")
         nextBtn.text = "Planı başlat"

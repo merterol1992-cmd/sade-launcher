@@ -158,6 +158,16 @@ object Yol {
     val KAZA_MODES = listOf("Sor, sonra yaz (önerilen)", "Sormadan yaz", "Kapalı: kazayı ben işaretlerim")
     val kazaMode: Int get() = Db.flagInt("kazaMode").coerceIn(0, 2)
 
+    /** Kaza sayacı görünsün mü (gizlense de kayıt sürer) */
+    val kazaGor: Boolean get() = Ahiret.kazaOn && flag("kazaGoster", true)
+    /** Uygulamanın kendiliğinden yazdığı, hâlâ sayaçta duran vakitler */
+    fun autoCount(): Int = minOf(Db.flagInt("kaza"), (0..400).sumOf { off -> val d = day(dayKey(off)); (0..4).count { d.optBoolean("qa$it") } })
+    fun clearAuto() {
+        val n = autoCount()
+        for (off in 0..400) { val k = dayKey(off); val d = day(k); if ((0..4).any { d.optBoolean("qa$it") }) edit(k) { o -> for (i in 0..4) if (o.optBoolean("qa$i")) { o.remove("qa$i"); o.remove("q$i") } } }
+        Db.setFlagInt("kaza", (Db.flagInt("kaza") - n).coerceAtLeast(0))
+    }
+
     fun autoKaza() {
         Mazeret.sync()
         if (!Db.featYol || !on("namaz") || !Db.hasLocation || kazaMode == 2) return

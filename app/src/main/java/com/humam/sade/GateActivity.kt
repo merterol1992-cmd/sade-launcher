@@ -66,12 +66,20 @@ class GateActivity : BaseActivity() {
 
     /** Bekleme ekranının üç anı; showStage ile biri görünür */
     private val stages = ArrayList<LinearLayout>()
-    private var nextTv: TextView? = null
-    private val READY = "Hâlâ istiyor\nmusun?"
+    private val READY = "Devam etmek\nistiyor musun?"
+    /** Süre ve zikir bitti: daire düğmeye döner. Son zikir dokunuşu yanlışlıkla geçirmesin diye bir saniye dokunuş almaz. */
+    private var readyAt = 0L
+    private var onReady: (() -> Unit)? = null
+    private fun checkReady() {
+        val pure = Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)
+        if (readyAt > 0L || !countdownDone || !(pure || zikrDone())) return
+        readyAt = android.os.SystemClock.uptimeMillis()
+        countTv.text = READY; countTv.textSize = 18f * Look.scale; countTv.typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD)
+        onReady?.invoke()
+    }
     internal fun showStage(i: Int) {
         stages.forEachIndexed { k, v -> v.visibility = if (k == i) android.view.View.VISIBLE else android.view.View.GONE }
         stages.getOrNull(i)?.apply { alpha = 0f; animate().alpha(1f).setDuration(220).start() }
-        nextTv?.visibility = if (i == 0) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     private var zikr = 0
@@ -97,7 +105,6 @@ class GateActivity : BaseActivity() {
             else if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
             else if (work) intArrayOf(30, 60, 120) else if (over != null) intArrayOf(5, 10, 15) else intArrayOf(2, 5, 15)
         val workLeft = if (work) workLeftMin() else 0
-        nextTv?.let { n -> val on = countdownDone && (nightPure || zikrDone()); n.isEnabled = on; n.setTextColor(if (on) Look.gray else Look.dim) }
         durationBtns.forEachIndexed { i, b ->
             val m = mins[i]
             b.tag = m
@@ -124,8 +131,9 @@ class GateActivity : BaseActivity() {
         override fun run() {
             if (left <= 0) {
                 countdownDone = true
-                countTv.text = if (zikrDone()) READY else "Zikrini\ntamamla"
+                countTv.text = "Zikrini\ntamamla"
                 countTv.textSize = 19f * Look.scale
+                checkReady()
                 updateButtons()
                 return
             }
@@ -301,14 +309,14 @@ class GateActivity : BaseActivity() {
             val rp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(3).toFloat(); color = tone }
             val fp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.FILL; color = tone }
             val gp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(1).toFloat(); color = tone; alpha = 50 }
-            var f = 0f
+            var f = 0f; var btn = false
             override fun onDraw(c: android.graphics.Canvas) {
                 val max = minOf(minOf(width, height) / 2f - dp(4), dp(124).toFloat())
                 // en küçük hâlinde de içindeki yazıyı sarar
                 val lo = (dp(66) / max).coerceIn(0.55f, 0.86f)
                 val r = max * (lo + (1 - lo) * f)
                 c.drawCircle(width / 2f, height / 2f, max, gp)
-                fp.alpha = (18 + 40 * f).toInt()
+                fp.alpha = if (btn) 70 else (18 + 40 * f).toInt()
                 c.drawCircle(width / 2f, height / 2f, r, fp)
                 rp.alpha = (110 + 120 * f).toInt()
                 c.drawCircle(width / 2f, height / 2f, r, rp)
@@ -316,7 +324,7 @@ class GateActivity : BaseActivity() {
         }
         val breathTv = label("nefes al", 15f, Look.gray).apply { gravity = android.view.Gravity.CENTER; letterSpacing = 0.08f }
         zikrHint = label(if (zikrOn) "dokun · zikir" else "", 12f, Look.dim).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(4), 0, 0) }
-        android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+        val breath = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 4000; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
             addUpdateListener { ring.f = it.animatedValue as Float; ring.invalidate() }
             addListener(object : android.animation.AnimatorListenerAdapter() {
@@ -324,14 +332,22 @@ class GateActivity : BaseActivity() {
             })
             start()
         }
+        // nefes biter; daire büyüyüp "Devam etmek istiyor musun?" düğmesi olur
+        onReady = {
+            breath.cancel(); breathTv.visibility = android.view.View.GONE
+            zikrHint?.apply { text = "dokun"; setTextColor(Look.fg) }
+            ring.btn = true
+            android.animation.ValueAnimator.ofFloat(ring.f, 0.8f).apply { duration = 350; addUpdateListener { ring.f = it.animatedValue as Float; ring.invalidate() }; start() }
+        }
         val frame = android.widget.FrameLayout(this).apply {
             setOnClickListener {
                 if (zikrOn && zikr < Db.zikrCount) {
                     zikr++
                     Yol.gateZikr(this@GateActivity, zText)
                     buzz(); paintZikr()
-                    if (zikrDone() && countdownDone) countTv.text = READY
-                    updateButtons()
+                    updateButtons(); checkReady()
+                } else if (readyAt > 0L && android.os.SystemClock.uptimeMillis() - readyAt > 1000) {
+                    buzz(); showStage(if (intentBtns.isEmpty() || Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) 2 else 1)
                 }
             }
         }
@@ -434,17 +450,11 @@ class GateActivity : BaseActivity() {
                 setOnClickListener { Db.logInc("acil"); Kapi.addNight(5); grantAndOpen(5) }
             })
         }
-        // en belirgin düğme vazgeçmek; devam etmek sade bir yazı ve ancak süre (ve zikir) bitince açılır
+        // en belirgin düğme vazgeçmek; devam etmek için süre (ve zikir) bitince daireye dokunulur
         main.addView(label(if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) "Sabaha bırakıyorum" else "Vazgeç", 19f, Look.bg).apply {
             gravity = android.view.Gravity.CENTER; background = KartPage.round(this@GateActivity, 18, Look.accent)
             setOnClickListener { leave() }
         }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(if (tight) 48 else 58)).apply { topMargin = dp(if (tight) 8 else 12) })
-        nextTv = label("Yine de devam et", 15f, Look.dim).apply {
-            gravity = android.view.Gravity.CENTER; setPadding(0, dp(if (tight) 9 else 13), 0, dp(if (tight) 5 else 8)); isEnabled = false
-            setOnClickListener { buzz(); showStage(if (intentBtns.isEmpty() || Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) 2 else 1) }
-        }
-        main.addView(nextTv, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP))
-
         // ikinci sayfa: nasihat, seri, önceki oturum, neden
         side.addView(label("Bir an dur", 28f).apply { typeface = Look.thin })
         // nasihat: her açılışta farklı türden (ayet, hadis, zaman hesabı, akıllı uyarı…); dokununca bir sonraki

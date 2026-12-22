@@ -22,7 +22,7 @@ import java.io.File
  */
 class BItem(
     val id: Long,
-    val type: String,          // "img" | "note" | "ink" (el yazısı bloğu)
+    val type: String,          // "img" | "note" | "ink" (el yazısı bloğu) | "text" (zeminsiz yazı)
     var x: Float, var y: Float, var w: Float, var h: Float,
     var text: String = "",
     var color: Int = 0,        // not rengi sırası
@@ -209,6 +209,28 @@ object Boards {
         return b
     }
 
+    // ---------------------------------------------------------------- zeminsiz yazı ("text")
+    // Yazı boyu kutunun yüksekliğinden gelir: köşeden büyütünce harfler de büyür. color: 0 zeminsiz, 1 gölgeli, 2 zeminli · tc: kalem rengi · fs: 1 kalın
+
+    fun textLines(t: BItem) = t.text.split("\n")
+    fun textBg(t: BItem) = t.color.coerceIn(0, 2)
+    private fun textPaint(t: BItem, size: Float) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; typeface = if (t.fs == 1) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT }
+    /** Genişliği yazıya uydurur */
+    fun fitText(t: BItem) {
+        val ls = textLines(t); val size = t.h / ls.size / 1.25f; val p = textPaint(t, 100f)
+        t.w = ((ls.maxOf { p.measureText(it) } / 100f + 0.5f) * size).coerceAtLeast(size)
+    }
+    private fun drawText(c: Canvas, t: BItem, r: RectF, paper: Boolean) {
+        val ls = textLines(t); val lh = r.height() / ls.size; val size = lh / 1.25f; val p = textPaint(t, size); val col = penColor(t.tc, paper)
+        val ters = if (Color.luminance(col) > 0.4f) Color.rgb(15, 15, 18) else Color.WHITE
+        if (textBg(t) == 2) { p.color = Color.argb(185, Color.red(ters), Color.green(ters), Color.blue(ters)); c.drawRoundRect(r, size * 0.25f, size * 0.25f, p) }
+        ls.forEachIndexed { i, s ->
+            val y = r.top + lh * i + lh * 0.5f - (p.ascent() + p.descent()) / 2; val x = r.left + size * 0.25f
+            if (textBg(t) == 1) { p.style = Paint.Style.STROKE; p.strokeWidth = size * 0.13f; p.strokeJoin = Paint.Join.ROUND; p.color = ters; c.drawText(s, x, y, p); p.style = Paint.Style.FILL }
+            p.color = col; c.drawText(s, x, y, p)
+        }
+    }
+
     // ---------------------------------------------------------------- çizim
 
     fun penColor(i: Int, paper: Boolean = false): Int =
@@ -251,7 +273,8 @@ object Boards {
                     c.drawBitmap(bmp, null, r, img)
                     c.restore()
                 }
-            } else {
+            } else if (it.type == "text") drawText(c, it, r, b.paper)
+            else {
                 val clear = it.color == NOTE_CLEAR
                 if (!clear) {
                     fill.color = NOTE_COLORS[it.color.coerceIn(0, NOTE_COLORS.size - 1)]

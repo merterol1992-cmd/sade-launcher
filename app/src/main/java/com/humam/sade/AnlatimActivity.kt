@@ -67,7 +67,7 @@ class AnlatimActivity : BaseActivity() {
         col.addView(label("Her biri yarım dakika. Aynı anlatım, sayfaların başlığındaki ? ile de açılır.", 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(12)); setLineSpacing(0f, 1.2f) })
         for (k in Anlatim.KONULAR) col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = cardBg(18); setPadding(dp(12), dp(10), dp(18), dp(10))
-            addView(SahneView(this@AnlatimActivity, k.kareler[if (k.id == "bekleme") 3 else 1]).apply { post { dur(); t = 1f } }, LinearLayout.LayoutParams(dp(72), dp(72)).apply { rightMargin = dp(14) })
+            addView(SahneView(this@AnlatimActivity, k.kareler[when (k.id) { "bekleme" -> 4; "plan" -> 2; else -> 1 }]).apply { post { dur(); t = 1f } }, LinearLayout.LayoutParams(dp(72), dp(72)).apply { rightMargin = dp(14) })
             addView(LinearLayout(this@AnlatimActivity).apply {
                 orientation = LinearLayout.VERTICAL; addView(label(k.ad, 18f)); addView(label(k.alt, 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
             }, LinearLayout.LayoutParams(0, -2, 1f))

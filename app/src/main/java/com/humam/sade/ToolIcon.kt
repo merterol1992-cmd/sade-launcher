@@ -58,6 +58,7 @@ class ToolIcon(ctx: Context, kind: String) : Drawable() {
                 c.drawPath(path(9f, 6.5f, 12f, 3.5f, 15f, 6.5f), p) }
             "lens" -> { for (q in 0..3) { c.save(); c.rotate(90f * q, 12f, 12f); c.drawPath(path(3.5f, 8f, 3.5f, 3.5f, 8f, 3.5f), p); c.restore() }
                 c.drawLine(8f, 8.5f, 16f, 8.5f, p); c.drawLine(12f, 8.5f, 12f, 16.5f, p) }
+            "text" -> { c.drawPath(path(5f, 7.5f, 5f, 4.5f, 19f, 4.5f, 19f, 7.5f), p); c.drawLine(12f, 4.5f, 12f, 19.5f, p); c.drawLine(9f, 19.5f, 15f, 19.5f, p) }
             "plus" -> { c.drawCircle(12f, 12f, 8.5f, p); c.drawLine(12f, 8f, 12f, 16f, p); c.drawLine(8f, 12f, 16f, 12f, p) }
             "grip" -> for (x in intArrayOf(9, 15)) for (y in intArrayOf(6, 12, 18)) c.drawCircle(x.toFloat(), y.toFloat(), 1.5f, fp)
         }

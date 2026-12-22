@@ -292,6 +292,8 @@ object Konusma {
                     listOf("Akıllı planı aç" to { a.startActivity(Intent(a, SmartActivity::class.java)) }, "Bu hafta değil" to { snooze("saat"); reload() }))
             }
         }
+        for (i in runCatching { BildirimOneri.list(a) }.getOrDefault(emptyList()).take(1)) card("${Apps.labelOf(a, i.pkg)} bildirimleri", "${i.n} bildirim geldi, hiçbirini açmadın. Gereksizse kapatmak dikkatini korur.",
+            listOf("Bak" to { BildirimOneri.menu(a, i) { reload() } }, "Böyle kalsın" to { Db.setFlag("nbIgn_${i.pkg}", true); reload() }))
         if (cards.isEmpty()) { c.addView(a.label("Şimdilik öneri yok. Veri biriktikçe (en az bir hafta) burada belirir.", 13.5f, Look.dim).apply { setLineSpacing(0f, 1.2f) }); return }
         cards.take(2).forEach { it() }
     }
