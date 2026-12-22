@@ -369,10 +369,13 @@ class GateActivity : BaseActivity() {
                     val b = label(if (paid) (if (earnLeft > 0) "Boş vakit · önce 33 zikir" else "Boş vakit · bugünlük bitti") else INTENTS[idx], if (paid) 13f else 16f).apply {
                         gravity = android.view.Gravity.CENTER
                         setPadding(dp(6), 0, dp(6), 0)
+                        if (workOnly && !isWorkIntent(idx)) alpha = 0.4f
                         if (paid && earnLeft <= 0) { isEnabled = false; alpha = 0.4f }
                         setOnClickListener {
                             buzz()
                             if (paid) { if (countdownDone) earnByZikir(passOnly = true) else toast("Önce geri sayım bitsin"); return@setOnClickListener }
+                            // hak/plan yalnız iş ve derse izin veriyorsa diğer niyetlerde süre sayfasına geçilmez
+                            if (workOnly && !isWorkIntent(idx)) { toast("Şu an yalnız iş ya da ders için açılır"); return@setOnClickListener }
                             choice = idx
                             bosHint?.visibility = if (idx == 3) android.view.View.VISIBLE else android.view.View.GONE
                             updateButtons(); showStage(2)
@@ -909,7 +912,10 @@ class GateActivity : BaseActivity() {
         box.postDelayed({ close() }, 4500)
     }
 
-    override fun onBack() = leave()
+    override fun onBack() {
+        // süre sayfasından geri: yanlış niyet seçildiyse niyete dön
+        if (stages.getOrNull(2)?.visibility == android.view.View.VISIBLE && intentBtns.isNotEmpty() && choice >= 0) { choice = -1; updateButtons(); showStage(1) } else leave()
+    }
 
     private object Texts {
         /** Kişinin beyan ettiği sebebe göre soru (yarı yarıya), yoksa genel */

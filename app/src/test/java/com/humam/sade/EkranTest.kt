@@ -92,6 +92,15 @@ class EkranTest : DbTestBase() {
     @Test fun solCubukEkranda() { assertTrue(board(2, "pano_sol").dockFits()) }
     @Test fun sagCubukEkranda() { assertTrue(board(3, "pano_sag").dockFits()) }
 
+    /** Yalnız iş/ders kipinde boş vakit süre sayfasına geçirmez; geri tuşu süreden niyete döner */
+    @Test fun beklemeYalnizIs() {
+        val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false, workOnly = true).putExtra("full", true)).setup().get(); idle()
+        val d = a.window.decorView; a.showStage(1); idle(300)
+        findText(d, "Boş vakit")!!.performClick(); idle(300); assertTrue(findText(d, "Ne için açıyorsun?")!!.isShown)
+        findText(d, "Ders / sohbet")!!.performClick(); idle(300); assertTrue(findText(d, "Ne kadar?")!!.isShown)
+        a.onBack(); idle(300); assertTrue(findText(d, "Ne için açıyorsun?")!!.isShown && !a.isFinishing)
+    }
+
     private fun findText(v: View, t: String): View? = if (v is android.widget.TextView && v.text.toString() == t) v else if (v.contentDescription == t) v
         else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { findText(v.getChildAt(it), t) } else null
 
