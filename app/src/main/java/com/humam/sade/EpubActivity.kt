@@ -83,7 +83,8 @@ class EpubActivity : BaseActivity() {
         // metin seçiliyken alt şeridin yerine geçer (telefonun kendi seçim menüsü farklı davransa da çalışır)
         selBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; setPadding(dp(8), dp(4), dp(8), dp(8)) }
         fun act(t: String, c: Int, w: Float, go: (String) -> Unit) = selBar.addView(label(t, 15f, c).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(10), dp(8), dp(10)); setOnClickListener { buzz(); withSel(go) } }, LinearLayout.LayoutParams(0, -2, w))
-        act("★ Favorilere ekle", Look.accent, 1.5f) { addFav(it) }
+        act("★ Favori", Look.accent, 1.1f) { addFav(it) }
+        act("Vurgula", Look.accent, 1f) { highlight(it) }
         act("Kopyala", Look.gray, 1f) { copy(it) }
         act("Karta çevir", Look.gray, 1.1f) { toCard(it) }
         this.foot = foot
@@ -154,6 +155,33 @@ class EpubActivity : BaseActivity() {
         val id = Favs.addBook(t, b.file.absolutePath, entry()?.optString("n")?.ifBlank { null } ?: b.title, "Bölüm ${ch + 1}", ch)
         toast("Favorilere eklendi · ${Favs.kindName(Favs.byId(id)?.kind ?: "")}")
     }
+    // ---------------------------------------------------------------- vurgular (kitap kaydında, bölüm bölüm)
+
+    private fun hls(c: Int = ch): List<String> = entry()?.optJSONObject("hl")?.optJSONArray("$c")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+    private fun setHls(c: Int, l: List<String>) = update { o ->
+        val m = o.optJSONObject("hl") ?: JSONObject().also { o.put("hl", it) }
+        if (l.isEmpty()) m.remove("$c") else m.put("$c", JSONArray(l))
+    }
+    private fun highlight(t: String) {
+        if (t.length < 2) return
+        setHls(ch, (hls() + t.take(2000)).distinct()); paintHls(); toast("Vurgulandı")
+    }
+    /** Kayıtlı vurgular metinde aranıp boyanır (seçim birkaç paragrafa yayılsa da) */
+    private fun paintHls() {
+        val l = hls(); if (l.isEmpty()) return
+        val arr = JSONArray(l).toString()
+        web.evaluateJavascript("""(function(){var a=$arr;var s=window.getSelection();var y=window.scrollY;document.designMode='on';
+            for(var i=0;i<a.length;i++){s.collapse(document.body,0);var n=0;while(n<20&&window.find(a[i],true,false,false,false,false,false)){document.execCommand('hiliteColor',false,'rgba(255,200,60,0.38)');n++;}}
+            s.removeAllRanges();document.designMode='off';window.scrollTo(0,y);})()""", null)
+    }
+    private fun hlMenu() {
+        val l = hls()
+        if (l.isEmpty()) { toast("Bu bölümde vurgu yok. Metni seç, alttan \u201cVurgula\u201d"); return }
+        choose("Bu bölümün vurguları · dokun: sil", l.map { it.take(90) + if (it.length > 90) "…" else "" }) { i ->
+            setHls(ch, l.filterIndexed { j, _ -> j != i }); load(); toast("Vurgu silindi")
+        }
+    }
+
     private fun copy(t: String) { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("kitap", t)); toast("Kopyalandı") }
     private fun toCard(t: String) { Kart.init(this); Kart.fromText(t, "${book?.title ?: ""} · Bölüm ${ch + 1}"); toast("Kart yapıldı · Kartlar › Kitaplardan") }
 
@@ -197,7 +225,7 @@ class EpubActivity : BaseActivity() {
     }
 
     private fun moreMenu() {
-        choose(book?.title ?: "Kitap", listOf("Okudum (Ahiret Yolum'a say)", "Favorilerim", "Favoriye nasıl eklenir?")) { w ->
+        choose(book?.title ?: "Kitap", listOf("Okudum (Ahiret Yolum'a say)", "Favorilerim", "Favoriye nasıl eklenir?", "Bu bölümün vurguları")) { w ->
             when (w) {
                 0 -> {
                     val sug = Math.round(screensSinceMark).coerceIn(1, 100)
@@ -207,6 +235,7 @@ class EpubActivity : BaseActivity() {
                     }
                 }
                 1 -> startActivity(android.content.Intent(this, FavActivity::class.java))
+                3 -> hlMenu()
                 else -> toast("Metne uzun bas, seçimi genişlet, alttan \u201cFavorilere ekle\u201d")
             }
         }
@@ -243,7 +272,7 @@ class EpubActivity : BaseActivity() {
                     return true
                 }
                 override fun onPageFinished(view: WebView, url: String?) {
-                    injectCss()
+                    injectCss(); paintHls()
                     val fr = restoreFr; restoreFr = 0.0
                     if (fr > 0.0) postDelayed({ evaluateJavascript("window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*$fr)", null) }, 150)
                 }
@@ -262,7 +291,10 @@ class EpubActivity : BaseActivity() {
         override fun startActionMode(cb: ActionMode.Callback): ActionMode? = super.startActionMode(wrap(cb))
 
         // WebView seçim değişince menüyü silip yeniden kurar: düğme her hazırlıkta yerine konur
-        private fun ours(menu: Menu) { if (menu.findItem(7701) == null) menu.add(0, 7701, 0, "Favorilere ekle").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS) }
+        private fun ours(menu: Menu) {
+            if (menu.findItem(7701) == null) menu.add(0, 7701, 0, "Favorilere ekle").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+            if (menu.findItem(7702) == null) menu.add(0, 7702, 1, "Vurgula").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
 
         private fun wrap(cb: ActionMode.Callback): ActionMode.Callback = object : ActionMode.Callback2() {
             override fun onCreateActionMode(m: ActionMode, menu: Menu): Boolean {
@@ -273,6 +305,7 @@ class EpubActivity : BaseActivity() {
             override fun onPrepareActionMode(m: ActionMode, menu: Menu): Boolean { val r = cb.onPrepareActionMode(m, menu); ours(menu); return r }
             override fun onActionItemClicked(m: ActionMode, item: MenuItem): Boolean {
                 if (item.itemId == 7701) { withSel { addFav(it) }; return true }
+                if (item.itemId == 7702) { withSel { highlight(it) }; return true }
                 return cb.onActionItemClicked(m, item)
             }
             override fun onDestroyActionMode(m: ActionMode) { cb.onDestroyActionMode(m); if (mode === m) mode = null; selBar.visibility = View.GONE; foot.visibility = View.VISIBLE }

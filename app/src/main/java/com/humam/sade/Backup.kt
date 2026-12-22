@@ -24,7 +24,7 @@ import java.util.zip.ZipOutputStream
  * (uygulama silinse de kalır), son 7 yedek tutulur.
  */
 object Backup {
-    private val PREFS = arrayOf("sade", "yol", "kartlar", "okuma_ink")
+    private val PREFS = arrayOf("sade", "yol", "kartlar", "okuma_ink", "gunluk")
     /** Geri yüklenmeyecek anlık durumlar */
     private val SKIP = setOf("appliedMode", "dndByUs", "ovMode", "ovUntil", "silUntil", "silStart", "silSohbet")
     const val FOLDER = "SadeceTelefon"

@@ -266,6 +266,11 @@ class MainActivity : BaseActivity() {
         super.onResume()
         Veli.migrate()
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
+        // güncellemeyle gelenler: kurulumu önceden bitirmiş olana bir kez kısa "Yeniler" turu
+        if (Db.flag("setupDone") && Db.flag("tourSeen") && !Db.flag("yeniler1")) {
+            Db.setFlag("yeniler1", true)
+            window.decorView.postDelayed({ if (!isFinishing) runCatching { startActivity(Intent(this, TourActivity::class.java).putExtra(TourActivity.NEW, true)) } }, 800)
+        } else if (!Db.flag("tourSeen")) Db.setFlag("yeniler1", true)
         if (!crashAsked) {
             crashAsked = true
             Crash.pending(this)?.let { txt ->

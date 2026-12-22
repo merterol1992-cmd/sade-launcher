@@ -36,7 +36,12 @@ class BItem(
 }
 
 /** fill: boya kovasıyla doldurulmuş alan (kapalı şeklin içi) */
-class Stroke(val color: Int, val width: Float, val alpha: Int, val pts: FloatArray, val fill: Boolean = false) {
+/** holes: boyalı alanın içindeki boşluklar (halkanın ortası gibi); çizimde çift-tek kuralıyla boş kalır */
+class Stroke(val color: Int, val width: Float, val alpha: Int, val pts: FloatArray, val fill: Boolean = false, val holes: List<FloatArray> = emptyList()) {
+    /** Noktaları (ve boşlukları) dönüştürülmüş kopya: k çift ise x, tek ise y */
+    fun mapPts(w: Float = width, c: Int = color, t: (Int, Float) -> Float) =
+        Stroke(c, w, alpha, FloatArray(pts.size) { t(it, pts[it]) }, fill, holes.map { h -> FloatArray(h.size) { t(it, h[it]) } })
+
     /** Kapladığı alan (birim); ekranda görünmeyenler hiç çizilmesin diye */
     val box: RectF by lazy {
         val r = RectF(Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE); val h = width / 2; var i = 0
@@ -87,7 +92,10 @@ class Board(val id: Long, var name: String) {
             l.forEach { s ->
                 val p = JSONArray()
                 s.pts.forEach { v -> p.put(Math.round(v * q) / q) }
-                sa.put(JSONObject().put("c", s.color).put("w", Math.round(s.width * q) / q).put("a", s.alpha).put("p", p).apply { if (s.fill) put("f", 1) })
+                sa.put(JSONObject().put("c", s.color).put("w", Math.round(s.width * q) / q).put("a", s.alpha).put("p", p).apply {
+                    if (s.fill) put("f", 1)
+                    if (s.holes.isNotEmpty()) put("h", JSONArray().apply { s.holes.forEach { h -> put(JSONArray().apply { h.forEach { v -> put(Math.round(v * q) / q) } }) } })
+                })
             }
             return sa
         }
@@ -96,7 +104,9 @@ class Board(val id: Long, var name: String) {
             if (sa == null) return emptyList()
             return (0 until sa.length()).map { k ->
                 val s = sa.getJSONObject(k); val p = s.getJSONArray("p")
-                Stroke(s.getInt("c"), s.getDouble("w").toFloat(), s.optInt("a", 255), FloatArray(p.length()) { p.getDouble(it).toFloat() }, s.optInt("f") == 1)
+                val ha = s.optJSONArray("h")
+                Stroke(s.getInt("c"), s.getDouble("w").toFloat(), s.optInt("a", 255), FloatArray(p.length()) { p.getDouble(it).toFloat() }, s.optInt("f") == 1,
+                    if (ha == null) emptyList() else (0 until ha.length()).map { j -> ha.getJSONArray(j).let { h -> FloatArray(h.length()) { h.getDouble(it).toFloat() } } })
             }
         }
     }
@@ -327,9 +337,11 @@ object Boards {
         sp.alpha = s.alpha
         if (s.fill) {
             // boyanmış alan: şeklin içi dolu
-            val p = Path(); p.moveTo(s.pts[0] * u, s.pts[1] * u); var i = 2
-            while (i + 1 < s.pts.size) { p.lineTo(s.pts[i] * u, s.pts[i + 1] * u); i += 2 }
-            p.close()
+            val p = Path()
+            fun poly(q: FloatArray) { if (q.size < 6) return; p.moveTo(q[0] * u, q[1] * u); var i = 2
+                while (i + 1 < q.size) { p.lineTo(q[i] * u, q[i + 1] * u); i += 2 }; p.close() }
+            poly(s.pts); s.holes.forEach { poly(it) }
+            if (s.holes.isNotEmpty()) p.fillType = Path.FillType.EVEN_ODD
             val st = sp.style; sp.style = Paint.Style.FILL; c.drawPath(p, sp); sp.style = st
             return
         }
@@ -349,8 +361,10 @@ object Boards {
     }
 
     /** Nokta, çizginin oluşturduğu çokgenin içinde mi (ışın yöntemi) */
-    fun inside(s: Stroke, x: Float, y: Float): Boolean {
-        val p = s.pts; val n = p.size / 2; if (n < 3) return false
+    fun inside(s: Stroke, x: Float, y: Float): Boolean = inPoly(s.pts, x, y) && s.holes.none { inPoly(it, x, y) }
+
+    private fun inPoly(p: FloatArray, x: Float, y: Float): Boolean {
+        val n = p.size / 2; if (n < 3) return false
         var c = false; var j = n - 1
         for (i in 0 until n) {
             val xi = p[2 * i]; val yi = p[2 * i + 1]; val xj = p[2 * j]; val yj = p[2 * j + 1]
@@ -409,13 +423,13 @@ object Ink {
         val r = bbox(l); val pad = 0.008f
         val x = r.left - pad; val y = r.top - pad
         val w = (r.width() + 2 * pad).coerceAtLeast(0.02f); val h = (r.height() + 2 * pad).coerceAtLeast(0.02f)
-        val local = l.map { s -> Stroke(s.color, s.width / w, s.alpha, FloatArray(s.pts.size) { k -> if (k % 2 == 0) (s.pts[k] - x) / w else (s.pts[k] - y) / w }, s.fill) }
+        val local = l.map { s -> s.mapPts(s.width / w) { k, v -> if (k % 2 == 0) (v - x) / w else (v - y) / w } }
         return BItem(id, "ink", x, y, w, h, ink = local)
     }
 
     /** Bloğun çizgileri pano koordinatlarında */
     fun toBoard(it: BItem): List<Stroke> = it.ink.map { s ->
-        Stroke(s.color, s.width * it.w, s.alpha, FloatArray(s.pts.size) { k -> if (k % 2 == 0) it.x + s.pts[k] * it.w else it.y + s.pts[k] * it.w }, s.fill)
+        s.mapPts(s.width * it.w) { k, v -> if (k % 2 == 0) it.x + v * it.w else it.y + v * it.w }
     }
 
     private fun near(a: RectF, b: RectF, g: Float) =
@@ -474,5 +488,5 @@ object Ink {
         return changed
     }
 
-    fun recolor(it: BItem, color: Int) { it.ink = it.ink.map { s -> Stroke(color, s.width, s.alpha, s.pts, s.fill) } }
+    fun recolor(it: BItem, color: Int) { it.ink = it.ink.map { s -> Stroke(color, s.width, s.alpha, s.pts, s.fill, s.holes) } }
 }

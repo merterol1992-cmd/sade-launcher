@@ -280,6 +280,18 @@ object Konusma {
             if (lim > 15) card("Bir adım ileri", "Bu hafta hiç esnetmedin ve kullanım azaldı. Sosyal medya günlük hakkı $lim dk → ${lim - 15} dk olsun mu? Hemen başlar.",
                 listOf("Uygula" to { Db.setCatLimit(k, lim - 15); FocusService.poke(); Db.logInc("oneriOk"); reload() }, "Bu hafta değil" to { snooze("ileri"); reload() }))
         }
+        // en zor saat: oyalanmanın en yoğun saati (son 7 günün kaydından); akıllı plan bu saate göre kurulabilir
+        if (cards.size < 2 && !snoozed("saat")) runCatching {
+            val days = (1..7).mapNotNull { Gunluk.stored(a, it) }.filter { !it.empty }
+            if (days.size >= 4) {
+                val dh = LongArray(24)
+                days.forEach { d0 -> listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME).forEach { k -> d0.kindHours[k]?.let { for (i in 0 until 24) dh[i] += it[i] } } }
+                val h = dh.indices.maxByOrNull { dh[it] } ?: 0; val avg = dh[h] / days.size
+                if (avg >= 20 * 60_000) card(String.format(java.util.Locale.US, "En zor saatin %02d:00–%02d:00", h, (h + 1) % 24),
+                    "Son ${days.size} günde bu saatte günde ortalama ${Usage.fmt(avg)} sosyal medya, video ya da oyun. Akıllı plan bu saati hedeflerse genel bir sınırdan daha az zorlar ve daha çok işe yarar.",
+                    listOf("Akıllı planı aç" to { a.startActivity(Intent(a, SmartActivity::class.java)) }, "Bu hafta değil" to { snooze("saat"); reload() }))
+            }
+        }
         if (cards.isEmpty()) { c.addView(a.label("Şimdilik öneri yok. Veri biriktikçe (en az bir hafta) burada belirir.", 13.5f, Look.dim).apply { setLineSpacing(0f, 1.2f) }); return }
         cards.take(2).forEach { it() }
     }

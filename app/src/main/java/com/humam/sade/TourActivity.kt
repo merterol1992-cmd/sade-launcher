@@ -39,7 +39,8 @@ class TourActivity : BaseActivity() {
 
     /** İlk kurulumdaki kısa tanıtım: izinlerden önce 4 ekran (ana ekran, bekleme, kısa video, gizlilik) */
     private val short by lazy { intent.getBooleanExtra(SHORT, false) }
-    private val secs by lazy { if (short) listOf(0, 3, 5, allSecs.size - 1).map { allSecs[it] } else allSecs }
+    private val fresh by lazy { intent.getBooleanExtra(NEW, false) }
+    private val secs by lazy { when { fresh -> allSecs.filter { it.name in NEW_SECS }; short -> listOf(0, 3, 5, allSecs.size - 1).map { allSecs[it] }; else -> allSecs } }
 
     private val allSecs = listOf(
         Sec("◐", "Ana ekran", "Telefonun yeniden sade.", "Açtığında seni karşılayan şey bir vitrin değil; saat, namaz vakti ve gerçekten kullandıkların.",
@@ -111,7 +112,9 @@ class TourActivity : BaseActivity() {
                 "Sırayla" to "Bir amel oturunca sıradakini önerir, zorlanırsan hafifletir; onayın olmadan hiçbir şey değişmez.",
                 "Kur'an ve dua" to "Sayfa hedefi, seri, sabah-akşam zikirleri, içten dua, Cuma Kehf.",
                 "On Tavsiye" to "Hasan el-Bennâ'nın tavsiyeleri; her hafta biri, akşam sorusuyla.",
-                "Niyet ve muhasebe" to "Sabah tek niyet, akşam dört dokunuşluk hesap."),
+                "Niyet ve muhasebe" to "Sabah tek niyet, akşam dört dokunuşluk hesap.",
+                "Günün hadisi ve Arapçası" to "Her gün karışık bir hadis ve günlük hayatta söylenecek bir Arapça ifade: ne zaman söyleneceği ve kelime kelime anlamıyla.",
+                "Listeler" to "Hadis, Arapça ve ana ekran sözlerine kendin ekle; yapay zekâya toplu hazırlat, içe ve dışa aktar."),
             "Ahiret Yolum'u aç", { it.openPage(MainActivity.P_YOL) }),
         Sec("◷", "Namaz vakti", "Ezanı duy, cemaate yetiş.", "Vakit girince haber verir, cemaati hatırlatır; kıldın mı diye ancak bir süre sonra sorar.",
             listOf(M.Card("Öğle ezanı · 13:01", "Cemaatle kılınan namaz yirmi yedi derece daha faziletlidir."), M.Row("Vakte 10 dk", "uyarı"), M.Row("Namaz modu", "açık", true)),
@@ -123,8 +126,40 @@ class TourActivity : BaseActivity() {
             listOf(M.Title("Kaldığın yerden devam et"), M.Small("Bakara · sayfa 21"), M.Chips(listOf("Mushaf", "Meal", "Kitaplar"), setOf(0)), M.Bar("Hatim · %4", 0.04f)),
             listOf("Tek dokunuş" to "Açınca kaldığın sayfa; ara, sure, cüz, favori.",
                 "Sayılır" to "Okuduğun sayfalar Ahiret Yolum'a ve seriye işlenir.",
-                "Kitaplar" to "PDF kitaplarını ekle; nerede kaldığını hatırlar."),
+                "Kitaplar" to "PDF ve EPUB kitaplarını ekle; nerede kaldığını hatırlar.",
+                "Kalemle not" to "PDF sayfasının üstüne parmakla yaz, altını çiz; notlar sayfada kalır.",
+                "Hatim planı" to "Bitiş tarihini seç; günde kaç sayfa okuman gerektiğini hesaplar."),
             "Kur'an'ı aç", { it.openPage(MainActivity.P_KURAN) }),
+        Sec("▦", "Kartlar", "Unutmadan öğren.", "Aralıklı tekrar: iyi bildiğin kart seyrek, bilemediğin yarın yine gelir. Günde birkaç dakika yeter.",
+            listOf(M.Row("Bugün tekrar", "14 kart", true), M.Chips(listOf("Karışık çalış", "Bilemediklerim · 6"), setOf(0)), M.Small("HAZIR DESTELER"), M.Row("Günlük Arapça", "61"), M.Row("Siyer · Sahabe · İbretler", "27 · 21 · 20")),
+            listOf("Hazır desteler" to "Günlük Arapça, Kur'an'dan Arapça, hadisler, siyer, sahabe, İslam tarihinden ibretler, peygamberler, Esmâ-ül Hüsnâ, tecvid, matematik, İngilizce. Eklemeden önce önizlersin.",
+                "Karışık çalış" to "Seçtiğin desteler büyüklükleri oranında karışık gelir. Bugünlük bitse de istediğin kadar çalışırsın.",
+                "Bilemediklerim" to "İlk seferde bilemediğin kartlar ayrı toplanır; ilk seferde bilince listeden çıkar.",
+                "Yapay zekâ ile" to "Konuyu yaz, uygulama hazır komutu verir; yüzlerce kartı tek seferde içe aktarırsın.",
+                "Arşiv" to "Şimdilik ilgilenmediğin desteyi arşivle; tekrar günleri donar, geri alınca kaldığı yerden."),
+            "Kartları aç", { it.openPage(MainActivity.P_KART) }),
+        Sec("✎", "Pano", "Telefonda defter.", "Parmakla yaz, çiz, anlat. Öğretmenin tahtası, öğrencinin defteri.",
+            listOf(M.Card("Yazma alanı", "Büyük yaz, panoya küçük yerleşsin. ‹ › yarım kutu kayar."), M.Chips(listOf("Kalem", "Şekil", "Boya", "Seç"), setOf(0)), M.Row("Pano boyu", "A4 · A3 · Sonsuz"), M.Btn("Resim olarak kaydet")),
+            listOf("Yazma alanı" to "Alttaki büyüteçte rahatça yaz; yazdığın panoya küçülerek yerleşir. Telefonun küçük ekranında defter gibi yazmanın yolu bu.",
+                "Araç çubuğu" to "≡ tutamaçtan basılı tutup sürükle; kenara yaklaşınca oraya oturur, ortada bırakırsan yüzer.",
+                "Şekil ve boya" to "Ok, üçgen, yıldız, daire, kare. Boya kovası çizgilerle çevrili alanı bulup boyar. 30 renk.",
+                "Seç" to "Bir bölgeyi seç: taşı, kopyala, sil ya da Google Lens ile yazıya çevir.",
+                "Kaydet ve yazdır" to "A4, A3 ya da sınırsız pano; resim olarak kaydet ya da yazdır. İki parmakla yakınlaştır."),
+            "Panoyu aç", { it.openPage(MainActivity.P_PANO) }),
+        Sec("⚖", "Muhasebe", "Telefonun nereye gidiyor?", "Gün, hafta, ay. Kaç saat değil, hangi saatte, neye ve neden: kendini hesaba çekmenin aracı.",
+            listOf(M.Chips(listOf("Gün", "Hafta", "Ay"), setOf(1)), M.Title("2 sa 40 dk"), M.Small("Önceki haftaya göre %18 az ↓"), M.Bar("Sosyal medya · %34", 0.34f), M.Card("Bir sorum var", "Bu hafta nasıl gidiyor?")),
+            listOf("Kıyas" to "Bugünü önceki günlerin aynı saatiyle, haftayı geçen haftayla karşılaştırır. Veri azsa bunu söyler.",
+                "Halka ve saatler" to "Zamanın hangi türe gittiği, en yoğun saat, gece kullanımı, en çok kullanılanlar.",
+                "Konuşma" to "Arka arkaya esnetirsen ya da pazar akşamı sorar: iyi mi gidiyor, zorlanıyor musun? Sıkılırsan yapacak bir şey önerir.",
+                "Gevşetme" to "Bir kural çok sıkıyorsa birlikte gevşetiriz: 10 saniye bekleme, onay, ertesi gün başlar.",
+                "Kayıt" to "Her günün özeti telefonda saklanır; aylar sonra da kıyaslanır. İnternete gitmez."),
+            "Muhasebeyi aç", { it.startActivity(Intent(it, MuhasebeActivity::class.java)) }),
+        Sec("☰", "Düzenle", "Her sayfa senin düzeninde.", "Bugün, Görevler, Ahiret Yolum, Kartlar ve Muhasebe'de sağ üstte Düzenle.",
+            listOf(M.Row("☑  Bildirimler", "≡"), M.Row("☑  Toplam süre · 7 gün", "⚙ ✕ ≡", true), M.Row("☐  Seri", "≡"), M.Btn("+ Gösterge ekle")),
+            listOf("Göster, gizle, sırala" to "İşaretle ya da kaldır; ≡ satırından tutup kaydır.",
+                "Gösterge ekle" to "Muhasebe'deki 16 göstergeyi istediğin sayfaya koy: bugün, 7 ya da 30 gün. Yarım boydakiler yan yana durur.",
+                "Kısayol" to "Bir bölüme basılı tut: yukarı al, aşağı al, gizle."),
+            "Bugün'ü aç", { it.openPage(MainActivity.P_TODAY) }),
         Sec("◎", "Hikâyem", "Günün, bir hikâye gibi.", "Her akşam günün kısa bir özeti: ekran süren, iraden, namazların ve yarın için tek niyet.",
             listOf(M.Small("Dün · 7 Aralık"), M.Title("2 sa 10 dk"), M.Small("Türkiye ortalaması 4 sa 4 dk"), M.Row("Akşam", "Kıldım · Kılamadım", true), M.Card("Yarın", "Niyetin: Daha erken yatmak")),
             listOf("Karşılaştırır" to "Senin günün ile Türkiye ortalaması yan yana.",
@@ -144,7 +179,7 @@ class TourActivity : BaseActivity() {
         Sec("⛨", "Gizlilik ve yedek", "Verin sende kalır.", "Uygulamanın internet izni yok. Ne kullanımın, ne rehberin, ne notların dışarı çıkar.",
             listOf(M.Row("İnternet izni", "yok", true), M.Row("Son yedek", "bugün"), M.Row("Kitaplar", "ayrı dosyada"), M.Btn("Şimdi yedekle")),
             listOf("Yerel" to "Her şey telefonda hesaplanır.",
-                "Yedek" to "Her gün kendiliğinden: ayarlar, plan, Ahiret Yolum, tasarım ve okuma yerlerin. Kitap PDF'leri değiştikçe ayrı bir dosyada; yeni telefona taşınır."),
+                "Yedek" to "Her gün kendiliğinden: ayarlar, plan, sayfa düzenlerin, Ahiret Yolum, kartların, panoların, PDF notların, muhasebe geçmişin ve okuma yerlerin. Kitap PDF'leri değiştikçe ayrı bir dosyada; yeni telefona taşınır."),
             "Yedekleme", { it.startActivity(Intent(it, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "backup")) }),
     )
 
@@ -158,9 +193,9 @@ class TourActivity : BaseActivity() {
         Db.setFlag("tourSeen", true)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; rootBg() }
         pager = HPager(this)
-        pager.add(if (short) shortIntro() else menuPage())
+        pager.add(if (fresh) newIntro() else if (short) shortIntro() else menuPage())
         secs.forEachIndexed { i, s -> pager.add(secPage(i, s)) }
-        pager.add(if (short) shortEnd() else endPage())
+        pager.add(if (short || fresh) shortEnd() else endPage())
         root.addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(22), dp(6), dp(22), dp(16)) }
         backBtn = label("‹ Menü", 15f, Look.gray).apply { setPadding(0, dp(12), dp(16), dp(12)); setOnClickListener { buzz(); pager.go(0) } }
@@ -350,15 +385,34 @@ class TourActivity : BaseActivity() {
         return scroll(col)
     }
 
+    private fun newIntro(): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(40)) }
+        col.addView(label("YENİLER", 12f, Look.accent).apply { letterSpacing = 0.2f })
+        col.addView(bold("Sadece Telefon büyüdü.", 30f).apply { setPadding(0, dp(10), 0, dp(12)); setLineSpacing(0f, 1.1f) })
+        col.addView(label("Kartlarla öğrenme, telefonda defter gibi yazılan Pano, kendini hesaba çektiğin Muhasebe ve her sayfayı kendine göre düzenleme. Dört ekranda bakalım.", 15f, Look.gray).apply { setLineSpacing(0f, 1.3f) })
+        return scroll(col)
+    }
+
     private fun shortEnd(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(40)) }
+        if (fresh) {
+            col.addView(label("HEPSİ BU KADAR", 12f, Look.accent).apply { letterSpacing = 0.2f })
+            col.addView(bold("Bismillah.", 30f).apply { setPadding(0, dp(10), 0, dp(12)) })
+            col.addView(label("Tanıtımın tamamı her zaman Ayarlar › Uygulama turu'nda. Bir sorun olursa Ayarlar › Hata bildir.", 15f, Look.gray).apply { setLineSpacing(0f, 1.35f) })
+            return scroll(col)
+        }
         col.addView(label("ŞİMDİ İZİNLER", 12f, Look.accent).apply { letterSpacing = 0.2f })
         col.addView(bold("Bunların çalışması için birkaç izin gerekiyor.", 28f).apply { setPadding(0, dp(10), 0, dp(12)); setLineSpacing(0f, 1.1f) })
         col.addView(label("Her adımda neden istediğimizi yazıyor. Sonra birkaç soruyla sana özel planı kuracağız.\n\nTanıtımın tamamı: Ayarlar › Uygulama turu.", 15f, Look.gray).apply { setLineSpacing(0f, 1.35f) })
         return scroll(col)
     }
 
-    companion object { const val SHORT = "short" }
+    companion object {
+        const val SHORT = "short"
+        /** Güncellemeden sonra bir kez: yalnız yeni bölümler */
+        const val NEW = "yeni"
+        val NEW_SECS = setOf("Kartlar", "Pano", "Muhasebe", "Düzenle")
+    }
 
     private fun endPage(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(40)) }

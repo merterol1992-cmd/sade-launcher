@@ -85,6 +85,20 @@ class SekilTest : DbTestBase() {
         assertNotNull(Sekil.region(box(0.05f), 0.4f, 0.4f))
     }
 
+    @Test fun halkaninOrtasiBoyanmaz() {
+        // dış kare ve iç kare: aradaki halkaya dokununca iç kare boşluk olarak kalır
+        val outer = listOf(line(0.1f, 0.1f, 0.9f, 0.1f), line(0.9f, 0.1f, 0.9f, 0.9f), line(0.9f, 0.9f, 0.1f, 0.9f), line(0.1f, 0.9f, 0.1f, 0.1f))
+        val inner = listOf(line(0.4f, 0.4f, 0.6f, 0.4f), line(0.6f, 0.4f, 0.6f, 0.6f), line(0.6f, 0.6f, 0.4f, 0.6f), line(0.4f, 0.6f, 0.4f, 0.4f))
+        val (o, h) = Sekil.regionFull(outer + inner, 0.2f, 0.2f)!!
+        assertEquals(1, h.size)
+        val st = Stroke(1, 0f, 255, o, true, h)
+        assertTrue(Boards.inside(st, 0.2f, 0.2f)); assertTrue(!Boards.inside(st, 0.5f, 0.5f))
+        // kaydedip geri okununca boşluk kalır, taşıyınca boşluk da taşınır
+        val back = Board.strokesFrom(Board.strokesJson(listOf(st), 1000.0))[0]
+        assertEquals(1, back.holes.size)
+        assertTrue(!Boards.inside(Sekil.moved(back, 1f, 0f), 1.5f, 0.5f))
+    }
+
     @Test fun acikAlanBoyanmaz() {
         assertNull(Sekil.region(box().take(3), 0.4f, 0.4f))
         assertNotNull(Sekil.region(listOf(line(0.5f, 0.2f, 0.8f, 0.7f), line(0.8f, 0.7f, 0.2f, 0.7f), line(0.2f, 0.7f, 0.5f, 0.2f)), 0.5f, 0.5f))

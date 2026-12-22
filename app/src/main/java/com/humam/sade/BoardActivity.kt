@@ -411,7 +411,7 @@ class BoardEditor(
                         canvasView.snapshot()
                         val off = 0.05f
                         val copies = sel.items.map { it.copy().let { c -> BItem(Goals.newId(), c.type, c.x + off, c.y + off, c.w, c.h, c.text, c.color, c.file, c.tc, c.fs, c.ink) } } +
-                            (if (hasInk) listOf(Ink.make(Goals.newId(), sel.strokes.map { s -> Stroke(s.color, s.width, s.alpha, FloatArray(s.pts.size) { k -> s.pts[k] + off }, s.fill) })) else emptyList())
+                            (if (hasInk) listOf(Ink.make(Goals.newId(), sel.strokes.map { s -> s.mapPts { _, v -> v + off } })) else emptyList())
                         board.items += copies; Boards.save()
                         startGroup(copies)
                         a.toast("Kopya hazır: sürükleyip yerleştir")
@@ -1143,15 +1143,15 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         filling = true
         // büyük panoda alan hesabı yarım saniyeyi bulabilir: arka planda, ekran donmasın
         Thread {
-            val reg = runCatching { Sekil.region(lines, x, y) }.getOrNull()
-            post { filling = false; applyFill(x, y, shape, reg) }
+            val full = runCatching { Sekil.regionFull(lines, x, y) }.getOrNull()
+            post { filling = false; applyFill(x, y, shape, full?.first, full?.second ?: emptyList()) }
         }.start()
     }
 
     private var filling = false
     internal val fillBusy get() = filling
 
-    private fun applyFill(x: Float, y: Float, shape: Stroke?, reg: FloatArray?) {
+    private fun applyFill(x: Float, y: Float, shape: Stroke?, reg: FloatArray?, holes: List<FloatArray> = emptyList()) {
         // alan tek şeklin kendisiyse onun pürüzsüz sınırı kullanılır
         val pts = when {
             reg == null -> shape?.pts
@@ -1160,7 +1160,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         }
         if (pts == null) { context.toast("Burası kapalı değil: çizgilerin uçlarını birleştir"); return }
         snapshot()
-        val f = Stroke(penColor, 0f, 255, pts.copyOf(), true); val a = Sekil.area(pts)
+        val f = Stroke(penColor, 0f, 255, pts.copyOf(), true, holes); val a = Sekil.area(pts)
         // aynı alanın eski boyası yenisiyle değişir (el yazısı bloğunun içindeki eski boya da)
         fun same(o: Stroke) = o.fill && o.box.contains(x, y) && Boards.inside(o, x, y) && abs(Sekil.area(o.pts) / a - 1f) < 0.12f
         board.strokes.removeAll { same(it) }

@@ -43,7 +43,10 @@ object Sekil {
      * Dokunulan noktayı çevreleyen alanın sınırı: hangi çizgilerden oluştuğu fark etmez.
      * Çizgiler küçük bir resme çizilir, nokta çevresi suyla doldurur gibi doldurulur; su dışarı kaçarsa alan açıktır (null).
      */
-    fun region(lines: List<Stroke>, x: Float, y: Float): FloatArray? {
+    fun region(lines: List<Stroke>, x: Float, y: Float): FloatArray? = regionFull(lines, x, y)?.first
+
+    /** Alan ve içindeki boşluklar (halkanın ortası, içteki şekiller): boşluklar boyanmaz */
+    fun regionFull(lines: List<Stroke>, x: Float, y: Float): Pair<FloatArray, List<FloatArray>>? {
         val l = lines.filter { !it.fill && it.pts.size >= 4 }
         if (l.isEmpty()) return null
         // pencere: noktayı çevreleyebilecek bütün çizgiler. Eskiden noktanın ±1.3 pano genişliğiyle sınırlıydı;
@@ -74,10 +77,42 @@ object Sekil {
                 grow(m, w, h, ceil(g * res * 0.75f).toInt(), real)
                 grow(m, w, h, 2, null)
                 val p = trace(m, w, h) ?: continue
-                return FloatArray(p.size) { if (it % 2 == 0) win.left + p[it] / res else win.top + p[it] / res }
+                fun toBoard(q: FloatArray, ox: Int = 0, oy: Int = 0) = FloatArray(q.size) { if (it % 2 == 0) win.left + (q[it] + ox) / res else win.top + (q[it] + oy) / res }
+                val holes = runCatching { holes(m, w, h, (0.015f * res).toInt().coerceAtLeast(3)) }.getOrDefault(emptyList()).map { (q, ox, oy) -> toBoard(q, ox, oy) }
+                return toBoard(p) to holes
             }
         } finally { bmp.recycle() }
         return null
+    }
+
+    /**
+     * Boyanan alanın içinde kalan boşluklar: dışarıyla bağlantısı olmayan boyanmamış bölgeler.
+     * Çok küçükler (harf, nokta) atlanır; en büyük 20 tanesi. Dönen: (sınır, x kayması, y kayması).
+     */
+    private fun holes(m: BooleanArray, w: Int, h: Int, minSide: Int): List<Triple<FloatArray, Int, Int>> {
+        val out = BooleanArray(w * h); val q = IntArray(w * h); var a = 0; var b = 0
+        fun seed(i: Int) { if (!m[i] && !out[i]) { out[i] = true; q[b++] = i } }
+        for (x in 0 until w) { seed(x); seed((h - 1) * w + x) }
+        for (y in 0 until h) { seed(y * w); seed(y * w + w - 1) }
+        while (a < b) { val i = q[a++]; val x = i % w
+            if (x > 0) seed(i - 1); if (x < w - 1) seed(i + 1); if (i >= w) seed(i - w); if (i < (h - 1) * w) seed(i + w) }
+        val seen = BooleanArray(w * h); val res = ArrayList<Triple<IntArray, Int, IntArray>>()
+        for (s in 0 until w * h) {
+            if (m[s] || out[s] || seen[s]) continue
+            a = 0; b = 0; q[b++] = s; seen[s] = true
+            var x0 = w; var y0 = h; var x1 = 0; var y1 = 0
+            while (a < b) { val i = q[a++]; val x = i % w; val y = i / w
+                x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y)
+                for (n in intArrayOf(if (x > 0) i - 1 else -1, if (x < w - 1) i + 1 else -1, i - w, i + w))
+                    if (n in 0 until w * h && !m[n] && !out[n] && !seen[n]) { seen[n] = true; q[b++] = n } }
+            if (x1 - x0 + 1 < minSide || y1 - y0 + 1 < minSide) continue
+            res += Triple(q.copyOf(b), b, intArrayOf(x0, y0, x1, y1))
+        }
+        return res.sortedByDescending { it.second }.take(20).mapNotNull { (idx, _, bb) ->
+            val bw = bb[2] - bb[0] + 1; val bh = bb[3] - bb[1] + 1
+            val sm = BooleanArray(bw * bh); for (i in idx) sm[(i / w - bb[1]) * bw + (i % w - bb[0])] = true
+            trace(sm, bw, bh)?.let { Triple(it, bb[0], bb[1]) }
+        }
     }
 
     /** Tam çizginin üstüne dokunulduysa yakındaki ilk boş piksel */
@@ -192,5 +227,5 @@ object Sekil {
         return ss to its
     }
 
-    fun moved(s: Stroke, dx: Float, dy: Float) = Stroke(s.color, s.width, s.alpha, FloatArray(s.pts.size) { s.pts[it] + if (it % 2 == 0) dx else dy }, s.fill)
+    fun moved(s: Stroke, dx: Float, dy: Float) = s.mapPts { k, v -> v + if (k % 2 == 0) dx else dy }
 }
