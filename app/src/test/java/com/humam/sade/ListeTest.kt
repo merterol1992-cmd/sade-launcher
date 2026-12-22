@@ -11,18 +11,19 @@ class ListeTest : DbTestBase() {
         val n0 = Yol.arabicAll().size
         val txt = "```\nحَسْبِيَ اللَّهُ | Allah bana yeter. | Hasbiyallâh | Tevbe 9/129 | bana yeter / Allah\n" +
             "رَبِّ زِدْنِي عِلْمًا | Rabbim, ilmimi artır. | Rabbi zidnî ilmâ | Tâhâ 20/114 | Rabbim / bana artır / ilim\n```"
-        assertEquals(1, Liste.add(Liste.ARAPCA, txt))               // ikincisi hazır listede var: atlanır
+        assertEquals(2, Liste.add(Liste.ARAPCA, txt))
         assertEquals(0, Liste.add(Liste.ARAPCA, txt))               // tekrar eklenmez
         val all = Yol.arabicAll()
-        assertEquals(n0 + 1, all.size)
-        val (a, w) = all.last()
+        assertEquals(n0 + 2, all.size)
+        assertEquals(0, Liste.add(Liste.ARAPCA, "شُكْرًا | Teşekkürler."))   // hazır listede var: atlanır
+        val (a, w) = all[all.size - 2]
         assertEquals("Hasbiyallâh", a.okunus); assertEquals("Tevbe 9/129", a.yer)
         assertEquals(listOf("bana yeter", "Allah"), w.map { it.second })
         // dışa aktar → temizle → içe aktar aynı sonucu verir
         val out = Liste.export(Liste.ARAPCA, false)
         Liste.clear(Liste.ARAPCA)
-        assertEquals(1, Liste.add(Liste.ARAPCA, out))
-        assertEquals("bana yeter", Yol.arabicAll().last().second[0].second)
+        assertEquals(2, Liste.add(Liste.ARAPCA, out))
+        assertEquals("bana yeter", Yol.arabicAll()[Yol.arabicAll().size - 2].second[0].second)
         assertTrue(Liste.export(Liste.ARAPCA, true).lines().size > 50)
     }
 
