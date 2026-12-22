@@ -55,7 +55,7 @@ object Koc {
     val maxYol: Int get() = Db.flagInt("kocMaxY").let { if (it <= 0) SINIRSIZ else it }
     const val SINIRSIZ = 999
 
-    val PRESETS = listOf("Az: yalnızca namaz ve sabah", "Dengeli: günde en çok 8", "Sınırsız (varsayılan)")
+    val PRESETS = listOf("Az: yalnızca namaz ve sabah", "Dengeli: günde en çok 8 kullanım, 10 Ahiret Yolu", "Sınırsız: hepsi gelsin")
     private val ESSENTIAL = setOf("soon", "kildin", "morning", "tesbih", "cuma", "mubarek")
 
     /** Hazır bildirim düzeyi: 0 az · 1 dengeli · 2 sınırsız (namaz hatırlatmaları her düzeyde gelir) */
@@ -68,6 +68,8 @@ object Koc {
             else -> { Db.setFlagInt("kocMax", SINIRSIZ); Db.setFlagInt("kocMaxY", SINIRSIZ) }
         }
     }
+    /** Şu anki düzey: 0 az · 1 dengeli · 2 sınırsız · -1 özel (sınırlar elle değişmiş) */
+    fun level(): Int = when { maxPerDay == 3 && maxYol == 3 -> 0; maxPerDay == 8 && maxYol == 10 -> 1; maxPerDay >= SINIRSIZ && maxYol >= SINIRSIZ -> 2; else -> -1 }
     /** Ahiret Yolu türleri: kullanım uyarılarından ayrı sayılır */
     private val YOL_TYPES = listOf("ybKilit", "duaHatir", "ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
     private fun isYol(key: String) = YOL_TYPES.any { key.startsWith(it) }

@@ -86,6 +86,49 @@ class EkranTest : DbTestBase() {
     private fun findText(v: View, t: String): View? = if (v is android.widget.TextView && v.text.toString() == t) v else if (v.contentDescription == t) v
         else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { findText(v.getChildAt(it), t) } else null
 
+    private fun texts(v: View): String = (if (v is android.widget.TextView && v.isShown) v.text.toString() + "\n" else "") + if (v is ViewGroup) (0 until v.childCount).joinToString("") { texts(v.getChildAt(it)) } else ""
+
+    /** Yeni kurulum kısa; bildirimler dengeli; kalan adımlar günde bir */
+    @Test fun kisaKurulum() {
+        val c = Robolectric.buildActivity(SetupActivity::class.java).setup(); idle(300)
+        assertTrue(Db.flag("onb4")); assertEquals(1, Koc.level())
+        val n = Regex("ADIM 1 / (\\d+)").find(texts(c.get().window.decorView))!!.groupValues[1].toInt()
+        assertTrue("adım sayısı $n", n in 6..7)                       // 7: mağaza dışı kurulumda "Önce kilidi aç"
+        shot(c.get(), "kurulum_1")
+        c.pause().stop().destroy()
+        Db.setFlagStr("setupStep", "finish")
+        val f = Robolectric.buildActivity(SetupActivity::class.java).setup(); idle(300); shot(f.get(), "kurulum_son")
+        assertTrue(texts(f.get().window.decorView).contains("her gün bir küçük adım"))
+        findText(f.get().window.decorView, "Bismillah, başlayalım")!!.performClick()
+        assertTrue(f.get().isFinishing && Db.flag("setupDone") && !Db.flag("setupRunning"))
+        assertEquals("plan", IlkHafta.today(ctx)!!.id); assertEquals("plan", IlkHafta.today(ctx)!!.id)
+        Db.setFlagStr("haftaGun", "dun"); assertEquals("loc", IlkHafta.today(ctx)!!.id)       // yapılmadıysa ertesi gün sıradaki
+        // tek adım ekranı kurulumun kaldığı yere dokunmaz
+        val o = Robolectric.buildActivity(SetupActivity::class.java, Intent().putExtra(SetupActivity.ONE, "amac")).setup(); idle(300); shot(o.get(), "adim_amac")
+        findText(o.get().window.decorView, "Devam")!!.performClick(); idle()
+        assertTrue(o.get().isFinishing && Db.flag("amacAsked")); assertEquals("finish", Db.flagStr("setupStep"))
+    }
+
+    @Test fun haftaSirasi() {
+        val ids = listOf("a", "b", "c")
+        assertEquals("b", IlkHafta.pick(ids, setOf("a"), emptyMap())); assertEquals("a", IlkHafta.pick(ids, emptySet(), mapOf("a" to 1, "b" to 1, "c" to 1)))
+        assertEquals("c", IlkHafta.pick(ids, setOf("a"), mapOf("b" to 1))); assertEquals(null, IlkHafta.pick(ids, setOf("a"), mapOf("b" to 2, "c" to 2)))
+        Db.setFlag("setupDone", true); assertEquals("eski kullanıcı", null, IlkHafta.today(ctx))
+        assertEquals("eski kullanıcının düzeyi değişmez", 2, Koc.level())
+    }
+
+    @Test fun bildirimlerTekSayfa() {
+        for (p in listOf("bildirim", "koc", "notif")) {
+            val c = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, p)).setup(); idle()
+            val t = texts(c.get().window.decorView); assertTrue(t.contains("Ne kadar gelsin") && t.contains("Gelen mesajlar".uppercase(java.util.Locale("tr"))))
+            if (p == "bildirim") { shot(c.get(), "bildirimler"); assertTrue(!t.contains("Gece kullanımı"))
+                (findText(c.get().window.decorView, "▸  Telefon kullanımı")!!.parent as View).performClick(); idle(); shot(c.get(), "bildirimler_acik")
+                assertTrue(texts(c.get().window.decorView).contains("Gece kullanımı")) }
+        }
+        val a = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "bildirim").putExtra(SettingsActivity.FIND, "Gece kullanımı")).setup(); idle()
+        assertTrue(texts(a.get().window.decorView).contains("Gece kullanımı"))
+    }
+
     @Test fun kalemMenusu() {
         val e = board(0, "pano_kalem")
         findText(e.view, "Kalem")!!.performClick(); idle()

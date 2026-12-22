@@ -100,7 +100,7 @@ class TourActivity : BaseActivity() {
                 "Uykuya yaklaşırken" to "Telefonu bırakma hatırlatması; uyku başlarken bir cümle.",
                 "Öğrenir" to "Hangi uyarıdan sonra gerçekten bıraktığını ölçer; işe yarayanı daha çok kullanır.",
                 "Vakur" to "Samimi ama ağırbaşlı; bıktırmaz, susmayı da bilir."),
-            "Bildirim ayarları", { it.startActivity(Intent(it, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "koc")) }),
+            "Bildirim ayarları", { it.startActivity(Intent(it, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "bildirim")) }),
         Sec("☑", "Görevler ve Bugün", "Önce yapılacak olan.", "Görevlerin, hatırlatmaların ve günün listesi. İstersen önce görevi bitir, sonra sosyal medya.",
             listOf(M.Small("BUGÜN"), M.Row("Kur'an 2 sayfa", "kilit", true), M.Row("Sabah zikirleri", "✓"), M.Row("Dernek toplantısı · 18:00", "alarm"), M.Small("FİKİR KUTUSU · 3")),
             listOf("Kilitli görev" to "Ahiret Yolum'dan bir maddeyi seç: o bitmeden sosyal medya açılmaz.",

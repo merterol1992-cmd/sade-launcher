@@ -40,12 +40,16 @@ class SetupActivity : BaseActivity() {
     private lateinit var mainBtn: TextView
     private lateinit var skipBtn: TextView
     private var steps = listOf<Step>()
+    private val LATER = setOf("recents", "loc", "favs", "plan", "yol", "amac", "bildirim")
     private var idx = 0
     private var advancing = false
     private val W = ViewGroup.LayoutParams.WRAP_CONTENT
     private val M = ViewGroup.LayoutParams.MATCH_PARENT
 
     companion object {
+        /** Yalnız bir adım (ilk haftanın önerisi): bitince kapanır, kurulumun kaldığı yere dokunmaz */
+        const val ONE = "one"
+
         /** Kurulum sürüyor: servis bağlanınca bu ekran öne getirilir */
         var active = false
         /** ekranda mı (ana ekran kurulumu öne getirirken bakar) */
@@ -90,16 +94,26 @@ class SetupActivity : BaseActivity() {
         }.getOrDefault(true)
     }
 
+    private val one by lazy { intent.getStringExtra(ONE) }
+
+    /** Kısa kurulum: yalnız çalışmak için gerekenler; gerisi ilk hafta günde bir (IlkHafta) */
+    private fun startShort() {
+        Db.setFlag("onb4", true)
+        Koc.preset(1)
+        for (p in listOf(MainActivity.P_OKU, MainActivity.P_KART, MainActivity.P_PANO)) Pages.setHidden(p, true)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // yeni kurulum: kurulumdan sonra tanıtım › akıllı planlama › Ahiret Yolum › bildirimler sırayla gelir
         if (!Db.flag("setupDone")) {
             Db.setFlag("onb2", true)
             // yeni sıra: konum, ana ekran, plan, Ahiret Yolum ve bildirimler kurulumun içinde; kurulum bitene kadar ana ekran buraya döndürür
-            if (!Db.flag("setupRunning") && Db.flagStr("setupStep").isEmpty()) Db.setFlag("onb3", true)
+            if (!Db.flag("setupRunning") && Db.flagStr("setupStep").isEmpty()) { if (!Db.flag("onb3")) startShort(); Db.setFlag("onb3", true) }
             Db.setFlag("setupRunning", true)
         }
-        steps = buildSteps()
+        steps = buildSteps().let { l -> if (one != null) l.filter { it.id == one } else if (Db.flag("onb4")) l.filterNot { it.id in LATER } else l }
+        if (one != null && steps.isEmpty()) { finish(); return }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(14), dp(24), dp(16)) }
         progress = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         root.addView(progress, LinearLayout.LayoutParams(M, dp(3)))
@@ -108,7 +122,7 @@ class SetupActivity : BaseActivity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(stepTv, LinearLayout.LayoutParams(0, W, 1f))
             // kurulumu bilerek kapatmak (kapatılmadıkça ana ekran her açılışta buraya döndürür)
-            if (Db.flag("setupRunning")) addView(label("Kapat ✕", 13f, Look.gray).apply { setPadding(dp(12), dp(10), 0, 0); setOnClickListener { buzz(); askClose() } })
+            if (one != null || Db.flag("setupRunning")) addView(label("Kapat ✕", 13f, Look.gray).apply { setPadding(dp(12), dp(10), 0, 0); setOnClickListener { buzz(); if (one != null) finish() else askClose() } })
         })
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(18), 0, dp(24)) }
         root.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(body) }, LinearLayout.LayoutParams(M, 0, 1f))
@@ -120,7 +134,7 @@ class SetupActivity : BaseActivity() {
         // ilk eksik adımdan başla
         // ilk eksik adımdan başla (kurulum daha önce bitirildiyse doğrudan eksik izne gider)
         val saved = Db.flagStr("setupStep")
-        idx = intent.getIntExtra("start", -1).takeIf { it >= 0 }
+        idx = if (one != null) 0 else intent.getIntExtra("start", -1).takeIf { it >= 0 }
             ?: (if (Db.flag("setupRunning") && saved.isNotEmpty()) (if (saved == "finish") steps.size else steps.indexOfFirst { it.id == saved }.takeIf { it >= 0 }) else null)
             ?: if (Db.flag("setupDone")) steps.indexOfFirst { it.done(this) == false }.coerceAtLeast(0) else 0
         render()
@@ -161,7 +175,7 @@ class SetupActivity : BaseActivity() {
     }
     private val REQ_PICK = 61
 
-    override fun onBack() { if (idx > 0) { idx--; render() } else if (Db.flag("setupRunning")) askClose() else finish() }
+    override fun onBack() { if (one != null) finish() else if (idx > 0) { idx--; render() } else if (Db.flag("setupRunning")) askClose() else finish() }
 
     private fun askClose() {
         android.app.AlertDialog.Builder(this, Look.dialogTheme)
@@ -283,6 +297,7 @@ class SetupActivity : BaseActivity() {
 
     private fun render() {
         advancing = false
+        if (one != null && idx >= steps.size) { finish(); return }
         body.removeAllViews()
         body.alpha = 0f
         progress.removeAllViews()
@@ -293,9 +308,9 @@ class SetupActivity : BaseActivity() {
 
         if (idx >= steps.size) { Db.setFlagStr("setupStep", "finish"); finishPage(); return }
         val s = steps[idx]
-        Db.setFlagStr("setupStep", s.id)
+        if (one == null) Db.setFlagStr("setupStep", s.id)
         val ok = s.done(this)
-        stepTv.text = "ADIM ${idx + 1} / ${steps.size}"
+        stepTv.text = if (one != null) "BUGÜNÜN ADIMI" else "ADIM ${idx + 1} / ${steps.size}"
         if (s.id == "theme") body.addView(TextView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ"; textSize = 28f; setTextColor(Look.accent); gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_RTL; setPadding(0, dp(6), 0, dp(14))
@@ -334,6 +349,7 @@ class SetupActivity : BaseActivity() {
         mainBtn.setOnClickListener {
             buzz()
             if (s.id == "amac") Db.setFlag("amacAsked", true)
+            if (s.id == "favs") Db.setFlag("favsAsked", true)
             if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme" || s.id == "favs" || s.id == "amac")) next()
             else { Db.setFlag("disclosed_${s.id}", true); s.open(this) }
         }
@@ -342,6 +358,7 @@ class SetupActivity : BaseActivity() {
             ok == true -> ""
             ok == null && s.id == "restrict" -> "Yaptım, devam"
             s.id == "theme" || s.id == "favs" || s.id == "amac" -> ""
+            one != null -> if (ok == null) "Yaptım" else "Sonra"
             else -> "Bu adımı şimdilik atla"
         }
         skipBtn.setOnClickListener {
@@ -360,6 +377,7 @@ class SetupActivity : BaseActivity() {
     }
 
     fun checkAndAdvance() {
+        if (one != null && idx >= steps.size) { finish(); return }
         if (idx >= steps.size || advancing) { if (idx >= steps.size) render(); return }
         val s = steps[idx]
         if (s.done(this) == true) {
@@ -377,15 +395,18 @@ class SetupActivity : BaseActivity() {
         if (missing.isNotEmpty()) {
             p("Atlanan adımlar: " + missing.joinToString(", ") { it.title.lowercase(java.util.Locale("tr")) } +
                 ". Ana ekranda kırmızı satıra dokunarak ya da Ayarlar › Kurulum ve izinler'den tamamlayabilirsin.")
-        } else p(if (Db.flag("onb3")) "Telefonun artık seninle çalışıyor. Allah hayırlı ve kolay eylesin." else "Telefonun artık seninle çalışıyor. Şimdi birkaç soruyla sana özel planı kuralım: hangi saatte neyin kapalı olacağına birlikte karar verelim.")
+        } else if (Db.flag("onb4")) p("Telefonun artık seninle çalışıyor. Allah hayırlı ve kolay eylesin.\n\nGerisi acele değil: ilk hafta ana ekranda her gün bir küçük adım göreceksin.")
+        else p(if (Db.flag("onb3")) "Telefonun artık seninle çalışıyor. Allah hayırlı ve kolay eylesin." else "Telefonun artık seninle çalışıyor. Şimdi birkaç soruyla sana özel planı kuralım: hangi saatte neyin kapalı olacağına birlikte karar verelim.")
         Db.setFlag("setupDone", true)
         // ana ekranın sayfaları: kurulumda seçilir, sonra "+" ile değiştirilebilir
         space(16)
-        body.addView(label("Hangi sayfalar olsun?", 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
-        body.addView(label("Ana ekranın yanında kaydırarak açılır. Sonra da değiştirebilirsin.", 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
+        val kisa = Db.flag("onb4")
+        if (kisa) seedFavs()
+        body.addView(label(if (kisa) "Bir şey daha" else "Hangi sayfalar olsun?", 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        body.addView(label(if (kisa) "Ana ekranın yanındaki sayfa. İstemiyorsan dokun, kapansın." else "Ana ekranın yanında kaydırarak açılır. Sonra da değiştirebilirsin.", 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
         val newFlow = Db.flag("onb2") && !Db.flag("yolAsked") && !Db.flag("onb3")
         val flow3 = Db.flag("onb3")
-        for ((k, t) in listOfNotNull((MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel").takeIf { !newFlow && !flow3 }, MainActivity.P_KURAN to "Kur'an: mushaf ve meal",
+        for ((k, t) in if (kisa) listOf(MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel") else listOfNotNull((MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel").takeIf { !newFlow && !flow3 }, MainActivity.P_KURAN to "Kur'an: mushaf ve meal",
                 MainActivity.P_OKU to "Okuma: PDF ve EPUB kitapların", MainActivity.P_KART to "Kartlar: ezber ve kelime tekrarı", MainActivity.P_PANO to "Pano: not ve çizim")) {
             fun on() = !Tips.pageOff(k)
             val v = label("", 16f).apply { setPadding(dp(14), dp(13), dp(14), dp(13)) }
@@ -398,6 +419,7 @@ class SetupActivity : BaseActivity() {
         mainBtn.text = if (flow3) "Bismillah, başlayalım" else if (newFlow) "Devam" else if (Smart.current == null) "Akıllı planlamaya geç" else "Ana ekrana dön"
         mainBtn.setOnClickListener {
             buzz()
+            if (kisa) Db.setFlag("yolAsked", true)
             if (flow3) { Db.setFlag("setupRunning", false); finish(); return@setOnClickListener }
             if (newFlow) {
                 // sıra: tanıtım › akıllı planlama › Ahiret Yolum › bildirimler (ana ekran her dönüşte sıradakini açar)
@@ -409,8 +431,9 @@ class SetupActivity : BaseActivity() {
             if (Smart.current == null) startActivity(Intent(this, SmartActivity::class.java))
             finish()
         }
-        skipBtn.text = if (flow3 || Smart.current != null) "" else "Sonra"
-        skipBtn.setOnClickListener { if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java)); finish() }
+        skipBtn.text = if (kisa && Smart.current == null) "Vaktim var, planımı da kurayım" else if (flow3 || Smart.current != null) "" else "Sonra"
+        if (kisa) skipBtn.setOnClickListener { buzz(); Db.setFlag("yolAsked", true); Db.setFlag("setupRunning", false); startActivity(Intent(this, SmartActivity::class.java)); finish() }
+        else skipBtn.setOnClickListener { if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java)); finish() }
         body.animate().alpha(1f).setDuration(200).start()
     }
 
@@ -480,7 +503,8 @@ class SetupActivity : BaseActivity() {
         }
     }
 
-    private fun favsChooser() {
+    /** İlk açılışta ana ekran boş kalmasın: sık kullanılanlar bir kez kendiliğinden konur */
+    private fun seedFavs(): Pair<List<AppEntry>, List<String>> {
         val apps = runCatching { Apps.load(this) }.getOrDefault(emptyList()).distinctBy { it.pkg }
         val sms = runCatching { android.provider.Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()
         val suggest = listOfNotNull("com.whatsapp", sms, "com.google.android.apps.maps", "com.miui.gallery", "com.google.android.apps.photos", "com.android.chrome")
@@ -488,6 +512,11 @@ class SetupActivity : BaseActivity() {
             Db.setFlag("favsSeeded", true)
             if (Db.favorites.isEmpty()) Db.favorites = suggest.mapNotNull { p -> apps.firstOrNull { it.pkg == p }?.key }.take(6)
         }
+        return apps to suggest
+    }
+
+    private fun favsChooser() {
+        val (apps, suggest) = seedFavs()
         val sorted = apps.sortedWith(compareBy({ it.key !in Db.favorites }, { it.pkg !in suggest }, { it.label.lowercase(java.util.Locale("tr")) }))
         val holder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun row(e: AppEntry): View {

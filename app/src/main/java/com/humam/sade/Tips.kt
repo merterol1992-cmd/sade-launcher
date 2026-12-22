@@ -40,7 +40,7 @@ object Tips {
         Tip("namaz", "Namaz vakitleri için konumu bir kez al: ezan, \"Kıldın mı?\" ve kaza takibi açılır",
             { !Db.hasLocation }, { a -> settings(a, "prayer") }),
         Tip("people", "Öncelikli kişiler: ailenin ve dernek yönetiminin mesajları hiçbir modda bekletilmesin",
-            { Db.flagStr("priorityPeople").isBlank() && NotifService.granted(it) }, { a -> settings(a, "notif") }),
+            { Db.flagStr("priorityPeople").isBlank() && NotifService.granted(it) }, { a -> settings(a, "bildirim") }),
         Tip("why", "Bir uygulamaya uzun bas › \"Durumu\": neden açık ya da kapalı olduğunu adım adım gösterir",
             { true }, { a -> a.toast("Uygulama listesinde bir uygulamaya uzun bas") }),
         Tip("fikir", "Aklına gelen fikri kaybetme: yukarı kaydırma ya da çift dokunmaya \"Fikir yakala\" atanabilir",

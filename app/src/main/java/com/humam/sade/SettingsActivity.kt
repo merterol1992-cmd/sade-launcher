@@ -58,13 +58,14 @@ class SettingsActivity : PageActivity() {
     // ================================================================ arama
 
     private val PAGE_TITLES = listOf(
-        "setup" to "Kurulum ve izinler", "gate" to "Bekleme ekranı", "notif" to "Bildirimler", "limits" to "Modlar ve takvim",
-        "cats" to "Kategoriler", "prayer" to "Namaz", "yol" to "Ahiret Yolum", "koc" to "Akıllı bildirimler",
+        "setup" to "Kurulum ve izinler", "gate" to "Bekleme ekranı", "bildirim" to "Bildirimler", "limits" to "Modlar ve takvim",
+        "cats" to "Kategoriler", "prayer" to "Namaz", "yol" to "Ahiret Yolum",
         "look" to "Tema ve ana ekran", "content" to "Ayet, hadis ve sözler", "genc" to "Gençler için kurulum",
         "security" to "PIN ve kilit", "backup" to "Yedekleme", "privacy" to "Gizlilik", "ogren" to "Okuma ve öğrenme")
 
     private class Hit(val text: String, val page: String, val pageTitle: String)
     private var index: List<Hit>? = null
+    private var indexing = false
 
     private fun norm(s: String) = s.lowercase(java.util.Locale("tr")).replace('ı', 'i').replace('ş', 's').replace('ğ', 'g')
         .replace('ü', 'u').replace('ö', 'o').replace('ç', 'c').replace('â', 'a').replace('î', 'i').replace('û', 'u')
@@ -73,7 +74,7 @@ class SettingsActivity : PageActivity() {
     private fun buildIndex(): List<Hit> {
         index?.let { return it }
         val out = ArrayList<Hit>()
-        val saved = col; val savedPage = page
+        val saved = col; val savedPage = page; indexing = true
         for ((p, t) in PAGE_TITLES) {
             val tmp = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             col = tmp; page = p
@@ -84,7 +85,7 @@ class SettingsActivity : PageActivity() {
             }
             walk(tmp)
         }
-        col = saved; page = savedPage
+        col = saved; page = savedPage; indexing = false
         // görünmeden kurulan sayfaların alanları kaydedilmesin
         latEt = null; lonEt = null; offEt = null; waitEt = null; remindEt = null; contentEt = null; prayerMinEt = null; previewTv = null
         listBox = null; hiddenBox = null; pinSwitch = null; zikrEt = null; zikrCountEt = null; goalEt = null; workCapEt = null
@@ -189,7 +190,6 @@ class SettingsActivity : PageActivity() {
             "setup" -> setupPage()
             "features", "gate" -> gatePage()
             "security" -> securityPage()
-            "notif" -> notifPage()
             "cats" -> catsPage()
             "limits" -> limitsPage()
             "look" -> lookPage()
@@ -200,8 +200,7 @@ class SettingsActivity : PageActivity() {
             "backup" -> backupPage()
             "genc" -> gencPage()
             "plan" -> planPage()
-            "koc" -> kocPage()
-            "bildirim" -> notifTypesPage()
+            "bildirim", "koc", "notif" -> bildirimPage()   // eski adlar: önceki sürümün bildirimlerindeki bağlantılar
             "apps" -> appsPage()
             "ogren" -> learnPage()
             else -> hub()
@@ -331,7 +330,6 @@ class SettingsActivity : PageActivity() {
         })
         if (adv) {
             navRow("Bekleme ekranı", "Zikir, niyet, sayaç, görev kilidi", "gate")
-            navRow("Gelen bildirimleri bekletme", "Öncelikli uygulamalar", "notif")
             navRow("Modlar ve takvim", if (planned) "Plan yönetiyor; kendi modların" else "Saat saat kurallar", "limits")
             navRow("Kategoriler", "Sosyal, video, oyun: kural ve hak", "cats")
             navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
@@ -577,107 +575,98 @@ class SettingsActivity : PageActivity() {
         startActivity(android.content.Intent(this, SmartActivity::class.java)); finish()
     }
 
-    /**
-     * Bildirimler: hangi tür gelsin. Her türün son 7 günde kaç kez geldiği yanında yazar;
-     * "çok bildirim geliyor" diyen kişi en çok geleni görüp kapatır. Hazır seçimler: Az · Dengeli · Hepsi.
-     */
-    private fun notifTypesPage() {
-        title("Bildirimler")
-        // gelen mesajlar (diğer uygulamalar): öncelikli kişiler, toplu teslim, bekletme
-        navRow("Gelen mesajlar", "Öncelikli kişiler, toplu teslim", "notif")
-        section("Hatırlatmalar")
-        val total = Koc.TYPES.sumOf { Koc.sentCount(it.first) } + Koc.sentCount("ezan")
-        note(if (total > 0) "Son 7 günde $total bildirim geldi (günde ~${(total + 6) / 7}). Hangisi fazla geliyorsa kapat; yanındaki sayı son 7 günü gösterir."
-            else "Hangi bildirimler gelsin? Kapattığın tür bir daha gelmez; istediğin zaman geri açarsın.")
-        if (!Reminders.canNotify(this)) action("Bildirim izni kapalı — aç  ›", 16f, Look.accent) {
-            if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
-            else startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
-        }
+    /** Kapalı duran bölüm (dokununca açılır); arama dizini kurulurken ve aramadan gelince hepsi açık */
+    private fun fold(id: String, title: String, sub: String, build: () -> Unit) {
+        val all = indexing || intent.getStringExtra(FIND) != null
+        val open = all || id in foldOpen
+        lateinit var head: TextView; lateinit var box: LinearLayout
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(0, dp(12), 0, dp(12))
+            head = label((if (open) "▾  " else "▸  ") + title, 18f); addView(head)
+            if (sub.isNotEmpty()) addView(label(sub, 13f, Look.gray).apply { setPadding(dp(22), dp(2), 0, 0) })
+            setOnClickListener { buzz(); val o = box.visibility == View.VISIBLE
+                box.visibility = if (o) View.GONE else View.VISIBLE; if (o) foldOpen -= id else foldOpen += id
+                head.text = (if (o) "▸  " else "▾  ") + title }
+        })
+        box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), 0, 0, dp(8)); visibility = if (open) View.VISIBLE else View.GONE }
+        val outer = col; col = box; build(); col = outer
+        col.addView(box)
+    }
 
-        val ESSENTIAL = setOf("soon", "kildin", "morning", "tesbih", "cuma", "mubarek")
-        val GROUPS = listOf(
-            "Namaz" to listOf("soon", "kildin", "tesbih", "cuma"),
-            "Ahiret Yolu" to listOf("morning", "gunDua", "sunGun", "duaEzan", "duaCuma", "duaGece", "duaHatir", "ogut", "mubarek", "orucH", "infak", "ybKilit"),
-            "Telefon kullanımı" to listOf("burst", "cat", "night", "unlock", "reels", "risk", "held", "serbest", "uyku"),
-            "Teşvik" to listOf("good", "basari"))
-        section("Hazır seçim")
-        val names = Koc.PRESETS
-        action("Az · Dengeli · Sınırsız  ›") {
-            choose("Bildirim düzeyi", names) { w ->
-                Koc.preset(w)
-                toast(names[w].substringBefore(" ("))
+    private fun askNotifPerm() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !Db.flag("notifDenied")) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
+        else startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+    }
+
+    /**
+     * Bildirimlerin tek sayfası: ne kadar gelsin (düzey), gelen mesajlar, türler, gelişmiş.
+     * Her ayar yalnız bir yerde durur; ayrıntılar kapalı bölümlerde.
+     */
+    private fun bildirimPage() {
+        title("Bildirimler")
+        if (!Reminders.canNotify(this)) action("Bildirim izni kapalı: hiçbir hatırlatma gelmiyor. Aç  ›", 16f, Look.red) { askNotifPerm() }
+
+        section("Hatırlatmalar")
+        val lv = Koc.level(); val off = !Koc.enabled
+        action("Ne kadar gelsin: ${if (off) "Kapalı" else if (lv < 0) "Özel" else Koc.PRESETS[lv].substringBefore(":")}  ›") {
+            choose("Ne kadar hatırlatma gelsin?\nNamaz hatırlatmaları her düzeyde gelir. Seçim, türleri de buna göre ayarlar.", Koc.PRESETS + "Kapalı: yalnız namaz") { w ->
+                if (w == 3) Db.setFlag("koc", false) else Koc.preset(w)
                 recreate()
             }
         }
+        val total = Koc.TYPES.sumOf { Koc.sentCount(it.first) } + Koc.sentCount("ezan")
+        note(if (total > 0) "Son 7 günde $total bildirim geldi, günde yaklaşık ${(total + 6) / 7}." else "Son 7 günde bildirim gelmedi.")
 
-        val title = Koc.TYPES.toMap()
-        for ((g, keys) in GROUPS) {
-            if (g == "Ahiret Yolu" && !Db.featYol) continue
-            section(g)
-            if (g == "Namaz") toggle("Ezan vakti: \"Namaza kalk\"" + Koc.sentCount("ezan").let { if (it > 0) "  ·  $it" else "" }, Yol.flag("ezan", true)) {
-                Yol.setFlag("ezan", it); Yol.scheduleEzan(this)
+        val names = Koc.TYPES.toMap()
+        fun types(id: String, t: String, keys: List<String>, ezan: Boolean = false) {
+            val on = keys.count { Koc.typeOn(it) } + if (ezan && Yol.flag("ezan", true)) 1 else 0
+            val n = keys.sumOf { Koc.sentCount(it) } + if (ezan) Koc.sentCount("ezan") else 0
+            fold(id, t, "$on / ${keys.size + if (ezan) 1 else 0} tür açık" + if (n > 0) " · bu hafta $n" else "") {
+                if (ezan) toggle("Ezan vakti" + Koc.sentCount("ezan").let { if (it > 0) "  ·  $it" else "" }, Yol.flag("ezan", true)) { Yol.setFlag("ezan", it); Yol.scheduleEzan(this) }
+                for (k in keys) { val c = Koc.sentCount(k); toggle((names[k] ?: k) + if (c > 0) "  ·  $c" else "", Koc.typeOn(k)) { Db.setFlag("kocT_$k", it) } }
             }
-            for (k in keys) {
-                val n = Koc.sentCount(k)
-                toggle((title[k] ?: k) + if (n > 0) "  ·  $n" else "", Koc.typeOn(k)) { Db.setFlag("kocT_$k", it) }
-            }
         }
-        section("Her zaman gelenler")
-        note("• Hikâyem (akşam, günde bir): kapatılamaz; günün özeti ve yarının niyeti.\n• Görev hatırlatıcıları ve alarmlar: görevin kendisinden açılıp kapanır.\n• Bildirimdeki \"Bugün sus\" düğmesi o günün bütün akıllı bildirimlerini susturur.")
-        section("Günlük üst sınır")
-        val lim = { n: Int -> if (n >= Koc.SINIRSIZ) "sınırsız" else "$n" }
-        val opts = listOf(3, 5, 8, 10, 15, Koc.SINIRSIZ)
-        val on = opts.map { if (it >= Koc.SINIRSIZ) "Sınırsız" else "$it bildirim" }
-        if (Db.featYol) action("Ahiret Yolu: günde en çok ${lim(Koc.maxYol)}  ›") { choose("Ahiret Yolu bildirimleri", on) { Db.setFlagInt("kocMaxY", opts[it]); recreate() } }
-        action("Telefon kullanımı: günde en çok ${lim(Koc.maxPerDay)}  ›") { choose("Telefon kullanımı uyarıları", on) { Db.setFlagInt("kocMax", opts[it]); recreate() } }
-        note("Namaz ve ezan bildirimleri bu sınıra takılmaz.")
-        action("Ne zaman konuşur, ne zaman susar  ›", 15f, Look.gray) { go("koc") }
-    }
+        types("namaz", "Namaz", listOf("soon", "kildin", "tesbih", "cuma"), ezan = true)
+        if (Db.featYol) types("yol", "Ahiret Yolu", listOf("morning", "gunDua", "sunGun", "duaEzan", "duaCuma", "duaGece", "duaHatir", "ogut", "mubarek", "orucH", "infak", "ybKilit"))
+        types("kullanim", "Telefon kullanımı", listOf("burst", "cat", "night", "unlock", "reels", "risk", "held", "serbest", "uyku"))
+        types("tesvik", "Teşvik", listOf("good", "basari"))
 
-    private fun kocPage() {
-        title("Akıllı bildirimler")
-        note("Telefon kullanımına bakıp yerinde ve az bildirim gönderir. Yapay zekâ değil, telefonda çalışan kurallardır; hiçbir veri dışarı gitmez.")
-        toggle("Akıllı bildirimler açık", Koc.enabled) { Db.setFlag("koc", it) }
-        if (!Reminders.canNotify(this)) {
-            action("Bildirim gönderme izni kapalı — aç  ›", 17f, Look.accent) {
-                if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
-                else startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
-            }
-            note("Bu izin olmadan akıllı bildirimler, ezan ve görev hatırlatmaları gelmez. Uygulama içindeki kısa uyarılar (sayacın altındaki yazılar) yine çalışır.")
-        } else note("Bildirim gönderme izni açık ✓")
-        // iki ayrı sınır: Ahiret Yolu ve telefon kullanımı; "Sınırsız" seçilebilir
-        val lim = { n: Int -> if (n >= Koc.SINIRSIZ) "sınırsız" else "$n" }
-        val opts = listOf(3, 5, 8, 10, 15, Koc.SINIRSIZ)
-        val names = opts.map { if (it >= Koc.SINIRSIZ) "Sınırsız" else "$it bildirim" }
-        action("Ahiret Yolu bildirimleri: günde ${lim(Koc.maxYol)}  ›") {
-            choose("Ahiret Yolu: dua, sünnet, hedef, mübarek gün, tesbihat, sabah ve akşam", names) { Db.setFlagInt("kocMaxY", opts[it]); recreate() }
+        section("Gelen mesajlar")
+        val pp = Db.flagStr("priorityPeople")
+        action("Hiç bekletilmeyenler: " + (if (pp.isBlank()) "yok" else pp) + "  ›") {
+            ask("Kişi ve gruplar (virgülle)", pp) { Db.setFlagStr("priorityPeople", it); recreate() }
         }
-        action("Telefon kullanımı uyarıları: günde ${lim(Koc.maxPerDay)}  ›") {
-            choose("Telefon kullanımı: sık giriş, kategori hakkı, gece, kilit açma, bekleyenler", names) { Db.setFlagInt("kocMax", opts[it]); recreate() }
+        note("Rehberdeki adıyla ya da grubun adıyla yaz: Annem, Dernek Yönetim. Mesajları hiçbir modda bekletilmez.")
+        val bt = Db.flagInt("notifBatch")
+        action("Odakta mesajlar: " + (if (bt <= 0) "mod bitince" else "her $bt dakikada toplu") + "  ›") {
+            choose("Odakta mesajlar ne sıklıkla gelsin?", listOf("Mod bitince", "Her 30 dakikada bir", "Her saat başı")) { w -> Db.setFlagInt("notifBatch", listOf(0, 30, 60)[w]); recreate() }
         }
-        note("İki grup ayrı sayılır; biri diğerinin yerini yemez. Ahiret Yolu bildirimleri arasında en az 20 dk, kullanım uyarıları arasında en az 30 dk olur. Namaz ve ezan bildirimleri bu sınırlara takılmaz.")
-        section("Ne zaman konuşur")
-        note("• Son bir saatte dikkat dağıtan uygulamalara 8 kez ya da daha çok girdiysen\n• Bir kategoride günlük hakkının %80'ine geldiysen (hak yoksa 90 dk)\n• Gece 23:30'dan sonra sosyal medya, video ya da oyundaysan\n• Gün içinde 50'den çok kilit açtıysan\n• Sabah bir kez (günün tavsiyesi / niyet) ve akşam bir kez (gün özeti)\n• Ahiret Yolum açıksa: vakit girmeden 10 dk önce dikkat dağıtıcıdaysan, vakit girdikten 40 dk sonra namaz işaretlenmediyse \"Kıldın mı?\" (Kıldım düğmesiyle)")
-        section("Ne zaman susar")
-        note("• Ekran kapalıyken\n• Sessizlik ve Sohbet sırasında\n• İki bildirim arasında 30 dakikadan az varsa (namaz soruları hariç)\n• Günlük sınıra ulaşınca\n• Bildirimdeki \"Bugün sus\" düğmesine basınca")
-        section("Türler")
-        action("Hangi bildirimler gelsin  ›") { go("bildirim") }
-        section("Ses")
-        note(if (Db.featYol) "Ahiret Yolum açık: hatırlatmalar ayet, hadis ve On Tavsiye eksenli." else "Ahiret Yolum kapalı: sade, dijital denge dili. Ahiret Yolum'u açınca ses değişir.")
+        note("Uyku ve namaz vaktinde uygulanmaz. Telefon ve SMS bildirimleri hiçbir zaman bekletilmez.")
+        action("Uygulama uygulama kural  ›") { startActivity(Intent(this, NotifRulesActivity::class.java)) }
+        action("Bekleyen bildirimler  ›") { startActivity(Intent(this, NotificationsActivity::class.java)) }
 
-        section("Uygulama içindeki kısa uyarılar")
-        note("Bildirim değil; açık uygulamanın üstünde birkaç saniye görünen yazılar. Kural konmamış uygulamalarda da çalışır.")
-        breakEt = field("Mola: aralıksız ekran süresi (dk, 0 = kapalı)", Db.breakEvery.toString(), InputType.TYPE_CLASS_NUMBER)
-        sessWarnEt = field("Tek oturum uyarısı (dk, 0 = kapalı)", Db.appSessionWarn.toString(), InputType.TYPE_CLASS_NUMBER)
-        dailyWarnEt = field("Günlük toplam uyarısı (dk, 0 = kapalı)", Db.appDailyWarn.toString(), InputType.TYPE_CLASS_NUMBER)
-
-        section("Raporlar")
-        toggle("Bugün sayfasında sınır önerileri", Db.featAdvice) { Db.featAdvice = it }
-        if (Db.adviceIgnored.isNotEmpty()) action("Yoksayılan önerileri geri getir (${Db.adviceIgnored.size})", 15f, Look.gray) {
-            Db.adviceIgnored = emptySet(); toast("Öneriler sıfırlandı")
+        section("Daha fazlası")
+        fold("sinir", "Günlük üst sınır", "Namaz ve ezan bu sınıra takılmaz") {
+            val lim = { n: Int -> if (n >= Koc.SINIRSIZ) "sınırsız" else "$n" }
+            val opts = listOf(3, 5, 8, 10, 15, Koc.SINIRSIZ); val on = opts.map { if (it >= Koc.SINIRSIZ) "Sınırsız" else "$it bildirim" }
+            if (Db.featYol) action("Ahiret Yolu: ${lim(Koc.maxYol)}  ›") { choose("Ahiret Yolu bildirimleri", on) { Db.setFlagInt("kocMaxY", opts[it]); recreate() } }
+            action("Telefon kullanımı: ${lim(Koc.maxPerDay)}  ›") { choose("Telefon kullanımı uyarıları", on) { Db.setFlagInt("kocMax", opts[it]); recreate() } }
         }
-        guardedToggle("Haftalık muhasebe hatırlatması", Db.featWeekly) { Db.featWeekly = it }
-        note("Pazar 18:00'den sonra ana ekranda hatırlatılır.")
+        fold("uyari", "Uygulama içi kısa uyarılar", "Bildirim değil; açık uygulamanın üstünde birkaç saniye görünür") {
+            breakEt = field("Mola: aralıksız ekran süresi (dk, 0 = kapalı)", Db.breakEvery.toString(), InputType.TYPE_CLASS_NUMBER)
+            sessWarnEt = field("Tek oturum uyarısı (dk, 0 = kapalı)", Db.appSessionWarn.toString(), InputType.TYPE_CLASS_NUMBER)
+            dailyWarnEt = field("Günlük toplam uyarısı (dk, 0 = kapalı)", Db.appDailyWarn.toString(), InputType.TYPE_CLASS_NUMBER)
+        }
+        fold("rapor", "Öneriler ve muhasebe", "Bugün sayfasında ve ana ekranda") {
+            toggle("Bugün sayfasında sınır önerileri", Db.featAdvice) { Db.featAdvice = it }
+            if (Db.adviceIgnored.isNotEmpty()) action("Yoksayılan önerileri geri getir (${Db.adviceIgnored.size})", 15f, Look.gray) { Db.adviceIgnored = emptySet(); toast("Öneriler sıfırlandı") }
+            guardedToggle("Pazar akşamı muhasebe hatırlatması", Db.featWeekly) { Db.featWeekly = it }
+        }
+        fold("nasil", "Ne zaman gelir, ne zaman susar", "") {
+            col.addView(label("Gelir:\n• Son bir saatte dikkat dağıtan uygulamalara 8 kez girdiysen\n• Bir kategoride günlük hakkının %80'ine geldiysen (hak yoksa 90 dk)\n• Gece 23:30'dan sonra sosyal medya, video ya da oyundaysan\n• Vakte 10 dk kala dikkat dağıtıcıdaysan; vakitten 40 dk sonra namaz işaretlenmediyse\n\n" +
+                "Susar:\n• Ekran kapalıyken, Sessizlik ve Sohbet sırasında\n• Aynı gruptan son bildirimin üstünden 20-30 dk geçmediyse\n• Günlük sınır dolunca ya da \"Bugün sus\"a basınca\n\n" +
+                "Hikâyem bildirimi akşam günde bir kez gelir. Görev hatırlatmaları görevin kendisinden açılıp kapanır. Hepsi telefonda çalışan kurallardır; hiçbir veri dışarı gitmez.", 14f, Look.gray).apply { setLineSpacing(0f, 1.3f) })
+        }
     }
 
     // ================================================================ gençler için kurulum
@@ -849,29 +838,6 @@ class SettingsActivity : PageActivity() {
             }
         }
         if (reverted) toast(if (Db.pinOn) "Gevşetmek için Ayarlar'a PIN ile gir" else "Gün eklemek ve hakkı artırmak yarın geçerli olacak")
-    }
-
-    // ================================================================ bildirimler
-
-    private fun notifPage() {
-        title("Bildirimler")
-        action("Bildirim kuralları  ›") { startActivity(Intent(this, NotifRulesActivity::class.java)) }
-        val pp = Db.flagStr("priorityPeople")
-        action("Öncelikli kişi ve gruplar: " + (if (pp.isBlank()) "yok" else pp) + "  ›") {
-            ask("Öncelikli kişi ve gruplar (virgülle)", pp) { Db.setFlagStr("priorityPeople", it); recreate() }
-        }
-        note("Mesajın başlığında ya da grup adında bu adlar geçerse (WhatsApp, Telegram, SMS…) hiçbir modda bekletilmez. Rehberdeki adıyla ya da grubun adıyla yaz: \"Ahmet Hoca, Annem, Dernek Yönetim, Müşteriler\".")
-        val bt = Db.flagInt("notifBatch")
-        action("Toplu teslim: " + (if (bt <= 0) "kapalı" else "her $bt dk") + "  ›") {
-            choose("Odakta mesajlar ne sıklıkla gelsin?", listOf("Kapalı: mod bitince", "Her 30 dakikada bir", "Her saat başı")) { w ->
-                Db.setFlagInt("notifBatch", listOf(0, 30, 60)[w]); recreate()
-            }
-        }
-        note("İşin mesajla yürüyorsa (müşteri, sipariş): odak ve kısıtlı modlarda bekletilen mesajlar saat başı ya da buçukta toplu gelir; hiçbir mesaj yarım saatten (ya da bir saatten) fazla gecikmez, araya gelenler dikkatini bölmez. Uyku ve namaz vaktinde uygulanmaz.")
-        note("Uygulama başına: Öncelikli (hiç bekletilmez), Normal (moda göre), Her zaman beklet.")
-        action("Bekleyen ve paneldeki bildirimler  ›") { startActivity(Intent(this, NotificationsActivity::class.java)) }
-        note("Bugün sayfasında da (ana ekranın sağı) en üstte görünür.")
-        note("Varsayılan telefon ve SMS uygulamasının bildirimleri hiçbir zaman bekletilmez. Bir modda bildirimlerin bekletilmesi: Modlar › mod › \"Bildirimleri beklet\".")
     }
 
     // ================================================================ kısıtlar
@@ -1266,7 +1232,7 @@ class SettingsActivity : PageActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 7 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) fetchLocation()
-        if (requestCode == 9) { if (page == "koc") recreate() else renderSetup() }
+        if (requestCode == 9) { if (grantResults.firstOrNull() == PackageManager.PERMISSION_DENIED) Db.setFlag("notifDenied", true); if (page != "setup") recreate() else renderSetup() }
     }
 
     // ================================================================ sözler
@@ -1488,6 +1454,8 @@ class SettingsActivity : PageActivity() {
     companion object {
         /** Ayar kilidi açıldıktan sonraki 10 dk (süreç içinde) */
         private var unlockedAt = 0L
+        /** Bildirimler sayfasında açık bırakılan bölümler (süreç içinde) */
+        private val foldOpen = HashSet<String>()
         const val PAGE = "page"
         const val FIND = "find"
         private const val REQ_SAVE = 51

@@ -54,12 +54,12 @@ class OnbActivity : BaseActivity() {
 
     // ---------------------------------------------------------------- bildirimler
 
-    private var level = 0 // gösterim sırası: sınırsız · dengeli · az · hiç
-    private val LEVELS = listOf("Sınırsız (önerilen)", "Dengeli: günde en çok 8", "Az: yalnızca namaz ve sabah", "Hiç istemiyorum")
+    private var level = 0 // gösterim sırası: dengeli · az · sınırsız · hiç
+    private val LEVELS = listOf("Dengeli (önerilen)", "Az: yalnızca namaz ve sabah", "Sınırsız: hepsi gelsin", "Hiç istemiyorum")
     private var batch = -1
 
     private fun notif() {
-        small("SON ADIM")
+        small(if (Db.flag("onb4")) "BUGÜNÜN ADIMI" else "SON ADIM")
         h1("Bildirimler")
         // 1 · ne kadar
         head("Ne kadar hatırlatma gelsin?")
@@ -93,12 +93,12 @@ class OnbActivity : BaseActivity() {
         body.addView(label("Virgülle ayır. Rehberdeki adıyla ya da WhatsApp grubunun adıyla yaz.", 12.5f, Look.gray))
 
         space(30)
-        btn("Bitti, başlayalım", true) {
-            if (level == 3) remindersOff(this) else { Koc.preset(listOf(2, 1, 0)[level]); Db.setFlag("remindersOff", false) }
+        btn(if (Db.flag("onb4")) "Kaydet" else "Bitti, başlayalım", true) {
+            if (level == 3) remindersOff(this) else { Koc.preset(listOf(1, 0, 2)[level]); Db.setFlag("remindersOff", false) }
             Db.setFlagInt("notifBatch", listOf(0, 30, 60)[batch.coerceIn(0, 2)])
             Db.setFlagStr("priorityPeople", et.text.toString().trim())
             Db.setFlag("onbNotif", true); Db.setFlag("onbNotifDone", true)
-            toast("Bismillah")
+            toast(if (Db.flag("onb4")) "Kaydedildi" else "Bismillah")
             finish()
         }
         body.addView(label("Hepsi sonra Ayarlar › Bildirimler'den değişir.", 13f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0) })
