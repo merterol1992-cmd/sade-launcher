@@ -329,7 +329,7 @@ class BoardEditor(
         // dokununca araç seçilir ve küçük menüsü (kalınlık, renk, şekil) açılır
         icon("pen", "Kalem", { canvasView.mode == BoardView.PEN }) { setMode(BoardView.PEN); penMenu(it, "Kalem") }
         icon("marker", "Fosforlu kalem", { canvasView.mode == BoardView.MARKER }) { setMode(BoardView.MARKER); penMenu(it, "Fosforlu") }
-        icon(if (canvasView.eraseCut) "eraseCut" else "erase", "Silgi (basılı tut: silgi türü)", { canvasView.mode == BoardView.ERASE }, { setMode(BoardView.ERASE); eraseMenu(it) }) {
+        icon(if (Db.flag("eraseCut")) "eraseCut" else "erase", "Silgi (basılı tut: silgi türü)", { canvasView.mode == BoardView.ERASE }, { setMode(BoardView.ERASE); eraseMenu(it) }) {
             if (canvasView.mode == BoardView.ERASE) eraseMenu(it) else setMode(BoardView.ERASE)
         }
         eraseBtn = toolBtns.last().first
