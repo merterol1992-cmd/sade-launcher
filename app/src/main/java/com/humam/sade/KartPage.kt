@@ -54,6 +54,7 @@ class KartPage(private val a: Activity) {
         col.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.pageTitle("Kartlar"), LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(a.yardim("kart"))
         head.addView(a.label("+ Deste", 15f, Look.accent).apply {
             setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8)); background = round(a, 18, 0, Look.accent)
             setOnClickListener { a.buzz(); newDeck(a) { refresh(); a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_DECK, it.id).putExtra(KartActivity.EXTRA_ADD, true)) } }

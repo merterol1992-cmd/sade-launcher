@@ -295,6 +295,7 @@ class BoardEditor(
             setOnClickListener { rename() }
         }
         head.addView(nameTv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(a.yardim("pano"))
         // yeni pano: görünür bir düğme (menüde aranmasın)
         head.addView(a.label("+ Pano", 14f, Look.accent).apply {
             setPadding(dp(10), dp(4), dp(10), dp(4))

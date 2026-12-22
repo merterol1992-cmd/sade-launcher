@@ -236,7 +236,7 @@ class SettingsActivity : PageActivity() {
 
     /** Okuma ve öğrenme: basit anahtarlar; ayrıntılar Gelişmiş'te */
     private fun learnPage() {
-        title("Okuma ve öğrenme")
+        title("Okuma ve öğrenme", "kart")
         note("Telefonu boş boş çevirmek yerine okumak, ezberlemek, tekrar etmek. Hepsi telefonda kalır; İnternet kullanılmaz.")
         toggle("Okuma sayfası (PDF ve EPUB kitaplar)", !Tips.pageOff(MainActivity.P_OKU)) { if (it) Tips.enablePage(MainActivity.P_OKU) else Pages.setHidden(MainActivity.P_OKU, true) }
         toggle("Kartlar sayfası (tekrar kartları)", !Tips.pageOff(MainActivity.P_KART)) { if (it) Tips.enablePage(MainActivity.P_KART) else { Db.setFlag("featKart", false) } }
@@ -332,7 +332,8 @@ class SettingsActivity : PageActivity() {
             toggle("Ana ekranda söz kartı", Db.flag("quoteCard", true)) { Db.setFlag("quoteCard", it) }
             toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
         }
-        hubGroup("yardim", "Yardım", "Tur, hata bildir, yedekleme, izinler") {
+        hubGroup("yardim", "Yardım", "Nasıl kullanılır, hata bildir, yedekleme") {
+            navRowAction("Nasıl kullanılır?", "Hareketli kısa anlatımlar: pano, kartlar, bekleme ekranı…") { AnlatimActivity.open(this, null) }
             navRowAction("Uygulama turu", "Özellikler sayfa sayfa") { startActivity(Intent(this, TourActivity::class.java)) }
             navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
             navRow("Yedekleme", Backup.lastText(), "backup")
@@ -347,7 +348,7 @@ class SettingsActivity : PageActivity() {
 
     /** Bütün uygulamalar tek listede: şu anki durumu, türü, limiti. Dokun: ayarla. */
     private fun appsPage() {
-        title("Uygulamalarım")
+        title("Uygulamalarım", "ana")
         note("Dokun: tür, günlük süre, bekleme, engel, bildirim.")
         val all = Apps.load(this).distinctBy { it.pkg }.sortedBy { it.label.lowercase(java.util.Locale("tr")) }
         val groups = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.NONE)
@@ -538,7 +539,7 @@ class SettingsActivity : PageActivity() {
     // ================================================================ özellikler
 
     private fun gatePage() {
-        title("Bekleme ekranı")
+        title("Bekleme ekranı", "bekleme")
         note("Bekletmeli bir uygulamayı açınca önce bu ekran gelir. Süresi kategoriye göre: Kategoriler sayfası.")
 
         section("Zikir")
@@ -785,7 +786,7 @@ class SettingsActivity : PageActivity() {
     private val ruleNames = listOf("Serbest", "Bekletmeli", "Engelli")
 
     private fun catsPage() {
-        title("Kategoriler")
+        title("Kategoriler", "bekleme")
         if (Auto.telegramInstalled().isNotEmpty()) {
             lateinit var tg: TextView
             tg = action("Telegram: ${Auto.TG_USES.getOrNull(Auto.tgUse)?.first ?: "seçilmedi (mesajlaşma)"}  ›") {
@@ -863,7 +864,7 @@ class SettingsActivity : PageActivity() {
     // ================================================================ kısıtlar
 
     private fun limitsPage() {
-        title("Modlar ve takvim")
+        title("Modlar ve takvim", "plan")
         lateinit var dayRow: TextView
         dayRow = action("Yeni gün: ${Gun.label()}  ›") {
             choose("Yeni gün ne zaman başlasın?", Gun.OPTIONS.map { it.second }) { i ->
@@ -952,7 +953,7 @@ class SettingsActivity : PageActivity() {
     }
 
     private fun lookPage() {
-        title("Tema ve ana ekran")
+        title("Tema ve ana ekran", "ana")
         toggle("Sade görünüm (Ahiret Yolum ve Bugün'de yalnız temel bölümler)", Db.simpleUi) { Db.setFlag("simpleUi", it) }
 
         action("Sana nasıl seslensin: ${Hitap.label()}  ›", 17f) {
@@ -1303,7 +1304,7 @@ class SettingsActivity : PageActivity() {
     // ================================================================ kaydet
 
     private fun yolPage() {
-        title("Ahiret Yolum")
+        title("Ahiret Yolum", "yol")
         note("Namaz, Kur'an ve günlük amellerin takibi: sana göre kurulan ve onayınla yavaş yavaş artan plan. Her parça ayrı açılıp kapanır; veriler yalnızca bu telefonda kalır.")
         toggle("Ahiret Yolum modu", Db.featYol) { Db.featYol = it; Yol.scheduleEzan(this) }
         navRowAction("Planı yeniden kur", if (Ahiret.done) "Birkaç soruyla sana göre plan" else "Henüz kurulmadı: birkaç soruyla başla") { startActivity(Intent(this, AhiretActivity::class.java)) }

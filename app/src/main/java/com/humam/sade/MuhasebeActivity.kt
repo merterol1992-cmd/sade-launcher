@@ -42,6 +42,7 @@ class MuhasebeActivity : PageActivity() {
         if (mode == 1) Db.weeklySeen = WeekActivity.weekKey()
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(label("Muhasebe", 28f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(yardim("bugun"))
         top.addView(Gosterge.editButton(this, "Muhasebe kutucukları", ORD, null, natives(), defHidden()) { render() })
         col.addView(top)
         head = box(); body = box()

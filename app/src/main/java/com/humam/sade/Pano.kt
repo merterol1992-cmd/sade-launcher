@@ -148,6 +148,7 @@ class PanoPage(private val a: Activity) {
         list.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.pageTitle("Pano"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(a.yardim("pano"))
         head.addView(a.label("+ yeni pano", 15f, Look.gray).apply {
             setPadding(a.dp(12), a.dp(12), 0, a.dp(12))
             setOnClickListener {

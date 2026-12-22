@@ -58,6 +58,7 @@ class YolPage(private val a: Activity) {
         // başlık
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.pageTitle("Ahiret Yolum"), LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.yardim("yol"))
         head.addView(a.label("⋯", 24f, Look.gray).apply {
             contentDescription = "Ahiret Yolum menüsü"
             setPadding(a.dp(16), a.dp(4), a.dp(4), a.dp(8)); setOnClickListener { a.buzz(); topMenu() }

@@ -43,8 +43,12 @@ abstract class PageActivity : BaseActivity() {
         if (::scroller.isInitialized) outState.putInt("scrollY", scroller.scrollY)
     }
 
-    protected fun title(t: String) {
-        col.addView(label(t, 28f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD); setPadding(0, 0, 0, dp(8)) })
+    /** help: o sayfanın hareketli anlatımı varsa başlığın yanında "?" */
+    protected fun title(t: String, help: String? = null) {
+        val tv = pageTitle(t)
+        if (help == null) { col.addView(tv.apply { setPadding(0, 0, 0, dp(8)) }); return }
+        col.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(8))
+            addView(tv, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); addView(yardim(help)) })
     }
 
     protected fun section(t: String) {

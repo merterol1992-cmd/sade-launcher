@@ -92,6 +92,31 @@ class EkranTest : DbTestBase() {
     @Test fun solCubukEkranda() { assertTrue(board(2, "pano_sol").dockFits()) }
     @Test fun sagCubukEkranda() { assertTrue(board(3, "pano_sag").dockFits()) }
 
+    /** Hareketli anlatım: her kare her anında çizilir, metin ve düğme ekrana sığar */
+    @Test fun anlatim() {
+        prepare()
+        for (k in Anlatim.KONULAR) {
+            assertTrue(k.kareler.size in 3..5)
+            val s = Bitmap.createBitmap(300 * k.kareler.size, 600, Bitmap.Config.ARGB_8888); val c = Canvas(s); c.drawColor(Look.bg)
+            k.kareler.forEachIndexed { i, kr -> for (n in 0..20) { val b = Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)); b.scale(3f, 3f); kr.ciz(Sahne(ctx, b, n / 20f)) }
+                for ((r, t) in listOf(0.45f, 1f).withIndex()) { c.save(); c.translate(i * 300f, r * 300f); c.scale(3f, 3f); kr.ciz(Sahne(ctx, c, t)); c.restore() } }
+            File("build/ekran/anlat_${k.id}.jpg").outputStream().use { s.compress(Bitmap.CompressFormat.JPEG, 78, it) }
+        }
+        val l = Robolectric.buildActivity(AnlatimActivity::class.java).setup(); idle(); shot(l.get(), "anlatim_liste")
+        for (k in Anlatim.KONULAR) for (i in k.kareler.indices) {
+            val a = Robolectric.buildActivity(AnlatimActivity::class.java, Intent().putExtra(AnlatimActivity.KONU, k.id)).setup().get(); idle(50)
+            repeat(i) { findText(a.window.decorView, "İleri")!!.performClick(); idle(50) }
+            val b = findText(a.window.decorView, if (i == k.kareler.size - 1) "Anladım" else "İleri")!!; val p = IntArray(2); b.getLocationInWindow(p)
+            assertTrue("${k.id} $i düğme görünür", p[1] + b.height <= a.window.decorView.height)
+            if (i == 1 && k.id in listOf("pano", "bekleme")) shot(a, "anlatim_${k.id}")
+        }
+    }
+    @Test @Config(qualifiers = "w360dp-h600dp-320dpi") fun anlatimKucukTelefon() {
+        prepare(); val a = Robolectric.buildActivity(AnlatimActivity::class.java, Intent().putExtra(AnlatimActivity.KONU, "kuran")).setup().get(); idle(50); findText(a.window.decorView, "İleri")!!.performClick(); idle(50); shot(a, "anlatim_kucuk")
+        fun v(x: View): SahneView? = x as? SahneView ?: (x as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { v(g.getChildAt(it)) } }
+        assertTrue("çizime yer kalır", v(a.window.decorView)!!.height > a.dp(180))
+    }
+
     /** C paketi: tek başlık, tek menü, dört gruplu ayarlar, kendi penceremiz */
     @Test fun gorunum() {
         prepare(); Yol.init(ctx); Goals.load(ctx)

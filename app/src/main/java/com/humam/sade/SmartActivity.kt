@@ -707,7 +707,8 @@ class SmartActivity : BaseActivity() {
         val cur = Smart.current ?: run { startSetup(true); return }
         backBtn.text = "Kapat"; backBtn.setOnClickListener { finish() }
         nextBtn.visibility = View.GONE
-        h1("Planım")
+        body.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(pageTitle("Planım"), LinearLayout.LayoutParams(0, -2, 1f)); addView(yardim("plan")) })
         p("${Plan.week}. hafta · kademe ${cur.optInt("stage")} / 3 · şu an: ${Policy.current().mode.name}")
         space(10)
         // sade gösterge: bugün hangi saatte ne oluyor

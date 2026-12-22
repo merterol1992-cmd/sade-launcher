@@ -199,10 +199,15 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     private var entered = false
     fun onLeave() { if (quran) entered = false; text?.exitFull() }
 
+    private fun titleRow(t: String, bottom: Int) = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, a.dp(bottom))
+        addView(a.pageTitle(t), LinearLayout.LayoutParams(0, -2, 1f)); addView(a.yardim("kuran"))
+    }
+
     private fun startScreen() {
         view.removeAllViews()
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(28), a.dp(32), a.dp(28), a.dp(32)) }
-        col.addView(a.pageTitle("Kur'an-ı Kerim").apply { setPadding(0, 0, 0, a.dp(20)) })
+        col.addView(titleRow("Kur'an-ı Kerim", 20))
         val pdf = Db.flag("kuranPdf") && quranDoc() != null
         val m = Db.flagInt("qtMode").coerceIn(0, 2)
         val p = Db.flagInt("qtPage").coerceAtLeast(1)
@@ -350,7 +355,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
             return
         }
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(24), a.dp(36), a.dp(24), a.dp(24)) }
-        col.addView(a.label("Okuma", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(0, 0, 0, a.dp(12)) })
+        col.addView(titleRow("Okuma", 12))
         for (i in 0 until list.length()) {
             val d = list.getJSONObject(i)
             val c = d.optInt("c"); val p = d.optInt("p")

@@ -105,6 +105,7 @@ class TasksPage(private val a: Activity) {
         list.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.pageTitle("Görevler"), LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(a.yardim("gorev"))
         head.addView(Gosterge.editButton(a, "Görevler", "tgOrder", "gorev", taskNames().toList(), emptySet()) { refresh() })
         list.addView(head)
 
@@ -679,6 +680,7 @@ class TodayPage(private val a: Activity) {
         list.removeAllViews()
         val top = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(a.pageTitle("Bugün"), LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(a.yardim("bugun"))
         top.addView(Gosterge.editButton(a, "Bugün", ORD_KEY, "bugun", ORD_DEF.map { it to ORD_NAMES[it]!! }, defHidden()) { refresh() })
         list.addView(top)
         if (OnbActivity.reminderCardDue(a)) reminderCard()
