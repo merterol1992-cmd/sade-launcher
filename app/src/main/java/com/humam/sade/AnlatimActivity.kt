@@ -31,7 +31,7 @@ class SahneView(ctx: Context, private val k: Anlatim.Kare) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         val u = minOf(width, height) / 100f
-        c.save(); c.translate((width - 100 * u) / 2, (height - 100 * u) / 2); c.scale(u, u)
+        c.save(); c.translate((width - 100 * u) / 2, (height - 100 * u) / 2); c.scale(u, u); c.clipRect(0f, 0f, 100f, 100f)
         k.ciz(Sahne(context, c, t)); c.restore()
     }
 }
@@ -67,7 +67,7 @@ class AnlatimActivity : BaseActivity() {
         col.addView(label("Her biri yarım dakika. Aynı anlatım, sayfaların başlığındaki ? ile de açılır.", 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(12)); setLineSpacing(0f, 1.2f) })
         for (k in Anlatim.KONULAR) col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = cardBg(18); setPadding(dp(12), dp(10), dp(18), dp(10))
-            addView(SahneView(this@AnlatimActivity, k.kareler[minOf(1, k.kareler.size - 1)]).apply { post { dur(); t = 1f } }, LinearLayout.LayoutParams(dp(72), dp(72)).apply { rightMargin = dp(14) })
+            addView(SahneView(this@AnlatimActivity, k.kareler[if (k.id == "bekleme") 3 else 1]).apply { post { dur(); t = 1f } }, LinearLayout.LayoutParams(dp(72), dp(72)).apply { rightMargin = dp(14) })
             addView(LinearLayout(this@AnlatimActivity).apply {
                 orientation = LinearLayout.VERTICAL; addView(label(k.ad, 18f)); addView(label(k.alt, 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
             }, LinearLayout.LayoutParams(0, -2, 1f))

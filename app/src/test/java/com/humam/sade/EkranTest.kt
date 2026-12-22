@@ -99,7 +99,7 @@ class EkranTest : DbTestBase() {
             assertTrue(k.kareler.size in 3..5)
             val s = Bitmap.createBitmap(300 * k.kareler.size, 600, Bitmap.Config.ARGB_8888); val c = Canvas(s); c.drawColor(Look.bg)
             k.kareler.forEachIndexed { i, kr -> for (n in 0..20) { val b = Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)); b.scale(3f, 3f); kr.ciz(Sahne(ctx, b, n / 20f)) }
-                for ((r, t) in listOf(0.45f, 1f).withIndex()) { c.save(); c.translate(i * 300f, r * 300f); c.scale(3f, 3f); kr.ciz(Sahne(ctx, c, t)); c.restore() } }
+                for ((r, t) in listOf(0.45f, 1f).withIndex()) { c.save(); c.translate(i * 300f, r * 300f); c.scale(3f, 3f); c.clipRect(0f, 0f, 100f, 100f); kr.ciz(Sahne(ctx, c, t)); c.restore() } }
             File("build/ekran/anlat_${k.id}.jpg").outputStream().use { s.compress(Bitmap.CompressFormat.JPEG, 78, it) }
         }
         val l = Robolectric.buildActivity(AnlatimActivity::class.java).setup(); idle(); shot(l.get(), "anlatim_liste")

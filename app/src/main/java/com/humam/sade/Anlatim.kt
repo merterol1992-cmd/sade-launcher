@@ -17,7 +17,7 @@ import android.graphics.Typeface
 class Sahne(private val ctx: android.content.Context, private val c: Canvas, val t: Float) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     val fg get() = Look.fg; val gri get() = Look.gray; val mavi get() = Look.accent
-    val yesil get() = Look.SWATCH[1].second; val kirmizi get() = Look.red
+    val yesil get() = if (Look.light) Color.rgb(46, 139, 87) else Color.rgb(104, 196, 146); val mor get() = Color.rgb(142, 122, 204); val kirmizi get() = Look.red
 
     /** Panonun gerçek araç simgesi: harf değil çizim, her telefonda aynı */
     fun simge(tur: String, x: Float, y: Float, boy: Float, renk: Int, a: Float = 1f) {
@@ -37,8 +37,10 @@ class Sahne(private val ctx: android.content.Context, private val c: Canvas, val
         p.style = Paint.Style.FILL; p.color = al(renk, a); p.textSize = boy; p.typeface = if (kalin) Typeface.create(Look.font, Typeface.BOLD) else Look.font
         p.textAlign = if (orta) Paint.Align.CENTER else Paint.Align.LEFT
         // sığmayan yazı taşmaz, küçülür
-        if (en > 0f) p.measureText(s).let { if (it > en) p.textSize = boy * en / it }
-        c.drawText(s, x, y, p); p.textAlign = Paint.Align.LEFT
+        // çok küçük puntoda harf aralığı bozulur: büyük ölçüp küçülterek çiz
+        p.textSize = boy * 20f
+        if (en > 0f) (p.measureText(s) / 20f).let { if (it > en) p.textSize = boy * 20f * en / it }
+        c.save(); c.translate(x, y); c.scale(0.05f, 0.05f); c.drawText(s, 0f, 0f, p); c.restore(); p.textAlign = Paint.Align.LEFT
     }
     fun dugme(s: String, x: Float, y: Float, w: Float, h: Float = 9f, secili: Boolean = false, renk: Int = Look.accent, a: Float = 1f) {
         kutu(x, y, w, h, h / 2.6f, if (secili) renk else Look.card, if (secili) 0 else Look.cardStroke, a)
@@ -72,7 +74,8 @@ class Sahne(private val ctx: android.content.Context, private val c: Canvas, val
     }
     fun tik(x: Float, y: Float, renk: Int, k: Float) { if (k > 0f) cizgi(floatArrayOf(x - 2f, y, x - 0.5f, y + 1.6f, x + 2.4f, y - 2f), renk, 0.9f, k) }
     /** Parmak: basınca halka büyür */
-    fun parmak(x: Float, y: Float, bas: Float = 0f, a: Float = 1f) {
+    fun parmak(x: Float, y: Float, bas: Float = 0f, a0: Float = 1f) {
+        val a = a0 * (1f - ara(0.86f, 0.96f))   // sonunda çekilir: altındaki yazı okunur
         if (a <= 0f) return
         daire(x, y, 3.6f + bas * 0.8f, Look.fg, 0.28f * a); daire(x, y, 2f, Look.fg, 0.75f * a)
         if (bas > 0f) daire(x, y, 4f + bas * 3.5f, Look.accent, (1f - bas * 0.6f) * a, 0.7f)
@@ -126,11 +129,11 @@ object Anlatim {
                 yazi("Instagram", 50f, 14f, 7f, orta = true); val n = (t * 10).toInt().coerceIn(0, 10)
                 daire(50f, 48f, 17f + 5f * Math.sin(t * 6.28 * 1.5).toFloat(), yesil, 0.35f, 0.8f); daire(50f, 48f, 14f, yesil, 0.16f); yazi("${(8 - t * 8).toInt()}", 50f, 51f, 11f, orta = true)
                 for (i in 0 until 10) daire(28f + i * 4.9f, 78f, 1.4f, if (i < n) yesil else gri, 1f, if (i < n) 0f else 0.5f); yazi("Estağfirullah", 50f, 89f, 5f, orta = true); parmak(60f, 56f, dokun((t * 10).toInt() / 10f, 0.08f)) },
-            Kare("Vazgeçmek en büyük düğme", "Çoğu açış alışkanlıktır. “Vazgeç” dediğinde bu sayılır ve kazandığın vakte eklenir. Altındaki “Yerine” önerileri de vazgeçmek sayılır.") {
+            Kare("Vazgeçmek en büyük düğme", "Çoğu açış alışkanlıktır. “Vazgeç” dediğinde bu sayılır ve kazandığın vakte eklenir. Üstündeki “Yerine” önerileri de vazgeçmek sayılır.") {
                 yazi("Yerine", 50f, 28f, 4.4f, gri, orta = true); dugme("Kart tekrarı", 8f, 32f, 26f); dugme("Kitaba devam", 37f, 32f, 26f); dugme("1 sayfa Kur'an", 66f, 32f, 26f)
                 dugme("Vazgeç", 8f, 52f, 84f, 14f, true); yazi("Yine de devam et", 50f, 77f, 4.8f, gri, orta = true)
                 parmak(mix(80f, 56f, ara(0.1f, 0.45f)), mix(92f, 60f, ara(0.1f, 0.45f)), dokun(0.5f, 0.2f), 1f - ara(0.7f, 0.8f)); val k = ara(0.7f, 0.85f)
-                if (k > 0f) { kutu(8f, 8f, 84f, 84f, 6f, Look.bg, 0, k); yazi("✓", 50f, 48f, 20f, yesil, orta = true, a = k); yazi("Bugün 3. vazgeçişin", 50f, 66f, 6f, orta = true, a = k) } },
+                if (k > 0f) { kutu(5f, 5f, 90f, 90f, 0f, Look.bg, 0, k); yazi("✓", 50f, 48f, 20f, yesil, orta = true, a = k); yazi("Bugün 3. vazgeçişin", 50f, 66f, 6f, orta = true, a = k) } },
             Kare("Devam edeceksen niyetini söyle", "Süre dolunca “Yine de devam et” açılır. İş ve ders için uzun süre verilir, günlük boş vakit hakkından düşmez.") {
                 yazi("Ne için açıyorsun?", 50f, 26f, 7f, orta = true); val s = t > 0.55f
                 dugme("Mesaj / paylaşım", 8f, 38f, 41f, 14f); dugme("Dernek / okul işi", 51f, 38f, 41f, 14f, s); dugme("Ders / sohbet", 8f, 56f, 41f, 14f); dugme("Boş vakit", 51f, 56f, 41f, 14f)
@@ -145,7 +148,7 @@ object Anlatim {
                     kutu(10f, 28f + i * 17f, 80f, 13f, cizgi = if (on) mavi else Look.cardStroke); yazi(s, 16f, 36.4f + i * 17f, 5.4f); if (on) tik(82f, 51.5f, mavi, ara(0.5f, 0.7f)) }
                 parmak(mix(80f, 60f, ara(0.1f, 0.45f)), mix(90f, 52f, ara(0.1f, 0.45f)), dokun(0.45f, 0.2f)) },
             Kare("Takvimin çıkar", "Telefon saatine göre kendiliğinden değişir: odak, serbest, uyku. Neyin neden kapalı olduğunu uygulamaya basılı tutunca görürsün.") {
-                yazi("Bugün", 10f, 18f, 7f, kalin = true); val bl = listOf(Triple("Uyku", 7f, Look.SWATCH[4].second), Triple("Odak", 9f, mavi), Triple("Serbest", 5f, yesil), Triple("Uyku", 3f, Look.SWATCH[4].second)); var y = 26f; var i = 0
+                yazi("Bugün", 10f, 18f, 7f, kalin = true); val bl = listOf(Triple("Uyku", 7f, mor), Triple("Odak", 9f, mavi), Triple("Serbest", 5f, yesil), Triple("Uyku", 3f, mor)); var y = 26f; var i = 0
                 for ((n, h, col) in bl) { val k = ara(0.08f + i * 0.16f, 0.3f + i * 0.16f); val hh = h * 2.7f; kutu(10f, y, 80f * k, hh - 1.4f, 2f, KartPage.soft(col, 90), 0); yazi(n, 15f, y + hh / 2 + 1f, 5f, a = k); y += hh; i++ } },
             Kare("Gerekli uygulamalar", "Derste YouTube gerekiyorsa “gerekli” de. Yalnız iş ya da ders saatinde gerekli olduğunu da seçebilirsin; akşam olağan kurala döner.") {
                 satir(20f, "YouTube", if (t > 0.35f) "gerekli" else "", renk = yesil); kutu(10f, 38f, 80f, 14f, cizgi = if (t > 0.7f) mavi else Look.cardStroke); yazi("Yalnız ders saatinde", 16f, 46.8f, 5.2f); if (t > 0.7f) tik(82f, 45f, mavi, ara(0.7f, 0.85f))
@@ -207,7 +210,7 @@ object Anlatim {
                 yazi("BUGÜN", 10f, 16f, 4.6f, mavi); val k = ara(0.45f, 0.65f); satir(22f, "Kur'an 2 sayfa", "kilit", renk = mavi); kaydir(0f, -6f * (1 - k)) { if (k > 0f) { kutu(10f, 37f, 80f, 12f, a = k); yazi("Veli toplantısı", 15f, 44.7f, a = k) } }
                 val y = mix(46f, 60f, k); yazi("+  Ekle", 12f, y, 5.2f, mavi); parmak(mix(60f, 20f, ara(0.05f, 0.3f)), mix(84f, 45f, ara(0.05f, 0.3f)), dokun(0.32f, 0.14f), 1f - ara(0.5f, 0.65f)) },
             Kare("Dokun: bitti", "Biten iş altına çizgi alıp aşağı iner. Yanlış dokunduysan yeniden dokun.") {
-                satir(24f, "Kermes afişi"); satir(40f, "Kitap iadesi"); val k = ara(0.45f, 0.65f); cizgi(floatArrayOf(14f, 30f, 46f, 30f), gri, 0.8f, k); tik(80f, 30f, yesil, k); parmak(mix(70f, 40f, ara(0.1f, 0.4f)), mix(80f, 31f, ara(0.1f, 0.4f)), dokun(0.4f, 0.16f), 1f - ara(0.7f, 0.85f)) },
+                satir(24f, "Kermes afişi"); satir(40f, "Kitap iadesi"); val k = ara(0.45f, 0.65f); cizgi(floatArrayOf(14f, 30f, 40f, 30f), gri, 0.8f, k); tik(80f, 30f, yesil, k); parmak(mix(70f, 40f, ara(0.1f, 0.4f)), mix(80f, 31f, ara(0.1f, 0.4f)), dokun(0.4f, 0.16f), 1f - ara(0.7f, 0.85f)) },
             Kare("Basılı tut: saat ve taşıma", "Saat verip kaç dakika önce haber geleceğini seçersin. Başka gruba taşımak, arşivlemek ve silmek de bu menüde.") {
                 satir(14f, "Dernek toplantısı", if (t > 0.9f) "18:00" else "", renk = mavi); val k = ara(0.4f, 0.6f); parmak(40f, 20f, ara(0.1f, 0.38f) * (1 - k), 1f - k)
                 kaydir(0f, 40f * (1 - k)) { kutu(8f, 44f, 84f, 48f, 6f, a = k); listOf("Bugüne ekle", "Saat ve hatırlatma", "Başka gruba taşı").forEachIndexed { i, s -> yazi(s, 15f, 58f + i * 12f, 5.4f, if (i == 1 && t > 0.8f) mavi else fg, a = k) } } })),
