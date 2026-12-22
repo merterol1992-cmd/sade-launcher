@@ -110,7 +110,7 @@ class KartActivity : BaseActivity() {
         col.addView(top)
         col.addView(label(d.name, 28f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
         val due = Kart.dueCards(d).size; val l = Kart.learned(d); val weak = Kart.weakCards(d).size
-        col.addView(label("${d.cards.size} kart" + (if (due > 0) " · bugün $due" else " · bugünlük bitti") + (if (d.shuffle) " · karışık" else " · sırayla"), 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(10)) })
+        if (d.cards.isNotEmpty()) col.addView(label("${d.cards.size} kart" + (if (due > 0) " · bugün $due" else " · bugünlük bitti") + (if (d.shuffle) " · karışık" else " · sırayla"), 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(10)) })
         col.addView(Bar(this, if (d.cards.isEmpty()) 0f else l.toFloat() / d.cards.size, tone), LinearLayout.LayoutParams(-1, dp(5)))
         // durum: yeni / öğreniliyor / yerleşti / bilemediklerim (dokununca çalışılır)
         if (d.cards.isNotEmpty()) {
@@ -141,7 +141,7 @@ class KartActivity : BaseActivity() {
             val n = fold(q)
             val shown = d.cards.filter { n.isEmpty() || fold(it.f).contains(n) || fold(it.b).contains(n) || fold(it.okunus).contains(n) || fold(it.src).contains(n) }
             for (c in shown) list.addView(cardRow(d, c, tone) { deck(d, q) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-            if (shown.isEmpty()) list.addView(label(if (d.cards.isEmpty()) "Bu deste boş. İlk kartını ekle." else "Bulunamadı.", 15f, Look.gray).apply { setPadding(0, dp(20), 0, 0) })
+            if (shown.isEmpty()) list.addView(label(if (d.cards.isEmpty()) "Yapay zekâ hazırlasın, kendin yaz ya da bir metinden al." else "Bulunamadı.", 15f, Look.gray).apply { setPadding(0, dp(20), 0, 0) })
         }
         if (d.cards.size > 8) col.addView(styleField(EditText(this)).apply {
             hint = "Destede ara"; isSingleLine = true; setText(keepQuery)
