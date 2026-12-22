@@ -394,7 +394,8 @@ class SetupActivity : BaseActivity() {
         h1(if (missing.isEmpty()) "Kurulum tamam." else "Neredeyse tamam.")
         if (missing.isNotEmpty()) {
             p("Atlanan adımlar: " + missing.joinToString(", ") { it.title.lowercase(java.util.Locale("tr")) } +
-                ". Ana ekranda kırmızı satıra dokunarak ya da Ayarlar › Kurulum ve izinler'den tamamlayabilirsin.")
+                ". Ana ekranda kırmızı satıra dokunarak ya da Ayarlar › Kurulum ve izinler'den tamamlayabilirsin." +
+                if (Db.flag("onb4")) "\n\nGerisi acele değil: ilk hafta ana ekranda her gün bir küçük adım göreceksin." else "")
         } else if (Db.flag("onb4")) p("Telefonun artık seninle çalışıyor. Allah hayırlı ve kolay eylesin.\n\nGerisi acele değil: ilk hafta ana ekranda her gün bir küçük adım göreceksin.")
         else p(if (Db.flag("onb3")) "Telefonun artık seninle çalışıyor. Allah hayırlı ve kolay eylesin." else "Telefonun artık seninle çalışıyor. Şimdi birkaç soruyla sana özel planı kuralım: hangi saatte neyin kapalı olacağına birlikte karar verelim.")
         Db.setFlag("setupDone", true)

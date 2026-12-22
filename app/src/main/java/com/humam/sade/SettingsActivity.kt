@@ -604,7 +604,7 @@ class SettingsActivity : PageActivity() {
      */
     private fun bildirimPage() {
         title("Bildirimler")
-        if (!Reminders.canNotify(this)) action("Bildirim izni kapalı: hiçbir hatırlatma gelmiyor. Aç  ›", 16f, Look.red) { askNotifPerm() }
+        if (!Reminders.canNotify(this)) action("Bildirim izni kapalı · aç  ›", 16f, Look.red) { askNotifPerm() }
 
         section("Hatırlatmalar")
         val lv = Koc.level(); val off = !Koc.enabled

@@ -101,6 +101,8 @@ class EkranTest : DbTestBase() {
         assertTrue(texts(f.get().window.decorView).contains("her gün bir küçük adım"))
         findText(f.get().window.decorView, "Bismillah, başlayalım")!!.performClick()
         assertTrue(f.get().isFinishing && Db.flag("setupDone") && !Db.flag("setupRunning"))
+        val m = Robolectric.buildActivity(MainActivity::class.java).setup(); idle(300)
+        assertTrue(texts(m.get().window.decorView).contains("Bugünün adımı")); shot(m.get(), "ana_adim")
         assertEquals("plan", IlkHafta.today(ctx)!!.id); assertEquals("plan", IlkHafta.today(ctx)!!.id)
         Db.setFlagStr("haftaGun", "dun"); assertEquals("loc", IlkHafta.today(ctx)!!.id)       // yapılmadıysa ertesi gün sıradaki
         // tek adım ekranı kurulumun kaldığı yere dokunmaz
