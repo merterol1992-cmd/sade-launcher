@@ -6,7 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MazeretTest : DbTestBase() {
-    private fun hazirla() { Yol.init(ctx); Db.lat = 41.0; Db.lon = 29.0; Db.featYol = true; Yol.setFlag("namaz", true); Yol.setNum("namazSet", 31) }
+    private fun hazirla() { Yol.init(ctx); Db.lat = 41.0; Db.lon = 29.0; Db.featYol = true; Yol.setFlag("namaz", true); Yol.setNum("namazSet", 31)
+        // "yol" deposu testler arasında ortak: önceki testin günleri silinir
+        for (d in 0..40) Yol.edit(Yol.dayKey(d)) { o -> o.keys().asSequence().toList().forEach { o.remove(it) } } }
 
     @Test fun kazayaYazilmazVeGeriAlinir() {
         hazirla()
