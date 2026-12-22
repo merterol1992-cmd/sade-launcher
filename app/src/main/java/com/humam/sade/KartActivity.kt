@@ -23,7 +23,11 @@ class KartActivity : BaseActivity() {
         const val EXTRA_READY = "ready"
         /** "mix": bütün kartlardan karışık serbest çalışma · "weak": bilemediklerim */
         const val EXTRA_MODE = "mode"
-        private const val PICK_TEXT = 7710
+        /** Yeni açılan deste: ekleme seçenekleri hemen gelsin */
+        const val EXTRA_ADD = "add"
+        /** Açık bir kart sayfası var mı (kart ekleme sayfası dönüşte buna bakar) */
+        var alive = false; private set
+        private var owner: Any? = null
     }
     /** Serbest tekrar / önizleme: zamanlama değişmez */
     private var practice = false
@@ -33,6 +37,8 @@ class KartActivity : BaseActivity() {
     /** Oturumda gösterilen ve ilk gösterimde bilinemeyen kartlar (kimlik ile) */
     private val shown = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Kart.Card, Boolean>())
     private val missed = ArrayList<Pair<Kart.Deck, Kart.Card>>()
+    /** Oturumda kaç kez bilinemedi */
+    private val misses = java.util.IdentityHashMap<Kart.Card, Int>()
 
     private var queue = ArrayList<Pair<Kart.Deck, Kart.Card>>()
     private var done = 0
@@ -46,6 +52,7 @@ class KartActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Kart.init(this)
+        alive = true; owner = this
         val d = Kart.decks.firstOrNull { it.id == intent.getLongExtra(EXTRA_DECK, -1) }
         intent.getStringExtra(EXTRA_READY)?.let { key -> direct = true; previewReady(key); return }
         when (intent.getStringExtra(EXTRA_MODE)) {
@@ -54,7 +61,7 @@ class KartActivity : BaseActivity() {
         }
         when {
             intent.getBooleanExtra(EXTRA_REVIEW, false) && Kart.dueCount() > 0 -> { direct = true; startReview(null) }
-            d != null -> { direct = true; deck(d) }
+            d != null -> { direct = true; deck(d); if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_ADD, false)) addMenu(d) }
             else -> home()
         }
     }
@@ -71,7 +78,14 @@ class KartActivity : BaseActivity() {
     }
 
     private fun home() { openDeck = null; inReview = false; homePage.refresh(); setContentView(homePage.view) }
-    override fun onResume() { super.onResume(); if (!inReview && openDeck == null) homePage.refresh() }
+    private var shownCards = -1
+    override fun onResume() {
+        super.onResume()
+        val d = openDeck
+        // kart ekleme sayfasından dönüş: deste yenilenir
+        if (!inReview && d == null) homePage.refresh() else if (!inReview && d != null && d.cards.size != shownCards) deck(d)
+    }
+    override fun onDestroy() { if (owner === this) { alive = false; owner = null }; super.onDestroy() }
 
     private fun confirm(title: String, msg: String, ok: () -> Unit) {
         android.app.AlertDialog.Builder(this, Look.dialogTheme).setTitle(title).setMessage(msg)
@@ -86,7 +100,7 @@ class KartActivity : BaseActivity() {
     // ---------------------------------------------------------------- deste
 
     private fun deck(d: Kart.Deck, keepQuery: String = "") {
-        openDeck = d; inReview = false
+        openDeck = d; inReview = false; shownCards = d.cards.size
         val tone = KartPage.tone(d)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(14), dp(20), dp(40)) }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -117,15 +131,9 @@ class KartActivity : BaseActivity() {
         val acts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         if (due > 0) acts.addView(btn("Tekrar et · $due", Look.accent, Look.bg) { startReview(d) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
         else if (d.cards.isNotEmpty()) acts.addView(btn("Karışık çalış", Look.card, Look.fg, Look.accent) { mixDialog(d) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
-        acts.addView(btn("+ Kart", Look.card, Look.fg, Look.cardStroke) { editCard(d, null) }, LinearLayout.LayoutParams(0, -2, 0.6f))
+        acts.addView(btn(if (d.cards.isEmpty()) "+ Kart ekle" else "+ Kart", if (d.cards.isEmpty()) Look.accent else Look.card, if (d.cards.isEmpty()) Look.bg else Look.fg, if (d.cards.isEmpty()) 0 else Look.cardStroke) { addMenu(d) },
+            LinearLayout.LayoutParams(0, -2, if (d.cards.isEmpty()) 1f else 0.6f))
         col.addView(acts, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
-        // toplu ekleme: metinden/dosyadan, yapay zekâ komutu; dışa aktarma
-        val links = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun link(t: String, click: () -> Unit) = links.addView(label(t, 14f, Look.accent).apply { setPadding(0, dp(12), dp(18), dp(4)); setOnClickListener { buzz(); click() } })
-        link("İçe aktar") { importDialog(d) }
-        link("Yapay zekâ ile hazırla") { promptDialog(d) }
-        if (d.cards.isNotEmpty()) link("Dışa aktar") { exportDeck(d) }
-        col.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(links) })
 
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun fill(q: String) {
@@ -181,91 +189,27 @@ class KartActivity : BaseActivity() {
         return v
     }
 
-    private fun deckMenu(d: Kart.Deck) = choose(d.name, listOf("Serbest çalış (tekrar günleri değişmez)", "İçe aktar", "Yapay zekâ ile kart hazırla", "Dışa aktar",
+    private fun deckMenu(d: Kart.Deck) = choose(d.name, listOf("Serbest çalış (tekrar günleri değişmez)", "Kart ekle", "Paylaş / dışa aktar",
         "Adını değiştir", "Kart türü: ${Kart.KINDS[d.kind].substringBefore(":")}", if (d.shuffle) "Sıra: karışık  ›  sıraya koy" else "Sıra: sırayla  ›  karıştır", if (d.archived) "Arşivden çıkar" else "Arşivle", "Desteyi sil")) { w ->
         when (w) {
             0 -> if (d.cards.isEmpty()) toast("Deste boş") else mixDialog(d)
-            6 -> { d.shuffle = !d.shuffle; Kart.save(); toast(if (d.shuffle) "Kartlar karışık gelecek" else "Kartlar eklendiği sırayla gelecek"); deck(d) }
-            1 -> importDialog(d)
-            2 -> promptDialog(d)
-            3 -> exportDeck(d)
-            4 -> ask("Deste adı", d.name) { n -> if (n.isNotBlank()) { d.name = n.trim(); Kart.save(); deck(d) } }
-            7 -> if (d.archived) { Kart.unarchive(d); toast("Arşivden çıktı, kaldığı yerden devam"); deck(d) }
+            5 -> { d.shuffle = !d.shuffle; Kart.save(); toast(if (d.shuffle) "Kartlar karışık gelecek" else "Kartlar eklendiği sırayla gelecek"); deck(d) }
+            1 -> addMenu(d)
+            2 -> if (d.cards.isEmpty()) toast("Deste boş") else exportDeck(d)
+            3 -> ask("Deste adı", d.name) { n -> if (n.isNotBlank()) { d.name = n.trim(); Kart.save(); deck(d) } }
+            6 -> if (d.archived) { Kart.unarchive(d); toast("Arşivden çıktı, kaldığı yerden devam"); deck(d) }
                 else confirm("${d.name} arşivlensin mi?", "Günlük tekrara ve karışık çalışmaya girmez. Tekrar günleri donar; arşivden çıkarınca kaldığı yerden devam eder.") {
                     Kart.archive(d); toast("Arşivlendi"); if (direct) finish() else home() }
-            5 -> choose("Kart türü\nKart eklerken çıkan alanları belirler; mevcut kartlar değişmez.", Kart.KINDS) { k -> d.kind = k; Kart.save(); deck(d) }
+            4 -> choose("Kart türü\nKart eklerken çıkan alanları belirler; mevcut kartlar değişmez.", Kart.KINDS) { k -> d.kind = k; Kart.save(); deck(d) }
             else -> confirm("${d.name} silinsin mi?", "${d.cards.size} kart ve tekrar geçmişi birlikte silinir.") { Kart.decks.remove(d); Kart.save(); if (direct) finish() else home() }
         }
     }
 
     // ---------------------------------------------------------------- içe / dışa aktarma
 
-    private var importField: EditText? = null
-
-    /** Metin yapıştır ya da dosya seç: her satır bir kart ("ön | arka") */
-    private fun importDialog(d: Kart.Deck) {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), dp(8)) }
-        box.addView(label("Her satır bir kart:\n${Kart.formatHelp(d.kind)}", 14f, Look.gray).apply { setPadding(dp(2), dp(4), 0, dp(8)); setLineSpacing(0f, 1.2f) })
-        val clip = runCatching { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull() ?: ""
-        val countTv = label("", 13f, Look.accent).apply { setPadding(dp(2), dp(6), 0, 0) }
-        val et = styleField(EditText(this)).apply {
-            hint = "kitâb | kitap\nqalam | kalem"
-            minLines = 6; maxLines = 14; gravity = Gravity.TOP or Gravity.START
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            if (Kart.parse(clip, d.kind).isNotEmpty()) setText(clip)
-            addTextChangedListener(object : android.text.TextWatcher {
-                override fun afterTextChanged(s: android.text.Editable?) { val n = Kart.parse(s?.toString() ?: "", d.kind).size; countTv.text = if (n > 0) "$n kart okunuyor" else "" }
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            })
-        }
-        importField = et
-        box.addView(et, LinearLayout.LayoutParams(-1, -2)); box.addView(countTv)
-        countTv.text = Kart.parse(et.text.toString(), d.kind).size.let { if (it > 0) "$it kart okunuyor" else "" }
-        box.addView(label("Dosyadan seç (.txt, .csv)  ›", 15f, Look.accent).apply {
-            setPadding(dp(2), dp(14), 0, dp(4))
-            setOnClickListener {
-                buzz()
-                val i = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("text/*")
-                    .putExtra(android.content.Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "text/csv", "text/comma-separated-values", "text/tab-separated-values"))
-                @Suppress("DEPRECATION") runCatching { startActivityForResult(i, PICK_TEXT) }.onFailure { toast("Dosya seçici açılamadı") }
-            }
-        })
-        box.addView(label("Yapay zekâ ile hazırla  ›", 15f, Look.accent).apply { setPadding(dp(2), dp(10), 0, dp(4)); setOnClickListener { buzz(); promptDialog(d) } })
-        android.app.AlertDialog.Builder(this, Look.dialogTheme)
-            .setTitle("İçe aktar · ${d.name}")
-            .setView(ScrollView(this).apply { addView(box) })
-            .setNegativeButton("Vazgeç") { _, _ -> importField = null }
-            .setPositiveButton("Ekle") { _, _ ->
-                val n = Kart.import(d, et.text.toString()); importField = null
-                toast(if (n > 0) "$n kart eklendi" else "Kart okunamadı: satırlar \"ön | arka\" biçiminde olmalı")
-                deck(d)
-            }
-            .show()
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(req: Int, res: Int, data: android.content.Intent?) {
-        @Suppress("DEPRECATION") super.onActivityResult(req, res, data)
-        if (req != PICK_TEXT || res != RESULT_OK) return
-        val uri = data?.data ?: return
-        val t = runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull() ?: run { toast("Dosya okunamadı"); return }
-        importField?.setText(t.removePrefix("\uFEFF"))
-    }
-
-    /** Hazır komut: yapay zekâya ver, çıkan satırları içe aktar */
-    private fun promptDialog(d: Kart.Deck) {
-        ask("Hangi konu? (ör. kalp anatomisi, Yasin suresindeki kelimeler)", "") { topic ->
-            if (topic.isBlank()) return@ask
-            val p = Kart.prompt(d.kind, topic.trim())
-            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("komut", p))
-            android.app.AlertDialog.Builder(this, Look.dialogTheme)
-                .setTitle("Komut kopyalandı")
-                .setMessage("$p\n\n1. ChatGPT, Claude ya da Gemini'ye yapıştır.\n2. Çıkan satırların hepsini kopyala.\n3. Buraya dönüp \"İçe aktar\" de; kopyaladığın metin kendiliğinden gelir.\n\nYapay zekâ hata yapabilir: özellikle ayet, hadis ve harekeleri kontrol et.")
-                .setNegativeButton("Tamam", null)
-                .setPositiveButton("İçe aktar") { _, _ -> importDialog(d) }
-                .show()
-        }
+    /** Kart eklemenin tek kapısı: üç yol */
+    private fun addMenu(d: Kart.Deck) = choose("Kart ekle", listOf("Yapay zekâ hazırlasın", "Kendim yazayım", "Metinden ya da dosyadan al")) { w ->
+        when (w) { 0 -> KartEkleActivity.open(this, d.id); 1 -> editCard(d, null); else -> KartEkleActivity.open(this, d.id, paste = true) }
     }
 
     /** Desteyi metin olarak paylaş (WhatsApp, e-posta, dosya); aynı biçimle geri içe aktarılır */
@@ -352,7 +296,7 @@ class KartActivity : BaseActivity() {
 
     private fun startPractice(cards: List<Pair<Kart.Deck, Kart.Card>>, previewOf: String?, title: String = "Serbest tekrar") {
         if (cards.isEmpty()) { toast("Kart yok"); return }
-        practice = true; previewKey = previewOf; practiceTitle = title; shown.clear(); missed.clear()
+        practice = true; previewKey = previewOf; practiceTitle = title; shown.clear(); missed.clear(); misses.clear()
         reviewDeck = cards.first().first.takeIf { d -> cards.all { it.first === d } && d.id != previewDeck?.id }
         queue = ArrayList(cards); done = 0
         inReview = true
@@ -461,7 +405,7 @@ class KartActivity : BaseActivity() {
     // ---------------------------------------------------------------- tekrar
 
     private fun startReview(d: Kart.Deck?) {
-        practice = false; previewKey = null; shown.clear(); missed.clear()
+        practice = false; previewKey = null; shown.clear(); missed.clear(); misses.clear()
         reviewDeck = d
         queue = ArrayList(Kart.dueCards(d))
         done = 0
@@ -531,7 +475,7 @@ class KartActivity : BaseActivity() {
         fun big(t: String, g: Int, col: Int, end: Boolean) = row.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = KartPage.round(this@KartActivity, 16, KartPage.soft(col, 40), col)
             addView(label(t, 17f, col).apply { gravity = Gravity.CENTER })
-            addView(label(if (practice) (if (g == 0) "birazdan yine" else "sıradaki") else if (g == 0) "birazdan yine" else Kart.preview(c, g) + " sonra", 12f, Look.gray).apply { gravity = Gravity.CENTER })
+            addView(label(if (practice) (if (g == 0) againText(c) else "sıradaki") else if (g == 0) againText(c) else Kart.preview(c, g) + " sonra", 12f, Look.gray).apply { gravity = Gravity.CENTER })
             setOnClickListener { buzz(); grade(g) }
         }, LinearLayout.LayoutParams(0, dp(64), 1f).apply { if (end) marginStart = dp(6) else marginEnd = dp(6) })
         big("Bilemedim", 0, Look.red, false); big("Bildim", 2, Look.SWATCH[0].second.let { Look.textFor(it) }, true)
@@ -553,6 +497,8 @@ class KartActivity : BaseActivity() {
         })
     }
 
+    private fun againText(c: Kart.Card) = when (misses[c] ?: 0) { 0 -> "birazdan yine"; 1 -> "en sonda yine"; else -> if (practice) "bugünlük bırak" else "yarın yine" }
+
     private var flipping = false
     private fun flip(d: Kart.Deck, c: Kart.Card) {
         if (flipping) return
@@ -573,8 +519,12 @@ class KartActivity : BaseActivity() {
             practice -> { Kart.practiced(c, g, first); g == 0 }
             else -> Kart.answer(c, g, first)
         }
-        if (again) queue.add(minOf(queue.size, 3), d to c)   // birkaç kart sonra yeniden
-        else done++
+        if (again) {
+            val n = (misses[c] ?: 0) + 1; misses[c] = n
+            val at = Kart.againAt(n, queue.size)
+            if (at != null) queue.add(at, d to c)
+            else { done++; if (!practice) Kart.tomorrow(c); toast("Bugünlük bu kadar, yarın yine gelir") }
+        } else done++
         showCard()
     }
 

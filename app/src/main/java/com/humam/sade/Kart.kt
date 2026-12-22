@@ -186,10 +186,12 @@ object Kart {
         if (c.isNew) Db.logInc("kartYeni")
         Db.logInc("kart")
         when (g) {
-            0 -> { c.lapses++; c.iv = 0; c.ef = (c.ef - 0.2f).coerceAtLeast(1.3f); c.reps = maxOf(1, c.reps); c.due = t; save(); return true }
+            // kolaylık puanı bir oturumda en çok bir kez düşer: aynı kartı üç kez bilememek onu aylarca sık getirmesin
+            0 -> { c.lapses++; c.iv = 0; if (first) c.ef = (c.ef - 0.2f).coerceAtLeast(1.3f); c.reps = maxOf(1, c.reps); c.due = t; save(); return true }
             1 -> { c.ef = (c.ef - 0.15f).coerceAtLeast(1.3f); c.iv = maxOf(1, Math.round(c.iv * 1.2f)) }
-            2 -> c.iv = when (c.reps) { 0 -> 1; 1 -> 3; else -> maxOf(c.iv + 1, Math.round(c.iv * c.ef)) }
-            else -> { c.ef = (c.ef + 0.15f).coerceAtMost(3f); c.iv = when (c.reps) { 0 -> 3; 1 -> 6; else -> maxOf(c.iv + 2, Math.round(c.iv * c.ef * 1.3f)) } }
+            // az önce bilinemeyip şimdi bilinen kart yarın gelir (eskiden yeni kartta 3-6 gün sonraya atlıyordu)
+            2 -> c.iv = if (relearning(c)) 1 else when (c.reps) { 0 -> 1; 1 -> 3; else -> maxOf(c.iv + 1, Math.round(c.iv * c.ef)) }
+            else -> if (relearning(c)) c.iv = 2 else { c.ef = (c.ef + 0.15f).coerceAtMost(3f); c.iv = when (c.reps) { 0 -> 3; 1 -> 6; else -> maxOf(c.iv + 2, Math.round(c.iv * c.ef * 1.3f)) } }
         }
         c.iv = c.iv.coerceAtMost(365)
         c.reps++
@@ -197,6 +199,18 @@ object Kart {
         save()
         return false
     }
+
+    /** Bilinemedi ve henüz doğru cevaplanmadı */
+    private fun relearning(c: Card) = c.iv == 0 && c.reps > 0
+
+    /**
+     * Bilinemeyen kart kaç kart sonra yeniden gelsin. Hemen ardından sormak yalnız kısa süreli hafızayı ölçer:
+     * ilkinde 8 kart sonra, ikincide oturumun sonunda, üçüncüde bugün bırakılır (null) ve yarın gelir.
+     */
+    fun againAt(misses: Int, queue: Int): Int? = when { misses <= 1 -> minOf(queue, 8); misses == 2 -> queue; else -> null }
+
+    /** Bugünlük bırak: yarın yine gelir */
+    fun tomorrow(c: Card) { if (!c.isNew) { c.due = today() + 1; save() } }
 
     /** Bir sonraki aralığın kısa yazısı (düğmelerin altında): "1 gün", "6 gün" */
     fun preview(c: Card, g: Int): String {
@@ -206,8 +220,8 @@ object Kart {
         val ef0 = copy.ef
         when (g) {
             1 -> copy.iv = maxOf(1, Math.round(copy.iv * 1.2f))
-            2 -> copy.iv = when (copy.reps) { 0 -> 1; 1 -> 3; else -> maxOf(copy.iv + 1, Math.round(copy.iv * ef0)) }
-            else -> copy.iv = when (copy.reps) { 0 -> 3; 1 -> 6; else -> maxOf(copy.iv + 2, Math.round(copy.iv * (ef0 + 0.15f).coerceAtMost(3f) * 1.3f)) }
+            2 -> copy.iv = if (relearning(copy)) 1 else when (copy.reps) { 0 -> 1; 1 -> 3; else -> maxOf(copy.iv + 1, Math.round(copy.iv * ef0)) }
+            else -> copy.iv = if (relearning(copy)) 2 else when (copy.reps) { 0 -> 3; 1 -> 6; else -> maxOf(copy.iv + 2, Math.round(copy.iv * (ef0 + 0.15f).coerceAtMost(3f) * 1.3f)) }
         }
         val d = copy.iv.coerceAtMost(365)
         if (t < 0) return ""
@@ -326,17 +340,36 @@ object Kart {
     }
 
     /** Satırları kartlara çevirir; (ön, arka, okunuş, kaynak). Boş ve # ile başlayan satırlar atlanır. */
-    fun parse(text: String, kind: Int): List<Array<String>> = (if (kind == GENEL) text.lines().flatMap { unjoin(it) } else text.lines()).mapNotNull { raw ->
+    fun parse(text: String, kind: Int): List<Array<String>> { val src = clean(text); val pipes = src.any { it.contains('|') }
+        return (if (kind == GENEL) src.flatMap { unjoin(it) } else src).mapNotNull { raw ->
         val l = raw.trim().removePrefix("-").removePrefix("•").trim()
         if (l.isEmpty() || l.startsWith("#")) return@mapNotNull null
-        val sep = when { l.contains('|') -> "|"; l.contains('\t') -> "\t"; l.contains(';') -> ";"; else -> return@mapNotNull null }
+        // satırlar "|" ile geldiyse aradaki noktalı virgüllü açıklama cümlesi kart sanılmasın
+        val sep = when { l.contains('|') -> "|"; l.contains('\t') -> "\t"; !pipes && l.contains(';') -> ";"; else -> return@mapNotNull null }
         val p = l.split(sep).map { unesc(it) }
         when (kind) {
             ARAPCA -> if (p.size >= 2 && p[0].isNotEmpty() && p[1].isNotEmpty()) arrayOf(p[0], p[1], p.getOrElse(2) { "" }, p.getOrElse(3) { "" }, p.getOrElse(4) { "" }) else null
             HADIS -> if (p[0].isNotEmpty()) arrayOf(hint(p[0]), p[0], "", p.getOrElse(1) { "" }, "") else null
             else -> if (p.size >= 2 && p[0].isNotEmpty() && p[1].isNotEmpty()) arrayOf(p[0], p[1], "", p.getOrElse(2) { "" }, "") else null
         }
+    } }
+
+    /** Yapay zekâ cevabındaki süsler: tablo çizgileri ve başlığı, kod bloğu işaretleri, kalın yazı, sıra numaraları */
+    internal fun clean(text: String): List<String> {
+        val out = text.lines().map { it.trim() }.filterNot { it.startsWith("```") || (it.contains('|') && it.all { c -> c in "|-: " }) }.map { l ->
+            var s = l.replace("**", "")
+            if (s.startsWith("|")) s = s.removePrefix("|").trim().removeSuffix("|").trim()
+            s
+        }.filterNot { l -> HEADS.any { h -> l.lowercase(java.util.Locale("tr")).startsWith(h) } }
+        // "1. … 2. … 3. …": yalnız satırların hepsi sırayla numaralıysa silinir ("1. Dünya Savaşı" gibi sorular bozulmasın)
+        val num = Regex("^(\\d{1,3})[.)]\\s+"); val rows = out.filter { it.contains('|') }
+        val seq = rows.size >= 3 && rows.withIndex().all { (i, s) -> num.find(s)?.groupValues?.get(1)?.toInt() == i + 1 }
+        return if (seq) out.map { if (it.contains('|')) it.replace(num, "") else it } else out
     }
+    private val HEADS = listOf("ön yüz | arka yüz", "ön yüz|arka yüz", "soru | cevap", "soru|cevap", "hadis | kaynak", "hadis metni | kaynak", "arapça | türkçe", "arapça | anlam", "söz | kaynak", "örnek:")
+
+    /** Aynı kart mı: noktalama ve boşluk farkı sayılmaz */
+    fun sameKey(s: String) = s.lowercase(java.util.Locale("tr")).filter { it.isLetterOrDigit() || it in '\u064B'..'\u0652' }
 
     /**
      * Kopyalarken satır sonları kaybolup tüm kartlar tek satıra yapışırsa ("soru? | cevap. Soru? | cevap.")
@@ -360,9 +393,11 @@ object Kart {
     }
 
     /** Satırları desteye ekler; aynı ön yüzlü kart varsa atlar. Eklenen sayı. */
-    fun import(d: Deck, text: String): Int {
+    fun import(d: Deck, text: String): Int = addParsed(d, parse(text, d.kind))
+
+    fun addParsed(d: Deck, list: List<Array<String>>): Int {
         var n = 0
-        for (a in parse(text, d.kind)) {
+        for (a in list) {
             if (d.cards.any { it.f == a[0] && it.b == a[1] }) continue
             addCard(d, a[0], a[1]).apply { okunus = a[2]; src = a[3]; if (d.kind == ARAPCA) words = wordsOf(a[0], a[4]) }
             n++
@@ -370,21 +405,37 @@ object Kart {
         save(); return n
     }
 
-    /** Yapay zekâya (ChatGPT, Claude…) verilecek hazır komut: çıktısı doğrudan içe aktarılır */
-    fun prompt(kind: Int, topic: String = "[KONU]", count: Int = 30): String = when (kind) {
-        ARAPCA -> "$topic konusunda öğrenmek için $count tane Arapça kart hazırla. Her kart tek satır olsun ve tam şu biçimde yaz:\n" +
-            "Arapça (harekeli) | Türkçe anlamı | okunuşu | kaynak (ayetse sure/ayet no) | kelime kelime anlam\n" +
-            "Kelime kelime anlam: Arapçadaki boşlukla ayrılmış her kelimenin Türkçe karşılığı, aynı sırayla, aralarına / koyarak (karşılık sayısı kelime sayısına eşit olsun).\n" +
-            "Başlık, numara, açıklama ya da boş satır yazma; sadece kart satırları. Harekeleri dikkatle yaz.\n" +
-            "Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın)."
-        HADIS -> "$topic konusunda $count hadis seç. Her hadis tek satır olsun ve tam şu biçimde yaz:\n" +
-            "Hadisin Türkçe metni | Kaynak (kitap, bölüm, hadis no)\n" +
-            "Sadece sahih ve kaynağı belli hadisleri yaz; emin olmadığın kaynağı uydurma. Başlık ya da açıklama yazma.\n" +
-            "Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın)."
-        else -> "$topic konusunda öğrenmem için $count tane tekrar kartı hazırla. Her kart tek satır olsun ve tam şu biçimde yaz:\n" +
-            "Ön yüz (kısa soru ya da terim) | Arka yüz (kısa ve net cevap)\n" +
-            "Ön yüz tek bir şeyi sorsun, cevap 1-2 cümleyi geçmesin. Başlık, numara ya da açıklama yazma.\n" +
-            "Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın)."
+    val LEVELS = listOf("Genel", "İlkokul", "Ortaokul", "Lise", "Üniversite")
+    private const val MARK = "KART SATIRLARI:"
+    /** Panodaki metin bizim komutumuz mu (cevap sanılmasın) */
+    fun isPrompt(s: String) = s.contains(MARK) || s.contains("hepsini tek bir kod bloğu içinde ver")
+    /** Kısa konu değil, uzun not yapıştırılmış */
+    fun isNote(s: String) = s.trim().length > 160
+
+    /**
+     * Yapay zekâya verilecek komut; cevabı doğrudan okunur. have: destedeki kartlar (aynısı gelmesin).
+     * İlkeler: her kart tek bilgi sorar, cevap kısa ve tek anlamlıdır, konu kolaydan zora baştan sona kapsanır.
+     */
+    fun prompt(kind: Int, topic: String = "[KONU]", count: Int = 30, level: Int = 0, have: List<String> = emptyList()): String = buildString {
+        val what = when (kind) { ARAPCA -> "Arapça kelime ve ifade kartı"; HADIS -> "hadis"; else -> "tekrar kartı" }
+        if (isNote(topic)) append("Aşağıdaki nottan $count $what hazırla. Yalnız nottaki bilgiyi kullan, dışarıdan ekleme yapma; not yetmiyorsa daha az yaz.\n\nNOT:\n$topic\n")
+        else append("Konu: $topic\nBu konuda $count $what hazırla.\n")
+        if (level in 1 until LEVELS.size) append("Seviye: ${LEVELS[level].lowercase(java.util.Locale("tr"))} öğrencisi. Dili ve zorluğu buna göre ayarla.\n")
+        append("\nKurallar:\n")
+        when (kind) {
+            ARAPCA -> append("- Arapçayı tam harekeli yaz.\n- En çok işe yarayanlardan başla.\n- Kaynak yalnız ayet ya da hadisse yazılır (sure adı ve numarası); değilse boş bırak, uydurma.\n" +
+                "- Son alanda Arapçadaki her kelimenin karşılığını aynı sırayla, / ile ayırarak yaz; sayısı kelime sayısına eşit olsun.\n")
+            HADIS -> append("- Yalnız sahih ya da hasen, kaynağını bildiğin hadisleri yaz; emin değilsen o hadisi atla.\n- Kaynakta kitap, bölüm ve numara olsun.\n- Metin kısa ve akılda kalıcı olsun, hadisin anlamını değiştirme.\n")
+            else -> append("- Her kart tek bir bilgi sorsun; \"nelerdir\" diye uzun liste isteme, onu ayrı kartlara böl.\n- Soru tek başına anlaşılsın ve tek doğru cevabı olsun.\n- Cevap en çok bir iki kısa cümle.\n" +
+                "- Tanım, neden, karşılaştırma ve örnek sorularını karıştır; konuyu kolaydan zora kapsa.\n- Emin olmadığın bilgiyi yazma.\n")
+        }
+        if (have.isNotEmpty()) append("- Şunlar zaten var, tekrar yazma: ${have.takeLast(40).joinToString("; ") { it.replace('\n', ' ').replace('|', '/').take(60) }}\n")
+        append("\nBiçim: her kart tek satır, alanlar | ile ayrılır. Metnin içinde | kullanma. Numara, başlık, tablo ve açıklama yazma. Satırların hepsini tek bir kod bloğu içinde ver.\n\n$MARK\n")
+        append(when (kind) {
+            ARAPCA -> "Arapça | Türkçe anlamı | okunuşu | kaynak | kelime kelime anlam\nÖrnek: رَبِّ زِدْنِي عِلْمًا | Rabbim, ilmimi artır. | Rabbi zidnî ilmâ | Tâhâ 20/114 | Rabbim / bana artır / ilim"
+            HADIS -> "Hadisin Türkçe metni | Kaynak\nÖrnek: Ameller niyetlere göredir. | Buhârî, Bed'ü'l-vahy 1"
+            else -> "Ön yüz | Arka yüz\nÖrnek: Kalbin kanı akciğere gönderen bölümü hangisidir? | Sağ karıncık."
+        })
     }
 
     /** Arapça ifade kartında ön yüz sağdan sola yazılır */

@@ -264,7 +264,7 @@ class BoardEditor(
     private fun togglePad() {
         pad?.let { it.close(); return }
         setMode(BoardView.PEN)
-        val p = WritePad(a, board, canvasView, onClose = { pad = null; paintTools() }, onColor = { pickColor(it) })
+        val p = WritePad(a, board, canvasView, onClose = { pad = null; paintTools() }, onPalette = { v -> popup(v) { box, close -> title(box, "Renk"); colors(box, close) } })
         pad = p; paintTools()
         val col = canvasView.parent as LinearLayout
         col.addView(p, col.indexOfChild(canvasView) + 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -327,8 +327,8 @@ class BoardEditor(
             tools.addView(v, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
         }
         // dokununca araç seçilir ve küçük menüsü (kalınlık, renk, şekil) açılır
-        icon("pen", "Kalem", { canvasView.mode == BoardView.PEN }) { setMode(BoardView.PEN); penMenu(it, "Kalem") }
-        icon("marker", "Fosforlu kalem", { canvasView.mode == BoardView.MARKER }) { setMode(BoardView.MARKER); penMenu(it, "Fosforlu") }
+        icon("pen", "Kalem", { canvasView.mode == BoardView.PEN }) { setMode(BoardView.PEN); penMenu(it) }
+        icon("marker", "Fosforlu kalem", { canvasView.mode == BoardView.MARKER }) { setMode(BoardView.MARKER); penMenu(it) }
         icon(if (Db.flag("eraseCut")) "eraseCut" else "erase", "Silgi (basılı tut: silgi türü)", { canvasView.mode == BoardView.ERASE }, { setMode(BoardView.ERASE); eraseMenu(it) }) {
             if (canvasView.mode == BoardView.ERASE) eraseMenu(it) else setMode(BoardView.ERASE)
         }
@@ -508,42 +508,57 @@ class BoardEditor(
         curPopup?.dismiss(); curPopup = pw
         pw.isOutsideTouchable = true; pw.elevation = dp(10).toFloat()
         build(box) { pw.dismiss() }
-        box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val loc = IntArray(2); anchor.getLocationInWindow(loc)
         val ww = a.window.decorView.width; val wh = a.window.decorView.height
         // menü araç çubuğunun panoya bakan tarafında açılır
         val below = toolPos == 1 || (toolPos == 4 && dock.translationY < stage.height / 2f)
-        val (x, y) = when {
-            below -> loc[0] to loc[1] + anchor.height + dp(6)
-            toolPos == 2 -> loc[0] + anchor.width + dp(6) to loc[1]
-            toolPos == 3 -> loc[0] - box.measuredWidth - dp(6) to loc[1]
-            else -> loc[0] to loc[1] - box.measuredHeight - dp(6)
+        fun spot(): Pair<Int, Int> {
+            box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            val (x, y) = when {
+                below -> loc[0] to loc[1] + anchor.height + dp(6)
+                toolPos == 2 -> loc[0] + anchor.width + dp(6) to loc[1]
+                toolPos == 3 -> loc[0] - box.measuredWidth - dp(6) to loc[1]
+                else -> loc[0] to loc[1] - box.measuredHeight - dp(6)
+            }
+            return x.coerceAtMost(ww - box.measuredWidth - dp(8)).coerceAtLeast(dp(8)) to y.coerceAtMost(wh - box.measuredHeight - dp(8)).coerceAtLeast(dp(8))
         }
-        pw.showAtLocation(anchor, Gravity.NO_GRAVITY,
-            x.coerceAtMost(ww - box.measuredWidth - dp(8)).coerceAtLeast(dp(8)),
-            y.coerceAtMost(wh - box.measuredHeight - dp(8)).coerceAtLeast(dp(8)))
+        val (x, y) = spot()
+        pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
+        // "Tüm renkler" açılınca menü büyür: ekrandan taşmadan yeniden yerleşir
+        popupGrow = { val (nx, ny) = spot(); pw.update(nx, ny, box.measuredWidth, box.measuredHeight) }
     }
+    private var popupGrow: () -> Unit = {}
+    internal val popupView: View? get() = curPopup?.contentView
 
     private fun title(box: LinearLayout, t: String) = box.addView(a.label(t, 13f, Look.gray).apply { setPadding(dp(2), 0, 0, dp(8)) })
 
-    /** Renkler (6'lı sıralar); dokununca seçilir ve menü kapanır */
+    /** Renk: önce tek sıra (en çok kullanılanlar), istenirse bütün tonlar. Dokununca seçilir ve menü kapanır. */
     private fun colors(box: LinearLayout, close: () -> Unit) {
-        var row: LinearLayout? = null
+        val cur = canvasView.penColor
         // "zemine göre" açık zeminde siyah, koyuda beyazdır: aynısı ikinci kez gösterilmez
         val dup = if (board.paper) 5 else 6
-        var k = 0
-        for (i in Boards.PEN_ORDER) {
-            if (k++ % 6 == 0) { row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(3), 0, dp(3)) }; box.addView(row) }
-            // aynısı ikinci kez gösterilmez; yeri boş kalır ki renk aileleri satır satır hizalı dursun
-            if (i == dup && canvasView.penColor != i) { row!!.addView(View(a), LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) }); continue }
-            row!!.addView(View(a).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Boards.penColor(i, board.paper))
-                    if (i == canvasView.penColor) setStroke(dp(3), Look.accent) else setStroke(dp(1), Look.cardStroke)
-                }
-                setOnClickListener { pickColor(i); close() }
-            }, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) })
-        }
+        fun dot(i: Int) = object : View(a) {
+            private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun onDraw(c: Canvas) {
+                val r = width / 2f; val on = i == canvasView.penColor
+                p.style = android.graphics.Paint.Style.FILL; p.color = Boards.penColor(i, board.paper); c.drawCircle(r, r, if (on) r - dp(5) else r - dp(3), p)
+                p.style = android.graphics.Paint.Style.STROKE
+                if (on) { p.color = Look.accent; p.strokeWidth = dp(2).toFloat(); c.drawCircle(r, r, r - dp(1), p) }
+                else { p.color = Look.cardStroke; p.strokeWidth = dp(1).toFloat(); c.drawCircle(r, r, r - dp(3), p) }
+            }
+        }.apply { contentDescription = Boards.PEN_NAMES.getOrElse(i) { "Renk" }; setOnClickListener { pickColor(i); close() } }
+        fun row(l: List<Int?>) = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL
+            l.forEach { i -> addView(if (i == null) View(a) else dot(i), LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(4); topMargin = dp(2); bottomMargin = dp(2) }) } }
+        // seçili renk ilk sırada yoksa sona eklenir ki hep görünsün
+        val quick = listOf(0, 1, 7, 4, 3, 2, 8).let { q -> if (cur in q) q else q.dropLast(1) + cur }
+        val first = row(quick); box.addView(first)
+        val all = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        Boards.PEN_ORDER.toList().chunked(6).forEach { r -> all.addView(row(r.map { i -> if (i == dup && cur != i) null else i })) }
+        box.addView(all)
+        box.addView(a.label("Tüm renkler", 14f, Look.accent).apply {
+            setPadding(dp(4), dp(8), dp(12), dp(2))
+            setOnClickListener { a.buzz(); all.visibility = View.VISIBLE; first.visibility = View.GONE; visibility = View.GONE; popupGrow() }
+        })
     }
 
     /** Seçenek düğmeleri sırası (kalınlık, şekil): seçili olan dolu */
@@ -563,19 +578,39 @@ class BoardEditor(
         paint(); box.addView(row)
     }
 
-    private fun sizes(box: LinearLayout) = chips(box, listOf("İnce", "Orta", "Kalın", "Çok kalın"), { canvasView.size }) {
-        canvasView.size = it; Db.setFlagInt("penSize", it + 1); paintTools()
+    /** Kalınlık: yazı yerine çizginin kendisi, seçili renkte ve gerçek kalınlık oranında */
+    private fun sizes(box: LinearLayout) {
+        val names = listOf("İnce", "Orta", "Kalın", "Çok kalın"); val marker = canvasView.mode == BoardView.MARKER
+        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(12)) }
+        val vs = ArrayList<View>()
+        names.forEachIndexed { i, n ->
+            val v = object : View(a) {
+                private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeCap = android.graphics.Paint.Cap.ROUND }
+                override fun onDraw(c: Canvas) {
+                    val on = i == canvasView.size; val w = width.toFloat(); val h = height.toFloat(); val r = dp(12).toFloat()
+                    p.style = android.graphics.Paint.Style.FILL; p.alpha = 255; p.color = Boards.bgColor(board); c.drawRoundRect(dp(1).toFloat(), dp(1).toFloat(), w - dp(1), h - dp(1), r, r, p)
+                    p.style = android.graphics.Paint.Style.STROKE; p.color = if (on) Look.accent else Look.cardStroke; p.strokeWidth = dp(if (on) 2 else 1).toFloat()
+                    c.drawRoundRect(dp(1).toFloat(), dp(1).toFloat(), w - dp(1), h - dp(1), r, r, p)
+                    p.color = Boards.penColor(canvasView.penColor, board.paper); if (marker) p.alpha = 90
+                    p.strokeWidth = (if (marker) intArrayOf(6, 10, 14, 19) else intArrayOf(2, 4, 7, 11))[i] * resources.displayMetrics.density
+                    val path = android.graphics.Path().apply { moveTo(w * 0.25f, h * 0.6f); cubicTo(w * 0.42f, h * 0.2f, w * 0.58f, h * 0.85f, w * 0.75f, h * 0.42f) }
+                    c.drawPath(path, p)
+                }
+            }.apply { contentDescription = n; setOnClickListener { a.buzz(); canvasView.size = i; Db.setFlagInt("penSize", i + 1); paintTools(); vs.forEach { it.invalidate() } } }
+            vs += v
+            row.addView(v, LinearLayout.LayoutParams(dp(66), dp(46)).apply { marginEnd = dp(8) })
+        }
+        box.addView(row)
     }
 
-    private fun penMenu(anchor: View, t: String) = popup(anchor) { box, close -> title(box, "$t · kalınlık"); sizes(box); title(box, "Renk"); colors(box, close) }
+    private fun penMenu(anchor: View) = popup(anchor) { box, close -> sizes(box); colors(box, close) }
 
     private fun shapeMenu(anchor: View) = popup(anchor) { box, close ->
-        title(box, "Şekil · sürükleyerek çiz")
+        title(box, "Sürükleyerek çiz")
         chips(box, listOf("╱", "→", "□", "○", "△", "☆"), { BoardView.SHAPES.indexOf(canvasView.mode) }) {
             lastShape = BoardView.SHAPES[it]; Db.setFlagInt("lastShape", lastShape); setMode(lastShape)
         }
-        title(box, "Kalınlık"); sizes(box)
-        title(box, "Renk"); colors(box, close)
+        sizes(box); colors(box, close)
     }
 
     private var eraseBtn: android.widget.ImageView? = null
@@ -591,7 +626,7 @@ class BoardEditor(
     }
 
     private fun fillMenu(anchor: View) = popup(anchor) { box, close ->
-        title(box, "Kova · şeklin içine dokun")
+        title(box, "Kapalı bir alanın içine dokun")
         colors(box, close)
     }
 

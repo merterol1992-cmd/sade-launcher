@@ -126,6 +126,27 @@ class SekilTest : DbTestBase() {
         assertTrue(!Ink.putFill(b, gray, 0.95f, 0.95f))
     }
 
+    /** Bildirilen resim: çatının içinde kalan baca parçası ayrı renge boyanmalı. Ekran görüntüsündeki yerlerle, kalemle çizilerek. */
+    private fun baca(grup: Boolean) {
+        val b = Board(1, "t"); val v = view(b)
+        fun q(x: Int, y: Int) = floatArrayOf((x - 11) / 1598f, (y - 213) / 1598f)
+        fun ciz(vararg p: Int) { val l = p.toList().chunked(2).map { q(it[0], it[1]) }; v.mode = BoardView.PEN
+            ev(v, MotionEvent.ACTION_DOWN, l[0][0], l[0][1])
+            for (i in 1 until l.size) for (k in 1..6) ev(v, MotionEvent.ACTION_MOVE, l[i - 1][0] + (l[i][0] - l[i - 1][0]) * k / 6, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * k / 6)
+            ev(v, MotionEvent.ACTION_UP, l.last()[0], l.last()[1]); bekle(if (grup) 2000 else 10) }
+        fun boya(x: Int, y: Int, c: Int) { v.mode = BoardView.FILL; v.penColor = c; val k = q(x, y); tap(v, k[0], k[1]) }
+        fun renk(x: Int, y: Int): Int { val m = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(m)); val k = q(x, y); return m.getPixel((k[0] * v.width).toInt(), (k[1] * v.width).toInt()) }
+        ciz(248, 1224, 460, 975, 580, 820, 675, 768, 760, 935, 860, 1072, 966, 1258, 890, 1258, 640, 1238, 250, 1231)
+        boya(500, 1100, 1)
+        ciz(719, 1055, 719, 829, 895, 798, 857, 1000, 857, 1110, 840, 1104, 695, 1102); ciz(725, 937, 726, 1131)
+        boya(830, 900, 14)
+        boya(770, 1050, 2)
+        shot(v, "pano_baca_$grup")
+        assertEquals("baca altı", Boards.penColor(2), renk(770, 1050)); assertEquals("çatı", Boards.penColor(1), renk(500, 1100)); assertEquals("baca üstü", Boards.penColor(14), renk(830, 900))
+    }
+    @Test fun bacaninAltiBoyanir() = baca(false)
+    @Test fun bacaninAltiGruplanmisCizgideBoyanir() = baca(true)
+
     @Test fun acikAlanBoyanmaz() {
         assertNull(Sekil.region(box().take(3), 0.4f, 0.4f))
         assertNotNull(Sekil.region(listOf(line(0.5f, 0.2f, 0.8f, 0.7f), line(0.8f, 0.7f, 0.2f, 0.7f), line(0.2f, 0.7f, 0.5f, 0.2f)), 0.5f, 0.5f))

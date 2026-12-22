@@ -1384,8 +1384,10 @@ class SettingsActivity : PageActivity() {
 
         section("Geri yükle")
         action("Yedekten geri yükle  ›") {
-            @Suppress("DEPRECATION")
-            startActivityForResult(Backup.pickIntent(), REQ_RESTORE)
+            withParent("Yedekten geri yükle") {
+                @Suppress("DEPRECATION")
+                startActivityForResult(Backup.pickIntent(), REQ_RESTORE)
+            }
         }
         note("Kitaplar dosyasını da aynı yerden seçersin; ayarlarına dokunmaz, yalnız kitapları yerleştirir. Dosyayı İndirilenler'den, Drive'dan ya da WhatsApp'tan seçebilirsin (WhatsApp'ta dosyaya dokunup önce telefona kaydetmek gerekebilir). Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.")
     }

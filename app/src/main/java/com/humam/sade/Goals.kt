@@ -161,6 +161,10 @@ object Reminders {
         Goals.groups.flatMap { it.tasks }.forEach { schedule(ctx, it) }
     }
 
+    /** Telefon kapalıyken vakti geçen hatırlatmalar (son 12 saat) açılınca bildirilir; eskiden sessizce kayboluyordu */
+    fun missed(tasks: List<GoalTask>, now: Long, offSince: Long): List<GoalTask> =
+        tasks.filter { !it.done && it.remindAt in maxOf(offSince, now - 12 * 3_600_000L)..now }
+
     fun canNotify(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 33 ||
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -228,9 +232,20 @@ class ReminderReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == "android.intent.action.MY_PACKAGE_REPLACED") {
-            Reminders.rescheduleAll(ctx)
             Db.init(ctx)
+            Reminders.rescheduleAll(ctx)
+            if (intent.action == Intent.ACTION_BOOT_COMPLETED) runCatching {
+                val now = System.currentTimeMillis()
+                // son açık olduğu an: günlük servisin yazdığı değer yoksa son 12 saat
+                val off = Db.flagStr("aliveAt").toLongOrNull() ?: 0L
+                Reminders.missed(Goals.groups.flatMap { it.tasks }, now, off).forEach { Reminders.show(ctx, it.id, it.text) }
+            }
+            Yol.init(ctx)
             Yol.scheduleEzan(ctx)
+        }
+        // saat dilimi ya da saat elle değişti: ezan ve hatırlatmalar yeniden kurulur
+        if (intent.action == Intent.ACTION_TIMEZONE_CHANGED || intent.action == Intent.ACTION_TIME_CHANGED) {
+            Db.init(ctx); Yol.init(ctx); Reminders.rescheduleAll(ctx); Yol.scheduleEzan(ctx)
         }
     }
 }

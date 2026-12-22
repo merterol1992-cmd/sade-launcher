@@ -83,6 +83,44 @@ class EkranTest : DbTestBase() {
     @Test fun solCubukEkranda() { assertTrue(board(2, "pano_sol").dockFits()) }
     @Test fun sagCubukEkranda() { assertTrue(board(3, "pano_sag").dockFits()) }
 
+    private fun findText(v: View, t: String): View? = if (v is android.widget.TextView && v.text.toString() == t) v else if (v.contentDescription == t) v
+        else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { findText(v.getChildAt(it), t) } else null
+
+    @Test fun kalemMenusu() {
+        val e = board(0, "pano_kalem")
+        findText(e.view, "Kalem")!!.performClick(); idle()
+        fun pop(n: String) { val v = e.popupView!!; v.measure(0, 0); v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+            assertTrue("menü ekrana sığar", v.measuredWidth <= e.view.width)
+            val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
+            File("build/ekran").resolve("$n.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 80, it) } }
+        pop("menu_kalem"); findText(e.popupView!!, "Tüm renkler")!!.performClick(); idle(); pop("menu_renkler")
+    }
+
+    @Test fun yazmaAlani() {
+        val e = board(0, "pano_x"); findText(e.view, "Yazma alanı: büyük yaz, küçük yerleşsin")!!.performClick(); idle(); idle()
+        shot(e.view.context as Activity, "pano_yazma")
+    }
+
+    @Test fun kartEkleme() {
+        prepare(); val d = Kart.newDeck("Biyoloji 9")
+        val c0 = Robolectric.buildActivity(KartActivity::class.java, Intent().putExtra(KartActivity.EXTRA_DECK, d.id)).setup(); idle(); shot(c0.get(), "kart_bos")
+        val i = Intent().putExtra(KartEkleActivity.EXTRA_DECK, d.id)
+        val c = Robolectric.buildActivity(KartEkleActivity::class.java, i).setup(); idle()
+        fun edit(v: View): android.widget.EditText? = if (v is android.widget.EditText) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { edit(v.getChildAt(it)) } else null
+        edit(c.get().window.decorView)!!.setText("Kalbin yapısı"); idle(); shot(c.get(), "kart_konu")
+        findText(c.get().window.decorView, "Komutu kopyala")!!.performClick(); idle()
+        // ana ekrana dönüldü, sayfa kapandı: baştan açılınca aynı adımda
+        c.pause().stop().destroy()
+        assertEquals("Kalbin yapısı", KartTaslak.pending()!!.topic)
+        val r = Robolectric.buildActivity(KartEkleActivity::class.java, Intent()).setup(); idle()
+        assertTrue(findText(r.get().window.decorView, "Cevabı getir") != null)
+        assertEquals("komut cevap sanılmaz", "", edit(r.get().window.decorView)!!.text.toString())
+        edit(r.get().window.decorView)!!.setText("| Soru | Cevap |\n|--|--|\n| Kalp kaç odacıklıdır? | Dört |\n| Kanı akciğere hangi bölüm gönderir? | Sağ karıncık |"); idle(); shot(r.get(), "kart_cevap")
+        findText(r.get().window.decorView, "2 kart ekle")!!.performClick(); idle()
+        assertEquals(2, d.cards.size); assertEquals(null, KartTaslak.load()); assertTrue(r.get().isFinishing)
+        c0.pause().resume(); idle(); shot(c0.get(), "kart_dolu")
+    }
+
     @Test fun kartlar() {
         prepare()
         Kart.newDeck("5. sınıf Arapça", kind = Kart.ARAPCA)

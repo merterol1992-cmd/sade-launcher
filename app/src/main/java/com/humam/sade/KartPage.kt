@@ -56,10 +56,14 @@ class KartPage(private val a: Activity) {
         head.addView(a.label("Kartlar", 30f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(a.label("+ Deste", 15f, Look.accent).apply {
             setPadding(a.dp(14), a.dp(8), a.dp(14), a.dp(8)); background = round(a, 18, 0, Look.accent)
-            setOnClickListener { a.buzz(); newDeck(a) { refresh(); open(it) } }
+            setOnClickListener { a.buzz(); newDeck(a) { refresh(); a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_DECK, it.id).putExtra(KartActivity.EXTRA_ADD, true)) } }
         })
         head.addView(Gosterge.editButton(a, "Kartlar", "kartOrd", "kart", KART_NAMES.toList(), emptySet()) { refresh() })
         col.addView(head)
+        // yapay zekâya gidilip yarım kalan hazırlık: tek dokunuşla geri
+        KartTaslak.pending()?.let { t -> col.addView(a.label("Hazırlığın yarım kaldı: ${KartTaslak.title(t)}\nCevabı yapıştır  ›", 15f, Look.accent).apply {
+            setPadding(a.dp(16), a.dp(13), a.dp(16), a.dp(13)); setLineSpacing(0f, 1.2f); background = round(a, 16, soft(Look.accent, 28), Look.accent)
+            setOnClickListener { a.buzz(); KartEkleActivity.resume(a) } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(16) }) }
         // bölümler ve eklenen göstergeler (Düzenle: sağ üstte)
         Gosterge.layout(a, col, "kartOrd", "kart", "Kartlar", linkedMapOf(
             "hero" to { col.addView(hero(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(18) }) },
@@ -217,7 +221,7 @@ class Bar(ctx: Context, private val f: Float, private val tone: Int) : View(ctx)
 }
 
 /** Satıra sığmayınca alta geçen dizi; rtl: sağdan sola (Arapça kelimeler) */
-class FlowLayout(ctx: Context, private val rtl: Boolean, private val gap: Int) : ViewGroup(ctx) {
+class FlowLayout(ctx: Context, private val rtl: Boolean, private val gap: Int, private val start: Boolean = false) : ViewGroup(ctx) {
     private fun rows(w: Int): List<List<View>> {
         val out = ArrayList<ArrayList<View>>(); var x = 0
         for (i in 0 until childCount) {
@@ -237,7 +241,7 @@ class FlowLayout(ctx: Context, private val rtl: Boolean, private val gap: Int) :
         var y = 0; val w = r - l
         for (row in rows(w)) {
             val h = row.maxOf { it.measuredHeight }; val rw = row.sumOf { it.measuredWidth } + gap * (row.size - 1)
-            var x = if (rtl) (w + rw) / 2 else (w - rw) / 2
+            var x = if (rtl) (w + rw) / 2 else if (start) 0 else (w - rw) / 2
             for (v in row) {
                 if (rtl) { v.layout(x - v.measuredWidth, y, x, y + h); x -= v.measuredWidth + gap }
                 else { v.layout(x, y, x + v.measuredWidth, y + h); x += v.measuredWidth + gap }

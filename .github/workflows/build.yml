@@ -53,8 +53,8 @@ jobs:
           path: app/build/ekran
           if-no-files-found: ignore
 
-      - name: Ekran görüntülerini kayda yaz (yalnız deneme dalı)
-        if: always() && github.ref != 'refs/heads/main'
+      - name: Ekran görüntülerini kayda yaz (deneme dalı ya da kayıtta [ekran] yazıyorsa)
+        if: always() && (github.ref != 'refs/heads/main' || contains(github.event.head_commit.message, '[ekran]'))
         run: |
           cd app/build/ekran && grep . *.txt; for f in *.jpg; do echo "EKRAN $f"; base64 -w 4000 "$f" | sed 's/^/EKB /'; done
 

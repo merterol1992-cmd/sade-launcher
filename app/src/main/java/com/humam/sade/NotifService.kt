@@ -68,14 +68,11 @@ class NotifService : NotificationListenerService() {
 
         private fun markDismissed(keys: List<String>) {
             if (keys.isEmpty()) return
-            val cur = Db.flagStr("notifDismissed").split("\n").filter { it.isNotEmpty() }
-            Db.setFlagStr("notifDismissed", (keys + cur).distinct().take(300).joinToString("\n"))
+            Db.setFlagStr("notifDismissed", Dismissed.add(Db.flagStr("notifDismissed"), keys, System.currentTimeMillis()))
         }
-        private fun isDismissed(key: String) = Db.flagStr("notifDismissed").split("\n").contains(key)
-        private fun forget(key: String) {
-            val cur = Db.flagStr("notifDismissed").split("\n").filter { it.isNotEmpty() && it != key }
-            Db.setFlagStr("notifDismissed", cur.joinToString("\n"))
-        }
+        /** WhatsApp aynı sohbette hep aynı anahtarı kullanır: işaretten SONRA gelen mesaj yenidir, kaldırılmaz */
+        private fun isDismissed(s: StatusBarNotification) = Dismissed.hits(Db.flagStr("notifDismissed"), s.key, maxOf(s.postTime, s.notification.`when`))
+        private fun forget(key: String) = Db.setFlagStr("notifDismissed", Dismissed.drop(Db.flagStr("notifDismissed"), key))
 
         /**
          * Mod bitince (artık bekletme yoksa) ertelenen bildirimleri hemen geri getirir.
@@ -172,7 +169,7 @@ class NotifService : NotificationListenerService() {
                 for (s in sn.sortedByDescending { it.postTime }) {
                     if (s.packageName == packageName || held.any { it.key == s.key }) continue
                     if ((s.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) continue
-                    if (isDismissed(s.key)) continue
+                    if (isDismissed(s)) continue
                     val ex = s.notification.extras
                     held += Held(s.key, s.packageName, ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "",
                         ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "", s.postTime, s.notification.contentIntent)
@@ -269,7 +266,7 @@ class NotifService : NotificationListenerService() {
         if (s.isOngoing || !s.isClearable) return
         Db.init(this)
         // okunmuş/silinmiş bekletilen bildirim erteleme bitince geri geldiyse: kaldır
-        if (isDismissed(s.key)) {
+        if (isDismissed(s)) {
             try { cancelNotification(s.key) } catch (_: Exception) { }
             forget(s.key); onChange?.invoke(); return
         }
@@ -306,4 +303,14 @@ class NotifService : NotificationListenerService() {
         if (!ok) try { cancelNotification(s.key) } catch (_: Exception) { }
         onChange?.invoke()
     }
+}
+
+/** Okunmuş bekletilen bildirimler: "zaman anahtar" satırları. Kural Android'den bağımsız, testte denenir. */
+internal object Dismissed {
+    private fun rows(raw: String) = raw.split("\n").mapNotNull { l -> val at = l.substringBefore('\t', "").toLongOrNull() ?: return@mapNotNull null; at to l.substringAfter('\t') }
+    fun add(raw: String, keys: List<String>, now: Long): String =
+        (keys.distinct().map { now to it } + rows(raw).filter { it.second !in keys && now - it.first < 48 * 3_600_000L }).take(300).joinToString("\n") { "${it.first}\t${it.second}" }
+    /** posted: bildirimin geldiği an; işaretten önce geldiyse okunmuştur */
+    fun hits(raw: String, key: String, posted: Long) = rows(raw).any { it.second == key && posted <= it.first }
+    fun drop(raw: String, key: String) = rows(raw).filter { it.second != key }.joinToString("\n") { "${it.first}\t${it.second}" }
 }

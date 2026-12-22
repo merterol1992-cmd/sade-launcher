@@ -643,7 +643,8 @@ class MainActivity : BaseActivity() {
             setPadding(dp(4), dp(6), 0, 0)
         }
         warnTv = small(status, 13f, android.graphics.Color.rgb(229, 72, 77)) {
-            if (FocusService.instance != null && Update.available) Update.start(this)
+            if (FocusService.instance != null && KartTaslak.pending() != null) KartEkleActivity.resume(this)
+            else if (FocusService.instance != null && Update.available) Update.start(this)
             else if (FocusService.instance == null && Perms.focusEnabledInSettings(this)) stuckHelp()
             else startActivity(Intent(this, SetupActivity::class.java))
         }
@@ -842,9 +843,10 @@ class MainActivity : BaseActivity() {
         // ayarda açık görünüp çalışmıyorsa: telefonun arka plan temizliği kapatmış ("hatalı çalışıyor")
         val stuck = a11yOff && Perms.focusEnabledInSettings(this)
         if (stuck && Db.flag("recentLock")) Db.setFlag("recentLock", false)
-        warnTv.visibility = if (a11yOff || Update.available) View.VISIBLE else View.GONE
+        val draft = KartTaslak.pending()   // yapay zekâya gidilip dönülmüş: kart hazırlığına tek dokunuş
+        warnTv.visibility = if (a11yOff || Update.available || draft != null) View.VISIBLE else View.GONE
         warnTv.setTextColor(if (a11yOff) android.graphics.Color.rgb(229, 72, 77) else Look.accent)
-        warnTv.text = if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Odak servisi takıldı (arka plan temizliği)  ›" else "Odak servisi kapalı, kurallar çalışmıyor  ›"
+        warnTv.text = if (!a11yOff && draft != null) "Kart hazırlığına dön: ${KartTaslak.title(draft)}  ›" else if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Odak servisi takıldı (arka plan temizliği)  ›" else "Odak servisi kapalı, kurallar çalışmıyor  ›"
         // namaz vakti
         prayerTv.text = if (!Db.hasLocation) "vakit için konum gir"
         else {

@@ -76,6 +76,9 @@
             android:label="Sadece Telefon" android:launchMode="singleTask" />
         <activity android:name=".ModesActivity" android:exported="false" />
         <activity android:name=".KartActivity" android:exported="false" />
+        <!-- ayrı görev: yapay zekâ uygulamasına gidip dönünce, ana ekrana basılsa da kapanmaz; son uygulamalarda görünür -->
+        <activity android:name=".KartEkleActivity" android:exported="false" android:taskAffinity="${applicationId}.kart" android:launchMode="singleTask"
+            android:label="Kart ekle" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
         <activity android:name=".ListeActivity" android:exported="false" />
         <activity android:name=".MuhasebeActivity" android:exported="false" />
         <activity android:name=".EpubActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout" />
@@ -125,6 +128,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
 

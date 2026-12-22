@@ -78,6 +78,7 @@ object Koc {
 
     private val opens = ArrayDeque<Long>()
     private var lastEval = 0L
+    private var lastAlive = 0L
     private var lastHeavy = 0L
 
     /** FocusService: dikkat dağıtan bir uygulama öne geldi. */
@@ -128,6 +129,7 @@ object Koc {
         val now = System.currentTimeMillis()
         if (now - lastEval < 60_000L) return
         lastEval = now
+        if (now - lastAlive > 5 * 60_000L) { lastAlive = now; Db.setFlagStr("aliveAt", now.toString()) }
         runCatching { freeTick(ctx, now) }
         if (!screenOn) return
         if (!enabled && !namazOn) return

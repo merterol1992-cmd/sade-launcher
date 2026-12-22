@@ -10,7 +10,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -26,7 +25,7 @@ class WritePad(
     private val board: Board,
     private val canvas: BoardView,
     private val onClose: () -> Unit,
-    private val onColor: (Int) -> Unit
+    private val onPalette: (View) -> Unit
 ) : LinearLayout(a) {
 
     companion object {
@@ -44,7 +43,7 @@ class WritePad(
 
     private val surface = Surface(a)
     private val sizeTv = TextView(a)
-    private val colorRow = LinearLayout(a)
+    private val colorBtn = View(a)
 
     private fun dp(v: Int) = a.dp(v)
 
@@ -56,25 +55,28 @@ class WritePad(
         orientation = VERTICAL
         setBackgroundColor(Look.card)
         addView(Grip(a), LayoutParams(LayoutParams.MATCH_PARENT, dp(22)))
-        val bar = LinearLayout(a).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), 0, dp(6), dp(2)) }
-        fun btn(t: String, sz: Float = 20f, click: () -> Unit) = a.label(t, sz).apply {
-            setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { a.buzz(); click() }
+        val bar = LinearLayout(a).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), dp(8)) }
+        fun pill() = GradientDrawable().apply { cornerRadius = dp(19).toFloat(); setColor(if (Look.light) 0x0F000000 else 0x1AFFFFFF) }
+        fun btn(t: String, name: String, w: Int = 40, sz: Float = 19f, click: () -> Unit) = a.label(t, sz).apply {
+            gravity = Gravity.CENTER; contentDescription = name; layoutParams = LayoutParams(dp(w), dp(38)); setOnClickListener { a.buzz(); click() }
         }
-        bar.addView(btn("‹") { move(-boxW / 2, 0f) })
-        bar.addView(btn("›") { move(boxW / 2, 0f) })
-        bar.addView(btn("˄", 18f) { move(0f, -boxH / 2) })
-        bar.addView(btn("˅", 18f) { move(0f, boxH / 2) })
-        bar.addView(btn("↵") { newLine() })
+        // kutuyu gezdir: dört yön tek grupta
+        bar.addView(LinearLayout(a).apply {
+            orientation = HORIZONTAL; background = pill()
+            addView(btn("‹", "Sola") { move(-boxW / 2, 0f) }); addView(btn("›", "Sağa") { move(boxW / 2, 0f) })
+            addView(btn("˄", "Yukarı", sz = 17f) { move(0f, -boxH / 2) }); addView(btn("˅", "Aşağı", sz = 17f) { move(0f, boxH / 2) })
+        })
+        bar.addView(btn("↵", "Alt satır", 44) { newLine() }.apply { background = pill() }, LayoutParams(dp(44), dp(38)).apply { marginStart = dp(8) })
+        bar.addView(View(a), LayoutParams(0, 1, 1f))
+        colorBtn.contentDescription = "Renk"; colorBtn.setOnClickListener { a.buzz(); onPalette(colorBtn) }
+        bar.addView(colorBtn, LayoutParams(dp(28), dp(28)))
         sizeTv.apply {
-            textSize = 14f; setTextColor(Look.fg); setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setStroke(dp(1), Look.cardStroke) }
+            textSize = 14f; setTextColor(Look.fg); gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0); background = pill(); contentDescription = "Yazı boyu"
             setOnClickListener { a.buzz(); size = (size + 1) % 3; Db.setFlagInt("padSize", size + 1); sizeTv.text = SIZE_NAMES[size]; place() }
             text = SIZE_NAMES[size]
         }
-        bar.addView(sizeTv, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4); marginEnd = dp(6) })
-        colorRow.orientation = HORIZONTAL; colorRow.gravity = Gravity.CENTER_VERTICAL
-        bar.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(colorRow) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(btn("✕", 18f) { close() })
+        bar.addView(sizeTv, LayoutParams(LayoutParams.WRAP_CONTENT, dp(38)).apply { marginStart = dp(10) })
+        bar.addView(btn("✕", "Kapat", 36, 17f) { close() }, LayoutParams(dp(36), dp(38)).apply { marginStart = dp(4) })
         addView(bar)
         addView(surface, LayoutParams(LayoutParams.MATCH_PARENT, Db.flagInt("padH").takeIf { it in 100..600 }?.let { dp(it) } ?: dp(190)))
         addView(a.label("Mavi kutunun büyüteci · panoya dokun: kutu oraya gider", 11f, Look.dim).apply {
@@ -83,18 +85,9 @@ class WritePad(
         refreshColors()
     }
 
-    /** Hızlı renkler: zemine göre, siyah, mavi, kırmızı, yeşil, mor. Yalnızca bundan sonra yazılanın rengi. */
+    /** Kalemin o anki rengi; dokununca renk menüsü. Yalnızca bundan sonra yazılanın rengi. */
     fun refreshColors() {
-        colorRow.removeAllViews()
-        for (i in intArrayOf(0, 2, 1, 3, 8, 7)) {
-            colorRow.addView(View(a).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL; setColor(Boards.penColor(i, board.paper))
-                    if (i == canvas.penColor) setStroke(dp(3), Look.accent) else setStroke(dp(1), Look.cardStroke)
-                }
-                setOnClickListener { onColor(i) }
-            }, LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(8) })
-        }
+        colorBtn.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Boards.penColor(canvas.penColor, board.paper)); setStroke(dp(2), Look.dim) }
         surface.invalidate()
     }
 

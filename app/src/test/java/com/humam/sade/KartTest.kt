@@ -198,4 +198,50 @@ class KartTest : DbTestBase() {
         Kart.archive(b); assertEquals(listOf(a), Kart.mixDecks())
         Kart.unarchive(b); Kart.setMixDecks(emptyList())
     }
+
+    @Test fun bilinemeyenKartinDuzeni() {
+        Kart.resetForTest()
+        val d = Kart.Deck(1, "t"); Kart.decks += d; val c = Kart.addCard(d, "a", "b"); val t = Kart.today()
+        // yeni kart: önce bilemedim, sonra bildim → yarın (3 gün sonra değil); düğmedeki yazı da aynı
+        assertTrue(Kart.answer(c, 0, true)); assertEquals("1 gün", Kart.preview(c, 2)); assertEquals("2 gün", Kart.preview(c, 3))
+        val ef = c.ef
+        assertTrue(Kart.answer(c, 0, false)); assertEquals(ef, c.ef, 0.001f)      // aynı oturumda ikinci ceza yok
+        assertFalse(Kart.answer(c, 2, false)); assertEquals(t + 1, c.due)
+        // aralık: 8 kart sonra, sonda, bugünlük bırak
+        assertEquals(8, Kart.againAt(1, 20)); assertEquals(3, Kart.againAt(1, 3)); assertEquals(20, Kart.againAt(2, 20)); assertEquals(null, Kart.againAt(3, 20))
+        Kart.tomorrow(c); assertEquals(t + 1, c.due)
+    }
+
+    @Test fun yapayZekaCevabiTemizlenir() {
+        fun p(s: String, k: Int = Kart.GENEL) = Kart.parse(s, k)
+        val tablo = p("Elbette; işte kartların:\n| Ön yüz | Arka yüz |\n|---|:---:|\n| **Kalp** nedir? | Pompa |\n| SA düğüm | Doğal pil |")
+        assertEquals(listOf("Kalp nedir?", "SA düğüm"), tablo.map { it[0] }); assertEquals("Doğal pil", tablo[1][1])
+        assertEquals(listOf("a", "b", "c"), p("```\n1. a | x\n2. b | y\n3) c | z\n```").map { it[0] })
+        assertEquals("1. Dünya Savaşı ne zaman başladı?", p("1. Dünya Savaşı ne zaman başladı? | 1914\nCumhuriyet? | 1923")[0][0])
+        assertEquals(1, p("kalp; pompa").size)                                      // yalnız ; ile gelen eski biçim sürer
+        for (k in 0..2) assertTrue(Kart.isPrompt(Kart.prompt(k, "x", 10, 3, listOf("var olan"))))
+        for (l in Liste.ALL) assertTrue(Kart.isPrompt(Liste.prompt(l, "x")))
+        assertTrue(Kart.prompt(0, "not ".repeat(80)).contains("NOT:"))
+    }
+
+    @Test fun yarimHazirlikSaklanir() {
+        Kart.resetForTest(); val d = Kart.newDeck("Biyoloji")
+        KartTaslak.save(KartTaslak.T(d.id, "", "kalp", 20, 3, step = 1))
+        val t = KartTaslak.pending()!!
+        assertEquals("kalp", t.topic); assertEquals(3, t.level); assertEquals(d.id, t.deck)
+        KartTaslak.clear(); assertEquals(null, KartTaslak.pending())
+    }
+
+    /** Okunan sohbete sonradan gelen mesaj aynı anahtarla gelir: silinmemeli */
+    @Test fun okunanBildirimdenSonrakiMesajSilinmez() {
+        val raw = Dismissed.add("", listOf("wa|1"), 1000L)
+        assertTrue(Dismissed.hits(raw, "wa|1", 900L)); assertFalse(Dismissed.hits(raw, "wa|1", 1500L)); assertFalse(Dismissed.hits(raw, "wa|2", 900L))
+        assertEquals("", Dismissed.drop(raw, "wa|1")); assertFalse(Dismissed.hits("eski-bicim", "eski-bicim", 1L))
+    }
+
+    @Test fun kapaliykenKacanHatirlatma() {
+        val n = 100 * HOUR
+        fun g(id: Long, at: Long, done: Boolean = false) = GoalTask(id, "g$id", done, at)
+        assertEquals(listOf(1L), Reminders.missed(listOf(g(1, n - HOUR), g(2, n + HOUR), g(3, n - HOUR, true), g(4, n - 3 * HOUR), g(5, 0)), n, n - 2 * HOUR).map { it.id })
+    }
 }
