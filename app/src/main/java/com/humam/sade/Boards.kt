@@ -215,6 +215,17 @@ object Boards {
     fun textLines(t: BItem) = t.text.split("\n")
     fun textBg(t: BItem) = t.color.coerceIn(0, 2)
     private fun textPaint(t: BItem, size: Float) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; typeface = if (t.fs == 1) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT }
+    /** Genişliğe sığmayan satırı kelimeden böler; tek başına sığmayan kelime bölünmez */
+    fun wrapText(raw: String, maxW: Float, line: Float, bold: Boolean): String {
+        val size = line / 1.25f; val p = textPaint(BItem(0, "text", 0f, 0f, 0f, 0f, fs = if (bold) 1 else 0), 100f)
+        fun w(x: String) = (p.measureText(x) / 100f + 0.5f) * size
+        return raw.split("\n").joinToString("\n") { l ->
+            if (w(l) <= maxW) return@joinToString l
+            val out = StringBuilder(); var cur = ""
+            for (k in l.split(" ")) { val t = if (cur.isEmpty()) k else "$cur $k"; if (cur.isEmpty() || w(t) <= maxW) cur = t else { out.append(cur).append('\n'); cur = k } }
+            out.append(cur).toString()
+        }
+    }
     /** Genişliği yazıya uydurur */
     fun fitText(t: BItem) {
         val ls = textLines(t); val size = t.h / ls.size / 1.25f; val p = textPaint(t, 100f)

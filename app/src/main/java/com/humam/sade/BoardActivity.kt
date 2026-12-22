@@ -779,14 +779,19 @@ class BoardEditor(
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = KartPage.round(a, 20, Look.pane, Look.cardStroke) }
         val et = a.styleField(EditText(a)).apply { setText(t.text); setSelection(t.text.length); hint = "Yazını yaz"; maxLines = 3
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
-        fun fit() { Boards.fitText(t); canvasView.invalidate() }
+        // harf boyu sabit; panonun kenarına gelen satır alta iner, sağda başlayan yazı sola kayar
+        var line = t.h / Boards.textLines(t).size; val x0 = t.x; val bw = canvasView.dims().first
+        fun fit() {
+            t.text = Boards.wrapText(et.text.toString(), bw - 0.04f, line, t.fs == 1); t.h = line * Boards.textLines(t).size
+            Boards.fitText(t); t.x = minOf(x0, bw - 0.02f - t.w).coerceAtLeast(0f); canvasView.invalidate()
+        }
         val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0) }
         fun paint() {
             row.removeAllViews()
             fun chip(s: String, on: Boolean, f: () -> Unit) = row.addView(a.label(s, 14f, if (on) Look.bg else Look.fg).apply {
                 gravity = Gravity.CENTER; setPadding(dp(12), dp(8), dp(12), dp(8)); background = KartPage.round(a, 14, if (on) Look.accent else 0, if (on) 0 else Look.cardStroke); setOnClickListener { a.buzz(); f(); fit(); paint() } },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
-            chip("A−", false) { t.h = (t.h * 0.85f).coerceAtLeast(0.02f) }; chip("A+", false) { t.h = (t.h * 1.18f).coerceAtMost(2f) }
+            chip("A−", false) { line = (line * 0.85f).coerceAtLeast(0.02f) }; chip("A+", false) { line = (line * 1.18f).coerceAtMost(0.8f) }
             chip("Kalın", t.fs == 1) { t.fs = 1 - t.fs; Db.setFlagInt("textBold", t.fs) }
             chip(listOf("Zeminsiz", "Gölgeli", "Zeminli")[Boards.textBg(t)], Boards.textBg(t) != 0) { t.color = (t.color + 1) % 3; Db.setFlagInt("textBg", t.color) }
         }
@@ -799,8 +804,7 @@ class BoardEditor(
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(e: android.text.Editable?) {
-                // satır eklenince harf boyu aynı kalır, kutu uzar
-                val line = t.h / Boards.textLines(t).size; t.text = e?.toString().orEmpty(); t.h = line * Boards.textLines(t).size; fit()
+                fit()
             }
         })
         val top = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -813,9 +817,9 @@ class BoardEditor(
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             @Suppress("DEPRECATION") w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
-        canvasView.translationY = -(canvasView.screenY(t.y) - canvasView.height * 0.22f).coerceAtLeast(0f)
+        canvasView.focusOn(t)
         d.setOnDismissListener {
-            canvasView.translationY = 0f
+            canvasView.focusOn(null)
             val now = t.copy(); now.text = now.text.trimEnd()
             // geri alma kaydı eski hâl üzerinden alınır
             if (old == null) board.items.remove(t) else put(t, old)
@@ -966,6 +970,18 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     val zoomNow: Float get() = zoom
     /** Panodaki bir yüksekliğin görünüm içindeki yeri (px) */
     fun screenY(y: Float) = y * u * zoom + panY
+    private var focusItem: BItem? = null
+    private var focusBack: Triple<Float, Float, Float>? = null
+    /**
+     * Yazılırken öğe görünümün üstünde tutulur. Klavye açılınca pano da küçülür; bu yüzden yer her çizimde yeniden hesaplanır.
+     * null: eski bakışa dön.
+     */
+    fun focusOn(t: BItem?) {
+        if (t != null && focusItem == null) focusBack = Triple(zoom, panX, panY)
+        focusItem = t
+        if (t == null) focusBack?.let { (z, x, y) -> zoom = z; panX = x; panY = y; focusBack = null }
+        clampView(); invalidate()
+    }
     var onMenu: ((BItem) -> Unit)? = null
 
     private val undoStack = ArrayDeque<String>()
@@ -1058,6 +1074,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             panX = if (cw <= width) (if (fixed) (width - cw) / 2 else 0f) else panX.coerceIn(width - cw, 0f)
             panY = if (ch <= height) (if (fixed) (height - ch) / 2 else 0f) else panY.coerceIn(height - ch, 0f)
         }
+        focusItem?.let { panY = minOf(panY, context.dp(56) - it.y * u * zoom) }
         viewM.reset(); viewM.postScale(zoom, zoom); viewM.postTranslate(panX, panY); viewM.invert(invM)
     }
 

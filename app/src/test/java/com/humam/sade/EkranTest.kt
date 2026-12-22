@@ -114,6 +114,12 @@ class EkranTest : DbTestBase() {
         val t = e.board.items.last(); assertEquals("text", t.type); assertEquals(0.15f, t.h, 0.001f); assertTrue(t.w > 0.15f)
         t.color = 2; e.board.items += BItem(7, "text", 0.2f, 0.6f, 0.1f, 0.12f, "Gölgeli", 1, "", 4, 1).also { Boards.fitText(it) }; e.canvasView.invalidate(); shot(e.view.context as Activity, "pano_yazi")
         e.board.items.removeAt(e.board.items.size - 1); e.canvasView.undo(); assertEquals(n, e.board.items.size)
+        // panonun en altına yazarken klavye açılır (görünüm yarıya iner): yazı görünür kalır, bitince bakış eski yerine döner
+        val cv = e.canvasView; val full = cv.height; val y1 = (full - 60f) / cv.width; val once = cv.screenY(0f)
+        cv.onText!!.invoke(0.7f, y1); idle(); e.textEt!!.setText("Panonun en altına yazılan uzun bir cümle kenardan taşmaz"); idle()
+        cv.layout(cv.left, cv.top, cv.right, cv.top + full * 2 / 5); cv.draw(Canvas(Bitmap.createBitmap(cv.width, full, Bitmap.Config.ARGB_8888)))
+        val g = e.board.items.last(); assertTrue("yazı görünür: ${cv.screenY(g.y)}", cv.screenY(g.y) in 0f..(cv.height * 0.6f)); assertTrue("kenardan taşmaz", g.x >= 0f && g.x + g.w <= 1f && Boards.textLines(g).size > 1)
+        shot(e.view.context as Activity, "pano_alt_yazi"); cv.layout(cv.left, cv.top, cv.right, cv.top + full); e.textEt!!.setText(""); e.textDlg!!.dismiss(); idle(); assertEquals(once, cv.screenY(0f), 1f)
         e.canvasView.onText!!.invoke(0.2f, 0.3f); idle(); e.textDlg!!.dismiss(); idle(); assertEquals("boş yazı eklenmez", n, e.board.items.size)
         assertEquals("text", Board.from(Board(1, "x").apply { items += BItem(1, "text", 0f, 0f, 1f, 1f, "a") }.toJson()).items[0].type)
     }
