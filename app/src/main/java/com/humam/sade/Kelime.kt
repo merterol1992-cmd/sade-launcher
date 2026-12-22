@@ -5,7 +5,7 @@ import android.graphics.Typeface
 
 /**
  * Kelime kelime meal: hazır Arapça destesindeki her ifadenin kelimeleri ve Türkçe karşılıkları.
- * Sıra Yol.ARABIC ile aynıdır; her satırdaki karşılık sayısı ifadenin kelime sayısına eşittir (KartTest denetler).
+ * Sıra Yol.ARABIC_KURAN ile aynıdır; her satırdaki karşılık sayısı ifadenin kelime sayısına eşittir (KartTest denetler).
  * Olumsuzluk ve bağlaç gibi tek başına çevrilmeyen kelimeler görevleriyle yazılır ("-mez", "-de").
  */
 object Kelime {
@@ -68,7 +68,7 @@ object Kelime {
     /** i. hazır ifadenin kelimeleri ve karşılıkları */
     fun ready(i: Int): List<Pair<String, String>> {
         val m = MEANINGS.getOrNull(i)?.split("|") ?: return emptyList()
-        return split(Yol.ARABIC[i].ar).zip(m)
+        return split(Yol.ARABIC_KURAN[i].ar).zip(m)
     }
 
     val size get() = MEANINGS.size

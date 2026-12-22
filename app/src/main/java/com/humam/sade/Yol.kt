@@ -361,9 +361,14 @@ object Yol {
     }
 
     /** Kur'an'dan günlük hayatta söylenebilecek ifadeler (kolaydan zora) */
-    class Arapca(val ar: String, val okunus: String, val anlam: String, val yer: String)
+    /** yer: kaynak ya da tür; ne: ne zaman söylenir; words: kelime kelime anlam */
+    class Arapca(val ar: String, val okunus: String, val anlam: String, val yer: String, val ne: String = "", val words: List<Pair<String, String>> = emptyList())
 
-    val ARABIC = listOf(
+    /** Günün Arapçası: günlük hayatta söylenecek ifadeler (eskiden Kur'an'dan ifadelerdi; onlar "Kur'an'dan Arapça" kart destesinde) */
+    val ARABIC: List<Arapca> get() = ArapcaGunluk.LIST
+
+    /** Kur'an'dan 50 ifade (Kelime.MEANINGS ile aynı sıra) */
+    val ARABIC_KURAN = listOf(
         Arapca("وَالْعَصْرِ", "Ve'l-asr", "Asra (zamana) yemin olsun.", "Asr 103/1"),
         Arapca("فَصَبْرٌ جَمِيلٌ", "Fesabrun cemîl", "Artık güzel bir sabır.", "Yûsuf 12/18"),
         Arapca("رَبِّ زِدْنِي عِلْمًا", "Rabbi zidnî ilmâ", "Rabbim, ilmimi artır.", "Tâhâ 20/114"),
@@ -418,7 +423,7 @@ object Yol {
 
     /** Hazır ifadeler ve kullanıcının eklediği, kelime kelime anlamlarıyla */
     fun arabicAll(): List<Pair<Arapca, List<Pair<String, String>>>> =
-        ARABIC.mapIndexed { i, a -> a to Kelime.ready(i) } +
+        ARABIC.map { it to it.words } +
             Liste.items(Liste.ARAPCA).map { Arapca(it[0], it[2], it[1], it[3]) to Kart.wordsOf(it[0], it[4]) }
 
     /** Karışık ve turu bitmeden tekrarsız (hadis ve ana ekran sözleri gibi) */

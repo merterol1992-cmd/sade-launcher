@@ -37,11 +37,16 @@ class KartTest : DbTestBase() {
         assertTrue(Kart.isArabic(d.cards[0].f))
         assertEquals(null, Kart.addReady("arapca"))       // ikinci kez eklenmez
         assertEquals(77, Kart.addReady("hadis")!!.cards.size)
+        // günlük Arapça: her kelimenin karşılığı var, arka yüzde ne zaman söyleneceği
+        assertEquals(61, Yol.ARABIC.size)
+        for (g in Yol.ARABIC) { assertEquals(g.ar, Kelime.split(g.ar).size, g.words.size); assertTrue(g.ar, g.words.all { it.second.isNotBlank() } && g.ne.isNotEmpty()) }
+        val gd = Kart.addReady("gunluk")!!
+        assertTrue(gd.cards.size >= 61 && gd.cards[0].b.contains("Ne zaman:"))
     }
 
     @Test fun kelimeMealiHerKelimeyeDenk() {
-        assertEquals(Yol.ARABIC.size, Kelime.size)
-        for (i in Yol.ARABIC.indices) assertEquals("${i + 1}. ${Yol.ARABIC[i].ar}", Kelime.split(Yol.ARABIC[i].ar).size, Kelime.count(i))
+        assertEquals(Yol.ARABIC_KURAN.size, Kelime.size)
+        for (i in Yol.ARABIC_KURAN.indices) assertEquals("${i + 1}. ${Yol.ARABIC_KURAN[i].ar}", Kelime.split(Yol.ARABIC_KURAN[i].ar).size, Kelime.count(i))
         Kart.resetForTest()
         assertTrue(Kart.addReady("arapca")!!.cards.all { it.words.isNotEmpty() && it.words.all { w -> w.second.isNotBlank() } })
     }
@@ -53,7 +58,7 @@ class KartTest : DbTestBase() {
 
     /** Önceki sürümün destesi açılınca: alanlar ayrılır, kelimeler gelir, tekrar günü değişmez */
     @Test fun eskiDesteYukseltilir() {
-        val it = Yol.ARABIC[10]
+        val it = Yol.ARABIC_KURAN[10]
         val d = Kart.Deck(5, "Kur'an'dan Arapça", mutableListOf(Kart.Card(1, it.ar, "${it.okunus}\n\n${it.anlam}\n— ${it.yer}", due = 123, iv = 9, reps = 4)), "arapca")
         Kart.upgrade(d)
         val c = d.cards[0]

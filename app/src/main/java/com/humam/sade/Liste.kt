@@ -22,7 +22,7 @@ object Liste {
     /** Uygulamanın hazır listesi, aynı biçimde */
     fun builtin(k: String): List<Array<String>> = when (k) {
         HADIS -> Icerik.AHIRET_HADIS.map { arrayOf("", it.first, "", it.second, "") }
-        ARAPCA -> Yol.ARABIC.mapIndexed { i, a -> arrayOf(a.ar, a.anlam, a.okunus, a.yer, Kelime.ready(i).joinToString(" / ") { it.second }) }
+        ARAPCA -> Yol.ARABIC.map { a -> arrayOf(a.ar, a.anlam, a.okunus, a.yer, a.words.joinToString(" / ") { it.second }) }
         else -> Content.seed().map { s -> Content.split(s).let { (t, src) -> arrayOf("", t, "", src, "") } }
     }
 

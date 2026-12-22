@@ -249,13 +249,18 @@ class IcerikActivity : BaseActivity() {
             else -> emptyList()
         }
         val anlam = i.anlam.ifEmpty { if (gs.isNotEmpty()) gs.joinToString(" ") { Quran.tr[it] } else "" }
-            val full = listOf(i.title, i.okunus, anlam, if (i.kaynak.isNotEmpty()) "— ${i.kaynak}" else "").filter { it.isNotEmpty() }.joinToString("\n\n")
+            // Arapçası da kopyalanır ve paylaşılır (ayetse Kur'an metni, duaysa duanın Arapçası)
+            val ar = if (gs.isNotEmpty()) gs.joinToString(" ") { g -> Quran.ar[g] + " ﴿" + Quran.arDigits(g - Quran.sureOf(g).start + 1) + "﴾" } else DuaAr.of(i.title)
+            val full = listOf(i.title, ar, i.okunus, anlam, if (i.kaynak.isNotEmpty()) "— ${i.kaynak}" else "").filter { it.isNotEmpty() }.joinToString("\n\n")
             val isDua = intent.getStringExtra(TOPIC) == "dua" && i.okunus.isNotEmpty()
-            choose(i.title, listOf("Paylaş", "Kopyala", "Favorilere ekle") + if (isDua) listOf("Dua defterime ekle") else emptyList()) { w ->
-                when (w) {
-                    3 -> addToDefter(i)
-                    0 -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
-                    1 -> { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("dua", full)); toast("Kopyalandı") }
+            val opts = listOf("Paylaş", "Kopyala") + (if (ar.isNotEmpty()) listOf("Yalnız Arapçasını kopyala") else emptyList()) + "Favorilere ekle" + (if (isDua) listOf("Dua defterime ekle") else emptyList())
+            fun clip(t: String) { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("dua", t)); toast("Kopyalandı") }
+            choose(i.title, opts) { w ->
+                when (opts[w]) {
+                    "Dua defterime ekle" -> addToDefter(i)
+                    "Paylaş" -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
+                    "Kopyala" -> clip(full)
+                    "Yalnız Arapçasını kopyala" -> clip(ar)
                     else -> { Favs.addText(if (i.kaynak.contains(":") && !i.kaynak.contains(",")) "ayet" else "hadis", listOf(i.okunus, anlam).filter { it.isNotEmpty() }.joinToString("\n\n"), i.kaynak.ifEmpty { i.title }); toast("Favorilere eklendi") }
                 }
             }

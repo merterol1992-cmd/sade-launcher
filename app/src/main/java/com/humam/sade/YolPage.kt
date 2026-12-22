@@ -895,6 +895,7 @@ class YolPage(private val a: Activity) {
             }, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(a.label(g.okunus, 16f, Look.fg).apply { setTypeface(typeface, android.graphics.Typeface.ITALIC); setPadding(0, a.dp(8), 0, 0) })
             addView(a.label(g.anlam, 15f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) })
+            if (g.ne.isNotEmpty()) addView(a.label("Ne zaman: ${g.ne}", 13.5f, Look.accent).apply { setPadding(0, a.dp(6), 0, 0) })
             addView(a.label(g.yer, 12f, Look.dim).apply { setPadding(0, a.dp(4), 0, a.dp(8)) })
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
             // "Kullandım" deyince kelime kelime anlamı da açılır

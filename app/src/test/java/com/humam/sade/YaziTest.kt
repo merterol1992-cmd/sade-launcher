@@ -18,6 +18,6 @@ class YaziTest {
             org.junit.Assert.assertNotEquals((0 until n).toList(), idx)  // sıralı değil
         }
         assertEquals(77, Icerik.AHIRET_HADIS.size)
-        assertEquals(50, Yol.ARABIC.size)
+        assertEquals(50, Yol.ARABIC_KURAN.size)
     }
 }

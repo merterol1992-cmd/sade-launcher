@@ -74,7 +74,7 @@ object Kart {
         d.kind = when (d.src) { "arapca" -> ARAPCA; "hadis" -> HADIS; else -> GENEL }
         for (c in d.cards) when (d.kind) {
             ARAPCA -> {
-                val i = Yol.ARABIC.indexOfFirst { it.ar == c.f }
+                val i = Yol.ARABIC_KURAN.indexOfFirst { it.ar == c.f }
                 if (i >= 0) c.words = Kelime.ready(i)
                 val parts = c.b.split("\n\n", limit = 2)
                 val cut = parts.getOrNull(1)?.lastIndexOf("\n— ") ?: -1
@@ -239,7 +239,7 @@ object Kart {
         Triple("fikih", "Namaz ve abdest · Hanefî (17)", GENEL), Triple("tecvid", "Tecvid (15)", GENEL),
         Triple("matematik", "Matematik formülleri (25)", GENEL), Triple("ingilizce", "Akademik İngilizce (30)", GENEL))
 
-    val READY = listOf("ezber" to "Ezber ayetlerim", "arapca" to "Kur'an'dan Arapça (50 ifade)", "hadis" to "Hadisler (77)", "sozler" to "Ana ekrandaki sözler") +
+    val READY = listOf("ezber" to "Ezber ayetlerim", "gunluk" to "Günlük Arapça (61)", "arapca" to "Kur'an'dan Arapça (50 ifade)", "hadis" to "Hadisler (77)", "sozler" to "Ana ekrandaki sözler") +
         LIBRARY.map { "a:${it.first}" to it.second }
 
     fun hasReady(key: String) = decks.any { it.src == key }
@@ -261,7 +261,9 @@ object Kart {
         fun add(f: String, b: String, source: String) = Card(d.id + (n++), f, b).also { it.src = source; d.cards += it }
         when (key) {
             // Ahiret Yolum'daki listeler: hazır olanlar ve kullanıcının eklediği
-            "arapca" -> { d.kind = ARAPCA; Yol.arabicAll().forEach { (it, w) -> add(it.ar, it.anlam, it.yer).apply { okunus = it.okunus; words = w } } }
+            // günlük Arapça (Ahiret Yolum'daki liste ve eklenenler): arka yüzde ne zaman söyleneceği de var
+            "gunluk" -> { d.kind = ARAPCA; Yol.arabicAll().forEach { (it, w) -> add(it.ar, it.anlam + if (it.ne.isNotEmpty()) "\n\nNe zaman: ${it.ne}" else "", it.yer).apply { okunus = it.okunus; words = w } } }
+            "arapca" -> { d.kind = ARAPCA; Yol.ARABIC_KURAN.forEachIndexed { i, it -> add(it.ar, it.anlam, it.yer).apply { okunus = it.okunus; words = Kelime.ready(i) } } }
             "hadis" -> { d.kind = HADIS; Yol.hadisAll().forEach { (t, s) -> add(hint(t), t, s) } }
             "ezber" -> {
                 // Ahiret Yolum'daki Kur'an ezberleri: her ayet bir kart. Ön yüz: yeri ve ilk kelimeleri; arka: ayetin tamamı ve meali
