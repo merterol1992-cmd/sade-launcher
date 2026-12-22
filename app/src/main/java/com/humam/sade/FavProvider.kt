@@ -13,7 +13,7 @@ import java.io.File
 /** Favori kesitlerini paylaşmak için salt okunur dosya sağlayıcı (yalnızca fav/ klasörü). */
 class FavProvider : ContentProvider() {
     companion object {
-        const val AUTH = "com.humam.sade.fav"
+        val AUTH = BuildConfig.APPLICATION_ID + ".fav"
         fun uriFor(ctx: Context, f: File): Uri = Uri.parse("content://$AUTH/${f.name}")
     }
 

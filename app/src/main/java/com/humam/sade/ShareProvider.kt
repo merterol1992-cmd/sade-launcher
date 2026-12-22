@@ -13,7 +13,7 @@ import java.io.File
 /** Yedeği WhatsApp, e-posta gibi uygulamalara göndermek için salt okunur sağlayıcı (yalnızca cache/paylas). */
 class ShareProvider : ContentProvider() {
     companion object {
-        const val AUTH = "com.humam.sade.share"
+        val AUTH = BuildConfig.APPLICATION_ID + ".share"
         fun dir(ctx: Context) = File(ctx.cacheDir, "paylas").apply { mkdirs() }
         fun uriFor(f: File): Uri = Uri.parse("content://$AUTH/${Uri.encode(f.name)}")
     }

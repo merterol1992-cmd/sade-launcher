@@ -10,6 +10,9 @@ val buildNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 val verMajorMinor = "1.2"
 val verBase = 239
 val verPatch = buildNo - verBase
+// -Pplay: Play Store paketi (com.sadecetelefon), Play yükleme anahtarıyla (PLAY_* secrets) imzalanır.
+// Normal derleme: test APK'sı (com.humam.sade), SIGN_* anahtarıyla. İkisi ayrı uygulama, aynı telefonda yan yana durabilir.
+val play = project.hasProperty("play")
 val verName = if (verPatch <= 0) verMajorMinor else "$verMajorMinor.$verPatch"
 
 android {
@@ -17,7 +20,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.humam.sade"
+        applicationId = if (play) "com.sadecetelefon" else "com.humam.sade"
         minSdk = 26
         targetSdk = 36
         versionCode = buildNo
@@ -28,15 +31,17 @@ android {
     // eski sürümün üstüne kurulur ve ayarlar silinmez.
     // Anahtar ve şifreler depoda durmaz: CI, GitHub Secrets'tan (SIGN_*) okur.
     // Ortam değişkenleri yoksa (yerel derleme) release imzasız, debug varsayılan debug anahtarıyla imzalanır.
-    val signKs = System.getenv("SIGN_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    val pre = if (play) "PLAY" else "SIGN"
+    val signKs = System.getenv("${pre}_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
     signingConfigs {
         if (signKs != null) create("sade") {
             storeFile = file(signKs)
-            storePassword = System.getenv("SIGN_STORE_PASS")
-            keyAlias = System.getenv("SIGN_KEY_ALIAS")
-            keyPassword = System.getenv("SIGN_KEY_PASS")
+            storePassword = System.getenv("${pre}_STORE_PASS")
+            keyAlias = System.getenv("${pre}_KEY_ALIAS")
+            keyPassword = System.getenv("${pre}_KEY_PASS")
         }
     }
+    buildFeatures { buildConfig = true }
 
     buildTypes {
         getByName("release") {

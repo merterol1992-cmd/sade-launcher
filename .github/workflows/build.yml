@@ -74,6 +74,20 @@ jobs:
           # sabit adlı kopya: .../releases/latest/download/SadeceTelefon.apk her zaman en yeni sürümü indirir
           cp app/build/outputs/apk/release/app-release.apk SadeceTelefon.apk
 
+      # Play paketi (com.sadecetelefon): PLAY_* secrets varsa yeni yükleme anahtarıyla imzalanır ve sürüme eklenir
+      - name: Play AAB
+        env:
+          KS: ${{ secrets.PLAY_KEYSTORE_B64 }}
+          PLAY_STORE_PASS: ${{ secrets.PLAY_STORE_PASS }}
+          PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
+          PLAY_KEY_PASS: ${{ secrets.PLAY_KEY_PASS }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/play.keystore"; export PLAY_KEYSTORE_FILE="$RUNNER_TEMP/play.keystore"; fi
+          gradle bundleRelease -Pplay --no-daemon
+          unzip -p app/build/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml | strings | grep -m3 "sadecetelefon"
+          if [ -n "$KS" ]; then cp app/build/outputs/bundle/release/app-release.aab SadeceTelefon-Play-$VER.aab; echo "play: imzalı"
+          else echo "::warning::PLAY_KEYSTORE_B64 yok: Play AAB derlendi ama imzasız, sürüme eklenmedi"; fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: SadeceTelefon-${{ env.VER }}
@@ -91,4 +105,5 @@ jobs:
             SadeceTelefon.apk
             SadeceTelefon-${{ env.VER }}.apk
             SadeceTelefon-${{ env.VER }}.aab
+            SadeceTelefon-Play-${{ env.VER }}.aab
           make_latest: true

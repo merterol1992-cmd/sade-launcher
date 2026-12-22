@@ -72,7 +72,7 @@
             android:label="Sadece Telefon · Ayarlar"
             android:windowSoftInputMode="adjustResize" />
         <!-- son uygulamalarda kilitlenecek kart (ana ekran son uygulamalarda görünmediği için ayrı görev) -->
-        <activity android:name=".LockActivity" android:exported="false" android:taskAffinity="com.humam.sade.kilit"
+        <activity android:name=".LockActivity" android:exported="false" android:taskAffinity="${applicationId}.kilit"
             android:label="Sadece Telefon" android:launchMode="singleTask" />
         <activity android:name=".ModesActivity" android:exported="false" />
         <activity android:name=".KartActivity" android:exported="false" />
@@ -82,7 +82,7 @@
         <activity android:name=".ModeEditActivity" android:exported="false" />
         <activity android:name=".ScheduleActivity" android:exported="false" />
         <activity android:name=".SmartActivity" android:exported="false" />
-        <activity android:name=".SetupActivity" android:exported="false" android:taskAffinity="com.humam.sade.kurulum" />
+        <activity android:name=".SetupActivity" android:exported="false" android:taskAffinity="${applicationId}.kurulum" />
         <activity android:name=".OnbActivity" android:exported="false" />
         <activity android:name=".EzberActivity" android:exported="false" />
         <activity android:name=".TourActivity" android:exported="false" />
@@ -91,9 +91,9 @@
         <activity android:name=".StoryActivity" android:exported="false" />
         <activity android:name=".AhiretActivity" android:exported="false" />
         <activity android:name=".IcerikActivity" android:exported="false" />
-        <provider android:name=".ShareProvider" android:authorities="com.humam.sade.share"
+        <provider android:name=".ShareProvider" android:authorities="${applicationId}.share"
             android:exported="false" android:grantUriPermissions="true" />
-        <provider android:name=".FavProvider" android:authorities="com.humam.sade.fav"
+        <provider android:name=".FavProvider" android:authorities="${applicationId}.fav"
             android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".UsageActivity" android:exported="false" />
         <activity android:name=".NotificationsActivity" android:exported="false" />
