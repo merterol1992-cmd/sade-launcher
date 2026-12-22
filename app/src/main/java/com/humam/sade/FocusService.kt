@@ -90,15 +90,18 @@ class FocusService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() {
             val t0 = System.nanoTime()
-            runCatching { verifyFg(null) }
-            check()
-            runCatching { nudges() }
-            runCatching { current?.let { p -> if (p in Oturum.URL_BAR && web != null) { webAccount(); webEval(p) } } }
-            runCatching { Koc.tick(this@FocusService, current, fgSince, (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) }
+            // hangi adımın ne kadar sürdüğü (yük kaydında en uzun döngünün içinde görünür)
+            val parts = ArrayList<Pair<String, Long>>(5)
+            fun step(n: String, f: () -> Unit) { val s = System.nanoTime(); runCatching { f() }; parts += n to (System.nanoTime() - s) }
+            step("pencere") { verifyFg(null) }
+            step("kural") { check() }
+            step("uyarı") { nudges() }
+            step("tarayıcı") { current?.let { p -> if (p in Oturum.URL_BAR && web != null) { webAccount(); webEval(p) } } }
+            step("koç") { Koc.tick(this@FocusService, current, fgSince, (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) }
             current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             // ekran kapalıyken dakikada bir yeter (pil)
             val on = runCatching { (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
-            Yuk.add(System.nanoTime() - t0, false, "kontrol")
+            Yuk.add(System.nanoTime() - t0, false) { "kontrol: " + parts.filter { it.second > 5_000_000L }.sortedByDescending { it.second }.take(2).joinToString(", ") { "${it.first} ${it.second / 1_000_000}" } }
             handler.postDelayed(this, if (on) 5000 else 60_000)
         }
     }
