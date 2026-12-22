@@ -33,17 +33,23 @@ object Stats {
     @Volatile private var exemptAt = 0L
 
     /** İş/ders oturumlarında geçen süre, uygulama başına (ms). 15 sn önbellek. */
+    private val closedWork = HashMap<String, Long>()
+
     fun workUsed(ctx: Context): Map<String, Long> {
         val now = System.currentTimeMillis()
-        if (now - exemptAt < 15_000) return exemptCache
+        if (now - exemptAt < 30_000) return exemptCache
         val m = HashMap<String, Long>()
         if (Usage.granted(ctx)) {
             for ((pkg, s, e) in Db.workSessions()) {
                 val end = minOf(e, now)
                 if (end <= s) continue
-                val ms = Usage.range(ctx, s, end).perApp[pkg] ?: 0L
+                // biten oturum bir daha değişmez: bir kez sorulur (her seferinde kullanım kaydını taramak servisi yoruyordu)
+                val key = "$pkg|$s|$e"
+                val ms = if (e <= now) closedWork.getOrPut(key) { Usage.range(ctx, s, end).perApp[pkg] ?: 0L }
+                    else Usage.range(ctx, s, end).perApp[pkg] ?: 0L
                 m[pkg] = (m[pkg] ?: 0L) + ms
             }
+            if (closedWork.size > 200) closedWork.clear()
         }
         exemptCache = m; exemptAt = now
         return m

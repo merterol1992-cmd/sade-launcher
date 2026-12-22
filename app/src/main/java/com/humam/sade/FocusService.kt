@@ -95,13 +95,14 @@ class FocusService : AccessibilityService() {
             fun step(n: String, f: () -> Unit) { val s = System.nanoTime(); runCatching { f() }; parts += n to (System.nanoTime() - s) }
             step("pencere") { verifyFg(null) }
             step("kural") { check() }
+            val inner = checkParts.filter { it.second > 5_000_000L }.sortedByDescending { it.second }.take(2).joinToString("+") { "${it.first} ${it.second / 1_000_000}" }
             step("uyarı") { nudges() }
             step("tarayıcı") { current?.let { p -> if (p in Oturum.URL_BAR && web != null) { webAccount(); webEval(p) } } }
             step("koç") { Koc.tick(this@FocusService, current, fgSince, (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) }
             current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             // ekran kapalıyken dakikada bir yeter (pil)
             val on = runCatching { (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
-            Yuk.add(System.nanoTime() - t0, false) { "kontrol: " + parts.filter { it.second > 5_000_000L }.sortedByDescending { it.second }.take(2).joinToString(", ") { "${it.first} ${it.second / 1_000_000}" } }
+            Yuk.add(System.nanoTime() - t0, false) { "kontrol: " + (if (inner.isNotEmpty()) "[$inner] " else "") + parts.filter { it.second > 5_000_000L }.sortedByDescending { it.second }.take(2).joinToString(", ") { "${it.first} ${it.second / 1_000_000}" } }
             handler.postDelayed(this, if (on) 5000 else 60_000)
         }
     }
@@ -648,7 +649,11 @@ class FocusService : AccessibilityService() {
     private fun imePackage(): String? =
         Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
 
+    /** Son kural kontrolünün adımları (yük kaydında hangi adımın sürdüğü) */
+    private val checkParts = ArrayList<Pair<String, Long>>(6)
+
     fun check() {
+        checkParts.clear()
         try { checkInner() } catch (e: Exception) { lastError = e.toString() }
     }
 
@@ -659,8 +664,11 @@ class FocusService : AccessibilityService() {
             if (root == null || root in homePkgs || root == "com.android.systemui") return
             inRecents = false
         }
+        var t = System.nanoTime()
+        fun lap(n: String) { val x = System.nanoTime(); checkParts += n to (x - t); t = x }
         val active = Policy.current()
         applyMode(active.mode)
+        lap("mod")
 
         val pkg = current
         if (pkg == null || pkg == packageName) {
@@ -671,6 +679,7 @@ class FocusService : AccessibilityService() {
         applyGray(active.mode, pkg)
 
         val d = Policy.decide(this, pkg)
+        lap("karar")
         // akıllı oturum bitti: önce oturumun içinde yoklama (en çok iki kez), sonra olağan bekleme ekranı
         // gece mesajlaşma (WhatsApp gibi): 5 dk dolunca kapı yerine vicdan kartı; gecelik toplam dolunca olağan bekleme
         if (d is Policy.Decision.Friction && Kapi.nightMsg(pkg) && Kapi.pureOpen(pkg) && !Kapi.pureFree(pkg)) {
@@ -708,8 +717,8 @@ class FocusService : AccessibilityService() {
                 // tarayıcı: odak saatinde uzun oturumda yoklama
                 if (pkg in Oturum.BROWSERS && browserNextAsk > 0 && System.currentTimeMillis() >= browserNextAsk && Oturum.focusNow() && !Oturum.strictNow())
                     showCheckin(pkg, browser = true)
-                updateBar(pkg)
-                remind(pkg)
+                updateBar(pkg); lap("çubuk")
+                remind(pkg); lap("hatırlatma")
                 if (!counterRunning && counted(pkg)) { counterRunning = true; handler.post(counterTick) }
             }
         }
