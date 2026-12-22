@@ -102,7 +102,7 @@ class EkranTest : DbTestBase() {
         assertEquals(10, Yol.autoCount()); Mazeret.past(2, 1); assertEquals(8, Db.flagInt("kaza")); assertEquals(5, Yol.autoCount())
         Yol.clearAuto(); assertEquals("elle eklenen kalır", 3, Db.flagInt("kaza")); assertEquals(0, Yol.autoCount())
         Mazeret.start(Gun.startMs() - 86_400_000L, false)
-        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val y = YolPage(a); a.setContentView(y.view); y.refresh(); idle(); (y.view as android.widget.ScrollView).scrollTo(0, 900); shot(a, "yol_namaz")
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val y = YolPage(a); a.setContentView(y.view); y.refresh(); idle(); run { var t = 0; var v: View = findText(y.view, "Namaz ayarları")!!; while (v !== y.view) { t += v.top; v = v.parent as View }; (y.view as android.widget.ScrollView).scrollTo(0, t - 200) }; idle(); shot(a, "yol_namaz")
         assertTrue(!texts(y.view).lowercase().contains("mazeret")); assertTrue(findText(y.view, "Namaz ayarları") != null); Mazeret.end()
     }
 

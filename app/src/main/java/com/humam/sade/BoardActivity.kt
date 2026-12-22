@@ -338,13 +338,13 @@ class BoardEditor(
         icon("undo", "Geri al") { canvasView.undo() }
         icon("redo", "İleri al") { canvasView.redo() }
         icon("shape", "Şekil", { canvasView.mode in BoardView.SHAPES }) { if (canvasView.mode !in BoardView.SHAPES) setMode(lastShape); shapeMenu(it) }
+        icon("text", "Yazı ekle: panoya ya da resmin üstüne", { canvasView.mode == BoardView.TEXT }) {
+            setMode(BoardView.TEXT); if (!Db.flag("textTip")) { Db.setFlag("textTip", true); a.toast("Yazının geleceği yere dokun") }
+        }
         icon("select", "Seç: kutu çizerek", { canvasView.mode == BoardView.SELECT }) { setMode(BoardView.SELECT) }
         icon("move", "Taşı", { canvasView.mode == BoardView.MOVE }) { setMode(BoardView.MOVE) }
         icon("fill", "Boya kovası", { canvasView.mode == BoardView.FILL }) { setMode(BoardView.FILL); fillMenu(it) }
         icon("pad", "Yazma alanı: büyük yaz, küçük yerleşsin", { pad != null }) { togglePad() }
-        icon("text", "Yazı ekle: panoya ya da resmin üstüne", { canvasView.mode == BoardView.TEXT }) {
-            setMode(BoardView.TEXT); if (!Db.flag("textTip")) { Db.setFlag("textTip", true); a.toast("Yazının geleceği yere dokun") }
-        }
         // seyrek kullanılanlar tek düğmede, adlarıyla
         icon("plus", "Ekle: not, resim, el yazısını çevir") {
             a.choose("Panoya ekle", listOf("Yazı (resmin üstüne de)", "Not kâğıdı", "Resim", "El yazısını metne çevir (Google Lens)")) { w -> when (w) { 0 -> { setMode(BoardView.TEXT); a.toast("Yazının geleceği yere dokun") }; 1 -> editNote(null); 2 -> pickImage(); else -> Yazi.start(a, allInk()) } }
