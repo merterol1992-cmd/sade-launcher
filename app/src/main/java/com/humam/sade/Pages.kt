@@ -179,12 +179,9 @@ class TasksPage(private val a: Activity) {
                             when (w) { 0 -> { Db.setFlag("tgCol_inbox", !col); refresh() }; 1 -> sortSections("inbox"); else -> { inboxShown = false; refresh() } }
                         }
                     }
-                    if (col) return@inbox
+                    if (col || items.isEmpty()) return@inbox
                     val ic = cardBox()
-                    if (items.isEmpty()) ic.addView(a.label("Aklına geleni ana ekrandaki ampulle ya da bildirim panelindeki \"Fikir\" kutucuğuyla yakala; burada ayıkla.", 14f, Look.dim).apply {
-                        setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { FikirActivity.open(a) }
-                    })
-                    else {
+                    run {
                         // her fikre dokun: göreve, bugüne, panoya ya da sohbet konularına taşı; düzenle; sil
                         val old = System.currentTimeMillis() - 7 * 86_400_000L
                         val shown = if (inboxAll) items else items.take(5)
@@ -1000,8 +997,8 @@ class HistView(ctx: Context, private val hours: LongArray) : View(ctx) {
     private val bar = Paint().apply { color = if (Look.colored) Look.accent else Look.gray; alpha = if (Look.colored) 150 else 255; isAntiAlias = true }
     private val now = Paint().apply { color = Look.fg; isAntiAlias = true }
     private val txt = Paint().apply {
-        color = Look.dim; isAntiAlias = true
-        textSize = 10f * ctx.resources.displayMetrics.scaledDensity
+        color = Look.gray; isAntiAlias = true
+        textSize = 10.5f * ctx.resources.displayMetrics.scaledDensity
     }
     private val cur = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
 

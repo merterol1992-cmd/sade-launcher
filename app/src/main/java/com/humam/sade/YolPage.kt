@@ -87,7 +87,7 @@ class YolPage(private val a: Activity) {
                 addView(a.label(t, 13f, G).apply {
                     setPadding(a.dp(12), a.dp(7), a.dp(12), a.dp(7)); background = KartPage.round(a, 14, 0, Look.cardStroke)
                     setOnClickListener { a.buzz(); a.startActivity(Intent(a, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, k)) }
-                })
+                }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = a.dp(8) })
         }) })
 
 

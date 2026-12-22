@@ -428,7 +428,7 @@ class SettingsActivity : PageActivity() {
 
     /** Ayarlar'ın ana sayfasındaki dört gruptan biri: kart, başlığına dokununca açılır */
     private fun hubGroup(id: String, t: String, sub: String, build: () -> Unit) {
-        val k = "hub_$id"; val open = Db.flag(k, id == "gun")
+        val k = "hub_$id"; val open = Db.flag(k)
         lateinit var box: LinearLayout; lateinit var ok: TextView; lateinit var st: TextView
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = cardBg(18); setPadding(dp(18), dp(4), dp(18), dp(4)) }
         card.addView(LinearLayout(this).apply {

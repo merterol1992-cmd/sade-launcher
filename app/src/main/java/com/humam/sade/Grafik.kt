@@ -47,7 +47,7 @@ class DaysView(ctx: Context, private val values: List<Long>, private val labels:
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.gray }
     private val last = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (Look.colored) Look.accent else Look.fg }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.dim; strokeWidth = ctx.resources.displayMetrics.density; pathEffect = android.graphics.DashPathEffect(floatArrayOf(8f, 6f), 0f) }
-    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.dim; textAlign = Paint.Align.CENTER; textSize = 10f * ctx.resources.displayMetrics.scaledDensity }
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.gray; textAlign = Paint.Align.CENTER; textSize = 10.5f * ctx.resources.displayMetrics.scaledDensity }
 
     override fun onDraw(c: Canvas) {
         val n = values.size; if (n == 0) return
