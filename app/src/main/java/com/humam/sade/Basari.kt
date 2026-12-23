@@ -18,9 +18,9 @@ object Basari {
         Rozet("vaz10", "İlk adımlar", "Bekleme ekranında 10 kez vazgeçtin") { Db.flagInt("cancelTotal") >= 10 },
         Rozet("vaz50", "İrade", "50 kez vazgeçtin", 2) { Db.flagInt("cancelTotal") >= 50 },
         Rozet("vaz200", "Nefse hâkim", "200 kez vazgeçtin", 1) { Db.flagInt("cancelTotal") >= 200 },
-        Rozet("seri3", "Üç gün", "3 gün üst üste sınırında kaldın") { Stats.streak(it) >= 3 },
-        Rozet("seri7", "Bir hafta", "7 gün üst üste sınırında kaldın", 0) { Stats.streak(it) >= 7 },
-        Rozet("seri30", "Bir ay", "30 gün üst üste sınırında kaldın", 3) { Stats.streak(it) >= 30 },
+        Rozet("seri3", "Üç gün", "3 gün üst üste günlük telefon süreni aşmadın") { Stats.streak(it) >= 3 },
+        Rozet("seri7", "Bir hafta", "7 gün üst üste günlük telefon süreni aşmadın", 0) { Stats.streak(it) >= 7 },
+        Rozet("seri30", "Bir ay", "30 gün üst üste günlük telefon süreni aşmadın", 3) { Stats.streak(it) >= 30 },
         Rozet("reels0", "Kısa videosuz gün", "Kısa video izlediğin günlerden sonra hiç izlemediğin bir gün") {
             val y = Reels.sum("reels", 2) - Reels.today()          // dün
             y == 0 && Reels.sum("reels", 8) - Reels.sum("reels", 2) > 0

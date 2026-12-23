@@ -553,12 +553,14 @@ object Smart {
             val tgt = if (k == Auto.SOCIAL || k == Auto.VIDEO) p.socialMin else if (k == Auto.GAME && p.gameMin > 0) p.gameMin else Plan.target(k)
             val floor = max(Plan.MIN_FLOOR, r5(tgt * st.avg.toDouble() / maxOf(1, kindAvg[k] ?: 1)))
             val c = prevLim[st.pkg] ?: 0
-            val ok = week7.count { it.min(st.pkg) <= (if (c > 0) c else st.avg) }
+            // iş/ders oturumu haktan düşmez: haftanın değerlendirmesi de yalnız boş vakti sayar
+            val fa = if (a.raw.isEmpty()) st.avg else a.raw.sumOf { it.free(st.pkg) } / a.raw.size
+            val ok = week7.count { it.free(st.pkg) <= (if (c > 0) c else fa) }
             val (to, v) = when {
-                c <= 0 -> if (st.avg <= floor) floor to "hedefte" else max(floor, r5(st.avg * (1 - pct))) to "ilk adım"
+                c <= 0 -> if (fa <= floor) floor to "hedefte" else max(floor, r5(fa * (1 - pct))) to "ilk adım"
                 ok >= 5 -> max(floor, c - max(5, r5(c * pct))).let { it to if (it == c) "hedefte" else "bir adım ileri" }
                 ok >= 3 -> c to "aynı hakla tekrar"
-                else -> min(max(c, st.avg), c + max(5, r5(c * pct / 2))) to "bir adım geri"
+                else -> min(max(c, fa), c + max(5, r5(c * pct / 2))) to "bir adım geri"
             }
             appsJ.put(JSONObject().put("p", st.pkg).put("from", c).put("to", to).put("v", v).put("avg", st.avg).put("ok", ok))
         }
@@ -626,7 +628,7 @@ object Smart {
         var ok = 0; var all = 0
         for (i in 0 until apps.length()) apps.getJSONObject(i).let { o ->
             val lim = o.optInt("to"); if (lim <= 0) return@let
-            all += week7.size; ok += week7.count { it.min(o.getString("p")) <= lim }
+            all += week7.size; ok += week7.count { it.free(o.getString("p")) <= lim }
         }
         // ölçülecek hak yoksa başarı kanıtı da yok: plan kendiliğinden sıkılaşmaz
         if (all == 0) return cur

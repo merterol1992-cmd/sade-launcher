@@ -295,8 +295,9 @@ class StoryActivity : BaseActivity() {
 
         // 10 · seri
         if (granted) {
-            val st = Stats.streak(this)
-            if (st >= 2) slides += Slide(c(3), "SERİ", "$st gün", "Üst üste $st gündür sınırında kaldın. Ben de olsam böyle yapardım; bırakma.")
+            // geçmiş günün hikâyesinde bugün sayılmaz
+            val st = if (off == 0) Stats.streak(this) else Stats.baseStreak(this)
+            if (st >= 2) slides += Slide(c(3), "TELEFON SÜRESİ", "$st gün", "$st gündür üst üste günlük süre sınırını aşmadın: sosyal medya, video ve oyunda kendi hakkının içinde kaldın. Böyle devam.")
         }
 
         // 11 · niyet: seçili olan görünür, değiştirilebilir

@@ -60,7 +60,9 @@ object Rhythm {
             }
             val op = JSONObject()
             for ((p, c) in t.opens) if (Auto.kindOf(p) in Plan.KINDS) op.put(p, c)
-            day.put("_o", op).put("_u", t.unlocks)
+            val wk = JSONObject()
+            for ((p, ms) in Stats.workIn(ctx, s, cal.timeInMillis)) if (ms >= 60_000L) wk.put(p, (ms / 60_000).toInt())
+            day.put("_o", op).put("_u", t.unlocks).put("_w", wk)
             o.put(key, day)
         }
         cal.timeInMillis = System.currentTimeMillis(); cal.add(Calendar.DAY_OF_MONTH, -(KEEP_DAYS + 2))
@@ -72,7 +74,11 @@ object Rhythm {
 
     /** dayIndex: Pazartesi 0 … Pazar 6; ago: kaç gün önce (1 = dün) */
     class DayData(val dayIndex: Int, val ago: Int, val apps: Map<String, IntArray>,
-                  val opens: Map<String, Int> = emptyMap(), val unlocks: Int = 0) {
+                  val opens: Map<String, Int> = emptyMap(), val unlocks: Int = 0,
+                  /** İş/ders oturumunda geçen dakika */
+                  val work: Map<String, Int> = emptyMap()) {
+        /** Haktan sayılan dakika: iş/ders hariç */
+        fun free(p: String) = (min(p) - (work[p] ?: 0)).coerceAtLeast(0)
         fun min(p: String) = apps[p]?.sum() ?: 0
         fun minIn(p: String, from: Int, to: Int): Int { val h = apps[p] ?: return 0; return (from until to).sumOf { h[it] } }
     }
@@ -90,7 +96,8 @@ object Rhythm {
             for (p in day.keys()) { if (p.startsWith("_")) continue; val h = day.getJSONArray(p); m[p] = IntArray(24) { h.optInt(it) } }
             val op = HashMap<String, Int>()
             day.optJSONObject("_o")?.let { j -> for (p in j.keys()) op[p] = j.optInt(p) }
-            out += DayData(Policy.dayIndex(cal), ((now - d.time) / 86_400_000L).toInt(), m, op, day.optInt("_u"))
+            out += DayData(Policy.dayIndex(cal), ((now - d.time) / 86_400_000L).toInt(), m, op, day.optInt("_u"),
+                day.optJSONObject("_w")?.let { j -> j.keys().asSequence().associateWith { j.optInt(it) } } ?: emptyMap())
         }
         return out.sortedBy { it.ago }
     }

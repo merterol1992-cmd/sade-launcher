@@ -55,6 +55,17 @@ object Stats {
         return m
     }
 
+    /** Geçmiş bir aralıkta iş/ders oturumlarında geçen süre (ms) */
+    fun workIn(ctx: Context, from: Long, to: Long): Map<String, Long> {
+        val m = HashMap<String, Long>()
+        for ((pkg, s, e) in Db.workBetween(from, to)) m[pkg] = (m[pkg] ?: 0L) + (Usage.range(ctx, maxOf(s, from), minOf(e, to)).perApp[pkg] ?: 0L)
+        return m
+    }
+
+    /** İş/ders süresi çıkarılmış kullanım: sınırlar yalnız boş vakti sayar */
+    fun net(perApp: Map<String, Long>, work: Map<String, Long>): Map<String, Long> =
+        if (work.isEmpty()) perApp else perApp.mapValues { (p, ms) -> (ms - (work[p] ?: 0L)).coerceAtLeast(0L) }
+
     fun workUsedTotal(ctx: Context): Long = workUsed(ctx).values.sum()
 
     /** Bugün bir kategoride geçen süre (ms); iş/ders oturumları hariç. */
@@ -99,9 +110,9 @@ object Stats {
     }
 
     /** Bugün seriyi bozan sınırlar (arka planda çağır) */
-    fun oversToday(ctx: Context): List<String> = overs(ctx, Usage.today(ctx).perApp)
+    fun oversToday(ctx: Context): List<String> = overs(ctx, net(Usage.today(ctx).perApp, workUsed(ctx)))
 
-    private fun limitsKey(): String = "v2/" + Auto.CATS.joinToString(",") { "${Db.catLimit(it)}" } + "/" + Db.dailyGoal
+    private fun limitsKey(): String = "v3/" + Auto.CATS.joinToString(",") { "${Db.catLimit(it)}" } + "/" + Db.dailyGoal
 
     /**
      * Dünden geriye ardışık "hedef altında" gün sayısı; günde bir kez hesaplanıp saklanır.
@@ -117,7 +128,7 @@ object Stats {
             val s = dayStart(back)
             val day = Usage.range(ctx, s, s + 24 * 3600_000L)
             if (day.total == 0L) break // kayıt yok (telefon yeni / kayıt silinmiş)
-            if (!dayOk(day.perApp)) break
+            if (!dayOk(net(day.perApp, workIn(ctx, s, s + 24 * 3600_000L)))) break
             n++
         }
         Db.setFlagStr("streakKey", key)
@@ -128,7 +139,7 @@ object Stats {
     /** Bugün hedefin altındaysa bugünü de sayar. */
     fun streak(ctx: Context): Int {
         val base = baseStreak(ctx)
-        return if (dayOk(Usage.today(ctx).perApp)) base + 1 else 0
+        return if (dayOk(net(Usage.today(ctx).perApp, workUsed(ctx)))) base + 1 else 0
     }
 
     /** Tahmini kazanılan dakika: vazgeçme × ortalama seçilen oturum (yoksa 5 dk). */
@@ -149,7 +160,7 @@ object Stats {
         if (!Usage.granted(ctx)) return null
         val base = if (Db.flagStr("streakKey").startsWith(Db.today())) Db.flagInt("streakVal") else 0
         val parts = mutableListOf<String>()
-        if (base > 0) parts += "$base günlük serin var"
+        if (base > 0) parts += "$base gündür süreni aşmadın"
         val k = Auto.kindOf(pkg)
         if (k != Auto.NONE && Db.catLimit(k) > 0) {
             parts += "${Auto.kindName(k).lowercase(Locale("tr"))} hakkı: ${catTodayMs(ctx, k) / 60_000} / ${Db.catLimit(k)} dk"

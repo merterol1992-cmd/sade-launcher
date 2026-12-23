@@ -247,6 +247,9 @@ object Koc {
                 val vk = if (g.key.startsWith("namaz")) g.key.removePrefix("namaz").toIntOrNull() else null
                 val idx = intArrayOf(0, 2, 3, 4, 5)
                 val due = when {
+                    p >= g.target -> false                 // hedef tuttu: her akşam yeniden hatırlatma
+                    g.key == "oruc" -> false               // oruç, bir akşam önce kendi hatırlatmasıyla gelir
+                    vk == 0 && Mazeret.active -> false
                     vk == 0 -> min in (t[5] + 45) until (23 * 60 + 30)                       // sabah: bir gece önce
                     vk != null -> min in (t[idx[vk]] + 15) until (if (vk == 4) 23 * 60 + 30 else t[idx[vk + 1]]) && !Yol.day().optBoolean("f$vk") && !Yol.day().optBoolean("m$vk")
                     else -> min in (t[4] + 30) until (23 * 60) && !Rehber.doneOn(g.key, Yol.day())
@@ -311,7 +314,8 @@ object Koc {
                 val inThird = if (third < t[0]) min in third until t[0] else (min >= third || min < t[0])
                 if (inThird && send(ctx, "duaGece", false, "Gecenin son üçte biri", "Rabbimiz: \"Bana dua eden yok mu, kabul edeyim\" buyurur. (Buhârî, Teheccüd 14)$dEk", duaIntent)) return
             }
-            if (evening && Yol.on("oruc") && (dow == Calendar.SUNDAY || dow == Calendar.WEDNESDAY) && !fired("orucH")) {
+            if (evening && Yol.on("oruc") && (dow == Calendar.SUNDAY || dow == Calendar.WEDNESDAY) && !fired("orucH") &&
+                !Mazeret.active && Yol.hijri(1).let { (d, m, _) -> Yol.nafileOlur(d, m) }) {
                 if (send(ctx, "orucH", false, "Yarın ${if (dow == Calendar.SUNDAY) "pazartesi" else "perşembe"}: sünnet oruç günü",
                         "Ameller pazartesi ve perşembe günleri arz edilir; amelimin oruçluyken arz edilmesini isterim. (Tirmizî, Savm 44) Sahur için alarmını kur.")) return
             }
@@ -367,7 +371,7 @@ object Koc {
         }
 
         // ---- cuma sabahı
-        if (c.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY && min in 7 * 60 until 11 * 60 && !fired("cuma")) {
+        if (c.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY && min in 7 * 60 until 11 * 60 && !fired("cuma") && !Mazeret.active) {
             if (send(ctx, "cuma", false, "Cuma", "Gusül, Kehf sûresi, bol salavat ve cumaya erken gitmek.")) return
         }
 
@@ -428,7 +432,7 @@ object Koc {
             val today = Stats.distractToday(ctx) / 60_000
             val y = runCatching { Plan.day(ctx, 1).byKind.filterKeys { it in Plan.KINDS }.values.sum() }.getOrDefault(0)
             if (y >= 30 && today <= y * 0.8) {
-                if (send(ctx, "good", false, "Dünden ${y - today} dk az", if (dava) listOf("Aferin. Kazandığın vakit emanet; akşamın kalanı ailene ve kendine.", "Maşallah, dünden iyisin. Allah bereket versin.", "Ben de olsam böyle yapardım. Akşamın hayırlı olsun.").random() else "Aferin. Akşamın kalanı senin.")) return
+                if (send(ctx, "good", false, "Şu ana kadar dünden ${y - today} dk az", if (dava) listOf("Aferin. Kazandığın vakit emanet; akşamın kalanı ailene ve kendine.", "Maşallah, dünden iyisin. Allah bereket versin.", "Güzel gidiyor. Akşamın hayırlı olsun.").random() else "Aferin. Akşamın kalanı senin.")) return
             }
         }
 
@@ -538,9 +542,11 @@ object Koc {
             ctx, if (isYol(key)) 81 else 79, (open ?: route(ctx, key)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val b = Notification.Builder(ctx, if (important) CH_NAMAZ else CH)
+        // önemli = günlük sınıra takılmaz; ama yalnız namaz bildirimleri alarm sayılır (Hikâyem Rahatsız Etmeyin'i aşmasın)
+        val alarm = important && key != "hikaye"
+        val b = Notification.Builder(ctx, if (alarm) CH_NAMAZ else CH)
             .setSmallIcon(R.drawable.ic_bell)
-            .setCategory(if (important) Notification.CATEGORY_ALARM else Notification.CATEGORY_RECOMMENDATION)
+            .setCategory(if (alarm) Notification.CATEGORY_ALARM else Notification.CATEGORY_RECOMMENDATION)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))

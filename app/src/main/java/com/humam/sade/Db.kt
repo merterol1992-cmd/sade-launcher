@@ -424,13 +424,22 @@ object Db {
         }
     }
 
+    /** İş/ders oturumlarının geçmişi (62 gün, ayrı dosyada): haftalık plan ve seri bu süreyi haktan düşmesin diye */
+    private fun workHist() = appCtx.getSharedPreferences("is_gecmis", Context.MODE_PRIVATE)
+    fun workBetween(from: Long, to: Long): List<Triple<String, Long, Long>> = workHist().all.mapNotNull { (k, v) ->
+        val s = k.substringBefore(',').toLongOrNull() ?: return@mapNotNull null; val e = v as? Long ?: return@mapNotNull null
+        if (e > from && s < to && e > s) Triple(k.substringAfter(','), s, e) else null
+    }
+
     fun addWorkSession(pkg: String, start: Long, end: Long) {
+        workHist().let { h -> h.edit().apply { h.all.forEach { (k, v) -> if ((v as? Long ?: 0L) < start - 62 * 86_400_000L) remove(k) }; putLong("$start,$pkg", end) }.apply() }
         val list = workSessions() + Triple(pkg, start, end)
         sp.edit().putString("wsDay", today()).putString("ws", list.joinToString(";") { "${it.first},${it.second},${it.third}" }).apply()
     }
 
     /** Oturum erken biterse (çıkış, yeni oturum) planlanan bitişi kısalt. */
     fun closeWorkSession(pkg: String, at: Long) {
+        workBetween(at, at + 1).filter { it.first == pkg }.forEach { workHist().edit().putLong("${it.second},$pkg", at).apply() }
         val list = workSessions().map { if (it.first == pkg && it.third > at && it.second < at) Triple(it.first, it.second, at) else it }
         sp.edit().putString("wsDay", today()).putString("ws", list.joinToString(";") { "${it.first},${it.second},${it.third}" }).apply()
     }

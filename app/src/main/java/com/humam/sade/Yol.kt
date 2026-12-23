@@ -66,7 +66,17 @@ object Yol {
     fun flag(k: String, d: Boolean = true) = sp.getBoolean("on_$k", d)
     fun setFlag(k: String, v: Boolean) = sp.edit().putBoolean("on_$k", v).apply()
     fun num(k: String, d: Int) = sp.getInt("n_$k", d)
-    fun setNum(k: String, v: Int) = sp.edit().putInt("n_$k", v).apply()
+    fun setNum(k: String, v: Int) { keepOldGoal(k, v); sp.edit().putInt("n_$k", v).apply() }
+
+    /** Sayfa hedefi büyürse geçmiş günler o günkü hedefle değerlendirilir: "artıralım mı"ya evet demek seriyi bozmasın */
+    private fun keepOldGoal(k: String, v: Int) {
+        val (f, old) = when (k) { "kuranGoal" -> "kuran" to kuranGoal; "mealGoal" -> "meal" to mealGoal; "kitapGoal" -> "kitap" to kitapGoal; else -> return }
+        if (v <= old) return
+        val e = sp.edit()
+        for (i in 1..60) { val key = dayKey(i); val o = day(key); if (o.optInt(f) > 0 && !o.has("g_$f")) e.putString("d_$key", o.put("g_$f", old).toString()) }
+        e.apply()
+    }
+    private fun goalOf(f: String, cur: Int, o: JSONObject) = minOf(cur, o.optInt("g_$f", cur))
     fun text(k: String, d: String = "") = sp.getString("t_$k", d) ?: d
     fun setText(k: String, v: String) = sp.edit().putString("t_$k", v).apply()
 
@@ -315,11 +325,11 @@ object Yol {
         "namaz" -> (0..4).filter { Ahiret.vakitOn(it) && !o.optBoolean("m$it") }.let { l -> if (l.isEmpty()) null else l.all { o.optBoolean("f$it") } }
         "sunnet" -> (5 - Mazeret.count(o)).let { n -> if (n == 0) null else (0..4).count { o.optBoolean("s$it") } >= minOf(3, n) }
         // mazeretli günde okuma mezhebe göre değişir: okunduysa sayılır, okunmadıysa eksik sayılmaz
-        "kuran" -> if (o.optInt("kuran") >= kuranGoal) true else if (Mazeret.count(o) == 5) null else false
-        "meal" -> o.optInt("meal") >= mealGoal
+        "kuran" -> if (o.optInt("kuran") >= goalOf("kuran", kuranGoal, o)) true else if (Mazeret.count(o) == 5) null else false
+        "meal" -> o.optInt("meal") >= goalOf("meal", mealGoal, o)
         "zikir" -> zikirItems().withIndex().all { (i, z) -> o.optInt("z$i") >= z.second }
         "hadis" -> o.optBoolean("hadis")
-        "kitap" -> o.optInt("kitap") >= kitapGoal
+        "kitap" -> o.optInt("kitap") >= goalOf("kitap", kitapGoal, o)
         "arapca" -> o.optBoolean("arapca")
         "ezber" -> o.optBoolean("ezber")
         "icten" -> o.optBoolean("icten")
@@ -469,6 +479,9 @@ object Yol {
     }
 
     fun hijriText(): String = hijri().let { (d, m, y) -> "$d ${HIJRI_MONTHS[m]} $y" }
+
+    /** Hicri gün/ay pazartesi-perşembe hatırlatmasına uygun mu: Ramazan'da (zaten farz) ve oruç tutulmayan bayram günlerinde değil */
+    fun nafileOlur(d: Int, m: Int) = !(m == 8 || (m == 9 && d == 1) || (m == 11 && d in 10..13))
 
     /** Bugünün oruç notu: farz, sünnet, yasak günler. */
     fun orucNote(): String? {
