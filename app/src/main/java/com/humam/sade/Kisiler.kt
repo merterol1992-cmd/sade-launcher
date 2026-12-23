@@ -15,8 +15,18 @@ object Kisiler {
 
     fun granted(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
-    /** Arama satırında izin daveti gösterilsin mi */
-    fun offer(ctx: Context) = Db.flag("kisiAra", true) && !granted(ctx) && !Db.flag("kisiRed")
+    /** Arama satırında izin daveti gösterilsin mi. Daha önce reddeden, yalnız aradığı ada uyan uygulama yokken görür. */
+    fun offer(ctx: Context, noApp: Boolean) = Db.flag("kisiAra", true) && !granted(ctx) && (noApp || !Db.flag("kisiRed"))
+
+    private var askAt = 0L
+    fun ask(a: android.app.Activity) { askAt = android.os.SystemClock.uptimeMillis(); a.requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 41) }
+    /** İzin penceresi hiç açılmadan ret geldiyse (kalıcı ret) telefonun uygulama ayarı açılır; yoksa düğme işe yaramıyor görünür */
+    fun denied(a: android.app.Activity) {
+        Db.setFlag("kisiRed", true)
+        if (android.os.SystemClock.uptimeMillis() - askAt > 600) return
+        a.toast("İzinler › Kişiler › İzin ver")
+        a.safeStart(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", a.packageName, null)))
+    }
 
     fun stale() = System.currentTimeMillis() - loadedAt > 5 * 60_000L
 
@@ -42,7 +52,8 @@ object Kisiler {
             }
         }
         list = out.values.toList()
-        loadedAt = System.currentTimeMillis()
+        // boş ya da okunamadıysa bir sonraki aramada yeniden denenir
+        loadedAt = if (out.isEmpty()) 0L else System.currentTimeMillis()
     }
 
     /** Ada (her kelimenin başı önce) ya da en az 3 rakamla numaraya göre */

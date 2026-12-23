@@ -275,7 +275,7 @@ object Arama {
     fun pickContact(a: Activity, onPick: (Kisiler.Kisi) -> Unit) {
         if (!Kisiler.granted(a)) {
             a.toast("Rehbere erişim izni ver, sonra yeniden dokun")
-            a.requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 41)
+            Kisiler.ask(a)
             return
         }
         if (Kisiler.list.isEmpty() || Kisiler.stale()) Kisiler.load(a)

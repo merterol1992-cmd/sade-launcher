@@ -124,6 +124,16 @@ class EkranTest : DbTestBase() {
         assertEquals("text", Board.from(Board(1, "x").apply { items += BItem(1, "text", 0f, 0f, 1f, 1f, "a") }.toJson()).items[0].type)
     }
 
+    /** Rehber izni yokken arama sessiz kalmaz: daveti gösterir; kalıcı rette dokununca telefonun ayarı açılır */
+    @Test fun kisiIzni() {
+        val app = org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()); app.denyPermissions(android.Manifest.permission.READ_CONTACTS)
+        Db.setFlag("kisiAra", true); Db.setFlag("kisiRed", false); assertTrue(Kisiler.offer(ctx, false))
+        Db.setFlag("kisiRed", true); assertTrue(!Kisiler.offer(ctx, false)); assertTrue(Kisiler.offer(ctx, true))
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); Kisiler.ask(a); Kisiler.denied(a)
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, org.robolectric.Shadows.shadowOf(a).nextStartedActivity.let { if (it.action == android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS) it else org.robolectric.Shadows.shadowOf(a).nextStartedActivity }.action)
+        app.grantPermissions(android.Manifest.permission.READ_CONTACTS); assertTrue(!Kisiler.offer(ctx, true)); Db.setFlag("kisiRed", false)
+    }
+
     @Test fun oneriler() {
         assertTrue(BildirimOneri.oner(20, 0, 5)); assertTrue(!BildirimOneri.oner(20, 1, 5)); assertTrue(!BildirimOneri.oner(20, 0, 60)); assertTrue(!BildirimOneri.oner(9, 0, 0)); assertTrue(BildirimOneri.protectedPkg("com.ziraat.ziraatmobil"))
         assertEquals(0, Smart.stageFor(0, 1, 2)); assertEquals(3, Smart.stageFor(2, 2, 2)); assertEquals(2, Smart.stageFor(1, 1, 2)); assertEquals(0, Smart.stageFor(0, 0, 1))

@@ -984,7 +984,7 @@ class SettingsActivity : PageActivity() {
         toggle("Görevler sayfası", Db.featTasks) { Db.featTasks = it }
         toggle("Biten işler ertesi gün arşive", Db.autoArchive) { Db.autoArchive = it }
         toggle("Aramada tek sonuç kalınca otomatik aç", Db.autoOpen) { Db.autoOpen = it }
-        toggle("Aramada kişileri de göster", Db.flag("kisiAra", true)) { Db.setFlag("kisiAra", it); if (it) { Db.setFlag("kisiRed", false); if (!Kisiler.granted(this)) requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 41) } }
+        toggle("Aramada kişileri de göster", Db.flag("kisiAra", true)) { Db.setFlag("kisiAra", it); if (it) { Db.setFlag("kisiRed", false); if (!Kisiler.granted(this)) Kisiler.ask(this) } }
 
         section("Sayfalar")
         note("Ana ekrandan sağa sola kaydırınca sırayla bu sayfalar gelir. Oklarla sırayı değiştir, anahtarla gizle. Ana ekran hep açık.")
@@ -1264,6 +1264,7 @@ class SettingsActivity : PageActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 41 && !Kisiler.granted(this)) Kisiler.denied(this)
         if (requestCode == 7 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) fetchLocation()
         if (requestCode == 9) { if (grantResults.firstOrNull() == PackageManager.PERMISSION_DENIED) Db.setFlag("notifDenied", true); if (page != "setup") recreate() else renderSetup() }
     }

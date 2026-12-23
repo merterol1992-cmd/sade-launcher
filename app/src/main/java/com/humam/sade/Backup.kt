@@ -26,7 +26,9 @@ import java.util.zip.ZipOutputStream
 object Backup {
     private val PREFS = arrayOf("sade", "yol", "kartlar", "okuma_ink", "gunluk")
     /** Geri yüklenmeyecek anlık durumlar */
-    private val SKIP = setOf("appliedMode", "dndByUs", "ovMode", "ovUntil", "silUntil", "silStart", "silSohbet")
+    private val SKIP = setOf("appliedMode", "dndByUs", "ovMode", "ovUntil", "silUntil", "silStart", "silSohbet",
+        // izin durumu telefona aittir, yedekle taşınmaz
+        "kisiRed", "kisiSorildi")
     const val FOLDER = "SadeceTelefon"
     private const val KEEP = 7
 

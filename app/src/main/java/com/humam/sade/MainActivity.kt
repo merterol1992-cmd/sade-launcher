@@ -265,6 +265,7 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        loadKisiler()   // izin telefonun ayarından verilip dönülmüş olabilir
         Veli.migrate()
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
         // güncellemeyle gelenler: kurulumu önceden bitirmiş olana bir kez kısa "Yeniler" turu
@@ -1131,7 +1132,7 @@ class MainActivity : BaseActivity() {
             is WebSearch -> webSearch(r.q)
             is Kisiler.Kisi -> kisiMenu(r)
             is HiddenPin -> withParent("Gizli uygulama: ${r.e.label}") { open(r.e) }
-            KisiIzin -> { Db.setFlag("kisiSorildi", true); requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 41) }
+            KisiIzin -> Kisiler.ask(this)
         }
     }
 
@@ -1203,7 +1204,7 @@ class MainActivity : BaseActivity() {
                 if (Db.flag("kisiAra", true)) {
                     val ks = Kisiler.find(n)
                     if (ks.isNotEmpty()) { rows.add(Header("Kişiler")); rows.addAll(ks) }
-                    else if (n.length >= 2 && Kisiler.offer(this)) rows.add(KisiIzin)
+                    else if (n.length >= 2 && Kisiler.offer(this, rows.none { it is AppEntry })) rows.add(KisiIzin)
                 }
             }
         }
@@ -1295,7 +1296,7 @@ class MainActivity : BaseActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != 41) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) loadKisiler()
-        else if (!shouldShowRequestPermissionRationale(android.Manifest.permission.READ_CONTACTS)) Db.setFlag("kisiRed", true)
+        else Kisiler.denied(this)
         if (::search.isInitialized) filter(search.text.toString(), false)
     }
 
