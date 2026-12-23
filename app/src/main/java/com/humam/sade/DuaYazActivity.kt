@@ -80,7 +80,7 @@ class DuaYazActivity : BaseActivity() {
         head(c, "İçinde neler olsun?")
         chips(c, Dua.ICERIK.map { it.first }, { it in t.sec }) { i -> t.sec = if (i in t.sec) t.sec - i else t.sec + i }
         head(c, "Uzunluk"); chips(c, Dua.BOY.map { it.first }, { it == t.boy }) { t.boy = it }
-        c.addView(label("Usulüne göre yazılır: hamd ve salavatla başlar, istiğfarla sürer, isteklerin gelir, salavat ve âminle biter. (Ebû Dâvûd, Vitir 23)", 13f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(dp(2), dp(20), 0, 0) })
+        c.addView(label("Usulüne göre yazılır: hamd ve salavatla başlar (Ebû Dâvûd, Vitir 23), istiğfarla sürer, isteklerin gelir, salavat ve âminle biter.", 13f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(dp(2), dp(20), 0, 0) })
         c.addView(label("Yazdıkların seçtiğin yapay zekâ uygulamasına gider. İsim ve mahrem ayrıntı yazma.", 13f, Look.amber).apply { setLineSpacing(0f, 1.25f); setPadding(dp(2), dp(10), 0, 0) })
         fun go(f: (String) -> Unit) {
             if (t.konu.isBlank()) { toast("Önce ne için dua edeceğini yaz"); e.requestFocus(); return }
