@@ -19,13 +19,13 @@ class KartTest : DbTestBase() {
         val c = d.cards[0]
         val t = Kart.today()
         assertEquals(1, Kart.dueCards().size)              // yeni kart bugün gelir
-        assertFalse(Kart.answer(c, 2))                     // iyi: yarın
+        Kart.answer(c, 2)                     // iyi: yarın
         assertEquals(t + 1, c.due)
         assertEquals(0, Kart.dueCards().size)
-        c.due = t; assertFalse(Kart.answer(c, 2))          // ikinci kez iyi: 3 gün
+        c.due = t; Kart.answer(c, 2)          // ikinci kez iyi: 3 gün
         assertEquals(t + 3, c.due)
-        c.due = t; assertTrue(Kart.answer(c, 0))           // bilemedim: aynı gün tekrar
-        assertEquals(t, c.due); assertEquals(0, c.iv)
+        c.due = t; Kart.answer(c, 0)                        // bilemedim: bugün bitti, yarın yine
+        assertEquals(t + 1, c.due); assertEquals(0, c.iv)
         c.due = t; Kart.answer(c, 3)
         assertTrue(c.due > t)
     }
