@@ -266,8 +266,8 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         // aynı sayfaya geri dönüldü (ekran kapanıp açıldı, başka uygulamadan gelindi): yarıda kalan bir şey yok
-        if (!homeIntent && ::pager.isInitialized && slots.getOrNull(pager.page)?.kind.let { it == P_KURAN || it == P_OKU || it == P_PANO }) Devam.clear()
-        homeIntent = false
+        if (!homeIntent && ::pager.isInitialized && pager.page == devamPage) Devam.clear()
+        homeIntent = false; devamPage = -1
         loadKisiler()   // izin telefonun ayarından verilip dönülmüş olabilir
         Veli.migrate()
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
@@ -332,6 +332,7 @@ class MainActivity : BaseActivity() {
     private fun devamYaz() {
         if (!::pager.isInitialized) return
         val sl = slots.getOrNull(pager.page) ?: return
+        devamPage = if (sl.kind == P_KURAN || sl.kind == P_OKU || sl.kind == P_PANO) pager.page else -1
         when (sl.kind) {
             P_KURAN -> quranPage.devamYaz()
             P_OKU -> bookPage.devamYaz()
@@ -339,6 +340,8 @@ class MainActivity : BaseActivity() {
         }
     }
     private var homeIntent = false
+    /** Ayrılırken açık olan okuma ya da pano sayfası (-1: başka sayfa) */
+    private var devamPage = -1
 
     private fun devamAc() {
         val d = Devam.get() ?: return refreshDevam()
