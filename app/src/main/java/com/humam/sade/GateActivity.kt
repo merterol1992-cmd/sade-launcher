@@ -296,7 +296,7 @@ class GateActivity : BaseActivity() {
         // zikir: halkaya dokunarak (ayrı kart yok); adı ve ilerlemesi halkanın üstünde
         val zikrOn = Db.featZikr && !(Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))
         if (zikrOn) {
-            zikrName = label(nice(zText), if (tight) 17f else 19f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(if (tight) 6 else 14), 0, 0) }
+            zikrName = label(nice(DuaAr.soyle(zText)), if (tight) 17f else 19f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(if (tight) 6 else 14), 0, 0) }
             zikrCountTv = label("", 14f, Look.areaColor("dua")).apply { gravity = android.view.Gravity.CENTER }
             zikrDots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER; setPadding(0, dp(6), 0, 0) }
             dur.addView(zikrName); dur.addView(zikrDots); dur.addView(zikrCountTv)

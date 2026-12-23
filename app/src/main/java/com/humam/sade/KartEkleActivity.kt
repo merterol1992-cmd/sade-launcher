@@ -1,7 +1,5 @@
 package com.humam.sade
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -54,8 +52,6 @@ class KartEkleActivity : BaseActivity() {
         /** Yarım kalan hazırlığa dön */
         fun resume(ctx: Context) = ctx.startActivity(Intent(ctx, KartEkleActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
-        private val AI = listOf("com.openai.chatgpt" to "ChatGPT", "com.google.android.apps.bard" to "Gemini", "com.anthropic.claude" to "Claude",
-            "com.deepseek.chat" to "DeepSeek", "com.microsoft.copilot" to "Copilot", "ai.perplexity.app.android" to "Perplexity", "ai.x.grok" to "Grok")
     }
 
     private var t = KartTaslak.T(-1, "")
@@ -112,7 +108,7 @@ class KartEkleActivity : BaseActivity() {
         if (looksLikeAnswer(c)) e.setText(c)
     }
 
-    private fun clip(): String = runCatching { (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull() ?: ""
+    private fun clip(): String = YapayZeka.clip(this)
     /** Panoda hâlâ bizim komutumuz duruyorsa o cevap değildir */
     private fun looksLikeAnswer(c: String) = c.isNotBlank() && !Kart.isPrompt(c) && Kart.parse(c, kind).isNotEmpty()
 
@@ -182,28 +178,19 @@ class KartEkleActivity : BaseActivity() {
         chips(c, COUNTS.map { "$it" }, { COUNTS.indexOf(t.n) }) { t.n = COUNTS[it] }
         if (t.liste.isEmpty() && kind != Kart.HADIS) { head(c, "Seviye"); chips(c, Kart.LEVELS, { t.level }) { t.level = it } }
 
-        fun go(pkg: String?) {
+        fun next(f: (String) -> Unit) {
             t.topic = e.text.toString()
             if (t.topic.isBlank()) { toast("Önce konuyu yaz"); e.requestFocus(); return }
-            val p = prompt()
-            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("komut", p))
-            t.step = 1; t.text = ""; KartTaslak.save(t); skipped.clear(); render()
-            if (pkg == null) { toast("Komut kopyalandı: yapay zekâya yapıştır"); return }
-            // metni doğrudan kabul eden uygulamada komut hazır gelir; etmeyende panodan yapıştırılır
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, p).setPackage(pkg)
-            val i = if (send.resolveActivity(packageManager) != null) send else { toast("Komut kopyalandı: yazı alanına yapıştır"); packageManager.getLaunchIntentForPackage(pkg) }
-            if (i != null) safeStart(i) else toast("Uygulama açılamadı; komut kopyalandı")
+            f(prompt())
         }
-        val apps = AI.filter { packageManager.getLaunchIntentForPackage(it.first) != null }
-        val last = Db.flagStr("kartAi"); val first = apps.firstOrNull { it.first == last } ?: apps.firstOrNull()
-        if (first != null) {
-            foot.addView(btn("${first.second} ile hazırla", true) { go(first.first) })
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
-            fun link(s: String, f: () -> Unit) = row.addView(label(s, 14f, Look.accent).apply { setPadding(dp(12), dp(12), dp(12), dp(4)); setOnClickListener { buzz(); f() } })
-            if (apps.size > 1) link("Başka uygulama") { choose("Hangisiyle?", apps.map { it.second }) { k -> Db.setFlagStr("kartAi", apps[k].first); go(apps[k].first) } }
-            link("Yalnız komutu kopyala") { go(null) }
-            foot.addView(row)
-        } else foot.addView(btn("Komutu kopyala", true) { go(null) })
+        fun step2() { t.step = 1; t.text = ""; KartTaslak.save(t); skipped.clear(); render() }
+        fun ai(sor: Boolean) = next { p -> YapayZeka.with(this, sor) { pkg -> step2(); YapayZeka.open(this, pkg, p) } }
+        foot.addView(btn("Yapay zekâ ile hazırla", true) { ai(false) })
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun link(s: String, f: () -> Unit) = row.addView(label(s, 14f, Look.accent).apply { setPadding(dp(12), dp(12), dp(12), dp(4)); setOnClickListener { buzz(); f() } })
+        link("Uygulama seç") { ai(true) }
+        link("Komutu kopyala") { next { p -> YapayZeka.copy(this, p); step2(); toast("Komut kopyalandı: yapay zekâya yapıştır") } }
+        foot.addView(row)
     }
 
     private fun prompt(): String = if (t.liste.isNotEmpty()) Liste.prompt(t.liste, t.topic.trim(), t.n)

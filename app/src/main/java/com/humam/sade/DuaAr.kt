@@ -89,34 +89,24 @@ object DuaAr {
 
     fun of(title: String): String = MAP[title] ?: ""
 
-    /** Zikir adından Arapçası (Estağfirullah, Salavat…); bilinmiyorsa boş */
+    /** Bilinen zikir: Arapçası, okunuşu, anlamı. ad: listede bu adlarla geçer (sadeleştirilmiş); etiket: adı okunuşu değil ("Salavat") */
+    class Zikir(val ar: String, val okunus: String, val anlam: String, val ad: List<String>, val etiket: List<String> = emptyList())
     private val ZIKIR = listOf(
-        "estağfirullah" to "أَسْتَغْفِرُ اللّٰهَ",
-        "sübhanallahi ve bihamdihî" to "سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ",
-        "sübhânallâhi ve bihamdihî" to "سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ",
-        "salavat" to "اللّٰهُمَّ صَلِّ عَلَى مُحَمَّدٍ",
-        "sübhanallah" to "سُبْحَانَ اللّٰهِ",
-        "elhamdülillah" to "الْحَمْدُ لِلّٰهِ",
-        "allahu ekber" to "اللّٰهُ أَكْبَرُ",
-        "allahü ekber" to "اللّٰهُ أَكْبَرُ",
-        "lâ ilâhe illallah" to "لَا إِلٰهَ إِلَّا اللّٰهُ",
-        "la ilahe illallah" to "لَا إِلٰهَ إِلَّا اللّٰهُ",
-        "kelime-i tevhid" to "لَا إِلٰهَ إِلَّا اللّٰهُ",
-        "lâ havle" to "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ",
-        "la havle" to "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ",
-        "hasbünallah" to "حَسْبُنَا اللّٰهُ وَنِعْمَ الْوَكِيلُ",
-        "hasbunallah" to "حَسْبُنَا اللّٰهُ وَنِعْمَ الْوَكِيلُ",
-        "istiğfar" to "أَسْتَغْفِرُ اللّٰهَ",
-        "tevhid" to "لَا إِلٰهَ إِلَّا اللّٰهُ",
-        "tekbir" to "اللّٰهُ أَكْبَرُ",
-        "tesbih" to "سُبْحَانَ اللّٰهِ",
-        "tahmid" to "الْحَمْدُ لِلّٰهِ",
+        Zikir("أَسْتَغْفِرُ اللّٰهَ", "Estağfirullâh", "Allah'tan bağışlanma dilerim.", listOf("estagfirullah"), listOf("istigfar")),
+        Zikir("سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ", "Sübhânallâhi ve bi-hamdihî", "Allah'ı hamd ederek tesbih ederim.", listOf("subhanallahivebihamdihi", "subhanallahivebihamdih")),
+        Zikir("اللّٰهُمَّ صَلِّ عَلَى مُحَمَّدٍ", "Allâhümme salli alâ Muhammed", "Allah'ım, Muhammed'e salât (rahmet) eyle.", listOf("allahummesallialamuhammed"), listOf("salavat", "salavatiserife")),
+        Zikir("سُبْحَانَ اللّٰهِ", "Sübhânallâh", "Allah her türlü eksiklikten uzaktır.", listOf("subhanallah"), listOf("tesbih")),
+        Zikir("الْحَمْدُ لِلّٰهِ", "Elhamdülillâh", "Hamd Allah'a mahsustur.", listOf("elhamdulillah"), listOf("tahmid", "hamd")),
+        Zikir("اللّٰهُ أَكْبَرُ", "Allâhu ekber", "Allah en büyüktür.", listOf("allahuekber"), listOf("tekbir")),
+        Zikir("لَا إِلٰهَ إِلَّا اللّٰهُ", "Lâ ilâhe illallâh", "Allah'tan başka ilah yoktur.", listOf("lailaheillallah"), listOf("kelimeitevhid", "tevhid", "tehlil")),
+        Zikir("لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ", "Lâ havle ve lâ kuvvete illâ billâh", "Güç ve kuvvet ancak Allah'tandır.", listOf("lahavlevelakuvveteillabillah", "lahavlevelakuvvete"), listOf("lahavle")),
+        Zikir("حَسْبُنَا اللّٰهُ وَنِعْمَ الْوَكِيلُ", "Hasbünallâhu ve ni'mel-vekîl", "Allah bize yeter; O ne güzel vekildir.", listOf("hasbunallahuvenimelvekil", "hasbunallahvenimelvekil"), listOf("hasbunallah")),
     )
-
-    fun zikir(name: String): String {
-        val n = name.lowercase(java.util.Locale("tr")).replace("'", "")
-        return ZIKIR.firstOrNull { n.startsWith(it.first) || n == it.first }?.second ?: ""
-    }
+    /** Şapka, büyük harf, boşluk ve noktalama farkı sayılmaz: "Sübhânallâhi ve bihamdihî" = "subhanallahi ve bihamdihi" */
+    internal fun sade(s: String) = java.text.Normalizer.normalize(s.lowercase(java.util.Locale("tr")).replace('ı', 'i'), java.text.Normalizer.Form.NFD).filter { it in 'a'..'z' }
+    fun zikirOf(name: String): Zikir? { val n = sade(name.substringBefore('(')); return ZIKIR.firstOrNull { n in it.ad || n in it.etiket } }
+    /** Dille söylenecek hâli: "Salavat" → "Allâhümme salli alâ Muhammed"; adı zaten okunuşuysa aynen kalır */
+    fun soyle(name: String): String { val n = sade(name.substringBefore('(')); return ZIKIR.firstOrNull { n in it.etiket }?.okunus ?: name }
 
     /** Gösterim: 0 Arapça ve okunuş · 1 yalnız Arapça · 2 yalnız okunuş */
     val MODES = listOf("Arapça ve okunuş", "Yalnız Arapça", "Yalnız okunuş")

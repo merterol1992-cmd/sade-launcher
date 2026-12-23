@@ -21,6 +21,7 @@ object Auto {
         "com.microsoft.copilot", "ai.perplexity.app.android", "com.deepseek.chat",
         "ai.x.grok", "com.quora.poe"
     )
+    fun aiApps(): Set<String> = AI_PKGS
 
     /** Yapay zekâ "arkadaş / karakter" uygulamaları: bağımlılık riski yüksek, sosyal medya gibi davranılır */
     private val AI_COMPANION_PKGS = setOf("ai.character.app", "ai.replika.app")

@@ -787,16 +787,18 @@ class YolPage(private val a: Activity) {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, a.dp(10), 0, a.dp(10))
             }
-            // adı ve (biliniyorsa) Arapçası; "Göster" seçimi burada da geçerli
-            val ar = DuaAr.zikir(name)
+            // adı, dille söylenişi, anlamı; Arapçası da var ama okumayı bilmeyen de çekebilsin diye okunuş hep görünür
+            val z = DuaAr.zikirOf(name); val de = DuaAr.soyle(name)
             row.addView(LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL
-                if (ar.isEmpty() || DuaAr.mode != 1) addView(a.label(name, 16f))
-                if (ar.isNotEmpty() && DuaAr.mode != 2) addView(TextView(a).apply {
-                    text = ar; textSize = if (DuaAr.mode == 1) 20f else 17f; setTextColor(if (DuaAr.mode == 1) Look.fg else Look.gray)
+                orientation = LinearLayout.VERTICAL; setPadding(0, 0, a.dp(12), 0)
+                addView(a.label(name, 16f))
+                if (de != name) addView(a.label(de, 15f, G).apply { setPadding(0, a.dp(2), 0, 0) })
+                if (z != null) addView(a.label(z.anlam, 13f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0) })
+                if (z != null && DuaAr.mode != 2) addView(TextView(a).apply {
+                    text = z.ar; textSize = 17f; setTextColor(Look.gray)
                     // adın altında, solda dursun (sağa yaslanınca sayacın üstüne biniyordu)
                     textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.LEFT; textAlignment = View.TEXT_ALIGNMENT_GRAVITY
-                    setPadding(0, a.dp(2), a.dp(12), 0); Quran.font?.let { typeface = it }
+                    setPadding(0, a.dp(2), 0, 0); Quran.font?.let { typeface = it }
                 })
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             val cnt = a.label("$n / $target", 16f, if (n >= target) G else Look.gray)

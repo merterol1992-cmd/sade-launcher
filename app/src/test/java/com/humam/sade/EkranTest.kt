@@ -221,6 +221,37 @@ class EkranTest : DbTestBase() {
         assertTrue(findText(v, "Pano adı") != null && findText(v, "Tamam") != null)
     }
 
+    /** Dua yazma: konu ve içerik → komut → cevap → defter; düğmede marka adı yok */
+    @Test fun duaYazma() {
+        prepare(); Yol.init(ctx)
+        fun edits(v: View): List<android.widget.EditText> = if (v is android.widget.EditText) listOf(v) else (v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { edits(g.getChildAt(it)) } } ?: emptyList()
+        val c = Robolectric.buildActivity(DuaYazActivity::class.java).setup(); idle(); val a = c.get(); val d = { a.window.decorView }
+        edits(d())[0].setText("Sınavım kolay geçsin"); findText(d(), "Anne baba")!!.performClick(); idle(); shot(a, "dua_konu")
+        assertTrue(findText(d(), "Yapay zekâ ile hazırla") != null); for (m in listOf("ChatGPT", "Gemini", "Claude")) assertTrue(m, !texts(d()).contains(m))
+        findText(d(), "Komutu kopyala")!!.performClick(); idle()
+        val p = YapayZeka.clip(a); assertTrue(Dua.isPrompt(p) && p.contains("Sınavım kolay geçsin") && p.contains("anne baba için dua") && p.contains("salavat"))
+        assertEquals("komut cevap sanılmaz", "", edits(d())[1].text.toString())
+        YapayZeka.copy(a, "Elbette!\n**BAŞLIK: Sınav duam**\n\nBismillâhirrahmânirrahîm. Allah'ım, hamd sanadır.\n\nSınavımda bana kolaylık ver. Âmin.")
+        a.onWindowFocusChanged(true); idle(); shot(a, "dua_cevap")
+        assertEquals("Sınav duam", edits(d())[0].text.toString()); assertTrue(edits(d())[1].text.toString().startsWith("Bismillâh"))
+        findText(d(), "Deftere ekle")!!.performClick(); idle()
+        val l = Dua.list(); assertEquals(1, l.size); assertEquals("Sınav duam", l[0].optString("t")); assertTrue(l[0].optString("m").endsWith("Âmin.")); assertEquals(null, Dua.taslak()); assertTrue(a.isFinishing)
+    }
+
+    /** Arapça okuyamayan da zikir çekebilir: okunuş ve anlam "Yalnız Arapça" seçiliyken de görünür */
+    @Test fun zikirOkunusu() {
+        assertEquals("Allâhümme salli alâ Muhammed", DuaAr.soyle("Salavat")); assertEquals("Estağfirullah", DuaAr.soyle("Estağfirullah"))
+        assertEquals("Allah'ı hamd ederek tesbih ederim.", DuaAr.zikirOf("Sübhanallahi ve bihamdihî")!!.anlam)
+        assertEquals("birleşik zikir ilk parçasıyla karışmaz", null, DuaAr.zikirOf("Allâhu ekber, lâ ilâhe illallâh, elhamdülillâh"))
+        prepare(); Yol.init(ctx); Db.featYol = true; Yol.setFlag("zikir", true); Db.setFlagInt("duaShow", 1)
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val y = YolPage(a); a.setContentView(y.view); y.refresh(); idle()
+        findText(y.view, "Zikir")?.let { v -> var x: View? = v; while (x != null && !x.isClickable) x = x.parent as? View; if (!texts(y.view).contains("Allâhümme salli")) x?.performClick() }; idle()
+        val v = findText(y.view, "Allâhümme salli alâ Muhammed")
+        assertTrue("okunuş görünür", v != null)
+        val k = v!!.parent.parent.parent as View; val b = Bitmap.createBitmap(k.width, k.height, Bitmap.Config.ARGB_8888); Canvas(b).let { it.drawColor(Look.bg); k.draw(it) }
+        File("build/ekran/zikir.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+    }
+
     /** Saat penceresi: oklar, hazır dakikalar, rakamla yazma ve aynı pencerede aralık */
     @Test fun saatSecme() {
         prepare(); val a = Robolectric.buildActivity(Bos::class.java).setup().get()

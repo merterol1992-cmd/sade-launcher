@@ -19,8 +19,11 @@ class IcerikActivity : BaseActivity() {
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(30), dp(22), dp(40)) }
         setContentView(ScrollView(this).apply { rootBg(); isVerticalScrollBarEnabled = false; addView(col) })
         col.addView(label("Yükleniyor…", 15f, Look.gray))
-        Thread { Quran.load(this); runOnUiThread { draw() } }.start()
+        Thread { Quran.load(this); runOnUiThread { ready = true; draw() } }.start()
     }
+    private var ready = false
+    /** Dua yazma sayfasından dönüş */
+    override fun onResume() { super.onResume(); if (ready && intent.getStringExtra(TOPIC) == "defter") draw() }
 
     private fun draw() {
         col.removeAllViews()
@@ -144,11 +147,14 @@ class IcerikActivity : BaseActivity() {
             for (d in open) addView(LinearLayout(this@IcerikActivity).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(0, dp(7), 0, dp(7))
                 addView(label("•  " + d.optString("t"), 16f).apply { setLineSpacing(0f, 1.25f) })
+                d.optString("m").takeIf { it.isNotEmpty() }?.let { addView(label(it, 14f, Look.gray).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setLineSpacing(0f, 1.25f); setPadding(dp(16), dp(4), 0, 0) }) }
                 d.optString("o").takeIf { it.isNotEmpty() }?.let { addView(label(it, 14f, Look.accent).apply { setTypeface(typeface, Typeface.ITALIC); setLineSpacing(0f, 1.25f); setPadding(dp(16), dp(4), 0, 0) }) }
                 d.optString("a").takeIf { it.isNotEmpty() }?.let { addView(label(it, 13f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(dp(16), dp(4), 0, 0) }) }
                 setOnClickListener { duaMenu(d) }
                 setOnLongClickListener { duaMenu(d); true }
             })
+            val yarim = Dua.taslak()
+            addView(label(if (yarim != null) "Yarım kalan duana dön  ›" else "✦ Yapay zekâ ile dua yaz  ›", 15f, Look.accent).apply { setPadding(0, dp(12), 0, dp(6)); setOnClickListener { buzz(); DuaYazActivity.open(this@IcerikActivity) } })
             addView(label("+ Dua ekle", 15f, Look.accent).apply { setPadding(0, dp(10), 0, dp(4)); setOnClickListener { buzz(); ask("Duan (kısa yaz)", "") { t -> if (t.isNotBlank()) { val a = duas(); a.add(org.json.JSONObject().put("id", System.currentTimeMillis()).put("t", t.take(200)).put("at", Yol.dayKey())); saveDuas(a); draw() } } } })
             if (ok.isNotEmpty()) addView(label("Kabul olanlar: ${ok.size}  ›", 14f, Look.gray).apply {
                 setPadding(0, dp(6), 0, 0)
@@ -167,21 +173,28 @@ class IcerikActivity : BaseActivity() {
         toast("Dua defterine eklendi")
     }
 
-    private fun duas(): MutableList<org.json.JSONObject> = runCatching {
-        val a = org.json.JSONArray(Yol.text("duaDefter", "[]")); (0 until a.length()).map { a.getJSONObject(it) }.toMutableList()
-    }.getOrDefault(mutableListOf())
-    private fun saveDuas(l: List<org.json.JSONObject>) { val a = org.json.JSONArray(); l.forEach { a.put(it) }; Yol.setText("duaDefter", a.toString()) }
+    private fun duas() = Dua.list()
+    private fun saveDuas(l: List<org.json.JSONObject>) = Dua.save(l)
 
     private fun duaMenu(d: org.json.JSONObject) {
+        // uzun dua: dokununca okuma penceresi açılır, işlemler oradan
+        val m = d.optString("m")
+        if (m.isNotEmpty()) {
+            Pencere(this).setTitle(d.optString("t")).setMessage(m).setPositiveButton("Kapat", null).setNeutralButton("Diğer…") { _, _ -> duaIslem(d) }.show(); return
+        }
+        duaIslem(d)
+    }
+
+    private fun duaIslem(d: org.json.JSONObject) {
         choose(d.optString("t"), listOf("Kabul oldu, elhamdülillah", "Düzenle", "Sil", "Paylaş")) { w ->
             val l = duas(); val i = l.indexOfFirst { it.optLong("id") == d.optLong("id") }
             if (i < 0) return@choose
             when (w) {
                 0 -> { l[i].put("ok", true).put("okAt", Yol.dayKey()); saveDuas(l); toast("Elhamdülillah"); draw() }
-                1 -> ask("Düzenle", d.optString("t")) { t -> if (t.isNotBlank()) { l[i].put("t", t.take(200)); saveDuas(l); draw() } }
+                1 -> if (d.optString("m").isNotEmpty()) DuaYazActivity.open(this, d.optLong("id")) else ask("Düzenle", d.optString("t")) { t -> if (t.isNotBlank()) { l[i].put("t", t.take(200)); saveDuas(l); draw() } }
                 2 -> { l.removeAt(i); saveDuas(l); draw() }
                 else -> {
-                    val full = listOf(d.optString("t"), d.optString("o"), d.optString("a"), d.optString("k").let { if (it.isNotEmpty()) "— $it" else "" }).filter { it.isNotEmpty() }.joinToString("\n\n")
+                    val full = listOf(d.optString("t"), d.optString("m"), d.optString("o"), d.optString("a"), d.optString("k").let { if (it.isNotEmpty()) "— $it" else "" }).filter { it.isNotEmpty() }.joinToString("\n\n")
                     safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
                 }
             }

@@ -36,9 +36,9 @@ object Saat {
     /** Büyük saat düzenleyici; değer değişince onChange */
     class Secici(private val a: Activity, var v: Int, private val onChange: (Int) -> Unit) {
         private var silent = false
-        private val hour = digit("Saat", 23) { h -> set(h * 60 + v % 60, false) }
-        private val minute = digit("Dakika", 59) { m -> set(v / 60 * 60 + m, false) }
-        private val quick = listOf(0, 15, 30, 45).map { q ->
+        private val hour: EditText = digit("Saat", 23) { h -> set(h * 60 + v % 60, false) }
+        private val minute: EditText = digit("Dakika", 59) { m -> set(v / 60 * 60 + m, false) }
+        private val quick: List<Pair<TextView, Int>> = listOf(0, 15, 30, 45).map { q ->
             a.label(":%02d".format(q), 16f).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(11), 0, a.dp(11)); setOnClickListener { a.buzz(); drop(); set(v / 60 * 60 + q) } } to q
         }
         val view: View = LinearLayout(a).apply {
@@ -65,7 +65,7 @@ object Saat {
         fun drop() { if (hour.hasFocus() || minute.hasFocus()) { view.requestFocus()
             (a.getSystemService(Activity.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(view.windowToken, 0) } }
 
-        private fun digit(d: String, max: Int, on: (Int) -> Unit) = EditText(a).apply {
+        private fun digit(d: String, max: Int, on: (Int) -> Unit): EditText = EditText(a).apply {
             inputType = InputType.TYPE_CLASS_NUMBER; filters = arrayOf(InputFilter.LengthFilter(2)); setSelectAllOnFocus(true)
             textSize = 48f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD); setTextColor(Look.accent); gravity = Gravity.CENTER
             background = null; setPadding(0, 0, 0, 0); minWidth = a.dp(88); contentDescription = d
