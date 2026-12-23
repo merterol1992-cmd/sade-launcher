@@ -16,9 +16,11 @@ object Kart {
         var okunus = ""; var src = ""; var words: List<Pair<String, String>> = emptyList()
         /** Son değerlendirme (oturumdaki ilk gösterimde): 0 bilemedim, 1 zor, 2 iyi, 3 kolay; -1 hiç */
         var lg = -1
+        /** Bilinemediği (ya da zor geldiği) gün; başka bir gün bilinince "bilemediklerim"den çıkar */
+        var ld = -1
         val isNew get() = reps == 0
         fun json(): JSONObject = JSONObject().put("id", id).put("f", f).put("b", b).put("d", due).put("i", iv).put("e", ef.toDouble()).put("r", reps).put("l", lapses).apply {
-            if (lg >= 0) put("g", lg)
+            if (lg >= 0) put("g", lg); if (ld >= 0) put("ld", ld)
             if (okunus.isNotEmpty()) put("ok", okunus)
             if (src.isNotEmpty()) put("sr", src)
             if (words.isNotEmpty()) put("w", JSONArray().apply { words.forEach { put(JSONArray().put(it.first).put(it.second)) } })
@@ -53,7 +55,7 @@ object Kart {
                 decks += Deck(o.getLong("id"), o.optString("n"), (0 until cs.length()).map { k ->
                     val c = cs.getJSONObject(k)
                     Card(c.getLong("id"), c.optString("f"), c.optString("b"), c.optInt("d"), c.optInt("i"), c.optDouble("e", 2.5).toFloat(), c.optInt("r"), c.optInt("l")).apply {
-                        okunus = c.optString("ok"); src = c.optString("sr"); lg = c.optInt("g", -1)
+                        okunus = c.optString("ok"); src = c.optString("sr"); lg = c.optInt("g", -1); ld = c.optInt("ld", -1)
                         c.optJSONArray("w")?.let { w -> words = (0 until w.length()).map { i -> w.getJSONArray(i).let { it.optString(0) to it.optString(1) } } }
                     }
                 }.toMutableList(), o.optString("s"), o.optInt("k", -1),
@@ -176,6 +178,8 @@ object Kart {
     /** Bilemediklerim: oturumdaki ilk gösterimde "bilemedim" ya da "zor" denen kartlar; ilk seferde bilinince listeden çıkar */
     fun weak(c: Card) = c.lg in 0..1 || (c.lg < 0 && c.lapses > 0 && c.iv <= 1)
     fun weakCards(deck: Deck? = null): List<Pair<Deck, Card>> = (if (deck != null) listOf(deck) else active()).flatMap { d -> d.cards.filter { weak(it) }.map { d to it } }
+    /** Bilinemeyenler önce, "zor" denenler sonra; her grup kendi içinde karışık */
+    fun orderWeak(l: List<Pair<Deck, Card>>): List<Pair<Deck, Card>> = l.partition { it.second.lg != 1 }.let { (a, b) -> order(a) + order(b) }
     fun allCards(): List<Pair<Deck, Card>> = active().flatMap { d -> d.cards.map { d to it } }
     fun newLeft(): Int = active().sumOf { d -> d.cards.count { it.isNew } }
     fun learning(d: Deck) = d.cards.count { !it.isNew && it.iv < 7 && !weak(it) }
@@ -183,14 +187,15 @@ object Kart {
 
     /**
      * Serbest çalışmada cevap: tekrar günü değişmez, ama "bilemedim" denen kart yarından geç gelmesin diye öne çekilir.
-     * first: oturumda ilk gösterim mi (sonradan bilinen kart "bilemediklerim"den çıkmaz)
+     * Bugün bilinemeyen kart bugün bilinse de "bilemediklerim"de kalır: cevap az önce görüldü, asıl ölçü başka bir gün hatırlamak.
      */
-    fun practiced(c: Card, g: Int, first: Boolean) {
+    fun practiced(c: Card, g: Int) {
         Db.logInc("kartSerbest")
-        if (first) c.lg = g else if (g <= 1) c.lg = g
+        if (g <= 1) mark(c, g) else if (c.ld != today()) c.lg = g
         if (g == 0 && !c.isNew) c.due = minOf(c.due, today() + 1)
         save()
     }
+    private fun mark(c: Card, g: Int) { c.lg = g; c.ld = if (g <= 1) today() else -1 }
 
     /** Bugün ek yeni kart ("+10 yeni kart"): günün payına eklenir, ertesi gün sıfırlanır */
     fun bonusToday(): Int = Db.flagStr("kartBonus").split(":").let { if (it.size == 2 && it[0] == today().toString()) it[1].toIntOrNull() ?: 0 else 0 }
@@ -199,19 +204,18 @@ object Kart {
     fun dueCount(): Int = if (!on()) 0 else dueCards().size
 
     /**
-     * Cevap: kartın bir sonraki tekrar günü. Bilemedim: aynı oturumda tekrar gelir, ertesi gün yine.
-     * Dönüş: kart bu oturumda tekrar gösterilmeli mi
+     * Cevap: kartın bir sonraki tekrar günü. Kart her durumda o gün için okunmuş sayılır; bilemedim: yarın yine gelir.
+     * Aynı turda yeniden sorulmaz (az kart kalınca aynı kart art arda geliyordu); isteyen tur bitince bilemediklerini çalışır.
      */
-    fun answer(c: Card, g: Int, first: Boolean = true): Boolean {
+    fun answer(c: Card, g: Int) {
         val t = today()
-        if (first || g <= 1) c.lg = g
+        mark(c, g)
         if (c.isNew) { Db.logInc("kartYeni"); decks.firstOrNull { d -> d.cards.any { it === c } }?.let { dayAdd("kartYeniD", it.id, 1) } }
         Db.logInc("kart")
         when (g) {
-            // kolaylık puanı bir oturumda en çok bir kez düşer: aynı kartı üç kez bilememek onu aylarca sık getirmesin
-            0 -> { c.lapses++; c.iv = 0; if (first) c.ef = (c.ef - 0.2f).coerceAtLeast(1.3f); c.reps = maxOf(1, c.reps); c.due = t; save(); return true }
+            0 -> { c.lapses++; c.iv = 0; c.ef = (c.ef - 0.2f).coerceAtLeast(1.3f); c.reps = maxOf(1, c.reps); c.due = t + 1; save(); return }
             1 -> { c.ef = (c.ef - 0.15f).coerceAtLeast(1.3f); c.iv = maxOf(1, Math.round(c.iv * 1.2f)) }
-            // az önce bilinemeyip şimdi bilinen kart yarın gelir (eskiden yeni kartta 3-6 gün sonraya atlıyordu)
+            // dün bilinemeyip bugün bilinen kart yarın yine gelir (eskiden yeni kartta 3-6 gün sonraya atlıyordu)
             2 -> c.iv = if (relearning(c)) 1 else when (c.reps) { 0 -> 1; 1 -> 3; else -> maxOf(c.iv + 1, Math.round(c.iv * c.ef)) }
             else -> if (relearning(c)) c.iv = 2 else { c.ef = (c.ef + 0.15f).coerceAtMost(3f); c.iv = when (c.reps) { 0 -> 3; 1 -> 6; else -> maxOf(c.iv + 2, Math.round(c.iv * c.ef * 1.3f)) } }
         }
@@ -219,25 +223,15 @@ object Kart {
         c.reps++
         c.due = t + c.iv
         save()
-        return false
     }
 
     /** Bilinemedi ve henüz doğru cevaplanmadı */
     private fun relearning(c: Card) = c.iv == 0 && c.reps > 0
 
-    /**
-     * Bilinemeyen kart kaç kart sonra yeniden gelsin. Hemen ardından sormak yalnız kısa süreli hafızayı ölçer:
-     * ilkinde 8 kart sonra, ikincide oturumun sonunda, üçüncüde bugün bırakılır (null) ve yarın gelir.
-     */
-    fun againAt(misses: Int, queue: Int): Int? = when { misses <= 1 -> minOf(queue, 8); misses == 2 -> queue; else -> null }
-
-    /** Bugünlük bırak: yarın yine gelir */
-    fun tomorrow(c: Card) { if (!c.isNew) { c.due = today() + 1; save() } }
-
     /** Bir sonraki aralığın kısa yazısı (düğmelerin altında): "1 gün", "6 gün" */
     fun preview(c: Card, g: Int): String {
         val copy = Card(c.id, c.f, c.b, c.due, c.iv, c.ef, c.reps, c.lapses)
-        if (g == 0) return "şimdi"
+        if (g == 0) return "1 gün"
         val t = today()
         val ef0 = copy.ef
         when (g) {

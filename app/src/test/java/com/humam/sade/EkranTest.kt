@@ -397,6 +397,20 @@ class EkranTest : DbTestBase() {
         assertEquals(1, k.reps); shot(r.get(), "tekrar_bitti")
     }
 
+    /** Bilinemeyen kart aynı turda geri gelmez; tur bitince "şimdi çalış" ya da "yarına bırak" */
+    @Test fun bilemedimArtArdaSormaz() {
+        Db.theme = 6; Kart.resetForTest(); val d = Kart.newDeck("Hayvanlar"); (1..3).forEach { Kart.addCard(d, "soru$it", "cevap$it") }
+        val a = Robolectric.buildActivity(KartActivity::class.java, Intent().putExtra(KartActivity.EXTRA_REVIEW, true)).setup().get(); idle(300)
+        val v = { a.window.decorView }; val seen = ArrayList<String>()
+        repeat(3) { k -> seen += (1..3).map { "soru$it" }.first { findText(v(), it) != null }
+            findText(v(), "Cevabı göster")!!.performClick(); idle(400); idle(400)
+            (findText(v(), if (k == 0) "Bildim" else "Bilemedim")!!.parent as View).performClick(); idle(400) }
+        assertEquals("her kart bir kez", 3, seen.toSet().size)
+        shot(a, "tekrar_bilemedim")
+        assertTrue(findText(v(), "Yarına bırak") != null); assertEquals(0, Kart.dueCount())
+        findText(v(), "Şimdi çalış · 2")!!.performClick(); idle(400); assertTrue(findText(v(), "Cevabı göster") != null)
+    }
+
     @Test fun favoriler() {
         prepare()
         Favs.addBook("İlim, amel edilmedikçe sahibine yüktür.", "/x/a.epub", "İhyâ", "Bölüm 3", 2)

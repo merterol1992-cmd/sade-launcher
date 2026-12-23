@@ -168,9 +168,9 @@ class KartTest : DbTestBase() {
         assertTrue(o.windowed(5).none { w -> w.all { it.first === a } })
         // ilk seferde bilemedim → listede; sonra bilmek çıkarmaz; sonraki oturumda ilk seferde bilmek çıkarır
         val c = a.cards[0]
-        Kart.practiced(c, 0, true); assertTrue(Kart.weak(c))
-        Kart.practiced(c, 2, false); assertTrue(Kart.weak(c))
-        Kart.practiced(c, 2, true); assertFalse(Kart.weak(c))
+        Kart.practiced(c, 0); assertTrue(Kart.weak(c))
+        Kart.practiced(c, 2); assertTrue("bugün bilinemeyen bugün listeden çıkmaz", Kart.weak(c))
+        c.ld--; Kart.practiced(c, 2); assertFalse(Kart.weak(c))
         Kart.answer(c, 1); assertTrue(Kart.weak(c))
         assertEquals(1, Kart.weakCards().size)
         // ek yeni kart
@@ -202,14 +202,14 @@ class KartTest : DbTestBase() {
     @Test fun bilinemeyenKartinDuzeni() {
         Kart.resetForTest()
         val d = Kart.Deck(1, "t"); Kart.decks += d; val c = Kart.addCard(d, "a", "b"); val t = Kart.today()
-        // yeni kart: önce bilemedim, sonra bildim → yarın (3 gün sonra değil); düğmedeki yazı da aynı
-        assertTrue(Kart.answer(c, 0, true)); assertEquals("1 gün", Kart.preview(c, 2)); assertEquals("2 gün", Kart.preview(c, 3))
-        val ef = c.ef
-        assertTrue(Kart.answer(c, 0, false)); assertEquals(ef, c.ef, 0.001f)      // aynı oturumda ikinci ceza yok
-        assertFalse(Kart.answer(c, 2, false)); assertEquals(t + 1, c.due)
-        // aralık: 8 kart sonra, sonda, bugünlük bırak
-        assertEquals(8, Kart.againAt(1, 20)); assertEquals(3, Kart.againAt(1, 3)); assertEquals(20, Kart.againAt(2, 20)); assertEquals(null, Kart.againAt(3, 20))
-        Kart.tomorrow(c); assertEquals(t + 1, c.due)
+        // bilemedim: bugün okunmuş sayılır, bugün yeniden sorulmaz, yarın gelir
+        Kart.answer(c, 0); assertEquals(t + 1, c.due); assertEquals(1, Kart.doneToday()); assertTrue(Kart.dueCards().isEmpty()); assertTrue(Kart.weak(c))
+        // yarın bilinirse ertesi gün bir daha (3 gün sonra değil) ve listeden çıkar
+        assertEquals("1 gün", Kart.preview(c, 2)); assertEquals("2 gün", Kart.preview(c, 3))
+        Kart.answer(c, 2); assertEquals(t + 1, c.due); assertFalse(Kart.weak(c))
+        // önce bilinemeyenler, sonra zor denenler
+        val z = Kart.addCard(d, "z", "x"); val b = Kart.addCard(d, "y", "x"); Kart.answer(z, 1); Kart.answer(b, 0)
+        assertEquals(listOf(b, z), Kart.orderWeak(Kart.weakCards()).map { it.second })
     }
 
     @Test fun yapayZekaCevabiTemizlenir() {
