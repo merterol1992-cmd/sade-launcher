@@ -271,8 +271,8 @@ object Kart {
     /** Uygulamanın içindeki hazır desteler (assets/kartlar klasöründeki txt dosyaları, içe aktarma biçiminde): anahtar, ad, tür */
     val LIBRARY = listOf(
         Triple("siyer", "Siyer-i Nebî (27)", GENEL), Triple("sahabe", "Sahabe (21)", GENEL), Triple("tarih", "İslam tarihinden ibretler (20)", GENEL),
-        Triple("peygamberler", "Peygamberler (20)", GENEL), Triple("peygambersahne", "Peygamberlerin hayatından sahneler (36)", GENEL),
-        Triple("erkeksahabe", "Erkek sahabiler: bu kimdi? (32)", GENEL), Triple("hanimsahabe", "Hanım sahabiler: bu kimdi? (28)", GENEL), Triple("esma", "Esmâ-ül Hüsnâ (29)", ARAPCA), Triple("kavramlar", "Kur'an kavramları (20)", GENEL),
+        Triple("peygamberler", "Peygamberler (20)", GENEL), Triple("peygambersahne", "Peygamber kıssaları (36)", GENEL),
+        Triple("erkeksahabe", "Erkek sahabiler (32)", GENEL), Triple("hanimsahabe", "Hanım sahabiler (28)", GENEL), Triple("esma", "Esmâ-ül Hüsnâ (29)", ARAPCA), Triple("kavramlar", "Kur'an kavramları (20)", GENEL),
         Triple("fikih", "Namaz ve abdest · Hanefî (17)", GENEL), Triple("tecvid", "Tecvid (15)", GENEL),
         Triple("matematik", "Matematik formülleri (25)", GENEL), Triple("ingilizce", "Akademik İngilizce (30)", GENEL))
 
