@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
@@ -591,11 +590,11 @@ class TasksPage(private val a: Activity) {
         val now = Calendar.getInstance()
         val base = if (t.at > 0) Calendar.getInstance().apply { timeInMillis = t.at } else null
         fun pickTime(y: Int, mo: Int, d: Int) {
-            TimePickerDialog(a, Look.dialogTheme, { _, h, mi ->
-                val c = Calendar.getInstance().apply { set(y, mo, d, h, mi, 0); set(Calendar.MILLISECOND, 0) }
-                if (c.timeInMillis <= System.currentTimeMillis()) { a.toast("Geçmiş bir saat seçtin"); return@TimePickerDialog }
+            a.saatSec("İşin saati", base?.let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) } ?: ((now.get(Calendar.HOUR_OF_DAY) + 1).coerceAtMost(23) * 60)) { v ->
+                val c = Calendar.getInstance().apply { set(y, mo, d, v / 60, v % 60, 0); set(Calendar.MILLISECOND, 0) }
+                if (c.timeInMillis <= System.currentTimeMillis()) { a.toast("Geçmiş bir saat seçtin"); return@saatSec }
                 pickLead(t, c.timeInMillis)
-            }, base?.get(Calendar.HOUR_OF_DAY) ?: (now.get(Calendar.HOUR_OF_DAY) + 1).coerceAtMost(23), base?.get(Calendar.MINUTE) ?: 0, true).show()
+            }
         }
         val days = listOf("Bugün", "Yarın", "Başka gün…")
         a.choose("İşin günü", days) { w ->

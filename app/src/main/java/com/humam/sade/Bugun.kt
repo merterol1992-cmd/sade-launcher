@@ -2,7 +2,6 @@ package com.humam.sade
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.TimePickerDialog
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -155,7 +154,7 @@ object YolBugun {
             }
             when (w) {
                 0 -> next(ALL_DAY, 0)
-                1 -> TimePickerDialog(a, Look.dialogTheme, { _, h, m -> next(UNTIL, h * 60 + m) }, 10, 0, true).show()
+                1 -> a.saatSec("Saat kaça kadar kilitli?", 10 * 60) { next(UNTIL, it) }
                 else -> next(NONE, 0)
             }
         }

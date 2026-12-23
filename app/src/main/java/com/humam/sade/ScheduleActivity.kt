@@ -1,7 +1,6 @@
 package com.humam.sade
 
 import android.app.AlertDialog
-import android.app.TimePickerDialog
 import android.os.Bundle
 import android.widget.LinearLayout
 
@@ -63,9 +62,8 @@ class ScheduleActivity : PageActivity() {
                 var days = 0
                 for (i in 0 until 7) if (checked[i]) days = days or (1 shl i)
                 if (days == 0) { toast("En az bir gün seç"); return@setPositiveButton }
-                pickTime("Başlangıç", existing?.start ?: 9 * 60) { start ->
-                    pickTime("Bitiş", existing?.end ?: 12 * 60) { end ->
-                        if (start == end) { toast("Başlangıç ve bitiş aynı olamaz"); return@pickTime }
+                saatAralik("Hangi saatler arası?", "Başlangıç", existing?.start ?: 9 * 60, "Bitiş", existing?.end ?: 12 * 60) { start, end ->
+                    run {
                         val modes = Db.modes.toList()
                         choose("Mod", modes.map { it.name }) { mi ->
                             val loosen = existing != null && Policy.current().mode.id == existing.mode
@@ -84,11 +82,5 @@ class ScheduleActivity : PageActivity() {
                 }
             }
             .show()
-    }
-
-    private fun pickTime(title: String, initial: Int, onPick: (Int) -> Unit) {
-        val d = TimePickerDialog(this, Look.dialogTheme, { _, h, m -> onPick(h * 60 + m) }, initial / 60, initial % 60, true)
-        d.setTitle(title)
-        d.show()
     }
 }

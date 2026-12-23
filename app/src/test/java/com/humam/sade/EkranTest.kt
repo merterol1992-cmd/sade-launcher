@@ -221,6 +221,29 @@ class EkranTest : DbTestBase() {
         assertTrue(findText(v, "Pano adı") != null && findText(v, "Tamam") != null)
     }
 
+    /** Saat penceresi: oklar, hazır dakikalar, rakamla yazma ve aynı pencerede aralık */
+    @Test fun saatSecme() {
+        prepare(); val a = Robolectric.buildActivity(Bos::class.java).setup().get()
+        fun top() = org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.AlertDialog
+        fun cek(n: String) { val v = top().window!!.decorView; val w = a.dp(353)
+            v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2000, View.MeasureSpec.AT_MOST)); v.layout(0, 0, w, v.measuredHeight)
+            val bm = Bitmap.createBitmap(w, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(bm)); File("build/ekran/$n.jpg").outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 85, it) } }
+        fun by(d: String, v: View = top().window!!.decorView): View? = if (v.contentDescription == d) v else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { by(d, g.getChildAt(it)) } }
+        var tek = -1; a.saatSec("İşin saati", 23 * 60 + 7) { tek = it }; idle(); cek("saat_tek")
+        by("Saat artır")!!.performClick(); by("Dakika artır")!!.performClick()                 // 23:07 → 00:10
+        top().getButton(-1).performClick(); idle(); assertEquals(10, tek)
+        a.saatSec("İşin saati", 9 * 60) { tek = it }; idle()
+        (by("Saat") as android.widget.EditText).setText("7"); (by("Dakika") as android.widget.EditText).setText("42")
+        top().getButton(-1).performClick(); idle(); assertEquals(7 * 60 + 42, tek)             // rakamla yazılan
+        var ar = 0 to 0; a.saatAralik("Uyku", "Yatış", 23 * 60, "Kalkış", 6 * 60 + 30) { x, y -> ar = x to y }; idle(); cek("saat_aralik")
+        assertTrue(findText(top().window!!.decorView, "7 saat 30 dk · ertesi güne geçer") != null)
+        findText(top().window!!.decorView, ":30")!!.performClick()                            // yatış 23:30
+        (findText(top().window!!.decorView, "Kalkış")!!.parent as View).performClick(); by("Saat artır")!!.performClick()
+        top().getButton(-1).performClick(); idle(); assertEquals(23 * 60 + 30 to 7 * 60 + 30, ar)
+        a.saatAralik("Ders", "Başlangıç", 600, "Bitiş", 600) { _, _ -> }; idle(); assertTrue("eşit saat kaydedilmez", !top().getButton(-1).isEnabled)
+        assertEquals(listOf(10, 5, 0, 55), listOf(Saat.minStep(7, true), Saat.minStep(7, false), Saat.minStep(55, true), Saat.minStep(0, false)))
+    }
+
     /** Yalnız iş/ders kipinde boş vakit süre sayfasına geçirmez; geri tuşu süreden niyete döner */
     @Test fun beklemeYalnizIs() {
         val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false, workOnly = true).putExtra("full", true)).setup().get(); idle()

@@ -1,6 +1,5 @@
 package com.humam.sade
 
-import android.app.TimePickerDialog
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -229,8 +228,7 @@ class SmartActivity : BaseActivity() {
         }
         body.addView(days)
         space(14)
-        timeRow("Başlangıç", prof.workStart) { prof.workStart = it; render() }
-        timeRow("Bitiş", prof.workEnd) { prof.workEnd = it; render() }
+        rangeRow("Saatler", prof.workStart, prof.workEnd, { prof.workStart = it; render() }, { prof.workEnd = it; render() }, null)
         // molalar: öğle arası herkeste aynı saatte değil
         space(22)
         label2("Arada molan var mı?")
@@ -264,8 +262,7 @@ class SmartActivity : BaseActivity() {
         p("Yatma saatinden kalkışa kadar telefon kapalı; yatmadan önceki bir saat ve uyandıktan sonraki ilk saat ayrı ele alınır.")
         space(8)
         if (prof.shift == 2 && prof.hasWork) note("Vardiyalısın: buradaki saatler izin günlerin için. Çalıştığın günlerde her vardiyanın kendi uyku saati geçerli.", Look.accent)
-        timeRow("Kalkış", prof.wake) { prof.wake = it; render() }
-        timeRow("Yatış", prof.sleep) { prof.sleep = it; render() }
+        rangeRow("Uyku", prof.sleep, prof.wake, { prof.sleep = it; render() }, { prof.wake = it; render() }, null)
         // sınırlar: kişi istediği saati seçer ama plan anlamsız ya da zararlı bir düzen kurmaz
         val len = Smart.sleepLen(prof)
         val h = "${len / 60} sa" + if (len % 60 > 0) " ${len % 60} dk" else ""
@@ -830,10 +827,8 @@ class SmartActivity : BaseActivity() {
             val base = Smart.profile
             val defWake = if (w == 0) 3 * 60 + 30 else base.wake
             val defSleep = if (w == 0) 23 * 60 else base.sleep
-            TimePickerDialog(this, Look.dialogTheme, { _, h1, m1 ->
-                val wake = h1 * 60 + m1
-                TimePickerDialog(this, Look.dialogTheme, { _, h2, m2 ->
-                    val sleep = h2 * 60 + m2
+            saatAralik("$name: uyku saatin", "Yatış", defSleep, if (w == 0) "Kalkış (sahur)" else "Kalkış", defWake) { sleep, wake ->
+                run {
                     // sınav: en fazla bir hafta (sınav haftası); tatil ve Ramazan daha uzun olabilir
                     val opts = if (w == 2) intArrayOf(3, 5, 7) else intArrayOf(7, 14, 21, 30)
                     choose("Kaç gün?", opts.map { "$it gün" }) { di ->
@@ -847,8 +842,8 @@ class SmartActivity : BaseActivity() {
                             }.start()
                         }
                     }
-                }, defSleep / 60, defSleep % 60, true).apply { setTitle("$name: yatış") }.show()
-            }, defWake / 60, defWake % 60, true).apply { setTitle(if (w == 0) "$name: kalkış (sahur)" else "$name: kalkış") }.show()
+                }
+            }
         }
     }
 
@@ -1033,25 +1028,19 @@ class SmartActivity : BaseActivity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(12), dp(10)); background = cardBg(14)
         }
-        fun pick(m: Int, set: (Int) -> Unit) = TimePickerDialog(this, Look.dialogTheme, { _, h, mm -> set(h * 60 + mm) }, m / 60 % 24, m % 60, true).show()
+        val uyku = t.startsWith("Uyku")
+        fun pick(second: Boolean) = saatAralik(t, if (uyku) "Yatış" else "Başlangıç", a, if (uyku) "Kalkış" else "Bitiş", b, second) { x, y ->
+            // yalnız değişen yazılır: kişi dokunmadığı saati kendisi seçmiş sayılmasın
+            if (x != a) onA(x); if (y != b) onB(y)
+        }
         r.addView(label(t, 15f, Look.gray), LinearLayout.LayoutParams(0, W, 1f))
-        r.addView(label(Smart.hh(a), 22f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(dp(8), dp(6), dp(4), dp(6)); setOnClickListener { buzz(); pick(a, onA) } })
+        r.addView(label(Smart.hh(a), 22f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(dp(8), dp(6), dp(4), dp(6)); setOnClickListener { buzz(); pick(false) } })
         r.addView(label("–", 20f, Look.gray))
-        r.addView(label(Smart.hh(b), 22f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(dp(4), dp(6), dp(8), dp(6)); setOnClickListener { buzz(); pick(b, onB) } })
+        r.addView(label(Smart.hh(b), 22f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(dp(4), dp(6), dp(8), dp(6)); setOnClickListener { buzz(); pick(true) } })
         if (onDel != null) r.addView(label("✕", 16f, Look.gray).apply { setPadding(dp(10), dp(6), dp(4), dp(6)); setOnClickListener { buzz(); onDel() } })
         body.addView(r, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) })
     }
 
-    private fun timeRow(t: String, m: Int, onSet: (Int) -> Unit) {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16)); background = cardBg(14)
-            setOnClickListener { TimePickerDialog(this@SmartActivity, Look.dialogTheme, { _, h, mm -> onSet(h * 60 + mm) }, m / 60 % 24, m % 60, true).show() }
-        }
-        r.addView(label(t, 17f), LinearLayout.LayoutParams(0, W, 1f))
-        r.addView(label(Smart.hh(m), 26f, Look.accent).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
-        body.addView(r, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
-    }
 
     private fun metric(v: String, k: String): View {
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)); background = cardBg(14) }
