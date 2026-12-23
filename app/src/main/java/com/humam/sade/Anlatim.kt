@@ -244,6 +244,11 @@ object Anlatim {
             Kare("Kaldığın yerden devam", "Mushaf, meal ya da kendi PDF ve EPUB kitapların: açınca son sayfan gelir.") {
                 kutu(10f, 14f, 80f, 24f, 5f, cizgi = yesil); yazi("Kaldığın yerden devam et", 16f, 25f, 5.4f, yesil); yazi("Bakara · s. 21", 16f, 33f, 4.6f, gri); val k = ara(0.5f, 0.7f)
                 if (k > 0f) { kutu(16f, 12f, 68f, 80f, 4f, a = k); for (i in 0..7) kutu(24f, 24f + i * 8f, 52f - (i % 3) * 5f, 1.6f, 0.8f, gri, 0, k * 0.7f); yazi("21", 50f, 88f, 4f, gri, orta = true, a = k) }; parmak(mix(70f, 50f, ara(0.1f, 0.4f)), mix(80f, 28f, ara(0.1f, 0.4f)), dokun(0.4f, 0.16f), 1f - k) },
+            Kare("Tam ekran oku, kaldığın yere dön", "Kitapta sayfanın ortasına dokununca çubuklar gizlenir, yeniden dokununca gelir; Kur'an'da üstteki ⛶ aynı işi yapar. Yarıda çıkarsan ana ekranda “Devam et” satırı çıkar.") {
+                val k = ara(0.3f, 0.45f); val z = ara(0.62f, 0.75f)
+                if (z < 1f) { kutu(14f, 6f, 72f, 88f, 5f); for (i in 0..7) kutu(22f, 24f + i * 7f, 56f - (i % 3) * 6f, 1.6f, 0.8f, gri, 0, 0.7f); yazi("‹ Kitaplar", 20f, 15f, 4.4f, gri, a = 1f - k); yazi("sonraki ›", 62f, 89f, 4.4f, gri, a = 1f - k); yazi("42 / 310 · 21:15", 50f, 90f, 3.6f, gri, orta = true, a = k) }
+                if (z > 0f) { kutu(5f, 5f, 90f, 90f, 0f, Look.bg, 0, z); yazi("21:16", 14f, 34f, 15f, a = z); kutu(12f, 46f, 76f, 14f, 4f, a = z); yazi("Devam et: Kitap · s. 42", 17f, 54.8f, 5f, mavi, a = z); yazi("×", 81f, 55f, 6f, gri, orta = true, a = z) }
+                parmak(50f, 50f, dokun(0.2f, 0.16f), 1f - ara(0.4f, 0.5f)) },
             Kare("Okudukça ayracı ilerlet", "Çevirdiğin sayfa kendiliğinden sayılmaz. Mushafta alttaki “Ayraç”a dokunup buraya koy; kaç sayfa okuduğunu sorar ve Ahiret Yolum'a ekler. Kitapta aynı iş menüdeki “Okudum”da.") {
                 kutu(16f, 8f, 68f, 56f, 4f); for (i in 0..4) kutu(24f, 17f + i * 8f, 52f - (i % 3) * 5f, 1.6f, 0.8f, gri, 0, 0.7f); yazi("23", 50f, 61f, 4f, gri, orta = true); val k = ara(0.5f, 0.65f)
                 if (k > 0f) kutu(74f, 8f, 4f, 15f * k, 1f, yesil, 0); dugme("Ayraç", 36f, 68f, 28f, 10f, t > 0.42f && t < 0.6f); yazi("Bugün 2 / 2 sayfa ✓", 50f, 91f, 5.6f, yesil, orta = true, a = ara(0.65f, 0.8f))

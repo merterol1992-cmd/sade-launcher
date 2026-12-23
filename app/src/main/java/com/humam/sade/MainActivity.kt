@@ -265,6 +265,9 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        // aynı sayfaya geri dönüldü (ekran kapanıp açıldı, başka uygulamadan gelindi): yarıda kalan bir şey yok
+        if (!homeIntent && ::pager.isInitialized && slots.getOrNull(pager.page)?.kind.let { it == P_KURAN || it == P_OKU || it == P_PANO }) Devam.clear()
+        homeIntent = false
         loadKisiler()   // izin telefonun ayarından verilip dönülmüş olabilir
         Veli.migrate()
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
@@ -325,7 +328,41 @@ class MainActivity : BaseActivity() {
         handler.post(ticker)
     }
 
+    /** Ana ekrana dönmek (onNewIntent) sayfayı değiştirmeden önce: okuma ya da düzenlenen pano yarıda kaldıysa yazılır */
+    private fun devamYaz() {
+        if (!::pager.isInitialized) return
+        val sl = slots.getOrNull(pager.page) ?: return
+        when (sl.kind) {
+            P_KURAN -> quranPage.devamYaz()
+            P_OKU -> bookPage.devamYaz()
+            P_PANO -> boardEditors.getOrNull(sl.board)?.takeIf { it.editing }?.let { e -> Devam.set("pano", "Pano · ${e.board.name}") { it.put("id", e.board.id) } }
+        }
+    }
+    private var homeIntent = false
+
+    private fun devamAc() {
+        val d = Devam.get() ?: return refreshDevam()
+        Devam.clear(); refreshDevam()
+        if (Devam.open(this, d)) return
+        when (d.optString("t")) {
+            "pdf" -> {
+                ReaderPage.openBook = d.optString("u") to d.optInt("p")
+                if (Tips.pageOff(P_OKU)) { Tips.enablePage(P_OKU); build() }
+                goLogical(P_OKU); bookPage.refresh()
+            }
+            "kuran" -> { Db.setFlag("kuranPdf", false); QuranText.openMode = d.optInt("m"); QuranText.openPage = d.optInt("p"); openKuran() }
+            "kuranpdf" -> { Db.setFlag("kuranPdf", true); ReaderPage.jumpTo = d.optInt("p"); openKuran() }
+        }
+    }
+    private var devamRow: LinearLayout? = null; private var devamTv: TextView? = null
+    private fun refreshDevam() {
+        val d = Devam.get()
+        devamRow?.visibility = if (d == null) View.GONE else View.VISIBLE
+        devamTv?.text = d?.let { "Devam et: ${it.optString("n")}" } ?: ""
+    }
+
     override fun onPause() {
+        devamYaz()
         boardEditors.forEach { it.dismissPopups() }
         handler.removeCallbacks(ticker)
         NotifService.onChange = null
@@ -339,6 +376,7 @@ class MainActivity : BaseActivity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        homeIntent = true
         closeDrawer()
         boardEditors.forEach { it.dismissPopups() }
         val p = intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
@@ -555,11 +593,16 @@ class MainActivity : BaseActivity() {
 
     private fun onPageShown(p: Int) {
         if (slots.getOrNull(p)?.kind != P_KURAN && slots.any { it.kind == P_KURAN }) quranPage.onLeave()
+        if (slots.getOrNull(p)?.kind != P_OKU && slots.any { it.kind == P_OKU }) bookPage.exitFull()
         updateDots()
         refreshPage(p)
     }
 
     override fun onBack() {
+        if (drawer.visibility != View.VISIBLE) when (slots.getOrNull(pager.page)?.kind) {
+            P_KURAN -> if (quranPage.exitFull()) return
+            P_OKU -> if (bookPage.exitFull()) return
+        }
         if (drawer.visibility != View.VISIBLE && pager.page != homeIdx()) { pager.go(homeIdx()); return }
         if (drawer.visibility != View.VISIBLE) return
         if (folder != null) { folder = null; filter(search.text.toString(), false) } else closeDrawer()
@@ -718,6 +761,15 @@ class MainActivity : BaseActivity() {
 
         col.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(clockRow, LinearLayout.LayoutParams(MATCH, WRAP))
+        // yarıda bırakılan kitap, Kur'an, pano ya da kart: tek dokunuşla geri
+        devamRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = cardBg(14); visibility = View.GONE
+            devamTv = label("", 15f, Look.accent).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE; setPadding(dp(14), dp(11), 0, dp(11)) }
+            addView(devamTv, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(label("×", 20f, Look.gray).apply { contentDescription = "Kaldır"; setPadding(dp(14), dp(6), dp(14), dp(8)); setOnClickListener { buzz(); Devam.clear(); refreshDevam() } })
+            setOnClickListener { buzz(); devamAc() }
+        }
+        col.addView(devamRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
         val favScroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
@@ -841,6 +893,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun refreshStatus() {
+        refreshDevam()
         updateIdeaBadge()
         updateStoryRing()
         // Odak servisi kapalıysa hiçbir kural çalışmaz: göze batan tek satır

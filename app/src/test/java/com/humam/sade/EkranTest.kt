@@ -134,6 +134,31 @@ class EkranTest : DbTestBase() {
         app.grantPermissions(android.Manifest.permission.READ_CONTACTS); assertTrue(!Kisiler.offer(ctx, true)); Db.setFlag("kisiRed", false)
     }
 
+    /** Kitap tam ekran; yarıda bırakılınca ana ekranda "Devam et" çıkar, geri tuşuyla kapatınca çıkmaz */
+    @Test fun devamVeTamEkran() {
+        prepare(); Devam.clear()
+        val f = File(ctx.filesDir, "k.epub"); java.util.zip.ZipOutputStream(f.outputStream()).use { z ->
+            fun e(n: String, t: String) { z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(t.toByteArray()); z.closeEntry() }
+            e("META-INF/container.xml", "<container><rootfiles><rootfile full-path=\"b.opf\"/></rootfiles></container>")
+            e("b.opf", "<package xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><metadata><dc:title>Mesnevi</dc:title></metadata><manifest><item id=\"a\" href=\"a.xhtml\" media-type=\"application/xhtml+xml\"/></manifest><spine><itemref idref=\"a\"/></spine></package>")
+            e("a.xhtml", "<html><body><p>Dinle neyden</p></body></html>") }
+        Db.setFlagStr("readerBooks", JSONArray().put(org.json.JSONObject().put("u", f.absolutePath).put("t", "epub").put("n", "Mesnevi")).toString())
+        val c = Robolectric.buildActivity(EpubActivity::class.java, Intent().putExtra(EpubActivity.EXTRA_FILE, f.absolutePath)).setup(); idle()
+        val a = c.get(); val aa = findText(a.window.decorView, "Aa")!!
+        findText(a.window.decorView, "Tam ekran")!!.performClick(); idle(); assertTrue(a.full && !aa.isShown)
+        a.onBack(); assertTrue("geri önce tam ekranı kapatır", !a.full && aa.isShown && !a.isFinishing)
+        c.pause(); assertEquals("Mesnevi · Bölüm 1", Devam.get()!!.optString("n"))
+        assertTrue(Devam.get(System.currentTimeMillis() + 25 * 3_600_000L) == null)
+        Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlag("yeniler1", true)
+        val m = Robolectric.buildActivity(MainActivity::class.java).setup(); idle(300)
+        val row = findText(m.get().window.decorView, "Devam et: Mesnevi · Bölüm 1")!!; assertTrue(row.isShown); shot(m.get(), "ana_devam")
+        shadowOf(m.get()).let { s -> while (s.nextStartedActivity != null) {}; (row.parent as View).performClick(); assertEquals(EpubActivity::class.java.name, s.nextStartedActivity.component!!.className) }
+        assertTrue(!row.isShown && Devam.get() == null)
+        c.resume(); a.onBack(); c.pause(); assertTrue("bilerek kapatınca satır çıkmaz", Devam.get() == null)
+        val d = Kart.newDeck("Biyoloji"); val k = Robolectric.buildActivity(KartActivity::class.java, Intent().putExtra(KartActivity.EXTRA_DECK, d.id)).setup(); idle(); k.pause()
+        assertEquals("kart", Devam.get()!!.optString("t")); assertEquals(d.id, Devam.get()!!.optLong("id")); Devam.clear()
+    }
+
     @Test fun oneriler() {
         assertTrue(BildirimOneri.oner(20, 0, 5)); assertTrue(!BildirimOneri.oner(20, 1, 5)); assertTrue(!BildirimOneri.oner(20, 0, 60)); assertTrue(!BildirimOneri.oner(9, 0, 0)); assertTrue(BildirimOneri.protectedPkg("com.ziraat.ziraatmobil"))
         assertEquals(0, Smart.stageFor(0, 1, 2)); assertEquals(3, Smart.stageFor(2, 2, 2)); assertEquals(2, Smart.stageFor(1, 1, 2)); assertEquals(0, Smart.stageFor(0, 0, 1))
