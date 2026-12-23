@@ -28,7 +28,7 @@ object Backup {
     /** Geri yüklenmeyecek anlık durumlar */
     private val SKIP = setOf("appliedMode", "dndByUs", "ovMode", "ovUntil", "silUntil", "silStart", "silSohbet",
         // izin durumu telefona aittir, yedekle taşınmaz
-        "kisiRed", "kisiSorildi")
+        "kisiRed", "kisiSorildi", "devam")
     const val FOLDER = "SadeceTelefon"
     private const val KEEP = 7
 

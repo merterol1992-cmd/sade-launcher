@@ -179,6 +179,8 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         var jumpTo = -1
         /** Ahiret Yolum'dan "kaldığın yerden oku": görünüm (0 mushaf, 2 meal) ve ayraç sayfası */
         var openMode = -1
+        /** "Devam et": ayraç değil, bırakılan sayfa */
+        var openPage = -1
         private const val POS = "qtPage"
         /** Serbest ayraç renkleri; Kur'an yeşil, meal turuncu */
         val C_KURAN = Color.rgb(46, 160, 90); val C_MEAL = Color.rgb(235, 140, 40)
@@ -255,6 +257,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         if (openMode >= 0) { mode = openMode; openMode = -1 }
         build()
         if (jumpTo >= 0) { val j = jumpTo; jumpTo = -1; go(j); return }
+        if (openPage > 0) { val p = openPage; openPage = -1; showPage(p.coerceIn(1, Quran.pages)); return }
         // açılışta hatimde kaldığın yer (görünüme göre Kur'an ya da meal ayracı)
         val bm = ayrac(mode == 2)
         showPage((if (bm > 0) bm else Db.flagInt(POS).takeIf { it > 0 } ?: legacyPage()).coerceIn(1, Quran.pages))
@@ -271,6 +274,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         if (!Quran.ready || body == null) return
         if (openMode >= 0) {
             mode = openMode; openMode = -1; build()
+            if (openPage > 0) { val p = openPage; openPage = -1; showPage(p.coerceIn(1, Quran.pages)); return }
             val bm = ayrac(mode == 2); showPage(if (bm > 0) bm else curPage); return
         }
         if (jumpTo >= 0) { val j = jumpTo; jumpTo = -1; go(j) }
@@ -437,23 +441,15 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
 
     private fun setFull(on: Boolean) {
         full = on
-        runCatching {
-            val w = a.window
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                val c = w.insetsController ?: return@runCatching
-                if (on) { c.hide(android.view.WindowInsets.Type.systemBars()); c.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
-                else c.show(android.view.WindowInsets.Type.systemBars())
-            } else {
-                @Suppress("DEPRECATION")
-                w.decorView.systemUiVisibility = if (on) (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) else 0
-            }
-        }
+        TamEkran.set(a, on)
         if (on) a.toast("Tam ekran: sol kenara dokun sonraki, sağ kenara önceki sayfa; çıkmak için köşedeki ✕")
         rebuild()
     }
 
     /** Sayfadan ayrılınca tam ekran kapanır (ana ekranda sistem çubukları gizli kalmasın) */
-    fun exitFull() { if (full) setFull(false) }
+    fun exitFull(): Boolean { if (!full) return false; setFull(false); return true }
+    /** Yarıda bırakılan yer: görünüm ve sayfa */
+    fun yer(): Pair<Int, Int>? = if (Quran.ready && body != null) mode to curPage else null
 
     private fun step(dir: Int) {
         if (results != null) return

@@ -71,6 +71,7 @@ class EpubActivity : BaseActivity() {
         top.addView(label("☰", 19f, Look.gray).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { buzz(); tocMenu() } })
         top.addView(label("⋯", 20f, Look.gray).apply { setPadding(dp(10), dp(6), dp(8), dp(6)); setOnClickListener { buzz(); moreMenu() } })
         root.addView(top)
+        top.addView(label("⛶", 18f, Look.gray).apply { contentDescription = "Tam ekran"; setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { buzz(); setFull(true) } }, 2)
 
         web = Reader(this)
         root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -89,14 +90,34 @@ class EpubActivity : BaseActivity() {
         act("Karta çevir", Look.gray, 1.1f) { toCard(it) }
         this.foot = foot
         root.addView(android.widget.FrameLayout(this).apply { minimumHeight = dp(50); addView(foot, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL)); addView(selBar, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL)) })
+        footBox = root.getChildAt(root.childCount - 1)
+        val (mr, mt) = TamEkran.mini(this); mini = mr; miniTv = mt; root.addView(mr, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
         paintChrome()
         load()
     }
 
-    override fun onBack() = finish()
+    override fun onBack() { if (full) setFull(false) else finish() }
 
-    override fun onPause() { super.onPause(); saveProgress() }
+    // tam ekran: ortaya dokununca çubuklar gizlenir / gelir
+    internal var full = false; private set
+    private var footBox: View? = null; private var mini: View? = null; private var miniTv: TextView? = null
+    private var modeEnd = 0L
+    internal fun setFull(on: Boolean) {
+        full = on
+        top.visibility = if (on) View.GONE else View.VISIBLE; footBox?.visibility = if (on) View.GONE else View.VISIBLE
+        mini?.visibility = if (on) View.VISIBLE else View.GONE
+        TamEkran.set(this, on); if (on) TamEkran.tip(this)
+    }
+    /** Alttaki bilgi hem çubukta hem tam ekranın ince satırında */
+    private fun setInfo(t: String) { info.text = t; miniTv?.text = t }
+
+    override fun onResume() { super.onResume(); Devam.clear() }
+    override fun onPause() {
+        super.onPause(); saveProgress()
+        val b = book ?: return
+        if (isFinishing) Devam.clear() else Devam.set("epub", "${entry()?.optString("n")?.ifBlank { null } ?: b.title} · Bölüm ${ch + 1}") { it.put("u", b.file.absolutePath) }
+    }
 
     override fun onDestroy() { super.onDestroy(); book?.close() }
 
@@ -190,7 +211,7 @@ class EpubActivity : BaseActivity() {
         val path = b.chapters[ch]
         val html = b.bytes(path)?.toString(Charsets.UTF_8) ?: "<p>Bu bölüm okunamadı.</p>"
         val dir = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
-        info.text = "Bölüm ${ch + 1} / ${b.chapters.size}"
+        setInfo("Bölüm ${ch + 1} / ${b.chapters.size}")
         lastY = 0
         web.loadDataWithBaseURL("https://$HOST/$dir", html, "text/html", "utf-8", null)
     }
@@ -282,9 +303,20 @@ class EpubActivity : BaseActivity() {
                 if (y > lastY) screensSinceMark += (y - lastY).toFloat() / h
                 lastY = y
                 val total = (contentHeight * resources.displayMetrics.density - h).coerceAtLeast(1f)
-                info.text = "Bölüm ${ch + 1} / ${book?.chapters?.size ?: 0} · %${(y / total * 100).toInt().coerceIn(0, 100)}"
+                setInfo("Bölüm ${ch + 1} / ${book?.chapters?.size ?: 0} · %${(y / total * 100).toInt().coerceIn(0, 100)}")
             }
         }
+
+        // yalın dokunuş (bağlantı değil, seçim kapatmıyor) sayfanın ortasındaysa tam ekranı açar / kapatır
+        private val tap = android.view.GestureDetector(ctx, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
+                val link = hitTestResult.type.let { it == HitTestResult.SRC_ANCHOR_TYPE || it == HitTestResult.SRC_IMAGE_ANCHOR_TYPE }
+                if (mode == null && !link && System.currentTimeMillis() - modeEnd > 700 && e.x > width / 4f && e.x < width * 3 / 4f) { buzz(); setFull(!full) }
+                return false
+            }
+        })
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: android.view.MotionEvent): Boolean { tap.onTouchEvent(e); return super.onTouchEvent(e) }
 
         /** Metin seçilince: telefonun menüsüne "Favorilere ekle" eklenir, altta da kendi şeridimiz çıkar */
         override fun startActionMode(cb: ActionMode.Callback, type: Int): ActionMode? = super.startActionMode(wrap(cb), type)
@@ -299,7 +331,7 @@ class EpubActivity : BaseActivity() {
         private fun wrap(cb: ActionMode.Callback): ActionMode.Callback = object : ActionMode.Callback2() {
             override fun onCreateActionMode(m: ActionMode, menu: Menu): Boolean {
                 val r = cb.onCreateActionMode(m, menu)
-                if (r) { ours(menu); mode = m; selBar.visibility = View.VISIBLE; foot.visibility = View.INVISIBLE }
+                if (r) { ours(menu); mode = m; selBar.visibility = View.VISIBLE; foot.visibility = View.INVISIBLE; footBox?.visibility = View.VISIBLE }
                 return r
             }
             override fun onPrepareActionMode(m: ActionMode, menu: Menu): Boolean { val r = cb.onPrepareActionMode(m, menu); ours(menu); return r }
@@ -308,7 +340,7 @@ class EpubActivity : BaseActivity() {
                 if (item.itemId == 7702) { withSel { highlight(it) }; return true }
                 return cb.onActionItemClicked(m, item)
             }
-            override fun onDestroyActionMode(m: ActionMode) { cb.onDestroyActionMode(m); if (mode === m) mode = null; selBar.visibility = View.GONE; foot.visibility = View.VISIBLE }
+            override fun onDestroyActionMode(m: ActionMode) { cb.onDestroyActionMode(m); if (mode === m) mode = null; modeEnd = System.currentTimeMillis(); selBar.visibility = View.GONE; foot.visibility = View.VISIBLE; if (full) footBox?.visibility = View.GONE }
             override fun onGetContentRect(m: ActionMode, view: View, outRect: android.graphics.Rect) {
                 if (cb is ActionMode.Callback2) cb.onGetContentRect(m, view, outRect) else super.onGetContentRect(m, view, outRect)
             }

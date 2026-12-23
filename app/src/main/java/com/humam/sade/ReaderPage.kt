@@ -193,11 +193,30 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     fun zoomed(): Boolean = (zoom?.scaleNow ?: 1f) > 1.02f
     /** Ana ekran kaydırması burada mı tutulsun (yakınlaştırılmış PDF ya da mushaf sayfası) */
     fun selecting(): Boolean = sel != null
-    fun holdsTouch(rawX: Float): Boolean = (!quran || entered) && (zoomed() || zoom?.busy == true || (textMode && text?.holdsTouch(rawX) == true))
+    fun holdsTouch(rawX: Float): Boolean = (!quran || entered) && (full || zoomed() || zoom?.busy == true || (textMode && text?.holdsTouch(rawX) == true))
 
     /** Kur'an sayfasına her girişte önce seçim ekranı: "Devam et" ya da görünüm seçimi */
     private var entered = false
-    fun onLeave() { if (quran) entered = false; text?.exitFull() }
+    fun onLeave() { exitFull(); if (quran) entered = false }
+
+    // tam ekran okuma: ortaya dokununca çubuklar gizlenir / gelir
+    private var full = false
+    private var topBar: View? = null; private var footBar: View? = null; private var mini: View? = null; private var miniTv: TextView? = null
+    private fun setFull(on: Boolean) {
+        full = on
+        if (on) setInk(0)
+        topBar?.visibility = if (on) View.GONE else View.VISIBLE; footBar?.visibility = if (on) View.GONE else View.VISIBLE
+        mini?.visibility = if (on) View.VISIBLE else View.GONE
+        TamEkran.set(a, on); if (on) TamEkran.tip(a)
+    }
+    fun exitFull(): Boolean { if (full) { setFull(false); return true }; return text?.exitFull() == true }
+
+    /** Ana ekrana dönülürken açık olan okuma "Devam et" satırına yazılır */
+    fun devamYaz() {
+        val d = doc
+        if (quran && entered && textMode) text?.yer()?.let { (m, p) -> Devam.set("kuran", "${if (m == 2) "Meal" else "Kur'an"} · s. $p") { it.put("m", m).put("p", p) } }
+        else if (d != null && (!quran || entered)) Devam.set(if (quran) "kuranpdf" else "pdf", "${d.optString("n")} · s. ${d.optInt("p") + 1}") { it.put("u", d.optString("u")).put("p", d.optInt("p")) }
+    }
 
     private fun titleRow(t: String, bottom: Int) = LinearLayout(a).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, a.dp(bottom))
@@ -329,6 +348,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     }
 
     private fun show() {
+        if (full) setFull(false)
         if (textMode) { showText(); return }
         close()
         view.removeAllViews()
@@ -415,6 +435,8 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val bar = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(14), a.dp(30), a.dp(10), a.dp(4)) }
         if (!quran) bar.addView(a.label("‹ Kitaplar", 15f, Look.gray).apply { setPadding(0, a.dp(8), a.dp(12), a.dp(8)); setOnClickListener { doc = null; show() } })
         bar.addView(a.label(d.optString("n"), 15f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(a.label("⛶", 18f, Look.gray).apply { contentDescription = "Tam ekran"
+            setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(6)); setOnClickListener { a.buzz(); setFull(true) } })
         bar.addView(a.label("☾", 18f, if (night) Look.accent else Look.gray).apply {
             setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(6)); setOnClickListener { night = !night; render() }
         })
@@ -430,7 +452,9 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         zoom = zv
         // mushafta sayfalar sağdan sola ilerler: sola dokun = sonraki
         val leftDir = if (quran) 1 else -1
-        zv.onTapX = { fx -> if (fx < 1f / 3) turn(leftDir) else if (fx > 2f / 3) turn(-leftDir) }
+        zv.onTapX = { fx -> if (fx < 1f / 3) turn(leftDir) else if (fx > 2f / 3) turn(-leftDir) else { a.buzz(); setFull(!full) } }
+        // tam ekranda ana ekranın sayfaları kaymaz: yatay savurma kitabın sayfasını çevirir
+        zv.onFlingX = { dir -> if (full) turn(if (quran) dir else -dir) }
         zv.onLongAt = { x, y -> longAt(x, y) }
         zv.onSelDrag = { st, x, y -> dragSel(st, x, y) }
         zv.onSelClear = { clearSel() }
@@ -483,6 +507,9 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         if (quran) foot.addView(a.label("önceki ›", 15f, Look.gray).apply { setOnClickListener { turn(-1) } })
         else foot.addView(next.apply { setOnClickListener { turn(1) } })
         root.addView(foot)
+        val (mr, mt) = TamEkran.mini(a); mini = mr; miniTv = mt; topBar = bar; footBar = foot
+        root.addView(mr, LinearLayout.LayoutParams(-1, -2))
+        if (full) setFull(true)
         view.addView(root, FrameLayout.LayoutParams(-1, -1))
         render()
     }
@@ -609,6 +636,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val c = r.pageCount
         val todayN = if (d.optString("day") == Db.today()) d.optInt("today") else 0
         pageTv?.text = if (quran) "${p + 1} / $c · cüz ${p / 20 + 1} · bugün $todayN" else "${p + 1} / $c" + if (todayN > 0) " · bugün $todayN" else ""
+        miniTv?.text = "${p + 1} / $c"
         val gen = ++renderGen
         // yakınlaştırınca net görünsün diye ekran genişliğinin 1,6 katı
         val w = (a.resources.displayMetrics.widthPixels * 1.6f).toInt().coerceAtMost(2600)

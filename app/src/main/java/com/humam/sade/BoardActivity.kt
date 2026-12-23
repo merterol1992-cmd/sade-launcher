@@ -890,11 +890,13 @@ class BoardActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        Devam.clear()
         editor?.refresh()
     }
 
     override fun onPause() {
         Boards.save()
+        editor?.board?.let { b -> if (isFinishing) Devam.clear() else Devam.set("pano", "Pano · ${b.name}") { it.put("id", b.id) } }
         super.onPause()
     }
 }

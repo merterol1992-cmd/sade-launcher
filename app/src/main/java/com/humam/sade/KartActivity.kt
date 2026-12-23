@@ -80,8 +80,16 @@ class KartActivity : BaseActivity() {
 
     private fun home() { openDeck = null; inReview = false; homePage.refresh(); setContentView(homePage.view) }
     private var shownCards = -1
+    override fun onPause() {
+        super.onPause()
+        // önizleme ve serbest çalışmanın sırası saklanmaz: deste açılır. Tekrarda verilen cevaplar kayıtlıdır, kalan kartlardan sürer.
+        val rev = inReview && !practice && previewKey == null; val d = if (rev) reviewDeck else openDeck
+        if (isFinishing || !rev && d == null) Devam.clear()
+        else Devam.set("kart", if (rev) "Kart tekrarı · ${d?.name ?: "bütün desteler"}" else "Kartlar · ${d!!.name}") { o -> if (d != null) o.put("id", d.id); o.put("rev", rev) }
+    }
     override fun onResume() {
         super.onResume()
+        Devam.clear()
         val d = openDeck
         // kart ekleme sayfasından dönüş: deste yenilenir
         if (!inReview && d == null) homePage.refresh() else if (!inReview && d != null && d.cards.size != shownCards) deck(d)
