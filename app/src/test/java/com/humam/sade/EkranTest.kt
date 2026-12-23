@@ -151,7 +151,10 @@ class EkranTest : DbTestBase() {
         assertTrue(Devam.get(System.currentTimeMillis() + 25 * 3_600_000L) == null)
         Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlag("yeniler1", true)
         val m = Robolectric.buildActivity(MainActivity::class.java).setup(); idle(300)
-        val row = findText(m.get().window.decorView, "Devam et: Mesnevi · Bölüm 1")!!; assertTrue(row.isShown); shot(m.get(), "ana_devam")
+        val row = findText(m.get().window.decorView, "Devam et: Mesnevi · Bölüm 1")!!; assertTrue(row.isShown)
+        run { var h: View = row; while (h.parent.let { it is ViewGroup && it.parent !is Pager }) h = h.parent as View
+            val bm = Bitmap.createBitmap(h.width.coerceAtLeast(1), h.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888); val cv = Canvas(bm); cv.drawColor(Look.bg); h.draw(cv)
+            File("build/ekran/ana_devam.jpg").outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 80, it) } }
         shadowOf(m.get()).let { s -> while (s.nextStartedActivity != null) {}; (row.parent as View).performClick(); assertEquals(EpubActivity::class.java.name, s.nextStartedActivity.component!!.className) }
         assertTrue(!row.isShown && Devam.get() == null)
         c.resume(); a.onBack(); c.pause(); assertTrue("bilerek kapatınca satır çıkmaz", Devam.get() == null)
