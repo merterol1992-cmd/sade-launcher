@@ -106,7 +106,7 @@ class Izgara(ctx: Context, private val cols: Int, private val gap: Int) : ViewGr
         performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         v.translationZ = 20f; v.animate().scaleX(1.04f).scaleY(1.04f).setDuration(110).start()
         var ust: View? = this; while (ust is ViewGroup && ust !is ScrollView) { ust.clipChildren = false; ust = ust.parent as? View }
-        postOnAnimation(kaydir)
+        postDelayed(kaydir, 16)
     }
 
     /** Parmak kenara gelince sayfa kendiliğinden kayar */
@@ -115,7 +115,7 @@ class Izgara(ctx: Context, private val cols: Int, private val gap: Int) : ViewGr
         scroller()?.let { s -> val p = IntArray(2); s.getLocationOnScreen(p); val k = context.dp(56); val adim = context.dp(7)
             val d = if (ry < p[1] + k) -adim else if (ry > p[1] + s.height - k) adim else 0
             if (d != 0 && s.canScrollVertically(d)) { s.scrollBy(0, d); tasi() } }
-        postOnAnimation(this)
+        postDelayed(this, 16)
     } }
 
     private fun tasi() {
