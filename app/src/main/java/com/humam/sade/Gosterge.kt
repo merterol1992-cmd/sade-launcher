@@ -34,6 +34,7 @@ object Gosterge {
         Tip("gunler", "Günler grafiği", "Telefon", false),
         Tip("kategori", "Nereye gitti", "Telefon", true),
         Tip("reels", "Reels, Shorts", "Telefon", true),
+        Tip("gece", "Uyku saatinde", "Telefon", true),
         Tip("uygulama", "Uygulamalara göre", "Telefon", false),
         Tip("encok", "En çok kullanılanlar", "Telefon", false),
         Tip("saat", "Günün saatleri", "Telefon", false),
@@ -364,6 +365,7 @@ object Gosterge {
             "kategori" -> { val dis = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME).sumOf { k -> cur.perApp.filter { Auto.reportKind(it.key) == k }.values.sum() }
                 Usage.fmt(cur.total) to (if (cur.total > 0) "%${dis * 100 / cur.total} oyalanma" else "") }
             "reels" -> "${cur.days.sumOf { Reels.adet(it.log) }}" to "video · yaklaşık ${Usage.fmt(cur.days.sumOf { Reels.sureMs(it.log) })}"
+            "gece" -> "${cur.days.count { it.log.optInt("gcN") > 0 }}" to "gece · ${cur.log("gcN")} giriş"
             "kilit" -> "${cur.unlocks}" to ("kilit açma" + if (d.len > 1 && cur.data.isNotEmpty()) " · günde ${cur.unlocks / cur.data.size}" else "")
             "bekleme" -> { val c = cur.log("cancel") + cur.log("kapiCancel"); val tot = c + cur.log("open"); (if (tot > 0) "%${c * 100 / tot}" else "—") to "vazgeçme · $tot giriş" }
             "esnetme" -> { val n = cur.log("acil") + cur.log("kapiAcil") + cur.log("loosen") + cur.log("planLoose") + cur.log("ltDevam") + cur.log("nightDevam")
@@ -462,6 +464,19 @@ object Gosterge {
                     if (len > 1 && pg >= 3) hint("Önceki döneme göre " + pct(n.toLong(), pn.toLong()))
                     if (cur.days.any { Reels.adet(it.log) > 0 && it.log.optInt("reelsOlc") == 0 }) hint("Süre ölçümü yeni başladı; önceki günlerde video başına 20 saniye varsayıldı.")
                 }
+            }
+            "gece" -> {
+                val ds = if (len == 1) prev.days.reversed() + cur.days else cur.days.reversed()
+                val gece = ds.count { it.log.optInt("gcN") > 0 }; val top = ds.sumOf { it.log.optInt("gcN") }
+                c.addView(a.label(if (gece == 0) "Girmedin" else "$gece gece · $top giriş", 30f).apply { typeface = Look.thin })
+                c.addView(a.label("son ${ds.size} gecede, iş ya da tarayıcı için", 13.5f, Look.gray))
+                if (gece > 0) {
+                    c.addView(DaysView(a, ds.map { it.log.optInt("gcN").toLong() }, ds.map { dayFmt.format(it.start) }, 0L, nav?.let { nv -> { i: Int -> nv(0, ds[i].back) } }) { "$it" },
+                        LinearLayout.LayoutParams(-1, a.dp(110)).apply { topMargin = a.dp(10) })
+                    val by = HashMap<String, Int>(); ds.forEach { d0 -> for (k in d0.log.keys()) if (k.startsWith("gc:")) by[k.drop(3)] = (by[k.drop(3)] ?: 0) + d0.log.optInt(k) }
+                    by.entries.sortedByDescending { it.value }.take(3).forEach { (p, v) -> pair(Apps.labelOf(a, p), "$v kez") }
+                    hint(if (gece >= 2) "İşlerini gündüz bitir: paylaşım ve cevapları yatmadan bir saat önce tamamla." else "Tek gece; sorun değil. İşler gündüz biterse gece telefon durur.")
+                } else hint("Uyku saatin korunmuş. Kayıt bu sürümle başladı.")
             }
             "kategori" -> {
                 val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.COMM, Auto.BROWSER, Auto.NONE)

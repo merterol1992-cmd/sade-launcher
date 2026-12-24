@@ -64,7 +64,10 @@ class VicdanTest : DbTestBase() {
     @Test fun medyaGecedeTekTur() {
         uyku(); Medya.ac(180); assertEquals("üst sınır", 30, Medya.dk)
         val f = d(); assertTrue(f is Policy.Decision.Friction && f.workOnly)
-        Medya.addNight(5); assertEquals(5, Medya.nightLeft()); Medya.addNight(5); assertTrue(d() is Policy.Decision.Block)
+assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
+        Db.addWorkSession(IG, t, t + 10 * MIN); assertEquals(5, Gece.medyaKalan()); Db.closeWorkSession(IG, t + 2 * MIN); assertEquals("erken çıkanın hakkı yanmaz", 13, Gece.medyaKalan())
+        assertEquals("Reels gecede en çok 10 dk", 10, Medya.leftMin()); repeat(8) { Medya.watch(75_000) }; assertEquals(0, Medya.leftMin()); assertEquals(20, Medya.hak() - Medya.usedMin())
+        Db.addWorkSession(IG, t + 3 * MIN, t + 16 * MIN); assertTrue(d() is Policy.Decision.Block)
         Db.setSession(IG, now(), now() + 5 * MIN); Db.setWork(IG, true); assertTrue("başlamış iş oturumu sürer", d() is Policy.Decision.Allow)
         assertFalse(Medya.night("com.whatsapp", Policy.current().mode))
     }
@@ -166,6 +169,21 @@ class VicdanTest : DbTestBase() {
         Vicdan.basla(Vicdan.TAM, t + HOUR); assertFalse("ayda bir kez", Vicdan.erkenBitir(t + HOUR + MIN)); assertTrue(Vicdan.kalanGun(Vicdan.TAM, t + 2 * HOUR) > 0)
         Vicdan.basla(Vicdan.BIR, t); assertFalse(Vicdan.erkenBitir(t + 2 * HOUR))
         Db.setFlag("gecis2", false); Gecis.calis(now() + 8 * DAY); assertEquals("denemede harcanan hak sayılmaz", 0, Vicdan.kalanGun(Vicdan.TAM))
+    }
+
+    @Test fun geceTarayici() {
+        val ch = "com.android.chrome"; plan(); val id = planModu(true); Db.mode(id)!!.block.add(ch)
+        assertTrue("uykuda tamamen kapanmaz", d(ch) is Policy.Decision.Friction); Db.setSession(ch, now(), now() + 5 * MIN); assertTrue(d(ch) is Policy.Decision.Allow)
+        assertEquals(10, Gece.tarAdim); assertEquals(30, Gece.tarToplam); Gece.gir(ch); assertEquals(1, Gece.haftaGece()); assertEquals(0, Gece.haftaGece(1))
+    }
+
+    @Test fun anaEkranDuzeni() {
+        assertEquals(listOf("vakit", "durum", "gorev", "devam", "uygulama", "soz"), Ev.sira()); assertTrue(Ev.acik("soz")); val iz = Ev.iz()
+        Ev.siraYaz(listOf("soz", "vakit", "durum", "gorev", "devam", "uygulama")); assertEquals("soz", Ev.sira()[0]); Ev.setAcik("soz", false); assertFalse(Ev.acik("soz")); assertTrue(iz != Ev.iz())
+        Goals.load(ctx); Goals.groups.clear(); val g = Goal(1, "x"); Goals.groups += g; assertEquals(null, Ev.siradaki(ctx))
+        val a = GoalTask(1, "saatsiz", day = Db.today()); val b = GoalTask(2, "akşam", day = Db.today(), at = now() + HOUR); val c = GoalTask(3, "öğle", day = Db.today(), at = now() + MIN); val e = GoalTask(4, "başka gün")
+        g.tasks += listOf(a, b, c, e); assertEquals("öğle", Ev.siradaki(ctx)!!.text); Ev.bitir(ctx, c); assertEquals("akşam", Ev.siradaki(ctx)!!.text); Ev.bitir(ctx, b); assertEquals("saatsiz", Ev.siradaki(ctx)!!.text)
+        assertTrue(Ev.araclar(ctx).any { it.first == "tool:kitap" }); assertEquals("Kitap", Ev.ad(ctx, "tool:kitap")); assertTrue(Ev.hicri().contains(' '))
     }
 
     @Test fun reelsSuresi() {

@@ -37,7 +37,8 @@ object Koc {
         "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı",
         "risk" to "Zor saatin yaklaşırken önceden hatırlatma", "basari" to "Başarılar: rozet ve tebrik",
         "soon" to "Vakte az kala dikkat dağıtıcıdaysan", "kildin" to "Kıldın mı? (vakit girdikten bir süre sonra)",
-        "serbest" to "Serbest modda: geçen süre, 20 dk'da bir hatırlatma, sabah özeti", "uyku" to "Uyku: 20 dk kala ve uyku başlarken")
+        "serbest" to "Serbest modda: geçen süre, 20 dk'da bir hatırlatma, sabah özeti", "uyku" to "Uyku: 20 dk kala ve uyku başlarken",
+        "geceIs" to "İşleri gündüz bitir: gece iş için giriyorsan uykudan 1 saat önce")
 
     /** Bir türün son günlerde kaç kez geldiği (Bildirimler sayfası) */
     fun sentCount(type: String, days: Int = 7): Int = Reels.sum("nt:$type", days)
@@ -228,6 +229,10 @@ object Koc {
             val toSleep = ((p.sleep - min) % 1440 + 1440) % 1440
             val inSleep = ((min - p.sleep) % 1440 + 1440) % 1440
             val nightRule = if (Kapi.tempo == 0) "Gecede bir kez 15 dk Serbest hakkın var." else "Sabaha kadar Serbest yok; mesajlar da sabaha."
+            // son bir haftada en az 2 gece kısa kapıdan girdiyse ve gerçekten sürüyorsa: işi yatmadan bitirsin
+            if (toSleep in 45..75 && !fired("geceIs") && Gece.haftaGece(1) >= 2 && (1..3).any { Db.logDay(Gun.key(it)).optInt("gcN") > 0 }) {
+                if (send(ctx, "geceIs", false, "Uykuya 1 saat var", "Bu hafta ${Gece.haftaGece(1)} gece uyku saatinde girdin. Paylaşım, cevap ve bakacaklarını şimdi bitir; gece telefon dursun.")) { markFired("geceIs"); return }
+            }
             if (toSleep in 1..20 && !fired("uykuOnce")) {
                 val bed = if (Db.flagInt("bed") == 1) " Yatağın yanında duruyor demiştin." else ""
                 if (send(ctx, "uykuOnce", false, "Uykuya $toSleep dk", "Telefonu başka odada şarja koy.$bed $nightRule")) { markFired("uykuOnce"); return }

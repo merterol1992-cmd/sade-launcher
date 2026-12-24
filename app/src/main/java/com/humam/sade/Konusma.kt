@@ -282,6 +282,10 @@ object Konusma {
             if (lim > 15) card("Bir adım ileri", "Bu hafta hiç esnetmedin ve kullanım azaldı. Sosyal medya günlük hakkı $lim dk → ${lim - 15} dk olsun mu? Hemen başlar.",
                 listOf("Uygula" to { Db.setCatLimit(k, lim - 15); FocusService.poke(); Db.logInc("oneriOk"); reload() }, "Bu hafta değil" to { snooze("ileri"); reload() }))
         }
+        // gece işi alışkanlığa döndüyse: sınırı değil saati konuş
+        val gc = Gece.haftaGece()
+        if (cards.size < 2 && gc >= 4 && !snoozed("gece")) card("Gece işi alışkanlık oluyor", "Son 7 gecenin $gc gecesinde uyku saatinde girdin. İşlerini gündüz bitir: akşam için belli bir iş saati koy. Gerçekten geç çalışıyorsan uyku saatini düzelt.",
+            listOf("Saatlerimi düzenle" to { a.startActivity(Intent(a, SmartActivity::class.java)) }, "Bu hafta değil" to { snooze("gece"); reload() }))
         // en zor saat: oyalanmanın en yoğun saati (son 7 günün kaydından); akıllı plan bu saate göre kurulabilir
         if (cards.size < 2 && !snoozed("saat")) runCatching {
             val days = (1..7).mapNotNull { Gunluk.stored(a, it) }.filter { !it.empty }

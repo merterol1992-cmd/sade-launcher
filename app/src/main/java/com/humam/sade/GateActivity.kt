@@ -92,9 +92,9 @@ class GateActivity : BaseActivity() {
     /** Hak doldu / plan engeli: ek süre anahtarı */
     private var over: String? = null
 
-    /** İşi sosyal medya olan, uyku saatinde: gecelik 20 dk'dan kalan */
+    /** İşi sosyal medya olan, uyku saatinde: gecelik süreden kalan */
     private val medyaGece by lazy { Medya.night(pkg, Policy.current().mode) }
-    private fun workLeftMin(): Int = (Db.workCap - (Stats.workUsedTotal(this) / 60_000).toInt()).coerceAtLeast(0).let { if (medyaGece) minOf(it, Medya.nightLeft()) else it }
+    private fun workLeftMin(): Int = (Db.workCap - (Stats.workUsedTotal(this) / 60_000).toInt()).coerceAtLeast(0).let { if (medyaGece) minOf(it, Gece.medyaKalan()) else it }
 
     private fun updateButtons() {
         val nightMsg = Kapi.nightMsg(pkg)
@@ -105,7 +105,6 @@ class GateActivity : BaseActivity() {
         val work = !nightMsg && isWorkIntent(choice) && Db.workCap > 0
         val mins = if (nightMsg) Kapi.nightMsgMins(pkg)       // gece mesajlaşma: kısa
             else if (Oturum.unknownBrowser(this, pkg)) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
-            else if (work && medyaGece) intArrayOf(5, 10, 10)
             else if (work) intArrayOf(30, 60, 120) else if (over != null) intArrayOf(5, 10, 15) else intArrayOf(2, 5, 15)
         val workLeft = if (work) workLeftMin() else 0
         durationBtns.forEachIndexed { i, b ->
@@ -113,15 +112,13 @@ class GateActivity : BaseActivity() {
             b.tag = m
             b.text = if (nightFree) "Gir" else if (nightPure) "Kısaca yaz · $m dk" else if (m >= 60) "${m / 60} sa" else "$m dk"
             if (nightPure) b.visibility = if (i == 1) android.view.View.VISIBLE else android.view.View.GONE
-            if (medyaGece && work) b.visibility = if (i < 2) android.view.View.VISIBLE else android.view.View.GONE
             val ok = ready && (!work || m <= workLeft || (i == 0 && workLeft > 0))
             b.isEnabled = ok
             b.setTextColor(if (ok) Look.fg else Look.dim)
         }
         workInfo?.let { w ->
             w.visibility = if (work) android.view.View.VISIBLE else android.view.View.GONE
-            w.text = if (medyaGece) "Uyku saatinde iş için gecede bir kez, en çok ${Medya.NIGHT} dk. Kalan: $workLeft dk."
-            else if (workLeft > 0) "İş/ders oturumu: süre günlük ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkından düşmez. Bugün kalan iş/ders hakkı: ${Usage.fmt(workLeft * 60_000L)}."
+            w.text = if (workLeft > 0) "İş/ders oturumu: süre günlük ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkından düşmez. Bugün kalan iş/ders hakkı: ${Usage.fmt(workLeft * 60_000L)}."
             else "Bugünkü iş/ders hakkın doldu (${Db.workCap} dk)."
         }
         intentBtns.forEachIndexed { i, b ->
@@ -243,6 +240,8 @@ class GateActivity : BaseActivity() {
         workOnly = intent.getBooleanExtra(WORK_ONLY, false)
         over = intent.getStringExtra("over")
         if (!intent.getBooleanExtra("full", false) && Oturum.unknownBrowser(this, pkg)) { tarayiciGate(name); return }
+        // uyku saatinde medyacı ve tarayıcı: zikir ve nefes yok, kısa süre var
+        if (medyaGece || Gece.tarayici(pkg)) { geceGate(name); return }
         // gerekli ama dikkat dağıtıcı: geri sayım yok, tek dokunuşla niyet (akıllı oturum)
         // gece WhatsApp (Yumuşak/Dengeli): yalnız uyarı; niyet, zikir, süre yok
         if (over == null && Kapi.nightMsg(pkg) && Kapi.pureFree(pkg)) { nightWarn(name); return }
@@ -560,6 +559,44 @@ class GateActivity : BaseActivity() {
         setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
     }
 
+    /** Uyku saatinde kısa kapı: koruyan şey bekletmek değil, gecelik süre */
+    private fun geceGate(name: String) {
+        Db.setFlag("lt_$pkg", false)
+        val is_ = medyaGece
+        val kalan = if (is_) workLeftMin() else if (Gece.tarToplam == 0) Gece.tarAdim else (Gece.tarToplam - Gece.tarKullanilan(this)).coerceAtLeast(0)
+        val acil = !is_ && kalan <= 0
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(32), dp(48), dp(32), dp(40)); rootBg(opaque = true)
+        }
+        box.addView(label(name, 34f).apply { typeface = Look.thin })
+        box.addView(label("Uyku saatin.", 17f, Look.gray).apply { setPadding(0, dp(10), 0, dp(4)) })
+        box.addView(label(when {
+            is_ -> "İş için bu gece $kalan dk kaldı. Reels bunun en çok ${minOf(Medya.leftMin(), kalan)} dakikası."
+            acil -> "Bu gece tarayıcıda ${Gece.tarKullanilan(this)} dk geçirdin; gecelik süren doldu. Gerçekten acilse kısaca bak."
+            Gece.tarToplam == 0 -> "Kısaca bak, sonra bırak. Sosyal medya ve video siteleri kapalı."
+            else -> "Bu gece $kalan dk kaldı. Sosyal medya ve video siteleri kapalı."
+        }, 17f).apply { setLineSpacing(0f, 1.25f); setPadding(0, 0, 0, dp(6)) })
+        box.addView(label(Gece.soz(), 14f, Look.dim).apply { setLineSpacing(0f, 1.2f); setPadding(0, 0, 0, dp(20)) })
+        val sure = if (is_) listOf(5, kalan).filter { it <= kalan }.distinct().ifEmpty { listOf(kalan) } else if (acil) listOf(5) else listOf(minOf(Gece.tarAdim, kalan))
+        var sn = if (acil) 60 else Gece.bekle
+        val dug = ArrayList<Pair<TextView, String>>()
+        sure.filter { it > 0 }.forEach { m ->
+            val yazi = (if (is_) "İş" else if (acil) "Acil" else "Aç") + " · $m dk"
+            val b = label(yazi, 19f).apply {
+                setPadding(dp(18), dp(16), dp(18), dp(16)); background = cardBg(18)
+                setOnClickListener { if (sn > 0) return@setOnClickListener; buzz(); if (is_) choice = 1; Gece.gir(pkg); proceed(m, work = is_) }
+            }
+            dug += b to yazi
+            box.addView(b, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(10) })
+        }
+        fun yaz() = dug.forEach { (b, t) -> b.text = if (sn > 0) "$t  ·  $sn" else t; b.setTextColor(if (sn > 0) Look.dim else Look.fg) }
+        yaz()
+        if (sn > 0) handler.postDelayed(object : Runnable { override fun run() { sn--; yaz(); if (sn > 0) handler.postDelayed(this, 1000) } }, 1000)
+        box.addView(label("Vazgeç", 20f).apply { setPadding(0, dp(12), dp(24), dp(8)); setOnClickListener { Db.logInc("cancel"); Etki.cancel(pkg); leave() } })
+        setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
+    }
+
     private fun frictionReason(): String? = intent.getStringExtra(F_REASON)
 
     /** Plan yoksa neden beklediğini söyler, dokununca kurar */
@@ -701,7 +738,6 @@ class GateActivity : BaseActivity() {
         if (isWorkIntent(choice)) Oturum.naWork(pkg)
         if (work) {
             Db.addWorkSession(pkg, now, now + minutes * 60_000L)
-            if (medyaGece && re == 0L) Medya.addNight(minutes)
             Db.logAdd("workmin", minutes)
         }
         over?.let { key ->
@@ -938,6 +974,7 @@ class GateActivity : BaseActivity() {
         box.addView(label(if (site != null) "Tarayıcıda $site açtın; bu yüzden kapattım. Gerekiyorsa uygulamasından aç, orada bekleme ekranı ve iş/ders seçeneği var." else "Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.", 18f, Look.gray).apply { setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.2f) })
         val medya = intent.getBooleanExtra("kickMedya", false)
         val why = when {
+            medya && m != null && Policy.isSleep(m) -> "Bu geceki Reels süren doldu (en çok ${Gece.reelsDk} dk). Paylaşım ve mesaj için kalan süren: ${Gece.medyaKalan()} dk. İşlerini gündüz bitir."
             medya -> "Bugün iş için Reels'te ${Medya.usedMin()} dk geçirdin; hakkın ${Medya.hak()} dk idi. Yarın yenilenir. Paylaşım ve mesaj için uygulamayı yeniden açabilirsin."
             work -> "Bu uygulamayı iş ya da ders için açmıştın. İşin bitince kısa videolara serbest zamanında bakarsın."
             m != null && Policy.isSleep(m) -> "Şu an uyku zamanı. Lütfen bu saatte kaydırma yapma; yarın sabah daha dinç olursun."

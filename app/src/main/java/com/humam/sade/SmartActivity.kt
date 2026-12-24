@@ -335,7 +335,7 @@ class SmartActivity : BaseActivity() {
                 val mr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 Medya.SURE.forEach { m -> mr.addView(chip("$m dk", Medya.dk == m) { Medya.kur(this, m, Medya.apps) { render() } }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) }) }
                 body.addView(mr)
-                note("Seçtiklerin gerekli sayılır: beklemeden \"İş / Boş vakit\" sorar. İşte geçen süre yukarıdaki haktan düşmez; boş vakitte olağan hakkın geçerlidir. Uyku saatinde kapalı; gerçek iş için gecede en çok ${Medya.NIGHT} dk.", Look.gray)
+                note("Seçtiklerin gerekli sayılır: beklemeden \"İş / Boş vakit\" sorar. İşte geçen süre yukarıdaki haktan düşmez; boş vakitte olağan hakkın geçerlidir. Uyku saatinde yalnız iş için: gecede en çok ${Gece.medyaDk} dk, Reels bunun en çok ${Gece.reelsDk} dakikası.", Look.gray)
                 body.addView(label("Kaydırmadan nasıl bulurum?  ›", 15f, Look.accent).apply { setPadding(0, dp(10), 0, dp(4)); setOnClickListener { buzz(); Medya.yollar(this@SmartActivity) } })
             }
         }

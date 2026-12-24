@@ -172,7 +172,7 @@ object Plansiz {
  * Boş vakit herkesle aynıdır: olağan sosyal medya hakkı. Uykuda yalnız iş için, gecede tek kısa tur.
  */
 object Medya {
-    const val MAX = 30; const val NIGHT = 10
+    const val MAX = 30
     /** Tek videoya en çok bu kadar süre yazılır: akıştan mesaja geçiş her zaman görülemez */
     const val TEK = 90_000L
     val SURE = intArrayOf(10, 20, 30)
@@ -194,9 +194,10 @@ object Medya {
     fun usedMin(): Int = usedMs() / 60_000
     /** Bugünkü hak, dk (molada iki katı) */
     fun hak(): Int = dk * Vicdan.kat
-    fun leftMs(): Int = (hak() * 60_000 - usedMs()).coerceAtLeast(0)
+    /** Uykuda gecelik Reels payı da sınırlar */
+    fun leftMs(): Int { val g = (hak() * 60_000 - usedMs()).coerceAtLeast(0); return if (Policy.isSleep(Policy.current().mode)) minOf(g, (Gece.reelsDk * 60_000 - Gece.reelsMs()).coerceAtLeast(0)) else g }
     fun leftMin(): Int = (leftMs() + 59_999) / 60_000
-    fun ekle(ms: Long) = ms.coerceIn(0L, TEK).toInt().let { if (it > 0) Db.logAdd("medyaMs", it) }
+    fun ekle(ms: Long) = ms.coerceIn(0L, TEK).toInt().let { if (it > 0) { Db.logAdd("medyaMs", it); if (Policy.isSleep(Policy.current().mode)) Gece.reelsEkle(it) } }
 
     enum class Tur { ACIK, AZ_KALDI, SIMDI_BITTI, KAPALI }
     /** İş oturumunda yeni bir videoya geçildi. gap: önceki videoda geçen süre */
@@ -205,7 +206,7 @@ object Medya {
         ekle(gap); val son = leftMs()
         return if (son <= 0) Tur.SIMDI_BITTI else if (once > 120_000 && son <= 120_000) Tur.AZ_KALDI else Tur.ACIK
     }
-    fun bittiText() = "Bugünkü iş için Reels süren doldu (${hak()} dk). Bir daha kaydırırsan kapanır."
+    fun bittiText() = (if (Policy.isSleep(Policy.current().mode) && usedMin() < hak()) "Bu geceki Reels süren doldu (${Gece.reelsDk} dk)." else "Bugünkü iş için Reels süren doldu (${hak()} dk).") + " Bir daha kaydırırsan kapanır."
 
     fun adlar(): String = apps.joinToString { p -> Apps.cache.firstOrNull { it.pkg == p }?.sysLabel ?: if (p == IG) "Instagram" else p.substringAfterLast('.') }
     /** Seçilebilecek uygulamalar: yüklü sosyal medya ve video; kısa videolular önce */
@@ -215,14 +216,6 @@ object Medya {
     fun ilk(): Set<String> = adaylar().let { l -> (l.firstOrNull { it.pkg == IG } ?: l.firstOrNull())?.let { setOf(it.pkg) } ?: setOf(IG) }
 
     fun night(pkg: String, mode: Mode): Boolean = gerekli(pkg) && Db.workCap > 0 && Policy.isSleep(mode)
-    /** Gece kaydı uykunun bitiş saatine bağlıdır: gece yarısı geçince hak yenilenmez */
-    private fun nk(until: Long?) = ((until ?: System.currentTimeMillis()) / 3_600_000L).toString()
-    fun nightLeft(until: Long? = Policy.current().until): Int {
-        val p = Db.flagStr("medyaGece").split('|')
-        return (NIGHT - if (p.size == 2 && p[0] == nk(until)) p[1].toIntOrNull() ?: 0 else 0).coerceAtLeast(0)
-    }
-    fun addNight(min: Int, until: Long? = Policy.current().until) = Db.setFlagStr("medyaGece", "${nk(until)}|${NIGHT - nightLeft(until) + min}")
-
     val YOLLAR = listOf(
         "Rakibin sayfasına doğrudan git" to "Akışa değil profiline gir, son 9 videosuna bak. Beş firmanın adını bir nota yaz; sıradaki işin bellidir.",
         "Akım seslerini listeden bul" to "TikTok Creative Center, akım olan sesleri ve videoları liste hâlinde gösterir. Instagram'da profesyonel hesabın varsa panelindeki öneri bölümüne bak.",
@@ -246,7 +239,7 @@ object Medya {
     }
     fun kur(a: Activity, v: Int, s: Set<String>, done: () -> Unit) {
         if ((on && v <= dk && apps.containsAll(s)) || (Smart.current == null && !Db.pinOn)) { ac(v, s); done(); return }
-        Kapi.permanent(a, "Medyacı: Reels günde $v dk", "Seçtiğin uygulamalar gerekli sayılır: nefesli bekleme yerine \"İş / Boş vakit\" sorulur. İş için girdiğinde Reels'te günde $v dk kalabilirsin; dolunca bir daha kaydırırsan uygulama kapanır, mesaj ve paylaşım için yeniden açabilirsin.\n\nUyku saatinde kapalıdır; gerçekten iş varsa gecede bir kez $NIGHT dk.", "medya", "d$v|${s.joinToString(",")}") { ac(v, s); a.toast("Ayarlandı"); done() }
+        Kapi.permanent(a, "Medyacı: Reels günde $v dk", "Seçtiğin uygulamalar gerekli sayılır: nefesli bekleme yerine \"İş / Boş vakit\" sorulur. İş için girdiğinde Reels'te günde $v dk kalabilirsin; dolunca bir daha kaydırırsan uygulama kapanır, mesaj ve paylaşım için yeniden açabilirsin.\n\nUyku saatinde yalnız iş için, gecede en çok ${Gece.medyaDk} dk (Reels en çok ${Gece.reelsDk}).", "medya", "d$v|${s.joinToString(",")}") { ac(v, s); a.toast("Ayarlandı"); done() }
     }
     fun ac(v: Int, s: Set<String> = apps) { dk = v; apps = s; on = true }
     /** Bekletilen istek: "d20|paket,paket"; eski sürümünki video sayısıydı */

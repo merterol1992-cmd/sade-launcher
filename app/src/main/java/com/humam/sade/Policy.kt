@@ -233,9 +233,9 @@ object Policy {
         // işi sosyal medya olan: uyku saatinde de yalnız iş için, gecede tek kısa tur
         if (Medya.night(pkg, a.mode) && (pkg in a.mode.block || pkg in a.mode.friction)) {
             if (Db.isWork(pkg) && Db.sessionActive(pkg, now)) return Decision.Allow
-            val nl = Medya.nightLeft(a.until)
+            val nl = Gece.medyaKalan(a.until)
             if (nl > 0 && workLeft) return Decision.Friction(false, workOnly = true, reason = "Uyku saati: iş için bu gece $nl dk kaldı.")
-            return Decision.Block("Uyku saati: bu gecenin iş süresi doldu.", a.until)
+            return Decision.Block("Uyku saati: bu gecenin iş süresi doldu (${Gece.medyaDk} dk). İşlerini gündüz bitir.", a.until)
         }
         if (a.mode.id == Db.SILENCE_MODE && kind != Auto.NONE) {
             val why = "${a.mode.name}. ${untilText(a.until)}".trim()
@@ -250,6 +250,8 @@ object Policy {
             if (!gerekli && Tarayici.bugun(ctx) >= Tarayici.GUNLUK) return Decision.Block("Takip edemediğim tarayıcılarda bugünkü ${Tarayici.GUNLUK} dakika doldu.", null)
             return Decision.Friction(false, reason = "Bu tarayıcının sitesini göremiyorum: en çok 5 dk.")
         }
+        // uyku saatinde takip edilen tarayıcı: hiç kapanmaz (nöbetçi eczane, banka), kısa açılır; içindeki oyalayıcı siteler kapalı
+        if (Gece.tarayici(pkg, a.mode)) return if (Db.sessionActive(pkg, now)) Decision.Allow else Decision.Friction(false, reason = "Uyku saati: tarayıcı kısa süre açılır.")
         val pass = Db.overPass(pkg) > now
         // mola: planın kapalı saatleri bekletmeli olur (uyku, namaz, sessizlik ve elle başlatılan mod aynı)
         val molada = Vicdan.mola && !a.manual && !isSleep(a.mode) && a.mode.id != Db.PRAYER_MODE && a.mode.id != Db.SILENCE_MODE
@@ -375,7 +377,8 @@ object Policy {
         val inMode = when { pkg in a.mode.block -> 2; pkg in a.mode.friction -> 1; else -> 0 }
         out += ("Mod: ${a.mode.name} ($src)" + untilText(a.until).let { if (it.isEmpty()) "" else ", $it" } +
             " · bu uygulama " + arrayOf("serbest", "bekletmeli", "kapalı")[inMode] + ".") to inMode
-        if (Medya.gerekli(pkg)) out += "Gerekli: medyacı olduğun için. Beklemeden \"İş / Boş vakit\" sorar." to 0
+        if (Medya.gerekli(pkg)) out += (if (isSleep(a.mode)) "Gerekli: medyacı olduğun için. Uyku saatinde yalnız iş için; bu gece ${Gece.medyaKalan(a.until)} / ${Gece.medyaDk} dk kaldı (Reels en çok ${Gece.reelsDk})." else "Gerekli: medyacı olduğun için. Beklemeden \"İş / Boş vakit\" sorar.") to (if (isSleep(a.mode)) 1 else 0)
+        else if (Gece.tarayici(pkg, a.mode)) out += ("Tarayıcı uyku saatinde kısa açılır: bir açılışta ${Gece.tarAdim} dk" + (if (Gece.tarToplam > 0) ", gecede ${Gece.tarToplam} dk." else ".")) to 1
         else if (Smart.neededNow(pkg)) out += ("Gerekli işaretli" + if (k == Auto.NONE) "." else ", ama ${Auto.kindName(k).lowercase(tr)} sayıldığı için girerken \"Ne için açıyorsun?\" sorar.") to (if (k == Auto.NONE) 0 else 1)
         else if (runCatching { pkg in Smart.profile.needed }.getOrDefault(false)) out += "Gerekli işaretli, ama yalnız iş/ders saatinde; şu an o saat değil." to 1
         if (a.mode.id == Db.SILENCE_MODE && k != Auto.NONE) out += "Sessizlik/Sohbet: dikkat dağıtıcılar kapalı." to 2

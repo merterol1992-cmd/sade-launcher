@@ -132,7 +132,7 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}/${Wall.stamp(this)}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}"
         root.removeAllViews()
         root.rootBg()
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else P_HOME
@@ -312,7 +312,7 @@ class MainActivity : BaseActivity() {
         }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
         else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { Plansiz.sor(this) } }
-        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}/${Wall.stamp(this)}") build()
+        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -356,6 +356,38 @@ class MainActivity : BaseActivity() {
             "kuran" -> { Db.setFlag("kuranPdf", false); QuranText.openMode = d.optInt("m"); QuranText.openPage = d.optInt("p"); openKuran() }
             "kuranpdf" -> { Db.setFlag("kuranPdf", true); ReaderPage.jumpTo = d.optInt("p"); openKuran() }
         }
+    }
+    private var hicriTv: TextView? = null
+    private var gorevRow: LinearLayout? = null; private var gorevTv: TextView? = null; private var gorevSaat: TextView? = null; private var gorev: GoalTask? = null
+    /** Sıradaki görev: bir tane; görev yoksa yer kaplamaz */
+    private fun refreshGorev() {
+        val r = gorevRow ?: return
+        val t = if (Db.featTasks) runCatching { Ev.siradaki(this) }.getOrNull() else null
+        gorev = t; r.visibility = if (t == null) View.GONE else View.VISIBLE
+        if (t == null) return
+        gorevTv?.text = t.text
+        gorevSaat?.apply { visibility = if (t.at > 0L) View.VISIBLE else View.GONE; text = if (t.at > 0L) java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(t.at)) else ""
+            setTextColor(if (t.at in 1 until System.currentTimeMillis()) Look.amber else Look.gray) }
+    }
+    private fun sayfaAc(p: Int) { if (Tips.pageOff(p)) { Tips.enablePage(p); build() }; goLogical(p) }
+    /** Ana ekrandaki araç kısayolu */
+    private fun aracAc(k: String) {
+        buzz()
+        when {
+            k == "tool:gorev" -> sayfaAc(P_TASKS)
+            k == "tool:kitap" -> sayfaAc(P_OKU)
+            k == "tool:kuran" -> openKuran()
+            k == "tool:kart" -> sayfaAc(P_KART)
+            k == "tool:yol" -> sayfaAc(P_YOL)
+            k == "tool:fikir" -> FikirActivity.open(this)
+            k == "tool:favori" -> startActivity(Intent(this, FavActivity::class.java))
+            k == "tool:muhasebe" -> startActivity(Intent(this, MuhasebeActivity::class.java))
+            k.startsWith("tool:pano:") -> startActivity(Intent(this, BoardActivity::class.java).putExtra("id", k.substringAfterLast(':').toLongOrNull() ?: -1L))
+            k.startsWith("tool:deste:") -> startActivity(Intent(this, KartActivity::class.java).putExtra(KartActivity.EXTRA_DECK, k.substringAfterLast(':').toLongOrNull() ?: -1L))
+        }
+    }
+    private fun aracMenu(k: String, ad: String) = choose(ad, listOf("Ana ekrandan çıkar", "Sırala", "Ana ekranı düzenle")) { w ->
+        when (w) { 0 -> { Db.favorites = Db.favorites - k; refreshFavorites() }; 1 -> sortFavorites(k); else -> startActivity(Intent(this, EvActivity::class.java)) }
     }
     private var devamRow: LinearLayout? = null; private var devamTv: TextView? = null
     private fun refreshDevam() {
@@ -618,7 +650,7 @@ class MainActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(12), dp(24), dp(4))
             isLongClickable = true
-            setOnLongClickListener { openSettings(); true }
+            setOnLongClickListener { startActivity(Intent(this@MainActivity, EvActivity::class.java)); true }
         }
 
         // üst şerit: tarih · ayarlar
@@ -634,7 +666,13 @@ class MainActivity : BaseActivity() {
             setPadding(0, dp(10), dp(10), dp(10))
             setOnClickListener { openCalendar() }
         }
-        top.addView(date, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val tarihBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        if (Ev.tarih != 2) tarihBox.addView(date.apply { if (Ev.tarih == 0) setPadding(0, dp(6), dp(10), 0) })
+        hicriTv = if (Ev.tarih == 1) null else label("", if (Ev.tarih == 2) 15f else 12.5f, if (Ev.tarih == 2) Look.gray else Look.dim).apply {
+            setPadding(0, if (Ev.tarih == 2) dp(10) else dp(1), dp(10), if (Ev.tarih == 2) dp(10) else dp(6)); setOnClickListener { openCalendar() }
+            tarihBox.addView(this)
+        }
+        top.addView(tarihBox, LinearLayout.LayoutParams(0, WRAP, 1f))
         // Hikâyem: yalnızca yeni hikâye hazırken görünen küçük halka; açılınca kaybolur
         storyRing = android.widget.FrameLayout(this).apply {
             addView(View(this@MainActivity).apply {
@@ -697,9 +735,11 @@ class MainActivity : BaseActivity() {
             else if (FocusService.instance == null) startActivity(Intent(this, SetupActivity::class.java).putExtra(SetupActivity.ONE, "a11y").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             else startActivity(Intent(this, SetupActivity::class.java))
         }
-        prayerTv = small(status, 14f, Look.fg) { openSettings() }
+        fun altSatir() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), 0, 0, 0) }
+        val vakitBox = altSatir(); val durumBox = altSatir()
+        prayerTv = small(vakitBox, 14f, Look.fg) { openSettings() }
         // tek özet satırı: mod · bildirim · Ahiret Yolum (dokununca seçenekler)
-        modeTv = small(status, 13f, Look.gray) { summaryMenu() }.apply { maxLines = 2; setLineSpacing(0f, 1.15f) }
+        modeTv = small(durumBox, 13f, Look.gray) { summaryMenu() }.apply { maxLines = 2; setLineSpacing(0f, 1.15f) }
         notifTv = small(status, 13f, Look.gray) { goLogical(P_TODAY) }.apply { visibility = View.GONE }
         yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }.apply { visibility = View.GONE }
         // keşif ipucu: dokun → ilgili yere git · uzun bas → bir daha gösterme
@@ -773,7 +813,16 @@ class MainActivity : BaseActivity() {
             addView(label("×", 20f, Look.gray).apply { contentDescription = "Kaldır"; setPadding(dp(14), dp(6), dp(14), dp(8)); setOnClickListener { buzz(); Devam.clear(); refreshDevam() } })
             setOnClickListener { buzz(); devamAc() }
         }
-        col.addView(devamRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+        gorevRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = cardBg(14); visibility = View.GONE
+            addView(label("○", 20f, Look.accent).apply { contentDescription = "Görevi bitir"; setPadding(dp(14), dp(9), dp(10), dp(9))
+                setOnClickListener { val t = gorev ?: return@setOnClickListener; buzz(); Ev.bitir(this@MainActivity, t); toast("Bitti: ${t.text}"); refreshGorev() } })
+            gorevTv = label("", 15f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+            addView(gorevTv, LinearLayout.LayoutParams(0, WRAP, 1f))
+            gorevSaat = label("", 13f, Look.gray).apply { setPadding(dp(10), 0, dp(14), 0) }
+            addView(gorevSaat)
+            setOnClickListener { buzz(); sayfaAc(P_TASKS) }
+        }
         val favScroll = android.widget.ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
@@ -784,8 +833,16 @@ class MainActivity : BaseActivity() {
                 addView(favBox, LinearLayout.LayoutParams(MATCH, WRAP))
             }, FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        col.addView(favScroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        col.addView(contentCard, LinearLayout.LayoutParams(MATCH, WRAP))
+        // parçalar kişinin sırasıyla; kapalı olan hiç eklenmez
+        for (id in Ev.sira()) if (Ev.acik(id)) when (id) {
+            "vakit" -> col.addView(vakitBox, LinearLayout.LayoutParams(MATCH, WRAP))
+            "durum" -> col.addView(durumBox, LinearLayout.LayoutParams(MATCH, WRAP))
+            "gorev" -> col.addView(gorevRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+            "devam" -> col.addView(devamRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+            "uygulama" -> col.addView(favScroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            "soz" -> col.addView(contentCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
+        }
+        if (!Ev.acik("uygulama")) col.addView(View(this), LinearLayout.LayoutParams(MATCH, 0, 1f))
         col.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP))
         return col
     }
@@ -898,6 +955,8 @@ class MainActivity : BaseActivity() {
 
     private fun refreshStatus() {
         refreshDevam()
+        refreshGorev()
+        hicriTv?.text = Ev.hicri()
         updateIdeaBadge()
         updateStoryRing()
         // Odak servisi kapalıysa hiçbir kural çalışmaz: göze batan tek satır
@@ -997,6 +1056,11 @@ class MainActivity : BaseActivity() {
                 val items = Db.folders[name] ?: continue
                 favs += Fav(name, "${items.size} uygulama  ›", false, null, name.take(1).uppercase(java.util.Locale("tr")),
                     { openDrawer(name) }, { folderMenu(name) })
+                continue
+            }
+            if (k.startsWith("tool:")) {
+                val ad = Ev.ad(this, k) ?: continue
+                favs += Fav(ad, Ev.alt(this, k), false, null, ad.substringAfter("· ").take(1).uppercase(java.util.Locale("tr")), { aracAc(k) }, { aracMenu(k, ad) })
                 continue
             }
             val e = source.firstOrNull { it.key == k } ?: continue
@@ -1549,7 +1613,7 @@ class MainActivity : BaseActivity() {
     /** Ana ekrandaki uygulamaları sürükleyerek sırala */
     private fun sortFavorites(lifted: String?) {
         val l = Db.favorites
-        val names = l.map { k -> k to (apps.firstOrNull { it.key == k }?.label ?: Db.folders.keys.firstOrNull { it == k } ?: k.substringAfterLast('.')) }
+        val names = l.map { k -> k to (Ev.ad(this, k) ?: apps.firstOrNull { it.key == k }?.label ?: Db.folders.keys.firstOrNull { it == k } ?: k.substringAfterLast('.')) }
         Sirala.sheet(this, "Ana ekranı sırala", names, lifted) { res -> Db.favorites = res; refreshFavorites() }
     }
 

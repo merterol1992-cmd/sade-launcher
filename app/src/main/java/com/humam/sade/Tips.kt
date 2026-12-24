@@ -45,6 +45,8 @@ object Tips {
             { true }, { a -> a.toast("Uygulama listesinde bir uygulamaya uzun bas") }),
         Tip("fikir", "Aklına gelen fikri kaybetme: yukarı kaydırma ya da çift dokunmaya \"Fikir yakala\" atanabilir",
             { Gestures.action(Gestures.DOUBLE) != Gestures.IDEA && Gestures.action(Gestures.UP) != Gestures.IDEA }, { a -> settings(a, "look") }),
+        Tip("ev", "Ana ekranı düzenle: boş yere uzun bas; kitap, pano ya da kartlarını kısayol yap",
+            { Db.favorites.none { it.startsWith("tool:") } }, { a -> a.startActivity(Intent(a, EvActivity::class.java)) }),
         Tip("tour", "Uygulamanın kısa tanıtımı: 1 dakikada neler yapabildiğini gör",
             { !Db.flag("tourSeen") }, { a -> a.startActivity(Intent(a, TourActivity::class.java)) }),
     )

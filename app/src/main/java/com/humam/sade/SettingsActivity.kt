@@ -96,6 +96,7 @@ class SettingsActivity : PageActivity() {
         // ana sayfadaki eylem satırları; ikinci satır yalnız aramada eşleşir
         out += Hit("Ben medyacıyım\nişim sosyal medya medyacı reels hakkı içerik üretici reels shorts kısa video iş akış", "medya", "Kurallar")
         out += Hit("Tarayıcım\ntarayıcı chrome firefox opera brave edge internet bilinmeyen", "tarayici", "Kurallar")
+        out += Hit("Ana ekranı düzenle\nana ekran kısayol araç pano kitap kart tarih hicri miladi görev kartı parça sıra", "ev", "Tema ve ana ekran")
         out += Hit("Mola ver\nkuralları kapat engelleri kapat durdur ara ver zorluyor silesim geliyor tatil", "mola", "Kurallar")
         out += Hit("Planı durdur\nplanı kapat akıllı planlama bitir", "plan", "Planım · en altta")
         return out.distinctBy { it.page + "|" + it.text }.also { index = it }
@@ -132,6 +133,7 @@ class SettingsActivity : PageActivity() {
                         buzz()
                         if (h.page == "medya") Medya.sor(this@SettingsActivity) { recreate() }
                         else if (h.page == "tarayici") Tarayici.sor(this@SettingsActivity) { recreate() }
+                        else if (h.page == "ev") startActivity(Intent(this@SettingsActivity, EvActivity::class.java))
                         else if (h.page == "mola") Vicdan.sor(this@SettingsActivity) { recreate() }
                         else if (h.page == "plan") go("plan")
                         else startActivity(Intent(this@SettingsActivity, SettingsActivity::class.java).putExtra(PAGE, h.page).putExtra(FIND, h.text))
@@ -990,6 +992,8 @@ class SettingsActivity : PageActivity() {
         if (Look.wall) wallPicker()
 
         section("Ana ekran")
+        action("Ana ekranı düzenle  ›", 17f) { startActivity(Intent(this, EvActivity::class.java)) }
+        note("Parçaların sırası, tarih (miladi, hicri), sıradaki görev ve araç kısayolları.")
         action("Sık kullanılanlar: ${Look.FAV_STYLES[Look.favStyle]}  ›", 17f) {
             choose("Sık kullanılanlar", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; recreate() }
         }

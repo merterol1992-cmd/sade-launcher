@@ -485,6 +485,27 @@ class EkranTest : DbTestBase() {
         assertTrue(t, t.contains("82 video") && t.contains("yaklaşık") && t.contains("İş için") && t.contains("Video başına")); assertTrue("reels" !in MuhasebeActivity.defHidden())
     }
 
+    /** Ana ekran düzeni: araç kısayolu, sıradaki görev, iki tarih; düzenleme sayfası; gece kapısı; Muhasebe gece kutucuğu */
+    @Test fun anaEkranVeGece() {
+        prepare(); val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }
+        fun e(ad: String, p: String) = AppEntry(ad, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L)
+        val l = listOf(e("WhatsApp", "com.whatsapp"), e("Instagram", "com.instagram.android"), e("Chrome", "com.android.chrome")); alan.set(Apps, l)
+        try {
+            Db.featTasks = true; Goals.load(ctx); Goals.groups.first().tasks += GoalTask(9, "Veli toplantısı afişini gönder", day = Db.today(), at = System.currentTimeMillis() + 3_600_000L)
+            Db.favorites = listOf(l[0].key, "tool:kitap", "tool:kart", "tool:kuran")
+            val ev = Robolectric.buildActivity(EvActivity::class.java).setup().get(); idle(300); shot(ev, "ev_duzen"); assertTrue(texts(ev.window.decorView).let { it.contains("Sıradaki görev") && it.contains("Araçlar") || it.contains("ARAÇLAR") })
+            val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(800); shot(m, "ev_ana"); val t = texts(m.window.decorView)
+            assertTrue(t, t.contains("Veli toplantısı") && t.contains("Kitap") && t.contains(Ev.hicri()))
+            Db.setFlagStr("smartPlan", "{\"stage\":1}"); val id = (0..5000).first { Smart.isPlanMode(it) }; Db.modes.removeAll { it.id == id }; Db.modes += Mode(id, "Uyku").apply { dnd = true; mute = true; block.addAll(listOf("com.instagram.android", "com.android.chrome")) }
+            Db.schedule.clear(); for (g in 0..6) Db.schedule += Slot(1 shl g, 0, 1439, id); Medya.ac(20, setOf("com.instagram.android"))
+            val ig = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.instagram.android", null, false, true)).setup().get(); idle(300); shot(ig, "gece_medya"); assertTrue(texts(ig.window.decorView).let { it.contains("İş · 15 dk") && it.contains("gündüz bitir") && !it.contains("nefes") })
+            val ch = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false)).setup().get(); idle(300); shot(ch, "gece_tarayici"); assertTrue(texts(ch.window.decorView).contains("Aç · 10 dk"))
+            repeat(3) { Gece.gir("com.instagram.android") }
+            val h = Robolectric.buildActivity(Bos::class.java).setup().get(); val c = android.widget.LinearLayout(h).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 40, 40, 40); setBackgroundColor(Look.bg) }; h.setContentView(c)
+            Gosterge.full(h, Gosterge.frame(h, c, "Uyku saatinde", null), "gece", Gosterge.compute(ctx, 1, 0), null) {}; idle(300); shot(h, "gece_kutucuk"); assertTrue(texts(h.window.decorView).contains("1 gece · 3 giriş"))
+        } finally { alan.set(Apps, old) }
+    }
+
     @Test fun tarayiciEkrani() {
         prepare(); val x = "com.mi.globalbrowser"; val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }
         fun e(ad: String, p: String) = AppEntry(ad, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L)
