@@ -397,15 +397,14 @@ class SettingsActivity : PageActivity() {
             choose("Tür", opts.map { it.second }) { w ->
                 val v = opts[w].first
                 val doIt = { Db.edit(e.pkg) { it.cat = v }; Auto.placeManual(e.pkg, v); FocusService.poke(); recreate() }
-                if (Db.pinOn) withParent("${e.label} türü değişsin mi?") { doIt() } else doIt()
+                if (Db.pinOn) withParent("${e.label} türü değişsin mi?") { doIt() }
+                else if (Auto.kindOf(e.pkg) in 1..3 && v in listOf(Auto.AI, Auto.COMM, Auto.NONE)) looseConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() } else doIt()
             }
         }
         acts += "Günlük süre: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" to {
             val opts = intArrayOf(0, 10, 15, 30, 45, 60, 90, 120)
-            choose("Günlük süre", opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
-                val v = opts[w]
-                if (c.limit > 0 && (v == 0 || v > c.limit)) looseConfirm(e.label, "Süreyi gevşetmek istediğine emin misin?") { Db.edit(e.pkg) { it.limit = v }; recreate() }
-                else { Db.edit(e.pkg) { it.limit = v }; recreate() }
+            choose("Günlük süre" + (if (c.limit > 0) "\nAzaltmak hemen, artırmak yarın başlar." else ""), opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
+                Bekleyen.appSureSor(this, e.pkg, e.label, opts[w]) { recreate() }
             }
         }
         acts += (if (c.friction) "Her açılışta bekleme: açık" else "Her açılışta bekleme: kapalı") to {
@@ -566,6 +565,7 @@ class SettingsActivity : PageActivity() {
         section("Niyet")
         guardedToggle("\"Ne için açıyorsun?\" sorusu", Db.featIntent) { Db.featIntent = it }
         workCapEt = field("İş ve ders için günlük süre (dk, 0 = kapalı)", Db.workCap.toString(), InputType.TYPE_CLASS_NUMBER)
+        Bekleyen.deger("workCap", "")?.let { note("Yarından itibaren: $it dk.") }
         note("\"Dernek / okul işi\" ya da \"Ders / sohbet\" seçilince 30, 60 ya da 120 dk açılır; bu süre sosyal medya hakkından düşmez.")
 
         section("Açıkken")
@@ -839,6 +839,7 @@ class SettingsActivity : PageActivity() {
             col.addView(dayChips(dSel) { catDaysSel[k] = it })
             Db.catDaysPending(k)?.let { note("Yarından itibaren: ${Veli.daysText(it)}.") }
             catLimitEts[k] = field("Günlük hak (dk, 0 = sınırsız)", Db.catLimit(k).toString(), InputType.TYPE_CLASS_NUMBER)
+            Db.catLimitPending(k)?.let { note("Yarından itibaren: ${if (it == 0) "sınırsız" else "$it dk"}.") }
             catWaitEts[k] = field("Bekleme süresi (sn) — her açılışta +5 sn", Db.catWait(k).toString(), InputType.TYPE_CLASS_NUMBER)
         }
         section("Genel hedef")
@@ -871,7 +872,8 @@ class SettingsActivity : PageActivity() {
                 else if (looser && Db.pinOn) { et.setText(old.toString()); reverted = true }
                 else if (looser) {
                     if (Db.catLimitPending(k) != n) { Db.logInc("loosen"); Db.setCatLimitTomorrow(k, n); reverted = true }
-                } else { Db.setCatLimit(k, n); Db.clearCatLimitPending(k) }
+                    et.setText(old.toString())
+                } else if (n != old) { Db.setCatLimit(k, n); Db.clearCatLimitPending(k) }
             }
             catWaitEts[k]?.let { et ->
                 val n = et.text.toString().toIntOrNull() ?: 15
@@ -1491,7 +1493,8 @@ class SettingsActivity : PageActivity() {
         dailyWarnEt?.let { Db.appDailyWarn = it.text.toString().toIntOrNull() ?: 60 }
         workCapEt?.let { et ->
             val n = et.text.toString().toIntOrNull() ?: 180
-            if (n > Db.workCap && Db.pinOn) et.setText(Db.workCap.toString()) else Db.workCap = n
+            if (n > Db.workCap && Db.pinOn && !Veli.parentNow()) et.setText(Db.workCap.toString())
+            else if (Bekleyen.isSure(n, Veli.parentNow())) { et.setText(Db.workCap.toString()); toast("İş ve ders süresini artırmak yarın geçerli olacak") }
         }
         zikrEt?.let { Db.zikrText = it.text.toString().trim() }
         zikrCountEt?.let { et ->

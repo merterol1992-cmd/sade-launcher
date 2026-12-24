@@ -322,6 +322,28 @@ object Bekleyen {
     fun add(i: Item) = save(list().filter { it.t + it.k != i.t + i.k } + i)
     fun remove(i: Int) = save(list().filterIndexed { j, _ -> j != i })
 
+    fun sil(t: String, k: String) { if (list().any { it.t == t && it.k == k }) save(list().filterNot { it.t == t && it.k == k }) }
+    fun deger(t: String, k: String): Int? = list().firstOrNull { it.t == t && it.k == k }?.v
+
+    /** Uygulamanın günlük süresi: azaltmak hemen, artırmak ya da kaldırmak yarın. Yarına kaldıysa true */
+    fun appSure(pkg: String, ad: String, v: Int, veli: Boolean = false): Boolean {
+        val cur = Db.cfg(pkg).limit
+        if (!veli && cur > 0 && (v == 0 || v > cur)) { Db.logInc("loosen"); add(Item("appLim", pkg, v, Db.today(), if (v == 0) "$ad süresiz" else "$ad günde $v dk")); return true }
+        sil("appLim", pkg); if (v != cur) Db.edit(pkg) { it.limit = v }; return false
+    }
+    /** İş ve ders süresi: aynı kural */
+    fun isSure(v: Int, veli: Boolean = false): Boolean {
+        val n = v.coerceIn(0, 600)
+        if (!veli && n > Db.workCap) { if (deger("workCap", "") != n) Db.logInc("loosen"); add(Item("workCap", "", n, Db.today(), "İş ve ders günde $n dk")); return true }
+        if (n < Db.workCap || veli) { sil("workCap", ""); Db.workCap = n }
+        return false
+    }
+    fun appSureSor(a: Activity, pkg: String, ad: String, v: Int, done: () -> Unit) {
+        fun yaz(veli: Boolean) { if (appSure(pkg, ad, v, veli)) a.toast("Yarın başlayacak. Vazgeçmek için: Muhasebe"); FocusService.poke(); done() }
+        val cur = Db.cfg(pkg).limit
+        if (Db.pinOn && cur > 0 && (v == 0 || v > cur)) a.withParent("$ad süresi gevşesin mi?") { yaz(true) } else yaz(false)
+    }
+
     /** Günü gelenler uygulanır (gün değişince) */
     fun apply() {
         val today = Db.today()
@@ -332,6 +354,7 @@ object Bekleyen {
                 "catRule" -> Db.setCatRule(i.k.toInt(), i.v)
                 "catLim" -> Db.setCatLimit(i.k.toInt(), i.v)
                 "appLim" -> Db.edit(i.k) { it.limit = i.v }
+                "workCap" -> Db.workCap = i.v
                 "modeFr" -> { Db.modes.filter { Smart.isPlanMode(it.id) && i.k in it.block }.forEach { it.block.remove(i.k); it.friction.add(i.k) }; Db.saveModes() }
             }
         }

@@ -668,7 +668,7 @@ class MainActivity : BaseActivity() {
         }
         val tarihBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         if (Ev.tarih != 2) tarihBox.addView(date.apply { if (Ev.tarih == 0) setPadding(0, dp(6), dp(10), 0) })
-        hicriTv = if (Ev.tarih == 1) null else label("", if (Ev.tarih == 2) 15f else 12.5f, if (Ev.tarih == 2) Look.gray else Look.dim).apply {
+        hicriTv = if (Ev.tarih == 1) null else label("", if (Ev.tarih == 2) 15f else 12.5f, Look.gray).apply {
             setPadding(0, if (Ev.tarih == 2) dp(10) else dp(1), dp(10), if (Ev.tarih == 2) dp(10) else dp(6)); setOnClickListener { openCalendar() }
             tarihBox.addView(this)
         }
@@ -1556,13 +1556,8 @@ class MainActivity : BaseActivity() {
         if (!Usage.granted(this)) toast("Limit için Ayarlar › Kullanım erişimi gerekli")
         val opts = intArrayOf(0, 10, 15, 30, 45, 60, 90, 120)
         val cur = Db.cfg(e.pkg).limit
-        choose("Günlük limit", opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
-            val v = opts[w]
-            if (cur > 0 && (v == 0 || v > cur)) {
-                looseConfirm(e.label, "Limiti gevşetmek istediğine emin misin?") {
-                    Db.edit(e.pkg) { it.limit = v }; refreshAll()
-                }
-            } else { Db.edit(e.pkg) { it.limit = v }; refreshAll() }
+        choose("Günlük limit" + (if (cur > 0) "\nŞu an $cur dk. Azaltmak hemen, artırmak yarın başlar." else ""), opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
+            Bekleyen.appSureSor(this, e.pkg, e.label, opts[w]) { refreshAll() }
         }
     }
 
