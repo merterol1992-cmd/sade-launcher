@@ -16,7 +16,7 @@ class VicdanTest : DbTestBase() {
 
     private val DAY = 24 * HOUR
     /** Bütün gün süren plan modu */
-    private fun planModu(uyku: Boolean): Int { val id = (0..5000).first { Smart.isPlanMode(it) }; Db.modes += Mode(id, "Plan").apply { block.add(IG); dnd = uyku }
+    private fun planModu(uyku: Boolean): Int { val id = (0..5000).first { Smart.isPlanMode(it) }; Db.modes.removeAll { it.id == id }; Db.modes += Mode(id, "Plan").apply { block.add(IG); dnd = uyku }
         Db.schedule.clear(); for (g in 0..6) Db.schedule += Slot(1 shl g, 0, 1439, id); return id }
 
     @Test fun plansizHerSeyBekletmeli() {
