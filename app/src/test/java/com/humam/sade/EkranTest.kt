@@ -149,7 +149,7 @@ class EkranTest : DbTestBase() {
         a.onBack(); assertTrue("geri önce tam ekranı kapatır", !a.full && aa.isShown && !a.isFinishing)
         c.pause(); assertEquals("Mesnevi · Bölüm 1", Devam.get()!!.optString("n"))
         assertTrue(Devam.get(System.currentTimeMillis() + 25 * 3_600_000L) == null)
-        Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlag(YeniActivity.BAYRAK, true)
+        Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true);
         val m = Robolectric.buildActivity(MainActivity::class.java).setup(); idle(300)
         val row = findText(m.get().window.decorView, "Devam et: Mesnevi · Bölüm 1")!!; assertTrue(row.isShown)
         run { var h: View = row; while (h.parent.let { it is ViewGroup && it.parent !is Pager }) h = h.parent as View
@@ -502,7 +502,15 @@ class EkranTest : DbTestBase() {
             // yerinde düzenleme: aç, araçları kart yap, sürükle, geri bas
             fun izg(v: View): List<Izgara> = (if (v is Izgara) listOf(v) else emptyList()) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { izg(g.getChildAt(it)) } } ?: emptyList())
             Db.favorites = l.map { it.key } + listOf("tool:kitap", "tool:kart", "tool:kuran", "tool:gorev")
-            val ap = MainActivity::class.java.getDeclaredField("apps").apply { isAccessible = true }; alan.set(Apps, l); ap.set(m, l); m.duzenAc(); idle(300); shot(m, "ev_duzen"); val dz = findText(m.window.decorView, "Bitti")!!.let { var p: View = it; while (p !is Duzen) p = p.parent as View; p }
+            val ap = MainActivity::class.java.getDeclaredField("apps").apply { isAccessible = true }; alan.set(Apps, l); ap.set(m, l); val pg = MainActivity::class.java.getDeclaredField("pager").apply { isAccessible = true }.get(m) as Pager
+            m.goLogical(MainActivity.P_HOME); idle(600); pg.scrollTo(pg.page * pg.width, 0); idle(100)
+            fun dok(a: Int, x: Float, y: Float) { val e = android.view.MotionEvent.obtain(0, 0, a, x, y, 0); m.dispatchTouchEvent(e); e.recycle() }
+            // gerçek dokunuş: uygulamalar ile araçlar arasındaki boşluğa basılı tut
+            fun yer(t: String) = IntArray(2).also { findText(m.window.decorView, t)!!.getLocationOnScreen(it) }
+            val bx = pg.width / 2f; val by = (yer("Veli toplantısı afişini gönder")[1] + yer("Kitap")[1]) / 2f
+            dok(0, bx, by); idle(200); dok(2, bx, by - 200); idle(600); dok(3, bx, by - 200); assertTrue("kaydırma düzenleme açmaz", findText(m.window.decorView, "Bitti") == null)
+            dok(0, bx, by); idle(700); dok(1, bx, by); idle(300); assertTrue("boş yere basılı tutunca açılır", findText(m.window.decorView, "Bitti") != null)
+            shot(m, "ev_duzen"); val dz = findText(m.window.decorView, "Bitti")!!.let { var p: View = it; while (p !is Duzen) p = p.parent as View; p }
             val ar = izg(dz).last(); assertEquals("tool:kitap", ar.getChildAt(0).tag)
             fun ev(a: Int, x: Float, y: Float) { val e = android.view.MotionEvent.obtain(0, 0, a, x, y, 0); m.dispatchTouchEvent(e); e.recycle() }
             val p0 = IntArray(2); ar.getChildAt(0).getLocationOnScreen(p0); val p2 = IntArray(2); ar.getChildAt(2).getLocationOnScreen(p2); val o = ar.getChildAt(0).width / 3f

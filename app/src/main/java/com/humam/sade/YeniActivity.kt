@@ -10,8 +10,9 @@ import android.widget.TextView
 /** Güncelleme notu ve kısa anket. Cevaplar telefonda durur; kişi gönderirse kendi mesaj ya da e-posta uygulamasından gider. */
 class YeniActivity : PageActivity() {
     companion object {
-        /** Bir sonraki notta değişir: güncelleyen bir kez görür */
-        const val BAYRAK = "yeniler2"
+        /** Anket kendiliğinden açılmaz: her akşam ana ekranda tek satır, gönderene ya da "bir daha sorma" diyene kadar */
+        fun aksam(saat: Int = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)): Boolean = saat >= 18 && Db.flag("setupDone") && Db.flag("tourSeen") &&
+            !Db.flag("anketGitti") && !Db.flag("anketKapat") && Db.flagStr("anketSonra") != Db.today() && !Policy.isSleep(Policy.current().mode)
 
         val NOTLAR = listOf(
             "Ana ekran senin düzeninde" to "Boş yere basılı tut: sürükleyerek yerleştir, çıkar, ekle. Kitap, Kur'an, pano ve kartlar simge ya da canlı kart olarak durur. Sıradaki görev ve hicri tarih de burada.",

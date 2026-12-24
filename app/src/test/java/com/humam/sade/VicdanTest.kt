@@ -210,6 +210,12 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
         assertTrue("hiç açılmayan durur", Yardim.gor("kart")); Yardim.izlendi("kart"); assertFalse(Yardim.gor("kart")); Yardim.sec(1); assertTrue(Yardim.gor("kart")); Yardim.sec(2); assertFalse(Yardim.gor("yol")); Yardim.sec(0); assertTrue(Yardim.gor("pano"))
     }
 
+    @Test fun anketAksamlari() {
+        plan(); Db.schedule.clear(); Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true)
+        assertFalse("gündüz sormaz", YeniActivity.aksam(12)); assertTrue(YeniActivity.aksam(20)); Db.setFlagStr("anketSonra", Db.today()); assertFalse("bu akşam değil", YeniActivity.aksam(20))
+        Db.setFlagStr("anketSonra", Gun.key(1)); assertTrue("ertesi akşam yine", YeniActivity.aksam(20)); Db.setFlag("anketGitti", true); assertFalse(YeniActivity.aksam(20)); Db.setFlag("anketGitti", false); Db.setFlag("anketKapat", true); assertFalse(YeniActivity.aksam(20))
+    }
+
     @Test fun anketMetni() {
         assertEquals(null, YeniActivity.metin(" ", "b")); Db.setFlagInt("anket_kural", 2)
         val m = YeniActivity.metin("", "Sürüm 1")!!; assertTrue(m, m.contains("Bazen atlıyor") && !m.contains("ısınma") && m.endsWith("Sürüm 1"))

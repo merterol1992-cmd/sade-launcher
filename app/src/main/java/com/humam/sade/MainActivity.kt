@@ -232,6 +232,33 @@ class MainActivity : BaseActivity() {
         return dispatchNormal(ev)
     }
 
+    // ana ekranda boş yere basılı tutma: içteki kaydırma alanı dokunuşu yuttuğu için burada, en üstte ölçülür
+    private var basX = 0f; private var basY = 0f
+    private val bosBas = Runnable {
+        if (duzenV != null || drawer.visibility == View.VISIBLE || dragging || !hasWindowFocus()) return@Runnable
+        val c = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, basX, basY, 0); super.dispatchTouchEvent(c); c.recycle()
+        dragDone = true; duzenAc()
+    }
+    private fun bosBasma(ev: MotionEvent) {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                handler.removeCallbacks(bosBas); basX = ev.rawX; basY = ev.rawY
+                if (duzenV == null && ::pager.isInitialized && drawer.visibility != View.VISIBLE && pager.page == homeIdx() && !Look.paintMode && !tiklanir(home, ev.rawX, ev.rawY))
+                    handler.postDelayed(bosBas, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> if (abs(ev.rawX - basX) > dp(12) || abs(ev.rawY - basY) > dp(12)) handler.removeCallbacks(bosBas)
+            else -> handler.removeCallbacks(bosBas)
+        }
+    }
+    /** Parmağın altında düğme, kart ya da dokunulan bir yazı var mı */
+    private fun tiklanir(v: View, x: Float, y: Float): Boolean {
+        if (v.visibility != View.VISIBLE) return false
+        val p = IntArray(2); v.getLocationOnScreen(p)
+        if (x < p[0] || x >= p[0] + v.width || y < p[1] || y >= p[1] + v.height) return false
+        if (v is TextView && v.text.isNullOrEmpty()) return false
+        return v.isClickable || v.isLongClickable || (v is android.view.ViewGroup && (0 until v.childCount).any { tiklanir(v.getChildAt(it), x, y) })
+    }
+
     private fun dispatchNormal(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             touchOnBoard = false
@@ -255,6 +282,7 @@ class MainActivity : BaseActivity() {
         }
         // okurken yazı seçildiyse parmak kalkmadan sağa-sola kaymak sayfa değiştirmesin
         else if (ev.actionMasked == MotionEvent.ACTION_MOVE && !touchOnBoard && !dragging && ::pager.isInitialized && slots.getOrNull(pager.page)?.kind == P_OKU && bookPage.selecting()) touchOnBoard = true
+        bosBasma(ev)
         if (duzenV != null) return super.dispatchTouchEvent(ev)   // düzenlerken kaydırma, çift dokunma yok
         if (dragTouch(ev)) return true
         gestures.onTouchEvent(ev)
@@ -272,11 +300,6 @@ class MainActivity : BaseActivity() {
         loadKisiler()   // izin telefonun ayarından verilip dönülmüş olabilir
         Veli.migrate()
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
-        // güncellemeyle gelenler: kurulumu önceden bitirmiş olana bir kez güncelleme notu
-        if (Db.flag("setupDone") && Db.flag("tourSeen") && !Db.flag(YeniActivity.BAYRAK)) {
-            Db.setFlag(YeniActivity.BAYRAK, true)
-            window.decorView.postDelayed({ if (!isFinishing) runCatching { startActivity(Intent(this, YeniActivity::class.java)) } }, 800)
-        } else if (!Db.flag("tourSeen")) Db.setFlag(YeniActivity.BAYRAK, true)
         if (duzenV == null) runCatching { Auto.sosyalSor(this) }
         if (!crashAsked) {
             crashAsked = true
@@ -458,6 +481,7 @@ class MainActivity : BaseActivity() {
         build(); refreshHome()
     }
 
+    private var anketRow: LinearLayout? = null
     private var devamRow: LinearLayout? = null; private var devamTv: TextView? = null
     private fun refreshDevam() {
         val d = Devam.get()
@@ -722,8 +746,6 @@ class MainActivity : BaseActivity() {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(12), dp(24), dp(4))
-            isLongClickable = true
-            setOnLongClickListener { duzenAc(); true }
         }
 
         // üst şerit: tarih · ayarlar
@@ -795,6 +817,7 @@ class MainActivity : BaseActivity() {
             typeface = Look.thin
             includeFontPadding = false
             setOnClickListener { openClock() }
+            setOnLongClickListener { duzenAc(); true }
         }
         clockRow.addView(clock, LinearLayout.LayoutParams(WRAP, WRAP))
         val status = LinearLayout(this).apply {
@@ -826,6 +849,14 @@ class MainActivity : BaseActivity() {
             setOnLongClickListener { if (Vicdan.acik) return@setOnLongClickListener true; IlkHafta.today(this@MainActivity)?.let { IlkHafta.skip(it.id) } ?: tipId?.let { Tips.dismiss(it) }; buzz(); toast("Bu ipucu bir daha çıkmayacak"); refreshStatus(); true }
         }
         tipPad = intArrayOf(tipTv.paddingLeft, tipTv.paddingTop, tipTv.paddingRight, tipTv.paddingBottom)
+        // akşam anketi: kenarda duran tek satır; pencere açmaz
+        anketRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+            addView(label("Uygulama nasıl gidiyor? 5 kısa soru  ›", 13f, Look.accent).apply { setPadding(0, dp(7), 0, dp(7)); setOnClickListener { buzz(); startActivity(Intent(this@MainActivity, YeniActivity::class.java)) } }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(label("×", 18f, Look.gray).apply { contentDescription = "Anketi kapat"; setPadding(dp(14), dp(4), dp(10), dp(6)); setOnClickListener { buzz()
+                choose("Kısa anket", listOf("Bu akşam değil", "Bir daha sorma")) { w -> if (w == 0) Db.setFlagStr("anketSonra", Db.today()) else { Db.setFlag("anketKapat", true); toast("Ayarlar › Yardım'da duruyor") }; refreshStatus() } } })
+        }
+        status.addView(anketRow, LinearLayout.LayoutParams(MATCH, WRAP))
         clockRow.addView(status, LinearLayout.LayoutParams(MATCH, WRAP))
 
         favBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -865,7 +896,7 @@ class MainActivity : BaseActivity() {
             setPadding(0, dp(6), 0, 0)
         }
         bottom.addView(icon(R.drawable.ic_phone, Look.fg) { openPhone() })
-        dots = DotsView(this).apply { setOnClickListener { openDrawer() } }
+        dots = DotsView(this).apply { setOnClickListener { openDrawer() }; setOnLongClickListener { duzenAc(); true } }
         val mid = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         mid.addView(dots, LinearLayout.LayoutParams(WRAP, dp(52)))
         addPageTv = label("+", 18f, Look.dim).apply {
@@ -1099,7 +1130,9 @@ class MainActivity : BaseActivity() {
         // ilk hafta: ipucu yerine günün kurulum adımı, belirgin
         val ara = Vicdan.acik      // plan kapalıyken ipucunun yerinde: planı şimdi başlat
         val adim = if (ara) null else runCatching { IlkHafta.today(this) }.getOrNull()
-        val tip = if (ara || adim != null || IlkHafta.active()) null else runCatching { Tips.today(this) }.getOrNull()
+        val anket = !ara && adim == null && !IlkHafta.active() && YeniActivity.aksam()
+        anketRow?.visibility = if (anket) View.VISIBLE else View.GONE
+        val tip = if (ara || anket || adim != null || IlkHafta.active()) null else runCatching { Tips.today(this) }.getOrNull()
         tipId = tip?.id
         tipTv.visibility = if (tip == null && adim == null && !ara) View.GONE else View.VISIBLE
         tipTv.text = if (ara) "${Vicdan.kisa()}\n${Vicdan.BASLAT}  ›" else if (adim != null) "Bugünün adımı\n${adim.text}  ›" else if (tip == null) "" else "İpucu: ${tip.text}  ›"
@@ -1532,7 +1565,7 @@ class MainActivity : BaseActivity() {
             Db.favorites = if (fav) Db.favorites - e.key else Db.favorites + e.key
             refreshFavorites()
         }
-        if (fav && Db.favorites.size > 1) acts += "Sırala" to { sortFavorites(e.key) }
+        if (fav && Db.favorites.size > 1) acts += "Ana ekranı düzenle" to { sortFavorites(e.key) }
         acts += "Yeniden adlandır" to {
             ask("Yeni isim (boş = orijinal)", c.name) { s -> Db.edit(e.pkg) { it.name = s }; refreshAll() }
         }
@@ -1621,7 +1654,7 @@ class MainActivity : BaseActivity() {
             Db.favorites = if (fav) Db.favorites - key else Db.favorites + key
             refreshFavorites()
         }
-        if (fav && Db.favorites.size > 1) acts += "Sırala" to { sortFavorites(key) }
+        if (fav && Db.favorites.size > 1) acts += "Ana ekranı düzenle" to { sortFavorites(key) }
         acts += "Yeniden adlandır" to {
             ask("Klasör adı", name) { n ->
                 if (n.isEmpty() || n in Db.folders) return@ask
