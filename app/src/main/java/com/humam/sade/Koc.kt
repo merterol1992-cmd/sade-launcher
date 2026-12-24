@@ -366,7 +366,7 @@ object Koc {
         val rn = Reels.today()
         if (rn >= 80 && !fired("reels80")) {
             markFired("reels40")
-            if (send(ctx, "reels80", false, "Bugün $rn kısa video", "Yaklaşık ${rn / 3} dakika, birbirine bağlanmayan parçalar. Bir mola, birkaç adım yürümek dikkatini geri getirir.")) return
+            if (send(ctx, "reels80", false, "Bugün $rn kısa video", "Yaklaşık ${(Reels.sureMs(Db.logDay(Db.today())) / 60_000).coerceAtLeast(1)} dakika, birbirine bağlanmayan parçalar. Bir mola, birkaç adım yürümek dikkatini geri getirir.")) return
         } else if (rn >= 40 && !fired("reels40")) {
             if (send(ctx, "reels40", false, "Bugün $rn kısa video", "Kaydırdıkça bırakmak zorlaşır. Şimdi bırakmak, birazdan bırakmaktan kolaydır.")) return
         }

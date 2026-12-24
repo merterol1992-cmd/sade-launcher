@@ -121,7 +121,7 @@ class StoryActivity : BaseActivity() {
         fun cat(k: Int) = per.filter { Auto.kindOf(it.key) == k }.values.sum() / 60_000
         val social = cat(Auto.SOCIAL); val video = cat(Auto.VIDEO); val game = cat(Auto.GAME)
         val log = Db.logDay(Gun.key(off))
-        val reels = log.optInt("reels")
+        val reels = Reels.adet(log)
         val cancels = log.optInt("cancel")
         val saved = cancels * (if (log.optInt("open") > 0) (log.optInt("min") / log.optInt("open")).coerceIn(2, 30) else 5)
         val tries = log.optInt("blockTry"); val earn = log.optInt("earn"); val acil = log.optInt("acil")
@@ -158,7 +158,7 @@ class StoryActivity : BaseActivity() {
         } else if (granted) slides += Slide(c(0), "DİKKAT DAĞITANLAR", "0 dk", "Bugün sosyal medya, video ve oyuna hiç girmedin. Bu nadir bir gün; tadını çıkar.")
         // 4 · kısa video
         if (reels > 0) slides += Slide(c(6), "KISA VİDEO", "$reels",
-            "$bugun $reels kısa video kaydırdın; yaklaşık ${fmt((reels / 3).toLong().coerceAtLeast(1))}. " +
+            "$bugun $reels kısa video kaydırdın; yaklaşık ${fmt((Reels.sureMs(log) / 60_000).coerceAtLeast(1))}. " +
                 if (reels > 60) "Birbirine bağlanmayan parçalar dikkati yorar. Yarın yarısı olsun mu?" else "Çok değil; ama sıfır en güzeli.")
         // 5 · direnç: vazgeçme, engel, kazanılan izin
         if (cancels + tries + earn > 0) {

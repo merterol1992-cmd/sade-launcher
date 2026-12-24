@@ -199,6 +199,14 @@ object Reels {
     /** Bugün görülen bütün kısa videolar (iş için olanlar dahil): ekrandaki yuvarlak sayaç */
     fun toplam(): Int = Db.logDay(Db.today()).let { it.optInt("reels") + it.optInt("reelsIs") }
 
+    /** Bir videoda geçen süre: günün toplamına ve ölçülen video sayısına yazılır (tek videoya en çok [Medya.TEK]) */
+    fun sureYaz(gap: Long) { val ms = gap.coerceIn(0L, Medya.TEK).toInt(); if (ms > 0) { Db.logAdd("reelsMs", ms); Db.logInc("reelsOlc") } }
+    /** Günün kaydından: görülen video sayısı */
+    fun adet(log: org.json.JSONObject): Int = log.optInt("reels") + log.optInt("reelsIs")
+    /** Günün kaydından: Reels'te geçen süre (ms). Ölçüm yoksa (eski günler) video başına 20 sn sayılır. */
+    fun sureMs(log: org.json.JSONObject): Long { val n = adet(log).toLong(); val o = log.optInt("reelsOlc"); val ms = log.optLong("reelsMs")
+        return if (o <= 0) n * 20_000L else ms + (n - o).coerceAtLeast(0L) * minOf(ms / o, 20_000L) }
+
     /** Son 10 videonun ortalaması 3 saniyenin altındaysa: hızlı kaydırıyor */
     fun hizli(son: List<Long>): Boolean = son.size >= 10 && son.takeLast(10).average() < 3000.0
     /** Her 20 videoda bir soru; 60'ta düğmeli kart */

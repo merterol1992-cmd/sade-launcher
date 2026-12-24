@@ -90,6 +90,13 @@ class VicdanTest : DbTestBase() {
         Db.logInc("reels"); Db.logInc("reelsIs"); assertEquals("iş ve boş vakit birlikte sayılır", 2, Reels.toplam())
     }
 
+    @Test fun reelsSuresi() {
+        repeat(70) { Db.logInc(if (it < 30) "reelsIs" else "reels") }
+        val l = { Db.logDay(Db.today()) }; assertEquals(70, Reels.adet(l())); assertEquals("ölçüm yokken 20 sn", 1_400_000L, Reels.sureMs(l()))
+        repeat(70) { Reels.sureYaz(10_000) }; assertEquals("70 video × 10 sn", 700_000L, Reels.sureMs(l()))
+        Reels.sureYaz(600_000); assertEquals("tek video en çok 90 sn", 790_000L, Reels.sureMs(l()))
+    }
+
     @Test fun uyariKapaliykenDeSayar() { Db.featReels = false; assertFalse(Db.featReels); Medya.ac(20); assertTrue(Db.featReels) }
 
     @Test fun medyaEskiSayidanGecer() { Db.setFlagInt("medyaAdet", 60); Db.setFlagInt("medyaDk", 10); assertEquals(30, Medya.dk); Medya.dk = 10; assertEquals(10, Medya.dk) }

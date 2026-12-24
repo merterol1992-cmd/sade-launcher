@@ -33,6 +33,7 @@ object Gosterge {
         Tip("ozet", "Toplam süre", "Telefon", true),
         Tip("gunler", "Günler grafiği", "Telefon", false),
         Tip("kategori", "Nereye gitti", "Telefon", true),
+        Tip("reels", "Reels, Shorts", "Telefon", true),
         Tip("uygulama", "Uygulamalara göre", "Telefon", false),
         Tip("encok", "En çok kullanılanlar", "Telefon", false),
         Tip("saat", "Günün saatleri", "Telefon", false),
@@ -362,6 +363,7 @@ object Gosterge {
                 else "günde ${Usage.fmt(cur.avg)}" + (if (prev.data.size >= 3) " · " + cmp(cur.avg, prev.avg) else ""))
             "kategori" -> { val dis = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME).sumOf { k -> cur.perApp.filter { Auto.reportKind(it.key) == k }.values.sum() }
                 Usage.fmt(cur.total) to (if (cur.total > 0) "%${dis * 100 / cur.total} oyalanma" else "") }
+            "reels" -> "${cur.days.sumOf { Reels.adet(it.log) }}" to "video · yaklaşık ${Usage.fmt(cur.days.sumOf { Reels.sureMs(it.log) })}"
             "kilit" -> "${cur.unlocks}" to ("kilit açma" + if (d.len > 1 && cur.data.isNotEmpty()) " · günde ${cur.unlocks / cur.data.size}" else "")
             "bekleme" -> { val c = cur.log("cancel") + cur.log("kapiCancel"); val tot = c + cur.log("open"); (if (tot > 0) "%${c * 100 / tot}" else "—") to "vazgeçme · $tot giriş" }
             "esnetme" -> { val n = cur.log("acil") + cur.log("kapiAcil") + cur.log("loosen") + cur.log("planLoose") + cur.log("ltDevam") + cur.log("nightDevam")
@@ -435,6 +437,30 @@ object Gosterge {
                     c.addView(DaysView(a, ds.map { it.total }, ds.map { dayFmt.format(it.start) }, cur.avg, nav?.let { n -> { i: Int -> n(0, ds[i].back) } }), LinearLayout.LayoutParams(-1, a.dp(140)))
                     hint("Kesikli çizgi: günlük ortalama." + if (nav != null) " Bir güne dokununca o gün açılır." else "")
                     cur.data.maxByOrNull { it.total }?.let { pair("En yoğun gün", "${SimpleDateFormat("d MMM EEEE", tr).format(it.start)} · ${Usage.fmt(it.total)}") }
+                }
+            }
+            "reels" -> {
+                val n = cur.days.sumOf { Reels.adet(it.log) }; val ms = cur.days.sumOf { Reels.sureMs(it.log) }
+                val olcN = cur.log("reelsOlc"); val olcMs = cur.days.sumOf { it.log.optLong("reelsMs") }
+                c.addView(a.label("$n video", 40f).apply { typeface = Look.thin })
+                c.addView(a.label(if (n == 0) "Bu dönemde kısa video yok." else "yaklaşık ${Usage.fmt(ms)}" + (if (len > 1) " · günde ${n / len} video" else ""), 15f, Look.gray))
+                // sayı grafiği: günde son 8 gün, haftada ve ayda dönemin günleri
+                val ds = if (len == 1) prev.days.reversed() + cur.days else cur.days.reversed()
+                if (ds.any { Reels.adet(it.log) > 0 }) {
+                    c.addView(DaysView(a, ds.map { Reels.adet(it.log).toLong() }, ds.map { dayFmt.format(it.start) }, 0L, nav?.let { nv -> { i: Int -> nv(0, ds[i].back) } }) { "$it" },
+                        LinearLayout.LayoutParams(-1, a.dp(120)).apply { topMargin = a.dp(10) })
+                    hint("Günde kaç video" + if (nav != null) " · bir güne dokun:" else "")
+                }
+                if (n > 0) {
+                    if (olcN > 0) pair("Video başına", "${olcMs / olcN / 1000} sn")
+                    val isN = cur.log("reelsIs"); if (isN > 0) { pair("İş için", "$isN video"); pair("Boş vakitte", "${n - isN} video") }
+                    // uygulamalara göre
+                    val by = HashMap<String, Int>()
+                    cur.days.forEach { d0 -> val l = d0.log; for (k in l.keys()) if (k.startsWith("rl:") || k.startsWith("rw:")) by[k.drop(3)] = (by[k.drop(3)] ?: 0) + l.optInt(k) }
+                    if (by.size > 1) by.entries.sortedByDescending { it.value }.take(4).forEach { (p, v) -> pair(Apps.labelOf(a, p), "$v video") }
+                    val pn = prev.days.sumOf { Reels.adet(it.log) }; val pg = prev.days.count { Reels.adet(it.log) > 0 }
+                    if (len > 1 && pg >= 3) hint("Önceki döneme göre " + pct(n.toLong(), pn.toLong()))
+                    if (cur.days.any { Reels.adet(it.log) > 0 && it.log.optInt("reelsOlc") == 0 }) hint("Süre ölçümü yeni başladı; önceki günlerde video başına 20 saniye varsayıldı.")
                 }
             }
             "kategori" -> {

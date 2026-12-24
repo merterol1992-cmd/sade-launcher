@@ -631,12 +631,13 @@ class FocusService : AccessibilityService() {
         val gap = if (reelLast > 0) now - reelLast else 0L
         reelLast = now
         reelN++
+        Reels.sureYaz(gap)
         if (reelN > 1) { reelHiz.addLast(gap); if (reelHiz.size > 10) reelHiz.removeFirst() }
         val work = Db.isWork(pkg)
         // medyacı, işini yaptığı uygulamada "İş" diyerek girdi: günlük Reels süresi işler
         if (work && Medya.gerekli(pkg) && !Vicdan.tam) {
             val t = Medya.watch(gap)
-            Db.logInc("reelsIs"); balonGoster(Reels.toplam())
+            Db.logInc("reelsIs"); Db.logInc("rw:$pkg"); balonGoster(Reels.toplam())
             when (t) {
                 Medya.Tur.ACIK -> reelsAra(pkg, true)
                 Medya.Tur.AZ_KALDI -> showNudge("İş için Reels süren bitiyor: 2 dk. Bulduğunu kaydet.")
@@ -692,7 +693,7 @@ class FocusService : AccessibilityService() {
     private fun markLeft(pkg: String, now: Long) {
         if (pkg == packageName) return
         // akıştan çıkış: son videoda geçen süre de iş için Reels süresine yazılır
-        if (pkg == current && reelLast > 0L) { if (Db.isWork(pkg) && Medya.gerekli(pkg) && !Vicdan.tam) Medya.ekle(now - reelLast); reelLast = 0L }
+        if (pkg == current && reelLast > 0L) { Reels.sureYaz(now - reelLast); if (Db.isWork(pkg) && Medya.gerekli(pkg) && !Vicdan.tam) Medya.ekle(now - reelLast); reelLast = 0L }
         if (Db.sessionEnd(pkg) > now && Db.sessionLeft(pkg) == 0L) {
             Db.setSessionLeft(pkg, now)
             if (Db.isWork(pkg)) Db.closeWorkSession(pkg, now)      // dışarıdaki süre iş sayılmaz

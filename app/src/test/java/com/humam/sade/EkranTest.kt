@@ -473,6 +473,18 @@ class EkranTest : DbTestBase() {
         shot(h, "ara_muhasebe"); assertTrue(texts(h.window.decorView).contains(Vicdan.BASLAT)); Vicdan.bitir()
     }
 
+    /** Muhasebe'de Reels kutucuğu: sayı, süre, grafik */
+    @Test fun reelsKutucuk() {
+        prepare(); val ig = "com.instagram.android"
+        repeat(40) { Db.logInc("reels"); Db.logInc("rl:$ig"); Reels.sureYaz(9_000) }; repeat(30) { Db.logInc("reelsIs"); Db.logInc("rw:$ig"); Reels.sureYaz(14_000) }
+        repeat(12) { Db.logInc("reels"); Db.logInc("rl:com.google.android.youtube"); Reels.sureYaz(20_000) }
+        val h = Robolectric.buildActivity(Bos::class.java).setup().get()
+        val c = android.widget.LinearLayout(h).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 40, 40, 40); setBackgroundColor(Look.bg) }; h.setContentView(c)
+        Gosterge.full(h, Gosterge.frame(h, c, "Reels, Shorts", null), "reels", Gosterge.compute(ctx, 1, 0), null) {}
+        idle(300); shot(h, "reels_kutucuk"); val t = texts(h.window.decorView)
+        assertTrue(t, t.contains("82 video") && t.contains("yaklaşık") && t.contains("İş için") && t.contains("Video başına")); assertTrue("reels" !in MuhasebeActivity.defHidden())
+    }
+
     /** Plan yokken bekleme ekranları, ayar araması, plan sorusu */
     @Test fun plansizEkran() {
         prepare(); val ig = "com.instagram.android"

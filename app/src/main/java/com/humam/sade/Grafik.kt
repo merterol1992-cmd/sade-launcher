@@ -43,7 +43,8 @@ class DonutView(ctx: Context, private val parts: List<Pair<Long, Int>>, private 
 }
 
 /** Gün çubukları: soldan sağa eskiden yeniye; seçili gün dolu, dokunulan gün seçilir */
-class DaysView(ctx: Context, private val values: List<Long>, private val labels: List<String>, private val avg: Long, private val onPick: ((Int) -> Unit)?) : View(ctx) {
+class DaysView(ctx: Context, private val values: List<Long>, private val labels: List<String>, private val avg: Long, private val onPick: ((Int) -> Unit)?,
+               /** Süre değil de sayı çiziliyorsa çubuğun üstündeki yazı */ private val yaz: ((Long) -> String)? = null) : View(ctx) {
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.gray }
     private val last = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (Look.colored) Look.accent else Look.fg }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.dim; strokeWidth = ctx.resources.displayMetrics.density; pathEffect = android.graphics.DashPathEffect(floatArrayOf(8f, 6f), 0f) }
@@ -52,7 +53,7 @@ class DaysView(ctx: Context, private val values: List<Long>, private val labels:
     override fun onDraw(c: Canvas) {
         val n = values.size; if (n == 0) return
         val lh = txt.textSize + 6f; val t0 = txt.textSize + 6f; val h = height - lh - t0; val w = width / n.toFloat()
-        val max = (values.maxOrNull() ?: 0L).coerceAtLeast(60_000L).toFloat()
+        val max = (values.maxOrNull() ?: 0L).coerceAtLeast(if (yaz != null) 1L else 60_000L).toFloat()
         val rr = minOf(w * 0.3f, 8f)
         for (i in 0 until n) {
             val v = values[i] / max; if (v <= 0f) continue
@@ -67,7 +68,7 @@ class DaysView(ctx: Context, private val values: List<Long>, private val labels:
         for (i in 0 until n) if (i % step == 0 || i == n - 1) c.drawText(labels.getOrElse(i) { "" }, i * w + w / 2, height - 3f, txt)
     }
 
-    private fun short(ms: Long): String { val m = (ms / 60_000).toInt(); return if (m < 60) "$m dk" else "${m / 60}:${"%02d".format(m % 60)}" }
+    private fun short(ms: Long): String { yaz?.let { return it(ms) }; val m = (ms / 60_000).toInt(); return if (m < 60) "$m dk" else "${m / 60}:${"%02d".format(m % 60)}" }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (onPick == null) return false
