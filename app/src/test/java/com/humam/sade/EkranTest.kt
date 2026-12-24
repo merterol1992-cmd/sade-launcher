@@ -473,16 +473,16 @@ class EkranTest : DbTestBase() {
         et(s.window.decorView)!!.setText("medyacı"); idle(300); assertTrue(findText(s.window.decorView, "Ben medyacıyım") != null)
         et(s.window.decorView)!!.setText("mola"); idle(300); shot(s, "arama_mola"); assertTrue(findText(s.window.decorView, "Mola ver") != null)
         // kurulum sorusunda medyacı ve Reels hakkı
-        val old = Apps.cache; Db.setFlag("planTanitim", true)
+        val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }; Db.setFlag("planTanitim", true)
         val p = Robolectric.buildActivity(SmartActivity::class.java).setup().get(); idle(300)
-        Apps.cache = listOf(AppEntry("Instagram", ig, android.content.ComponentName(ig, "x"), android.os.Process.myUserHandle(), false, 0L))
+        alan.set(Apps, listOf(AppEntry("Instagram", ig, android.content.ComponentName(ig, "x"), android.os.Process.myUserHandle(), false, 0L)))
         try {
             val git = p.javaClass.getDeclaredMethod("go", Int::class.javaPrimitiveType).apply { isAccessible = true }
             git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("Ben medyacıyım")); assertTrue(!Medya.on)
             Medya.sec(p, 20) { git.invoke(p, 4) }; idle(300); assertTrue(Medya.on && texts(p.window.decorView).contains("Reels hakkı"))
             fun sv(v: View): android.widget.ScrollView? = if (v is android.widget.ScrollView) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { sv(v.getChildAt(it)) } else null
             sv(p.window.decorView)!!.let { it.scrollTo(0, 100000) }; idle(300); shot(p, "plan_medyaci")
-        } finally { Apps.cache = old }
+        } finally { alan.set(Apps, old) }
         Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Plansiz.sor(s); idle(300)
         val dl = org.robolectric.shadows.ShadowDialog.getLatestDialog(); assertTrue(dl != null && dl.isShowing); assertEquals(Db.today(), Db.flagStr("planSorGun"))
     }
