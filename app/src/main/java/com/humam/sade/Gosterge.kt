@@ -344,7 +344,7 @@ object Gosterge {
         if (d == null) { c.addView(a.label("…", 26f, Look.dim)); return c }
         val (big, sub) = small(a, i.tip, d)
         if (i.tip == "kategori") {
-            val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.COMM, Auto.NONE)
+            val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.COMM, Auto.BROWSER, Auto.NONE)
             val parts = kinds.mapIndexed { k, kk -> d.cur.perApp.filter { Auto.reportKind(it.key) == kk }.values.sum() to kindColor(kk, k) }.filter { it.first >= 60_000 }
             c.addView(DonutView(a, parts, big, ""), LinearLayout.LayoutParams(-1, a.dp(84)).apply { topMargin = a.dp(4) })
             c.addView(a.label(sub, 11.5f, Look.gray).apply { gravity = Gravity.CENTER })
@@ -464,7 +464,7 @@ object Gosterge {
                 }
             }
             "kategori" -> {
-                val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.COMM, Auto.NONE)
+                val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.COMM, Auto.BROWSER, Auto.NONE)
                 val by = kinds.associateWith { k -> cur.perApp.filter { Auto.reportKind(it.key) == k }.values.sum() }
                 val byP = kinds.associateWith { k -> prev.perApp.filter { Auto.reportKind(it.key) == k }.values.sum() }
                 val shown = kinds.filter { (by[it] ?: 0L) >= 60_000 }

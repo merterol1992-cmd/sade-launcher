@@ -828,7 +828,7 @@ class MainActivity : BaseActivity() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         } catch (_: Exception) { }
-        safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))))
+        safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))).setPackage(Tarayici.tercih()))
     }
 
     private fun openPhone() {

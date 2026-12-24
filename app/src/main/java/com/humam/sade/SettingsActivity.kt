@@ -95,6 +95,7 @@ class SettingsActivity : PageActivity() {
         out += Hit("Akıllı planlama: sorular, kullanım analizi, haftalık kontrol, gerekli uygulamalar", "plan", "Akıllı planlama")
         // ana sayfadaki eylem satırları; ikinci satır yalnız aramada eşleşir
         out += Hit("Ben medyacıyım\nişim sosyal medya medyacı reels hakkı içerik üretici reels shorts kısa video iş akış", "medya", "Kurallar")
+        out += Hit("Tarayıcım\ntarayıcı chrome firefox opera brave edge internet bilinmeyen", "tarayici", "Kurallar")
         out += Hit("Mola ver\nkuralları kapat engelleri kapat durdur ara ver zorluyor silesim geliyor tatil", "mola", "Kurallar")
         out += Hit("Planı durdur\nplanı kapat akıllı planlama bitir", "plan", "Planım · en altta")
         return out.distinctBy { it.page + "|" + it.text }.also { index = it }
@@ -130,6 +131,7 @@ class SettingsActivity : PageActivity() {
                     setOnClickListener {
                         buzz()
                         if (h.page == "medya") Medya.sor(this@SettingsActivity) { recreate() }
+                        else if (h.page == "tarayici") Tarayici.sor(this@SettingsActivity) { recreate() }
                         else if (h.page == "mola") Vicdan.sor(this@SettingsActivity) { recreate() }
                         else if (h.page == "plan") go("plan")
                         else startActivity(Intent(this@SettingsActivity, SettingsActivity::class.java).putExtra(PAGE, h.page).putExtra(FIND, h.text))
@@ -329,6 +331,7 @@ class SettingsActivity : PageActivity() {
             navRow("Bekleme ekranı", "Zikir, niyet, sayaç, görev kilidi", "gate")
             navRow("Kategoriler", "Sosyal, video, oyun: kural ve hak", "cats")
             navRow("Modlar ve yeni gün", "Saatleri plan belirler; elle başlattığın modlar", "limits")
+            navRowAction("Tarayıcım", Tarayici.durum()) { Tarayici.sor(this) { recreate() } }
             navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Gevşetmeyi PIN'e bağla", "security")
             navRow("Gençler için kurulum", "Yaşa göre hazır ayar", "genc")
             navRowAction("Ben medyacıyım", if (Medya.on) "${Medya.adlar()} · Reels bugün ${Medya.usedMin()} / ${Medya.hak()} dk" else "İş için Reels, Shorts'a bakman gerekiyorsa") { Medya.sor(this) { recreate() } }

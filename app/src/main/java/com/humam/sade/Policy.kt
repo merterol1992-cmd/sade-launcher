@@ -162,6 +162,7 @@ object Policy {
     fun decide(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Decision {
         if (Vicdan.tam) return Vicdan.decide(ctx, pkg, now)
         val d = decideRaw(ctx, pkg, now)
+        if (Oturum.unknownBrowser(ctx, pkg)) return d      // sitesi görülmeyen tarayıcı niyetle uzun açılmaz
         if (d is Decision.Allow || pkg == ctx.packageName || !Oturum.niyetNow(pkg)) return d
         // gece mesajlaşma kendi akışında (yalnız uyarı)
         if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) return d
@@ -223,16 +224,20 @@ object Policy {
             if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
             return Decision.Block(why, a.until)
         }
-        // sitesini okuyamadığımız tarayıcı: kısıtlı saatte gerekli değilse kapalı, gerekliyse en çok 5 dk'lık bekletmeli
-        if (Oturum.unknownBrowser(ctx, pkg) && (a.mode.id != 0 && (a.mode.block.isNotEmpty() || a.mode.friction.isNotEmpty()))) {
-            if (!Oturum.needed(pkg)) return Decision.Block("${a.mode.name}. Bu tarayıcıda hangi sitede olduğunu göremiyorum; bu saatte kapalı. Gerekiyorsa Akıllı plan › gerekli olanlar'da işaretle, o zaman en çok 5 dk'lık açılır.", a.until)
-            if (!Db.sessionActive(pkg, now)) return Decision.Friction(false, reason = "Bu tarayıcının sitesini göremiyorum: en çok 5 dk.")
-            return Decision.Allow
+        // sitesini okuyamadığımız tarayıcı: her saatte aynı; takip edilebilen biri önerilir, gerekirse en çok 5 dk (uyku, namaz ve sessizlikte kapalı)
+        if (Oturum.unknownBrowser(ctx, pkg)) {
+            val gerekli = Oturum.needed(pkg)
+            if (!gerekli && Oturum.strictNow()) return Decision.Block("${a.mode.name}. Bu tarayıcıda hangi sitede olduğunu göremiyorum; bu saatte kapalı.", a.until)
+            if (Db.sessionActive(pkg, now)) return Decision.Allow
+            if (!gerekli && Tarayici.bugun(ctx) >= Tarayici.GUNLUK) return Decision.Block("Takip edemediğim tarayıcılarda bugünkü ${Tarayici.GUNLUK} dakika doldu.", null)
+            return Decision.Friction(false, reason = "Bu tarayıcının sitesini göremiyorum: en çok 5 dk.")
         }
         val pass = Db.overPass(pkg) > now
         // mola: planın kapalı saatleri bekletmeli olur (uyku, namaz, sessizlik ve elle başlatılan mod aynı)
         val molada = Vicdan.mola && !a.manual && !isSleep(a.mode) && a.mode.id != Db.PRAYER_MODE && a.mode.id != Db.SILENCE_MODE
-        if (pkg in a.mode.block && !molada && !(Smart.isPlanMode(a.mode.id) && (pass || Smart.extUntil("mode:$pkg") > now))) {
+        // takip edilebilen tarayıcı planda beklemeden açılır (siteleri ayrı izlenir); eski planın listesinde kalmış olabilir
+        val izlenen = pkg in Oturum.URL_BAR && kind == Auto.NONE && Smart.isPlanMode(a.mode.id) && !isSleep(a.mode)
+        if (pkg in a.mode.block && !izlenen && !molada && !(Smart.isPlanMode(a.mode.id) && (pass || Smart.extUntil("mode:$pkg") > now))) {
             val why = "${a.mode.name} modu. ${untilText(a.until)}".trim()
             // akıllı planın engeli (uyku hariç): acil durumda bekleyerek kısa süre açılabilir
             if (Smart.isPlanMode(a.mode.id) && !a.mode.dnd) return Decision.Friction(false, reason = "$why Plan bu saatte kapalı tutuyor.", over = "mode:$pkg")
@@ -283,7 +288,7 @@ object Policy {
         }
         // akıllı plan sürerken sonradan yüklenen dikkat dağıtıcı: haftalık kontrole kadar bekletmeli
         val unknownToPlan = Smart.isPlanMode(a.mode.id) && kind in Plan.KINDS && pkg !in Smart.profile.needed && !Smart.known(pkg)
-        if (c.friction || pkg in a.mode.friction || catFriction || unknownToPlan || (molada && pkg in a.mode.block) || Plansiz.bekler(pkg)) {
+        if (c.friction || (pkg in a.mode.friction && !izlenen) || catFriction || unknownToPlan || (molada && pkg in a.mode.block) || Plansiz.bekler(pkg)) {
             val end = Db.sessionEnd(pkg)
             if (Db.sessionGone(pkg, now)) return Decision.Friction(expired = false)
             if (!Db.sessionActive(pkg, now)) return Decision.Friction(expired = end > 0 && now - end < 30 * 60_000)

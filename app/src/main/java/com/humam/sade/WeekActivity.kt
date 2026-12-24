@@ -139,7 +139,7 @@ class WeekActivity : PageActivity() {
             val byKindPrev = HashMap<Int, Long>()
             perApp.forEach { (p, ms) -> val k = Auto.reportKind(p); byKind[k] = (byKind[k] ?: 0L) + ms }
             prevApp.forEach { (p, ms) -> val k = Auto.reportKind(p); byKindPrev[k] = (byKindPrev[k] ?: 0L) + ms }
-            val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.COMM, Auto.NONE)
+            val kinds = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME, Auto.AI, Auto.COMM, Auto.BROWSER, Auto.NONE)
             for (k in kinds) {
                 val ms = byKind[k] ?: 0L
                 if (ms < 60_000) continue

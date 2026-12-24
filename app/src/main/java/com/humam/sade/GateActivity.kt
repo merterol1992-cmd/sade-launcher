@@ -104,7 +104,7 @@ class GateActivity : BaseActivity() {
         val ready = countdownDone && (nightPure || (((!Db.featIntent && over == null) || choice >= 0) && zikrDone() && (!workOnly || isWorkIntent(choice))))
         val work = !nightMsg && isWorkIntent(choice) && Db.workCap > 0
         val mins = if (nightMsg) Kapi.nightMsgMins(pkg)       // gece mesajlaşma: kısa
-            else if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
+            else if (Oturum.unknownBrowser(this, pkg)) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
             else if (work && medyaGece) intArrayOf(5, 10, 10)
             else if (work) intArrayOf(30, 60, 120) else if (over != null) intArrayOf(5, 10, 15) else intArrayOf(2, 5, 15)
         val workLeft = if (work) workLeftMin() else 0
@@ -220,6 +220,7 @@ class GateActivity : BaseActivity() {
             }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18); bottomMargin = dp(18) })
             earnOptions(col, reason, intent.getBooleanExtra(TASKS, false))
             veliOptions(col, reason)
+            if (Oturum.unknownBrowser(this, pkg)) tarayicilar(col)
             if (intent.getBooleanExtra(TASKS, false)) {
                 col.addView(label("Görevlere git  ›", 22f).apply {
                     setPadding(0, dp(12), 0, dp(12))
@@ -241,6 +242,7 @@ class GateActivity : BaseActivity() {
         val expired = intent.getBooleanExtra(EXPIRED, false)
         workOnly = intent.getBooleanExtra(WORK_ONLY, false)
         over = intent.getStringExtra("over")
+        if (!intent.getBooleanExtra("full", false) && Oturum.unknownBrowser(this, pkg)) { tarayiciGate(name); return }
         // gerekli ama dikkat dağıtıcı: geri sayım yok, tek dokunuşla niyet (akıllı oturum)
         // gece WhatsApp (Yumuşak/Dengeli): yalnız uyarı; niyet, zikir, süre yok
         if (over == null && Kapi.nightMsg(pkg) && Kapi.pureFree(pkg)) { nightWarn(name); return }
@@ -528,6 +530,33 @@ class GateActivity : BaseActivity() {
             gravity = android.view.Gravity.CENTER; setPadding(dp(24), dp(22), dp(24), dp(8))
             setOnClickListener { leave() }
         })
+        setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
+    }
+
+    /** Takip edilebilen tarayıcılardan biriyle aç; hiç yoksa yükle */
+    private fun tarayicilar(col: LinearLayout) {
+        val y = Tarayici.yuklu()
+        col.addView(label(if (y.isEmpty()) "Takip edebildiğim bir tarayıcı yüklü değil." else "Şunlardan biriyle aç", 15f, Look.gray).apply { setPadding(0, dp(14), 0, dp(8)) })
+        y.forEach { e -> col.addView(label(e.sysLabel, 19f).apply {
+            setPadding(dp(18), dp(15), dp(18), dp(15)); background = cardBg(18)
+            setOnClickListener { buzz(); Tarayici.sec(e.pkg); Apps.start(this@GateActivity, null, e.pkg); finish() }
+        }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(10) }) }
+        if (y.isEmpty()) col.addView(label("Tarayıcı yükle  ›", 18f, Look.accent).apply { setPadding(0, dp(4), 0, dp(10)); setOnClickListener { buzz(); Tarayici.yukle(this@GateActivity) } })
+    }
+
+    /** Tanınmayan tarayıcı: hangi sitede olunduğu görülemez */
+    private fun tarayiciGate(name: String) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(32), dp(48), dp(32), dp(40)); rootBg(opaque = true)
+        }
+        box.addView(label(name, 34f).apply { typeface = Look.thin })
+        box.addView(label("Bu tarayıcıda hangi sitede olduğunu göremiyorum. Takip edebildiğim biriyle beklemeden açabilirsin.", 17f, Look.gray).apply { setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.25f) })
+        tarayicilar(box)
+        box.addView(label("Yine de burada aç · en çok 5 dk  ›", 15f, Look.accent).apply {
+            setPadding(0, dp(12), 0, dp(8)); setOnClickListener { buzz(); startActivity(friction(this@GateActivity, pkg, key, false).putExtra("full", true)); finish() }
+        })
+        box.addView(label("Vazgeç", 20f).apply { setPadding(0, dp(12), dp(24), dp(8)); setOnClickListener { Db.logInc("cancel"); Etki.cancel(pkg); leave() } })
         setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
     }
 

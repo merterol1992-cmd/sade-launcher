@@ -248,14 +248,17 @@ object Oturum {
         "com.google.android.gm", "com.google.android.apps.docs", "com.google.android.apps.maps"
     )
 
-    private var browserSet: Set<String>? = null
+    internal var browserSet: Set<String>? = null
+    /** Hangi uygulama listesiyle bulundu: yeni yüklenen tarayıcı da hemen tanınsın */
+    internal var browserFor: Any? = null
+    fun browserMi(pkg: String): Boolean = pkg in URL_BAR || browserSet?.contains(pkg) == true
     /** Web bağlantılarını açabilen bütün uygulamalar (gerçek tarayıcılar) */
-    fun browsers(ctx: android.content.Context): Set<String> = browserSet ?: runCatching {
+    fun browsers(ctx: android.content.Context): Set<String> = browserSet?.takeIf { browserFor === Apps.cache } ?: runCatching {
         val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com"))
             .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
         ctx.packageManager.queryIntentActivities(i, android.content.pm.PackageManager.MATCH_ALL).map { it.activityInfo.packageName }
-            .filter { it != ctx.packageName && it !in NOT_BROWSERS }.toSet()
-    }.getOrDefault(emptySet()).also { browserSet = it }
+            .filter { it != ctx.packageName && it !in NOT_BROWSERS && !Auto.bilinen(it) }.toSet()
+    }.getOrDefault(emptySet()).also { browserSet = it; browserFor = Apps.cache }
 
     /** Sitesini okuyamadığımız tarayıcı */
     fun unknownBrowser(ctx: android.content.Context, pkg: String): Boolean = pkg !in URL_BAR && pkg in browsers(ctx)

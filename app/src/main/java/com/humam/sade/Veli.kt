@@ -71,7 +71,7 @@ object Veli {
     /** PIN açıkken, PIN konduktan sonra yüklenen ve türü bilinmeyen uygulama: veli türünü seçene kadar kapalı */
     fun newUnknown(ctx: Context, pkg: String): Boolean {
         if (!Db.pinOn || pkg == ctx.packageName) return false
-        if (Db.cfg(pkg).cat != -1 || Auto.reportKind(pkg) != Auto.NONE || Auto.isPhoneComm(pkg)) return false
+        if (Db.cfg(pkg).cat != -1 || Auto.reportKind(pkg).let { it != Auto.NONE && it != Auto.BROWSER } || Auto.isPhoneComm(pkg)) return false
         val at = installAt.getOrPut(pkg) {
             runCatching {
                 val pi = ctx.packageManager.getPackageInfo(pkg, 0)

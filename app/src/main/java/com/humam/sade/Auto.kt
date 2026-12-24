@@ -15,6 +15,8 @@ object Auto {
     const val COMM = 4
     /** Yapay zekâ sohbet araçları (ChatGPT, Gemini, Claude…): varsayılan yalnızca ölçülür */
     const val AI = 5
+    /** Yalnız rapor için; kuralı yoktur (bkz. [Tarayici]) */
+    const val BROWSER = 6
 
     private val AI_PKGS = setOf(
         "com.openai.chatgpt", "com.google.android.apps.bard", "com.anthropic.claude",
@@ -61,6 +63,7 @@ object Auto {
         if (pkg in NEVER || isPhoneComm(pkg)) return COMM
         if (pkg in AI_PKGS) return AI
         if (pkg in AI_COMPANION_PKGS) return SOCIAL
+        if (Oturum.browserMi(pkg)) return BROWSER
         val e = Apps.cache.firstOrNull { it.pkg == pkg } ?: return if (pkg in SOCIAL_PKGS) SOCIAL else if (pkg in VIDEO_PKGS) VIDEO else NONE
         return kind(e)
     }
@@ -89,7 +92,7 @@ object Auto {
         Db.saveModes()
     }
 
-    fun kindOf(pkg: String): Int = reportKind(pkg).let { if (it == COMM) NONE else it }
+    fun kindOf(pkg: String): Int = reportKind(pkg).let { if (it == COMM || it == BROWSER) NONE else it }
 
     /**
      * Telefonun kendi kişiler, arama ve SMS uygulamaları: bazıları kendini "sosyal" kategorisinde tanıtır
@@ -100,6 +103,9 @@ object Auto {
         return listOf("contacts", "dialer", ".mms", "messaging", "telecom", "incallui", ".phone", ".sms", "contact").any { p.contains(it) } &&
             !(pkg in SOCIAL_PKGS || pkg in VIDEO_PKGS)
     }
+
+    /** Türü kesin bilinen uygulama: web bağlantısı açsa da tarayıcı değildir */
+    fun bilinen(pkg: String): Boolean = pkg in NEVER || pkg in AI_PKGS || pkg in AI_COMPANION_PKGS || pkg in SOCIAL_PKGS || pkg in VIDEO_PKGS || isPhoneComm(pkg)
 
     fun kind(e: AppEntry): Int {
         if (e.pkg in NEVER || isPhoneComm(e.pkg)) return NONE
@@ -115,7 +121,7 @@ object Auto {
     }
 
     fun kindName(k: Int) = when (k) {
-        SOCIAL -> "Sosyal medya"; VIDEO -> "Video"; GAME -> "Oyun"; COMM -> "İletişim"; AI -> "Yapay zekâ"; else -> "Diğer"
+        SOCIAL -> "Sosyal medya"; VIDEO -> "Video"; GAME -> "Oyun"; COMM -> "İletişim"; AI -> "Yapay zekâ"; BROWSER -> "Tarayıcı"; else -> "Diğer"
     }
 
     /**

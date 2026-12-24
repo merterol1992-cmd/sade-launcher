@@ -97,6 +97,19 @@ class VicdanTest : DbTestBase() {
         Db.edit(ch) { it.cat = Auto.SOCIAL }; assertTrue(Policy.explain(ctx, ch).any { it.first.contains("Türünü elle") })
     }
 
+    @Test fun taninmayanTarayici() {
+        val x = "com.mi.globalbrowser"; Oturum.browserSet = setOf(x, "com.android.chrome"); Oturum.browserFor = Apps.cache
+        try {
+            assertEquals(Auto.BROWSER, Auto.reportKind(x)); assertEquals(Auto.BROWSER, Auto.reportKind("com.android.chrome")); assertEquals("kuralı yok", Auto.NONE, Auto.kindOf(x))
+            assertTrue("plansızda da sorar", d(x) is Policy.Decision.Friction); plan(); Db.schedule.clear()
+            assertTrue("serbest saatte de sorar", d(x) is Policy.Decision.Friction); assertTrue("izlenen beklemez", d("com.android.chrome") is Policy.Decision.Allow)
+            Db.setSession(x, now(), now() + 5 * MIN); assertTrue(d(x) is Policy.Decision.Allow); Db.setSession(x, 0, 0)
+            planModu(true); assertTrue("uykuda kapalı", d(x) is Policy.Decision.Block)
+            planModu(false); Db.modes.last().block.add("com.android.chrome"); assertTrue("eski planın listesinde kalsa da açılır", d("com.android.chrome") is Policy.Decision.Allow)
+            Vicdan.basla(Vicdan.TAM); assertTrue(d(x) is Policy.Decision.Allow)
+        } finally { Oturum.browserSet = null; Oturum.browserFor = null }
+    }
+
     @Test fun reelsSuresi() {
         repeat(70) { Db.logInc(if (it < 30) "reelsIs" else "reels") }
         val l = { Db.logDay(Db.today()) }; assertEquals(70, Reels.adet(l())); assertEquals("ölçüm yokken 20 sn", 1_400_000L, Reels.sureMs(l()))

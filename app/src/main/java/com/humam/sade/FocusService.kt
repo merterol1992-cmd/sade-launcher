@@ -418,10 +418,13 @@ class FocusService : AccessibilityService() {
     }
 
     /** Sitenin şu anki durumu: 0 serbest · 1 bekletmeli (kart) · 2 kapalı */
+    /** Tarayıcıda Reels, Shorts: yalnız plandaki serbest saatte. Medyacının işini yaptığı uygulamanınki hep uygulamadan: süresi orada sayılır. */
+    private fun webKisa(w: Oturum.Site): Boolean = w.short && (Oturum.focusNow() || Plansiz.aktif || Medya.gerekli(w.app))
+
     private fun webVerdict(w: Oturum.Site): Int {
         if (Vicdan.tam) return 0
         if (Oturum.strictNow()) return 2
-        if (w.short && Oturum.focusNow()) return 2
+        if (webKisa(w)) return 2
         val installed = Apps.cache.any { it.pkg == w.app }
         if (installed) return when (val d = Policy.decide(this, w.app)) {
             is Policy.Decision.Allow -> 0
@@ -439,7 +442,7 @@ class FocusService : AccessibilityService() {
         val w = web ?: return
         val now = System.currentTimeMillis()
         val g = webGrant[w.host]
-        if (g != null && g[0] > now && !(w.short && Oturum.focusNow()) && !Oturum.strictNow()) return
+        if (g != null && g[0] > now && !webKisa(w) && !Oturum.strictNow()) return
         if (g != null && g[0] <= now) {
             // iş/ders izni bitti: en çok iki yoklama, sonra kapanır
             if (g[1] == 1L && g[2] < 2 && !Oturum.strictNow()) { webCheckin(pkg, w, g); return }
@@ -448,7 +451,7 @@ class FocusService : AccessibilityService() {
         when (webVerdict(w)) {
             0 -> return
             1 -> webCard(pkg, w)
-            else -> webClose(pkg, w, if (w.short) "Kısa videoya şu an yer yok" else "Şu an buna ayrılan zaman değil")
+            else -> webClose(pkg, w, if (w.short) (if (Medya.gerekli(w.app)) "Reels'i uygulamasından izle, süren orada sayılıyor" else "Kısa videoya şu an yer yok") else "Şu an buna ayrılan zaman değil")
         }
     }
 

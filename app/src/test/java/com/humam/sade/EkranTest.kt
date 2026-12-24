@@ -485,6 +485,18 @@ class EkranTest : DbTestBase() {
         assertTrue(t, t.contains("82 video") && t.contains("yaklaşık") && t.contains("İş için") && t.contains("Video başına")); assertTrue("reels" !in MuhasebeActivity.defHidden())
     }
 
+    @Test fun tarayiciEkrani() {
+        prepare(); val x = "com.mi.globalbrowser"; val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }
+        fun e(ad: String, p: String) = AppEntry(ad, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L)
+        alan.set(Apps, listOf(e("Chrome", "com.android.chrome"), e("Firefox", "org.mozilla.firefox"), e("Mi Browser", x)))
+        Oturum.browserSet = setOf(x); Oturum.browserFor = Apps.cache
+        try {
+            val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, x, null, false)).setup().get(); idle(300); shot(a, "tarayici_bilinmeyen")
+            assertTrue(texts(a.window.decorView).let { it.contains("Firefox") && it.contains("en çok 5 dk") })
+            findText(a.window.decorView, "Firefox")!!.performClick(); idle(); assertEquals("org.mozilla.firefox", Tarayici.tercih())
+        } finally { alan.set(Apps, old); Oturum.browserSet = null; Oturum.browserFor = null }
+    }
+
     /** Plan yokken bekleme ekranları, ayar araması, plan sorusu */
     @Test fun plansizEkran() {
         prepare(); val ig = "com.instagram.android"
