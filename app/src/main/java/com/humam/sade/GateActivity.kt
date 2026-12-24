@@ -246,7 +246,7 @@ class GateActivity : BaseActivity() {
         // gerekli ama dikkat dağıtıcı: geri sayım yok, tek dokunuşla niyet (akıllı oturum)
         // gece WhatsApp (Yumuşak/Dengeli): yalnız uyarı; niyet, zikir, süre yok
         if (over == null && Kapi.nightMsg(pkg) && Kapi.pureFree(pkg)) { nightWarn(name); return }
-        if (over == null && !workOnly && !intent.getBooleanExtra("full", false) && Oturum.niyetNow(pkg) && !(Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))) { lightGate(name); return }
+        if (over == null && !intent.getBooleanExtra("full", false) && Oturum.niyetNow(pkg) && !(Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))) { lightGate(name); return }
         val count = Db.openCount(pkg)
         val usedToday = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
         val kind = Auto.kindOf(pkg)
@@ -560,6 +560,8 @@ class GateActivity : BaseActivity() {
         setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
     }
 
+    private fun frictionReason(): String? = intent.getStringExtra(F_REASON)
+
     /** Plan yoksa neden beklediğini söyler, dokununca kurar */
     private fun planLine(): TextView? = if (!Plansiz.aktif) null else label(Plansiz.NEDEN + " · kur ›", 14f, Look.accent).apply {
         setPadding(0, dp(8), 0, dp(2))
@@ -621,7 +623,7 @@ class GateActivity : BaseActivity() {
 
         // Bakıp çıkacağım: 5 dk; bitince kart (bırak / devam), karar kişide
         val sm = rs?.let { minOf(5, it) } ?: 5
-        if (!medya) box.addView(card(true).apply {
+        if (!medya && !workOnly) box.addView(card(true).apply {
             addView(label("Bir bakıp çıkacağım", 19f))
             addView(label(if (rs != null && sm < 5) "Önceki bakışından $sm dk kaldı" else "5 dk · bitince sorarım", 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
             setOnClickListener {
@@ -632,7 +634,8 @@ class GateActivity : BaseActivity() {
                 toast("$m dk"); Apps.start(this@GateActivity, key, pkg); finish()
             }
         }, lp())
-        if (distract) box.addView(card(true).apply {
+        if (workOnly) frictionReason()?.let { box.addView(label(it, 14f, Look.gray).apply { setPadding(0, 0, 0, dp(6)); setLineSpacing(0f, 1.2f) }, 1) }
+        if (distract && !workOnly) box.addView(card(true).apply {
             addView(label("Boş vakit", 19f))
             addView(label("Olağan bekleme ekranı", 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
             setOnClickListener { buzz(); startActivity(friction(this@GateActivity, pkg, key, false).putExtra("full", true)); finish() }

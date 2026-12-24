@@ -98,6 +98,7 @@ class FocusService : AccessibilityService() {
             val inner = checkParts.filter { it.second > 5_000_000L }.sortedByDescending { it.second }.take(2).joinToString("+") { "${it.first} ${it.second / 1_000_000}" }
             step("uyarı") { nudges() }
             step("tarayıcı") { current?.let { p -> if (p in Oturum.URL_BAR && web != null) { webAccount(); webEval(p) } } }
+            step("reels") { current?.let { p -> if (medyaIs(p)) izBak(p, System.currentTimeMillis()) } }      // sayaç kapalıyken de
             step("koç") { Koc.tick(this@FocusService, current, fgSince, (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) }
             current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             // ekran kapalıyken dakikada bir yeter (pil)
@@ -134,6 +135,7 @@ class FocusService : AccessibilityService() {
         super.onServiceConnected()
         Db.init(this)
         Yol.init(this)
+        runCatching { Gecis.calis() }
         instance = this
         // veli kaydı: servis kapatılıp yeniden açıldıysa ne kadar kapalı kaldığı
         Db.flagStr("focusOff").toLongOrNull()?.let { off ->
@@ -417,10 +419,10 @@ class FocusService : AccessibilityService() {
         Oturum.addWeb(w.app, sec)
     }
 
-    /** Sitenin şu anki durumu: 0 serbest · 1 bekletmeli (kart) · 2 kapalı */
     /** Tarayıcıda Reels, Shorts: yalnız plandaki serbest saatte. Medyacının işini yaptığı uygulamanınki hep uygulamadan: süresi orada sayılır. */
     private fun webKisa(w: Oturum.Site): Boolean = w.short && (Oturum.focusNow() || Plansiz.aktif || Medya.gerekli(w.app))
 
+    /** Sitenin şu anki durumu: 0 serbest · 1 bekletmeli (kart) · 2 kapalı */
     private fun webVerdict(w: Oturum.Site): Int {
         if (Vicdan.tam) return 0
         if (Oturum.strictNow()) return 2
@@ -527,7 +529,7 @@ class FocusService : AccessibilityService() {
             handler.post {
                 rootAsking = false
                 if (current != pkg || !medyaIs(pkg)) return@post
-                val once = iz.acik; val t = System.currentTimeMillis(); val ms = iz.bak(t, g)
+                val once = iz.acik; val t = System.currentTimeMillis(); val ms = iz.bak(t, g, hemen = iz.gecen(t) >= Medya.leftMs())
                 if (ms > 0) when (Medya.watch(ms)) {
                     Medya.Tur.AZ_KALDI -> showNudge("İş için Reels süren bitiyor: 2 dk. Bulduğunu kaydet.")
                     Medya.Tur.SIMDI_BITTI -> showNudge(Medya.bittiText())
@@ -659,7 +661,8 @@ class FocusService : AccessibilityService() {
         countReel(pkg, now)
     }
 
-    private fun countReel(pkg: String, now: Long) {
+    private fun countReel(pkg: String, now: Long) = Db.logToplu { countReel0(pkg, now) }
+    private fun countReel0(pkg: String, now: Long) {
         val gap = if (reelLast > 0) now - reelLast else 0L
         reelLast = now
         reelN++
@@ -1194,6 +1197,7 @@ class FocusService : AccessibilityService() {
         hideCounter()
         removeNudge()
         removeCheckin()
+        balonKaldir()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()

@@ -542,22 +542,40 @@ object Db {
     // ---------------------------------------------------------------- günlük kayıt (muhasebe için)
 
     /** gün (yyyyMMdd) → {"cancel":n, "open":n, "i0":n ... "i3":n} — son 400 gün tutulur */
-    private fun logObj(): JSONObject = runCatching { JSONObject(str("log", "{}")) }.getOrDefault(JSONObject())
+    // Çözülmüş hâli bellekte tutulur: kayıt aylarla büyür, her okumada baştan çözmek ana iş parçacığını yorar.
+    // Dışarıya verilen günler sonradan değiştirilmez (yazarken kopyası alınır): arka planda okuyan hesaplar bozulmaz.
+    private var logRaw: String? = null
+    private var logJson = JSONObject()
+    private var toplu = 0; private var topluYaz = false
+
+    @Synchronized private fun logObj(): JSONObject {
+        if (toplu > 0 && topluYaz) return logJson
+        val raw = str("log", "{}")
+        if (raw !== logRaw) { logJson = runCatching { JSONObject(raw) }.getOrDefault(JSONObject()); logRaw = raw }
+        return logJson
+    }
 
     fun logDay(day: String): JSONObject = logObj().optJSONObject(day) ?: JSONObject()
 
     fun logInc(field: String) = logAdd(field, 1)
 
-    fun logAdd(field: String, n: Int) {
-        val all = logObj()
+    @Synchronized fun logAdd(field: String, n: Int) {
         val t = today()
-        val d = all.optJSONObject(t) ?: JSONObject()
+        val eski = logObj(); val all = JSONObject(); for (k in eski.keys()) all.put(k, eski.get(k))
+        val g = eski.optJSONObject(t); val d = JSONObject(); if (g != null) for (k in g.keys()) d.put(k, g.get(k))
         d.put(field, d.optInt(field) + n)
         all.put(t, d)
         // eskileri buda
-        val keys = all.keys().asSequence().toList().sorted()
-        if (keys.size > 400) keys.take(keys.size - 400).forEach { all.remove(it) }   // muhasebe aylar sonra da kıyaslar
-        putStr("log", all.toString())
+        if (all.length() > 400) { val keys = all.keys().asSequence().toList().sorted(); keys.take(keys.size - 400).forEach { all.remove(it) } }   // muhasebe aylar sonra da kıyaslar
+        logJson = all
+        if (toplu > 0) topluYaz = true else logYaz()
+    }
+    private fun logYaz() { val raw = logJson.toString(); logRaw = raw; putStr("log", raw) }
+
+    /** İçindeki bütün sayaç artışları tek seferde yazılır (her kaydırmada birkaç sayaç birden artar) */
+    fun logToplu(f: () -> Unit) {
+        synchronized(this) { toplu++ }
+        try { f() } finally { synchronized(this) { if (--toplu == 0 && topluYaz) { topluYaz = false; logYaz() } } }
     }
 
     // ---------------------------------------------------------------- kilit yetkisi (PIN)

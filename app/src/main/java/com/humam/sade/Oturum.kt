@@ -253,12 +253,22 @@ object Oturum {
     internal var browserFor: Any? = null
     fun browserMi(pkg: String): Boolean = pkg in URL_BAR || browserSet?.contains(pkg) == true
     /** Web bağlantılarını açabilen bütün uygulamalar (gerçek tarayıcılar) */
-    fun browsers(ctx: android.content.Context): Set<String> = browserSet?.takeIf { browserFor === Apps.cache } ?: runCatching {
-        val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com"))
-            .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
-        ctx.packageManager.queryIntentActivities(i, android.content.pm.PackageManager.MATCH_ALL).map { it.activityInfo.packageName }
-            .filter { it != ctx.packageName && it !in NOT_BROWSERS && !Auto.bilinen(it) }.toSet()
-    }.getOrDefault(emptySet()).also { browserSet = it; browserFor = Apps.cache }
+    fun browsers(ctx: android.content.Context): Set<String> {
+        val c = Apps.cache
+        browserSet?.let { if (browserFor === c) return it }
+        // liste her açılışta yenilenir; uygulamalar aynıysa sisteme yeniden sorulmaz
+        val iz = c.map { it.pkg }.toSet().hashCode()
+        browserSet?.let { if (iz == browserIz) { browserFor = c; return it } }
+        val s = runCatching {
+            val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com"))
+                .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+            ctx.packageManager.queryIntentActivities(i, android.content.pm.PackageManager.MATCH_ALL).map { it.activityInfo.packageName }
+                .filter { it != ctx.packageName && it !in NOT_BROWSERS && !Auto.bilinen(it) }.toSet()
+        }.getOrDefault(emptySet())
+        browserSet = s; browserFor = c; browserIz = iz
+        return s
+    }
+    private var browserIz = 0
 
     /** Sitesini okuyamadığımız tarayıcı */
     fun unknownBrowser(ctx: android.content.Context, pkg: String): Boolean = pkg !in URL_BAR && pkg in browsers(ctx)

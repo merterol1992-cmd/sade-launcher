@@ -53,7 +53,7 @@ class TourActivity : BaseActivity() {
             listOf("Kişiler" to "Adın ya da numaranın birkaç harfi yeter: ara, mesaj at, WhatsApp'tan yaz.",
                 "Akıllı açma" to "Tek uygulama kalınca kendiliğinden açılır; bir kişi de eşleşiyorsa seni bekler.",
                 "Türkçe" to "“sukru” yazsan da Şükrü'yü bulur.")),
-        Sec("◑", "Modlar ve takvim", "Her saatin bir kıvamı var.", "Odak, iş/ders, serbest, uyku, namaz. Telefon saatine göre kendiliğinden değişir.",
+        Sec("◑", "Modlar", "Her saatin bir kıvamı var.", "Odak, iş/ders, serbest, uyku, namaz. Telefon saatine göre kendiliğinden değişir.",
             listOf(M.Chips(listOf("Odak", "İş/Ders", "Serbest", "Uyku"), setOf(0)), M.Row("08:00 – 12:30", "Odak"), M.Row("12:30 – 13:30", "Serbest"), M.Row("Ezan vakti", "Namaz", true), M.Row("23:00 – 06:00", "Uyku")),
             listOf("Odak" to "Dikkat dağıtanlar kapalı; iş ve iletişim açık.",
                 "Namaz modu" to "Vakit girince telefon sadeleşir, sonra kendiliğinden döner.",

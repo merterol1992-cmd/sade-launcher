@@ -169,6 +169,8 @@ object Policy {
         // kişinin ya da velinin açık kuralları niyet ekranıyla aşılmaz
         if (d is Decision.Block && (d.tasks || Db.cfg(pkg).block || d.reason == Veli.NEW_APP || d.reason.contains("bugün kapalı") ||
                 d.reason.startsWith("İlk ") || d.reason.contains("kategori kuralı"))) return d
+        // yalnız işe açık durum (görev kilidi, kapalı gün, elle başlatılan mod): "Boş vakit" ile aşılmaz
+        if (d is Decision.Friction && d.workOnly) return if (Db.sessionActive(pkg, now) && Db.isWork(pkg)) Decision.Allow else d
         // gerekli / yapay zekâ: bekleme ve engel yerine niyet ekranı; seçilen oturum sürerken açık
         return if (Db.sessionActive(pkg, now)) Decision.Allow else Decision.Friction(false)
     }
@@ -199,7 +201,12 @@ object Policy {
         }
         val kind = Auto.kindOf(pkg)
         // gün seçimi: kategori o gün kapalıysa hiç açılmaz (veli onayı ya da ertesi açık gün); plan ve iş istisnasından önce
-        if (kind != Auto.NONE && Db.catRule(kind) != 2 && !Veli.open(kind) && !Vicdan.mola) return Decision.Block(Veli.closedReason(kind), null)
+        if (kind != Auto.NONE && Db.catRule(kind) != 2 && !Veli.open(kind) && !Vicdan.mola) {
+            // medyacı, işini yaptığı uygulamada: kapalı günde de yalnız iş için
+            if (Medya.gerekli(pkg) && !Db.pinOn && !Oturum.strictNow() && Db.workCap - Stats.workUsedTotal(ctx) / 60_000 > 0)
+                return if (Db.isWork(pkg) && Db.sessionActive(pkg, now)) Decision.Allow else Decision.Friction(false, workOnly = true, reason = Veli.closedReason(kind) + " Yalnız iş için açılır.")
+            return Decision.Block(Veli.closedReason(kind), null)
+        }
         // PIN açıkken ilk kez açılan kategori: veli gün ve süreyi seçene kadar bekler
         if (Db.pinOn && kind in Veli.ASK && !Veli.asked(kind)) return Decision.Block("İlk ${Auto.kindName(kind).lowercase(java.util.Locale("tr"))} · velinle birlikte ayarla.", null)
         // PIN konduktan sonra yüklenen, türü bilinmeyen uygulama

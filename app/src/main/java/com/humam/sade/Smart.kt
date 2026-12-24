@@ -647,6 +647,8 @@ object Smart {
 
     // ================================================================ uygulama
 
+    /** Plan var mı: metni çözmeden (sık sorulan yerler için) */
+    val planVar: Boolean get() = Db.flagStr("smartPlan").isNotEmpty()
     val current: JSONObject? get() = Db.flagStr("smartPlan").takeIf { it.isNotEmpty() }?.let { runCatching { JSONObject(it) }.getOrNull() }
     val pendingPlan: JSONObject? get() = Db.flagStr("smartPending").takeIf { it.isNotEmpty() }?.let { runCatching { JSONObject(it) }.getOrNull() }
     fun setPending(p: JSONObject?) = Db.setFlagStr("smartPending", p?.toString() ?: "")

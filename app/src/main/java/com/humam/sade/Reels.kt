@@ -190,17 +190,19 @@ object Reels {
      */
     class Iz {
         var acik = false; private set
-        private var at = 0L; private var yok = 0; private var gordu = false
+        private var at = 0L; private var son = 0L; private var yok = 0; private var gordu = false
         fun gecen(now: Long): Long = if (acik) (now - at).coerceIn(0L, Medya.TEK) else 0L
-        fun video(now: Long): Long { val ms = gecen(now); acik = true; at = now; yok = 0; return ms }
-        fun bak(now: Long, gorunur: Boolean?): Long = when {
-            gorunur == true -> { gordu = true; video(now) }
+        fun video(now: Long): Long { val ms = gecen(now); acik = true; at = now; son = now; yok = 0; return ms }
+        /** hemen: süre dolmak üzere, bekletmeden yaz; yoksa [YAZ] aralıkla yazılır (her bakışta kayıt yazmak pil harcar) */
+        fun bak(now: Long, gorunur: Boolean?, hemen: Boolean = false): Long = when {
+            gorunur == true -> { gordu = true; if (!acik || hemen || now - at >= YAZ) video(now) else { son = now; yok = 0; 0L } }
             !acik -> 0L
-            gorunur == false && gordu -> { if (++yok >= 2) acik = false; 0L }
+            gorunur == false && gordu -> if (++yok >= 2) kapat(son) else 0L       // yalnız ekranda görüldüğü ana kadar
             now - at >= Medya.TEK -> kapat(now)
             else -> 0L
         }
         fun kapat(now: Long): Long { val ms = gecen(now); acik = false; yok = 0; return ms }
+        companion object { const val YAZ = 15_000L }
     }
 
     private val ADVICE = listOf(

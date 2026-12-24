@@ -18,7 +18,7 @@ object Vicdan {
     /** Tam kapatma o anda geçerli mi (ileri saatler için de sorulabilir) */
     fun tamAt(now: Long): Boolean = !Db.pinOn && tur() == TAM && bitis() > now
     val tam: Boolean get() = tamAt(System.currentTimeMillis())
-    val mola: Boolean get() = !Db.pinOn && tur() != TAM && bitis() > System.currentTimeMillis() && Smart.current != null
+    val mola: Boolean get() = !Db.pinOn && tur() != TAM && bitis() > System.currentTimeMillis() && Smart.planVar
     val acik: Boolean get() = tam || mola
     /** Günlük hakların katı */
     val kat: Int get() = if (mola) 2 else 1
@@ -79,7 +79,7 @@ object Vicdan {
         return "Ara bitti, planın geri geldi" to if (Usage.granted(ctx) && b - s > DAY) "Sosyal medya, video ve oyun: arada günde $m dk, önceki hafta $o dk." else "Plan kaldığı yerden sürüyor."
     }
 
-    const val BASLAT = "Planı şimdi başlat"
+    val BASLAT: String get() = if (Smart.planVar) "Planı şimdi başlat" else "Kuralları şimdi başlat"
     /** Arayı erken bitirir. Hak ayda bir olduğu için yanlış dokunuşla yanmasın: bir kez sorulur. */
     fun geriAc(a: Activity, done: () -> Unit) {
         if (!acik) { done(); return }
@@ -113,12 +113,26 @@ object Vicdan {
     }
 }
 
+/** Eski sürümden güncelleyenler: sürmekte olan durumlar yarıda kalmasın (bir kez) */
+object Gecis {
+    fun calis(now: Long = System.currentTimeMillis()) {
+        if (Db.flag("gecis1")) return
+        Db.setFlag("gecis1", true)
+        // "rahat hafta" sürüyorsa kalan günleri tam kapatma olarak sürer
+        val r = Db.flagStr("rahatUntil").toLongOrNull() ?: 0L
+        if (r > now && Db.flagStr("molaBitis").isEmpty() && !Db.pinOn) { Db.setFlagStr("molaTur", Vicdan.TAM); Db.setFlagStr("molaBitis", "$r"); Db.setFlagStr("molaSon", "$now"); Db.setFlagStr("molaYedi", "$now") }
+        // PIN'siz "Gençler için kurulum": takvimi tam o kurulumun bıraktığı gibiyse geçerli kalır
+        val s = Db.schedule
+        if (!Smart.planVar && s.size in 1..2 && s[0].days == 127 && s[0].mode == 4 && (s.size == 1 || (s[1].days == 31 && s[1].start == 510 && s[1].end == 930 && s[1].mode == 1))) Db.setFlag("elTakvim", true)
+    }
+}
+
 /**
  * Plan kurulmamışsa: sosyal medya, video ve oyun zaten bekletmeli; tarayıcı da niyet sorar. Serbest saat yoktur, elle takvim de yoktur.
  * Velinin (PIN) ya da "Gençler için kurulum"un kendi takvimi varsa bu hâl geçerli değildir.
  */
 object Plansiz {
-    val aktif: Boolean get() = !Policy.elTakvim && Smart.current == null
+    val aktif: Boolean get() = !Smart.planVar && !Policy.elTakvim
     fun bekler(pkg: String): Boolean = pkg in Oturum.BROWSERS && aktif
     const val NEDEN = "Planın yok, hepsi bekletmeli"
 
