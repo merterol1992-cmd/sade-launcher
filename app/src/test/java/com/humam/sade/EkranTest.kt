@@ -502,8 +502,8 @@ class EkranTest : DbTestBase() {
             // yerinde düzenleme: aç, araçları kart yap, sürükle, geri bas
             fun izg(v: View): List<Izgara> = (if (v is Izgara) listOf(v) else emptyList()) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { izg(g.getChildAt(it)) } } ?: emptyList())
             Db.favorites = l.map { it.key } + listOf("tool:kitap", "tool:kart", "tool:kuran", "tool:gorev")
-            m.duzenAc(); idle(300); shot(m, "ev_duzen"); val dz = findText(m.window.decorView, "Bitti")!!.let { var p: View = it; while (p !is Duzen) p = p.parent as View; p }
-            val ar = izg(dz)[2]; assertEquals("tool:kitap", ar.getChildAt(0).tag)
+            val ap = MainActivity::class.java.getDeclaredField("apps").apply { isAccessible = true }; alan.set(Apps, l); ap.set(m, l); m.duzenAc(); idle(300); shot(m, "ev_duzen"); val dz = findText(m.window.decorView, "Bitti")!!.let { var p: View = it; while (p !is Duzen) p = p.parent as View; p }
+            val ar = izg(dz).last(); assertEquals("tool:kitap", ar.getChildAt(0).tag)
             fun ev(a: Int, x: Float, y: Float) { val e = android.view.MotionEvent.obtain(0, 0, a, x, y, 0); m.dispatchTouchEvent(e); e.recycle() }
             val p0 = IntArray(2); ar.getChildAt(0).getLocationOnScreen(p0); val p2 = IntArray(2); ar.getChildAt(2).getLocationOnScreen(p2); val o = ar.getChildAt(0).width / 3f
             ev(0, p0[0] + o, p0[1] + o); idle(200); ev(2, p2[0] + o, p2[1] + o); idle(50); shot(m, "ev_surukle"); ev(1, p2[0] + o, p2[1] + o); idle(400)
