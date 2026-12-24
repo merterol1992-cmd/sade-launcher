@@ -308,7 +308,7 @@ object Policy {
         }
         // akıllı plan sürerken sonradan yüklenen dikkat dağıtıcı: haftalık kontrole kadar bekletmeli
         val unknownToPlan = Smart.isPlanMode(a.mode.id) && kind in Plan.KINDS && pkg !in Smart.profile.needed && !Smart.known(pkg)
-        if (c.friction || (pkg in a.mode.friction && !izlenen) || catFriction || unknownToPlan || (molada && pkg in a.mode.block) || Plansiz.bekler(pkg)) {
+        if (c.friction || (pkg in a.mode.friction && !izlenen) || catFriction || unknownToPlan || (molada && pkg in a.mode.block) || Plansiz.bekler(pkg) || (kind == Auto.NONE && Auto.belirsiz(pkg))) {
             val end = Db.sessionEnd(pkg)
             if (Db.sessionGone(pkg, now)) return Decision.Friction(expired = false)
             if (!Db.sessionActive(pkg, now)) return Decision.Friction(expired = end > 0 && now - end < 30 * 60_000)
@@ -381,6 +381,7 @@ object Policy {
         else if (Gece.tarayici(pkg, a.mode)) out += ("Tarayıcı uyku saatinde kısa açılır: bir açılışta ${Gece.tarAdim} dk" + (if (Gece.tarToplam > 0) ", gecede ${Gece.tarToplam} dk." else ".")) to 1
         else if (Smart.neededNow(pkg)) out += ("Gerekli işaretli" + if (k == Auto.NONE) "." else ", ama ${Auto.kindName(k).lowercase(tr)} sayıldığı için girerken \"Ne için açıyorsun?\" sorar.") to (if (k == Auto.NONE) 0 else 1)
         else if (runCatching { pkg in Smart.profile.needed }.getOrDefault(false)) out += "Gerekli işaretli, ama yalnız iş/ders saatinde; şu an o saat değil." to 1
+        if (k == Auto.NONE && Auto.belirsiz(pkg)) out += "Kendini sosyal medya diye tanıtıyor, emin değilim: sen cevaplayana kadar yalnız bekletmeli. Kategori'den \"Diğer\" dersen serbest olur." to 1
         if (a.mode.id == Db.SILENCE_MODE && k != Auto.NONE) out += "Sessizlik/Sohbet: dikkat dağıtıcılar kapalı." to 2
         if (k != Auto.NONE || c.friction || pkg in a.mode.friction) {
             val yl = runCatching { YolBugun.openLocks(ctx) }.getOrDefault(emptyList())

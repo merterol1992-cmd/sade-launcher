@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="duzen_once" type="id" />
+    <item name="duzen_sonra" type="id" />
+</resources>

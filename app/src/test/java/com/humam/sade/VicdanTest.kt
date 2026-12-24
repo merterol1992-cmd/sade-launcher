@@ -194,14 +194,30 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
             Bekleyen.add(Bekleyen.Item(t, IG, 0, Gun.key(1), "x")); Bekleyen.apply(); assertFalse(v()) }
     }
 
+    @Test fun sosyalEtiketiKanitDegil() {
+        val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }; val H = "com.hasenat.uzman"
+        fun e(p: String) = AppEntry(p, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L, category = android.content.pm.ApplicationInfo.CATEGORY_SOCIAL)
+        try { alan.set(Apps, listOf(e(H), e(IG))); plan(); val id = planModu(true); Db.mode(id)!!.block.add(H); Db.modes.forEach { it.block.add(H) }
+            assertEquals(Auto.NONE, Auto.kindOf(H)); assertEquals(Auto.SOCIAL, Auto.kindOf(IG)); assertTrue(Auto.belirsiz(H)); assertFalse(Auto.belirsiz(IG))
+            Auto.apply(Apps.cache); assertTrue("eski listelerden çıkar", Db.modes.none { H in it.block }); assertTrue("cevaba kadar bekletmeli, uykuda da kapanmaz", d(H) is Policy.Decision.Friction)
+            Auto.sosyalCevap(listOf(H), emptySet()); assertTrue(d(H) is Policy.Decision.Allow); assertFalse(Auto.belirsiz(H))
+            Auto.sosyalCevap(listOf(H), setOf(H)); assertEquals(Auto.SOCIAL, Auto.kindOf(H)); assertTrue(H in Db.mode(1)!!.block); Auto.placeManual(H, Auto.NONE); assertFalse(H in Db.mode(1)!!.block)
+        } finally { alan.set(Apps, old) }
+    }
+
+    @Test fun yardimSayaci() {
+        assertTrue(Yardim.gor("pano")); repeat(7) { Yardim.gun("pano"); assertTrue(Yardim.gor("pano")); Db.setFlagStr("yS_pano", "") }; Yardim.gun("pano"); Yardim.gun("pano"); assertFalse("8. gün", Yardim.gor("pano"))
+        assertTrue("hiç açılmayan durur", Yardim.gor("kart")); Yardim.izlendi("kart"); assertFalse(Yardim.gor("kart")); Yardim.sec(1); assertTrue(Yardim.gor("kart")); Yardim.sec(2); assertFalse(Yardim.gor("yol")); Yardim.sec(0); assertTrue(Yardim.gor("pano"))
+    }
+
     @Test fun anketMetni() {
         assertEquals(null, YeniActivity.metin(" ", "b")); Db.setFlagInt("anket_kural", 2)
         val m = YeniActivity.metin("", "Sürüm 1")!!; assertTrue(m, m.contains("Bazen atlıyor") && !m.contains("ısınma") && m.endsWith("Sürüm 1"))
     }
 
     @Test fun anaEkranDuzeni() {
-        assertEquals(listOf("vakit", "durum", "gorev", "devam", "uygulama", "soz"), Ev.sira()); assertTrue(Ev.acik("soz")); val iz = Ev.iz()
-        Ev.siraYaz(listOf("soz", "vakit", "durum", "gorev", "devam", "uygulama")); assertEquals("soz", Ev.sira()[0]); Ev.setAcik("soz", false); assertFalse(Ev.acik("soz")); assertTrue(iz != Ev.iz())
+        assertEquals(listOf("vakit", "durum", "gorev", "devam", "uygulama", "arac", "soz"), Ev.sira()); assertTrue(Ev.acik("soz")); val iz = Ev.iz()
+        Ev.siraYaz(listOf("soz", "vakit", "durum", "gorev", "devam", "uygulama", "arac")); assertEquals("soz", Ev.sira()[0]); Ev.setAcik("soz", false); assertFalse(Ev.acik("soz")); assertTrue(iz != Ev.iz())
         Goals.load(ctx); Goals.groups.clear(); val g = Goal(1, "x"); Goals.groups += g; assertEquals(null, Ev.siradaki(ctx))
         val a = GoalTask(1, "saatsiz", day = Db.today()); val b = GoalTask(2, "akşam", day = Db.today(), at = now() + HOUR); val c = GoalTask(3, "öğle", day = Db.today(), at = now() + MIN); val e = GoalTask(4, "başka gün")
         g.tasks += listOf(a, b, c, e); assertEquals("öğle", Ev.siradaki(ctx)!!.text); Ev.bitir(ctx, c); assertEquals("akşam", Ev.siradaki(ctx)!!.text); Ev.bitir(ctx, b); assertEquals("saatsiz", Ev.siradaki(ctx)!!.text)

@@ -60,6 +60,16 @@ class ToolIcon(ctx: Context, kind: String) : Drawable() {
                 c.drawLine(8f, 8.5f, 16f, 8.5f, p); c.drawLine(12f, 8.5f, 12f, 16.5f, p) }
             "text" -> { c.drawPath(path(5f, 7.5f, 5f, 4.5f, 19f, 4.5f, 19f, 7.5f), p); c.drawLine(12f, 4.5f, 12f, 19.5f, p); c.drawLine(9f, 19.5f, 15f, 19.5f, p) }
             "plus" -> { c.drawCircle(12f, 12f, 8.5f, p); c.drawLine(12f, 8f, 12f, 16f, p); c.drawLine(8f, 12f, 16f, 12f, p) }
+            "kitap" -> { c.drawPath(Path().apply { moveTo(12f, 6.2f); cubicTo(9.8f, 4.6f, 6.6f, 4.2f, 3.4f, 4.6f); lineTo(3.4f, 18f); cubicTo(6.6f, 17.6f, 9.8f, 18f, 12f, 19.6f); cubicTo(14.2f, 18f, 17.4f, 17.6f, 20.6f, 18f); lineTo(20.6f, 4.6f); cubicTo(17.4f, 4.2f, 14.2f, 4.6f, 12f, 6.2f); close() }, p); c.drawLine(12f, 6.2f, 12f, 19.6f, p) }
+            "kuran" -> { c.drawRoundRect(4.8f, 3f, 19.2f, 21f, 2.2f, 2.2f, p); c.drawLine(8.5f, 17.6f, 15.5f, 17.6f, p)
+                c.drawPath(Path().apply { arcTo(RectF(8.4f, 6.4f, 15.6f, 13.6f), 40f, 280f, true); arcTo(RectF(11.02f, 7.42f, 16.18f, 12.58f), -63.3f, -233.4f, false); close() }, fp) }
+            "kart" -> { c.drawRoundRect(3.4f, 7.4f, 16.4f, 20.6f, 2.2f, 2.2f, p); c.drawPath(Path().apply { moveTo(7.6f, 3.6f); lineTo(18.4f, 3.6f); quadTo(20.6f, 3.6f, 20.6f, 5.8f); lineTo(20.6f, 16.6f) }, p); c.drawLine(7.2f, 12.4f, 12.6f, 12.4f, p); c.drawLine(7.2f, 15.8f, 10.6f, 15.8f, p) }
+            "gorev" -> { c.drawRoundRect(3.6f, 3.6f, 20.4f, 20.4f, 4f, 4f, p); c.drawPath(path(7.6f, 12.3f, 10.8f, 15.5f, 16.6f, 8.9f), p) }
+            "fikir" -> { c.drawPath(Path().apply { arcTo(RectF(6f, 3f, 18f, 15f), 122f, 296f, true); lineTo(14.8f, 17.4f); lineTo(9.2f, 17.4f); close() }, p); c.drawLine(10f, 20.6f, 14f, 20.6f, p) }
+            "favori" -> c.drawPath(Path().apply { moveTo(12f, 20f); cubicTo(5f, 15.4f, 3.2f, 12f, 3.2f, 8.9f); cubicTo(3.2f, 3.6f, 9.8f, 2.6f, 12f, 7.4f); cubicTo(14.2f, 2.6f, 20.8f, 3.6f, 20.8f, 8.9f); cubicTo(20.8f, 12f, 19f, 15.4f, 12f, 20f); close() }, p)
+            "yol" -> { c.drawLine(9.4f, 4f, 4f, 20f, p); c.drawLine(14.6f, 4f, 20f, 20f, p); c.drawLine(12f, 5f, 12f, 7.4f, p); c.drawLine(12f, 11f, 12f, 13.6f, p); c.drawLine(12f, 17.2f, 12f, 20f, p) }
+            "muhasebe" -> { c.drawRoundRect(3.6f, 12f, 7.6f, 20.4f, 1.2f, 1.2f, p); c.drawRoundRect(10f, 4f, 14f, 20.4f, 1.2f, 1.2f, p); c.drawRoundRect(16.4f, 8.6f, 20.4f, 20.4f, 1.2f, 1.2f, p) }
+            "pano" -> { c.drawRoundRect(3.4f, 4f, 20.6f, 20f, 2.4f, 2.4f, p); c.drawLine(10.4f, 4f, 10.4f, 20f, p); c.drawLine(10.4f, 11.4f, 20.6f, 11.4f, p) }
             "grip" -> for (x in intArrayOf(9, 15)) for (y in intArrayOf(6, 12, 18)) c.drawCircle(x.toFloat(), y.toFloat(), 1.5f, fp)
         }
         c.restore()

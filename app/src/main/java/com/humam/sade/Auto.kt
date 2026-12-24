@@ -36,7 +36,9 @@ object Auto {
         "com.facebook.katana", "com.facebook.lite",
         "com.snapchat.android", "com.reddit.frontpage", "com.pinterest",
         "com.tumblr", "xyz.blueskyweb.app", "org.joinmastodon.android",
-        "com.bereal.ft", "com.vkontakte.android", "com.lemon8"
+        "com.bereal.ft", "com.vkontakte.android", "com.lemon8",
+        "com.quora.android", "com.tinder", "com.badoo.mobile", "com.bumble.app", "com.sina.weibo",
+        "video.like", "com.kwai.video", "sg.bigo.live", "com.azarlive.android", "com.clubhouse.app"
     )
 
     private val VIDEO_PKGS = setOf(
@@ -51,7 +53,8 @@ object Auto {
         "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger",
         "org.thoughtcrime.securesms", "com.google.android.apps.messaging",
         "com.facebook.orca", "com.discord", "com.linkedin.android",
-        "com.microsoft.teams", "us.zoom.videomeetings", "com.google.android.gm"
+        "com.microsoft.teams", "us.zoom.videomeetings", "com.google.android.gm",
+        "com.viber.voip", "jp.naver.line.android", "com.imo.android.imoim", "com.skype.raider", "com.turkcell.bip"
     )
 
     /** Rapor için: iletişim uygulamalarını da ayırır. */
@@ -115,9 +118,27 @@ object Auto {
         if (e.pkg in VIDEO_PKGS) return VIDEO
         return when (e.category) {
             ApplicationInfo.CATEGORY_GAME -> GAME
-            ApplicationInfo.CATEGORY_SOCIAL -> SOCIAL
-            else -> NONE
+            else -> NONE      // "sosyal" etiketini uygulama kendi koyar (Hasenat, Chrome…); tek başına kanıt değildir, kişiye sorulur
         }
+    }
+
+    /** Kendini "sosyal" diye tanıtan ama tanımadığımız uygulama: cevap gelene kadar yalnız bekletmeli */
+    fun belirsiz(e: AppEntry): Boolean = e.category == ApplicationInfo.CATEGORY_SOCIAL && Db.cfg(e.pkg).cat < 0 && !bilinen(e.pkg) && e.pkg !in Oturum.BROWSERS && !Oturum.browserMi(e.pkg)
+    fun belirsiz(pkg: String): Boolean = Apps.cache.firstOrNull { it.pkg == pkg }?.let { belirsiz(it) } ?: false
+    fun sosyalCevap(hepsi: List<String>, evet: Set<String>) {
+        for (p in hepsi) { val k = if (p in evet) SOCIAL else NONE; Db.edit(p) { it.cat = k }; placeManual(p, k) }
+        FocusService.poke()
+    }
+    /** Günde en çok bir kez, hepsi tek pencerede */
+    fun sosyalSor(a: android.app.Activity) {
+        if (!Db.flag("setupDone") || !Db.flag("tourSeen") || Db.flagStr("sosSor") == Db.today()) return
+        val l = Apps.cache.filter { !it.work && belirsiz(it) }.distinctBy { it.pkg }; if (l.isEmpty()) return
+        Db.setFlagStr("sosSor", Db.today())
+        val s = BooleanArray(l.size)
+        Pencere(a).setTitle("Bunlardan sosyal medya olan var mı?\nTelefona kendini \"sosyal\" diye tanıtmışlar. Olanları işaretle; kalanlar serbest olur.")
+            .setMultiChoiceItems(l.map { it.label }.toTypedArray(), s) { _, i, c -> s[i] = c }
+            .setNegativeButton("Sonra", null)
+            .setPositiveButton("Tamam") { _, _ -> a.withParent("Uygulama türleri kaydedilsin mi?") { sosyalCevap(l.map { it.pkg }, l.indices.filter { s[it] }.map { l[it].pkg }.toSet()) } }.show()
     }
 
     fun kindName(k: Int) = when (k) {
@@ -134,6 +155,7 @@ object Auto {
      */
     /** Kategori elle değiştirilince: uygulamayı o kategorinin mod listelerine de yerleştirir. */
     fun placeManual(pkg: String, k: Int) {
+        if (k == NONE || k == COMM) { unplace(pkg); return }      // "Diğer" denilen uygulama eski engel listelerinde kalmasın
         if (k != SOCIAL && k != VIDEO && k != GAME) return
         place(pkg, k)
         Db.saveModes()
@@ -156,6 +178,12 @@ object Auto {
             Db.setFlag("commFix1", true)
             val wrong = apps.map { it.pkg }.distinct().filter { isPhoneComm(it) && Db.cfg(it).cat < 0 }
             if (wrong.isNotEmpty()) { for (m in Db.modes) { m.friction.removeAll(wrong.toSet()); m.block.removeAll(wrong.toSet()) }; Db.saveModes() }
+        }
+        // yalnız etiketine bakılıp sosyal medya sayılmış olanlar: listelerden çıkar, soruya bırak (bir kez)
+        if (!Db.flag("sosyalFix1")) {
+            Db.setFlag("sosyalFix1", true)
+            val l = apps.filter { belirsiz(it) }.map { it.pkg }.toSet()
+            if (l.isNotEmpty()) { for (m in Db.modes) { m.friction.removeAll(l); m.block.removeAll(l) }; Db.saveModes() }
         }
         val seen = Db.autoSeen
         val fresh = apps.filter { !it.work && it.pkg !in seen }.distinctBy { it.pkg }

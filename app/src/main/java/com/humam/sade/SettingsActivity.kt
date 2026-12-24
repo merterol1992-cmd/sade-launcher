@@ -134,7 +134,7 @@ class SettingsActivity : PageActivity() {
                         buzz()
                         if (h.page == "medya") Medya.sor(this@SettingsActivity) { recreate() }
                         else if (h.page == "tarayici") Tarayici.sor(this@SettingsActivity) { recreate() }
-                        else if (h.page == "ev") startActivity(Intent(this@SettingsActivity, EvActivity::class.java))
+                        else if (h.page == "ev") startActivity(Intent(this@SettingsActivity, MainActivity::class.java).putExtra(MainActivity.EXTRA_EV, true))
                         else if (h.page == "yeni") startActivity(Intent(this@SettingsActivity, YeniActivity::class.java))
                         else if (h.page == "mola") Vicdan.sor(this@SettingsActivity) { recreate() }
                         else if (h.page == "plan") go("plan")
@@ -348,10 +348,13 @@ class SettingsActivity : PageActivity() {
                 choose("Ana ekrandaki kartta", Content.SRC_NAMES) { k -> Db.setFlagInt("quoteSrc", k); recreate() }
             }
             toggle("Ana ekranda söz kartı", Db.flag("quoteCard", true)) { Db.setFlag("quoteCard", it) }
-            toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it) }
+            toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it); if (it) Tips.sifirla() }
         }
         hubGroup("yardim", "Yardım", "Nasıl kullanılır, hata bildir, yedekleme") {
             navRowAction("Nasıl kullanılır?", "Hareketli kısa anlatımlar: pano, kartlar, bekleme ekranı…") { AnlatimActivity.open(this, null) }
+            navRowAction("Sayfalardaki ? işareti", Yardim.KIP[Yardim.kip]) {
+                choose("Sayfalardaki ? işareti", listOf("Kendiliğinden kapansın (izleyince ya da o sayfayı 7 gün kullanınca)", "Hep görünsün", "Kapalı")) { k -> Yardim.sec(k); recreate() }
+            }
             navRowAction("Uygulama turu", "Özellikler sayfa sayfa") { startActivity(Intent(this, TourActivity::class.java)) }
             navRowAction("Yenilikler ve kısa anket", if (Db.flag("anketGitti")) "Cevabın gitti, teşekkürler" else "Son güncellemede ne değişti, beş kısa soru") { startActivity(Intent(this, YeniActivity::class.java)) }
             navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
@@ -991,8 +994,8 @@ class SettingsActivity : PageActivity() {
         if (Look.wall) wallPicker()
 
         section("Ana ekran")
-        action("Ana ekranı düzenle  ›", 17f) { startActivity(Intent(this, EvActivity::class.java)) }
-        note("Parçaların sırası, tarih (miladi, hicri), sıradaki görev ve araç kısayolları.")
+        action("Ana ekranı düzenle  ›", 17f) { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_EV, true)) }
+        note("Ana ekranda boş yere basılı tutunca da açılır: sürükle, çıkar, ekle.")
         action("Sık kullanılanlar: ${Look.FAV_STYLES[Look.favStyle]}  ›", 17f) {
             choose("Sık kullanılanlar", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; recreate() }
         }

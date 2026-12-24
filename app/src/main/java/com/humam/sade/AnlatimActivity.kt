@@ -96,11 +96,29 @@ class AnlatimActivity : BaseActivity() {
         bar.addView(label(if (i > 0) "‹ Geri" else "", 16f, Look.gray).apply { setPadding(0, dp(12), dp(20), dp(12)); setOnClickListener { if (i > 0) { buzz(); i--; render() } } }, LinearLayout.LayoutParams(0, -2, 1f))
         bar.addView(label(if (son) "Anladım" else "İleri", 17f, Look.bg).apply {
             gravity = Gravity.CENTER; background = KartPage.round(this@AnlatimActivity, 18, Look.accent); setPadding(dp(30), 0, dp(30), 0)
-            setOnClickListener { buzz(); if (!son) { i++; render() } else if (direct) finish() else { konu = null; render() } }
+            setOnClickListener { buzz(); if (son) Yardim.izlendi(k.id); if (!son) { i++; render() } else if (direct) finish() else { konu = null; render() } }
         }, LinearLayout.LayoutParams(-2, dp(52)))
         root.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
         setContentView(root)
     }
+}
+
+/**
+ * Sayfa başlığındaki "?" ne zaman görünür. Kendiliğinden kipte: anlatım sonuna kadar izlenince ya da o sayfa 7 ayrı gün kullanılınca kapanır.
+ * Sayaç sayfa ilk açıldığı gün başlar; hiç açılmamış sayfanın yardımı durur.
+ */
+object Yardim {
+    val KIP = listOf("Kendiliğinden kapanır", "Hep görünür", "Kapalı")
+    const val GUN = 7
+    val kip: Int get() = Db.flagInt("yardimKip").coerceIn(0, 2)
+    /** Kendiliğinden kipini yeniden seçmek sayaçları baştan başlatır */
+    fun sec(k: Int) { Db.setFlagInt("yardimKip", k); if (k == 0) Anlatim.KONULAR.forEach { Db.setFlagInt("yG_${it.id}", 0); Db.setFlag("yI_${it.id}", false); Db.setFlagStr("yS_${it.id}", "") } }
+    fun izlendi(id: String) = Db.setFlag("yI_$id", true)
+    fun gun(id: String) {
+        val t = Db.today(); if (Db.flagStr("yS_$id") == t) return
+        Db.setFlagStr("yS_$id", t); Db.setFlagInt("yG_$id", Db.flagInt("yG_$id") + 1)
+    }
+    fun gor(id: String): Boolean = when (kip) { 1 -> true; 2 -> false; else -> !Db.flag("yI_$id") && Db.flagInt("yG_$id") <= GUN }
 }
 
 /** Sayfa başlığındaki küçük "?" */
@@ -109,4 +127,12 @@ fun Activity.yardim(id: String): TextView = label("?", 14f, Look.gray).apply {
     background = android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0); setStroke(dp(1), Look.dim) }, dp(8))
     layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
     setOnClickListener { buzz(); AnlatimActivity.open(this@yardim, id) }
+    if (this@yardim !is MainActivity) Yardim.gun(id)      // ana ekranın sayfaları önceden kurulur; onlar açılınca sayılır
+    fun yaz() { visibility = if (Yardim.gor(id)) View.VISIBLE else View.GONE }
+    yaz()
+    val odak = android.view.ViewTreeObserver.OnWindowFocusChangeListener { if (it) yaz() }
+    addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) { yaz(); v.viewTreeObserver.addOnWindowFocusChangeListener(odak) }
+        override fun onViewDetachedFromWindow(v: View) { runCatching { v.viewTreeObserver.removeOnWindowFocusChangeListener(odak) } }
+    })
 }

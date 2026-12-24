@@ -493,13 +493,25 @@ class EkranTest : DbTestBase() {
         try {
             Db.featTasks = true; Goals.load(ctx); Goals.groups.first().tasks += GoalTask(9, "Veli toplantısı afişini gönder", day = Db.today(), at = System.currentTimeMillis() + 3_600_000L)
             Db.favorites = listOf(l[0].key, "tool:kitap", "tool:kart", "tool:kuran")
-            val ev = Robolectric.buildActivity(EvActivity::class.java).setup().get(); idle(300); shot(ev, "ev_duzen"); assertTrue(texts(ev.window.decorView).let { it.contains("Sıradaki görev") && it.contains("Araçlar") || it.contains("ARAÇLAR") })
             val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(800)
             run { var h: View = findText(m.window.decorView, "Veli toplantısı afişini gönder")!!; while (h.parent.let { it is ViewGroup && it.parent !is Pager }) h = h.parent as View
                 val bm = Bitmap.createBitmap(h.width.coerceAtLeast(1), h.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888); val cv = Canvas(bm); cv.drawColor(Look.bg); h.draw(cv)
                 File("build/ekran/ev_ana.jpg").outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 80, it) } }
             val t = texts(m.window.decorView)
             assertTrue(t, t.contains("Veli toplantısı") && t.contains("Kitap") && t.contains(Ev.hicri()))
+            // yerinde düzenleme: aç, araçları kart yap, sürükle, geri bas
+            fun izg(v: View): List<Izgara> = (if (v is Izgara) listOf(v) else emptyList()) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { izg(g.getChildAt(it)) } } ?: emptyList())
+            Db.favorites = l.map { it.key } + listOf("tool:kitap", "tool:kart", "tool:kuran", "tool:gorev")
+            m.duzenAc(); idle(300); shot(m, "ev_duzen"); val dz = findText(m.window.decorView, "Bitti")!!.let { var p: View = it; while (p !is Duzen) p = p.parent as View; p }
+            val ar = izg(dz)[2]; assertEquals("tool:kitap", ar.getChildAt(0).tag)
+            fun ev(a: Int, x: Float, y: Float) { val e = android.view.MotionEvent.obtain(0, 0, a, x, y, 0); m.dispatchTouchEvent(e); e.recycle() }
+            val p0 = IntArray(2); ar.getChildAt(0).getLocationOnScreen(p0); val p2 = IntArray(2); ar.getChildAt(2).getLocationOnScreen(p2); val o = ar.getChildAt(0).width / 3f
+            ev(0, p0[0] + o, p0[1] + o); idle(200); ev(2, p2[0] + o, p2[1] + o); idle(50); shot(m, "ev_surukle"); ev(1, p2[0] + o, p2[1] + o); idle(400)
+            assertEquals(listOf("tool:kart", "tool:kuran", "tool:kitap", "tool:gorev"), Ev.secili()); assertEquals(l.map { it.key }, Ev.uygulamalar())
+            findText(m.window.decorView, "Görünüm: Şerit")!!.performClick(); idle(100); assertEquals(1, Ev.stil); shot(m, "ev_duzen2")
+            m.onBack(); idle(600); fun anaCiz(ad: String) { var h: View = findText(m.window.decorView, "Veli toplantısı afişini gönder")!!; while (h.parent.let { it is ViewGroup && it.parent !is Pager }) h = h.parent as View
+                val bm = Bitmap.createBitmap(h.width.coerceAtLeast(1), h.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888); val cv = Canvas(bm); cv.drawColor(Look.bg); h.draw(cv); File("build/ekran/$ad.jpg").outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 80, it) } }
+            anaCiz("ev_kart"); Ev.stil = 0; m.duzenAc(); idle(100); m.onBack(); idle(500); anaCiz("ev_serit")
             Db.setFlagStr("smartPlan", "{\"stage\":1}"); val id = (0..5000).first { Smart.isPlanMode(it) }; Db.modes.removeAll { it.id == id }; Db.modes += Mode(id, "Uyku").apply { dnd = true; mute = true; block.addAll(listOf("com.instagram.android", "com.android.chrome")) }
             Db.schedule.clear(); for (g in 0..6) Db.schedule += Slot(1 shl g, 0, 1439, id); Medya.ac(20, setOf("com.instagram.android"))
             val ig = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.instagram.android", null, false, true)).setup().get(); idle(300); shot(ig, "gece_medya"); assertTrue(texts(ig.window.decorView).let { it.contains("İş · 15 dk") && it.contains("gündüz bitir") && !it.contains("nefes") })

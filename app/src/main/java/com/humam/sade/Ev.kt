@@ -1,16 +1,10 @@
 package com.humam.sade
 
 import android.content.Context
-import android.os.Bundle
-import android.view.Gravity
-import android.view.ViewGroup
-import android.widget.LinearLayout
 
 /** Ana ekranın düzeni: hangi parça açık, hangi sırada; tarih biçimi; araç kısayolları. Saat ve "kurallar çalışmıyor" uyarısı hep yerinde. */
 object Ev {
-    val ADLAR = linkedMapOf("vakit" to "Namaz vakti", "durum" to "Durum satırı", "gorev" to "Sıradaki görev", "devam" to "Devam et", "uygulama" to "Uygulamalar ve araçlar", "soz" to "Söz kartı")
-    private val ACIKLAMA = mapOf("durum" to "Mod, bildirim ve Ahiret Yolum özeti", "gorev" to "Görev varsa görünür", "devam" to "Yarım kalan kitap, pano ya da kart")
-    fun aciklama(id: String) = ACIKLAMA[id]
+    val ADLAR = linkedMapOf("vakit" to "Namaz vakti", "durum" to "Durum satırı", "gorev" to "Sıradaki görev", "devam" to "Devam et", "uygulama" to "Uygulamalar", "arac" to "Araçlar", "soz" to "Söz kartı")
     const val EN_COK_ARAC = 4
 
     fun sira(): List<String> = Sirala.order("evSira", ADLAR.keys.toList())
@@ -18,12 +12,22 @@ object Ev {
     fun acik(id: String): Boolean = if (id == "soz") Db.flag("quoteCard", true) else !Db.flag("evGizli_$id")
     fun setAcik(id: String, v: Boolean) = if (id == "soz") Db.setFlag("quoteCard", v) else Db.setFlag("evGizli_$id", !v)
     /** Değişince ana ekran yeniden kurulur */
-    fun iz(): String = sira().joinToString(",") { it + if (acik(it)) "1" else "0" } + "/" + tarih
+    fun iz(): String = sira().joinToString(",") { it + if (acik(it)) "1" else "0" } + "/" + tarih + "/" + stil
 
     val TARIH = listOf("Miladi ve hicri", "Yalnız miladi", "Yalnız hicri")
     var tarih: Int
         get() = Db.flagInt("evTarih").coerceIn(0, 2)
         set(v) = Db.setFlagInt("evTarih", v)
+    /** Araçların görünümü: 0 simge şeridi, 1 canlı kart */
+    val STIL = listOf("Şerit", "Kart")
+    var stil: Int
+        get() = Db.flagInt("evStil").coerceIn(0, 1)
+        set(v) = Db.setFlagInt("evStil", v)
+    // uygulamalar ve araçlar aynı listede saklanır, ana ekranda iki ayrı parçadır
+    fun uygulamalar(): List<String> = Db.favorites.filter { !it.startsWith("tool:") }
+    fun secili(): List<String> = Db.favorites.filter { it.startsWith("tool:") }.take(EN_COK_ARAC)
+    fun uygulamaYaz(l: List<String>) { Db.favorites = l + secili() }
+    fun aracYaz(l: List<String>) { Db.favorites = uygulamalar() + l.take(EN_COK_ARAC) }
     fun hicri(): String = runCatching { Yol.hijri().let { (d, m, _) -> "$d ${Yol.HIJRI_MONTHS[m]}" } }.getOrDefault("")
 
     // ---- araç kısayolları: sık kullanılanların arasında "tool:" ile durur
@@ -36,11 +40,27 @@ object Ev {
         return out
     }
     fun ad(ctx: Context, key: String): String? = SABIT[key] ?: araclar(ctx).firstOrNull { it.first == key }?.second
-    fun alt(ctx: Context, key: String): String = runCatching { when (key) {
-        "tool:gorev" -> Goals.todayOpen(ctx).let { if (it > 0) "$it iş" else "araç" }
-        "tool:kart" -> Kart.dueCount().let { if (it > 0) "$it tekrar" else "araç" }
-        else -> "araç"
-    } }.getOrDefault("araç")
+    fun simge(key: String): String = when { key.startsWith("tool:pano:") -> "pano"; key.startsWith("tool:deste:") -> "kart"; else -> key.removePrefix("tool:") }
+
+    class Bilgi(val ad: String, val alt: String = "", val oran: Float = -1f, val rozet: Int = 0)
+    /** Kartta görünen: nerede kalındı, kaç iş bekliyor */
+    fun bilgi(ctx: Context, key: String): Bilgi? {
+        val ad = ad(ctx, key)?.substringAfter("· ") ?: return null
+        return runCatching { when {
+            key == "tool:gorev" -> Goals.todayOpen(ctx).let { Bilgi(ad, if (it > 0) "bugün $it iş" else "bugün iş yok", rozet = it) }
+            key == "tool:kart" -> Kart.dueCount().let { Bilgi(ad, if (it > 0) "$it tekrar bekliyor" else "bugünlük tamam", rozet = it) }
+            key == "tool:kuran" -> { val d = if (Db.flag("kuranPdf")) runCatching { org.json.JSONObject(Db.flagStr("readerQuran")) }.getOrNull() else null
+                if (d != null) { val c = d.optInt("c"); val p = d.optInt("p") + 1; Bilgi(ad, "sayfa $p", if (c > 0) p / c.toFloat() else -1f) }
+                else { val p = Db.flagInt("qtPage").coerceAtLeast(1); Bilgi(ad, "sayfa $p", p / 604f) } }
+            key == "tool:kitap" -> { val a = org.json.JSONArray(Db.flagStr("readerBooks").ifEmpty { "[]" })
+                val d = (0 until a.length()).map { a.getJSONObject(it) }.maxByOrNull { it.optLong("at") }
+                if (d == null) Bilgi(ad, "kitap ekle") else if (d.optString("t") == "epub") { val n = d.optInt("chs"); val b = d.optInt("ch") + 1; Bilgi(d.optString("n"), if (n > 0) "bölüm $b / $n" else "başlanmadı", if (n > 0) b / n.toFloat() else -1f) }
+                else { val c = d.optInt("c"); val p = d.optInt("p") + 1; Bilgi(d.optString("n"), if (c > 0) "sayfa $p / $c" else "sayfa $p", if (c > 0) p / c.toFloat() else -1f) } }
+            key.startsWith("tool:deste:") -> { val d = Kart.decks.first { "tool:deste:${it.id}" == key }; val n = Kart.dueIn(d); Bilgi(ad, if (n > 0) "$n kart bekliyor" else "bugünlük tamam", rozet = n) }
+            key.startsWith("tool:pano:") -> Bilgi(ad, "pano")
+            else -> Bilgi(ad)
+        } }.getOrDefault(Bilgi(ad))
+    }
 
     /** Sıradaki görev: bugünün bitmemiş işlerinden saati en yakın olan; saatli yoksa listedeki ilki */
     fun siradaki(ctx: Context): GoalTask? {
@@ -49,58 +69,4 @@ object Ev {
         return l.filter { it.at > 0L }.minByOrNull { it.at } ?: l.firstOrNull()
     }
     fun bitir(ctx: Context, t: GoalTask) { t.done = true; t.doneDay = Db.today(); Goals.save(); Reminders.cancel(ctx, t.id) }
-}
-
-/** Ana ekranı düzenle: boş yere basılı tutunca ya da Ayarlar'dan */
-class EvActivity : PageActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); ciz() }
-
-    private fun ciz() {
-        col.removeAllViews()
-        title("Ana ekranı düzenle")
-        section("Parçalar")
-        note("Anahtarla aç ya da kapat, oklarla yerini değiştir. Saat ve kural uyarıları hep görünür.")
-        val s = Ev.sira()
-        s.forEachIndexed { i, id ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
-            val ac = Ev.acik(id)
-            row.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(label(Ev.ADLAR[id]!!, 17f, if (ac) Look.fg else Look.dim))
-                Ev.aciklama(id)?.let { addView(label(it, 12.5f, Look.gray)) }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            fun ok(t: String, ad: String, olur: Boolean, d: Int) = row.addView(label(t, 20f, if (olur) Look.fg else Look.dim).apply {
-                contentDescription = "${Ev.ADLAR[id]}: $ad"; setPadding(dp(12), dp(8), dp(12), dp(8))
-                if (olur) setOnClickListener { buzz(); val l = s.toMutableList(); l[i] = l[i + d].also { l[i + d] = l[i] }; Ev.siraYaz(l); ciz() }
-            })
-            ok("↑", "yukarı", i > 0, -1); ok("↓", "aşağı", i < s.size - 1, 1)
-            row.addView(android.widget.Switch(this).apply { isChecked = ac; contentDescription = Ev.ADLAR[id]; setOnCheckedChangeListener { _, c -> buzz(); Ev.setAcik(id, c); ciz() } })
-            col.addView(row)
-        }
-        section("Tarih")
-        action("${Ev.TARIH[Ev.tarih]}  ›", 17f) { choose("Tarih", Ev.TARIH) { Ev.tarih = it; ciz() } }
-        if (Ev.tarih != 1) note("Bugün ${Ev.hicri()}. Hicri tarih hesaplamadır; Diyanet takviminden bir gün farklı olabilir. Düzeltmek için: Ahiret Yolum › Oruç.")
-        section("Araçlar")
-        val sec = Db.favorites.filter { it.startsWith("tool:") }
-        note("Uygulamaların arasında, tek dokunuşla açılır. En çok ${Ev.EN_COK_ARAC} araç: ekran sade kalsın.")
-        sec.forEach { k ->
-            val ad = Ev.ad(this, k) ?: return@forEach
-            col.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                addView(label(ad, 17f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(label("Çıkar", 14f, Look.gray).apply { contentDescription = "$ad: çıkar"; setPadding(dp(12), dp(12), dp(4), dp(12)); setOnClickListener { buzz(); Db.favorites = Db.favorites - k; ciz() } })
-            })
-        }
-        if (sec.size < Ev.EN_COK_ARAC) action("Araç ekle  ›", 17f) {
-            val l = Ev.araclar(this).filter { it.first !in sec }
-            choose("Hangi araç?", l.map { it.second }) { Db.favorites = Db.favorites + l[it].first; ciz() }
-        }
-        section("Uygulamalar")
-        note("Uygulama eklemek için: uygulama listesinde uygulamaya basılı tut › Favorilere ekle.")
-        if (Db.favorites.size > 1) action("Sırala  ›", 17f) {
-            val ad = Db.favorites.map { k -> k to (Ev.ad(this, k) ?: Apps.cache.firstOrNull { it.key == k }?.label ?: k.removePrefix("folder:").substringAfterLast('.')) }
-            Sirala.sheet(this, "Uygulamalar ve araçlar", ad) { Db.favorites = it; ciz() }
-        }
-        action("Görünüm: ${Look.FAV_STYLES[Look.favStyle]}  ›", 17f) { choose("Görünüm", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; ciz() } }
-    }
 }

@@ -45,8 +45,8 @@ object Tips {
             { true }, { a -> a.toast("Uygulama listesinde bir uygulamaya uzun bas") }),
         Tip("fikir", "Aklına gelen fikri kaybetme: yukarı kaydırma ya da çift dokunmaya \"Fikir yakala\" atanabilir",
             { Gestures.action(Gestures.DOUBLE) != Gestures.IDEA && Gestures.action(Gestures.UP) != Gestures.IDEA }, { a -> settings(a, "look") }),
-        Tip("ev", "Ana ekranı düzenle: boş yere uzun bas; kitap, pano ya da kartlarını kısayol yap",
-            { Db.favorites.none { it.startsWith("tool:") } }, { a -> a.startActivity(Intent(a, EvActivity::class.java)) }),
+        Tip("ev", "Ana ekranı düzenle: boş yere basılı tut, sürükleyerek yerleştir; kitap, pano ya da kartlarını ekle",
+            { Db.favorites.none { it.startsWith("tool:") } }, { a -> (a as? MainActivity)?.duzenAc() }),
         Tip("anket", "Beş kısa soru: uygulama sende nasıl çalışıyor? Cevabın WhatsApp ya da e-posta ile gider",
             { !Db.flag("anketGitti") }, { a -> a.startActivity(Intent(a, YeniActivity::class.java)) }),
         Tip("tour", "Uygulamanın kısa tanıtımı: 1 dakikada neler yapabildiğini gör",
@@ -56,6 +56,8 @@ object Tips {
     private fun dismissed(id: String) = Db.flag("tipOff_$id")
     fun dismiss(id: String) = Db.setFlag("tipOff_$id", true)
 
+    fun sifirla() = ALL.forEach { if (Db.flagInt("tipN_${it.id}") > 0) Db.setFlagInt("tipN_${it.id}", 0) }
+
     /** Bugünün ipucu (yoksa null). Gün boyunca aynı ipucu kalır. */
     fun today(ctx: Context): Tip? {
         if (!Db.flag("tips", true) || !Db.flag("setupDone")) return null
@@ -63,12 +65,13 @@ object Tips {
         val keep = Db.flagStr("tipDay")
         val cur = Db.flagStr("tipId")
         if (keep == day) return ALL.firstOrNull { it.id == cur && !dismissed(it.id) && runCatching { it.show(ctx) }.getOrDefault(false) }
-        val eligible = ALL.filter { !dismissed(it.id) && runCatching { it.show(ctx) }.getOrDefault(false) }
+        // üç gün çıkıp dokunulmayan ipucu bir daha gelmez
+        val eligible = ALL.filter { !dismissed(it.id) && Db.flagInt("tipN_${it.id}") < 3 && runCatching { it.show(ctx) }.getOrDefault(false) }
         if (eligible.isEmpty()) return null
         // sırayla dolaş: dünkü ipucundan sonrakini seç
         val last = ALL.indexOfFirst { it.id == cur }
         val next = eligible.firstOrNull { ALL.indexOf(it) > last } ?: eligible.first()
-        Db.setFlagStr("tipDay", day); Db.setFlagStr("tipId", next.id)
+        Db.setFlagStr("tipDay", day); Db.setFlagStr("tipId", next.id); Db.setFlagInt("tipN_${next.id}", Db.flagInt("tipN_${next.id}") + 1)
         return next
     }
 }

@@ -133,7 +133,7 @@ class MainActivity : BaseActivity() {
         Look.load()
         Look.applyWindow(this)
         themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}"
-        root.removeAllViews()
+        root.removeAllViews(); duzenV = null
         root.rootBg()
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else P_HOME
         home = buildHome()
@@ -255,6 +255,7 @@ class MainActivity : BaseActivity() {
         }
         // okurken yazı seçildiyse parmak kalkmadan sağa-sola kaymak sayfa değiştirmesin
         else if (ev.actionMasked == MotionEvent.ACTION_MOVE && !touchOnBoard && !dragging && ::pager.isInitialized && slots.getOrNull(pager.page)?.kind == P_OKU && bookPage.selecting()) touchOnBoard = true
+        if (duzenV != null) return super.dispatchTouchEvent(ev)   // düzenlerken kaydırma, çift dokunma yok
         if (dragTouch(ev)) return true
         gestures.onTouchEvent(ev)
         return super.dispatchTouchEvent(ev)
@@ -276,6 +277,7 @@ class MainActivity : BaseActivity() {
             Db.setFlag(YeniActivity.BAYRAK, true)
             window.decorView.postDelayed({ if (!isFinishing) runCatching { startActivity(Intent(this, YeniActivity::class.java)) } }, 800)
         } else if (!Db.flag("tourSeen")) Db.setFlag(YeniActivity.BAYRAK, true)
+        if (duzenV == null) runCatching { Auto.sosyalSor(this) }
         if (!crashAsked) {
             crashAsked = true
             Crash.pending(this)?.let { txt ->
@@ -312,7 +314,7 @@ class MainActivity : BaseActivity() {
         }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
         else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { Plansiz.sor(this) } }
-        if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}") build()
+        if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -323,6 +325,7 @@ class MainActivity : BaseActivity() {
         Update.check(this) { runOnUiThread { if (!isFinishing) refreshStatus() } }
         runCatching { Plan.tick(this) }
         if (Yol.refreshLocation(this)) toast("Konum değişti; namaz vakitleri güncellendi")
+        if (intent?.getBooleanExtra(EXTRA_EV, false) == true) { intent.removeExtra(EXTRA_EV); handler.post { duzenAc() } }
         intent?.getIntExtra(EXTRA_PAGE, -1)?.takeIf { it >= 0 && it != P_HOME }?.let { p -> intent.removeExtra(EXTRA_PAGE); goLogical(p); focusSec(p, intent) }
         handler.removeCallbacks(ticker)
         handler.post(ticker)
@@ -386,9 +389,75 @@ class MainActivity : BaseActivity() {
             k.startsWith("tool:deste:") -> startActivity(Intent(this, KartActivity::class.java).putExtra(KartActivity.EXTRA_DECK, k.substringAfterLast(':').toLongOrNull() ?: -1L))
         }
     }
-    private fun aracMenu(k: String, ad: String) = choose(ad, listOf("Ana ekrandan çıkar", "Sırala", "Ana ekranı düzenle")) { w ->
-        when (w) { 0 -> { Db.favorites = Db.favorites - k; refreshFavorites() }; 1 -> sortFavorites(k); else -> startActivity(Intent(this, EvActivity::class.java)) }
+    private fun aracMenu(k: String, ad: String) = choose(ad, listOf("Ana ekrandan çıkar", "Ana ekranı düzenle")) { w ->
+        if (w == 0) { Ev.aracYaz(Ev.secili() - k); refreshAraclar() } else duzenAc()
     }
+    private var aracBox: LinearLayout? = null
+    /** Araçlar: tek sıra çizgi simge ya da nerede kaldığını gösteren kartlar */
+    private fun refreshAraclar() {
+        val b = aracBox ?: return
+        b.removeAllViews(); val l = Ev.secili().mapNotNull { k -> aracHucre(k)?.let { k to it } }
+        b.visibility = if (l.isEmpty()) View.GONE else View.VISIBLE
+        if (l.isNotEmpty()) b.addView(aracIzgara().apply { l.forEach { addView(it.second) } }, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+    private fun aracIzgara() = if (Ev.stil == 0) Izgara(this, 4, 0) else Izgara(this, 2, dp(10))
+    private fun aracHucre(k: String): View? {
+        val i = Ev.bilgi(this, k) ?: return null
+        val renk = if (Look.colored) Look.accent else Look.fg
+        val kisa = (Ev.ad(this, k) ?: i.ad).substringAfter("· ")
+        val v = if (Ev.stil == 0) LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(6), 0, dp(6))
+            addView(FrameLayout(this@MainActivity).apply {
+                addView(ImageView(this@MainActivity).apply { setImageDrawable(ToolIcon(this@MainActivity, Ev.simge(k)).apply { color = renk }); background = cardBg(18); setPadding(dp(14), dp(14), dp(14), dp(14)) },
+                    FrameLayout.LayoutParams(dp(54), dp(54), Gravity.CENTER))
+                if (i.rozet > 0) addView(label(if (i.rozet > 99) "99+" else "${i.rozet}", 11f, Look.bg).apply { gravity = Gravity.CENTER; minWidth = dp(18); setPadding(dp(5), 0, dp(5), 0); includeFontPadding = false
+                    background = KartPage.round(this@MainActivity, 9, renk) }, FrameLayout.LayoutParams(WRAP, dp(18), Gravity.TOP or Gravity.END))
+            }, LinearLayout.LayoutParams(dp(64), dp(60)))
+            addView(label(kisa, 12f, Look.fg).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(2), dp(4), dp(2), 0) }, LinearLayout.LayoutParams(MATCH, WRAP))
+        } else LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = cardBg(16); setPadding(dp(14), dp(12), dp(14), dp(12)); minimumHeight = dp(96)
+            addView(ImageView(this@MainActivity).apply { setImageDrawable(ToolIcon(this@MainActivity, Ev.simge(k)).apply { color = renk }) }, LinearLayout.LayoutParams(dp(24), dp(24)))
+            addView(label(i.ad, 15.5f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(8), 0, 0) })
+            if (i.alt.isNotEmpty()) addView(label(i.alt, 12f, Look.gray).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(1), 0, 0) })
+            if (i.oran >= 0f) addView(LinearLayout(this@MainActivity).apply { background = KartPage.round(this@MainActivity, 2, Look.cardStroke)
+                val o = i.oran.coerceIn(0.02f, 1f)
+                addView(View(this@MainActivity).apply { background = KartPage.round(this@MainActivity, 2, renk) }, LinearLayout.LayoutParams(0, MATCH, o)); addView(View(this@MainActivity), LinearLayout.LayoutParams(0, MATCH, 1f - o)) },
+                LinearLayout.LayoutParams(MATCH, dp(3)).apply { topMargin = dp(8) })
+        }
+        v.tag = k; v.contentDescription = listOf(kisa, i.alt).filter { it.isNotEmpty() }.joinToString(", ")
+        v.setOnClickListener { aracAc(k) }; v.setOnLongClickListener { aracMenu(k, kisa); true }
+        return v
+    }
+
+    // ------------------------------------------------------------ yerinde düzenleme
+    private var duzenV: Duzen? = null
+    /** Ana ekran düzenleme kipine geçer: sürükle, çıkar, ekle; geri basınca öyle kalır */
+    fun duzenAc() {
+        if (duzenV != null || !::pager.isInitialized) return
+        closeDrawer(); pager.go(homeIdx(), false); buzz()
+        duzenV = Duzen(this, object : Duzen.Kaynak {
+            override fun yazi(id: String): String = when (id) {
+                "vakit" -> prayerTv.text.toString().ifBlank { "Namaz vakti" }
+                "durum" -> modeTv.text.toString().removeSuffix("  ›").ifBlank { "Durum satırı" }
+                "gorev" -> "○  " + (gorev?.text ?: "Sıradaki görev (varsa görünür)")
+                "devam" -> devamTv?.text?.toString()?.takeIf { devamRow?.visibility == View.VISIBLE && it.isNotBlank() } ?: "Devam et (yarım kalan varsa görünür)"
+                else -> contentText.text.toString()
+            }
+            override fun uygulamalar() = favListesi().map { f -> favHucre(f).apply { tag = f.key } to f.title }
+            override fun uygulamaIzgara() = favIzgara()
+            override fun araclar() = Ev.secili().mapNotNull { k -> aracHucre(k)?.let { it to (Ev.ad(this@MainActivity, k) ?: "") } }
+            override fun aracIzgara() = this@MainActivity.aracIzgara()
+            override fun liste() = apps.ifEmpty { Apps.cache }
+            override fun bitti() = duzenKapat()
+        }).also { root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
+        pager.visibility = View.INVISIBLE
+    }
+    private fun duzenKapat() {
+        val v = duzenV ?: return
+        duzenV = null; root.removeView(v); pager.visibility = View.VISIBLE
+        build(); refreshHome()
+    }
+
     private var devamRow: LinearLayout? = null; private var devamTv: TextView? = null
     private fun refreshDevam() {
         val d = Devam.get()
@@ -415,7 +484,9 @@ class MainActivity : BaseActivity() {
         closeDrawer()
         boardEditors.forEach { it.dismissPopups() }
         val p = intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
+        duzenKapat()
         if (::pager.isInitialized) { goLogical(p); focusSec(p, intent) }
+        if (intent?.getBooleanExtra(EXTRA_EV, false) == true) { intent.removeExtra(EXTRA_EV); duzenAc() }
     }
 
     /** Bildirimden gelen bölüm isteği (ör. Ahiret Yolum › Zikir): o bölüm açılır ve görünür */
@@ -631,9 +702,11 @@ class MainActivity : BaseActivity() {
         if (slots.getOrNull(p)?.kind != P_OKU && slots.any { it.kind == P_OKU }) bookPage.exitFull()
         updateDots()
         refreshPage(p)
+        when (slots.getOrNull(p)?.kind) { P_TASKS -> "gorev"; P_TODAY -> "bugun"; P_YOL -> "yol"; P_KURAN, P_OKU -> "kuran"; P_KART -> "kart"; P_PANO -> "pano"; else -> null }?.let { Yardim.gun(it) }
     }
 
     override fun onBack() {
+        if (duzenV != null) { duzenKapat(); return }
         if (drawer.visibility != View.VISIBLE) when (slots.getOrNull(pager.page)?.kind) {
             P_KURAN -> if (quranPage.exitFull()) return
             P_OKU -> if (bookPage.exitFull()) return
@@ -650,7 +723,7 @@ class MainActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(12), dp(24), dp(4))
             isLongClickable = true
-            setOnLongClickListener { startActivity(Intent(this@MainActivity, EvActivity::class.java)); true }
+            setOnLongClickListener { duzenAc(); true }
         }
 
         // üst şerit: tarih · ayarlar
@@ -833,6 +906,7 @@ class MainActivity : BaseActivity() {
                 addView(favBox, LinearLayout.LayoutParams(MATCH, WRAP))
             }, FrameLayout.LayoutParams(MATCH, MATCH))
         }
+        aracBox = null
         // parçalar kişinin sırasıyla; kapalı olan hiç eklenmez
         for (id in Ev.sira()) if (Ev.acik(id)) when (id) {
             "vakit" -> col.addView(vakitBox, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -840,6 +914,7 @@ class MainActivity : BaseActivity() {
             "gorev" -> col.addView(gorevRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
             "devam" -> col.addView(devamRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
             "uygulama" -> col.addView(favScroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            "arac" -> col.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; aracBox = this }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
             "soz" -> col.addView(contentCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
         }
         if (!Ev.acik("uygulama")) col.addView(View(this), LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -908,6 +983,7 @@ class MainActivity : BaseActivity() {
         showContent()
         refreshStatus()
         refreshFavorites()
+        refreshAraclar()
     }
 
     private var storyRing: View? = null
@@ -1041,39 +1117,40 @@ class MainActivity : BaseActivity() {
         contentSrc.visibility = if (src.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    /** Favoriler: iki sütunlu, ikonsuz koyu kartlar. Alt satırda durum bilgisi. */
-    private fun refreshFavorites() {
-        favBox.removeAllViews()
+    private class Fav(val key: String, val title: String, val sub: String, val dimmed: Boolean, val icon: android.graphics.drawable.Drawable?,
+                      val folderLetter: String?, val click: () -> Unit, val long: () -> Unit)
+    private fun favListesi(): List<Fav> {
         val source = apps.ifEmpty { Apps.cache }
-        if (source.isEmpty()) return
-
-        class Fav(val title: String, val sub: String, val dimmed: Boolean, val icon: android.graphics.drawable.Drawable?,
-                  val folderLetter: String?, val click: () -> Unit, val long: () -> Unit)
         val favs = ArrayList<Fav>()
-        for (k in Db.favorites) {
+        for (k in Ev.uygulamalar()) {
             if (k.startsWith("folder:")) {
                 val name = k.removePrefix("folder:")
                 val items = Db.folders[name] ?: continue
-                favs += Fav(name, "${items.size} uygulama  ›", false, null, name.take(1).uppercase(java.util.Locale("tr")),
+                favs += Fav(k, name, "${items.size} uygulama  ›", false, null, name.take(1).uppercase(java.util.Locale("tr")),
                     { openDrawer(name) }, { folderMenu(name) })
-                continue
-            }
-            if (k.startsWith("tool:")) {
-                val ad = Ev.ad(this, k) ?: continue
-                favs += Fav(ad, Ev.alt(this, k), false, null, ad.substringAfter("· ").take(1).uppercase(java.util.Locale("tr")), { aracAc(k) }, { aracMenu(k, ad) })
                 continue
             }
             val e = source.firstOrNull { it.key == k } ?: continue
             val d = Policy.decide(this, e.pkg)
-            favs += Fav(e.label, statusLine(e, d), d is Policy.Decision.Block, if (Look.icons) Apps.icon(this, e) else null,
+            favs += Fav(k, e.label, statusLine(e, d), d is Policy.Decision.Block, if (Look.icons) Apps.icon(this, e) else null,
                 if (Look.icons) null else e.label.take(1).uppercase(java.util.Locale("tr")), { open(e) }, { appMenu(e) })
         }
-        if (favs.isEmpty()) {
-            favBox.addView(label("Yukarı kaydır → uygulamalar\nUygulamaya uzun bas → favorilere ekle", 15f, Look.dim))
-            return
-        }
+        return favs
+    }
 
-        fun iconView(f: Fav, size: Int): View =
+    private fun favIzgara() = when (Look.favStyle) { 1 -> Izgara(this, 4, 0); 2 -> Izgara(this, 1, 0); else -> Izgara(this, 2, dp(10)) }
+
+    /** Uygulamalar: kart, simge ızgarası ya da liste. Alt satırda durum bilgisi. */
+    private fun refreshFavorites() {
+        favBox.removeAllViews()
+        if (apps.ifEmpty { Apps.cache }.isEmpty()) return
+        val favs = favListesi()
+        if (favs.isEmpty()) { favBox.addView(label("Yukarı kaydır → uygulamalar\nUygulamaya uzun bas → favorilere ekle", 15f, Look.dim)); return }
+        favBox.addView(favIzgara().apply { favs.forEach { addView(favHucre(it)) } }, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    private fun favHucre(f: Fav): View {
+        fun iconView(size: Int): View =
             if (f.icon != null) ImageView(this).apply {
                 setImageDrawable(Look.styleIcon(f.icon))
                 if (f.dimmed) alpha = 0.35f
@@ -1083,71 +1160,36 @@ class MainActivity : BaseActivity() {
                 background = cardBg(size / 3)
                 layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
             }
-
-        when (Look.favStyle) {
-            1 -> { // simge ızgarası: 4 sütun, simge + altında isim
-                var i = 0
-                while (i < favs.size) {
-                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                    for (j in 0 until 4) {
-                        val lp = LinearLayout.LayoutParams(0, WRAP, 1f)
-                        if (i + j >= favs.size) { row.addView(View(this), lp); continue }
-                        val f = favs[i + j]
-                        row.addView(LinearLayout(this).apply {
-                            orientation = LinearLayout.VERTICAL
-                            gravity = Gravity.CENTER_HORIZONTAL
-                            setPadding(0, dp(8), 0, dp(8))
-                            addView(iconView(f, 52))
-                            addView(label(f.title, 12f, if (f.dimmed) Look.dim else Look.fg).apply {
-                                gravity = Gravity.CENTER
-                                maxLines = 1
-                                ellipsize = android.text.TextUtils.TruncateAt.END
-                                setPadding(dp(2), dp(6), dp(2), 0)
-                            }, LinearLayout.LayoutParams(MATCH, WRAP))
-                            setOnClickListener { f.click() }
-                            setOnLongClickListener { f.long(); true }
-                        }, lp)
-                    }
-                    favBox.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
-                    i += 4
-                }
+        return when (Look.favStyle) {
+            1 -> LinearLayout(this).apply { // simge + altında isim
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(0, dp(8), 0, dp(8))
+                addView(iconView(52))
+                addView(label(f.title, 12f, if (f.dimmed) Look.dim else Look.fg).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(2), dp(6), dp(2), 0)
+                }, LinearLayout.LayoutParams(MATCH, WRAP))
+                setOnClickListener { f.click() }
+                setOnLongClickListener { f.long(); true }
             }
-            2 -> { // liste: simge + isim, sağda durum
-                for (f in favs) {
-                    favBox.addView(LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(0, dp(7), 0, dp(7))
-                        if (Look.icons) addView(iconView(f, 34))
-                        addView(label(f.title, 20f, if (f.dimmed) Look.dim else Look.fg).apply {
-                            maxLines = 1
-                            ellipsize = android.text.TextUtils.TruncateAt.END
-                            setPadding(dp(14), 0, dp(8), 0)
-                        }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                        addView(label(f.sub, 12f, Look.gray))
-                        setOnClickListener { f.click() }
-                        setOnLongClickListener { f.long(); true }
-                    }, LinearLayout.LayoutParams(MATCH, WRAP))
-                }
+            2 -> LinearLayout(this).apply { // simge + isim, sağda durum
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(7), 0, dp(7))
+                if (Look.icons) addView(iconView(34))
+                addView(label(f.title, 20f, if (f.dimmed) Look.dim else Look.fg).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(14), 0, dp(8), 0)
+                }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(label(f.sub, 12f, Look.gray))
+                setOnClickListener { f.click() }
+                setOnLongClickListener { f.long(); true }
             }
-            else -> { // kartlar
-                val gap = dp(10)
-                var i = 0
-                while (i < favs.size) {
-                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                    for (j in 0 until 2) {
-                        val lp = LinearLayout.LayoutParams(0, dp(84), 1f)
-                        if (j == 0) lp.rightMargin = gap / 2 else lp.leftMargin = gap / 2
-                        if (i + j < favs.size) {
-                            val f = favs[i + j]
-                            row.addView(card(f.title, f.sub, f.dimmed, f.click, f.long,
-                                if (Look.icons) f.icon else null), lp)
-                        } else row.addView(View(this), lp)
-                    }
-                    favBox.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = gap })
-                    i += 2
-                }
-            }
+            else -> card(f.title, f.sub, f.dimmed, f.click, f.long, if (Look.icons) f.icon else null).apply { minimumHeight = dp(84) }
         }
     }
 
@@ -1597,12 +1639,8 @@ class MainActivity : BaseActivity() {
         choose(name, acts.map { it.first }) { acts[it].second() }
     }
 
-    /** Ana ekrandaki uygulamaları sürükleyerek sırala */
-    private fun sortFavorites(lifted: String?) {
-        val l = Db.favorites
-        val names = l.map { k -> k to (Ev.ad(this, k) ?: apps.firstOrNull { it.key == k }?.label ?: Db.folders.keys.firstOrNull { it == k } ?: k.substringAfterLast('.')) }
-        Sirala.sheet(this, "Ana ekranı sırala", names, lifted) { res -> Db.favorites = res; refreshFavorites() }
-    }
+    /** Sıralama da ana ekranın üstünde yapılır */
+    private fun sortFavorites(@Suppress("UNUSED_PARAMETER") lifted: String?) = duzenAc()
 
     private fun moveUp(key: String) {
         val l = Db.favorites.toMutableList()
@@ -1753,6 +1791,7 @@ class MainActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_PAGE = "page"
+        const val EXTRA_EV = "evDuzen"
         const val EXTRA_SEC = "sec"
         const val P_YOL = 0
         const val P_TASKS = 1

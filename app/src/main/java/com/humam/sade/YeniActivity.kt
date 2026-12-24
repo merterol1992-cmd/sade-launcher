@@ -14,7 +14,7 @@ class YeniActivity : PageActivity() {
         const val BAYRAK = "yeniler2"
 
         val NOTLAR = listOf(
-            "Ana ekran senin düzeninde" to "Boş yere basılı tut: parçaları gizle, sırala; kitap, pano ya da kart destesini kısayol yap. Sıradaki görev ve hicri tarih de burada.",
+            "Ana ekran senin düzeninde" to "Boş yere basılı tut: sürükleyerek yerleştir, çıkar, ekle. Kitap, Kur'an, pano ve kartlar simge ya da canlı kart olarak durur. Sıradaki görev ve hicri tarih de burada.",
             "Saatleri akıllı plan belirler" to "Elle kurulan takvim ve uyku saatleri kalktı. Birkaç soruyla planını kur; plan yoksa sosyal medya, video ve oyun hep beklemeyle açılır.",
             "Mola" to "1 ya da 7 gün: haklar iki katına çıkar. \"Silesim geliyor\" dersen 7 gün tamamen kapanır.",
             "Uyku saati" to "Tarayıcı ve iş uygulamaların kısa süre açılır. Süreyi artırmak ve kural kaldırmak artık yarın başlar.",
