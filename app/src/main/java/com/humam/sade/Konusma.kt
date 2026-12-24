@@ -85,7 +85,7 @@ object Konusma {
 
     // ---------------------------------------------------------------- akış
 
-    /** Konuşmanın adımı (ekran açıkken): 0 soru, 1 zorlanıyorum, 2 sıkılıyorum, 3 silesin mi, 4 gevşet, 10 iyi, 11 dayan, 12 seçti, 13 geçer */
+    /** Konuşmanın adımı (ekran açıkken): 0 soru, 1 zorlanıyorum, 2 sıkılıyorum, 3 silesin mi, 4 gevşet, 5 mola, 10 iyi, 11 dayan, 12 seçti, 13 geçer */
     var step = 0
     private var shownAt = 0L
 
@@ -133,7 +133,14 @@ object Konusma {
                     setPadding(0, a.dp(9), 0, a.dp(9))
                     setOnClickListener { a.buzz(); Db.setFlagInt("altN_${x.id}", Db.flagInt("altN_${x.id}") + 1); Db.logInc("alt_${x.id}"); done(2); step = 12; x.go(a) }
                 })
-                c.addView(a.label("Hiçbiri iyi gelmiyor", 14.5f, Look.gray).apply { setPadding(0, a.dp(12), 0, a.dp(4)); setOnClickListener { a.buzz(); go(3) } })
+                c.addView(a.label("Hiçbiri iyi gelmiyor", 14.5f, Look.gray).apply { setPadding(0, a.dp(12), 0, a.dp(4)); setOnClickListener { a.buzz(); go(if (Vicdan.acik || Db.pinOn) 3 else 5) } })
+            }
+            // mola ancak buraya kadar gelen, seçenekleri deneyip yetmeyen kişiye önerilir
+            5 -> {
+                text(a, c, "Kısa bir ara iyi gelebilir.", 17f)
+                text(a, c, "Molada günlük hakların 2 katına çıkar, planın kapalı saatleri bekletmeli olur. Uyku ve namaz aynı kalır.", 13.5f, Look.gray)
+                flow(a, c, listOf(chip(a, "Mola ver", false) { done(2); Vicdan.sor(a) { step = 0; reload() } }, chip(a, "Yetmez, silesim geliyor", false) { go(3) }))
+                c.addView(a.label("Vazgeçtim, dayanırım", 14.5f, Look.accent).apply { setPadding(0, a.dp(12), 0, a.dp(4)); setOnClickListener { a.buzz(); done(1); go(11) } })
             }
             3 -> {
                 text(a, c, "Silesin mi geliyor?", 18f)

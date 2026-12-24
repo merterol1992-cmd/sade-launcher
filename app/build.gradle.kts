@@ -7,13 +7,14 @@ val buildNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 // Sürüm: 1.0 deneme sürümü 61. derlemeyle başladı; 1.1 171. derlemeyle (tempo, gece, molalar, testler). Sonraki her derleme 1.1.1, 1.1.2 …
 // Yeni ana sürümde MAJOR/MINOR ve BASE güncellenir. 1.2: ilk üretim (Play) sürümü, 239. derleme.
-val verMajorMinor = "1.2"
-val verBase = 239
+// 1.3: ana ekran düzenleme, araçlar, gece düzeni, mola ve medyacı; 342. derleme 1.3.0, sonrakiler 1.3.1 …
+val verMajorMinor = "1.3"
+val verBase = 342
 val verPatch = buildNo - verBase
 // -Pplay: Play Store paketi (com.sadecetelefon), Play yükleme anahtarıyla (PLAY_* secrets) imzalanır.
 // Normal derleme: test APK'sı (com.humam.sade), SIGN_* anahtarıyla. İkisi ayrı uygulama, aynı telefonda yan yana durabilir.
 val play = project.hasProperty("play")
-val verName = if (verPatch <= 0) verMajorMinor else "$verMajorMinor.$verPatch"
+val verName = "$verMajorMinor.${verPatch.coerceAtLeast(0)}"
 
 android {
     namespace = "com.humam.sade"

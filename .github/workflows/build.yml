@@ -64,7 +64,7 @@ jobs:
           MM=$(grep -oP 'val verMajorMinor = "\K[^"]+' app/build.gradle.kts)
           BASE=$(grep -oP 'val verBase = \K[0-9]+' app/build.gradle.kts)
           P=$(( ${{ github.run_number }} - BASE ))
-          if [ $P -le 0 ]; then V=$MM; else V=$MM.$P; fi
+          if [ $P -lt 0 ]; then P=0; fi; V=$MM.$P
           echo "VER=$V" >> $GITHUB_ENV
 
       - name: APK'yı adlandır

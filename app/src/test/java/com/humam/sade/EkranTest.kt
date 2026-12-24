@@ -531,6 +531,17 @@ class EkranTest : DbTestBase() {
         } finally { alan.set(Apps, old) }
     }
 
+    /** Mola Muhasebe'de açıkta durmaz; konuşmada seçenekler yetmeyince önerilir */
+    @Test fun molaKonusmaIcinde() {
+        prepare(); Db.setFlagStr("smartPlan", "{\"stage\":1}"); Db.setFlagStr("konusAt", "${System.currentTimeMillis()}"); Konusma.step = 0
+        val h = Robolectric.buildActivity(Bos::class.java).setup().get(); val c = android.widget.LinearLayout(h).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 40, 40, 40); setBackgroundColor(Look.bg) }; h.setContentView(c)
+        val d = Gosterge.compute(ctx, 1, 0); fun ciz() { c.removeAllViews(); Konusma.draw(h, c, d, null, { ciz() }) {} }; ciz()
+        fun bas(t: String) { findText(c, t)!!.performClick(); idle(50) }
+        assertTrue(!texts(c).contains("Mola")); bas("Zorlanıyorum"); assertTrue(!texts(c).contains("Mola")); bas("Çok sıkılıyorum"); assertTrue(!texts(c).contains("Mola")); bas("Hiçbiri iyi gelmiyor")
+        assertTrue(texts(c).contains("Mola ver")); shot(h, "mola_konusma"); bas("Yetmez, silesim geliyor"); assertTrue(texts(c).contains("Silesin mi geliyor?")); Konusma.step = 0
+        val m = Robolectric.buildActivity(MuhasebeActivity::class.java).setup().get(); idle(800); assertTrue(!texts(m.window.decorView).contains("Mola ver"))
+    }
+
     @Test fun yeniliklerVeAnket() {
         prepare(); val y = Robolectric.buildActivity(YeniActivity::class.java).setup().get(); idle(300); shot(y, "yeni_not")
         findText(y.window.decorView, "○  Bazen atlıyor")!!.performClick(); assertEquals(1, YeniActivity.cevap("kural"))

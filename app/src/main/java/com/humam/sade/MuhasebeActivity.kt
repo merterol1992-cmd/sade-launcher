@@ -128,9 +128,6 @@ class MuhasebeActivity : PageActivity() {
             setPadding(0, dp(26), 0, dp(4))
             setOnClickListener { buzz(); talk = true; Konusma.step = 0; render(); scroller.post { scroller.smoothScrollTo(0, 0) } }
         })
-        if (!Vicdan.acik && !Db.pinOn) body.addView(label("Mola ver ya da planı 7 gün kapat  ›", 16f, Look.accent).apply {
-            setPadding(0, dp(14), 0, dp(4)); setOnClickListener { buzz(); Vicdan.sor(this@MuhasebeActivity) { render() } }
-        })
         body.addView(label("Düzenle: sağ üstte ya da bir kutucuğa basılı tut. ${Gosterge.hidden(ORD, defHidden()).size} kutucuk daha kapalı.", 12.5f, Look.dim).apply { setPadding(0, dp(22), 0, 0) })
         body.addView(label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 13f, Look.dim).apply { setPadding(0, dp(14), 0, dp(10)) })
     }
