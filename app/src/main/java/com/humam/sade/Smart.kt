@@ -774,6 +774,7 @@ object Smart {
         migrateOwned(null)
         Db.setFlagStr("planLimits", "")
         Db.setFlagStr("smartBackup", "")
+        if (current != null) Vicdan.planDurdu()
         Db.setFlagStr("smartPlan", "")
         setPending(null)
         Plan.phase = 0

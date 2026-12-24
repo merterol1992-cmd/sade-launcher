@@ -33,6 +33,13 @@ class VicdanTest : DbTestBase() {
         assertEquals(listOf(5, 10, 30), listOf(0, 1, 20).map { Vicdan.bekle(it) })
     }
 
+    @Test fun planiDurdurmakKisaYolDegil() {
+        Vicdan.basla(-1); plan(); Smart.stop(); assertTrue(Smart.current == null)
+        assertFalse("eski süresiz hâl canlanmaz", Vicdan.acik); Vicdan.basla(-1); assertFalse("30 gün süresiz kapatma yok", Vicdan.acik)
+        Vicdan.basla(7); assertTrue("mola verilebilir", Vicdan.on); assertEquals(30, Vicdan.kalanGun())
+        Vicdan.planDurdu(now() - 31 * 24 * HOUR); assertFalse(Vicdan.korumali()); Vicdan.basla(-1); assertTrue(Vicdan.on)
+    }
+
     @Test fun elleBaslatilanModVePin() {
         Vicdan.basla(-1); Policy.startSilence(30, false); assertTrue(d() is Policy.Decision.Block); Policy.endSilence()
         assertTrue(Vicdan.on); Db.setPin("1234"); assertFalse("veli PIN'i varken geçersiz", Vicdan.on)

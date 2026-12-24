@@ -819,9 +819,9 @@ class SmartActivity : BaseActivity() {
             }
         } else bigAction("Dönem başlat", "Ramazan, tatil ya da sınav: geçici saatler, sonra eski plana dönüş") { periodSetup() }
         space(20)
-        if (!Vicdan.acik) textLink("Kurallar zorluyor") { Vicdan.sor(this) { render() } }
+        if (!Vicdan.acik) textLink("Mola ver") { Vicdan.sor(this) { render() } }
         textLink("Planı durdur, eski takvime dön") {
-            Kapi.permanent(this, "Planı durdur", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir.", "stop") { Smart.stop(); finish() }
+            Kapi.permanent(this, "Planı durdur", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir. Kısa süre ara vermek istiyorsan \"Mola ver\" yeter.\n\nDurdurduktan sonra ${Vicdan.ARALIK} gün kurallar süresiz kapatılamaz; yalnız mola verilebilir.", "stop") { Smart.stop(); finish() }
         }
     }
 

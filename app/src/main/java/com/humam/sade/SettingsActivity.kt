@@ -93,6 +93,10 @@ class SettingsActivity : PageActivity() {
         pagesBox = null; backupInfo = null
         runCatching { Perms.items(this).forEach { out += Hit(it.title, "setup", "Kurulum ve izinler"); out += Hit(it.why, "setup", "Kurulum ve izinler") } }
         out += Hit("Akıllı planlama: sorular, kullanım analizi, haftalık kontrol, gerekli uygulamalar", "plan", "Akıllı planlama")
+        // ana sayfadaki eylem satırları; ikinci satır yalnız aramada eşleşir
+        out += Hit("İşim sosyal medya\nmedyacı içerik üretici reels shorts kısa video iş akış", "medya", "Kurallar")
+        out += Hit("Mola ver\nkuralları kapat engelleri kapat durdur ara ver zorluyor", "mola", "Kurallar")
+        out += Hit("Planı durdur\nplanı kapat akıllı planlama bitir", "plan", "Planım · en altta")
         return out.distinctBy { it.page + "|" + it.text }.also { index = it }
     }
 
@@ -125,7 +129,9 @@ class SettingsActivity : PageActivity() {
                     addView(label("${h.pageTitle}  ›", 13f, Look.accent))
                     setOnClickListener {
                         buzz()
-                        if (h.page == "plan") go("plan")
+                        if (h.page == "medya") Medya.sor(this@SettingsActivity) { recreate() }
+                        else if (h.page == "mola") Vicdan.sor(this@SettingsActivity) { recreate() }
+                        else if (h.page == "plan") go("plan")
                         else startActivity(Intent(this@SettingsActivity, SettingsActivity::class.java).putExtra(PAGE, h.page).putExtra(FIND, h.text))
                     }
                 })
@@ -326,7 +332,7 @@ class SettingsActivity : PageActivity() {
             navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Gevşetmeyi PIN'e bağla", "security")
             navRow("Gençler için kurulum", "Yaşa göre hazır ayar", "genc")
             navRowAction("İşim sosyal medya", if (Medya.on) "Akış iş için günde ${Medya.dk} dk · bugün ${Medya.usedSec() / 60} dk" else "İş için Reels, Shorts'a bakman gerekiyorsa") { Medya.sor(this) { recreate() } }
-            navRowAction(if (Vicdan.acik) (if (Smart.current != null) "Moladasın" else "Kurallar kapalı") else "Kurallar zorluyor", Vicdan.durum()) { Vicdan.sor(this) { recreate() } }
+            navRowAction(if (Vicdan.acik) (if (Vicdan.korumali()) "Moladasın" else "Kurallar kapalı") else "Mola ver", Vicdan.durum()) { Vicdan.sor(this) { recreate() } }
         }
         hubGroup("gorunum", "Görünüm", "Tema, yazı, ana ekran, söz kartı") {
             navRow("Tema ve ana ekran", "Renkler, arka plan, yazı, sayfalar", "look")

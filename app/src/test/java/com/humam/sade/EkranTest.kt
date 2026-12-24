@@ -470,6 +470,9 @@ class EkranTest : DbTestBase() {
         assertTrue(Policy.decide(ctx, ig) is Policy.Decision.Allow); assertTrue("süre yok", Db.sessionEnd(ig) == 0L); assertEquals(1, Db.openCount(ig))
         Db.setFlag("hub_kural", true); val s = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); shot(s, "ayarlar_vicdan")
         assertTrue(texts(s.window.decorView).contains("Kurallar kapalı"))
+        fun et(v: View): android.widget.EditText? = if (v is android.widget.EditText) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { et(v.getChildAt(it)) } else null
+        et(s.window.decorView)!!.setText("medyacı"); idle(300); assertTrue(findText(s.window.decorView, "İşim sosyal medya") != null)
+        et(s.window.decorView)!!.setText("mola"); idle(300); shot(s, "arama_mola"); assertTrue(findText(s.window.decorView, "Mola ver") != null)
     }
 
     @Test fun favoriler() {

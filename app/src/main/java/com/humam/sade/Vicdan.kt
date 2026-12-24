@@ -8,7 +8,7 @@ import android.content.Context
  * Bildirimler, sayaçlar ve kayıt aynen sürer, plan silinmez.
  *
  * Planı olan için kolay kaçış değildir: en uzun 7 gün, 30 günde bir kez, kendiliğinden biter ve uyku saatinde kurallar yine geçerlidir.
- * Süresiz hâli yalnız hiç plan kurmamış kişiye açıktır; plan kurulunca kendiliğinden biter.
+ * Süresiz hâli yalnız plansız kişiye açıktır; plan kurulunca biter. Planı durdurmak kısa yol değildir: [ARALIK] gün planlı gibi sayılır.
  * Veli PIN'i açıkken geçersizdir. Kişinin elle başlattığı mod ya da Sessizlik kendi isteğidir, uygulanır.
  */
 object Vicdan {
@@ -16,10 +16,15 @@ object Vicdan {
     const val ARALIK = 30
     /** Bitiş anı; -1 süresiz (yalnız plansız), 0 hiç */
     private fun bitis() = Db.flagStr(KEY).toLongOrNull() ?: 0L
+    /** Planı var ya da son [ARALIK] günde durdurdu: süresiz kapatma yok */
+    fun korumali(now: Long = System.currentTimeMillis()): Boolean =
+        Smart.current != null || (Db.flagStr("planDurdu").toLongOrNull()?.let { now - it < ARALIK * DAY } ?: false)
+    /** Plan durduruldu: süresiz hâl varsa düşer, yeniden canlanmaz */
+    fun planDurdu(now: Long = System.currentTimeMillis()) { Db.setFlagStr("planDurdu", now.toString()); if (bitis() == -1L) Db.setFlagStr(KEY, "") }
     /** Mola başlatılmış ve sürüyor mu (uyku saatinden bağımsız) */
-    val acik: Boolean get() = !Db.pinOn && bitis().let { it > System.currentTimeMillis() || (it == -1L && Smart.current == null) }
+    val acik: Boolean get() = !Db.pinOn && bitis().let { it > System.currentTimeMillis() || (it == -1L && !korumali()) }
     /** Şu an kurallar yerine yalnız hatırlatma mı geçerli */
-    val on: Boolean get() = acik && !(Smart.current != null && Policy.isSleep(Policy.current().mode))
+    val on: Boolean get() = acik && !(korumali() && Policy.isSleep(Policy.current().mode))
     /** Kendiliğinden ya da erken bitmiş son molanın bitişi */
     fun bittiAt(): Long = bitis().takeIf { it in 1..System.currentTimeMillis() } ?: 0L
 
@@ -38,7 +43,7 @@ object Vicdan {
     }
 
     fun durum(): String = bitis().let { b -> when {
-        !acik -> if (Smart.current == null) "Kurallar yerine yalnız hatırlatma ekranı" else if (kalanGun() > 0) "Yeni mola ${kalanGun()} gün sonra" else "En çok 7 gün, ayda bir; uyku saati yine kapalı"
+        !acik -> if (!korumali()) "Kurallar yerine yalnız hatırlatma ekranı" else if (kalanGun() > 0) "Yeni mola ${kalanGun()} gün sonra" else "En çok 7 gün, ayda bir; uyku saati yine kapalı"
         b == -1L -> "Yalnız hatırlatma ekranı çıkar · dokun: kuralları aç"
         else -> ((b - System.currentTimeMillis() + 3_600_000L - 1) / 3_600_000L).let { if (it > 24) "${(it + 23) / 24} gün kaldı" else "$it saat kaldı" } + " · dokun: erken bitir"
     } }
@@ -95,7 +100,7 @@ object Vicdan {
         if (Db.pinOn) { a.toast("Veli PIN'i açıkken kurallar kapatılamaz"); return }
         // Kararlı'da 24 saat dolduysa ikinci onay aynı satırdan verilir
         Kapi.pending()?.let { p -> if (p.kind == "mola" && p.ready()) { Kapi.confirmPending(a, done); return } }
-        val plan = Smart.current != null
+        val plan = korumali()
         if (plan && kalanGun() > 0) { Pencere(a).setTitle("Mola hakkın ${kalanGun()} gün sonra").setMessage("Mola $ARALIK günde bir. Seni tek bir kural zorluyorsa onu birlikte ayarlayalım.")
             .setNegativeButton("Tamam", null).setPositiveButton("Ayarlayalım") { _, _ -> Konusma.openMuhasebe(a) }.show(); return }
         val opts = listOf("Tek bir uygulama ya da kural") + if (plan) listOf("Bugün farklı bir gün: bugünlük mola", "Hepsi ağır geldi: 7 gün mola") else listOf("Hiç kural istemiyorum, yalnız hatırlatsın")
