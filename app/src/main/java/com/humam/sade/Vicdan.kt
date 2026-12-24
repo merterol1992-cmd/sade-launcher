@@ -111,7 +111,7 @@ object Vicdan {
 /**
  * "İşim sosyal medya": Reels, Shorts akışında iş için sınırlı süre. Akış işin kendisi değil, kaynaklardan yalnız biridir;
  * bu yüzden izin turlarla verilir: tur en çok [TUR] dk, aralarında [ARA] dk, günde en çok [MAX] dk. Yalnız "İşim var" oturumunda.
- * Tur bitince kapanan uygulama değil akıştır: paylaşım, mesaj, hesap işleri sürer. Uykuda uygulama kapalıdır; gecede tek kısa tur.
+ * Tur bitince akışa devam edilirse uygulama kapanır; paylaşım, mesaj, hesap işleri için yeniden "İşim var" denebilir. Uykuda uygulama kapalıdır; gecede tek kısa tur.
  */
 object Medya {
     const val MAX = 30; const val TUR = 10; const val ARA = 45; const val NIGHT = 10
