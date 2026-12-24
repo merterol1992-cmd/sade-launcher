@@ -136,7 +136,7 @@ class TourActivity : BaseActivity() {
             listOf(M.Row("Bugün tekrar", "14 kart", true), M.Chips(listOf("Karışık çalış", "Bilemediklerim · 6"), setOf(0)), M.Small("HAZIR DESTELER"), M.Row("Günlük Arapça", "61"), M.Row("Siyer · Sahabe · İbretler", "27 · 21 · 20")),
             listOf("Hazır desteler" to "Günlük Arapça, Kur'an'dan Arapça, hadisler, siyer, sahabe, İslam tarihinden ibretler, peygamberler, Esmâ-ül Hüsnâ, tecvid, matematik, İngilizce. Eklemeden önce önizlersin.",
                 "Karışık çalış" to "Seçtiğin desteler büyüklükleri oranında karışık gelir. Bugünlük bitse de istediğin kadar çalışırsın.",
-                "Bilemediklerim" to "Bilemediğin kartlar ayrı toplanır, aynı turda art arda sorulmaz; başka bir gün bilince listeden çıkar.",
+                "Bilemediklerim" to "Bilemediğin kartlar ayrı toplanır, aynı turda art arda sorulmaz; oyunla çalışılır: eşleştir, doğrusunu seç, şıksız hatırla. Başka bir gün bilince listeden çıkar.",
                 "Yapay zekâ ile" to "Konuyu yaz, uygulama hazır komutu verir; yüzlerce kartı tek seferde içe aktarırsın.",
                 "Arşiv" to "Şimdilik ilgilenmediğin desteyi arşivle; tekrar günleri donar, geri alınca kaldığı yerden."),
             "Kartları aç", { it.openPage(MainActivity.P_KART) }),

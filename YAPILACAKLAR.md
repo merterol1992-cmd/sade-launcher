@@ -11,7 +11,5 @@
 - Ana ekranda saatin altında miladi · hicri tarih satırı (kapatılabilir).
 - Açık kararlar: serbest saat iftardan sonra mı teravihten sonra mı; günlük hak aynı mı kalsın.
 
-## Sonraki sürüm: bilemediklerim için oyunlar
-- Tek düğme, kolaydan zora: eşleştirme (5 soru, 5 cevap) → dört şık → şıksız hatırlama. 5 kart 2-3 dakika. Kelime dizme (Arapça, hadis) sonra.
-- Oyunda doğru yapmak kartı listeden çıkarmaz; yalnız başka bir gün şıksız bilinince çıkar. Önce "bilemedim"ler, sonra "zor"lar.
-- Eşleştirmede uzun cevap kısaltılır; destede 4'ten az kart varsa şıklar başka desteden (aynı tür) gelir.
+## Kart oyunu: kalan
+- Eşleştirme, dört şık ve şıksız hatırlama yapıldı. Sırada kelime dizme (Arapça, hadis).

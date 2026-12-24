@@ -37,7 +37,6 @@ class KartActivity : BaseActivity() {
     /** Oturumda gösterilen ve ilk gösterimde bilinemeyen kartlar (kimlik ile) */
     private val shown = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Kart.Card, Boolean>())
     private val missed = ArrayList<Pair<Kart.Deck, Kart.Card>>()
-    /** Oturumda kaç kez bilinemedi */
 
     private var queue = ArrayList<Pair<Kart.Deck, Kart.Card>>()
     private var done = 0
@@ -279,17 +278,22 @@ class KartActivity : BaseActivity() {
     private fun sizeDialog(all: List<Pair<Kart.Deck, Kart.Card>>, title: String, sessionTitle: String) {
         if (all.isEmpty()) { toast("Henüz kart yok"); return }
         val sizes = listOf(20, 50).filter { it < all.size }
-        val opts = sizes.map { "$it kart" } + "Hepsi · ${all.size} kart"
+        val opts = sizes.map { "$it kart" } + "Hepsi · ${all.size} kart" + "Oyun: eşleştir, seç, hatırla"
         choose(title, opts) { w ->
+            if (w == opts.size - 1) { oyun(Kart.order(all)); return@choose }
             val n = sizes.getOrNull(w) ?: all.size
             loading { startPractice(Kart.order(all).take(n), null, sessionTitle) }
         }
     }
 
+    private fun oyun(l: List<Pair<Kart.Deck, Kart.Card>>) { OyunActivity.start(this, l); if (direct && !inReview && openDeck == null) finish() }
+
     private fun startWeak(d: Kart.Deck?) {
         val w = Kart.weakCards(d)
         if (w.isEmpty()) { toast("Bilemediğin kart yok"); return }
-        loading { startPractice(Kart.orderWeak(w), null, "Bilemediklerim") }
+        choose("Bilemediklerim · ${w.size}", listOf("Oyunla çalış: eşleştir, seç, hatırla", "Kart kart tekrar et")) { k ->
+            if (k == 0) oyun(Kart.orderWeak(w)) else loading { startPractice(Kart.orderWeak(w), null, "Bilemediklerim") }
+        }
     }
 
     /** Kısa bir "karıştırılıyor" ekranı: ne olduğunu gösterir, gecikme hissettirmez */
@@ -552,7 +556,7 @@ class KartActivity : BaseActivity() {
         fun ek(t: String, first: Boolean = false, border: Int = Look.cardStroke, f: () -> Unit) = col.addView(btn(t, if (first) Look.accent else Look.card, if (first) Look.bg else Look.fg, if (first) 0 else border) { f() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         val close = { if (reviewDeck != null) deck(reviewDeck!!) else if (direct) finish() else home() }
         // bilinemeyen varsa önce iki seçenek: şimdi çalış ya da yarına bırak
-        if (again.isNotEmpty()) { ek("Şimdi çalış · ${again.size}", true) { startPractice(Kart.orderWeak(again), null, "Bilemediklerim") }; ek("Yarına bırak") { close() } }
+        if (again.isNotEmpty()) { ek("Şimdi çalış · ${again.size}", true) { OyunActivity.start(this, Kart.orderWeak(again)) }; ek("Yarına bırak") { close() } }
         // devam etmek isteyene: eski bilemediklerim, karışık çalışma, ek yeni kart
         val weak = Kart.weakCards(reviewDeck).size
         if (weak > again.size) ek("Bütün bilemediklerim · $weak", border = Look.red) { startWeak(reviewDeck) }

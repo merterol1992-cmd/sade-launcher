@@ -408,7 +408,42 @@ class EkranTest : DbTestBase() {
         assertEquals("her kart bir kez", 3, seen.toSet().size)
         shot(a, "tekrar_bilemedim")
         assertTrue(findText(v(), "Yarına bırak") != null); assertEquals(0, Kart.dueCount())
-        findText(v(), "Şimdi çalış · 2")!!.performClick(); idle(400); assertTrue(findText(v(), "Cevabı göster") != null)
+        findText(v(), "Şimdi çalış · 2")!!.performClick(); idle(400)
+        assertEquals(OyunActivity::class.java.name, org.robolectric.Shadows.shadowOf(a).nextStartedActivity.component!!.className)
+    }
+
+    /** Kart oyunu baştan sona: eşleştir → seç → şıksız hatırla; yalnız son adım kaydedilir */
+    @Test fun kartOyunu() {
+        prepare(); Kart.resetForTest(); val d = Kart.addReady("erkeksahabe", ctx)!!; val l = d.cards.take(7).map { d to it }
+        l.forEach { Kart.answer(it.second, 0) }
+        OyunActivity.start(ctx, l); val a = Robolectric.buildActivity(OyunActivity::class.java).setup().get(); idle(300)
+        val v = { a.window.decorView }; fun tag(t: String) = v().findViewWithTag<View>(t)
+        shot(a, "oyun_esles")
+        tag("sol0").performClick(); tag("sag1").performClick(); idle(700)                          // yanlış: ikisi de açık kalır
+        for (k in 0..4) { tag("sol$k").performClick(); tag("sag$k").performClick(); if (k == 1) shot(a, "oyun_esles2") }
+        idle(900)
+        for (k in 0..4) { val ok = Oyun.cevap(d, l[k].second, 110); assertTrue("soru $k", findText(v(), ok) != null); if (k == 0) shot(a, "oyun_sik")
+            if (k == 1) { val y = Oyun.siklar(d, l[k].second).size; assertEquals(4, y)
+                val yanlis = d.cards.map { Oyun.cevap(d, it, 110) }.first { it != ok && findText(v(), it) != null }; findText(v(), yanlis)!!.performClick(); idle(1000); shot(a, "oyun_yanlis"); findText(v(), "Devam")!!.performClick() }
+            else findText(v(), ok)!!.performClick(); idle(900) }
+        assertEquals("ilk iki adım kaydedilmez", 0, Db.logDay(Db.today()).optInt("kartSerbest"))
+        for (k in 0..4) { findText(v(), "Cevabı göster")!!.performClick(); idle(); if (k == 0) shot(a, "oyun_hatirla"); findText(v(), if (k < 3) "Bildim" else "Bilemedim")!!.performClick(); idle() }
+        assertTrue(findText(v(), "3 / 5") != null); assertTrue("bugün bilinse de listede kalır", Kart.weak(l[0].second)); assertEquals(5, Db.logDay(Db.today()).optInt("kartSerbest"))
+        shot(a, "oyun_bitti"); findText(v(), "Sıradaki 2 kart")!!.performClick(); idle(); assertTrue(findText(v(), "Eşleştir") != null)
+        // Arapça deste
+        val ar = Kart.addReady("gunluk", ctx)!!; OyunActivity.start(ctx, ar.cards.take(5).map { ar to it })
+        val b = Robolectric.buildActivity(OyunActivity::class.java).setup().get(); idle(300); shot(b, "oyun_arapca")
+    }
+
+    @Test fun oyunKurallari() {
+        Kart.resetForTest(); val d = Kart.newDeck("P"); listOf("Hz. Mûsâ.\n\nUzun açıklama", "Hz. Mûsâ.\n\nBaşka", "Hz. Nûh.", "Hz. Hûd.").forEachIndexed { i, s -> Kart.addCard(d, "soru $i", s) }
+        val l = d.cards.map { d to it }
+        assertEquals("Hz. Mûsâ", Oyun.cevap(d, d.cards[0]))
+        assertEquals("aynı cevap iki kez gelmez", 3, Oyun.esles(l).size); assertEquals("tek kart desteden tamamlanır", 3, Oyun.esles(l.take(1)).size)
+        val s = Oyun.siklar(d, d.cards[0]); assertEquals(3, s.size); assertEquals(1, s.count { it == "Hz. Mûsâ" })
+        val t = Kart.newDeck("Tek"); Kart.archive(d); assertTrue(Oyun.siklar(t, Kart.addCard(t, "a", "b")).isEmpty()); assertTrue(Oyun.esles(listOf(t to t.cards[0])).isEmpty())
+        // bütün hazır kartlarda kutuya sığan, boş olmayan cevap
+        for (k in Kart.READY.map { it.first }) Kart.buildReady(ctx, k)?.let { r -> for (c in r.cards) { val x = Oyun.cevap(r, c); assertTrue("$k: ${c.f}", x.length in 1..75) } }
     }
 
     @Test fun favoriler() {
