@@ -135,7 +135,6 @@ class FocusService : AccessibilityService() {
         super.onServiceConnected()
         Db.init(this)
         Yol.init(this)
-        runCatching { Gecis.calis() }
         instance = this
         // veli kaydı: servis kapatılıp yeniden açıldıysa ne kadar kapalı kaldığı
         Db.flagStr("focusOff").toLongOrNull()?.let { off ->

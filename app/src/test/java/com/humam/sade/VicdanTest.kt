@@ -114,11 +114,38 @@ class VicdanTest : DbTestBase() {
         val z = Reels.Iz(); val s = 1000L; val t = 1_000_000L
         assertEquals(0L, z.video(t)); assertTrue(z.acik); assertEquals(10 * s, z.video(t + 10 * s))
         assertEquals("görülmeden 'yok'a güvenilmez", 0L, z.bak(t + 14 * s, false)); z.bak(t + 18 * s, false); assertTrue(z.acik)
-        assertEquals(10 * s, z.bak(t + 20 * s, true)); assertEquals(4 * s, z.bak(t + 24 * s, true))
-        z.bak(t + 28 * s, false); assertTrue("tek bakışta kapanmaz", z.acik); assertEquals(0L, z.bak(t + 32 * s, false)); assertFalse(z.acik); assertEquals(0L, z.gecen(t + 60 * s))
+        assertEquals("sık yazmaz", 0L, z.bak(t + 20 * s, true)); assertEquals(15 * s, z.bak(t + 25 * s, true)); assertEquals("dolmak üzereyse hemen", 4 * s, z.bak(t + 29 * s, true, hemen = true))
+        z.bak(t + 33 * s, true); z.bak(t + 37 * s, false); assertTrue("tek bakışta kapanmaz", z.acik); assertEquals("yalnız görüldüğü ana kadar", 4 * s, z.bak(t + 41 * s, false)); assertFalse(z.acik); assertEquals(0L, z.gecen(t + 60 * s))
         assertEquals("kaydırmadan girince de başlar", 0L, z.bak(t + 100 * s, true)); assertTrue(z.acik)
         z.bak(t + 120 * s, null); assertTrue(z.acik); assertEquals("bilinmiyorsa 90 sn sonra kapanır", 90 * s, z.bak(t + 200 * s, null)); assertFalse(z.acik)
         z.video(t); assertEquals(5 * s, z.kapat(t + 5 * s)); assertFalse(z.acik)
+    }
+
+    @Test fun gunlukKayitHizli() {
+        // 400 günlük kayıt: okumak ucuz, bir kaydırmanın bütün sayaçları tek yazım
+        val g = org.json.JSONObject(); val c = java.util.Calendar.getInstance(); val f = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+        repeat(399) { c.add(java.util.Calendar.DAY_OF_MONTH, -1); g.put(f.format(c.time), org.json.JSONObject().apply { repeat(40) { n -> put("alan$n", n * 7) } }) }
+        ctx.getSharedPreferences(prefAdi(), 0).edit().putString("log", g.toString()).commit()
+        Db.logInc("x"); assertEquals(273, Db.logDay(f.format(c.time)).optInt("alan39"))
+        val once = Db.logDay(Db.today()); val a = System.nanoTime(); repeat(20_000) { Db.logDay(Db.today()).optInt("x") }; val oku = (System.nanoTime() - a) / 1_000_000
+        val b = System.nanoTime(); repeat(20) { Db.logToplu { repeat(6) { n -> Db.logInc("t$n") } } }; val yaz = (System.nanoTime() - b) / 1_000_000 / 20
+        println("PERF log 400 gun: 20000 okuma ${oku} ms, kaydirma basina yazim ${yaz} ms")
+        assertTrue("okuma $oku ms", oku < 2000); assertEquals(20, Db.logDay(Db.today()).optInt("t5")); assertEquals("eski görüntü değişmez", 0, once.optInt("t5"))
+        assertTrue(ctx.getSharedPreferences(prefAdi(), 0).getString("log", "")!!.contains("\"t5\":20"))
+    }
+    private fun prefAdi() = "sade"
+
+    @Test fun kilitBosVakitleAsilmaz() {
+        Medya.ac(20, setOf(IG)); plan(); Db.schedule.clear(); Db.setCatDays(Auto.SOCIAL, 0)
+        val f = d(); assertTrue(f is Policy.Decision.Friction && f.workOnly)
+        Db.setSession(IG, now(), now() + 5 * MIN); Db.setWork(IG, false); assertTrue("boş vakit oturumu açmaz", d() is Policy.Decision.Friction)
+        Db.setWork(IG, true); assertTrue("iş oturumu açar", d() is Policy.Decision.Allow)
+        Medya.on = false; Db.setWork(IG, false); assertTrue("medyacı değilse kapalı", d() is Policy.Decision.Block)
+    }
+
+    @Test fun eskiSurumdenGecis() {
+        Db.setFlagStr("rahatUntil", "${now() + 3 * DAY}"); Gecis.calis(); assertTrue("rahat hafta sürer", Vicdan.tam); Vicdan.bitir(); Gecis.calis(); assertFalse("bir kez", Vicdan.tam)
+        Db.setFlag("gecis1", false); Db.setFlagStr("rahatUntil", ""); Db.schedule.clear(); Db.schedule += Slot(127, 1320, 420, 4); Db.schedule += Slot(31, 510, 930, 1); Gecis.calis(); assertTrue("genç kurulumu kalır", Policy.elTakvim)
     }
 
     @Test fun reelsSuresi() {

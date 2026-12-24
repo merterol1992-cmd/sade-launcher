@@ -112,6 +112,7 @@ object Db {
         if (::sp.isInitialized) return
         sp = ctx.applicationContext.getSharedPreferences("sade", Context.MODE_PRIVATE)
         load()
+        runCatching { Gecis.calis() }
     }
 
     /** Yalnız birim testleri: depoyu silmeden bellekteki önbelleği yeniden yükle (geri yükleme sonrası) */
