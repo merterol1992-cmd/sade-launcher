@@ -577,7 +577,7 @@ class GateActivity : BaseActivity() {
             Gece.tarToplam == 0 -> "Kısaca bak, sonra bırak. Sosyal medya ve video siteleri kapalı."
             else -> "Bu gece $kalan dk kaldı. Sosyal medya ve video siteleri kapalı."
         }, 17f).apply { setLineSpacing(0f, 1.25f); setPadding(0, 0, 0, dp(6)) })
-        box.addView(label(Gece.soz(), 14f, Look.dim).apply { setLineSpacing(0f, 1.2f); setPadding(0, 0, 0, dp(20)) })
+        box.addView(label(Gece.soz(), 14.5f, Look.gray).apply { setLineSpacing(0f, 1.2f); setPadding(0, 0, 0, dp(20)) })
         val sure = if (is_) listOf(5, kalan).filter { it <= kalan }.distinct().ifEmpty { listOf(kalan) } else if (acil) listOf(5) else listOf(minOf(Gece.tarAdim, kalan))
         var sn = if (acil) 60 else Gece.bekle
         val dug = ArrayList<Pair<TextView, String>>()

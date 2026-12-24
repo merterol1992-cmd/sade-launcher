@@ -474,6 +474,7 @@ object Yol {
     fun hijri(offsetDays: Int = 0): Triple<Int, Int, Int> {
         val c = android.icu.util.IslamicCalendar()
         runCatching { c.calculationType = android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA }
+        c.timeInMillis = System.currentTimeMillis()
         c.add(android.icu.util.Calendar.DAY_OF_MONTH, num("hijriFix", 0) + offsetDays)
         return Triple(c.get(android.icu.util.Calendar.DAY_OF_MONTH), c.get(android.icu.util.Calendar.MONTH), c.get(android.icu.util.Calendar.YEAR))
     }

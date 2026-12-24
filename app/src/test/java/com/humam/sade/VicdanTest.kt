@@ -156,7 +156,7 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
 
     @Test fun medyaciSerbestSaatte() {
         plan(); Db.schedule.clear(); Medya.ac(20, setOf(IG)); assertTrue(Policy.serbestSaat())
-        assertTrue("serbest saatte sorulmaz", d() is Policy.Decision.Allow); assertTrue("başka uygulama değişmez", d("com.twitter.android") is Policy.Decision.Friction)
+        assertTrue("serbest saatte sorulmaz ${d()}", d() is Policy.Decision.Allow); assertTrue("başka uygulama değişmez", d("com.twitter.android") is Policy.Decision.Friction)
         planModu(false); assertTrue("odakta sorulur", d() is Policy.Decision.Friction)
         Db.setSession(IG, now(), now() + 15 * MIN); Db.setWork(IG, false); assertTrue("boş vakit odağı aşmaz", d() is Policy.Decision.Friction)
         assertTrue((Policy.asil(ctx, IG) as Policy.Decision.Friction).over!!.startsWith("mode:"))
@@ -183,7 +183,8 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
         Goals.load(ctx); Goals.groups.clear(); val g = Goal(1, "x"); Goals.groups += g; assertEquals(null, Ev.siradaki(ctx))
         val a = GoalTask(1, "saatsiz", day = Db.today()); val b = GoalTask(2, "akşam", day = Db.today(), at = now() + HOUR); val c = GoalTask(3, "öğle", day = Db.today(), at = now() + MIN); val e = GoalTask(4, "başka gün")
         g.tasks += listOf(a, b, c, e); assertEquals("öğle", Ev.siradaki(ctx)!!.text); Ev.bitir(ctx, c); assertEquals("akşam", Ev.siradaki(ctx)!!.text); Ev.bitir(ctx, b); assertEquals("saatsiz", Ev.siradaki(ctx)!!.text)
-        assertTrue(Ev.araclar(ctx).any { it.first == "tool:kitap" }); assertEquals("Kitap", Ev.ad(ctx, "tool:kitap")); assertTrue(Ev.hicri().contains(' '))
+        assertTrue(Ev.araclar(ctx).any { it.first == "tool:kitap" }); assertEquals("Kitap", Ev.ad(ctx, "tool:kitap")); val h = java.time.chrono.HijrahDate.now(); assertEquals("${h.get(java.time.temporal.ChronoField.DAY_OF_MONTH)} ${Yol.HIJRI_MONTHS[h.get(java.time.temporal.ChronoField.MONTH_OF_YEAR) - 1]}", Ev.hicri())
+        Goals.groups.clear(); Goals.save()
     }
 
     @Test fun reelsSuresi() {
