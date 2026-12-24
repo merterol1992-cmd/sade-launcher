@@ -414,7 +414,7 @@ class EkranTest : DbTestBase() {
 
     /** Kart oyunu baştan sona: eşleştir → seç → şıksız hatırla; yalnız son adım kaydedilir */
     @Test fun kartOyunu() {
-        prepare(); Kart.resetForTest(); val d = Kart.addReady("erkeksahabe", ctx)!!; val l = d.cards.take(7).map { d to it }
+        prepare(); Kart.resetForTest(); val d = Kart.addReady("a:erkeksahabe", ctx)!!; val l = d.cards.take(7).map { d to it }
         l.forEach { Kart.answer(it.second, 0) }
         val bos = Robolectric.buildActivity(Bos::class.java).setup().get(); OyunActivity.start(bos, l); val a = Robolectric.buildActivity(OyunActivity::class.java).setup().get(); idle(300)
         val v = { a.window.decorView }; fun tag(t: String) = v().findViewWithTag<View>(t)
@@ -443,7 +443,7 @@ class EkranTest : DbTestBase() {
         val s = Oyun.siklar(d, d.cards[0]); assertEquals(3, s.size); assertEquals(1, s.count { it == "Hz. Mûsâ" })
         val t = Kart.newDeck("Tek"); Kart.archive(d); assertTrue(Oyun.siklar(t, Kart.addCard(t, "a", "b")).isEmpty()); assertTrue(Oyun.esles(listOf(t to t.cards[0])).isEmpty())
         // bütün hazır kartlarda kutuya sığan, boş olmayan cevap
-        for (k in Kart.READY.map { it.first }) Kart.buildReady(ctx, k)?.let { r -> for (c in r.cards) { val x = Oyun.cevap(r, c); assertTrue("$k: ${c.f}", x.length in 1..75) } }
+        for (k in Kart.READY.map { it.first }) Kart.buildReady(ctx, k).let { r -> if (k.startsWith("a:")) assertEquals(k, Regex("\\((\\d+)\\)").find(Kart.READY.first { it.first == k }.second)!!.groupValues[1].toInt(), r.cards.size); for (c in r.cards) { val x = Oyun.cevap(r, c); assertTrue("$k: ${c.f}", x.length in 1..75) } }
     }
 
     @Test fun favoriler() {
