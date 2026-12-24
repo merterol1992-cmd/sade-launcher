@@ -461,18 +461,19 @@ class EkranTest : DbTestBase() {
         z.trimOn = false; assertEquals(dar, sol())
     }
 
-    /** Engeller kapalıyken: süresiz hatırlatma ekranı; "Yine de gir" ile açılır */
-    @Test fun vicdanEkrani() {
-        prepare(); Vicdan.basla(-1); val ig = "com.instagram.android"
-        val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, ig, null, false)).setup().get(); idle(300); shot(a, "vicdan")
-        assertTrue(findText(a.window.decorView, "Vazgeç") != null); texts(a.window.decorView).lines().first { it.startsWith("Yine de gir ·") }.let { findText(a.window.decorView, it)!!.performClick() }; idle(); assertTrue("gecikme dolmadan girilmez", Policy.decide(ctx, ig) is Policy.Decision.Friction)
-        idle(6000); findText(a.window.decorView, "Yine de gir")!!.performClick(); idle()
-        assertTrue(Policy.decide(ctx, ig) is Policy.Decision.Allow); assertTrue("süre yok", Db.sessionEnd(ig) == 0L); assertEquals(1, Db.openCount(ig))
-        Db.setFlag("hub_kural", true); val s = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); shot(s, "ayarlar_vicdan")
-        assertTrue(texts(s.window.decorView).contains("Kurallar kapalı"))
+    /** Plan yokken bekleme ekranları, ayar araması, plan sorusu */
+    @Test fun plansizEkran() {
+        prepare(); val ig = "com.instagram.android"
+        val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, ig, null, false)).setup().get(); idle(300); shot(a, "plansiz_bekleme")
+        assertTrue(texts(a.window.decorView).contains("Planımı kur"))
+        val b = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false)).setup().get(); idle(300); shot(b, "plansiz_tarayici")
+        assertTrue(texts(b.window.decorView).contains("Bir bakıp çıkacağım"))
+        Db.setFlag("hub_kural", true); val s = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); shot(s, "ayarlar_plansiz")
         fun et(v: View): android.widget.EditText? = if (v is android.widget.EditText) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { et(v.getChildAt(it)) } else null
-        et(s.window.decorView)!!.setText("medyacı"); idle(300); assertTrue(findText(s.window.decorView, "İşim sosyal medya") != null)
+        et(s.window.decorView)!!.setText("medyacı"); idle(300); assertTrue(findText(s.window.decorView, "Ben medyacıyım") != null)
         et(s.window.decorView)!!.setText("mola"); idle(300); shot(s, "arama_mola"); assertTrue(findText(s.window.decorView, "Mola ver") != null)
+        Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Plansiz.sor(s); idle(300)
+        val dl = org.robolectric.shadows.ShadowDialog.getLatestDialog(); assertTrue(dl != null && dl.isShowing); assertEquals(Db.today(), Db.flagStr("planSorGun"))
     }
 
     @Test fun favoriler() {

@@ -104,6 +104,7 @@ class MuhasebeActivity : PageActivity() {
         if (!Usage.granted(this)) body.addView(label("Ekran süresi için Kullanım erişimi izni gerekli (Ayarlar › Kurulum). Ahiret Yolum ve bekleme ekranı kutucukları yine çalışır.", 13f, Look.dim))
         // konuşma: şartlar oluşunca en başta soru ve seçenekler
         val reason = Konusma.dueReason(this)
+        if (intent.getBooleanExtra("silesim", false)) { intent.removeExtra("silesim"); talk = true; Konusma.step = 3 }
         if (reason != null && !talk) { talk = true; Konusma.step = 0 }
         if (talk) {
             val c = Gosterge.frame(this, body, "Muhasebe konuşması", null, 8)

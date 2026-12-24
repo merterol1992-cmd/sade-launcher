@@ -16,7 +16,7 @@ class ScheduleActivity : PageActivity() {
         super.onCreate(savedInstanceState)
         title("Takvim")
         val planned = Smart.current != null
-        note(if (planned) "Bu takvimi Akıllı plan yönetiyor. Değiştirmek için Planım › Soruları yeniden yanıtla; elle düzenlemek için planı durdur (plan öncesi takvimin geri gelir)."
+        note(if (planned) "Bu takvimi Akıllı plan yönetiyor. Değiştirmek için Planım › Soruları yeniden yanıtla; plan durdurulursa velinin takvimi geri gelir."
              else "Dilime dokun: düzenle · uzun bas: sil. Hiçbir dilime girmeyen saatler Serbest moddur. Çakışmada üstteki dilim geçerlidir.")
         list = box()
         space()

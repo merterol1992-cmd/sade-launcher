@@ -410,7 +410,7 @@ object Koc {
         for (k in intArrayOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME)) {
             if (fired("cat$k")) continue
             val used = Stats.catTodayMs(ctx, k) / 60_000
-            val lim = Db.catLimit(k)
+            val lim = Policy.catLimit(k)
             val high = if (lim > 0) used >= lim * 0.8 && used < lim else used >= 90
             if (high) {
                 val kat = Auto.kindName(k).lowercase(java.util.Locale("tr"))

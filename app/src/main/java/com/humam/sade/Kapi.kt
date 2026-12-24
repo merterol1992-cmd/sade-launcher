@@ -186,7 +186,7 @@ object Kapi {
     private fun run(ctx: android.content.Context, p: Pending) {
         when (p.kind) {
             "stop" -> Smart.stop()
-            "mola" -> Vicdan.basla(p.arg.toIntOrNull() ?: 1)
+            "mola" -> Vicdan.basla(if (p.arg == Vicdan.YEDI) Vicdan.YEDI else Vicdan.BIR)
             "medya" -> Medya.ac(p.arg.toIntOrNull() ?: 20)
             "profile" -> { val pr = Smart.Profile.from(JSONObject(p.arg)); Smart.profile = pr; Smart.applyDays(pr); Smart.rebuild(ctx) }
             "period" -> { val o = JSONObject(p.arg); Smart.startPeriod(ctx, o.getString("n"), o.getInt("wk"), o.getInt("sl"), o.optBoolean("wo"), o.getInt("d")) }

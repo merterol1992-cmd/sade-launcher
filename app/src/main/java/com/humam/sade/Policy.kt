@@ -36,8 +36,12 @@ object Policy {
         return scheduled(now)
     }
 
+    /** Elle kurulmuş takvim yalnız velinin (PIN) ya da "Gençler için kurulum"unsa geçerli; yoksa saatleri akıllı plan belirler */
+    val elTakvim: Boolean get() = Db.pinOn || Db.flag("elTakvim")
+
     /** Elle seçim olmadan geçerli olacak mod (namaz penceresi + takvim). */
     fun scheduled(now: Long = System.currentTimeMillis()): Active {
+        if (Vicdan.tamAt(now)) return Active(Db.freeMode, null, false)
         val cal = Calendar.getInstance().apply { timeInMillis = now }
         val m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         prayerWindow(cal, m)?.let { end -> Db.mode(Db.PRAYER_MODE)?.let { return Active(it, at(cal, 0, end), false) } }
@@ -73,7 +77,9 @@ object Policy {
             val i = (m / BugunPlan.CELL).coerceIn(0, ov.size - 1); val md = ov[i]
             if (md >= 0) { var j = i; while (j < ov.size && ov[j] == md) j++; Db.mode(md)?.let { plan = it to at(cal, 0, j * BugunPlan.CELL) } }
         }
+        val el = elTakvim
         for (s in Db.schedule) {
+            if (!el && !Smart.isPlanMode(s.mode)) continue
             val mode = Db.mode(s.mode) ?: continue
             val end: Long? = if (s.start < s.end) {
                 if (s.has(d) && m >= s.start && m < s.end) at(cal, 0, s.end) else null
@@ -154,11 +160,8 @@ object Policy {
     }
 
     fun decide(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Decision {
-        if (Vicdan.on) return Vicdan.decide(ctx, pkg, now)
-        val d0 = decideRaw(ctx, pkg, now)
-        // rahat hafta ("silesim geliyor"): kişinin kendi kapalıları bekletmeli olur; veli ve "her zaman engelli" kuralları kalır
-        val d = if (d0 is Decision.Block && Rahat.active && !d0.tasks && d0.reason != Veli.NEW_APP && !d0.reason.startsWith("İlk ") && !Db.cfg(pkg).block)
-            (if (Db.sessionActive(pkg, now)) Decision.Allow else Decision.Friction(false, reason = "Rahat hafta: kapalılar şimdilik bekletmeli.")) else d0
+        if (Vicdan.tam) return Vicdan.decide(ctx, pkg, now)
+        val d = decideRaw(ctx, pkg, now)
         if (d is Decision.Allow || pkg == ctx.packageName || !Oturum.niyetNow(pkg)) return d
         // gece mesajlaşma kendi akışında (yalnız uyarı)
         if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) return d
@@ -195,7 +198,7 @@ object Policy {
         }
         val kind = Auto.kindOf(pkg)
         // gün seçimi: kategori o gün kapalıysa hiç açılmaz (veli onayı ya da ertesi açık gün); plan ve iş istisnasından önce
-        if (kind != Auto.NONE && Db.catRule(kind) != 2 && !Veli.open(kind)) return Decision.Block(Veli.closedReason(kind), null)
+        if (kind != Auto.NONE && Db.catRule(kind) != 2 && !Veli.open(kind) && !Vicdan.mola) return Decision.Block(Veli.closedReason(kind), null)
         // PIN açıkken ilk kez açılan kategori: veli gün ve süreyi seçene kadar bekler
         if (Db.pinOn && kind in Veli.ASK && !Veli.asked(kind)) return Decision.Block("İlk ${Auto.kindName(kind).lowercase(java.util.Locale("tr"))} · velinle birlikte ayarla.", null)
         // PIN konduktan sonra yüklenen, türü bilinmeyen uygulama
@@ -227,7 +230,9 @@ object Policy {
             return Decision.Allow
         }
         val pass = Db.overPass(pkg) > now
-        if (pkg in a.mode.block && !(Smart.isPlanMode(a.mode.id) && (pass || Smart.extUntil("mode:$pkg") > now))) {
+        // mola: planın kapalı saatleri bekletmeli olur (uyku, namaz, sessizlik ve elle başlatılan mod aynı)
+        val molada = Vicdan.mola && !a.manual && !isSleep(a.mode) && a.mode.id != Db.PRAYER_MODE && a.mode.id != Db.SILENCE_MODE
+        if (pkg in a.mode.block && !molada && !(Smart.isPlanMode(a.mode.id) && (pass || Smart.extUntil("mode:$pkg") > now))) {
             val why = "${a.mode.name} modu. ${untilText(a.until)}".trim()
             // akıllı planın engeli (uyku hariç): acil durumda bekleyerek kısa süre açılabilir
             if (Smart.isPlanMode(a.mode.id) && !a.mode.dnd) return Decision.Friction(false, reason = "$why Plan bu saatte kapalı tutuyor.", over = "mode:$pkg")
@@ -266,7 +271,7 @@ object Policy {
         if (k != Auto.NONE) {
             val rule = Db.catRule(k)
             if (rule == 2) return Decision.Block("${Auto.kindName(k)} kapalı (kategori kuralı).", null)
-            val lim = Db.catLimit(k)
+            val lim = catLimit(k)
             if (lim > 0 && Usage.granted(ctx) && !Db.isWork(pkg)) {
                 val used = Stats.catTodayMs(ctx, k) / 60_000
                 val ext = Smart.extMin("cat$k")
@@ -278,7 +283,7 @@ object Policy {
         }
         // akıllı plan sürerken sonradan yüklenen dikkat dağıtıcı: haftalık kontrole kadar bekletmeli
         val unknownToPlan = Smart.isPlanMode(a.mode.id) && kind in Plan.KINDS && pkg !in Smart.profile.needed && !Smart.known(pkg)
-        if (c.friction || pkg in a.mode.friction || catFriction || unknownToPlan) {
+        if (c.friction || pkg in a.mode.friction || catFriction || unknownToPlan || (molada && pkg in a.mode.block) || Plansiz.bekler(pkg)) {
             val end = Db.sessionEnd(pkg)
             if (Db.sessionGone(pkg, now)) return Decision.Friction(expired = false)
             if (!Db.sessionActive(pkg, now)) return Decision.Friction(expired = end > 0 && now - end < 30 * 60_000)
@@ -317,7 +322,11 @@ object Policy {
     fun isSleep(m: Mode): Boolean = m.id == 4 || (Smart.isPlanMode(m.id) && m.dnd)
 
     /** Etkin günlük hak: kullanıcının kendi limiti ile planın limitinden küçüğü (0 = yok). */
-    fun limitOf(pkg: String): Int = effectiveLimit(Db.cfg(pkg).limit, Smart.planLimit(pkg))
+    fun limitOf(pkg: String): Int = limitRaw(pkg) * Vicdan.kat
+    /** Mola katı olmadan */
+    fun limitRaw(pkg: String): Int = effectiveLimit(Db.cfg(pkg).limit, Smart.planLimit(pkg))
+    /** Kategorinin bugün geçerli hakkı (molada iki katı) */
+    fun catLimit(k: Int): Int = Db.catLimit(k) * Vicdan.kat
 
     fun effectiveLimit(own: Int, plan: Int): Int = when {
         own > 0 && plan > 0 -> minOf(own, plan)
@@ -337,7 +346,7 @@ object Policy {
             a.manual -> "elle seçildi"
             a.mode.id == Db.PRAYER_MODE -> "namaz vakti"
             Smart.isPlanMode(a.mode.id) -> "Akıllı plan"
-            a.mode.id == 0 -> "takvimde dilim yok"
+            a.mode.id == 0 -> "planda dilim yok"
             else -> "takvim"
         }
         val inMode = when { pkg in a.mode.block -> 2; pkg in a.mode.friction -> 1; else -> 0 }
@@ -352,7 +361,7 @@ object Policy {
             val left = Goals.todayOpen(ctx)
             out += (if (left > 0) "Görev kilidi: bugün $left iş kaldı." else "Görev kilidi: bugünün işleri bitti.") to (if (left > 0) 2 else 0)
         }
-        val own = c.limit; val plan = Smart.planLimit(pkg); val lim = effectiveLimit(own, plan)
+        val own = c.limit; val plan = Smart.planLimit(pkg); val lim = effectiveLimit(own, plan) * Vicdan.kat
         if (lim > 0) {
             val used = if (Usage.granted(ctx)) Usage.todayMs(ctx, pkg) / 60_000 else 0
             val ext = Smart.extMin(pkg)
@@ -362,7 +371,7 @@ object Policy {
         if (k != Auto.NONE) {
             val kn = Auto.kindName(k).lowercase(tr)
             when (Db.catRule(k)) { 2 -> out += "Kategori ($kn): kapalı." to 2; 1 -> out += "Kategori ($kn): bekletmeli." to 1 }
-            val cl = Db.catLimit(k)
+            val cl = catLimit(k)
             if (cl > 0) {
                 val used = Stats.catTodayMs(ctx, k) / 60_000
                 out += "Kategori hakkı ($kn): $used / $cl dk." to (if (used >= cl + Smart.extMin("cat$k")) 1 else 0)

@@ -317,6 +317,22 @@ class SmartActivity : BaseActivity() {
         }
         body.addView(row)
         note("Bu son hedefin. Plan buraya birden değil, haftalık adımlarla gider.", Look.gray)
+        // medyacı: sosyal medya hakkından ayrı Reels hakkı
+        if (Apps.cache.any { it.pkg in Reels.PKGS }) {
+            space(18)
+            option("Ben medyacıyım", "İşim için Reels, Shorts izlemem gerekiyor", Medya.on, multi = true) {
+                if (Medya.on) { Medya.on = false; render() } else Medya.sec(this, 20) { render() }
+            }
+            if (Medya.on) {
+                space(8)
+                label2("Reels hakkı: iş için günde ne kadar?")
+                val mr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                Medya.SURE.forEach { m -> mr.addView(chip("$m dk", Medya.dk == m) { Medya.sec(this, m) { render() } }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) }) }
+                body.addView(mr)
+                note("Yukarıdaki süreden ayrıdır. Bekletmeli saatte de odakta da geçerli, ${Medya.TUR} dakikalık turlarla. Uyku saatinde kapalı; gerçek iş için gecede en çok ${Medya.NIGHT} dk.", Look.gray)
+                body.addView(label("Kaydırmadan nasıl bulurum?  ›", 15f, Look.accent).apply { setPadding(0, dp(10), 0, dp(4)); setOnClickListener { buzz(); Medya.yollar(this@SmartActivity) } })
+            }
+        }
         val has = Smart.DAY_CATS.map { k -> Apps.cache.any { Auto.kindOf(it.pkg) == k } }
         if (has[2]) {
             space(18)
@@ -497,16 +513,6 @@ class SmartActivity : BaseActivity() {
                 if (pkg in prof.needWork) prof.needWork.remove(pkg) else prof.needWork.add(pkg); render()
             }
         }
-        // işi sosyal medya olan: iş için kısa video süresi
-        if (Apps.cache.any { it.pkg in Reels.PKGS }) {
-            space(10)
-            note("İşin sosyal medya mı? Akış kaynaklardan yalnız biri: rakibin sayfasına doğrudan gitmek, akım seslerini listeden bulmak çoğu zaman yeter. Yine de gerekiyorsa sınırlı açarız.", Look.gray)
-            option(if (Medya.on) "İş için akış: günde ${Medya.dk} dk" else "İş için Reels, Shorts'a bakmam gerekiyor", if (Medya.on) "${Medya.TUR} dakikalık turlar · uyku saatinde kapalı" else null, Medya.on, multi = true) {
-                if (Smart.current != null || Medya.on || Db.pinOn) Medya.sor(this) { render() }
-                else choose("Günde ne kadar?", Medya.SURE.map { "$it dk · ${it / Medya.TUR} tur" }) { k -> Medya.ac(Medya.SURE[k]); render() }     // ilk kurulum: gevşetilecek plan henüz yok
-            }
-            body.addView(label("Kaydırmadan nasıl bulurum?  ›", 15f, Look.accent).apply { setPadding(0, dp(10), 0, dp(4)); setOnClickListener { buzz(); Medya.yollar(this@SmartActivity) } })
-        }
         // gerekli ama kısa video içeren uygulamalar: üçüncü durum
         val guard = prof.needed.filter { it in Reels.PKGS }
         if (guard.isNotEmpty()) {
@@ -677,7 +683,7 @@ class SmartActivity : BaseActivity() {
         step("Başlat")
         backBtn.visibility = View.VISIBLE
         h1(if (weekly) "Yeni haftayı başlatalım mı?" else "Planı başlatalım mı?")
-        p("Takvimin tamamen bu planla değişir. " + (if (Db.flagStr("smartBackup").isEmpty()) "Şu anki takvimin saklanır; planı durdurunca geri gelir." else "Plan öncesi takvimin saklı.") +
+        p("Takvimin tamamen bu planla değişir. " + "Saatlerini ve günlük haklarını artık plan belirler." +
             " Namaz ve Sessizlik değişmez.")
         space(10)
         plan?.let { pl -> runCatching { Smart.tomorrow(pl, prof) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { l ->
@@ -804,7 +810,7 @@ class SmartActivity : BaseActivity() {
             note("Haftalık kontrol ${left.coerceAtLeast(0)} gün sonra.", Look.gray)
         }
         space(8)
-        if (Vicdan.acik) bigAction("Moladasın", Vicdan.durum()) { Vicdan.sor(this) { render() } }
+        if (Vicdan.acik) bigAction(Vicdan.ad(), Vicdan.durum()) { Vicdan.sor(this) { render() } }
         bigAction("Değerlendirme", "Alışkanlığın, bulgular, uygulama uygulama") { homeSub { pDiagnosis(cur) } }
         bigAction("Takvim ve modlar", "Hangi saatte ne kapalı, neden") { homeSub { pTreatment(cur) } }
         if (Smart.profile.shift == 2) bigAction("Vardiyam", "Önümüzdeki günler: hangi gün hangi vardiya") { homeSub { pShifts() } }
@@ -820,8 +826,8 @@ class SmartActivity : BaseActivity() {
         } else bigAction("Dönem başlat", "Ramazan, tatil ya da sınav: geçici saatler, sonra eski plana dönüş") { periodSetup() }
         space(20)
         if (!Vicdan.acik) textLink("Mola ver") { Vicdan.sor(this) { render() } }
-        textLink("Planı durdur, eski takvime dön") {
-            Kapi.permanent(this, "Planı durdur", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir. Kısa süre ara vermek istiyorsan \"Mola ver\" yeter.\n\nDurdurduktan sonra ${Vicdan.ARALIK} gün kurallar süresiz kapatılamaz; yalnız mola verilebilir.", "stop") { Smart.stop(); finish() }
+        textLink("Planı durdur") {
+            Kapi.permanent(this, "Planı durdur", "Plan kalkınca sosyal medya, video, oyun ve tarayıcı hep bekletmeli olur; serbest saat kalmaz. Ara vermek istiyorsan \"Mola ver\" yeter.", "stop") { Smart.stop(); finish() }
         }
     }
 

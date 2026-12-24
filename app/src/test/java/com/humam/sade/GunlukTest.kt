@@ -33,7 +33,7 @@ class GunlukTest : DbTestBase() {
         Bekleyen.add(Bekleyen.Item("catLim", "${Auto.SOCIAL}", 75, "20000101", "x"))
         Bekleyen.apply(); assertEquals(75, Db.catLimit(Auto.SOCIAL)); assertTrue(Bekleyen.list().isEmpty())
         // rahat hafta
-        Rahat.start(); assertTrue(Rahat.active); Rahat.stop(); assertTrue(!Rahat.active)
+        Vicdan.basla(Vicdan.TAM); assertTrue(Vicdan.tam); Vicdan.bitir(); assertTrue(!Vicdan.tam)
     }
 
     @Test fun konusmaSartla() {

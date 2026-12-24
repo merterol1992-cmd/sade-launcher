@@ -311,7 +311,7 @@ class MainActivity : BaseActivity() {
             startActivity(Intent(this, TourActivity::class.java))
         }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
-        else if (!SetupActivity.active) OnbActivity.next(this)?.let { startActivity(it) }
+        else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { Plansiz.sor(this) } }
         if (themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Db.flag("quoteCard", true)}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
@@ -939,7 +939,7 @@ class MainActivity : BaseActivity() {
             Smart.isPlanMode(a.mode.id) -> "Akıllı plan"
             else -> null
         }
-        val modeText = if (a.mode.id == 0 && !a.manual) (if (Smart.current != null) "Akıllı plan · Serbest saat" else "Serbest")
+        val modeText = if (a.mode.id == 0 && !a.manual) (if (Vicdan.acik) Vicdan.kisa() else if (Smart.current != null) "Akıllı plan · Serbest saat" else if (Plansiz.aktif) "Plan yok · hepsi bekletmeli" else "Serbest")
         else listOfNotNull(src, a.mode.name, Policy.untilText(a.until).takeIf { it.isNotEmpty() }).joinToString(" · ")
         // tek özet satırı: mod + (varsa) bildirim + (varsa) en önemli Ahiret Yolum bilgisi
         val extra = mutableListOf<String>()
@@ -1582,7 +1582,7 @@ class MainActivity : BaseActivity() {
             return
         }
         val items = modes.map { if (it.id == now.mode.id) "● ${it.name}" else it.name } +
-            (if (now.manual) listOf("Plana ve takvime dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…")
+            (if (now.manual) listOf("Plana dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…")
         choose((if (Smart.current != null) "Mod · plan şu an: ${Policy.scheduled().mode.name}" else "Mod") +
             "\nSerbest: modlar kalkar, günlük haklar sürer", items) { w ->
             val extra = w - modes.size - (if (now.manual) 1 else 0)

@@ -238,7 +238,6 @@ class GateActivity : BaseActivity() {
             return
         }
 
-        if (Vicdan.on) { vicdanGate(name); return }
         val expired = intent.getBooleanExtra(EXPIRED, false)
         workOnly = intent.getBooleanExtra(WORK_ONLY, false)
         over = intent.getStringExtra("over")
@@ -291,6 +290,7 @@ class GateActivity : BaseActivity() {
             if (usedToday >= 0) append("  ·  toplam ${Usage.fmt(usedToday)}")
         }
         main.addView(label(info, 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(2), 0, 0) })
+        planLine()?.let { main.addView(it.apply { gravity = android.view.Gravity.CENTER }) }
         if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))
             main.addView(label(Kapi.nightGateText(pkg), 15f, Look.accent).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.15f) })
         (over ?: if (workOnly) "" else null)?.let {
@@ -531,38 +531,10 @@ class GateActivity : BaseActivity() {
         setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
     }
 
-    /** Molada: süre seçimi ve zikir şartı yok; gerçek, bir hatırlatma ve iki düğme */
-    private fun vicdanGate(name: String) {
-        val count = Db.openCount(pkg); val used = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(28)); rootBg(opaque = true) }
-        fun mid(s: String, sz: Float, c: Int, top: Int) = box.addView(label(s, sz, c).apply { gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.25f); setPadding(0, dp(top), 0, 0) }, LinearLayout.LayoutParams(-1, WRAP))
-        mid(name, 34f, Look.fg, 0)
-        mid((if (count == 0) "Bugün ilk kez" else "Bugün $count. kez") + if (used >= 0) "  ·  toplam ${Usage.fmt(used)}" else "", 14f, Look.gray, 4)
-        Vicdan.satir(this, pkg)?.let { mid(it, 17f, Look.amber, 18) }
-        val soz = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER; orientation = LinearLayout.VERTICAL }
-        val tv = label(Nasihat.pick(this, pkg, null, false, wait = true), 21f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.3f) }
-        soz.addView(tv)
-        Smart.myWhy().takeIf { it.isNotEmpty() }?.let { soz.addView(label("Kendi sözün: \u201c$it\u201d", 16f, Look.areaColor("dua")).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(18), 0, 0) }) }
-        box.addView(soz, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(20); bottomMargin = dp(20) })
-        insteadRow()?.let { box.addView(label("Yerine", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, 0, 0, dp(4)) }, LinearLayout.LayoutParams(-1, WRAP)); box.addView(it, LinearLayout.LayoutParams(-1, WRAP).apply { bottomMargin = dp(18) }) }
-        box.addView(label("Vazgeç", 19f, Look.bg).apply { gravity = android.view.Gravity.CENTER; background = KartPage.round(this@GateActivity, 18, Look.accent)
-            setOnClickListener {
-                Db.logInc("cancel"); Etki.cancel(pkg); Db.setFlagInt("cancelTotal", Db.flagInt("cancelTotal") + 1)
-                val n = Db.logDay(Db.today()).optInt("cancel"); thanks(Nasihat.leave(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
-            } }, LinearLayout.LayoutParams(-1, dp(58)))
-        // yalnız mesaj davranışı değiştirmiyor; kısa ve her girişte uzayan gecikme değiştiriyor
-        var sn = Vicdan.bekle(count)
-        val gir = label("Yine de gir · $sn", 17f, Look.dim)
-        handler.postDelayed(object : Runnable { override fun run() { sn--; if (sn > 0) { gir.text = "Yine de gir · $sn"; handler.postDelayed(this, 1000) } else { gir.text = "Yine de gir"; gir.setTextColor(Look.gray) } } }, 1000)
-        box.addView(gir.apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(16), 0, dp(10))
-            setOnClickListener {
-                if (sn > 0) return@setOnClickListener
-                buzz(); val now = System.currentTimeMillis()
-                Db.closeWorkSession(pkg, now); Db.setSession(pkg, 0L, 0L); Db.setWork(pkg, false)      // eski oturumun süresi ve sayacı kalmasın
-                Vicdan.enter(pkg, now); Db.incOpen(pkg); Db.logInc("open"); Etki.enter(pkg)
-                Apps.start(this@GateActivity, key, pkg); finish()
-            } }, LinearLayout.LayoutParams(-1, WRAP))
-        setContentView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(box) })
+    /** Plan yoksa neden beklediğini söyler, dokununca kurar */
+    private fun planLine(): TextView? = if (!Plansiz.aktif) null else label(Plansiz.NEDEN + "  Planımı kur  ›", 14f, Look.accent).apply {
+        setPadding(0, dp(8), 0, dp(2))
+        setOnClickListener { buzz(); startActivity(Intent(this@GateActivity, SmartActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
     }
 
     /**
@@ -579,6 +551,7 @@ class GateActivity : BaseActivity() {
             setPadding(dp(32), dp(48), dp(32), dp(40)); rootBg(opaque = true)
         }
         box.addView(label(name, 34f).apply { typeface = Look.thin })
+        planLine()?.let { box.addView(it) }
         box.addView(label("Ne için açıyorsun?", 17f, Look.gray).apply { setPadding(0, dp(10), 0, dp(22)) })
         fun card(on: Boolean) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(14))

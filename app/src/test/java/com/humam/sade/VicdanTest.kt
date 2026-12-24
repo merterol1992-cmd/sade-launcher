@@ -10,39 +10,55 @@ class VicdanTest : DbTestBase() {
     private val IG = "com.instagram.android"
     private fun d(p: String = IG) = Policy.decide(ctx, p, now())
     private fun uyku() { Db.modes.removeAll { it.id == 4 }; Db.modes += Mode(4, "Uyku").apply { block.add(IG); dnd = true }; Db.schedule.clear()
-        for (g in 0..6) Db.schedule += Slot(1 shl g, 0, 1439, 4) }
+        for (g in 0..6) Db.schedule += Slot(1 shl g, 0, 1439, 4); Db.setFlag("elTakvim", true) }
 
     private fun plan() { Db.setFlagStr("smartPlan", "{\"stage\":1}"); assertTrue(Smart.current != null) }
 
-    @Test fun plansizdaKurallarKalkar() {
-        uyku(); assertTrue(d() is Policy.Decision.Block); Db.edit("a.b") { it.block = true }
-        Vicdan.basla(-1)
-        val f = d(); assertTrue(f is Policy.Decision.Friction && !f.workOnly && f.over == null); assertTrue(d("a.b") is Policy.Decision.Friction)
-        assertTrue("sıradan uygulama sorulmaz", d("com.android.settings") is Policy.Decision.Allow)
-        Vicdan.enter(IG); assertTrue(d() is Policy.Decision.Allow)
-        Vicdan.left(IG, now() - Vicdan.GRACE - 1000); assertTrue("çıkıp dönünce yeniden sorar", d() is Policy.Decision.Friction)
-        plan(); assertFalse("plan kurulunca süresiz mola biter", Vicdan.acik); assertTrue(d() is Policy.Decision.Block)
+    private val DAY = 24 * HOUR
+    /** Bütün gün süren plan modu */
+    private fun planModu(uyku: Boolean): Int { val id = (0..5000).first { Smart.isPlanMode(it) }; Db.modes += Mode(id, "Plan").apply { block.add(IG); dnd = uyku }
+        Db.schedule.clear(); for (g in 0..6) Db.schedule += Slot(1 shl g, 0, 1439, id); return id }
+
+    @Test fun plansizHerSeyBekletmeli() {
+        Db.schedule.clear(); Db.schedule += Slot(127, 0, 1439, 1); Db.mode(1)!!.block.add(IG)
+        assertTrue(Plansiz.aktif); assertEquals("eski takvim sayılmaz", 0, Policy.current().mode.id)
+        assertTrue(d() is Policy.Decision.Friction); Db.setCatRule(Auto.SOCIAL, 0); assertTrue("elle serbest bırakılamaz", d() is Policy.Decision.Friction)
+        assertTrue("tarayıcı niyet sorar", d("com.android.chrome") is Policy.Decision.Friction && Oturum.niyetNow("com.android.chrome"))
+        Oturum.start("com.android.chrome", 15, work = false, link = true); assertTrue(d("com.android.chrome") is Policy.Decision.Allow)
+        assertTrue("sıradan uygulama açık", d("com.android.settings") is Policy.Decision.Allow)
+        plan(); assertFalse(Plansiz.aktif); assertTrue(d("com.android.chrome").let { it is Policy.Decision.Friction } == false || Db.sessionActive("com.android.chrome", now()))
     }
 
-    @Test fun planliMolaSureliVeUykudaKapali() {
-        plan(); Vicdan.basla(30); assertTrue("en çok 7 gün", Vicdan.acik); assertTrue(Vicdan.durum().startsWith("7 gün"))
-        assertTrue(d() is Policy.Decision.Friction); uyku(); assertFalse("uykuda kural sürer", Vicdan.on); assertTrue(d() is Policy.Decision.Block)
-        assertEquals(30, Vicdan.kalanGun()); assertEquals(0, Vicdan.kalanGun(now() + 30 * 24 * HOUR))
-        Vicdan.bitir(); assertFalse(Vicdan.acik); assertTrue(Vicdan.bittiAt() > 0)
-        Vicdan.basla(7, now() - 8 * 24 * HOUR); assertFalse("kendiliğinden biter", Vicdan.acik); assertTrue(Vicdan.bitisMesaji(ctx) != null); assertEquals("bir kez söylenir", null, Vicdan.bitisMesaji(ctx))
-        assertEquals(listOf(5, 10, 30), listOf(0, 1, 20).map { Vicdan.bekle(it) })
+    @Test fun veliTakvimiSurer() {
+        Db.schedule.clear(); for (g in 0..6) Db.schedule += Slot(1 shl g, 0, 1439, 1); Db.mode(1)!!.block.add(IG)
+        Db.setPin("1234"); assertFalse(Plansiz.aktif); assertEquals(1, Policy.scheduled().mode.id)
+        Vicdan.basla(Vicdan.TAM); assertFalse("PIN varken ara yok", Vicdan.acik)
     }
 
-    @Test fun planiDurdurmakKisaYolDegil() {
-        Vicdan.basla(-1); plan(); Smart.stop(); assertTrue(Smart.current == null)
-        assertFalse("eski süresiz hâl canlanmaz", Vicdan.acik); Vicdan.basla(-1); assertFalse("30 gün süresiz kapatma yok", Vicdan.acik)
-        Vicdan.basla(7); assertTrue("mola verilebilir", Vicdan.on); assertEquals(30, Vicdan.kalanGun())
-        Vicdan.planDurdu(now() - 31 * 24 * HOUR); assertFalse(Vicdan.korumali()); Vicdan.basla(-1); assertTrue(Vicdan.on)
+    @Test fun molaHaklariIkiyeKatlar() {
+        plan(); planModu(false); Db.setCatLimit(Auto.SOCIAL, 30); Db.edit(IG) { it.limit = 20 }
+        assertTrue((d() as Policy.Decision.Friction).over != null)
+        Vicdan.basla(Vicdan.BIR); assertTrue(Vicdan.mola); assertEquals(60, Policy.catLimit(Auto.SOCIAL)); assertEquals(40, Policy.limitOf(IG)); assertEquals("ayar değişmez", 30, Db.catLimit(Auto.SOCIAL))
+        assertTrue("kapalı saat bekletmeli", (d() as Policy.Decision.Friction).over == null)
+        assertEquals(2, Vicdan.katAt(now() - HOUR, now() + HOUR)); assertEquals(1, Vicdan.katAt(now() - 3 * DAY, now() - 2 * DAY))
+        Vicdan.bitir(); assertEquals(30, Policy.catLimit(Auto.SOCIAL)); assertTrue((d() as Policy.Decision.Friction).over != null)
+        Smart.stop(); Vicdan.basla(Vicdan.YEDI); assertFalse("plansız mola yok", Vicdan.mola)
     }
 
-    @Test fun elleBaslatilanModVePin() {
-        Vicdan.basla(-1); Policy.startSilence(30, false); assertTrue(d() is Policy.Decision.Block); Policy.endSilence()
-        assertTrue(Vicdan.on); Db.setPin("1234"); assertFalse("veli PIN'i varken geçersiz", Vicdan.on)
+    @Test fun molaUykuyuDegistirmez() { plan(); planModu(true); val once = d(); Vicdan.basla(Vicdan.YEDI); assertEquals(once::class, d()::class); assertTrue(d() is Policy.Decision.Block) }
+
+    @Test fun silesimTamamenKapatir() {
+        plan(); planModu(true); Db.edit("a.b") { it.block = true }; Vicdan.basla(Vicdan.TAM)
+        assertTrue(Vicdan.tam && !Vicdan.mola); assertTrue(d() is Policy.Decision.Allow); assertTrue(d("a.b") is Policy.Decision.Allow); assertEquals(0, Policy.current().mode.id)
+        Policy.startSilence(30, false); assertTrue("elle başlatılan sürer", d() is Policy.Decision.Block); Policy.endSilence()
+        Vicdan.bitir(); assertTrue(d() is Policy.Decision.Block); assertTrue("plan silinmedi", Smart.current != null)
+        Vicdan.basla(Vicdan.TAM, now() - 8 * DAY); assertFalse("kendiliğinden biter", Vicdan.acik); assertTrue(Vicdan.bitisMesaji(ctx) != null); assertEquals(null, Vicdan.bitisMesaji(ctx))
+    }
+
+    @Test fun araHaklari() {
+        val t = now(); assertEquals(0, Vicdan.kalanGun(Vicdan.BIR, t)); Vicdan.basla(Vicdan.BIR, t); assertEquals("ayda iki", 0, Vicdan.kalanGun(Vicdan.BIR, t))
+        Vicdan.basla(Vicdan.BIR, t + 5 * DAY); assertEquals(25, Vicdan.kalanGun(Vicdan.BIR, t + 5 * DAY)); assertEquals(0, Vicdan.kalanGun(Vicdan.BIR, t + 30 * DAY))
+        assertEquals(0, Vicdan.kalanGun(Vicdan.YEDI, t)); Vicdan.basla(Vicdan.TAM, t); assertEquals("ortak hak", 30, Vicdan.kalanGun(Vicdan.YEDI, t))
     }
 
     @Test fun medyaGecedeTekTur() {

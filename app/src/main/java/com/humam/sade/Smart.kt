@@ -713,7 +713,7 @@ object Smart {
     /** Planı uygular: eski takvim bir kez saklanır, takvim ve plan modları tamamen planınkiyle değişir. */
     fun apply(ctx: Context, plan: JSONObject, p: Profile, newWeek: Boolean = true) {
         Db.setFlagInt("reelsAfter", plan.optInt("reelsAfter", 5))
-        if (Db.flagStr("smartBackup").isEmpty()) {
+        if (Policy.elTakvim && Db.flagStr("smartBackup").isEmpty()) {   // yalnız velinin takvimi saklanır
             val sch = JSONArray(); Db.schedule.forEach { sch.put(it.toJson()) }
             Db.setFlagStr("smartBackup", JSONObject().put("schedule", sch).toString())
         }
@@ -764,17 +764,16 @@ object Smart {
         FocusService.poke()
     }
 
-    /** Planı durdurur, eski takvime döner. */
+    /** Planı durdurur: hepsi bekletmeli olur. Yalnız velinin takvimi geri gelir. */
     fun stop() {
         Db.modes.removeAll { isPlanMode(it.id) }
         val b = runCatching { JSONObject(Db.flagStr("smartBackup")) }.getOrNull()
         Db.schedule.clear()
-        b?.optJSONArray("schedule")?.let { a -> for (i in 0 until a.length()) Db.schedule += Slot.from(a.getJSONObject(i)) }
+        if (Policy.elTakvim) b?.optJSONArray("schedule")?.let { a -> for (i in 0 until a.length()) Db.schedule += Slot.from(a.getJSONObject(i)) }
         Db.saveModes(); Db.saveSchedule()
         migrateOwned(null)
         Db.setFlagStr("planLimits", "")
         Db.setFlagStr("smartBackup", "")
-        if (current != null) Vicdan.planDurdu()
         Db.setFlagStr("smartPlan", "")
         setPending(null)
         Plan.phase = 0

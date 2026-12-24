@@ -240,6 +240,8 @@ class FocusService : AccessibilityService() {
             Db.sessionReturn(pkg, now)
             // tarayıcı yoklaması: kısa çıkışta kaldığı yerden; uzun çıkışta yeni ziyaret
             current?.let { prev -> if (prev in Oturum.BROWSERS && browserNextAsk > 0) browserLeft[prev] = longArrayOf(browserNextAsk - now, now) }
+            // plan yokken tarayıcı niyet sorar; başka uygulamadaki bağlantıdan açıldıysa sormaz
+            if (Plansiz.bekler(pkg) && current != null && current != packageName && current !in homePkgs && !Db.sessionActive(pkg, now)) Oturum.start(pkg, 15, work = false, link = true, resume = false)
             current = pkg
             // kaynak uygulamaya girildi: bekletilen bildirimleri görülmüş sayılır (Bugün listesinde kalmasın)
             runCatching { NotifService.seenPkg(pkg) }
@@ -417,7 +419,7 @@ class FocusService : AccessibilityService() {
 
     /** Sitenin şu anki durumu: 0 serbest · 1 bekletmeli (kart) · 2 kapalı */
     private fun webVerdict(w: Oturum.Site): Int {
-        if (Vicdan.on) return 0
+        if (Vicdan.tam) return 0
         if (Oturum.strictNow()) return 2
         if (w.short && Oturum.focusNow()) return 2
         val installed = Apps.cache.any { it.pkg == w.app }
@@ -428,9 +430,9 @@ class FocusService : AccessibilityService() {
         }
         if (Db.catRule(w.kind) == 2) return 2
         if (!Veli.open(w.kind)) return 2
-        val lim = Db.catLimit(w.kind)
+        val lim = Policy.catLimit(w.kind)
         if (lim > 0 && Stats.catTodayMs(this, w.kind) / 60_000 >= lim) return 2
-        return if (Oturum.focusNow()) 1 else 0
+        return if (Oturum.focusNow() || Plansiz.aktif) 1 else 0
     }
 
     private fun webEval(pkg: String) {
@@ -589,16 +591,17 @@ class FocusService : AccessibilityService() {
         reelLast = now
         reelN++
         val work = Db.isWork(pkg)
-        // işi sosyal medya olan: yalnız iş oturumunda, turlarla. Tur açıkken uyarı yok, kısa video sayısına da girmez
-        if (Medya.on && !Vicdan.on && work) when (Medya.watch(gap, now)) {
+        val md = Policy.current().mode
+        val odak = work || Oturum.isLight(pkg) || (md.id != 0 && (pkg in md.friction || pkg in md.block || pkg in Reels.strict()))
+        // medyacı: bekletmeli saatte de odakta da Reels hakkı, turlarla (uykuda yalnız iş oturumu). Tur açıkken uyarı yok, kısa video sayısına da girmez
+        if (Medya.on && !Vicdan.tam && odak && (work || !Policy.isSleep(md))) when (Medya.watch(gap, now)) {
             Medya.Tur.ACIK -> return
             Medya.Tur.AZ_KALDI -> { showNudge("Turun bitmesine 2 dk var. Bulduğunu kaydet."); return }
             Medya.Tur.SIMDI_BITTI -> { showNudge(Medya.bittiText()); return }
             Medya.Tur.KAPALI -> {}
         }
         Db.logInc("reels"); Db.logInc("rl:$pkg")
-        // engeller kapalı: kapatma yok, arada bir hatırlatma
-        if (Vicdan.on) { if (reelN % 25 == 0) showNudge("$reelN kısa video oldu. Aradığını buldun mu?"); return }
+        if (Vicdan.tam) return
         // akıllı oturum (bağlantıdan ya da niyetle açılan gerekli uygulama): bağlantıdaki tek video serbest, kaydırma yok.
         // Mod ne olursa olsun geçerli; ikinci kısa videoda kapanır ve oturum biter.
         if (Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now) {
@@ -636,7 +639,6 @@ class FocusService : AccessibilityService() {
     /** Aktif oturumu olan uygulamadan çıkıldığını kaydeder. */
     private fun markLeft(pkg: String, now: Long) {
         if (pkg == packageName) return
-        Vicdan.left(pkg, now)
         if (Db.sessionEnd(pkg) > now && Db.sessionLeft(pkg) == 0L) {
             Db.setSessionLeft(pkg, now)
             if (Db.isWork(pkg)) Db.closeWorkSession(pkg, now)      // dışarıdaki süre iş sayılmaz
@@ -878,8 +880,8 @@ class FocusService : AccessibilityService() {
         // bugünkü toplam her saniye yeniden hesaplanmaz: 20 sn'de bir sorulur, arada geçen süre eklenir
         val today = when {
             !Usage.granted(this) -> ""
-            kind != Auto.NONE && Db.catLimit(kind) > 0 ->
-                "  ·  ${Auto.kindName(kind).lowercase(java.util.Locale("tr"))} ${todayCached("k$kind", now) { Stats.catTodayMs(this, kind) } / 60_000}/${Db.catLimit(kind)} dk"
+            kind != Auto.NONE && Policy.catLimit(kind) > 0 ->
+                "  ·  ${Auto.kindName(kind).lowercase(java.util.Locale("tr"))} ${todayCached("k$kind", now) { Stats.catTodayMs(this, kind) } / 60_000}/${Policy.catLimit(kind)} dk"
             else -> "  ·  bugün ${Usage.fmt(todayCached(pkg, now) { Usage.todayMs(this, pkg) })}"
         }
         // ileri sayım: bu girişten beri geçen süre; oturum varsa sınırı da yazar

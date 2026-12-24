@@ -111,9 +111,9 @@ object Konusma {
     /** reason: neden soruluyor (null: kişi kendisi açtı). close: konuşmayı kapat */
     fun draw(a: Activity, c: LinearLayout, d: Gosterge.Data, reason: String?, reload: () -> Unit, close: () -> Unit) {
         val hit = Hitap.word().let { if (it.isEmpty()) "" else ", $it" }
-        if (Rahat.active) {
-            text(a, c, "Rahat hafta · ${Rahat.daysLeft()} gün kaldı", 15f, Look.accent, 0)
-            c.addView(a.label("Erken bitir  ›", 14f, Look.accent).apply { setPadding(0, 0, 0, a.dp(10)); setOnClickListener { a.buzz(); Rahat.stop(); reload() } })
+        if (Vicdan.acik) {
+            text(a, c, Vicdan.kisa(), 15f, Look.accent, 0)
+            c.addView(a.label("Erken bitir  ›", 14f, Look.accent).apply { setPadding(0, 0, 0, a.dp(10)); setOnClickListener { a.buzz(); Vicdan.bitir(); reload() } })
         }
         fun go(s: Int) { step = s; shownAt = System.currentTimeMillis(); reload() }
         when (step) {
@@ -143,10 +143,12 @@ object Konusma {
             }
             4 -> {
                 if (Db.pinOn) { text(a, c, "Ayarlar veli kilidinde. Bunu velinle konuşalım; zorlandığın yeri ona söyle.", 15.5f); c.addView(closeLink(a, close)); return }
-                text(a, c, "Silmeden önce, en çok zorlandığın yeri biraz gevşetelim. Değişiklik yarın başlar.", 15.5f)
-                flow(a, c, listOf(chip(a, "Gevşetilecekleri seç", true) { gevset(a, d, false, reload) }, chip(a, "Bir hafta rahat bırak", false) {
-                    Pencere(a).setTitle("Rahat hafta başlasın mı?").setMessage("7 gün boyunca kapalı uygulamalar bekleme ekranıyla açılır. Sayaçlar ve muhasebe çalışmaya devam eder; hafta bitince kurallar geri gelir. Hemen geçerli.")
-                        .setNegativeButton("Vazgeç", null).setPositiveButton("Başlat") { _, _ -> Rahat.start(); go(14) }.show()
+                text(a, c, "Silmeden önce, bir yol seçelim. Tek kuralı gevşetmek yarın başlar; tamamen kapatmak hemen, 7 gün sürer.", 15.5f)
+                flow(a, c, listOf(chip(a, "Gevşetilecekleri seç", true) { gevset(a, d, false, reload) }, chip(a, "7 gün tamamen kapat", false) {
+                    val kalan = Vicdan.kalanGun(Vicdan.TAM)
+                    if (kalan > 0) Pencere(a).setTitle("Bu hak $kalan gün sonra").setMessage("Tamamen kapatma ve 7 günlük mola ${Vicdan.ARALIK} günde bir. Şimdilik zorlandığın kuralı gevşetelim.").setPositiveButton("Tamam", null).show()
+                    else Pencere(a).setTitle("7 gün tamamen kapansın mı?").setMessage("Hiçbir kural uygulanmaz: bekleme, süre sınırı, uyku ve namaz modu durur. Menüler, namaz bildirimleri ve kullanım kaydı çalışır. 7 gün sonra planın kendiliğinden döner. Hak ${Vicdan.ARALIK} günde bir.")
+                        .setNegativeButton("Vazgeç", null).setPositiveButton("Kapat") { _, _ -> Vicdan.basla(Vicdan.TAM); go(14) }.show()
                 }))
                 pendingList(a, c, reload)
             }
@@ -168,7 +170,7 @@ object Konusma {
             }
             12 -> { text(a, c, "Hayırlı olsun. Döndüğünde buradayım.", 16f); c.addView(closeLink(a, close)) }
             13 -> { text(a, c, pick(DAYAN), 16f); text(a, c, "Geçer. Ne zaman istersen en alttaki \"Bir sorun mu var?\"a dokun.", 13.5f, Look.gray); c.addView(closeLink(a, close)) }
-            14 -> { text(a, c, "Rahat hafta başladı. Bir hafta sonra kurallar kendiliğinden geri gelir; o zaman zorlandığın yerleri tek tek konuşuruz.", 15.5f); c.addView(closeLink(a, close)) }
+            14 -> { text(a, c, "Kurallar kapandı. Bir hafta sonra kendiliğinden geri gelir; o zaman zorlandığın yerleri tek tek konuşuruz.", 15.5f); c.addView(closeLink(a, close)) }
         }
     }
 
@@ -298,6 +300,8 @@ object Konusma {
         cards.take(2).forEach { it() }
     }
 
+    /** Mola ver › Silesim geliyor: konuşmayı o sorudan açar */
+    fun openSilesim(a: Activity) = a.startActivity(Intent(a, MuhasebeActivity::class.java).putExtra(MuhasebeActivity.EXTRA_MODE, 1).putExtra("silesim", true))
     fun openMuhasebe(a: Activity) = a.startActivity(Intent(a, MuhasebeActivity::class.java).putExtra(MuhasebeActivity.EXTRA_MODE, 1))
 }
 
@@ -329,15 +333,4 @@ object Bekleyen {
         }
         save(rest); runCatching { FocusService.poke() }
     }
-}
-
-/** Rahat hafta: "silesim geliyor" yolu. 7 gün boyunca kapalılar bekletmeli (veli kuralları hariç). */
-object Rahat {
-    private const val WEEK = 7 * 86_400_000L
-    private fun until() = Db.flagStr("rahatUntil").toLongOrNull() ?: 0L
-    val active: Boolean get() = !Db.pinOn && until() > System.currentTimeMillis()
-    fun daysLeft(): Int = (((until() - System.currentTimeMillis()) + 86_399_999L) / 86_400_000L).toInt().coerceAtLeast(0)
-    fun justEnded(): Boolean { val u = until(); val n = System.currentTimeMillis(); return u in 1..n && n - u < 3 * 86_400_000L }
-    fun start() { Db.setFlagStr("rahatUntil", (System.currentTimeMillis() + WEEK).toString()); Db.logInc("rahat"); runCatching { FocusService.poke() } }
-    fun stop() { Db.setFlagStr("rahatUntil", System.currentTimeMillis().toString()); runCatching { FocusService.poke() } }
 }

@@ -4,81 +4,65 @@ import android.app.Activity
 import android.content.Context
 
 /**
- * "Mola": kurallar bir süre uygulanmaz; dikkat dağıtan uygulama açılırken yalnız hatırlatma ekranı çıkar.
- * Bildirimler, sayaçlar ve kayıt aynen sürer, plan silinmez.
- *
- * Planı olan için kolay kaçış değildir: en uzun 7 gün, 30 günde bir kez, kendiliğinden biter ve uyku saatinde kurallar yine geçerlidir.
- * Süresiz hâli yalnız plansız kişiye açıktır; plan kurulunca biter. Planı durdurmak kısa yol değildir: [ARALIK] gün planlı gibi sayılır.
- * Veli PIN'i açıkken geçersizdir. Kişinin elle başlattığı mod ya da Sessizlik kendi isteğidir, uygulanır.
+ * Plana ara verme. İki hâli var, ikisi de kendiliğinden biter:
+ *  - Mola (1 ya da 7 gün): günlük haklar iki katı, planın kapalı saatleri bekletmeli. Uyku, namaz ve elle başlatılan modlar aynı.
+ *  - "Silesim geliyor" (7 gün): hiçbir kural yok; plan silinmez, kayıt sürer. Yalnız kişinin o an elle başlattığı mod uygulanır.
+ * Kolay kaçış değildir: 1 günlük mola 30 günde 2; 7 günlük mola ile tam kapatma ortak hak, 30 günde 1. Veli PIN'i varken yok.
  */
 object Vicdan {
     private const val KEY = "molaBitis"; private const val DAY = 86_400_000L
     const val ARALIK = 30
-    /** Bitiş anı; -1 süresiz (yalnız plansız), 0 hiç */
+    const val BIR = "1"; const val YEDI = "7"; const val TAM = "tam"
     private fun bitis() = Db.flagStr(KEY).toLongOrNull() ?: 0L
-    /** Planı var ya da son [ARALIK] günde durdurdu: süresiz kapatma yok */
-    fun korumali(now: Long = System.currentTimeMillis()): Boolean =
-        Smart.current != null || (Db.flagStr("planDurdu").toLongOrNull()?.let { now - it < ARALIK * DAY } ?: false)
-    /** Plan durduruldu: süresiz hâl varsa düşer, yeniden canlanmaz */
-    fun planDurdu(now: Long = System.currentTimeMillis()) { Db.setFlagStr("planDurdu", now.toString()); if (bitis() == -1L) Db.setFlagStr(KEY, "") }
-    /** Mola başlatılmış ve sürüyor mu (uyku saatinden bağımsız) */
-    val acik: Boolean get() = !Db.pinOn && bitis().let { it > System.currentTimeMillis() || (it == -1L && !korumali()) }
-    /** Şu an kurallar yerine yalnız hatırlatma mı geçerli */
-    val on: Boolean get() = acik && !(korumali() && Policy.isSleep(Policy.current().mode))
-    /** Kendiliğinden ya da erken bitmiş son molanın bitişi */
+    private fun tur() = Db.flagStr("molaTur")
+    /** Tam kapatma o anda geçerli mi (ileri saatler için de sorulabilir) */
+    fun tamAt(now: Long): Boolean = !Db.pinOn && tur() == TAM && bitis() > now
+    val tam: Boolean get() = tamAt(System.currentTimeMillis())
+    val mola: Boolean get() = !Db.pinOn && tur() != TAM && bitis() > System.currentTimeMillis() && Smart.current != null
+    val acik: Boolean get() = tam || mola
+    /** Günlük hakların katı */
+    val kat: Int get() = if (mola) 2 else 1
     fun bittiAt(): Long = bitis().takeIf { it in 1..System.currentTimeMillis() } ?: 0L
 
-    fun basla(gun: Int, now: Long = System.currentTimeMillis()) {
-        // bugünlük: gece yarısına kadar
-        val b = when (gun) { -1 -> -1L; 1 -> java.util.Calendar.getInstance().apply { timeInMillis = now; add(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }.timeInMillis
-            else -> now + minOf(gun, 7) * DAY }
-        Db.setFlagStr(KEY, b.toString()); if (gun > 0) Db.setFlagStr("molaSon", now.toString())
-        Db.logInc("mola"); runCatching { FocusService.poke() }
+    fun basla(t: String, now: Long = System.currentTimeMillis()) {
+        val b = now + (if (t == BIR) 1 else 7) * DAY
+        Db.setFlagStr("molaTur", t); Db.setFlagStr(KEY, "$b"); Db.setFlagStr("molaSon", "$now")
+        if (t == BIR) Db.setFlagStr("molaBir", (birler() + now).takeLast(4).joinToString(",")) else Db.setFlagStr("molaYedi", "$now")
+        if (t != TAM) Db.setFlagStr("molaAralik", (araliklar() + "$now-$b").takeLast(8).joinToString(","))
+        Db.logInc(if (t == TAM) "rahat" else "mola"); runCatching { FocusService.poke() }
     }
-    fun bitir() { Db.setFlagStr(KEY, System.currentTimeMillis().toString()); runCatching { FocusService.poke() } }
-    /** Yeni mola hakkına kalan gün (0: var) */
-    fun kalanGun(now: Long = System.currentTimeMillis()): Int {
-        val son = Db.flagStr("molaSon").toLongOrNull() ?: return 0
-        return ((son + ARALIK * DAY - now + DAY - 1) / DAY).toInt().coerceAtLeast(0)
+    fun bitir(now: Long = System.currentTimeMillis()) {
+        if (tur() != TAM) araliklar().toMutableList().let { l -> if (l.isNotEmpty()) { l[l.size - 1] = l.last().substringBefore('-') + "-$now"; Db.setFlagStr("molaAralik", l.joinToString(",")) } }
+        Db.setFlagStr(KEY, "$now"); runCatching { FocusService.poke() }
+    }
+    private fun birler() = Db.flagStr("molaBir").split(',').mapNotNull { it.toLongOrNull() }
+    private fun araliklar() = Db.flagStr("molaAralik").split(',').filter { it.contains('-') }
+    /** Geçmiş bir günün hak katı: mola günleri seriyi eski hakla bozmasın */
+    fun katAt(from: Long, to: Long): Int = if (araliklar().any { a -> val s = a.substringBefore('-').toLongOrNull() ?: 0L; val e = a.substringAfter('-').toLongOrNull() ?: 0L; s < to && e > from }) 2 else 1
+
+    /** Bu tür için yeni hakka kalan gün (0: var) */
+    fun kalanGun(t: String, now: Long = System.currentTimeMillis()): Int {
+        val son = if (t == BIR) birler().filter { now - it < ARALIK * DAY }.let { if (it.size < 2) null else it[it.size - 2] } else Db.flagStr("molaYedi").toLongOrNull()
+        return if (son == null) 0 else ((son + ARALIK * DAY - now + DAY - 1) / DAY).toInt().coerceAtLeast(0)
     }
 
-    fun durum(): String = bitis().let { b -> when {
-        !acik -> if (!korumali()) "Kurallar yerine yalnız hatırlatma ekranı" else if (kalanGun() > 0) "Yeni mola ${kalanGun()} gün sonra" else "En çok 7 gün, ayda bir; uyku saati yine kapalı"
-        b == -1L -> "Yalnız hatırlatma ekranı çıkar · dokun: kuralları aç"
-        else -> ((b - System.currentTimeMillis() + 3_600_000L - 1) / 3_600_000L).let { if (it > 24) "${(it + 23) / 24} gün kaldı" else "$it saat kaldı" } + " · dokun: erken bitir"
-    } }
+    private fun kalanText(): String = ((bitis() - System.currentTimeMillis() + 3_600_000L - 1) / 3_600_000L).let { if (it > 24) "${(it + 23) / 24} gün" else "$it saat" }
+    fun ad(): String = if (tam) "Kurallar kapalı" else if (mola) "Moladasın" else "Mola ver"
+    fun durum(): String = when {
+        tam -> "Plan ${kalanText()} sonra döner · dokun: şimdi aç"
+        mola -> "Haklar 2 katı · ${kalanText()} kaldı · dokun: erken bitir"
+        Smart.current == null -> "Önce plan gerekir"
+        else -> "1 ya da 7 gün: haklar 2 katı"
+    }
+    /** Ana ekrandaki kısa durum */
+    fun kisa(): String = if (tam) "Kurallar kapalı · ${kalanText()}" else "Mola · ${kalanText()}"
 
-    /** Girişten sonra 6 saat; çıkınca 3 dk içinde dönmezse ekran yeniden gelir */
-    private const val PASS = 6 * 3_600_000L
-    const val GRACE = 3 * 60_000L
-    private fun until(pkg: String) = Db.flagStr("vic_$pkg").toLongOrNull() ?: 0L
-    fun enter(pkg: String, now: Long = System.currentTimeMillis()) = Db.setFlagStr("vic_$pkg", (now + PASS).toString())
-    fun left(pkg: String, now: Long) { if (until(pkg) > now + GRACE) Db.setFlagStr("vic_$pkg", (now + GRACE).toString()) }
-
-    /** "Yine de gir"in açılması (sn): her girişte uzar. Yalnız mesaj yetmiyor; vazgeçme düğmesi ve kısa gecikme etkili (one sec, PNAS 2023). */
-    fun bekle(count: Int): Int = (5 + 5 * count).coerceAtMost(30)
-
+    /** Tam kapatmada: yalnız kişinin o an elle başlattığı mod ya da Sessizlik uygulanır */
     fun decide(ctx: Context, pkg: String, now: Long): Policy.Decision {
-        if (pkg == ctx.packageName) return Policy.Decision.Allow
-        val a = Policy.current(now); val kind = Auto.kindOf(pkg); val c = Db.cfg(pkg)
-        if (a.manual && (pkg in a.mode.block || (a.mode.id == Db.SILENCE_MODE && kind != Auto.NONE)))
+        val a = Policy.current(now)
+        if (pkg != ctx.packageName && a.manual && (pkg in a.mode.block || (a.mode.id == Db.SILENCE_MODE && Auto.kindOf(pkg) != Auto.NONE)))
             return Policy.Decision.Block("${a.mode.name}. ${Policy.untilText(a.until)}".trim() + " Bunu sen başlattın.", a.until)
-        val dikkat = kind == Auto.SOCIAL || kind == Auto.VIDEO || kind == Auto.GAME || c.block || c.friction
-        return if (!dikkat || until(pkg) > now) Policy.Decision.Allow else Policy.Decision.Friction(false)
-    }
-
-    /** Hatırlatma ekranında o ana uyan satır: engellemez, yalnız gerçeği söyler */
-    fun satir(ctx: Context, pkg: String): String? {
-        val m = Policy.current().mode; val kind = Auto.kindOf(pkg); val dk = if (Usage.granted(ctx)) Usage.todayMs(ctx, pkg) / 60_000 else 0L
-        val lim = listOf(Policy.limitOf(pkg), if (kind != Auto.NONE) Db.catLimit(kind) else 0).filter { it > 0 }.minOrNull() ?: 0
-        val kalan = runCatching { Goals.todayOpen(ctx) }.getOrDefault(0)
-        return when {
-            m.id == Db.PRAYER_MODE -> "Namaz vakti girdi. Önce namaz mı?"
-            Policy.isSleep(m) -> "Uyku saatin. Yarınki sen buna ne der?"
-            lim in 1..dk -> "Bugün $dk dk oldu. Kendine koyduğun süre $lim dk idi."
-            kalan > 0 -> "Bugün için yazdığın $kalan iş seni bekliyor."
-            else -> null
-        }
+        return Policy.Decision.Allow
     }
 
     /** Sosyal medya, video ve oyunda günlük ortalama (dk), [from, to) */
@@ -86,37 +70,67 @@ object Vicdan {
         val gun = ((to - from) / DAY.toDouble()).coerceAtLeast(1.0)
         return (Usage.range(ctx, from, to).perApp.filter { Auto.kindOf(it.key) in intArrayOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME) }.values.sum() / 60_000 / gun).toInt()
     }
-    /** Mola bitince bir kez: mola günleri ile öncesinin gerçek sayısı */
+    /** Bitince bir kez: o günler ile öncesinin gerçek sayısı */
     fun bitisMesaji(ctx: Context): Pair<String, String>? {
         val b = bittiAt(); val s = Db.flagStr("molaSon").toLongOrNull() ?: return null
         if (b == 0L || b <= s || System.currentTimeMillis() - b > 2 * DAY || Db.flagStr("molaSoz") == "$b") return null
         Db.setFlagStr("molaSoz", "$b")
         val m = ort(ctx, s, b); val o = ort(ctx, s - 7 * DAY, s)
-        return "Molan bitti, kuralların geri geldi" to if (Usage.granted(ctx) && b - s > DAY) "Sosyal medya, video ve oyun: molada günde $m dk, önceki hafta $o dk." else "Plan kaldığı yerden sürüyor."
+        return "Ara bitti, planın geri geldi" to if (Usage.granted(ctx) && b - s > DAY) "Sosyal medya, video ve oyun: arada günde $m dk, önceki hafta $o dk." else "Plan kaldığı yerden sürüyor."
     }
 
     fun sor(a: Activity, done: () -> Unit) {
-        if (acik) { bitir(); a.toast("Kurallar yeniden açık"); done(); return }
-        if (Db.pinOn) { a.toast("Veli PIN'i açıkken kurallar kapatılamaz"); return }
+        if (acik) { bitir(); a.toast("Planın yeniden geçerli"); done(); return }
+        if (Db.pinOn) { a.toast("Veli PIN'i açıkken mola verilemez"); return }
         // Kararlı'da 24 saat dolduysa ikinci onay aynı satırdan verilir
         Kapi.pending()?.let { p -> if (p.kind == "mola" && p.ready()) { Kapi.confirmPending(a, done); return } }
-        val plan = korumali()
-        if (plan && kalanGun() > 0) { Pencere(a).setTitle("Mola hakkın ${kalanGun()} gün sonra").setMessage("Mola $ARALIK günde bir. Seni tek bir kural zorluyorsa onu birlikte ayarlayalım.")
-            .setNegativeButton("Tamam", null).setPositiveButton("Ayarlayalım") { _, _ -> Konusma.openMuhasebe(a) }.show(); return }
-        val opts = listOf("Tek bir uygulama ya da kural") + if (plan) listOf("Bugün farklı bir gün: bugünlük mola", "Hepsi ağır geldi: 7 gün mola") else listOf("Hiç kural istemiyorum, yalnız hatırlatsın")
-        a.choose("Seni zorlayan ne?", opts) { w ->
-            if (w == 0) { Konusma.openMuhasebe(a); return@choose }
-            val gun = if (!plan) -1 else if (w == 1) 1 else 7
-            Kapi.permanent(a, if (plan) "Mola ver" else "Kuralları kapat", (if (plan) "Kurallar ${if (gun == 1) "bugünlük" else "7 gün"} durur, sonra kendiliğinden geri gelir. Uyku saatinde yine geçerlidir. Mola hakkı $ARALIK günde bir."
-                else "Süre sınırları ve engeller uygulanmaz. Akıllı planı kurarsan kurallar yeniden başlar.") + "\n\nSosyal medya, video ve oyun açılırken hatırlatma ekranı çıkar. Bildirimler ve kullanım kaydı sürer.", "mola", "$gun") { basla(gun); a.toast(if (plan) "Mola başladı" else "Kurallar kapandı"); done() }
+        val plan = Smart.current != null
+        fun hak(t: String, bos: String) = kalanGun(t).let { if (it > 0) "$it gün sonra" else bos }
+        val turler = if (plan) listOf(BIR, YEDI) else emptyList()
+        val opts = turler.map { if (it == BIR) "1 günlük mola · ${hak(BIR, "ayda 2")}" else "7 günlük mola · ${hak(YEDI, "ayda 1")}" } +
+            (if (plan) emptyList() else listOf("Planımı kur")) + "Tek bir kural zorluyor" + "Silesim geliyor · ${hak(TAM, "7 gün tamamen kapat")}"
+        a.choose(if (plan) "Mola\nHaklar 2 katına çıkar, kapalı saatler bekletmeli olur. Uyku ve namaz aynı kalır." else "Mola için önce plan gerekir", opts) { w ->
+            when {
+                w < turler.size -> {
+                    val t = turler[w]
+                    if (kalanGun(t) > 0) { a.toast("Bu mola hakkın ${kalanGun(t)} gün sonra"); return@choose }
+                    val gun = if (t == BIR) "1 gün" else "7 gün"
+                    Kapi.permanent(a, "$gun mola", "$gun boyunca günlük haklar 2 katı, planın kapalı saatleri bekletmeli olur. Uyku ve namaz aynı kalır. Sonra plan kendiliğinden döner.", "mola", t) { basla(t); a.toast("Mola başladı"); done() }
+                }
+                !plan && w == 0 -> a.startActivity(android.content.Intent(a, SmartActivity::class.java))
+                w == opts.size - 1 -> Konusma.openSilesim(a)
+                else -> Konusma.openMuhasebe(a)
+            }
         }
     }
 }
 
 /**
- * "İşim sosyal medya": Reels, Shorts akışında iş için sınırlı süre. Akış işin kendisi değil, kaynaklardan yalnız biridir;
- * bu yüzden izin turlarla verilir: tur en çok [TUR] dk, aralarında [ARA] dk, günde en çok [MAX] dk. Yalnız "İşim var" oturumunda.
- * Tur bitince akışa devam edilirse uygulama kapanır; paylaşım, mesaj, hesap işleri için yeniden "İşim var" denebilir. Uykuda uygulama kapalıdır; gecede tek kısa tur.
+ * Plan kurulmamışsa: sosyal medya, video ve oyun zaten bekletmeli; tarayıcı da niyet sorar. Serbest saat yoktur, elle takvim de yoktur.
+ * Velinin (PIN) ya da "Gençler için kurulum"un kendi takvimi varsa bu hâl geçerli değildir.
+ */
+object Plansiz {
+    val aktif: Boolean get() = !Policy.elTakvim && Smart.current == null
+    fun bekler(pkg: String): Boolean = pkg in Oturum.BROWSERS && aktif
+    const val NEDEN = "Planın yok: bu yüzden hepsi bekletmeli."
+
+    /** Ana ekranda günde bir kez */
+    fun sor(a: Activity) {
+        if (!aktif || Vicdan.tam || !Db.flag("setupDone") || !Db.flag("tourSeen") || Db.flagStr("planSorGun") == Db.today()) return
+        Db.setFlagStr("planSorGun", Db.today())
+        val eski = Db.schedule.isNotEmpty() && !Db.flag("eskiTakvimSoz"); Db.setFlag("eskiTakvimSoz", true)
+        Pencere(a).setTitle("Planını kuralım mı?")
+            .setMessage((if (eski) "Elle kurulan takvim kalktı; saatleri artık akıllı plan belirliyor.\n\n" else "") +
+                "Plan olmadan sosyal medya, video, oyun ve tarayıcı hep bekletmeli açılır. Birkaç soruyla serbest saatlerini ve günlük haklarını belirleyelim.")
+            .setNegativeButton("Sonra", null)
+            .setPositiveButton("Planımı kur") { _, _ -> a.startActivity(android.content.Intent(a, SmartActivity::class.java)) }.show()
+    }
+}
+
+/**
+ * "Ben medyacıyım": Reels, Shorts için iş hakkı. Bekletmeli saatte de odakta da geçerlidir; uykuda gecede tek kısa tur.
+ * Turlarla verilir: tur en çok [TUR] dk, aralarında [ARA] dk, günde en çok [MAX] dk. Hak bitince akışa devam edilirse uygulama kapanır.
+ * Serbest saatte bu hak harcanmaz, olağan sosyal medya hakkı geçerlidir.
  */
 object Medya {
     const val MAX = 30; const val TUR = 10; const val ARA = 45; const val NIGHT = 10
@@ -142,7 +156,7 @@ object Medya {
         Db.logInc("reelsIs"); Db.logAdd("medyaSn", add); Db.setFlagStr("medyaTur", "$yeni|$now")
         return when { yeni >= TUR * 60 || usedSec() >= dk * 60 -> Tur.SIMDI_BITTI; sec < (TUR - 2) * 60 && yeni >= (TUR - 2) * 60 -> Tur.AZ_KALDI; else -> Tur.ACIK }
     }
-    fun bittiText() = if (leftMin() <= 0) "Bugünkü akış süren doldu ($dk dk). Paylaşım ve mesaj açık; akıştan çık." else "Tur bitti. Bulduğunu kaydet, akıştan çık. Yeni tur $ARA dk sonra."
+    fun bittiText() = if (leftMin() <= 0) "Bugünkü Reels hakkın doldu ($dk dk). Paylaşım ve mesaj açık; akıştan çık." else "Tur bitti. Bulduğunu kaydet, akıştan çık. Yeni tur $ARA dk sonra."
 
     fun night(pkg: String, mode: Mode): Boolean = on && Db.workCap > 0 && Reels.watched(pkg) && Policy.isSleep(mode)
     /** Gece kaydı uykunun bitiş saatine bağlıdır: gece yarısı geçince hak yenilenmez */
@@ -162,14 +176,17 @@ object Medya {
     /** Açma ve kapatma. Açmak ve süreyi artırmak gevşetmedir: planı olanda tempoya göre bekletir. */
     fun sor(a: Activity, done: () -> Unit) {
         Kapi.pending()?.let { p -> if (p.kind == "medya" && p.ready()) { Kapi.confirmPending(a, done); return } }
-        val opts = SURE.map { "Günde $it dk · ${it / TUR} tur" } + "Kaydırmadan nasıl bulurum?" + if (on) listOf("Kapat: işim sosyal medya değil") else emptyList()
-        a.choose("Akışa iş için ne kadar bakman gerekiyor?\nÇoğu iş için 1-2 kısa tur yeter.", opts) { w ->
+        val opts = SURE.map { "Günde $it dk · ${it / TUR} tur" } + "Kaydırmadan nasıl bulurum?" + if (on) listOf("Kapat: medyacı değilim") else emptyList()
+        a.choose("Reels hakkı: iş için günde ne kadar?\nÇoğu iş için 1-2 kısa tur yeter.", opts) { w ->
             if (w == SURE.size) { yollar(a); return@choose }
             if (w > SURE.size) { on = false; done(); return@choose }
-            val v = SURE[w]
-            if (on && v <= dk) { dk = v; done(); return@choose }
-            Kapi.permanent(a, "İş için akış: günde $v dk", "\"İşim var\" diyerek girdiğinde Reels ve Shorts $TUR dakikalık turlarla açık olur, turlar arasında $ARA dk geçer. Süre dolunca akış kapanır; paylaşım ve mesaj açık kalır.\n\nUyku saatinde uygulama kapalıdır; gerçekten iş varsa gecede bir kez $NIGHT dk.", "medya", "$v") { ac(v); a.toast("Ayarlandı"); done() }
+            sec(a, SURE[w], done)
         }
+    }
+    /** Süreyi seçer; ilk kurulumda gevşetilecek plan yoktur, hemen uygulanır */
+    fun sec(a: Activity, v: Int, done: () -> Unit) {
+        if ((on && v <= dk) || (Smart.current == null && !Db.pinOn)) { ac(v); done(); return }
+        Kapi.permanent(a, "Reels hakkı: günde $v dk", "Bekletmeli saatte de odakta da Reels ve Shorts $TUR dakikalık turlarla açık olur, turlar arasında $ARA dk geçer. Hak bitince akış kapanır; paylaşım ve mesaj açık kalır.\n\nUyku saatinde kapalıdır; gerçekten iş varsa gecede bir kez $NIGHT dk.", "medya", "$v") { ac(v); a.toast("Ayarlandı"); done() }
     }
     fun ac(v: Int) { dk = v; on = true }
     fun yollar(a: Activity) = Pencere(a).setTitle("Kaydırmadan bul").setMessage(YOLLAR.joinToString("\n\n") { "${it.first}\n${it.second}" }).setPositiveButton("Tamam", null).show()

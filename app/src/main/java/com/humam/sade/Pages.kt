@@ -884,7 +884,7 @@ class TodayPage(private val a: Activity) {
             c.addView(a.label("${t.unlocks} kez açıldı", 13f, Look.gray).apply { setPadding(0, 0, 0, a.dp(8)) })
             for (k in Auto.CATS) {
                 val ms = t.perApp.filter { Auto.kindOf(it.key) == k }.values.sum()
-                val lim = Db.catLimit(k)
+                val lim = Policy.catLimit(k)
                 if (ms < 60_000 && lim == 0) continue
                 c.addView(pair(Auto.kindName(k), Usage.fmt(ms) + if (lim > 0) " / $lim dk" else "", Look.catColor(k)))
             }

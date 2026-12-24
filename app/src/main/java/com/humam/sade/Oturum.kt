@@ -58,12 +58,12 @@ object Oturum {
     fun declineNeeded(pkg: String) { Db.setFlag("naNo_$pkg", true); Db.logInc("naNo") }
 
     /** Niyet ekranı: gerekli işaretlenen her uygulama ve yapay zekâ uygulamaları (bekleme yerine "işim var / bakıp çıkacağım") */
-    fun niyet(pkg: String): Boolean = Smart.neededNow(pkg) ||
+    fun niyet(pkg: String): Boolean = Smart.neededNow(pkg) || Plansiz.bekler(pkg) ||
         (Auto.kindOf(pkg) == Auto.AI && !Db.pinOn)     // veli PIN'i açıkken yapay zekâ da velinin kuralına bağlı (gerekli seçilmedikçe)
 
     /** Niyet ekranı şu an geçerli mi: namaz ve sessizlikte yok; uykuda dikkat dağıtıcı gerekliler (YouTube gibi) olağan kurala bağlı */
     fun niyetNow(pkg: String): Boolean {
-        if (Vicdan.on) return false
+        if (Vicdan.tam) return false
         if (!niyet(pkg)) return false
         val m = Policy.current().mode
         if (m.id == Db.PRAYER_MODE || m.id == Db.SILENCE_MODE) return false
@@ -73,14 +73,14 @@ object Oturum {
 
     /** Şu an kısıtlı bir saat mi (odak, iş/ders, sabah, yatmadan önce; serbest saat değil)? */
     fun focusNow(): Boolean {
-        if (Vicdan.on) return false
+        if (Vicdan.tam) return false
         val m = Policy.current().mode
         return m.id != 0 && (m.block.isNotEmpty() || m.friction.isNotEmpty())
     }
 
     /** Uyku, namaz ve sessizlikte akıllı oturum yok: olağan kurallar geçerli. */
     fun strictNow(): Boolean {
-        if (Vicdan.on) return false
+        if (Vicdan.tam) return false
         val m = Policy.current().mode
         return Policy.isSleep(m) || m.id == Db.PRAYER_MODE || m.id == Db.SILENCE_MODE
     }

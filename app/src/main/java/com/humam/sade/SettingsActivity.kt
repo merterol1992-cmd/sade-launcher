@@ -58,7 +58,7 @@ class SettingsActivity : PageActivity() {
     // ================================================================ arama
 
     private val PAGE_TITLES = listOf(
-        "setup" to "Kurulum ve izinler", "gate" to "Bekleme ekranı", "bildirim" to "Bildirimler", "limits" to "Modlar ve takvim",
+        "setup" to "Kurulum ve izinler", "gate" to "Bekleme ekranı", "bildirim" to "Bildirimler", "limits" to "Modlar ve yeni gün",
         "cats" to "Kategoriler", "prayer" to "Namaz", "yol" to "Ahiret Yolum",
         "look" to "Tema ve ana ekran", "content" to "Ayet, hadis ve sözler", "genc" to "Gençler için kurulum",
         "security" to "PIN ve kilit", "backup" to "Yedekleme", "privacy" to "Gizlilik", "ogren" to "Okuma ve öğrenme")
@@ -94,8 +94,8 @@ class SettingsActivity : PageActivity() {
         runCatching { Perms.items(this).forEach { out += Hit(it.title, "setup", "Kurulum ve izinler"); out += Hit(it.why, "setup", "Kurulum ve izinler") } }
         out += Hit("Akıllı planlama: sorular, kullanım analizi, haftalık kontrol, gerekli uygulamalar", "plan", "Akıllı planlama")
         // ana sayfadaki eylem satırları; ikinci satır yalnız aramada eşleşir
-        out += Hit("İşim sosyal medya\nmedyacı içerik üretici reels shorts kısa video iş akış", "medya", "Kurallar")
-        out += Hit("Mola ver\nkuralları kapat engelleri kapat durdur ara ver zorluyor", "mola", "Kurallar")
+        out += Hit("Ben medyacıyım\nişim sosyal medya medyacı reels hakkı içerik üretici reels shorts kısa video iş akış", "medya", "Kurallar")
+        out += Hit("Mola ver\nkuralları kapat engelleri kapat durdur ara ver zorluyor silesim geliyor tatil", "mola", "Kurallar")
         out += Hit("Planı durdur\nplanı kapat akıllı planlama bitir", "plan", "Planım · en altta")
         return out.distinctBy { it.page + "|" + it.text }.also { index = it }
     }
@@ -298,7 +298,7 @@ class SettingsActivity : PageActivity() {
                 orientation = LinearLayout.VERTICAL
                 addView(label(if (planned) "Planım" else "Akıllı planlama", 19f))
                 val pend = Plan.pending() != null
-                addView(label(if (Vicdan.acik) (if (planned) "Mola · planın beklemede" else "Kurallar kapalı") else if (!planned) "Birkaç soruyla sana özel takvim  ›" else "${Plan.week}. hafta · kademe ${Smart.stage}/3 · şu an: ${Policy.current().mode.name}" +
+                addView(label(if (Vicdan.acik) Vicdan.kisa() else if (!planned) (if (Plansiz.aktif) "Planın yok, hepsi bekletmeli · kur  ›" else "Birkaç soruyla sana özel takvim  ›") else "${Plan.week}. hafta · kademe ${Smart.stage}/3 · şu an: ${Policy.current().mode.name}" +
                     if (pend) "\nHaftalık kontrol hazır  ›" else "  ›", 14f, if (pend && planned) Look.accent else Look.gray))
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(yardim("plan"))
@@ -328,11 +328,11 @@ class SettingsActivity : PageActivity() {
             navRow("Uygulamalarım", "Hangisi serbest, hangisi bekler", "apps")
             navRow("Bekleme ekranı", "Zikir, niyet, sayaç, görev kilidi", "gate")
             navRow("Kategoriler", "Sosyal, video, oyun: kural ve hak", "cats")
-            navRow("Modlar ve takvim", if (planned) "Plan yönetiyor; kendi modların" else "Saat saat kurallar", "limits")
+            navRow("Modlar ve yeni gün", "Saatleri plan belirler; elle başlattığın modlar", "limits")
             navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Gevşetmeyi PIN'e bağla", "security")
             navRow("Gençler için kurulum", "Yaşa göre hazır ayar", "genc")
-            navRowAction("İşim sosyal medya", if (Medya.on) "Akış iş için günde ${Medya.dk} dk · bugün ${Medya.usedSec() / 60} dk" else "İş için Reels, Shorts'a bakman gerekiyorsa") { Medya.sor(this) { recreate() } }
-            navRowAction(if (Vicdan.acik) (if (Vicdan.korumali()) "Moladasın" else "Kurallar kapalı") else "Mola ver", Vicdan.durum()) { Vicdan.sor(this) { recreate() } }
+            navRowAction("Ben medyacıyım", if (Medya.on) "Reels hakkı günde ${Medya.dk} dk · bugün ${Medya.usedSec() / 60} dk" else "İş için Reels, Shorts'a bakman gerekiyorsa") { Medya.sor(this) { recreate() } }
+            navRowAction(Vicdan.ad(), Vicdan.durum()) { Vicdan.sor(this) { recreate() } }
         }
         hubGroup("gorunum", "Görünüm", "Tema, yazı, ana ekran, söz kartı") {
             navRow("Tema ve ana ekran", "Renkler, arka plan, yazı, sayfalar", "look")
@@ -753,6 +753,7 @@ class SettingsActivity : PageActivity() {
             Db.workCap = p.work
             Db.featTaskGate = p.taskGate
             Db.featZikr = true; Db.featIntent = true; Db.featPrayer = true; Db.featWeekly = true
+            Db.setFlag("elTakvim", true)
             Db.schedule.clear()
             Db.schedule += Slot(127, p.sleepStart, p.sleepEnd, 4)
             if (p.school) Db.schedule += Slot(31, 8 * 60 + 30, 15 * 60 + 30, 1)
@@ -814,11 +815,13 @@ class SettingsActivity : PageActivity() {
             note(if (apps.isEmpty()) "Bu kategoride uygulama yok." else apps.take(8).joinToString(", ") { it.label } + if (apps.size > 8) " +${apps.size - 8}" else "")
             lateinit var ruleTv: TextView
             ruleTv = action("Kural: ${ruleNames[Db.catRule(k)]}  ›") {
+                val ilk = if (k == Auto.AI || Db.pinOn) 0 else 1       // sosyal medya, video, oyun: serbestlik plandan gelir
                 choose("${Auto.kindName(k)} kuralı", listOf(
                     "Serbest — bekleme yok (modlar yine geçerli)",
                     "Bekletmeli — bekleme ekranı, zikir, niyet",
                     "Engelli — hiç açılmaz"
-                )) { w ->
+                ).drop(ilk)) { w0 ->
+                    val w = w0 + ilk
                     val doIt = { Db.setCatRule(k, w); ruleTv.text = "Kural: ${ruleNames[w]}  ›"; FocusService.poke() }
                     if (w < Db.catRule(k)) looseConfirm("${Auto.kindName(k)} gevşetilsin mi?", "Daha serbest bir kurala geçiyorsun.") { doIt() }
                     else doIt()
@@ -875,7 +878,7 @@ class SettingsActivity : PageActivity() {
     // ================================================================ kısıtlar
 
     private fun limitsPage() {
-        title("Modlar ve takvim", "plan")
+        title("Modlar ve yeni gün", "plan")
         lateinit var dayRow: TextView
         dayRow = action("Yeni gün: ${Gun.label()}  ›") {
             choose("Yeni gün ne zaman başlasın?", Gun.OPTIONS.map { it.second }) { i ->
@@ -889,9 +892,11 @@ class SettingsActivity : PageActivity() {
         }
         note("Günlük haklar, görevler, Ahiret Yolu ve kilitler bu saatte yenilenir. Geç yatanlar için gece 03:00 ya da imsak uygun olur.")
         action("Modlar  ›") { startActivity(Intent(this, ModesActivity::class.java)) }
-        note("Her modda hangi uygulamalar engelli ya da bekletmeli.")
-        action("Haftalık takvim  ›") { startActivity(Intent(this, ScheduleActivity::class.java)) }
-        note("Hangi gün ve saatte hangi mod.")
+        note("Her modda hangi uygulamalar engelli ya da bekletmeli. Bunları ana ekrandan elle başlatırsın; günün saatlerini akıllı plan belirler.")
+        if (Policy.elTakvim) {
+            action("Haftalık takvim  ›") { startActivity(Intent(this, ScheduleActivity::class.java)) }
+            note("Velinin takvimi: hangi gün ve saatte hangi mod.")
+        }
         action("Dikkat dağıtıcıları modlara yeniden ekle") {
             slowConfirm("Otomatik yerleştirme", "Sosyal medya, video ve oyun uygulamaları varsayılan modlara yeniden eklenecek. Modlardan elle çıkardıkların da geri gelir.", 5) {
                 val n = Auto.reapplyAll(Apps.cache.ifEmpty { Apps.load(this) })
@@ -1208,7 +1213,7 @@ class SettingsActivity : PageActivity() {
         section("Namaz modu")
         guardedToggle("Vakit girince namaz modu", Db.featPrayer) { Db.featPrayer = it; FocusService.poke() }
         prayerMinEt = field("Kaç dakika sürsün", Db.prayerMinutes.toString(), InputType.TYPE_CLASS_NUMBER)
-        note("Sosyal medya, video ve oyun kapanır, bildirimler bekler. Hangi uygulamalar: Modlar ve takvim › Modlar › Namaz.")
+        note("Sosyal medya, video ve oyun kapanır, bildirimler bekler. Hangi uygulamalar: Modlar ve yeni gün › Modlar › Namaz.")
 
         section("Konum ve vakitler")
         latEt = field("Enlem (ör. 41.0082)", fmt(Db.lat), DECIMAL)
