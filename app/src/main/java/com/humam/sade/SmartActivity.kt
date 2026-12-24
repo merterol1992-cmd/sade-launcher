@@ -497,8 +497,21 @@ class SmartActivity : BaseActivity() {
                 if (pkg in prof.needWork) prof.needWork.remove(pkg) else prof.needWork.add(pkg); render()
             }
         }
+        // işi sosyal medya olan: iş için kısa video süresi
+        if (Apps.cache.any { it.pkg in Reels.PKGS }) {
+            space(10)
+            note("İşin sosyal medya mı? İçerik üretiyor ya da hesap yönetiyorsan Reels, Shorts izlemen gerekir.", Look.gray)
+            option("Evet, iş için kısa video izlemem gerekiyor", null, Medya.on, multi = true) {
+                if (!Medya.on && Db.pinOn) toast("Veli PIN'i açık: Ayarlar › Kurallar'dan açılır") else { Medya.on = !Medya.on; render() }
+            }
+            if (Medya.on) {
+                note("Günde iş için ne kadar izlemen gerekiyor?", Look.gray)
+                for (m in Medya.SURE) option("$m dakika", null, Medya.dk == m) { if (m <= Medya.dk || !Db.pinOn) Medya.dk = m; render() }
+                note("Uygulamayı iş için açtığında bu süre dolana kadar uyarılmazsın. Uyku saatinde yine kapalı; iş için gecede en çok ${Medya.NIGHT} dk.", Look.gray)
+            }
+        }
         // gerekli ama kısa video içeren uygulamalar: üçüncü durum
-        val guard = prof.needed.filter { it in Reels.PKGS }
+        val guard = if (Medya.on) emptyList() else prof.needed.filter { it in Reels.PKGS }
         if (guard.isNotEmpty()) {
             space(10)
             note("Gerekli ama kısa videosu olanlar: işaretlersen serbest zaman dışında Reels/Shorts'a geçince uyarılır, sürerse kapanır.", Look.gray)
@@ -794,6 +807,7 @@ class SmartActivity : BaseActivity() {
             note("Haftalık kontrol ${left.coerceAtLeast(0)} gün sonra.", Look.gray)
         }
         space(8)
+        if (Vicdan.on) bigAction("Engeller kapalı", "Planın beklemede: uygulamalar serbest, yalnız hatırlatma ekranı çıkar. Geri açmak için dokun") { Vicdan.sor(this) { render() } }
         bigAction("Değerlendirme", "Alışkanlığın, bulgular, uygulama uygulama") { homeSub { pDiagnosis(cur) } }
         bigAction("Takvim ve modlar", "Hangi saatte ne kapalı, neden") { homeSub { pTreatment(cur) } }
         if (Smart.profile.shift == 2) bigAction("Vardiyam", "Önümüzdeki günler: hangi gün hangi vardiya") { homeSub { pShifts() } }
@@ -808,6 +822,7 @@ class SmartActivity : BaseActivity() {
             }
         } else bigAction("Dönem başlat", "Ramazan, tatil ya da sınav: geçici saatler, sonra eski plana dönüş") { periodSetup() }
         space(20)
+        textLink(if (Vicdan.on) "Engelleri yeniden aç" else "Engelleri kapat, yalnız hatırlatsın") { Vicdan.sor(this) { render() } }
         textLink("Planı durdur, eski takvime dön") {
             Kapi.permanent(this, "Planı durdur", "Planın modları ve takvimi kaldırılır, plan öncesi takvimin geri gelir.", "stop") { Smart.stop(); finish() }
         }

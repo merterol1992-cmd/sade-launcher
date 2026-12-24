@@ -461,6 +461,16 @@ class EkranTest : DbTestBase() {
         z.trimOn = false; assertEquals(dar, sol())
     }
 
+    /** Engeller kapalıyken: süresiz hatırlatma ekranı; "Yine de gir" ile açılır */
+    @Test fun vicdanEkrani() {
+        prepare(); Vicdan.set(true); val ig = "com.instagram.android"
+        val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, ig, null, false)).setup().get(); idle(300); shot(a, "vicdan")
+        assertTrue(findText(a.window.decorView, "Vazgeç") != null); findText(a.window.decorView, "Yine de gir")!!.performClick(); idle()
+        assertTrue(Policy.decide(ctx, ig) is Policy.Decision.Allow); assertTrue("süre yok", Db.sessionEnd(ig) == 0L); assertEquals(1, Db.openCount(ig))
+        Db.setFlag("hub_kural", true); val s = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); shot(s, "ayarlar_vicdan")
+        assertTrue(texts(s.window.decorView).contains("engeller: kapalı"))
+    }
+
     @Test fun favoriler() {
         prepare()
         Favs.addBook("İlim, amel edilmedikçe sahibine yüktür.", "/x/a.epub", "İhyâ", "Bölüm 3", 2)

@@ -92,7 +92,9 @@ class GateActivity : BaseActivity() {
     /** Hak doldu / plan engeli: ek süre anahtarı */
     private var over: String? = null
 
-    private fun workLeftMin(): Int = (Db.workCap - (Stats.workUsedTotal(this) / 60_000).toInt()).coerceAtLeast(0)
+    /** İşi sosyal medya olan, uyku saatinde: gecelik 20 dk'dan kalan */
+    private val medyaGece by lazy { Medya.night(pkg, Policy.current().mode) }
+    private fun workLeftMin(): Int = (Db.workCap - (Stats.workUsedTotal(this) / 60_000).toInt()).coerceAtLeast(0).let { if (medyaGece) minOf(it, Medya.nightLeft()) else it }
 
     private fun updateButtons() {
         val nightMsg = Kapi.nightMsg(pkg)
@@ -103,6 +105,7 @@ class GateActivity : BaseActivity() {
         val work = !nightMsg && isWorkIntent(choice) && Db.workCap > 0
         val mins = if (nightMsg) Kapi.nightMsgMins(pkg)       // gece mesajlaşma: kısa
             else if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
+            else if (work && medyaGece) intArrayOf(5, 10, 20)
             else if (work) intArrayOf(30, 60, 120) else if (over != null) intArrayOf(5, 10, 15) else intArrayOf(2, 5, 15)
         val workLeft = if (work) workLeftMin() else 0
         durationBtns.forEachIndexed { i, b ->
@@ -116,7 +119,8 @@ class GateActivity : BaseActivity() {
         }
         workInfo?.let { w ->
             w.visibility = if (work) android.view.View.VISIBLE else android.view.View.GONE
-            w.text = if (workLeft > 0) "İş/ders oturumu: süre günlük ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkından düşmez. Bugün kalan iş/ders hakkı: ${Usage.fmt(workLeft * 60_000L)}."
+            w.text = if (medyaGece) "Uyku saatinde iş için gecede en çok ${Medya.NIGHT} dk. Kalan: $workLeft dk."
+            else if (workLeft > 0) "İş/ders oturumu: süre günlük ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkından düşmez. Bugün kalan iş/ders hakkı: ${Usage.fmt(workLeft * 60_000L)}."
             else "Bugünkü iş/ders hakkın doldu (${Db.workCap} dk)."
         }
         intentBtns.forEachIndexed { i, b ->
@@ -233,6 +237,7 @@ class GateActivity : BaseActivity() {
             return
         }
 
+        if (Vicdan.on) { vicdanGate(name); return }
         val expired = intent.getBooleanExtra(EXPIRED, false)
         workOnly = intent.getBooleanExtra(WORK_ONLY, false)
         over = intent.getStringExtra("over")
@@ -382,7 +387,7 @@ class GateActivity : BaseActivity() {
                     // odak saatinde ya da hak doluyken boş vakit bedelsiz değil: önce 33 zikir (günde en çok 3)
                     val paid = idx == 3 && over != null
                     val earnLeft = 3 - Db.logDay(Db.today()).optInt("earn")
-                    val b = label(if (paid) (if (earnLeft > 0) "Boş vakit · önce 33 zikir" else "Boş vakit · bugünlük bitti") else INTENTS[idx], if (paid) 13f else 16f).apply {
+                    val b = label(if (paid) (if (earnLeft > 0) "Boş vakit · önce 33 zikir" else "Boş vakit · bugünlük bitti") else if (idx == 1 && Medya.on) "İş · içerik" else INTENTS[idx], if (paid) 13f else 16f).apply {
                         gravity = android.view.Gravity.CENTER
                         setPadding(dp(6), 0, dp(6), 0)
                         if (workOnly && !isWorkIntent(idx)) alpha = 0.4f
@@ -525,6 +530,35 @@ class GateActivity : BaseActivity() {
         setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
     }
 
+    /** Engeller kapalıyken: sayaç, süre ve zikir şartı yok; gerçek, bir hatırlatma ve iki düğme */
+    private fun vicdanGate(name: String) {
+        val count = Db.openCount(pkg); val used = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(28)); rootBg(opaque = true) }
+        fun mid(s: String, sz: Float, c: Int, top: Int) = box.addView(label(s, sz, c).apply { gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.25f); setPadding(0, dp(top), 0, 0) }, LinearLayout.LayoutParams(-1, WRAP))
+        mid(name, 34f, Look.fg, 0)
+        mid((if (count == 0) "Bugün ilk kez" else "Bugün $count. kez") + if (used >= 0) "  ·  toplam ${Usage.fmt(used)}" else "", 14f, Look.gray, 4)
+        Vicdan.satir(this, pkg)?.let { mid(it, 17f, Look.amber, 18) }
+        val soz = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER; orientation = LinearLayout.VERTICAL }
+        val tv = label(Nasihat.pick(this, pkg, null, false, wait = true), 21f, Look.fg).apply { gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.3f) }
+        soz.addView(tv)
+        Smart.myWhy().takeIf { it.isNotEmpty() }?.let { soz.addView(label("Kendi sözün: \u201c$it\u201d", 16f, Look.areaColor("dua")).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(18), 0, 0) }) }
+        box.addView(soz, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(20); bottomMargin = dp(20) })
+        insteadRow()?.let { box.addView(label("Yerine", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, 0, 0, dp(4)) }, LinearLayout.LayoutParams(-1, WRAP)); box.addView(it, LinearLayout.LayoutParams(-1, WRAP).apply { bottomMargin = dp(18) }) }
+        box.addView(label("Vazgeç", 19f, Look.bg).apply { gravity = android.view.Gravity.CENTER; background = KartPage.round(this@GateActivity, 18, Look.accent)
+            setOnClickListener {
+                Db.logInc("cancel"); Etki.cancel(pkg); Db.setFlagInt("cancelTotal", Db.flagInt("cancelTotal") + 1)
+                val n = Db.logDay(Db.today()).optInt("cancel"); thanks(Nasihat.leave(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
+            } }, LinearLayout.LayoutParams(-1, dp(58)))
+        box.addView(label("Yine de gir", 17f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(16), 0, dp(10))
+            setOnClickListener {
+                buzz(); val now = System.currentTimeMillis()
+                Db.closeWorkSession(pkg, now); Db.setSession(pkg, 0L, 0L); Db.setWork(pkg, false)      // eski oturumun süresi ve sayacı kalmasın
+                Vicdan.enter(pkg, now); Db.incOpen(pkg); Db.logInc("open"); Etki.enter(pkg)
+                Apps.start(this@GateActivity, key, pkg); finish()
+            } }, LinearLayout.LayoutParams(-1, WRAP))
+        setContentView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(box) })
+    }
+
     /**
      * Niyet ekranı (gerekli uygulamalar ve yapay zekâ): sayaç, zikir, bekleme yok.
      * "İşim var" süre seçer (haktan düşmez, bitince sorar); "Bakıp çıkacağım" 5 dk, bitince karar kişide (kart).
@@ -653,6 +687,7 @@ class GateActivity : BaseActivity() {
         if (isWorkIntent(choice)) Oturum.naWork(pkg)
         if (work) {
             Db.addWorkSession(pkg, now, now + minutes * 60_000L)
+            if (medyaGece && re == 0L) Medya.addNight(minutes)
             Db.logAdd("workmin", minutes)
         }
         over?.let { key ->

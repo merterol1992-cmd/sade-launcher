@@ -417,6 +417,7 @@ class FocusService : AccessibilityService() {
 
     /** Sitenin şu anki durumu: 0 serbest · 1 bekletmeli (kart) · 2 kapalı */
     private fun webVerdict(w: Oturum.Site): Int {
+        if (Vicdan.on) return 0
         if (Oturum.strictNow()) return 2
         if (w.short && Oturum.focusNow()) return 2
         val installed = Apps.cache.any { it.pkg == w.app }
@@ -584,10 +585,18 @@ class FocusService : AccessibilityService() {
     }
 
     private fun countReel(pkg: String, now: Long) {
+        val gap = now - reelLast
         reelLast = now
         reelN++
-        Db.logInc("reels"); Db.logInc("rl:$pkg")
         val work = Db.isWork(pkg)
+        // işi sosyal medya olan: iş oturumunda günlük süresi dolana kadar uyarı ve kapatma yok, kısa video sayısına da girmez
+        if (Medya.on && !Vicdan.on && (work || (Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now))) {
+            if (Medya.usedSec() < Medya.dk * 60 || Policy.isSleep(Policy.current().mode)) { Medya.watch(gap); return }
+            if (Db.flagStr("medyaDoldu") != Db.today()) { Db.setFlagStr("medyaDoldu", Db.today()); showNudge("Bugünkü iş videosu süren doldu (${Medya.dk} dk)."); return }
+        }
+        Db.logInc("reels"); Db.logInc("rl:$pkg")
+        // engeller kapalı: kapatma yok, arada bir hatırlatma
+        if (Vicdan.on) { if (reelN % 25 == 0) showNudge("$reelN kısa video oldu. Aradığını buldun mu?"); return }
         // akıllı oturum (bağlantıdan ya da niyetle açılan gerekli uygulama): bağlantıdaki tek video serbest, kaydırma yok.
         // Mod ne olursa olsun geçerli; ikinci kısa videoda kapanır ve oturum biter.
         if (Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now) {
@@ -625,6 +634,7 @@ class FocusService : AccessibilityService() {
     /** Aktif oturumu olan uygulamadan çıkıldığını kaydeder. */
     private fun markLeft(pkg: String, now: Long) {
         if (pkg == packageName) return
+        Vicdan.left(pkg, now)
         if (Db.sessionEnd(pkg) > now && Db.sessionLeft(pkg) == 0L) {
             Db.setSessionLeft(pkg, now)
             if (Db.isWork(pkg)) Db.closeWorkSession(pkg, now)      // dışarıdaki süre iş sayılmaz

@@ -63,6 +63,7 @@ object Oturum {
 
     /** Niyet ekranı şu an geçerli mi: namaz ve sessizlikte yok; uykuda dikkat dağıtıcı gerekliler (YouTube gibi) olağan kurala bağlı */
     fun niyetNow(pkg: String): Boolean {
+        if (Vicdan.on) return false
         if (!niyet(pkg)) return false
         val m = Policy.current().mode
         if (m.id == Db.PRAYER_MODE || m.id == Db.SILENCE_MODE) return false
@@ -72,12 +73,14 @@ object Oturum {
 
     /** Şu an kısıtlı bir saat mi (odak, iş/ders, sabah, yatmadan önce; serbest saat değil)? */
     fun focusNow(): Boolean {
+        if (Vicdan.on) return false
         val m = Policy.current().mode
         return m.id != 0 && (m.block.isNotEmpty() || m.friction.isNotEmpty())
     }
 
     /** Uyku, namaz ve sessizlikte akıllı oturum yok: olağan kurallar geçerli. */
     fun strictNow(): Boolean {
+        if (Vicdan.on) return false
         val m = Policy.current().mode
         return Policy.isSleep(m) || m.id == Db.PRAYER_MODE || m.id == Db.SILENCE_MODE
     }

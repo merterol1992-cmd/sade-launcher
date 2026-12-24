@@ -968,6 +968,7 @@ object Smart {
 
     /** Hafta dolunca arka planda yeni planı hazırlar. */
     fun weeklyIfDue(ctx: Context) {
+        if (Vicdan.on) return          // plan beklemede: engelsiz haftaya göre kademe değişmesin
         if (Plan.phase != 2 || current == null) return
         // onaylanmamış haftalık kontrol eskimesin: üç günde bir güncel kullanımla yeniden hazırlanır
         pendingPlan?.let { if (System.currentTimeMillis() - it.optLong("at") < 3 * 86_400_000L) return }

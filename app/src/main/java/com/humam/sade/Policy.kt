@@ -154,6 +154,7 @@ object Policy {
     }
 
     fun decide(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Decision {
+        if (Vicdan.on) return Vicdan.decide(ctx, pkg, now)
         val d0 = decideRaw(ctx, pkg, now)
         // rahat hafta ("silesim geliyor"): kişinin kendi kapalıları bekletmeli olur; veli ve "her zaman engelli" kuralları kalır
         val d = if (d0 is Decision.Block && Rahat.active && !d0.tasks && d0.reason != Veli.NEW_APP && !d0.reason.startsWith("İlk ") && !Db.cfg(pkg).block)
@@ -207,6 +208,13 @@ object Policy {
         val workLeft = Db.workCap > 0 && Db.workCap - Stats.workUsedTotal(ctx) / 60_000 > 0
         // iş/ders oturumu: çıkıp 3 dk'dan uzun kalınca biter (eskiden süre bitene kadar sorulmadan açılıyordu)
         if (workable && Db.isWork(pkg) && Db.sessionActive(pkg, now)) return Decision.Allow
+        // işi sosyal medya olan: uyku saatinde de yalnız iş için, gecede en çok 20 dk
+        if (Medya.night(pkg, a.mode) && (pkg in a.mode.block || pkg in a.mode.friction)) {
+            if (Db.isWork(pkg) && Db.sessionActive(pkg, now)) return Decision.Allow
+            val nl = Medya.nightLeft(a.until)
+            if (nl > 0 && workLeft) return Decision.Friction(false, workOnly = true, reason = "Uyku saati: iş için bu gece $nl dk kaldı.")
+            return Decision.Block("Uyku saati: bu gecenin iş süresi doldu.", a.until)
+        }
         if (a.mode.id == Db.SILENCE_MODE && kind != Auto.NONE) {
             val why = "${a.mode.name}. ${untilText(a.until)}".trim()
             if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")

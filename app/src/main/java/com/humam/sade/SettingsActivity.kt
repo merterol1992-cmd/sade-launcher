@@ -292,7 +292,7 @@ class SettingsActivity : PageActivity() {
                 orientation = LinearLayout.VERTICAL
                 addView(label(if (planned) "Planım" else "Akıllı planlama", 19f))
                 val pend = Plan.pending() != null
-                addView(label(if (!planned) "Birkaç soruyla sana özel takvim  ›" else "${Plan.week}. hafta · kademe ${Smart.stage}/3 · şu an: ${Policy.current().mode.name}" +
+                addView(label(if (Vicdan.on) "Engeller kapalı" + (if (planned) " · planın beklemede" else "") else if (!planned) "Birkaç soruyla sana özel takvim  ›" else "${Plan.week}. hafta · kademe ${Smart.stage}/3 · şu an: ${Policy.current().mode.name}" +
                     if (pend) "\nHaftalık kontrol hazır  ›" else "  ›", 14f, if (pend && planned) Look.accent else Look.gray))
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(yardim("plan"))
@@ -319,6 +319,9 @@ class SettingsActivity : PageActivity() {
             navRowAction("Hikâyem", "Günün kısa özeti") { startActivity(Intent(this, StoryActivity::class.java)) }
         }
         hubGroup("kural", "Kurallar", "Hangi uygulama ne zaman, bekleme ekranı, PIN") {
+            navRowAction(if (Vicdan.on) "Akıllı plan ve engeller: kapalı" else "Akıllı plan ve engeller: açık",
+                if (Vicdan.on) "Her şey serbest, yalnız hatırlatma ekranı çıkar · dokun: geri aç" else "Dokun: engelleri kapat, yalnız hatırlatsın") { Vicdan.sor(this) { recreate() } }
+            navRowAction("İşim sosyal medya" + if (Medya.on) ": günde ${Medya.dk} dk" else "", if (Medya.on) "İş için Reels, Shorts izlerken uyarılmazsın" else "Reels, Shorts izlemen gerekiyorsa") { medyaSor() }
             navRow("Uygulamalarım", "Hangisi serbest, hangisi bekler", "apps")
             navRow("Bekleme ekranı", "Zikir, niyet, sayaç, görev kilidi", "gate")
             navRow("Kategoriler", "Sosyal, video, oyun: kural ve hak", "cats")
@@ -540,6 +543,17 @@ class SettingsActivity : PageActivity() {
     }
 
     // ================================================================ özellikler
+
+    /** Kapatmak anında; açmak gevşetmedir, PIN ya da onay ister */
+    private fun medyaSor() {
+        val opts = Medya.SURE.map { "Günde $it dk" } + if (Medya.on) listOf("Kapat: işim sosyal medya değil") else emptyList()
+        choose("İşin için günde ne kadar kısa video izlemen gerekiyor?", opts) { w ->
+            if (w == Medya.SURE.size) { Medya.on = false; recreate(); return@choose }
+            val v = Medya.SURE[w]; val ac = { Medya.dk = v; Medya.on = true; recreate() }
+            if (Medya.on && v <= Medya.dk) ac()
+            else looseConfirm("Günde $v dk iş videosu", "Uygulamayı \"İş · içerik\" ya da \"İşim var\" diyerek açınca Reels ve Shorts bu süre dolana kadar uyarılmaz, kapatılmaz. Uyku saatinde uygulama yine kapalı; iş için gecede en çok ${Medya.NIGHT} dk.") { ac() }
+        }
+    }
 
     private fun gatePage() {
         title("Bekleme ekranı", "bekleme")
