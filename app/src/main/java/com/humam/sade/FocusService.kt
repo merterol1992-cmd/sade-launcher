@@ -589,10 +589,12 @@ class FocusService : AccessibilityService() {
         reelLast = now
         reelN++
         val work = Db.isWork(pkg)
-        // işi sosyal medya olan: iş oturumunda günlük süresi dolana kadar uyarı ve kapatma yok, kısa video sayısına da girmez
-        if (Medya.on && !Vicdan.on && (work || (Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now))) {
-            if (Medya.usedSec() < Medya.dk * 60 || Policy.isSleep(Policy.current().mode)) { Medya.watch(gap); return }
-            if (Db.flagStr("medyaDoldu") != Db.today()) { Db.setFlagStr("medyaDoldu", Db.today()); showNudge("Bugünkü iş videosu süren doldu (${Medya.dk} dk)."); return }
+        // işi sosyal medya olan: yalnız iş oturumunda, turlarla. Tur açıkken uyarı yok, kısa video sayısına da girmez
+        if (Medya.on && !Vicdan.on && work) when (Medya.watch(gap, now)) {
+            Medya.Tur.ACIK -> return
+            Medya.Tur.AZ_KALDI -> { showNudge("Turun bitmesine 2 dk var. Bulduğunu kaydet."); return }
+            Medya.Tur.SIMDI_BITTI -> { showNudge(Medya.bittiText()); return }
+            Medya.Tur.KAPALI -> {}
         }
         Db.logInc("reels"); Db.logInc("rl:$pkg")
         // engeller kapalı: kapatma yok, arada bir hatırlatma

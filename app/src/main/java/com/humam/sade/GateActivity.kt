@@ -105,7 +105,7 @@ class GateActivity : BaseActivity() {
         val work = !nightMsg && isWorkIntent(choice) && Db.workCap > 0
         val mins = if (nightMsg) Kapi.nightMsgMins(pkg)       // gece mesajlaşma: kısa
             else if (Oturum.unknownBrowser(this, pkg) && Oturum.focusNow()) intArrayOf(1, 3, 5)   // sitesi okunamayan tarayıcı: en çok 5 dk
-            else if (work && medyaGece) intArrayOf(5, 10, 20)
+            else if (work && medyaGece) intArrayOf(5, 10, 10)
             else if (work) intArrayOf(30, 60, 120) else if (over != null) intArrayOf(5, 10, 15) else intArrayOf(2, 5, 15)
         val workLeft = if (work) workLeftMin() else 0
         durationBtns.forEachIndexed { i, b ->
@@ -113,13 +113,14 @@ class GateActivity : BaseActivity() {
             b.tag = m
             b.text = if (nightFree) "Gir" else if (nightPure) "Kısaca yaz · $m dk" else if (m >= 60) "${m / 60} sa" else "$m dk"
             if (nightPure) b.visibility = if (i == 1) android.view.View.VISIBLE else android.view.View.GONE
+            if (medyaGece && work) b.visibility = if (i < 2) android.view.View.VISIBLE else android.view.View.GONE
             val ok = ready && (!work || m <= workLeft || (i == 0 && workLeft > 0))
             b.isEnabled = ok
             b.setTextColor(if (ok) Look.fg else Look.dim)
         }
         workInfo?.let { w ->
             w.visibility = if (work) android.view.View.VISIBLE else android.view.View.GONE
-            w.text = if (medyaGece) "Uyku saatinde iş için gecede en çok ${Medya.NIGHT} dk. Kalan: $workLeft dk."
+            w.text = if (medyaGece) "Uyku saatinde iş için gecede bir kez, en çok ${Medya.NIGHT} dk. Kalan: $workLeft dk."
             else if (workLeft > 0) "İş/ders oturumu: süre günlük ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkından düşmez. Bugün kalan iş/ders hakkı: ${Usage.fmt(workLeft * 60_000L)}."
             else "Bugünkü iş/ders hakkın doldu (${Db.workCap} dk)."
         }
@@ -530,7 +531,7 @@ class GateActivity : BaseActivity() {
         setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
     }
 
-    /** Engeller kapalıyken: sayaç, süre ve zikir şartı yok; gerçek, bir hatırlatma ve iki düğme */
+    /** Molada: süre seçimi ve zikir şartı yok; gerçek, bir hatırlatma ve iki düğme */
     private fun vicdanGate(name: String) {
         val count = Db.openCount(pkg); val used = if (Usage.granted(this)) Usage.todayMs(this, pkg) else -1L
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(28), dp(40), dp(28), dp(28)); rootBg(opaque = true) }
@@ -549,8 +550,13 @@ class GateActivity : BaseActivity() {
                 Db.logInc("cancel"); Etki.cancel(pkg); Db.setFlagInt("cancelTotal", Db.flagInt("cancelTotal") + 1)
                 val n = Db.logDay(Db.today()).optInt("cancel"); thanks(Nasihat.leave(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
             } }, LinearLayout.LayoutParams(-1, dp(58)))
-        box.addView(label("Yine de gir", 17f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(16), 0, dp(10))
+        // yalnız mesaj davranışı değiştirmiyor; kısa ve her girişte uzayan gecikme değiştiriyor
+        var sn = Vicdan.bekle(count)
+        val gir = label("Yine de gir · $sn", 17f, Look.dim)
+        handler.postDelayed(object : Runnable { override fun run() { sn--; if (sn > 0) { gir.text = "Yine de gir · $sn"; handler.postDelayed(this, 1000) } else { gir.text = "Yine de gir"; gir.setTextColor(Look.gray) } } }, 1000)
+        box.addView(gir.apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(16), 0, dp(10))
             setOnClickListener {
+                if (sn > 0) return@setOnClickListener
                 buzz(); val now = System.currentTimeMillis()
                 Db.closeWorkSession(pkg, now); Db.setSession(pkg, 0L, 0L); Db.setWork(pkg, false)      // eski oturumun süresi ve sayacı kalmasın
                 Vicdan.enter(pkg, now); Db.incOpen(pkg); Db.logInc("open"); Etki.enter(pkg)

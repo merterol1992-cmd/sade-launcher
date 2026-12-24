@@ -141,6 +141,7 @@ object Koc {
     private fun evaluate(ctx: Context, current: String?, fgSince: Long, now: Long) {
         stateDay()
         runCatching { Yol.init(ctx); Yol.autoKaza() }
+        if (!mutedToday && !Db.silenceActive) runCatching { Vicdan.bitisMesaji(ctx) }.getOrNull()?.let { (t, m) -> send(ctx, "mola", false, t, m) }
         val c = Calendar.getInstance()
         val min = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
         // dikkat dağıtıcıda ve uygulama gerçekten açık kalabiliyorsa (mod onu zaten kapatıyorsa uyarı gereksiz)
