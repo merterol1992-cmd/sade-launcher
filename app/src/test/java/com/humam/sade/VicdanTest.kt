@@ -129,7 +129,10 @@ class VicdanTest : DbTestBase() {
         Db.logInc("x"); assertEquals(273, Db.logDay(f.format(c.time)).optInt("alan39"))
         val once = Db.logDay(Db.today()); val a = System.nanoTime(); repeat(20_000) { Db.logDay(Db.today()).optInt("x") }; val oku = (System.nanoTime() - a) / 1_000_000
         val b = System.nanoTime(); repeat(20) { Db.logToplu { repeat(6) { n -> Db.logInc("t$n") } } }; val yaz = (System.nanoTime() - b) / 1_000_000 / 20
-        println("PERF log 400 gun: 20000 okuma ${oku} ms, kaydirma basina yazim ${yaz} ms")
+        // eski yöntem: her okumada ve her artışta baştan çözüp bütününü yazmak
+        val sp = ctx.getSharedPreferences(prefAdi(), 0); val e0 = System.nanoTime(); repeat(50) { org.json.JSONObject(sp.getString("log", "{}")!!).optJSONObject(Db.today()) }; val eOku = (System.nanoTime() - e0) / 50_000
+        val e1 = System.nanoTime(); repeat(10) { repeat(6) { org.json.JSONObject(sp.getString("log", "{}")!!).toString() } }; val eYaz = (System.nanoTime() - e1) / 1_000_000 / 10
+        java.io.File("build/ekran").apply { mkdirs() }.resolve("perf.txt").writeText("PERF kayit ${g.toString().length / 1024} KB | okuma eski ${eOku} us, yeni ${oku * 1000 / 20_000} us | kaydirma yazimi eski ${eYaz} ms, yeni ${yaz} ms\n")
         assertTrue("okuma $oku ms", oku < 2000); assertEquals(20, Db.logDay(Db.today()).optInt("t5")); assertEquals("eski görüntü değişmez", 0, once.optInt("t5"))
         assertTrue(ctx.getSharedPreferences(prefAdi(), 0).getString("log", "")!!.contains("\"t5\":20"))
     }
