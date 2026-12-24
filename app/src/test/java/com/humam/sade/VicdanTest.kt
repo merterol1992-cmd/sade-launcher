@@ -110,6 +110,17 @@ class VicdanTest : DbTestBase() {
         } finally { Oturum.browserSet = null; Oturum.browserFor = null }
     }
 
+    @Test fun reelsGeriSayimi() {
+        val z = Reels.Iz(); val s = 1000L; val t = 1_000_000L
+        assertEquals(0L, z.video(t)); assertTrue(z.acik); assertEquals(10 * s, z.video(t + 10 * s))
+        assertEquals("görülmeden 'yok'a güvenilmez", 0L, z.bak(t + 14 * s, false)); z.bak(t + 18 * s, false); assertTrue(z.acik)
+        assertEquals(10 * s, z.bak(t + 20 * s, true)); assertEquals(4 * s, z.bak(t + 24 * s, true))
+        z.bak(t + 28 * s, false); assertTrue("tek bakışta kapanmaz", z.acik); assertEquals(0L, z.bak(t + 32 * s, false)); assertFalse(z.acik); assertEquals(0L, z.gecen(t + 60 * s))
+        assertEquals("kaydırmadan girince de başlar", 0L, z.bak(t + 100 * s, true)); assertTrue(z.acik)
+        z.bak(t + 120 * s, null); assertTrue(z.acik); assertEquals("bilinmiyorsa 90 sn sonra kapanır", 90 * s, z.bak(t + 200 * s, null)); assertFalse(z.acik)
+        z.video(t); assertEquals(5 * s, z.kapat(t + 5 * s)); assertFalse(z.acik)
+    }
+
     @Test fun reelsSuresi() {
         repeat(70) { Db.logInc(if (it < 30) "reelsIs" else "reels") }
         val l = { Db.logDay(Db.today()) }; assertEquals(70, Reels.adet(l())); assertEquals("ölçüm yokken 20 sn", 1_400_000L, Reels.sureMs(l()))

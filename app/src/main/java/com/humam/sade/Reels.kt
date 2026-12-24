@@ -171,7 +171,36 @@ object Reels {
         if (id.isNullOrEmpty()) return false
         val s = id.substringAfter(":id/").lowercase()
         if (seen.size < 4) seen += s
-        return keys(pkg).any { s.contains(it) }
+        return keys(pkg).any { s.contains(it) }.also { if (it) sonAd = id }
+    }
+    /** Son tanınan kısa video bölümünün tam adı: ekranda durup durmadığı bununla sorulur */
+    var sonAd: String? = null
+        private set
+
+    /** Kısa video bölümü şu an ekranda mı; bilinemiyorsa null */
+    fun ekranda(pkg: String, root: AccessibilityNodeInfo?, ad: String, screenH: Int): Boolean? {
+        if (root == null || ad.isEmpty() || root.packageName?.toString() != pkg) return null
+        return runCatching { root.findAccessibilityNodeInfosByViewId(ad).orEmpty().any { n -> val r = android.graphics.Rect(); n.getBoundsInScreen(r); n.isVisibleToUser && r.height() >= screenH * 0.6 } }.getOrNull()
+    }
+
+    /**
+     * Akışta mı, dışında mı (medyacının Reels geri sayımı). İki kaynak: kaydırılan video ve birkaç saniyede bir ekrana bakış.
+     * Ekranda bir kez olsun görülmüşse "yok" cevabına güvenilir ve iki bakışta kapanır; görülemiyorsa son işaretten [Medya.TEK] sonra kapanır.
+     * Dönen değer: hesaba yazılacak süre (ms).
+     */
+    class Iz {
+        var acik = false; private set
+        private var at = 0L; private var yok = 0; private var gordu = false
+        fun gecen(now: Long): Long = if (acik) (now - at).coerceIn(0L, Medya.TEK) else 0L
+        fun video(now: Long): Long { val ms = gecen(now); acik = true; at = now; yok = 0; return ms }
+        fun bak(now: Long, gorunur: Boolean?): Long = when {
+            gorunur == true -> { gordu = true; video(now) }
+            !acik -> 0L
+            gorunur == false && gordu -> { if (++yok >= 2) acik = false; 0L }
+            now - at >= Medya.TEK -> kapat(now)
+            else -> 0L
+        }
+        fun kapat(now: Long): Long { val ms = gecen(now); acik = false; yok = 0; return ms }
     }
 
     private val ADVICE = listOf(

@@ -509,6 +509,35 @@ class FocusService : AccessibilityService() {
     private var reelIdx = -1
     private var reelLast = 0L
     private val reelHiz = ArrayDeque<Long>()      // son videolarda geçen süreler
+    private val iz = Reels.Iz()                   // medyacı: akışta mı
+    private var izAt = 0L
+    /** Medyacının iş oturumu mu (Reels geri sayımı burada işler) */
+    private fun medyaIs(pkg: String) = Medya.gerekli(pkg) && Db.isWork(pkg) && !Vicdan.tam
+    private fun izBasladi() { if (Medya.leftMs() > 0) showNudge("Reels geri sayımın başladı: ${Medya.leftMin()} dk") else showNudge(Medya.bittiText()) }
+
+    /** Birkaç saniyede bir: Reels bölümü ekranda mı? Süre akışta işler, çıkınca iş sayacına dönülür. */
+    private fun izBak(pkg: String, now: Long) {
+        if (now - izAt < 4000 || rootAsking) return
+        izAt = now
+        val ad = if (pkg.contains("youtube")) "$pkg:id/reel_recycler" else Db.flagStr("reelAd_$pkg")
+        val h = resources.displayMetrics.heightPixels
+        rootAsking = true
+        rootExec.execute {
+            val g = if (ad.isEmpty()) null else runCatching { Reels.ekranda(pkg, rootInActiveWindow, ad, h) }.getOrNull()
+            handler.post {
+                rootAsking = false
+                if (current != pkg || !medyaIs(pkg)) return@post
+                val once = iz.acik; val t = System.currentTimeMillis(); val ms = iz.bak(t, g)
+                if (ms > 0) when (Medya.watch(ms)) {
+                    Medya.Tur.AZ_KALDI -> showNudge("İş için Reels süren bitiyor: 2 dk. Bulduğunu kaydet.")
+                    Medya.Tur.SIMDI_BITTI -> showNudge(Medya.bittiText())
+                    else -> {}
+                }
+                if (!once && iz.acik) izBasladi()
+                if (once && !iz.acik && reelLast > 0L) { Reels.sureYaz(t - reelLast); reelLast = 0L }
+            }
+        }
+    }
     private var reelYavas = false                 // bu girişte "yavaşla" dendi mi
     private var balon: android.widget.TextView? = null
     private val balonGizle = Runnable { balon?.animate()?.alpha(0f)?.setDuration(500)?.withEndAction { balonKaldir() }?.start() }
@@ -639,17 +668,19 @@ class FocusService : AccessibilityService() {
         val work = Db.isWork(pkg)
         // medyacı, işini yaptığı uygulamada "İş" diyerek girdi: günlük Reels süresi işler
         if (work && Medya.gerekli(pkg) && !Vicdan.tam) {
-            val t = Medya.watch(gap)
+            Reels.sonAd?.let { a -> if (!pkg.contains("youtube") && a.startsWith("$pkg:") && Db.flagStr("reelAd_$pkg") != a) Db.setFlagStr("reelAd_$pkg", a) }
+            val yeni = !iz.acik
+            val t = Medya.watch(iz.video(now))
             Db.logInc("reelsIs"); Db.logInc("rw:$pkg"); balonGoster(Reels.toplam())
             when (t) {
-                Medya.Tur.ACIK -> reelsAra(pkg, true)
+                Medya.Tur.ACIK -> if (yeni) izBasladi() else reelsAra(pkg, true)
                 Medya.Tur.AZ_KALDI -> showNudge("İş için Reels süren bitiyor: 2 dk. Bulduğunu kaydet.")
                 Medya.Tur.SIMDI_BITTI -> showNudge(Medya.bittiText())
                 Medya.Tur.KAPALI -> if (reelN <= 1) showNudge(Medya.bittiText()) else {     // mesajdan açılan tek video serbest
                     Db.logInc("reelsKick")
                     Db.closeWorkSession(pkg, now); Db.setSession(pkg, now - 1, now - 1); Db.setGrant(pkg, 0L); Db.setOverPass(pkg, 0L); Db.setWork(pkg, false)
                     if (Oturum.isLight(pkg)) Oturum.expire(pkg)
-                    reelWarnAt = 0L; reelN = 0; reelLast = 0L
+                    reelWarnAt = 0L; reelN = 0; reelLast = 0L; iz.kapat(now)
                     kick(GateActivity.reelsInfo(this, pkg, true).putExtra("kickMedya", true))
                 }
             }
@@ -696,7 +727,8 @@ class FocusService : AccessibilityService() {
     private fun markLeft(pkg: String, now: Long) {
         if (pkg == packageName) return
         // akıştan çıkış: son videoda geçen süre de iş için Reels süresine yazılır
-        if (pkg == current && reelLast > 0L) { Reels.sureYaz(now - reelLast); if (Db.isWork(pkg) && Medya.gerekli(pkg) && !Vicdan.tam) Medya.ekle(now - reelLast); reelLast = 0L }
+        if (pkg == current && reelLast > 0L) { Reels.sureYaz(now - reelLast); reelLast = 0L }
+        if (iz.acik) { val ms = iz.kapat(now); if (medyaIs(pkg)) Medya.ekle(ms) }
         if (Db.sessionEnd(pkg) > now && Db.sessionLeft(pkg) == 0L) {
             Db.setSessionLeft(pkg, now)
             if (Db.isWork(pkg)) Db.closeWorkSession(pkg, now)      // dışarıdaki süre iş sayılmaz
@@ -928,13 +960,6 @@ class FocusService : AccessibilityService() {
         return tcVal + (now - tcAt)
     }
 
-    /** Medyacı: iş için Reels süresinden kalan; yalnız akıştayken azalır */
-    private fun medyaText(pkg: String, now: Long): String {
-        if (!Medya.gerekli(pkg) || Vicdan.tam) return ""
-        val s = (Medya.leftMs() - if (reelLast > 0L) (now - reelLast).coerceIn(0L, Medya.TEK) else 0L).coerceAtLeast(0L) / 1000
-        return if (s <= 0) "  ·  Reels bitti" else String.format(java.util.Locale.US, "  ·  Reels %d:%02d", s / 60, s % 60)
-    }
-
     private fun updateCounter(): Boolean {
         val pkg = current
         val warning = pkg != null && warnPkg == pkg && warnUntil > System.currentTimeMillis()
@@ -957,15 +982,20 @@ class FocusService : AccessibilityService() {
         // oturum varsa kalan süre gösterilir (çıkıp girince sayaç sıfırdan başlıyor gibi görünmesin)
         val rem = if (end > now && start in 1 until end) (end - now) / 1000 else -1L
         val remText = if (rem >= 0) String.format(java.util.Locale.US, "%d:%02d kaldı", rem / 60, rem % 60) else ""
+        // medyacı akıştayken yalnız Reels geri sayımı görünür; iş süresi arkada işler, çıkınca kalanından sürer
+        if (medyaIs(pkg)) izBak(pkg, now)
+        val reels = if (iz.acik && medyaIs(pkg)) { val s = (Medya.leftMs() - iz.gecen(now)).coerceAtLeast(0L) / 1000
+            if (s <= 0) "Reels süren bitti" else String.format(java.util.Locale.US, "Reels  ·  %d:%02d kaldı", s / 60, s % 60) } else null
         val text = when {
             warning -> "${((warnUntil - now) / 1000) + 1} sn sonra kapanacak"
             rem >= 0 && !work -> remText + today
-            rem >= 0 && work -> "iş/ders  ·  $remText" + medyaText(pkg, now)
+            reels != null -> reels
+            rem >= 0 && work -> "iş/ders  ·  $remText"
             work -> "iş/ders  ·  " + String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit
             else -> String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
         }.let { full ->
             // dokununca kısa görünüm: yalnızca süre
-            if (Db.flag("counterCompact") && !warning) (if (rem >= 0) remText else String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)) else full
+            if (Db.flag("counterCompact") && !warning && reels == null) (if (rem >= 0) remText else String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)) else full
         }
         val tv = counter ?: try {
             val v = android.widget.TextView(this).apply {
