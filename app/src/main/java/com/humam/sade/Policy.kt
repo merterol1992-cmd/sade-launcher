@@ -352,6 +352,9 @@ object Policy {
         val inMode = when { pkg in a.mode.block -> 2; pkg in a.mode.friction -> 1; else -> 0 }
         out += ("Mod: ${a.mode.name} ($src)" + untilText(a.until).let { if (it.isEmpty()) "" else ", $it" } +
             " · bu uygulama " + arrayOf("serbest", "bekletmeli", "kapalı")[inMode] + ".") to inMode
+        if (Medya.gerekli(pkg)) out += "Gerekli: medyacı olduğun için. Beklemeden \"İş / Boş vakit\" sorar." to 0
+        else if (Smart.neededNow(pkg)) out += ("Gerekli işaretli" + if (k == Auto.NONE) "." else ", ama ${Auto.kindName(k).lowercase(tr)} sayıldığı için girerken \"Ne için açıyorsun?\" sorar.") to (if (k == Auto.NONE) 0 else 1)
+        else if (runCatching { pkg in Smart.profile.needed }.getOrDefault(false)) out += "Gerekli işaretli, ama yalnız iş/ders saatinde; şu an o saat değil." to 1
         if (a.mode.id == Db.SILENCE_MODE && k != Auto.NONE) out += "Sessizlik/Sohbet: dikkat dağıtıcılar kapalı." to 2
         if (k != Auto.NONE || c.friction || pkg in a.mode.friction) {
             val yl = runCatching { YolBugun.openLocks(ctx) }.getOrDefault(emptyList())
@@ -370,7 +373,7 @@ object Policy {
         } else out += "Günlük hak: yok." to 0
         if (k != Auto.NONE) {
             val kn = Auto.kindName(k).lowercase(tr)
-            when (Db.catRule(k)) { 2 -> out += "Kategori ($kn): kapalı." to 2; 1 -> out += "Kategori ($kn): bekletmeli." to 1 }
+            when (Db.catRule(k)) { 2 -> out += "Kategori ($kn): kapalı." to 2; 1 -> out += ("Kategori ($kn): bekletmeli." + if (c.cat >= 0) " Türünü elle seçmişsin." else "") to 1 }
             val cl = catLimit(k)
             if (cl > 0) {
                 val used = Stats.catTodayMs(ctx, k) / 60_000

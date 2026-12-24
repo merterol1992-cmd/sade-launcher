@@ -90,6 +90,13 @@ class VicdanTest : DbTestBase() {
         Db.logInc("reels"); Db.logInc("reelsIs"); assertEquals("iş ve boş vakit birlikte sayılır", 2, Reels.toplam())
     }
 
+    @Test fun tarayiciSosyalSayilmaz() {
+        val ch = "com.android.chrome"; val e = AppEntry("Chrome", ch, android.content.ComponentName(ch, "x"), android.os.Process.myUserHandle(), false, 0L, android.content.pm.ApplicationInfo.CATEGORY_SOCIAL)
+        assertEquals(Auto.NONE, Auto.kind(e)); plan(); Smart.profile = Smart.profile.also { it.needed.add(ch) }
+        assertTrue("gerekli Chrome bekletilmez", d(ch) is Policy.Decision.Allow); assertTrue(Policy.explain(ctx, ch).any { it.first == "Gerekli işaretli." })
+        Db.edit(ch) { it.cat = Auto.SOCIAL }; assertTrue(Policy.explain(ctx, ch).any { it.first.contains("Türünü elle") })
+    }
+
     @Test fun reelsSuresi() {
         repeat(70) { Db.logInc(if (it < 30) "reelsIs" else "reels") }
         val l = { Db.logDay(Db.today()) }; assertEquals(70, Reels.adet(l())); assertEquals("ölçüm yokken 20 sn", 1_400_000L, Reels.sureMs(l()))

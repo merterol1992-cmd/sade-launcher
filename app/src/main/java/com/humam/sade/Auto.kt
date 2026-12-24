@@ -103,6 +103,7 @@ object Auto {
 
     fun kind(e: AppEntry): Int {
         if (e.pkg in NEVER || isPhoneComm(e.pkg)) return NONE
+        if (e.pkg in Oturum.BROWSERS) return NONE      // tarayıcı kendini "sosyal" tanıtsa da sosyal medya değildir; içindeki siteler ayrı izlenir
         if (e.pkg in AI_PKGS) return AI
         if (e.pkg in SOCIAL_PKGS || e.pkg in AI_COMPANION_PKGS) return SOCIAL
         if (e.pkg in VIDEO_PKGS) return VIDEO
