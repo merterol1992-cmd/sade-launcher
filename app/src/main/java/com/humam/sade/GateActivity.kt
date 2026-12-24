@@ -532,7 +532,7 @@ class GateActivity : BaseActivity() {
     }
 
     /** Plan yoksa neden beklediğini söyler, dokununca kurar */
-    private fun planLine(): TextView? = if (!Plansiz.aktif) null else label(Plansiz.NEDEN + "  Planımı kur  ›", 14f, Look.accent).apply {
+    private fun planLine(): TextView? = if (!Plansiz.aktif) null else label(Plansiz.NEDEN + " · kur ›", 14f, Look.accent).apply {
         setPadding(0, dp(8), 0, dp(2))
         setOnClickListener { buzz(); startActivity(Intent(this@GateActivity, SmartActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
     }

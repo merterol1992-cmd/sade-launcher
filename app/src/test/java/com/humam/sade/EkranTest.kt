@@ -465,13 +465,24 @@ class EkranTest : DbTestBase() {
     @Test fun plansizEkran() {
         prepare(); val ig = "com.instagram.android"
         val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, ig, null, false)).setup().get(); idle(300); shot(a, "plansiz_bekleme")
-        assertTrue(texts(a.window.decorView).contains("Planımı kur"))
+        assertTrue(texts(a.window.decorView).contains("Planın yok, hepsi bekletmeli"))
         val b = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false)).setup().get(); idle(300); shot(b, "plansiz_tarayici")
         assertTrue(texts(b.window.decorView).contains("Bir bakıp çıkacağım"))
         Db.setFlag("hub_kural", true); val s = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); shot(s, "ayarlar_plansiz")
         fun et(v: View): android.widget.EditText? = if (v is android.widget.EditText) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { et(v.getChildAt(it)) } else null
         et(s.window.decorView)!!.setText("medyacı"); idle(300); assertTrue(findText(s.window.decorView, "Ben medyacıyım") != null)
         et(s.window.decorView)!!.setText("mola"); idle(300); shot(s, "arama_mola"); assertTrue(findText(s.window.decorView, "Mola ver") != null)
+        // kurulum sorusunda medyacı ve Reels hakkı
+        val old = Apps.cache; Db.setFlag("planTanitim", true)
+        val p = Robolectric.buildActivity(SmartActivity::class.java).setup().get(); idle(300)
+        Apps.cache = listOf(AppEntry("Instagram", ig, android.content.ComponentName(ig, "x"), android.os.Process.myUserHandle(), false, 0L))
+        try {
+            val git = p.javaClass.getDeclaredMethod("go", Int::class.javaPrimitiveType).apply { isAccessible = true }
+            git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("Ben medyacıyım")); assertTrue(!Medya.on)
+            Medya.sec(p, 20) { git.invoke(p, 4) }; idle(300); assertTrue(Medya.on && texts(p.window.decorView).contains("Reels hakkı"))
+            fun sv(v: View): android.widget.ScrollView? = if (v is android.widget.ScrollView) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { sv(v.getChildAt(it)) } else null
+            sv(p.window.decorView)!!.let { it.scrollTo(0, 100000) }; idle(300); shot(p, "plan_medyaci")
+        } finally { Apps.cache = old }
         Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Plansiz.sor(s); idle(300)
         val dl = org.robolectric.shadows.ShadowDialog.getLatestDialog(); assertTrue(dl != null && dl.isShowing); assertEquals(Db.today(), Db.flagStr("planSorGun"))
     }

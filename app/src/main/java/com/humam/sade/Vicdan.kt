@@ -112,7 +112,7 @@ object Vicdan {
 object Plansiz {
     val aktif: Boolean get() = !Policy.elTakvim && Smart.current == null
     fun bekler(pkg: String): Boolean = pkg in Oturum.BROWSERS && aktif
-    const val NEDEN = "Planın yok: bu yüzden hepsi bekletmeli."
+    const val NEDEN = "Planın yok, hepsi bekletmeli"
 
     /** Ana ekranda günde bir kez */
     fun sor(a: Activity) {
