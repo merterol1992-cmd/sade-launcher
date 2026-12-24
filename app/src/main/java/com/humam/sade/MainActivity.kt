@@ -415,7 +415,7 @@ class MainActivity : BaseActivity() {
             }, LinearLayout.LayoutParams(dp(64), dp(60)))
             addView(label(kisa, 12f, Look.fg).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(2), dp(4), dp(2), 0) }, LinearLayout.LayoutParams(MATCH, WRAP))
         } else LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = cardBg(16); setPadding(dp(14), dp(12), dp(14), dp(12)); minimumHeight = dp(96)
+            orientation = LinearLayout.VERTICAL; background = cardBg(16); setPadding(dp(14), dp(12), dp(14), dp(12)); minimumHeight = dp(106)
             addView(ImageView(this@MainActivity).apply { setImageDrawable(ToolIcon(this@MainActivity, Ev.simge(k)).apply { color = renk }) }, LinearLayout.LayoutParams(dp(24), dp(24)))
             addView(label(i.ad, 15.5f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(8), 0, 0) })
             if (i.alt.isNotEmpty()) addView(label(i.alt, 12f, Look.gray).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(1), 0, 0) })

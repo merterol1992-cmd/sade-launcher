@@ -181,7 +181,7 @@ class Duzen(private val a: Activity, private val k: Kaynak) : ScrollView(a) {
         tag = id; contentDescription = ad
         val b = a.dp(if (cerceve) 12 else 0)
         if (cerceve) background = GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(0); setStroke(a.dp(1), Look.dim, a.dp(5).toFloat(), a.dp(4).toFloat()) }
-        addView(ic, FrameLayout.LayoutParams(MP, W).apply { setMargins(b, b, if (cerceve) a.dp(40) else b, b) })
+        addView(ic, FrameLayout.LayoutParams(MP, W).apply { setMargins(b, b, if (cerceve && id != "uygulama" && id != "arac") a.dp(40) else b, b) })
         addView(FrameLayout(a).apply {
             contentDescription = "$ad: kaldır"
             addView(a.label("−", 17f, Look.bg).apply { gravity = Gravity.CENTER; includeFontPadding = false; background = KartPage.round(a, 11, Look.fg) }, FrameLayout.LayoutParams(a.dp(22), a.dp(22), Gravity.TOP or Gravity.END).apply { setMargins(0, a.dp(if (cerceve) 9 else 1), a.dp(if (cerceve) 9 else 1), 0) })
@@ -207,7 +207,7 @@ class Duzen(private val a: Activity, private val k: Kaynak) : ScrollView(a) {
                         addView(kutu(v, key, n, false) { if (uyg) Ev.uygulamaYaz(Ev.uygulamalar() - key) else Ev.aracYaz(Ev.secili() - key); ciz() }) }
                     onSira = { s -> if (uyg) Ev.uygulamaYaz(s + (Ev.uygulamalar() - s.toSet())) else Ev.aracYaz(s) }
                 }, LinearLayout.LayoutParams(MP, W))
-                addView(if (uyg) satir(hap("+ Uygulama") { uygulamaSec() }, hap(Look.FAV_STYLES[Look.favStyle]) { Db.favStyleRaw = (Look.favStyle + 1) % Look.FAV_STYLES.size; Look.load(); ciz() }.apply { contentDescription = "Görünümü değiştir: $text" })
+                addView(if (uyg) satir(hap("+ Uygulama") { uygulamaSec() }, hap("Görünüm: " + listOf("Kart", "Izgara", "Liste")[Look.favStyle.coerceIn(0, 2)]) { Db.favStyleRaw = (Look.favStyle + 1) % Look.FAV_STYLES.size; Look.load(); ciz() }.apply { contentDescription = "Görünümü değiştir: $text" })
                     else satir(hap("+ Araç") { aracSec() }, hap("Görünüm: " + Ev.STIL[Ev.stil]) { Ev.stil = 1 - Ev.stil; ciz() }))
             }
             "vakit" -> a.label(k.yazi(id), 14f)
