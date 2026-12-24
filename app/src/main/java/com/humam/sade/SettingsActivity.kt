@@ -331,7 +331,7 @@ class SettingsActivity : PageActivity() {
             navRow("Modlar ve yeni gün", "Saatleri plan belirler; elle başlattığın modlar", "limits")
             navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Gevşetmeyi PIN'e bağla", "security")
             navRow("Gençler için kurulum", "Yaşa göre hazır ayar", "genc")
-            navRowAction("Ben medyacıyım", if (Medya.on) "Reels hakkı günde ${Medya.dk} dk · bugün ${Medya.usedSec() / 60} dk" else "İş için Reels, Shorts'a bakman gerekiyorsa") { Medya.sor(this) { recreate() } }
+            navRowAction("Ben medyacıyım", if (Medya.on) "Reels hakkı · bugün ${Medya.used()} / ${Medya.hak()} video" else "İş için Reels, Shorts'a bakman gerekiyorsa") { Medya.sor(this) { recreate() } }
             navRowAction(Vicdan.ad(), Vicdan.durum()) { Vicdan.sor(this) { recreate() } }
         }
         hubGroup("gorunum", "Görünüm", "Tema, yazı, ana ekran, söz kartı") {

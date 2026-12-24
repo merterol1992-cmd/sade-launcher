@@ -479,7 +479,7 @@ class EkranTest : DbTestBase() {
         try {
             val git = p.javaClass.getDeclaredMethod("go", Int::class.javaPrimitiveType).apply { isAccessible = true }
             git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("Ben medyacıyım")); assertTrue(!Medya.on)
-            Medya.sec(p, 20) { git.invoke(p, 4) }; idle(300); assertTrue(Medya.on && texts(p.window.decorView).contains("Reels hakkı"))
+            Medya.sec(p, 40) { git.invoke(p, 4) }; idle(300); assertTrue(Medya.on && texts(p.window.decorView).contains("Reels hakkı"))
             fun sv(v: View): android.widget.ScrollView? = if (v is android.widget.ScrollView) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { sv(v.getChildAt(it)) } else null
             sv(p.window.decorView)!!.let { it.scrollTo(0, 100000) }; idle(300); shot(p, "plan_medyaci")
         } finally { alan.set(Apps, old) }

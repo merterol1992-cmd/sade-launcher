@@ -62,7 +62,7 @@ class VicdanTest : DbTestBase() {
     }
 
     @Test fun medyaGecedeTekTur() {
-        uyku(); Medya.ac(180); assertEquals("üst sınır", 30, Medya.dk)
+        uyku(); Medya.ac(180); assertEquals("üst sınır", 60, Medya.adet)
         val f = d(); assertTrue(f is Policy.Decision.Friction && f.workOnly)
         Medya.addNight(5); assertEquals(5, Medya.nightLeft()); Medya.addNight(5); assertTrue(d() is Policy.Decision.Block)
         Db.setSession(IG, now(), now() + 5 * MIN); Db.setWork(IG, true); assertTrue("başlamış iş oturumu sürer", d() is Policy.Decision.Allow)
@@ -70,13 +70,15 @@ class VicdanTest : DbTestBase() {
     }
 
     @Test fun medyaTurlari() {
-        Medya.ac(20); var t = now()
-        fun izle(n: Int): List<Medya.Tur> = (1..n).map { t += 30_000; Medya.watch(30_000, t) }
-        val a = izle(20)                                                         // 20 × 30 sn = 10 dk
-        assertEquals(1, a.count { it == Medya.Tur.AZ_KALDI }); assertEquals(Medya.Tur.SIMDI_BITTI, a.last()); assertEquals(600, Medya.usedSec())
-        assertEquals("ara dolmadan yeni tur yok", Medya.Tur.KAPALI, izle(1)[0])
-        t += Medya.ARA * MIN; assertEquals(Medya.Tur.ACIK, izle(1)[0]); izle(19); assertEquals("günlük süre doldu", 0, Medya.leftMin())
-        t += Medya.ARA * MIN; assertEquals(Medya.Tur.KAPALI, izle(1)[0])
-        Medya.watch(500_000, t); assertEquals("uzun ara izleme sayılmaz", 1200, Medya.usedSec())
+        Medya.ac(40); var t = now()
+        fun kaydir(n: Int): List<Medya.Tur> = (1..n).map { t += 1000; Medya.watch(t) }        // hızlı kaydırma da sayılır
+        val a = kaydir(20)
+        assertEquals(1, a.count { it == Medya.Tur.AZ_KALDI }); assertEquals(Medya.Tur.SIMDI_BITTI, a.last()); assertEquals(20, Medya.used())
+        assertEquals("ara dolmadan yeni tur yok", Medya.Tur.KAPALI, kaydir(1)[0]); assertEquals("kapalıyken hak düşmez", 20, Medya.used())
+        t += Medya.ARA * MIN; assertEquals(Medya.Tur.SIMDI_BITTI, kaydir(20).last()); assertEquals("günlük hak doldu", 0, Medya.left())
+        t += Medya.ARA * MIN; assertEquals(Medya.Tur.KAPALI, kaydir(1)[0])
+        plan(); Vicdan.basla(Vicdan.BIR); assertEquals("molada iki katı", 40, Medya.left())
     }
+
+    @Test fun medyaEskiDakikadanGecer() { Db.setFlagInt("medyaDk", 10); assertEquals(20, Medya.adet); Db.setFlagInt("medyaDk", 30); assertEquals(60, Medya.adet) }
 }

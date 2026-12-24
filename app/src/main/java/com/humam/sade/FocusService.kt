@@ -587,18 +587,25 @@ class FocusService : AccessibilityService() {
     }
 
     private fun countReel(pkg: String, now: Long) {
-        val gap = now - reelLast
         reelLast = now
         reelN++
         val work = Db.isWork(pkg)
         val md = Policy.current().mode
-        val odak = work || Oturum.isLight(pkg) || (md.id != 0 && (pkg in md.friction || pkg in md.block || pkg in Reels.strict()))
-        // medyacı: bekletmeli saatte de odakta da Reels hakkı, turlarla (uykuda yalnız iş oturumu). Tur açıkken uyarı yok, kısa video sayısına da girmez
-        if (Medya.on && !Vicdan.tam && odak && (work || !Policy.isSleep(md))) when (Medya.watch(gap, now)) {
+        // medyacı: her saatte kaydırılan video sayısı (uykuda yalnız iş oturumu). Tur açıkken uyarı yok, kısa video sayısına da girmez
+        if (Medya.on && !Vicdan.tam && (work || !Policy.isSleep(md))) when (Medya.watch(now)) {
             Medya.Tur.ACIK -> return
-            Medya.Tur.AZ_KALDI -> { showNudge("Turun bitmesine 2 dk var. Bulduğunu kaydet."); return }
+            Medya.Tur.AZ_KALDI -> { showNudge("5 video kaldı. Bulduğunu kaydet."); return }
             Medya.Tur.SIMDI_BITTI -> { showNudge(Medya.bittiText()); return }
-            Medya.Tur.KAPALI -> {}
+            Medya.Tur.KAPALI -> {
+                Db.logInc("reels"); Db.logInc("rl:$pkg")
+                if (reelN <= 1) { showNudge(Medya.bittiText()); return }     // mesajdan açılan tek video serbest; kaydırma yok
+                Db.logInc("reelsKick")
+                Db.closeWorkSession(pkg, now); Db.setSession(pkg, now - 1, now - 1); Db.setGrant(pkg, 0L); Db.setOverPass(pkg, 0L)
+                if (work) Db.setWork(pkg, false)
+                if (Oturum.isLight(pkg)) Oturum.expire(pkg)
+                reelWarnAt = 0L; reelN = 0
+                kick(GateActivity.reelsInfo(this, pkg, work)); return
+            }
         }
         Db.logInc("reels"); Db.logInc("rl:$pkg")
         if (Vicdan.tam) return
