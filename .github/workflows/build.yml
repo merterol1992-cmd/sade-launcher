@@ -82,11 +82,13 @@ jobs:
           PLAY_KEY_ALIAS: ${{ secrets.PLAY_KEY_ALIAS }}
           PLAY_KEY_PASS: ${{ secrets.PLAY_KEY_PASS }}
         run: |
-          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/play.keystore"; export PLAY_KEYSTORE_FILE="$RUNNER_TEMP/play.keystore"; fi
+          # dördü de yoksa imzasız derlenir; eksik olan adıyla yazılır (deneme sürümü bundan etkilenmez)
+          EKSIK=""; [ -n "$KS" ] || EKSIK="$EKSIK PLAY_KEYSTORE_B64"; for a in PLAY_STORE_PASS PLAY_KEY_ALIAS PLAY_KEY_PASS; do [ -n "${!a}" ] || EKSIK="$EKSIK $a"; done
+          if [ -z "$EKSIK" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/play.keystore"; export PLAY_KEYSTORE_FILE="$RUNNER_TEMP/play.keystore"; fi
           gradle bundleRelease -Pplay --no-daemon
           unzip -p app/build/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml | strings | grep -m3 "sadecetelefon"
-          if [ -n "$KS" ]; then cp app/build/outputs/bundle/release/app-release.aab SadeceTelefon-Play-$VER.aab; echo "play: imzalı"
-          else echo "::warning::PLAY_KEYSTORE_B64 yok: Play AAB derlendi ama imzasız, sürüme eklenmedi"; fi
+          if [ -z "$EKSIK" ]; then cp app/build/outputs/bundle/release/app-release.aab SadeceTelefon-Play-$VER.aab; echo "play: imzalı"
+          else echo "::warning::eksik:$EKSIK. Play AAB derlendi ama imzasız, sürüme eklenmedi"; fi
 
       - uses: actions/upload-artifact@v4
         with:
