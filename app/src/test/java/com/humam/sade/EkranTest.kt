@@ -416,7 +416,7 @@ class EkranTest : DbTestBase() {
     @Test fun kartOyunu() {
         prepare(); Kart.resetForTest(); val d = Kart.addReady("erkeksahabe", ctx)!!; val l = d.cards.take(7).map { d to it }
         l.forEach { Kart.answer(it.second, 0) }
-        OyunActivity.start(ctx, l); val a = Robolectric.buildActivity(OyunActivity::class.java).setup().get(); idle(300)
+        val bos = Robolectric.buildActivity(Bos::class.java).setup().get(); OyunActivity.start(bos, l); val a = Robolectric.buildActivity(OyunActivity::class.java).setup().get(); idle(300)
         val v = { a.window.decorView }; fun tag(t: String) = v().findViewWithTag<View>(t)
         shot(a, "oyun_esles")
         tag("sol0").performClick(); tag("sag1").performClick(); idle(700)                          // yanlış: ikisi de açık kalır
@@ -431,7 +431,7 @@ class EkranTest : DbTestBase() {
         assertTrue(findText(v(), "3 / 5") != null); assertTrue("bugün bilinse de listede kalır", Kart.weak(l[0].second)); assertEquals(5, Db.logDay(Db.today()).optInt("kartSerbest"))
         shot(a, "oyun_bitti"); findText(v(), "Sıradaki 2 kart")!!.performClick(); idle(); assertTrue(findText(v(), "Eşleştir") != null)
         // Arapça deste
-        val ar = Kart.addReady("gunluk", ctx)!!; OyunActivity.start(ctx, ar.cards.take(5).map { ar to it })
+        val ar = Kart.addReady("gunluk", ctx)!!; OyunActivity.start(bos, ar.cards.take(5).map { ar to it })
         val b = Robolectric.buildActivity(OyunActivity::class.java).setup().get(); idle(300); shot(b, "oyun_arapca")
     }
 
