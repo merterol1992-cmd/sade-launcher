@@ -924,6 +924,13 @@ class FocusService : AccessibilityService() {
         return tcVal + (now - tcAt)
     }
 
+    /** Medyacı: iş için Reels süresinden kalan; yalnız akıştayken azalır */
+    private fun medyaText(pkg: String, now: Long): String {
+        if (!Medya.gerekli(pkg) || Vicdan.tam) return ""
+        val s = (Medya.leftMs() - if (reelLast > 0L) (now - reelLast).coerceIn(0L, Medya.TEK) else 0L).coerceAtLeast(0L) / 1000
+        return if (s <= 0) "  ·  Reels bitti" else String.format(java.util.Locale.US, "  ·  Reels %d:%02d", s / 60, s % 60)
+    }
+
     private fun updateCounter(): Boolean {
         val pkg = current
         val warning = pkg != null && warnPkg == pkg && warnUntil > System.currentTimeMillis()
@@ -949,7 +956,7 @@ class FocusService : AccessibilityService() {
         val text = when {
             warning -> "${((warnUntil - now) / 1000) + 1} sn sonra kapanacak"
             rem >= 0 && !work -> remText + today
-            rem >= 0 && work -> "iş/ders  ·  $remText"
+            rem >= 0 && work -> "iş/ders  ·  $remText" + medyaText(pkg, now)
             work -> "iş/ders  ·  " + String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit
             else -> String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60) + limit + today
         }.let { full ->

@@ -113,7 +113,7 @@ object Konusma {
         val hit = Hitap.word().let { if (it.isEmpty()) "" else ", $it" }
         if (Vicdan.acik) {
             text(a, c, Vicdan.kisa(), 15f, Look.accent, 0)
-            c.addView(a.label("Erken bitir  ›", 14f, Look.accent).apply { setPadding(0, 0, 0, a.dp(10)); setOnClickListener { a.buzz(); Vicdan.bitir(); reload() } })
+            c.addView(a.label("${Vicdan.BASLAT}  ›", 14f, Look.accent).apply { setPadding(0, 0, 0, a.dp(10)); setOnClickListener { a.buzz(); Vicdan.geriAc(a) { reload() } } })
         }
         fun go(s: Int) { step = s; shownAt = System.currentTimeMillis(); reload() }
         when (step) {

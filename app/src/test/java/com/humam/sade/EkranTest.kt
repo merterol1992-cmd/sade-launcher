@@ -461,6 +461,18 @@ class EkranTest : DbTestBase() {
         z.trimOn = false; assertEquals(dar, sol())
     }
 
+    /** Plan kapalıyken ana ekranda ve Muhasebe'de "Planı şimdi başlat" */
+    @Test fun araBitirme() {
+        prepare(); Vicdan.basla(Vicdan.TAM)
+        val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(600); shot(m, "ara_ana")
+        val tv = findText(m.window.decorView, Vicdan.kisa() + "\n" + Vicdan.BASLAT + "  ›"); assertTrue(tv != null && tv.isShown)
+        tv!!.performClick(); idle(300); assertTrue("önce sorar", Vicdan.tam)
+        (org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.AlertDialog).getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick(); idle(300); assertTrue(!Vicdan.acik)
+        Vicdan.basla(Vicdan.TAM); val h = Robolectric.buildActivity(MuhasebeActivity::class.java).setup().get()
+        repeat(40) { if (!texts(h.window.decorView).contains(Vicdan.BASLAT)) { Thread.sleep(50); idle(100) } }
+        shot(h, "ara_muhasebe"); assertTrue(texts(h.window.decorView).contains(Vicdan.BASLAT)); Vicdan.bitir()
+    }
+
     /** Plan yokken bekleme ekranları, ayar araması, plan sorusu */
     @Test fun plansizEkran() {
         prepare(); val ig = "com.instagram.android"

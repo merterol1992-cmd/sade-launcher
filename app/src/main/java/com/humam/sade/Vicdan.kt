@@ -79,8 +79,16 @@ object Vicdan {
         return "Ara bitti, planın geri geldi" to if (Usage.granted(ctx) && b - s > DAY) "Sosyal medya, video ve oyun: arada günde $m dk, önceki hafta $o dk." else "Plan kaldığı yerden sürüyor."
     }
 
+    const val BASLAT = "Planı şimdi başlat"
+    /** Arayı erken bitirir. Hak ayda bir olduğu için yanlış dokunuşla yanmasın: bir kez sorulur. */
+    fun geriAc(a: Activity, done: () -> Unit) {
+        if (!acik) { done(); return }
+        Pencere(a).setTitle(if (Smart.current == null) "Kurallar yeniden başlasın mı?" else "Plan şimdi başlasın mı?").setMessage("${if (tam) "Kapalı kalma" else "Mola"} süren daha bitmedi: ${kalanText()} var. Şimdi başlatırsan kalan süre geri gelmez.")
+            .setNegativeButton("Vazgeç", null).setPositiveButton("Başlat") { _, _ -> bitir(); a.toast(if (Smart.current == null) "Kurallar yeniden geçerli" else "Planın yeniden geçerli"); done() }.show()
+    }
+
     fun sor(a: Activity, done: () -> Unit) {
-        if (acik) { bitir(); a.toast("Planın yeniden geçerli"); done(); return }
+        if (acik) { geriAc(a, done); return }
         if (Db.pinOn) { a.toast("Veli PIN'i açıkken mola verilemez"); return }
         // Kararlı'da 24 saat dolduysa ikinci onay aynı satırdan verilir
         Kapi.pending()?.let { p -> if (p.kind == "mola" && p.ready()) { Kapi.confirmPending(a, done); return } }

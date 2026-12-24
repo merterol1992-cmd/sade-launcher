@@ -704,12 +704,13 @@ class MainActivity : BaseActivity() {
         yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }.apply { visibility = View.GONE }
         // keşif ipucu: dokun → ilgili yere git · uzun bas → bir daha gösterme
         tipTv = small(status, 13f, Look.accent) {
+            if (Vicdan.acik) { Vicdan.geriAc(this) { refreshStatus() }; return@small }
             IlkHafta.today(this)?.let { it.open(this); return@small }
             val t = Tips.ALL.firstOrNull { it.id == tipId } ?: return@small
             Tips.dismiss(t.id); t.act(this)
         }.apply {
             maxLines = 2
-            setOnLongClickListener { IlkHafta.today(this@MainActivity)?.let { IlkHafta.skip(it.id) } ?: tipId?.let { Tips.dismiss(it) }; buzz(); toast("Bu ipucu bir daha çıkmayacak"); refreshStatus(); true }
+            setOnLongClickListener { if (Vicdan.acik) return@setOnLongClickListener true; IlkHafta.today(this@MainActivity)?.let { IlkHafta.skip(it.id) } ?: tipId?.let { Tips.dismiss(it) }; buzz(); toast("Bu ipucu bir daha çıkmayacak"); refreshStatus(); true }
         }
         tipPad = intArrayOf(tipTv.paddingLeft, tipTv.paddingTop, tipTv.paddingRight, tipTv.paddingBottom)
         clockRow.addView(status, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -961,14 +962,15 @@ class MainActivity : BaseActivity() {
         notifTv.visibility = View.GONE
         yolTv.visibility = View.GONE
         // ilk hafta: ipucu yerine günün kurulum adımı, belirgin
-        val adim = runCatching { IlkHafta.today(this) }.getOrNull()
-        val tip = if (adim != null || IlkHafta.active()) null else runCatching { Tips.today(this) }.getOrNull()
+        val ara = Vicdan.acik      // plan kapalıyken ipucunun yerinde: planı şimdi başlat
+        val adim = if (ara) null else runCatching { IlkHafta.today(this) }.getOrNull()
+        val tip = if (ara || adim != null || IlkHafta.active()) null else runCatching { Tips.today(this) }.getOrNull()
         tipId = tip?.id
-        tipTv.visibility = if (tip == null && adim == null) View.GONE else View.VISIBLE
-        tipTv.text = if (adim != null) "Bugünün adımı\n${adim.text}  ›" else if (tip == null) "" else "İpucu: ${tip.text}  ›"
-        tipTv.maxLines = if (adim != null) 3 else 2
-        tipTv.background = if (adim != null) KartPage.round(this, 14, KartPage.soft(Look.accent, 28), Look.accent) else null
-        if (adim != null) tipTv.setPadding(dp(12), dp(9), dp(12), dp(9)) else tipTv.setPadding(tipPad[0], tipPad[1], tipPad[2], tipPad[3])
+        tipTv.visibility = if (tip == null && adim == null && !ara) View.GONE else View.VISIBLE
+        tipTv.text = if (ara) "${Vicdan.kisa()}\n${Vicdan.BASLAT}  ›" else if (adim != null) "Bugünün adımı\n${adim.text}  ›" else if (tip == null) "" else "İpucu: ${tip.text}  ›"
+        tipTv.maxLines = if (adim != null || ara) 3 else 2
+        tipTv.background = if (adim != null || ara) KartPage.round(this, 14, KartPage.soft(Look.accent, 28), Look.accent) else null
+        if (adim != null || ara) tipTv.setPadding(dp(12), dp(9), dp(12), dp(9)) else tipTv.setPadding(tipPad[0], tipPad[1], tipPad[2], tipPad[3])
         updateDots()
         if (::pager.isInitialized && kindAt(pager.page) == P_TODAY) todayPage.refresh()
     }

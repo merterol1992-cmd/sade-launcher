@@ -102,6 +102,11 @@ class MuhasebeActivity : PageActivity() {
         val d = data ?: return
         body.removeAllViews()
         if (!Usage.granted(this)) body.addView(label("Ekran süresi için Kullanım erişimi izni gerekli (Ayarlar › Kurulum). Ahiret Yolum ve bekleme ekranı kutucukları yine çalışır.", 13f, Look.dim))
+        // ara sürüyorsa en üstte: planı tek yerden başlat
+        if (Vicdan.acik) body.addView(label("${Vicdan.kisa()}\n${Vicdan.BASLAT}  ›", 16f, Look.accent).apply {
+            setLineSpacing(0f, 1.2f); setPadding(dp(14), dp(12), dp(14), dp(12)); background = KartPage.round(this@MuhasebeActivity, 14, KartPage.soft(Look.accent, 28), Look.accent)
+            setOnClickListener { buzz(); Vicdan.geriAc(this@MuhasebeActivity) { render() } }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         // konuşma: şartlar oluşunca en başta soru ve seçenekler
         val reason = Konusma.dueReason(this)
         if (intent.getBooleanExtra("silesim", false)) { intent.removeExtra("silesim"); talk = true; Konusma.step = 3 }
@@ -122,6 +127,9 @@ class MuhasebeActivity : PageActivity() {
         if (!talk) body.addView(label("Bir sorun mu var?  ›", 16f, Look.accent).apply {
             setPadding(0, dp(26), 0, dp(4))
             setOnClickListener { buzz(); talk = true; Konusma.step = 0; render(); scroller.post { scroller.smoothScrollTo(0, 0) } }
+        })
+        if (!Vicdan.acik && !Db.pinOn) body.addView(label("Mola ver ya da planı 7 gün kapat  ›", 16f, Look.accent).apply {
+            setPadding(0, dp(14), 0, dp(4)); setOnClickListener { buzz(); Vicdan.sor(this@MuhasebeActivity) { render() } }
         })
         body.addView(label("Düzenle: sağ üstte ya da bir kutucuğa basılı tut. ${Gosterge.hidden(ORD, defHidden()).size} kutucuk daha kapalı.", 12.5f, Look.dim).apply { setPadding(0, dp(22), 0, 0) })
         body.addView(label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 13f, Look.dim).apply { setPadding(0, dp(14), 0, dp(10)) })
