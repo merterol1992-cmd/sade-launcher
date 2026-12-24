@@ -80,5 +80,7 @@ class VicdanTest : DbTestBase() {
         plan(); Vicdan.basla(Vicdan.BIR); assertEquals("molada iki katı", 40, Medya.left())
     }
 
+    @Test fun uyariKapaliykenDeSayar() { Db.featReels = false; assertFalse(Db.featReels); Medya.ac(20); assertTrue(Db.featReels) }
+
     @Test fun medyaEskiDakikadanGecer() { Db.setFlagInt("medyaDk", 10); assertEquals(20, Medya.adet); Db.setFlagInt("medyaDk", 30); assertEquals(60, Medya.adet) }
 }

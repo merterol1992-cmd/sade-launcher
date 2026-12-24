@@ -328,7 +328,7 @@ object Db {
         set(v) = putBool("featIntent", v)
     /** Kısa video (Reels, Shorts) algılama */
     var featReels: Boolean
-        get() = bool("featReels", true)
+        get() = bool("featReels", true) || Medya.on      // medyacının hakkı bu sayımla işler: uyarıyı kapatmak hakkı sınırsız yapmasın
         set(v) = putBool("featReels", v)
     /** Odakta uyarıdan sonra kaç kısa videoda kapatılır (haftalık planla değişir) */
     val reelsAfter: Int get() = flagInt("reelsAfter").let { if (it <= 0) 5 else it }

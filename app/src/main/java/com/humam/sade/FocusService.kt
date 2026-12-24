@@ -899,7 +899,7 @@ class FocusService : AccessibilityService() {
         // oturum varsa kalan süre gösterilir (çıkıp girince sayaç sıfırdan başlıyor gibi görünmesin)
         val rem = if (end > now && start in 1 until end) (end - now) / 1000 else -1L
         val remText = if (rem >= 0) String.format(java.util.Locale.US, "%d:%02d kaldı", rem / 60, rem % 60) else ""
-        val reelTxt = if (pkg in Reels.PKGS && Db.featReels) Reels.today().let { if (it > 0) "  ·  $it kısa video" else "" } else ""
+        val reelTxt = if (pkg in Reels.PKGS && Db.featReels) if (Medya.on && !Vicdan.tam) "  ·  Reels ${Medya.used()}/${Medya.hak()}" else Reels.today().let { if (it > 0) "  ·  $it kısa video" else "" } else ""
         val text = when {
             warning -> "${((warnUntil - now) / 1000) + 1} sn sonra kapanacak"
             rem >= 0 && !work -> remText + today

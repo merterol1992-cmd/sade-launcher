@@ -901,7 +901,9 @@ class GateActivity : BaseActivity() {
         }
         box.addView(label("$name kapandı", 30f).apply { typeface = Look.thin })
         box.addView(label(if (site != null) "Tarayıcıda $site açtın; bu yüzden kapattım. Gerekiyorsa uygulamasından aç, orada bekleme ekranı ve iş/ders seçeneği var." else "Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.", 18f, Look.gray).apply { setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.2f) })
+        val medya = site == null && Medya.on && !(m != null && Policy.isSleep(m) && !work)
         val why = when {
+            medya -> (if (Medya.left() <= 0) "Bugünkü Reels hakkın bitti: ${Medya.used()} / ${Medya.hak()} video. Yarın yenilenir." else "Bu tur bitti. Bugün ${Medya.used()} / ${Medya.hak()} video; yeni tur ${Medya.ARA} dk sonra.") + " Paylaşım ve mesaj için uygulamayı yeniden açabilirsin."
             work -> "Bu uygulamayı iş ya da ders için açmıştın. İşin bitince kısa videolara serbest zamanında bakarsın."
             m != null && Policy.isSleep(m) -> "Şu an uyku zamanı. Lütfen bu saatte kaydırma yapma; yarın sabah daha dinç olursun."
             m != null && m.id == Db.PRAYER_MODE -> "Şu an namaz vakti. Önce namaz; kaydırma bekleyebilir."
@@ -911,7 +913,7 @@ class GateActivity : BaseActivity() {
             setLineSpacing(0f, 1.3f); setPadding(dp(20), dp(22), dp(20), dp(22))
             background = tintBg(Look.SWATCH[7].second, 20, force = true)
         }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(22); bottomMargin = dp(14) })
-        if (site == null) box.addView(label(Reels.advice(work).substringAfter("\n\n"), 15f, Look.gray).apply { setLineSpacing(0f, 1.2f) })
+        if (site == null && !medya) box.addView(label(Reels.advice(work).substringAfter("\n\n"), 15f, Look.gray).apply { setLineSpacing(0f, 1.2f) })
         box.addView(label("Tamam", 22f).apply {
             setPadding(0, dp(28), dp(24), dp(10))
             setOnClickListener { goHome(); finish() }
