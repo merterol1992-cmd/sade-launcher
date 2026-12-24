@@ -543,7 +543,7 @@ class GateActivity : BaseActivity() {
      * Dikkat dağıtıcı gerekliler (YouTube gibi) için iş/ders hakkı ve "Boş vakit" seçeneği geçerli.
      */
     private fun lightGate(name: String) {
-        val distract = Oturum.risky(pkg)
+        val distract = Oturum.risky(pkg); val medya = Medya.gerekli(pkg)
         val t = Oturum.tFor(pkg)
         val workLeft = if (!distract) Int.MAX_VALUE else if (Db.workCap > 0) workLeftMin() else 0
         val box = LinearLayout(this).apply {
@@ -564,13 +564,14 @@ class GateActivity : BaseActivity() {
 
         // İşim var: süre seçerek
         val wc = card(workLeft > 0)
-        wc.addView(label("İşim var · gerçekten lazım", 19f))
+        wc.addView(label(if (medya) "İş · içerik" else "İşim var · gerçekten lazım", 19f))
         wc.addView(label(when {
             workLeft <= 0 -> "Bugünkü iş/ders hakkın doldu"
             rw != null -> "Önceki oturumundan $rw dk kaldı · kapatıp açmak süreyi yenilemez"
+            medya -> "Haktan düşmez · iş için Reels: " + if (Medya.leftMs() <= 0) "bugünlük bitti" else "${Medya.leftMin()} dk kaldı"
             else -> "Günlük haktan düşmez · süre bitince sorarım"
         }, 13f, Look.gray).apply { setPadding(0, dp(2), 0, dp(8)) })
-        val opts = if (distract) intArrayOf(minOf(t, workLeft)) else intArrayOf(15, 30, 60)
+        val opts = if (medya && workLeft > 15) intArrayOf(15, 30, 60).filter { it <= workLeft }.toIntArray() else if (distract) intArrayOf(minOf(t, workLeft)) else intArrayOf(15, 30, 60)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         opts.forEachIndexed { i, m0 ->
             val m = rw?.let { minOf(m0, it) } ?: m0
@@ -591,7 +592,7 @@ class GateActivity : BaseActivity() {
 
         // Bakıp çıkacağım: 5 dk; bitince kart (bırak / devam), karar kişide
         val sm = rs?.let { minOf(5, it) } ?: 5
-        box.addView(card(true).apply {
+        if (!medya) box.addView(card(true).apply {
             addView(label("Bir bakıp çıkacağım", 19f))
             addView(label(if (rs != null && sm < 5) "Önceki bakışından $sm dk kaldı" else "5 dk · bitince sorarım", 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
             setOnClickListener {
@@ -901,9 +902,9 @@ class GateActivity : BaseActivity() {
         }
         box.addView(label("$name kapandı", 30f).apply { typeface = Look.thin })
         box.addView(label(if (site != null) "Tarayıcıda $site açtın; bu yüzden kapattım. Gerekiyorsa uygulamasından aç, orada bekleme ekranı ve iş/ders seçeneği var." else "Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.", 18f, Look.gray).apply { setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.2f) })
-        val medya = site == null && Medya.on && !(m != null && Policy.isSleep(m) && !work)
+        val medya = intent.getBooleanExtra("kickMedya", false)
         val why = when {
-            medya -> (if (Medya.left() <= 0) "Bugünkü Reels hakkın bitti: ${Medya.used()} / ${Medya.hak()} video. Yarın yenilenir." else "Bu tur bitti. Bugün ${Medya.used()} / ${Medya.hak()} video; yeni tur ${Medya.ARA} dk sonra.") + " Paylaşım ve mesaj için uygulamayı yeniden açabilirsin."
+            medya -> "Bugün iş için Reels'te ${Medya.usedMin()} dk geçirdin; hakkın ${Medya.hak()} dk idi. Yarın yenilenir. Paylaşım ve mesaj için uygulamayı yeniden açabilirsin."
             work -> "Bu uygulamayı iş ya da ders için açmıştın. İşin bitince kısa videolara serbest zamanında bakarsın."
             m != null && Policy.isSleep(m) -> "Şu an uyku zamanı. Lütfen bu saatte kaydırma yapma; yarın sabah daha dinç olursun."
             m != null && m.id == Db.PRAYER_MODE -> "Şu an namaz vakti. Önce namaz; kaydırma bekleyebilir."

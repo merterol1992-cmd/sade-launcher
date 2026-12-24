@@ -62,25 +62,35 @@ class VicdanTest : DbTestBase() {
     }
 
     @Test fun medyaGecedeTekTur() {
-        uyku(); Medya.ac(180); assertEquals("üst sınır", 60, Medya.adet)
+        uyku(); Medya.ac(180); assertEquals("üst sınır", 30, Medya.dk)
         val f = d(); assertTrue(f is Policy.Decision.Friction && f.workOnly)
         Medya.addNight(5); assertEquals(5, Medya.nightLeft()); Medya.addNight(5); assertTrue(d() is Policy.Decision.Block)
         Db.setSession(IG, now(), now() + 5 * MIN); Db.setWork(IG, true); assertTrue("başlamış iş oturumu sürer", d() is Policy.Decision.Allow)
         assertFalse(Medya.night("com.whatsapp", Policy.current().mode))
     }
 
-    @Test fun medyaTurlari() {
-        Medya.ac(40); var t = now()
-        fun kaydir(n: Int): List<Medya.Tur> = (1..n).map { t += 1000; Medya.watch(t) }        // hızlı kaydırma da sayılır
-        val a = kaydir(20)
-        assertEquals(1, a.count { it == Medya.Tur.AZ_KALDI }); assertEquals(Medya.Tur.SIMDI_BITTI, a.last()); assertEquals(20, Medya.used())
-        assertEquals("ara dolmadan yeni tur yok", Medya.Tur.KAPALI, kaydir(1)[0]); assertEquals("kapalıyken hak düşmez", 20, Medya.used())
-        t += Medya.ARA * MIN; assertEquals(Medya.Tur.SIMDI_BITTI, kaydir(20).last()); assertEquals("günlük hak doldu", 0, Medya.left())
-        t += Medya.ARA * MIN; assertEquals(Medya.Tur.KAPALI, kaydir(1)[0])
-        plan(); Vicdan.basla(Vicdan.BIR); assertEquals("molada iki katı", 40, Medya.left())
+    @Test fun medyaSuresi() {
+        Medya.ac(10)
+        assertEquals(Medya.Tur.ACIK, Medya.watch(0)); val a = (1..60).map { Medya.watch(10_000) }          // 60 × 10 sn = 10 dk
+        assertEquals(1, a.count { it == Medya.Tur.AZ_KALDI }); assertEquals(Medya.Tur.SIMDI_BITTI, a.last()); assertEquals(10, Medya.usedMin()); assertEquals(Medya.Tur.KAPALI, Medya.watch(1000))
+        plan(); Vicdan.basla(Vicdan.BIR); assertEquals("molada iki katı", 10, Medya.leftMin()); Medya.watch(600_000); assertEquals("tek videoya en çok 90 sn", 690_000, Medya.usedMs())
+    }
+
+    @Test fun medyaciyaGerekli() {
+        assertFalse(Oturum.risky(IG)); Medya.ac(20, setOf(IG)); assertTrue(Oturum.risky(IG) && Oturum.niyetNow(IG)); assertFalse(Medya.gerekli("com.twitter.android"))
+        plan(); planModu(false); val f = d() as Policy.Decision.Friction; assertTrue("odakta da niyet ekranı", f.over == null && !f.workOnly)
+        Oturum.start(IG, 30, work = true, link = false); assertTrue(d() is Policy.Decision.Allow)
+        planModu(true); assertFalse("uykuda niyet ekranı yok", Oturum.niyetNow(IG))
+        Medya.acArg("d30|a.b,c.d"); assertEquals(setOf("a.b", "c.d"), Medya.apps); assertEquals(30, Medya.dk); Medya.acArg("40"); assertEquals("eski istek video sayısıydı", 20, Medya.dk)
+    }
+
+    @Test fun reelsAraUyari() {
+        assertTrue(Reels.hizli(List(10) { 1500L })); assertFalse(Reels.hizli(List(10) { 9000L })); assertFalse(Reels.hizli(List(9) { 500L }))
+        assertEquals(null, Reels.soru(19, true)); assertTrue(Reels.soru(20, true)!!.contains("Aradığını buldun mu")); assertTrue(Reels.soru(40, false) != null)
+        Db.logInc("reels"); Db.logInc("reelsIs"); assertEquals("iş ve boş vakit birlikte sayılır", 2, Reels.toplam())
     }
 
     @Test fun uyariKapaliykenDeSayar() { Db.featReels = false; assertFalse(Db.featReels); Medya.ac(20); assertTrue(Db.featReels) }
 
-    @Test fun medyaEskiDakikadanGecer() { Db.setFlagInt("medyaDk", 10); assertEquals(20, Medya.adet); Db.setFlagInt("medyaDk", 30); assertEquals(60, Medya.adet) }
+    @Test fun medyaEskiSayidanGecer() { Db.setFlagInt("medyaAdet", 60); Db.setFlagInt("medyaDk", 10); assertEquals(30, Medya.dk); Medya.dk = 10; assertEquals(10, Medya.dk) }
 }

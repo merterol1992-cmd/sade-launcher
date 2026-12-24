@@ -133,7 +133,7 @@ object Smart {
     fun workNow(): Boolean { val c = java.util.Calendar.getInstance()
         return runCatching { grid(effectiveProfile(), Policy.dayIndex(c))[c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)] == T_WORK }.getOrDefault(false) }
     /** Uygulama şu an gerekli mi: "yalnız iş/ders saatinde" işaretliler o saat dışında olağan kurala uyar */
-    fun neededNow(pkg: String): Boolean = runCatching { val p = profile; pkg in p.needed && (pkg !in p.needWork || !p.hasWork || workNow()) }.getOrDefault(false)
+    fun neededNow(pkg: String): Boolean = Medya.gerekli(pkg) || runCatching { val p = profile; pkg in p.needed && (pkg !in p.needWork || !p.hasWork || workNow()) }.getOrDefault(false)
 
     fun logBlock(pkg: String) {
         val a = runCatching { JSONArray(Db.flagStr("blockLog").ifEmpty { "[]" }) }.getOrDefault(JSONArray())

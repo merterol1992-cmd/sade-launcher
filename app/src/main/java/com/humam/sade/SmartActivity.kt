@@ -321,15 +321,21 @@ class SmartActivity : BaseActivity() {
         if (Apps.cache.any { it.pkg in Reels.PKGS }) {
             space(18)
             option("Ben medyacıyım", "İşim için Reels, Shorts izlemem gerekiyor", Medya.on, multi = true) {
-                if (Medya.on) { Medya.on = false; render() } else Medya.sec(this, 40) { render() }
+                if (Medya.on) { Medya.on = false; render() } else if (Smart.current != null || Db.pinOn) Medya.sor(this) { render() } else { Medya.ac(20, Medya.ilk()); render() }
             }
             if (Medya.on) {
                 space(8)
-                label2("Reels hakkı: iş için günde kaç video?")
+                label2("İşini hangisinde yapıyorsun?")
+                if (Smart.current != null || Db.pinOn) option(Medya.adlar(), "Değiştir", true) { Medya.sor(this) { render() } }
+                else Medya.adaylar().forEach { e ->
+                    option(e.sysLabel, null, e.pkg in Medya.apps, multi = true) { val s = if (e.pkg in Medya.apps) Medya.apps - e.pkg else Medya.apps + e.pkg; if (s.isEmpty()) toast("En az bir uygulama seç") else { Medya.apps = s; render() } }
+                }
+                space(8)
+                label2("İş için Reels'te günde ne kadar?")
                 val mr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                Medya.SAYI.forEach { m -> mr.addView(chip("$m video", Medya.adet == m) { Medya.sec(this, m) { render() } }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) }) }
+                Medya.SURE.forEach { m -> mr.addView(chip("$m dk", Medya.dk == m) { Medya.kur(this, m, Medya.apps) { render() } }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) }) }
                 body.addView(mr)
-                note("Süre değil, kaydırdığın video sayılır; serbest, bekletmeli ve odak saatinde aynı hak. ${Medya.TUR} videoluk turlar, arada ${Medya.ARA} dk. Uyku saatinde kapalı; gerçek iş için gecede en çok ${Medya.NIGHT} dk.", Look.gray)
+                note("Seçtiklerin gerekli sayılır: beklemeden \"İş / Boş vakit\" sorar. İşte geçen süre yukarıdaki haktan düşmez; boş vakitte olağan hakkın geçerlidir. Uyku saatinde kapalı; gerçek iş için gecede en çok ${Medya.NIGHT} dk.", Look.gray)
                 body.addView(label("Kaydırmadan nasıl bulurum?  ›", 15f, Look.accent).apply { setPadding(0, dp(10), 0, dp(4)); setOnClickListener { buzz(); Medya.yollar(this@SmartActivity) } })
             }
         }

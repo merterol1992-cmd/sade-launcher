@@ -128,40 +128,54 @@ object Plansiz {
 }
 
 /**
- * "Ben medyacıyım": Reels, Shorts için günlük hak. Süreyle değil, kaydırılan video SAYISIYLA ölçülür: hızlı kaydırmak hakkı uzatmasın.
- * Her saatte aynı sayaç işler (serbest, bekletmeli, odak); uykuda yalnız iş için gecede tek kısa tur.
- * Turlarla verilir: tur en çok [TUR] video, aralarında [ARA] dk, günde en çok [MAX]. Hak bitince bir kez daha kaydıran uygulamadan çıkarılır.
+ * "Ben medyacıyım": işini yaptığı uygulamalar ([apps]) kendiliğinden gerekli sayılır; nefesli bekleme yerine "İş / Boş vakit" sorulur.
+ * "İş" oturumunda Reels, Shorts akışında geçen süre günde en çok [dk] dakikadır ([MAX]); dolunca bir kez daha kaydıran uygulamadan çıkarılır.
+ * Boş vakit herkesle aynıdır: olağan sosyal medya hakkı. Uykuda yalnız iş için, gecede tek kısa tur.
  */
 object Medya {
-    const val MAX = 60; const val TUR = 20; const val ARA = 45; const val NIGHT = 10
-    val SAYI = intArrayOf(20, 40, 60)
+    const val MAX = 30; const val NIGHT = 10
+    /** Tek videoya en çok bu kadar süre yazılır: akıştan mesaja geçiş her zaman görülemez */
+    const val TEK = 90_000L
+    val SURE = intArrayOf(10, 20, 30)
+    private const val IG = "com.instagram.android"
     var on: Boolean
         get() = Db.flag("medya")
         set(v) { Db.setFlag("medya", v); runCatching { FocusService.poke() } }
-    /** Günlük video sayısı (eski sürümde dakikaydı: 10/20/30 dk → 20/40/60) */
-    var adet: Int
-        get() = (Db.flagInt("medyaAdet").takeIf { it > 0 } ?: (Db.flagInt("medyaDk") * 2).takeIf { it > 0 } ?: 40).coerceIn(TUR, MAX)
-        set(v) = Db.setFlagInt("medyaAdet", v.coerceIn(TUR, MAX))
+    /** Günlük Reels süresi (dk). 1.2.79-80'de video sayısıydı: 20/40/60 → 10/20/30 dk */
+    var dk: Int
+        get() = ((Db.flagInt("medyaAdet") / 2).takeIf { it > 0 } ?: Db.flagInt("medyaDk").takeIf { it > 0 } ?: 20).coerceIn(10, MAX)
+        set(v) { Db.setFlagInt("medyaAdet", 0); Db.setFlagInt("medyaDk", v.coerceIn(10, MAX)) }
+    /** İşini yaptığı uygulamalar */
+    var apps: Set<String>
+        get() = Db.flagStr("medyaApps").split(',').filter { it.isNotEmpty() }.toSet().ifEmpty { setOf(IG) }
+        set(v) = Db.setFlagStr("medyaApps", v.joinToString(","))
+    fun gerekli(pkg: String): Boolean = on && pkg in apps
 
-    fun used(): Int = Db.logDay(Db.today()).optInt("medyaN")
-    /** Bugünkü hak (1 ya da 7 günlük molada iki katı) */
-    fun hak(): Int = adet * Vicdan.kat
-    fun left(): Int = (hak() - used()).coerceAtLeast(0)
+    fun usedMs(): Int = Db.logDay(Db.today()).optInt("medyaMs")
+    fun usedMin(): Int = usedMs() / 60_000
+    /** Bugünkü hak, dk (molada iki katı) */
+    fun hak(): Int = dk * Vicdan.kat
+    fun leftMs(): Int = (hak() * 60_000 - usedMs()).coerceAtLeast(0)
+    fun leftMin(): Int = (leftMs() + 59_999) / 60_000
+    fun ekle(ms: Long) = ms.coerceIn(0L, TEK).toInt().let { if (it > 0) Db.logAdd("medyaMs", it) }
 
     enum class Tur { ACIK, AZ_KALDI, SIMDI_BITTI, KAPALI }
-    /** Akışta yeni bir video açıldı */
-    fun watch(now: Long = System.currentTimeMillis()): Tur {
-        val p = Db.flagStr("medyaTurN").split('|'); var n = p.getOrNull(0)?.toIntOrNull() ?: 0; val son = p.getOrNull(1)?.toLongOrNull() ?: 0L
-        if (now - son >= ARA * 60_000L || now < son) n = 0
-        if (n >= TUR || left() <= 0) return Tur.KAPALI
-        n++
-        Db.logInc("reelsIs"); Db.logInc("medyaN"); Db.setFlagStr("medyaTurN", "$n|$now")
-        val kalan = minOf(TUR - n, left())
-        return when (kalan) { 0 -> Tur.SIMDI_BITTI; 5 -> Tur.AZ_KALDI; else -> Tur.ACIK }
+    /** İş oturumunda yeni bir videoya geçildi. gap: önceki videoda geçen süre */
+    fun watch(gap: Long): Tur {
+        val once = leftMs(); if (once <= 0) return Tur.KAPALI
+        ekle(gap); val son = leftMs()
+        return if (son <= 0) Tur.SIMDI_BITTI else if (once > 120_000 && son <= 120_000) Tur.AZ_KALDI else Tur.ACIK
     }
-    fun bittiText() = if (left() <= 0) "Bugünkü Reels hakkın doldu (${hak()} video). Bir daha kaydırırsan kapanır." else "Tur bitti ($TUR video). Bir daha kaydırırsan kapanır. Yeni tur $ARA dk sonra."
+    fun bittiText() = "Bugünkü iş için Reels süren doldu (${hak()} dk). Bir daha kaydırırsan kapanır."
 
-    fun night(pkg: String, mode: Mode): Boolean = on && Db.workCap > 0 && Reels.watched(pkg) && Policy.isSleep(mode)
+    fun adlar(): String = apps.joinToString { p -> Apps.cache.firstOrNull { it.pkg == p }?.sysLabel ?: if (p == IG) "Instagram" else p.substringAfterLast('.') }
+    /** Seçilebilecek uygulamalar: yüklü sosyal medya ve video; kısa videolular önce */
+    fun adaylar(): List<AppEntry> = Apps.cache.filter { Auto.kindOf(it.pkg) == Auto.SOCIAL || Auto.kindOf(it.pkg) == Auto.VIDEO }.distinctBy { it.pkg }
+        .sortedWith(compareBy({ it.pkg != IG }, { it.pkg !in Reels.PKGS }, { it.sysLabel }))
+    /** İlk seçim: Instagram yüklüyse o, değilse ilk kısa videolu uygulama */
+    fun ilk(): Set<String> = adaylar().let { l -> (l.firstOrNull { it.pkg == IG } ?: l.firstOrNull())?.let { setOf(it.pkg) } ?: setOf(IG) }
+
+    fun night(pkg: String, mode: Mode): Boolean = gerekli(pkg) && Db.workCap > 0 && Policy.isSleep(mode)
     /** Gece kaydı uykunun bitiş saatine bağlıdır: gece yarısı geçince hak yenilenmez */
     private fun nk(until: Long?) = ((until ?: System.currentTimeMillis()) / 3_600_000L).toString()
     fun nightLeft(until: Long? = Policy.current().until): Int {
@@ -174,23 +188,29 @@ object Medya {
         "Rakibin sayfasına doğrudan git" to "Akışa değil profiline gir, son 9 videosuna bak. Beş firmanın adını bir nota yaz; sıradaki işin bellidir.",
         "Akım seslerini listeden bul" to "TikTok Creative Center, akım olan sesleri ve videoları liste hâlinde gösterir. Instagram'da profesyonel hesabın varsa panelindeki öneri bölümüne bak.",
         "Kaydedilenler klasörü aç" to "Beğendiğini \"Kaydet\" ile klasöre at. Çekim günü akışa değil klasöre bak.",
-        "Tura soruyla gir" to "\"Kafe videolarında ilk iki saniye nasıl açılıyor?\" gibi. Cevabı bulunca tur biter.")
+        "Akışa soruyla gir" to "\"Kafe videolarında ilk iki saniye nasıl açılıyor?\" gibi. Cevabı bulunca çık.")
 
-    /** Açma ve kapatma. Açmak ve süreyi artırmak gevşetmedir: planı olanda tempoya göre bekletir. */
+    /** Açma ve değiştirme. Açmak, süre ya da uygulama eklemek gevşetmedir: planı olanda tempoya göre bekletir. */
     fun sor(a: Activity, done: () -> Unit) {
         Kapi.pending()?.let { p -> if (p.kind == "medya" && p.ready()) { Kapi.confirmPending(a, done); return } }
-        val opts = SAYI.map { "Günde $it video · ${it / TUR} tur" } + "Kaydırmadan nasıl bulurum?" + if (on) listOf("Kapat: medyacı değilim") else emptyList()
-        a.choose("Reels hakkı: iş için günde kaç video?\nÇoğu iş için 1-2 kısa tur yeter.", opts) { w ->
-            if (w == SAYI.size) { yollar(a); return@choose }
-            if (w > SAYI.size) { on = false; done(); return@choose }
-            sec(a, SAYI[w], done)
+        if (!on) { sorApps(a, ilk()) { s -> sorDk(a) { v -> kur(a, v, s, done) } }; return }
+        a.choose("Ben medyacıyım\nİş için Reels: bugün ${usedMin()} / ${hak()} dk", listOf("Reels süresi: günde $dk dk", "Uygulamalar: ${adlar()}", "Kaydırmadan nasıl bulurum?", "Kapat: medyacı değilim")) { w ->
+            when (w) { 0 -> sorDk(a) { v -> kur(a, v, apps, done) }; 1 -> sorApps(a, apps) { s -> kur(a, dk, s, done) }; 2 -> yollar(a); else -> { on = false; done() } }
         }
     }
-    /** Sayıyı seçer; ilk kurulumda gevşetilecek plan yoktur, hemen uygulanır */
-    fun sec(a: Activity, v: Int, done: () -> Unit) {
-        if ((on && v <= adet) || (Smart.current == null && !Db.pinOn)) { ac(v); done(); return }
-        Kapi.permanent(a, "Reels hakkı: günde $v video", "Reels ve Shorts'ta günde $v video kaydırabilirsin: $TUR videoluk turlar, aralarında $ARA dk. Hak bitince bir daha kaydırırsan uygulama kapanır; paylaşım ve mesaj için yeniden açabilirsin.\n\nUyku saatinde kapalıdır; gerçekten iş varsa gecede bir kez $NIGHT dk.", "medya", "$v") { ac(v); a.toast("Ayarlandı"); done() }
+    private fun sorDk(a: Activity, ok: (Int) -> Unit) = a.choose("İş için Reels'te günde ne kadar?\nÇoğu iş için 10-20 dakika yeter.", SURE.map { "$it dk" }) { ok(SURE[it]) }
+    private fun sorApps(a: Activity, secili: Set<String>, ok: (Set<String>) -> Unit) {
+        val l = adaylar(); if (l.isEmpty()) { ok(secili); return }
+        val s = BooleanArray(l.size) { l[it].pkg in secili }
+        Pencere(a).setTitle("İşini hangisinde yapıyorsun?").setMultiChoiceItems(l.map { it.sysLabel }.toTypedArray(), s) { _, i, c -> s[i] = c }
+            .setNegativeButton("Vazgeç", null).setPositiveButton("Tamam") { _, _ -> val y = l.indices.filter { s[it] }.map { l[it].pkg }.toSet(); if (y.isEmpty()) a.toast("En az bir uygulama seç") else ok(y) }.show()
     }
-    fun ac(v: Int) { adet = v; on = true }
+    fun kur(a: Activity, v: Int, s: Set<String>, done: () -> Unit) {
+        if ((on && v <= dk && apps.containsAll(s)) || (Smart.current == null && !Db.pinOn)) { ac(v, s); done(); return }
+        Kapi.permanent(a, "Medyacı: Reels günde $v dk", "Seçtiğin uygulamalar gerekli sayılır: nefesli bekleme yerine \"İş / Boş vakit\" sorulur. İş için girdiğinde Reels'te günde $v dk kalabilirsin; dolunca bir daha kaydırırsan uygulama kapanır, mesaj ve paylaşım için yeniden açabilirsin.\n\nUyku saatinde kapalıdır; gerçekten iş varsa gecede bir kez $NIGHT dk.", "medya", "d$v|${s.joinToString(",")}") { ac(v, s); a.toast("Ayarlandı"); done() }
+    }
+    fun ac(v: Int, s: Set<String> = apps) { dk = v; apps = s; on = true }
+    /** Bekletilen istek: "d20|paket,paket"; eski sürümünki video sayısıydı */
+    fun acArg(arg: String) { if (arg.startsWith("d")) { val p = arg.drop(1).split('|'); ac(p[0].toIntOrNull() ?: 20, p.getOrNull(1)?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: apps) } else ac((arg.toIntOrNull() ?: 40) / 2) }
     fun yollar(a: Activity) = Pencere(a).setTitle("Kaydırmadan bul").setMessage(YOLLAR.joinToString("\n\n") { "${it.first}\n${it.second}" }).setPositiveButton("Tamam", null).show()
 }

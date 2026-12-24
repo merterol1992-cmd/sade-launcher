@@ -196,6 +196,13 @@ object Reels {
     }
 
     fun today(): Int = Db.logDay(Db.today()).optInt("reels")
+    /** Bugün görülen bütün kısa videolar (iş için olanlar dahil): ekrandaki yuvarlak sayaç */
+    fun toplam(): Int = Db.logDay(Db.today()).let { it.optInt("reels") + it.optInt("reelsIs") }
+
+    /** Son 10 videonun ortalaması 3 saniyenin altındaysa: hızlı kaydırıyor */
+    fun hizli(son: List<Long>): Boolean = son.size >= 10 && son.takeLast(10).average() < 3000.0
+    /** Her 20 videoda bir soru; 60'ta düğmeli kart */
+    fun soru(n: Int, work: Boolean): String? = if (n <= 0 || n % 20 != 0) null else "$n Reels oldu. " + when { work && n % 40 == 0 -> "İşin bitti mi?"; work -> "Aradığını buldun mu?"; n % 40 == 0 -> "Hâlâ izlemek istiyor musun?"; else -> "Ne arıyordun?" }
 
     /** Son n günde en çok kısa video izlenen uygulama */
     fun topApp(days: Int): Pair<String, Int>? {

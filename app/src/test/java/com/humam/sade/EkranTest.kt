@@ -479,9 +479,11 @@ class EkranTest : DbTestBase() {
         try {
             val git = p.javaClass.getDeclaredMethod("go", Int::class.javaPrimitiveType).apply { isAccessible = true }
             git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("Ben medyacıyım")); assertTrue(!Medya.on)
-            Medya.sec(p, 40) { git.invoke(p, 4) }; idle(300); assertTrue(Medya.on && texts(p.window.decorView).contains("Reels hakkı"))
+            Medya.ac(20, Medya.ilk()); git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("İşini hangisinde yapıyorsun?"))
             fun sv(v: View): android.widget.ScrollView? = if (v is android.widget.ScrollView) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { sv(v.getChildAt(it)) } else null
             sv(p.window.decorView)!!.let { it.scrollTo(0, 100000) }; idle(300); shot(p, "plan_medyaci")
+            val mg = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, ig, null, false)).setup().get(); idle(300); shot(mg, "medya_giris")
+            assertTrue(texts(mg.window.decorView).let { it.contains("İş · içerik") && it.contains("Boş vakit") && it.contains("20 dk kaldı") && !it.contains("nefes") }); Medya.on = false
         } finally { alan.set(Apps, old) }
         Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Plansiz.sor(s); idle(300)
         val dl = org.robolectric.shadows.ShadowDialog.getLatestDialog(); assertTrue(dl != null && dl.isShowing); assertEquals(Db.today(), Db.flagStr("planSorGun"))
