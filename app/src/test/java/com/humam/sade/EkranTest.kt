@@ -542,6 +542,12 @@ class EkranTest : DbTestBase() {
         val m = Robolectric.buildActivity(MuhasebeActivity::class.java).setup().get(); idle(800); assertTrue(!texts(m.window.decorView).contains("Mola ver"))
     }
 
+    @Test fun medyaciModlarda() {
+        prepare(); Db.setFlagStr("smartPlan", "{\"stage\":1}"); val m = Robolectric.buildActivity(ModesActivity::class.java).setup().get(); idle(200)
+        assertTrue(texts(m.window.decorView).contains("Ben Medyacıyım")); Medya.ac(20, setOf("com.instagram.android")); assertTrue(Medya.durum().contains("Reels bugün 0 / 20 dk"))
+        var v: View = findText(m.window.decorView, "Ben Medyacıyım")!!; while (v !is android.widget.ScrollView && v.parent is View) v = v.parent as View; v.scrollTo(0, 100_000); idle(50); shot(m, "modlar")
+    }
+
     @Test fun yeniliklerVeAnket() {
         prepare(); val y = Robolectric.buildActivity(YeniActivity::class.java).setup().get(); idle(300); shot(y, "yeni_not")
         findText(y.window.decorView, "○  Bazen atlıyor")!!.performClick(); assertEquals(1, YeniActivity.cevap("kural"))
@@ -573,7 +579,7 @@ class EkranTest : DbTestBase() {
         assertTrue(texts(b.window.decorView).contains("Bir bakıp çıkacağım"))
         Db.setFlag("hub_kural", true); val s = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); shot(s, "ayarlar_plansiz")
         fun et(v: View): android.widget.EditText? = if (v is android.widget.EditText) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { et(v.getChildAt(it)) } else null
-        et(s.window.decorView)!!.setText("medyacı"); idle(300); assertTrue(findText(s.window.decorView, "Ben medyacıyım") != null)
+        et(s.window.decorView)!!.setText("medyacı"); idle(300); assertTrue(findText(s.window.decorView, "Ben Medyacıyım") != null)
         et(s.window.decorView)!!.setText("mola"); idle(300); shot(s, "arama_mola"); assertTrue(findText(s.window.decorView, "Mola ver") != null)
         // kurulum sorusunda medyacı ve Reels hakkı
         val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }; Db.setFlag("planTanitim", true)
@@ -581,7 +587,7 @@ class EkranTest : DbTestBase() {
         alan.set(Apps, listOf(AppEntry("Instagram", ig, android.content.ComponentName(ig, "x"), android.os.Process.myUserHandle(), false, 0L)))
         try {
             val git = p.javaClass.getDeclaredMethod("go", Int::class.javaPrimitiveType).apply { isAccessible = true }
-            git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("Ben medyacıyım")); assertTrue(!Medya.on)
+            git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("Ben Medyacıyım")); assertTrue(!Medya.on)
             Medya.ac(20, Medya.ilk()); git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("İşini hangisinde yapıyorsun?"))
             fun sv(v: View): android.widget.ScrollView? = if (v is android.widget.ScrollView) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { sv(v.getChildAt(it)) } else null
             sv(p.window.decorView)!!.let { it.scrollTo(0, 100000) }; idle(300); shot(p, "plan_medyaci")

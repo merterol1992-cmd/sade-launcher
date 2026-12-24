@@ -19,7 +19,7 @@ class YeniActivity : PageActivity() {
             "Saatleri akıllı plan belirler" to "Elle kurulan takvim ve uyku saatleri kalktı. Birkaç soruyla planını kur; plan yoksa sosyal medya, video ve oyun hep beklemeyle açılır.",
             "Mola" to "1 ya da 7 gün: haklar iki katına çıkar. \"Silesim geliyor\" dersen 7 gün tamamen kapanır.",
             "Uyku saati" to "Tarayıcı ve iş uygulamaların kısa süre açılır. Süreyi artırmak ve kural kaldırmak artık yarın başlar.",
-            "İşin sosyal medyaysa" to "\"Ben medyacıyım\" de: iş için açılır, Reels süresi ayrı sayılır.",
+            "İşin sosyal medyaysa" to "\"Ben Medyacıyım\" seçeneği modların yanında: seçtiğin uygulamalar iş için açılır, Reels süresi ayrı sayılır.",
             "Yeni bekleme ekranı" to "Üç adım: dur, niyet et, süre seç.",
             "Muhasebe tek ekranda" to "Gün, hafta, ay grafikleri; Reels sayın ve süren; istediğin kutucuğu gizle.",
             "Kartlar" to "Eşleştirme ve şıklı oyun, yeni hazır desteler, bilemediklerini tur sonunda çalışma.",

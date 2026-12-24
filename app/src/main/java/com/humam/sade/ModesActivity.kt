@@ -67,5 +67,9 @@ class ModesActivity : PageActivity() {
             })
             list.addView(label(m.summary(), 13f, Look.dim).apply { setPadding(0, 0, 0, dp(4)) })
         }
+        // mod değil, her modda geçerli bir ayar; ama kişi onu burada arıyor
+        list.addView(label("İŞİN SOSYAL MEDYAYSA", 12f, Look.gray).apply { letterSpacing = 0.1f; setPadding(0, dp(24), 0, 0) })
+        list.addView(label((if (Medya.on) "● " else "") + "Ben Medyacıyım", 20f, if (Medya.on) Look.accent else Look.fg).apply { setPadding(0, dp(12), 0, 0); setOnClickListener { buzz(); Medya.sor(this@ModesActivity) { refresh() } } })
+        list.addView(label(Medya.durum(), 13f, Look.dim).apply { setPadding(0, 0, 0, dp(4)) })
     }
 }

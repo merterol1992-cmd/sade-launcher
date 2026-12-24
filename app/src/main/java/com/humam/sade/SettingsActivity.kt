@@ -94,7 +94,7 @@ class SettingsActivity : PageActivity() {
         runCatching { Perms.items(this).forEach { out += Hit(it.title, "setup", "Kurulum ve izinler"); out += Hit(it.why, "setup", "Kurulum ve izinler") } }
         out += Hit("Akıllı planlama: sorular, kullanım analizi, haftalık kontrol, gerekli uygulamalar", "plan", "Akıllı planlama")
         // ana sayfadaki eylem satırları; ikinci satır yalnız aramada eşleşir
-        out += Hit("Ben medyacıyım\nişim sosyal medya medyacı reels hakkı içerik üretici reels shorts kısa video iş akış", "medya", "Kurallar")
+        out += Hit("Ben Medyacıyım\nişim sosyal medya medyacı reels hakkı içerik üretici reels shorts kısa video iş akış", "medya", "Modlar ve yeni gün")
         out += Hit("Tarayıcım\ntarayıcı chrome firefox opera brave edge internet bilinmeyen", "tarayici", "Kurallar")
         out += Hit("Ana ekranı düzenle\nana ekran kısayol araç pano kitap kart tarih hicri miladi görev kartı parça sıra", "ev", "Tema ve ana ekran")
         out += Hit("Yenilikler ve kısa anket\ngüncelleme notu sürüm soru test deneme görüş", "yeni", "Yardım")
@@ -334,11 +334,10 @@ class SettingsActivity : PageActivity() {
             navRow("Uygulamalarım", "Hangisi serbest, hangisi bekler", "apps")
             navRow("Bekleme ekranı", "Zikir, niyet, sayaç, görev kilidi", "gate")
             navRow("Kategoriler", "Sosyal, video, oyun: kural ve hak", "cats")
-            navRow("Modlar ve yeni gün", "Saatleri plan belirler; elle başlattığın modlar", "limits")
+            navRow("Modlar ve yeni gün", "Elle başlattığın modlar, Ben Medyacıyım, gün başlangıcı", "limits")
             navRowAction("Tarayıcım", Tarayici.durum()) { Tarayici.sor(this) { recreate() } }
             navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Gevşetmeyi PIN'e bağla", "security")
             navRow("Gençler için kurulum", "Yaşa göre hazır ayar", "genc")
-            navRowAction("Ben medyacıyım", if (Medya.on) "${Medya.adlar()} · Reels bugün ${Medya.usedMin()} / ${Medya.hak()} dk" else "İş için Reels, Shorts'a bakman gerekiyorsa") { Medya.sor(this) { recreate() } }
             navRowAction(Vicdan.ad(), Vicdan.durum()) { Vicdan.sor(this) { recreate() } }
         }
         hubGroup("gorunum", "Görünüm", "Tema, yazı, ana ekran, söz kartı") {
@@ -901,6 +900,7 @@ class SettingsActivity : PageActivity() {
         note("Günlük haklar, görevler, Ahiret Yolu ve kilitler bu saatte yenilenir. Geç yatanlar için gece 03:00 ya da imsak uygun olur.")
         action("Modlar  ›") { startActivity(Intent(this, ModesActivity::class.java)) }
         note("Her modda hangi uygulamalar engelli ya da bekletmeli. Bunları ana ekrandan elle başlatırsın; günün saatlerini akıllı plan belirler.")
+        navRowAction("Ben Medyacıyım", Medya.durum()) { Medya.sor(this) { recreate() } }
         if (Policy.elTakvim) {
             action("Haftalık takvim  ›") { startActivity(Intent(this, ScheduleActivity::class.java)) }
             note("Velinin takvimi: hangi gün ve saatte hangi mod.")

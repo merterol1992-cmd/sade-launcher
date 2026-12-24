@@ -320,7 +320,7 @@ class SmartActivity : BaseActivity() {
         // medyacı: sosyal medya hakkından ayrı Reels hakkı
         if (Apps.cache.any { it.pkg in Reels.PKGS }) {
             space(18)
-            option("Ben medyacıyım", "İşim için Reels, Shorts izlemem gerekiyor", Medya.on, multi = true) {
+            option("Ben Medyacıyım", "İşim için Reels, Shorts izlemem gerekiyor", Medya.on, multi = true) {
                 if (Medya.on) { Medya.on = false; render() } else if (Smart.current != null || Db.pinOn) Medya.sor(this) { render() } else { Medya.ac(20, Medya.ilk()); render() }
             }
             if (Medya.on) {

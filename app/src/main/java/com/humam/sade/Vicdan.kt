@@ -167,7 +167,7 @@ object Plansiz {
 }
 
 /**
- * "Ben medyacıyım": işini yaptığı uygulamalar ([apps]) kendiliğinden gerekli sayılır; nefesli bekleme yerine "İş / Boş vakit" sorulur.
+ * "Ben Medyacıyım": işini yaptığı uygulamalar ([apps]) kendiliğinden gerekli sayılır; nefesli bekleme yerine "İş / Boş vakit" sorulur.
  * "İş" oturumunda Reels, Shorts akışında geçen süre günde en çok [dk] dakikadır ([MAX]); dolunca bir kez daha kaydıran uygulamadan çıkarılır.
  * Boş vakit herkesle aynıdır: olağan sosyal medya hakkı. Uykuda yalnız iş için, gecede tek kısa tur.
  */
@@ -226,7 +226,7 @@ object Medya {
     fun sor(a: Activity, done: () -> Unit) {
         Kapi.pending()?.let { p -> if (p.kind == "medya" && p.ready()) { Kapi.confirmPending(a, done); return } }
         if (!on) { sorApps(a, ilk()) { s -> sorDk(a) { v -> kur(a, v, s, done) } }; return }
-        a.choose("Ben medyacıyım\nİş için Reels: bugün ${usedMin()} / ${hak()} dk", listOf("Reels süresi: günde $dk dk", "Uygulamalar: ${adlar()}", "Kaydırmadan nasıl bulurum?", "Kapat: medyacı değilim")) { w ->
+        a.choose("Ben Medyacıyım\nİş için Reels: bugün ${usedMin()} / ${hak()} dk", listOf("Reels süresi: günde $dk dk", "Uygulamalar: ${adlar()}", "Kaydırmadan nasıl bulurum?", "Kapat: medyacı değilim")) { w ->
             when (w) { 0 -> sorDk(a) { v -> kur(a, v, apps, done) }; 1 -> sorApps(a, apps) { s -> kur(a, dk, s, done) }; 2 -> yollar(a); else -> { on = false; done() } }
         }
     }
@@ -241,6 +241,8 @@ object Medya {
         if ((on && v <= dk && apps.containsAll(s)) || (Smart.current == null && !Db.pinOn)) { ac(v, s); done(); return }
         Kapi.permanent(a, "Medyacı: Reels günde $v dk", "Seçtiğin uygulamalar gerekli sayılır: nefesli bekleme yerine \"İş / Boş vakit\" sorulur. İş için girdiğinde Reels'te günde $v dk kalabilirsin; dolunca bir daha kaydırırsan uygulama kapanır, mesaj ve paylaşım için yeniden açabilirsin.\n\nUyku saatinde yalnız iş için, gecede en çok ${Gece.medyaDk} dk (Reels en çok ${Gece.reelsDk}).", "medya", "d$v|${s.joinToString(",")}") { ac(v, s); a.toast("Ayarlandı"); done() }
     }
+    /** Ayarlar ve Modlar'daki satırın altı */
+    fun durum(): String = if (on) "${adlar()} · Reels bugün ${usedMin()} / ${hak()} dk" else "İş için Reels, Shorts'a bakman gerekiyorsa"
     fun ac(v: Int, s: Set<String> = apps) { dk = v; apps = s; on = true }
     /** Bekletilen istek: "d20|paket,paket"; eski sürümünki video sayısıydı */
     fun acArg(arg: String) { if (arg.startsWith("d")) { val p = arg.drop(1).split('|'); ac(p[0].toIntOrNull() ?: 20, p.getOrNull(1)?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: apps) } else ac((arg.toIntOrNull() ?: 40) / 2) }
