@@ -14,7 +14,7 @@ class VicdanTest : DbTestBase() {
 
     @Test fun engellerKalkarHatirlatmaKalir() {
         uyku(); assertTrue(d() is Policy.Decision.Block)
-        Db.cfg("a.b").block = true
+        Db.edit("a.b") { it.block = true }
         Vicdan.set(true)
         val f = d(); assertTrue(f is Policy.Decision.Friction && !f.workOnly && f.over == null)
         assertTrue("kendi engellediği de yalnız sorar", d("a.b") is Policy.Decision.Friction)

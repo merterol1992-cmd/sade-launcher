@@ -48,6 +48,8 @@ object Vicdan {
     fun sor(a: Activity, done: () -> Unit) {
         if (Db.flag(KEY)) { set(false); a.toast("Akıllı plan ve engeller yeniden açık"); done(); return }
         if (Db.pinOn) { a.toast("Veli PIN'i açıkken kapatılamaz"); return }
+        // Kararlı'da 24 saat dolduysa ikinci onay aynı satırdan verilir
+        Kapi.pending()?.let { p -> if (p.kind == "vicdan" && p.ready()) { Kapi.confirmPending(a, done); return } }
         Kapi.permanent(a, "Engelleri kapat", "Bütün uygulamalar serbest olur. Sosyal medya, video ve oyun açılırken yalnız süresiz bir hatırlatma ekranı çıkar.\n\n" +
             "Bildirimler, sayaçlar ve kullanım kaydı sürer. Planın silinmez; istediğin an tek dokunuşla geri açarsın.", "vicdan") { set(true); a.toast("Engeller kapandı"); done() }
     }
