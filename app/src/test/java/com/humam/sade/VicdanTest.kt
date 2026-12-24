@@ -151,6 +151,23 @@ class VicdanTest : DbTestBase() {
         Db.setFlag("gecis1", false); Db.setFlagStr("rahatUntil", ""); Db.schedule.clear(); Db.schedule += Slot(127, 1320, 420, 4); Db.schedule += Slot(31, 510, 930, 1); Gecis.calis(); assertTrue("genç kurulumu kalır", Policy.elTakvim)
     }
 
+    @Test fun medyaciSerbestSaatte() {
+        plan(); Db.schedule.clear(); Medya.ac(20, setOf(IG)); assertTrue(Policy.serbestSaat())
+        assertTrue("serbest saatte sorulmaz", d() is Policy.Decision.Allow); assertTrue("başka uygulama değişmez", d("com.twitter.android") is Policy.Decision.Friction)
+        planModu(false); assertTrue("odakta sorulur", d() is Policy.Decision.Friction)
+        Db.setSession(IG, now(), now() + 15 * MIN); Db.setWork(IG, false); assertTrue("boş vakit odağı aşmaz", d() is Policy.Decision.Friction)
+        assertTrue((Policy.asil(ctx, IG) as Policy.Decision.Friction).over!!.startsWith("mode:"))
+        Oturum.bak(IG, 5); assertTrue("bakış geçer", d() is Policy.Decision.Allow); Db.setFlagStr("bak_$IG", ""); Db.setWork(IG, true); assertTrue(d() is Policy.Decision.Allow)
+        Db.schedule.clear(); Db.setSession(IG, 0, 0); Db.edit(IG) { it.friction = true }; assertTrue("kendi koyduğu bekleme kalır", d() is Policy.Decision.Friction)
+    }
+
+    @Test fun erkenBitirmeHakkiGeriVerir() {
+        val t = now(); Vicdan.basla(Vicdan.TAM, t); assertEquals(30, Vicdan.kalanGun(Vicdan.TAM, t)); assertTrue(Vicdan.erkenBitir(t + 10 * MIN)); assertEquals("ilk saatte hak yanmaz", 0, Vicdan.kalanGun(Vicdan.TAM, t + HOUR))
+        Vicdan.basla(Vicdan.TAM, t + HOUR); assertFalse("ayda bir kez", Vicdan.erkenBitir(t + HOUR + MIN)); assertTrue(Vicdan.kalanGun(Vicdan.TAM, t + 2 * HOUR) > 0)
+        Vicdan.basla(Vicdan.BIR, t); assertFalse(Vicdan.erkenBitir(t + 2 * HOUR))
+        Db.setFlag("gecis2", false); Gecis.calis(now() + 8 * DAY); assertEquals("denemede harcanan hak sayılmaz", 0, Vicdan.kalanGun(Vicdan.TAM))
+    }
+
     @Test fun reelsSuresi() {
         repeat(70) { Db.logInc(if (it < 30) "reelsIs" else "reels") }
         val l = { Db.logDay(Db.today()) }; assertEquals(70, Reels.adet(l())); assertEquals("ölçüm yokken 20 sn", 1_400_000L, Reels.sureMs(l()))

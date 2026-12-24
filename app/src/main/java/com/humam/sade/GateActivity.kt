@@ -575,6 +575,8 @@ class GateActivity : BaseActivity() {
      */
     private fun lightGate(name: String) {
         val distract = Oturum.risky(pkg); val medya = Medya.gerekli(pkg)
+        val asil = if (distract) Policy.asil(this, pkg) else null
+        val asilOver = (asil as? Policy.Decision.Friction)?.over; val hakBitti = asilOver != null && !asilOver.startsWith("mode:")
         val t = Oturum.tFor(pkg)
         val workLeft = if (!distract) Int.MAX_VALUE else if (Db.workCap > 0) workLeftMin() else 0
         val box = LinearLayout(this).apply {
@@ -623,22 +625,22 @@ class GateActivity : BaseActivity() {
 
         // Bakıp çıkacağım: 5 dk; bitince kart (bırak / devam), karar kişide
         val sm = rs?.let { minOf(5, it) } ?: 5
-        if (!medya && !workOnly) box.addView(card(true).apply {
+        if (!medya && !workOnly && !hakBitti) box.addView(card(true).apply {
             addView(label("Bir bakıp çıkacağım", 19f))
             addView(label(if (rs != null && sm < 5) "Önceki bakışından $sm dk kaldı" else "5 dk · bitince sorarım", 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
             setOnClickListener {
                 buzz()
                 val m = Oturum.start(pkg, sm, work = false, link = false, resume = distract); Db.logInc("i0"); Db.logInc("niyetBak")
                 // dikkat dağıtıcıda 5 dk bitince olağan kural; diğerlerinde kart
-                if (distract) Db.setFlag("lt_$pkg", false)
+                if (distract) { Db.setFlag("lt_$pkg", false); Oturum.bak(pkg, m) }
                 toast("$m dk"); Apps.start(this@GateActivity, key, pkg); finish()
             }
         }, lp())
         if (workOnly) frictionReason()?.let { box.addView(label(it, 14f, Look.gray).apply { setPadding(0, 0, 0, dp(6)); setLineSpacing(0f, 1.2f) }, 1) }
-        if (distract && !workOnly) box.addView(card(true).apply {
+        if (distract && !workOnly && asil !is Policy.Decision.Block) box.addView(card(true).apply {
             addView(label("Boş vakit", 19f))
-            addView(label("Olağan bekleme ekranı", 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
-            setOnClickListener { buzz(); startActivity(friction(this@GateActivity, pkg, key, false).putExtra("full", true)); finish() }
+            addView(label(if (hakBitti) "Bugünkü hakkın doldu · kısa ek süre" else if (asilOver != null) "Plan bu saatte kapalı tutuyor · kısa süre" else "Olağan bekleme ekranı", 13f, Look.gray).apply { setPadding(0, dp(2), 0, 0) })
+            setOnClickListener { buzz(); startActivity(friction(this@GateActivity, pkg, key, false, reason = (asil as? Policy.Decision.Friction)?.reason, over = asilOver).putExtra("full", true)); finish() }
         }, lp())
         box.addView(label("Vazgeç", 20f).apply {
             setPadding(0, dp(16), dp(24), dp(8))

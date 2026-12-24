@@ -169,11 +169,22 @@ object Policy {
         // kişinin ya da velinin açık kuralları niyet ekranıyla aşılmaz
         if (d is Decision.Block && (d.tasks || Db.cfg(pkg).block || d.reason == Veli.NEW_APP || d.reason.contains("bugün kapalı") ||
                 d.reason.startsWith("İlk ") || d.reason.contains("kategori kuralı"))) return d
+        // medyacı, plandaki serbest saatte: karışılmaz; süre olağan sosyal medya hakkından düşer, hak dolunca sorulur
+        if (d is Decision.Friction && !d.workOnly && d.over == null && d.reason == null && Medya.gerekli(pkg) && !Db.cfg(pkg).friction && serbestSaat(now)) return Decision.Allow
         // yalnız işe açık durum (görev kilidi, kapalı gün, elle başlatılan mod): "Boş vakit" ile aşılmaz
         if (d is Decision.Friction && d.workOnly) return if (Db.sessionActive(pkg, now) && Db.isWork(pkg)) Decision.Allow else d
         // gerekli / yapay zekâ: bekleme ve engel yerine niyet ekranı; seçilen oturum sürerken açık
-        return if (Db.sessionActive(pkg, now)) Decision.Allow else Decision.Friction(false)
+        // hak dolmuşken ya da planın kapalı saatinde "Boş vakit" oturumu tek başına yetmez: ek süre bekleme ekranından alınır
+        val engel = d is Decision.Block || (d as? Decision.Friction)?.over != null
+        val gecer = !engel || !Oturum.risky(pkg) || Db.isWork(pkg) || Oturum.bakista(pkg, now)
+        return if (Db.sessionActive(pkg, now) && gecer) Decision.Allow else Decision.Friction(false)
     }
+
+    /** Akıllı planın serbest saati (elle başlatılmış mod yokken) */
+    fun serbestSaat(now: Long = System.currentTimeMillis()): Boolean = Smart.planVar && current(now).let { it.mode.id == 0 && !it.manual }
+
+    /** Niyet ekranının arkasındaki asıl kural: "Boş vakit" seçilirse bu geçerli */
+    fun asil(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Decision = decideRaw(ctx, pkg, now)
 
     private fun decideRaw(ctx: Context, pkg: String, now: Long): Decision {
         if (pkg == ctx.packageName) return Decision.Allow

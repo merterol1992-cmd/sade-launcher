@@ -96,6 +96,10 @@ object Oturum {
 
     // ---------------------------------------------------------------- oturum
 
+    /** "Bir bakıp çıkacağım": 5 dk, kapalı saatte de geçer */
+    fun bak(pkg: String, minutes: Int) = Db.setFlagStr("bak_$pkg", (System.currentTimeMillis() + minutes * 60_000L).toString())
+    fun bakista(pkg: String, now: Long): Boolean = (Db.flagStr("bak_$pkg").toLongOrNull() ?: 0L) > now
+
     fun isLight(pkg: String): Boolean = Db.flag("lt_$pkg")
     fun checkins(pkg: String): Int = Db.flagInt("ltc_$pkg")
 

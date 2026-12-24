@@ -144,11 +144,11 @@ object Konusma {
             4 -> {
                 if (Db.pinOn) { text(a, c, "Ayarlar veli kilidinde. Bunu velinle konuşalım; zorlandığın yeri ona söyle.", 15.5f); c.addView(closeLink(a, close)); return }
                 text(a, c, "Silmeden önce, bir yol seçelim. Tek kuralı gevşetmek yarın başlar; tamamen kapatmak hemen, 7 gün sürer.", 15.5f)
-                flow(a, c, listOf(chip(a, "Gevşetilecekleri seç", true) { gevset(a, d, false, reload) }, chip(a, "7 gün tamamen kapat", false) {
+                flow(a, c, listOf(chip(a, "Gevşetilecekleri seç", true) { gevset(a, d, false, reload) }, chip(a, "7 gün tamamen kapat" + Vicdan.kalanGun(Vicdan.TAM).let { if (it > 0) " · $it gün sonra" else "" }, false) {
                     val kalan = Vicdan.kalanGun(Vicdan.TAM)
-                    if (kalan > 0) Pencere(a).setTitle("Bu hak $kalan gün sonra").setMessage("Tamamen kapatma ve 7 günlük mola ${Vicdan.ARALIK} günde bir. Şimdilik zorlandığın kuralı gevşetelim.").setPositiveButton("Tamam", null).show()
+                    if (kalan > 0) Vicdan.hakYok(a, Vicdan.TAM, null)
                     else Pencere(a).setTitle("7 gün tamamen kapansın mı?").setMessage("Hiçbir kural uygulanmaz: bekleme, süre sınırı, uyku ve namaz modu durur. Menüler, namaz bildirimleri ve kullanım kaydı çalışır. 7 gün sonra planın kendiliğinden döner. Hak ${Vicdan.ARALIK} günde bir.")
-                        .setNegativeButton("Vazgeç", null).setPositiveButton("Kapat") { _, _ -> Vicdan.basla(Vicdan.TAM); go(14) }.show()
+                        .setNegativeButton("Vazgeç", null).setPositiveButton("Kapat") { _, _ -> Vicdan.basla(Vicdan.TAM); a.toast("Kapandı: 7 gün hiçbir kural yok"); go(14) }.show()
                 }))
                 pendingList(a, c, reload)
             }

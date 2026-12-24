@@ -40,6 +40,14 @@ object Vicdan {
     /** Geçmiş bir günün hak katı: mola günleri seriyi eski hakla bozmasın */
     fun katAt(from: Long, to: Long): Int = if (araliklar().any { a -> val s = a.substringBefore('-').toLongOrNull() ?: 0L; val e = a.substringAfter('-').toLongOrNull() ?: 0L; s < to && e > from }) 2 else 1
 
+    /** Yanlışlıkla ya da denemek için başlatıldıysa: ilk 1 saatte bitirilirse hak yanmaz (30 günde bir) */
+    private fun iadeOlur(now: Long): Boolean = (Db.flagStr("molaSon").toLongOrNull() ?: 0L).let { now - it in 0..3_600_000L } && now - (Db.flagStr("molaIade").toLongOrNull() ?: 0L) >= ARALIK * DAY
+    fun erkenBitir(now: Long = System.currentTimeMillis()): Boolean {
+        val iade = iadeOlur(now)
+        if (iade) { if (tur() == BIR) Db.setFlagStr("molaBir", birler().dropLast(1).joinToString(",")) else Db.setFlagStr("molaYedi", ""); Db.setFlagStr("molaIade", "$now") }
+        bitir(now); return iade
+    }
+
     /** Bu tür için yeni hakka kalan gün (0: var) */
     fun kalanGun(t: String, now: Long = System.currentTimeMillis()): Int {
         val son = if (t == BIR) birler().filter { now - it < ARALIK * DAY }.let { if (it.size < 2) null else it[it.size - 2] } else Db.flagStr("molaYedi").toLongOrNull()
@@ -83,8 +91,15 @@ object Vicdan {
     /** Arayı erken bitirir. Hak ayda bir olduğu için yanlış dokunuşla yanmasın: bir kez sorulur. */
     fun geriAc(a: Activity, done: () -> Unit) {
         if (!acik) { done(); return }
-        Pencere(a).setTitle(if (Smart.current == null) "Kurallar yeniden başlasın mı?" else "Plan şimdi başlasın mı?").setMessage("${if (tam) "Kapalı kalma" else "Mola"} süren daha bitmedi: ${kalanText()} var. Şimdi başlatırsan kalan süre geri gelmez.")
-            .setNegativeButton("Vazgeç", null).setPositiveButton("Başlat") { _, _ -> bitir(); a.toast(if (Smart.current == null) "Kurallar yeniden geçerli" else "Planın yeniden geçerli"); done() }.show()
+        Pencere(a).setTitle(if (Smart.current == null) "Kurallar yeniden başlasın mı?" else "Plan şimdi başlasın mı?").setMessage("${if (tam) "Kapalı kalma" else "Mola"} süren daha bitmedi: ${kalanText()} var. " + if (iadeOlur(System.currentTimeMillis())) "İlk 1 saat içindesin: şimdi başlatırsan hakkın yanmaz." else "Şimdi başlatırsan kalan süre geri gelmez.")
+            .setNegativeButton("Vazgeç", null).setPositiveButton("Başlat") { _, _ -> erkenBitir(); a.toast(if (Smart.current == null) "Kurallar yeniden geçerli" else "Planın yeniden geçerli"); done() }.show()
+    }
+
+    /** Hak dolu: kapanmadığı açıkça söylenir */
+    fun hakYok(a: Activity, t: String, ayarla: (() -> Unit)?) {
+        val g = kalanGun(t)
+        Pencere(a).setTitle("Şu an kapatamıyorum").setMessage((if (t == BIR) "1 günlük mola 30 günde 2 kez verilir; ikisini de kullandın." else "7 günlük mola ve tamamen kapatma 30 günde 1 kez; bu hakkını kullandın.") + "\n\nKurallar aynen sürüyor. Hakkın $g gün sonra yenilenir.")
+            .setNegativeButton("Anladım", null).apply { if (ayarla != null) setPositiveButton("Kuralı gevşet") { _, _ -> ayarla() } }.show()
     }
 
     fun sor(a: Activity, done: () -> Unit) {
@@ -101,12 +116,12 @@ object Vicdan {
             when {
                 w < turler.size -> {
                     val t = turler[w]
-                    if (kalanGun(t) > 0) { a.toast("Bu mola hakkın ${kalanGun(t)} gün sonra"); return@choose }
+                    if (kalanGun(t) > 0) { hakYok(a, t) { Konusma.openMuhasebe(a) }; return@choose }
                     val gun = if (t == BIR) "1 gün" else "7 gün"
                     Kapi.permanent(a, "$gun mola", "$gun boyunca günlük haklar 2 katı, planın kapalı saatleri bekletmeli olur. Uyku ve namaz aynı kalır. Sonra plan kendiliğinden döner.", "mola", t) { basla(t); a.toast("Mola başladı"); done() }
                 }
                 !plan && w == 0 -> a.startActivity(android.content.Intent(a, SmartActivity::class.java))
-                w == opts.size - 1 -> Konusma.openSilesim(a)
+                w == opts.size - 1 -> if (kalanGun(TAM) > 0) hakYok(a, TAM) { Konusma.openMuhasebe(a) } else Konusma.openSilesim(a)
                 else -> Konusma.openMuhasebe(a)
             }
         }
@@ -116,6 +131,8 @@ object Vicdan {
 /** Eski sürümden güncelleyenler: sürmekte olan durumlar yarıda kalmasın (bir kez) */
 object Gecis {
     fun calis(now: Long = System.currentTimeMillis()) {
+        // 1.2.72-1.2.91 denemelerinde harcanan mola hakları sayılmaz
+        if (!Db.flag("gecis2")) { Db.setFlag("gecis2", true); if (Db.flagStr("molaBitis").let { (it.toLongOrNull() ?: 0L) <= now }) { Db.setFlagStr("molaYedi", ""); Db.setFlagStr("molaBir", "") } }
         if (Db.flag("gecis1")) return
         Db.setFlag("gecis1", true)
         // "rahat hafta" sürüyorsa kalan günleri tam kapatma olarak sürer
