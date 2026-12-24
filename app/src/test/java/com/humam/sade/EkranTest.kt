@@ -509,7 +509,8 @@ class EkranTest : DbTestBase() {
             fun yer(t: String) = IntArray(2).also { findText(m.window.decorView, t)!!.getLocationOnScreen(it) }
             val bx = pg.width / 2f; val by = (yer("Veli toplantısı afişini gönder")[1] + yer("Kitap")[1]) / 2f
             dok(0, bx, by); idle(200); dok(2, bx, by - 200); idle(600); dok(3, bx, by - 200); assertTrue("kaydırma düzenleme açmaz", findText(m.window.decorView, "Bitti") == null)
-            dok(0, bx, by); idle(700); dok(1, bx, by); idle(300); assertTrue("boş yere basılı tutunca açılır", findText(m.window.decorView, "Bitti") != null)
+            dok(0, bx, by); idle(700); dok(1, bx, by); idle(300); fun altta(v: View): String { val p = IntArray(2); v.getLocationOnScreen(p); return if (v.visibility != View.VISIBLE || bx < p[0] || bx >= p[0] + v.width || by < p[1] || by >= p[1] + v.height) "" else "${v.javaClass.simpleName}(${v.isClickable},${v.isLongClickable}) " + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).joinToString("") { altta(g.getChildAt(it)) } } ?: "") }
+            assertTrue("boş yere basılı tutunca açılır x=$bx y=$by sayfa=${pg.page} kay=${pg.scrollX} odak=${m.hasWindowFocus()} ${altta(m.window.decorView)}", findText(m.window.decorView, "Bitti") != null)
             shot(m, "ev_duzen"); val dz = findText(m.window.decorView, "Bitti")!!.let { var p: View = it; while (p !is Duzen) p = p.parent as View; p }
             val ar = izg(dz).last(); assertEquals("tool:kitap", ar.getChildAt(0).tag)
             fun ev(a: Int, x: Float, y: Float) { val e = android.view.MotionEvent.obtain(0, 0, a, x, y, 0); m.dispatchTouchEvent(e); e.recycle() }

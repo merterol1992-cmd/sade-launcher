@@ -235,7 +235,7 @@ class MainActivity : BaseActivity() {
     // ana ekranda boş yere basılı tutma: içteki kaydırma alanı dokunuşu yuttuğu için burada, en üstte ölçülür
     private var basX = 0f; private var basY = 0f
     private val bosBas = Runnable {
-        if (duzenV != null || drawer.visibility == View.VISIBLE || dragging || !hasWindowFocus()) return@Runnable
+        if (duzenV != null || drawer.visibility == View.VISIBLE || dragging || isFinishing) return@Runnable
         val c = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, basX, basY, 0); super.dispatchTouchEvent(c); c.recycle()
         dragDone = true; duzenAc()
     }
