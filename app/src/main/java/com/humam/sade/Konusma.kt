@@ -328,9 +328,40 @@ object Bekleyen {
     /** Uygulamanın günlük süresi: azaltmak hemen, artırmak ya da kaldırmak yarın. Yarına kaldıysa true */
     fun appSure(pkg: String, ad: String, v: Int, veli: Boolean = false): Boolean {
         val cur = Db.cfg(pkg).limit
-        if (!veli && cur > 0 && (v == 0 || v > cur)) { Db.logInc("loosen"); add(Item("appLim", pkg, v, Db.today(), if (v == 0) "$ad süresiz" else "$ad günde $v dk")); return true }
+        if (cur == 0 && v > 0) yeniKondu("appLim", pkg)
+        if (!veli && cur > 0 && (v == 0 || v > cur) && !yeni("appLim", pkg)) { Db.logInc("loosen"); add(Item("appLim", pkg, v, Db.today(), if (v == 0) "$ad süresiz" else "$ad günde $v dk")); return true }
         sil("appLim", pkg); if (v != cur) Db.edit(pkg) { it.limit = v }; return false
     }
+    /** Az önce konan kural yanlışlıkla konmuş olabilir: ilk 10 dk hemen geri alınır */
+    private fun yeniKondu(t: String, k: String) = Db.setFlagStr("yk_$t$k", "${System.currentTimeMillis()}")
+    private fun yeni(t: String, k: String): Boolean = System.currentTimeMillis() - (Db.flagStr("yk_$t$k").toLongOrNull() ?: 0L) in 0..10 * 60_000L
+
+    /** Her açılışta bekleme ("appFr") ya da tam engel ("appBl"): koymak hemen, kaldırmak yarın. Yarına kaldıysa true */
+    fun kural(t: String, pkg: String, ad: String, ac: Boolean, veli: Boolean = false): Boolean {
+        fun yaz(v: Boolean) = Db.edit(pkg) { if (t == "appBl") it.block = v else it.friction = v }
+        val var_ = Db.cfg(pkg).let { if (t == "appBl") it.block else it.friction }
+        if (ac) { sil(t, pkg); if (!var_) { yaz(true); yeniKondu(t, pkg) }; return false }
+        if (!var_) return false
+        if (veli || yeni(t, pkg)) { sil(t, pkg); yaz(false); return false }
+        Db.logInc("loosen"); add(Item(t, pkg, 0, Db.today(), if (t == "appBl") "$ad engeli kalkar" else "$ad beklemesi kalkar")); return true
+    }
+    /** Uygulama menüsündeki satır: yarın kalkacaksa öyle yazar, dokununca vazgeçilir */
+    fun kuralAdi(t: String, pkg: String, kaldir: String, koy: String): String = when {
+        deger(t, pkg) != null -> (if (t == "appBl") "Engel" else "Bekleme ekranı") + " yarın kalkacak · vazgeç"
+        Db.cfg(pkg).let { if (t == "appBl") it.block else it.friction } -> kaldir
+        else -> koy
+    }
+    fun kuralSor(a: Activity, t: String, pkg: String, ad: String, done: () -> Unit) {
+        val var_ = Db.cfg(pkg).let { if (t == "appBl") it.block else it.friction }
+        fun bitti() { FocusService.poke(); done() }
+        when {
+            deger(t, pkg) != null -> { sil(t, pkg); a.toast("Vazgeçildi, kural sürüyor"); bitti() }
+            !var_ -> { kural(t, pkg, ad, true); bitti() }
+            Db.pinOn -> a.withParent(if (t == "appBl") "$ad engeli kalksın mı?" else "$ad beklemesi kalksın mı?") { kural(t, pkg, ad, false, true); bitti() }
+            else -> { if (kural(t, pkg, ad, false)) a.toast("Yarın kalkacak. Vazgeçmek için yine dokun"); bitti() }
+        }
+    }
+
     /** İş ve ders süresi: aynı kural */
     fun isSure(v: Int, veli: Boolean = false): Boolean {
         val n = v.coerceIn(0, 600)
@@ -355,6 +386,8 @@ object Bekleyen {
                 "catLim" -> Db.setCatLimit(i.k.toInt(), i.v)
                 "appLim" -> Db.edit(i.k) { it.limit = i.v }
                 "workCap" -> Db.workCap = i.v
+                "appFr" -> Db.edit(i.k) { it.friction = false }
+                "appBl" -> Db.edit(i.k) { it.block = false }
                 "modeFr" -> { Db.modes.filter { Smart.isPlanMode(it.id) && i.k in it.block }.forEach { it.block.remove(i.k); it.friction.add(i.k) }; Db.saveModes() }
             }
         }

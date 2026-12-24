@@ -178,12 +178,25 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
     }
 
     @Test fun sureArtirmakYarin() {
-        assertFalse("ilk sınır hemen", Bekleyen.appSure(IG, "IG", 30)); assertEquals(30, Db.cfg(IG).limit)
+        assertFalse("ilk sınır hemen", Bekleyen.appSure(IG, "IG", 45)); assertFalse("yeni konan ilk 10 dk değişir", Bekleyen.appSure(IG, "IG", 0)); Bekleyen.appSure(IG, "IG", 30); Db.setFlagStr("yk_appLim$IG", ""); assertEquals(30, Db.cfg(IG).limit)
         assertTrue(Bekleyen.appSure(IG, "IG", 60)); assertTrue(Bekleyen.appSure(IG, "IG", 0)); assertEquals("bugün değişmez", 30, Db.cfg(IG).limit); assertEquals(0, Bekleyen.deger("appLim", IG))
         assertFalse(Bekleyen.appSure(IG, "IG", 15)); assertEquals(15, Db.cfg(IG).limit); assertEquals("sıkılaştırmak bekleyeni siler", null, Bekleyen.deger("appLim", IG))
         assertTrue(Bekleyen.isSure(240)); assertEquals(180, Db.workCap); assertFalse(Bekleyen.isSure(180)); assertEquals("sayfayı açıp kapatmak silmez", 240, Bekleyen.deger("workCap", ""))
         Bekleyen.apply(); assertEquals(180, Db.workCap); Bekleyen.add(Bekleyen.Item("workCap", "", 240, Gun.key(1), "x")); Bekleyen.apply(); assertEquals(240, Db.workCap)
         assertFalse(Bekleyen.isSure(60)); assertEquals(60, Db.workCap)
+    }
+
+    @Test fun kuralKaldirmakYarin() {
+        for (t in listOf("appFr", "appBl")) { fun v() = Db.cfg(IG).let { if (t == "appBl") it.block else it.friction }
+            Bekleyen.kural(t, IG, "IG", true); assertTrue(v()); assertFalse("yanlışlıkla konan geri alınır", Bekleyen.kural(t, IG, "IG", false)); assertFalse(v())
+            Bekleyen.kural(t, IG, "IG", true); Db.setFlagStr("yk_$t$IG", ""); assertTrue(Bekleyen.kural(t, IG, "IG", false)); Bekleyen.apply(); assertTrue("bugün sürer", v()); assertTrue(Bekleyen.kuralAdi(t, IG, "a", "b").contains("vazgeç"))
+            Bekleyen.kural(t, IG, "IG", true); assertEquals("yeniden istemek bekleyeni siler", null, Bekleyen.deger(t, IG))
+            Bekleyen.add(Bekleyen.Item(t, IG, 0, Gun.key(1), "x")); Bekleyen.apply(); assertFalse(v()) }
+    }
+
+    @Test fun anketMetni() {
+        assertEquals(null, YeniActivity.metin(" ", "b")); Db.setFlagInt("anket_kural", 2)
+        val m = YeniActivity.metin("", "Sürüm 1")!!; assertTrue(m, m.contains("Bazen atlıyor") && !m.contains("ısınma") && m.endsWith("Sürüm 1"))
     }
 
     @Test fun anaEkranDuzeni() {

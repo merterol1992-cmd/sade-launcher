@@ -271,11 +271,11 @@ class MainActivity : BaseActivity() {
         loadKisiler()   // izin telefonun ayarından verilip dönülmüş olabilir
         Veli.migrate()
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
-        // güncellemeyle gelenler: kurulumu önceden bitirmiş olana bir kez kısa "Yeniler" turu
-        if (Db.flag("setupDone") && Db.flag("tourSeen") && !Db.flag("yeniler1")) {
-            Db.setFlag("yeniler1", true)
-            window.decorView.postDelayed({ if (!isFinishing) runCatching { startActivity(Intent(this, TourActivity::class.java).putExtra(TourActivity.NEW, true)) } }, 800)
-        } else if (!Db.flag("tourSeen")) Db.setFlag("yeniler1", true)
+        // güncellemeyle gelenler: kurulumu önceden bitirmiş olana bir kez güncelleme notu
+        if (Db.flag("setupDone") && Db.flag("tourSeen") && !Db.flag(YeniActivity.BAYRAK)) {
+            Db.setFlag(YeniActivity.BAYRAK, true)
+            window.decorView.postDelayed({ if (!isFinishing) runCatching { startActivity(Intent(this, YeniActivity::class.java)) } }, 800)
+        } else if (!Db.flag("tourSeen")) Db.setFlag(YeniActivity.BAYRAK, true)
         if (!crashAsked) {
             crashAsked = true
             Crash.pending(this)?.let { txt ->
@@ -1499,16 +1499,8 @@ class MainActivity : BaseActivity() {
         val pl = Smart.planLimit(e.pkg)
         acts += "Günlük limit: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" + (if (pl > 0) " · plan: $pl dk" else "") to { limitPick(e) }
         acts += "Durumu: neden açık / kapalı?" to { showWhy(e.pkg) }
-        acts += (if (c.friction) "Bekleme ekranını kaldır" else "Her açılışta bekleme ekranı") to {
-            if (c.friction) looseConfirm("${e.label}", "Bekleme ekranı kaldırılsın mı?") {
-                Db.edit(e.pkg) { it.friction = false }; refreshAll()
-            } else { Db.edit(e.pkg) { it.friction = true }; refreshAll() }
-        }
-        acts += (if (c.block) "Engeli kaldır" else "Tamamen engelle") to {
-            if (c.block) looseConfirm("${e.label}", "Engel kaldırılsın mı?") {
-                Db.edit(e.pkg) { it.block = false }; refreshAll()
-            } else { Db.edit(e.pkg) { it.block = true }; refreshAll() }
-        }
+        acts += Bekleyen.kuralAdi("appFr", e.pkg, "Bekleme ekranını kaldır", "Her açılışta bekleme ekranı") to { Bekleyen.kuralSor(this, "appFr", e.pkg, e.label) { refreshAll() } }
+        acts += Bekleyen.kuralAdi("appBl", e.pkg, "Engeli kaldır", "Tamamen engelle") to { Bekleyen.kuralSor(this, "appBl", e.pkg, e.label) { refreshAll() } }
         acts += "Bildirim: ${arrayOf("normal", "öncelikli", "her zaman beklet")[c.notif]}" to {
             choose("Bildirimler", listOf(
                 "Normal (moda göre)",

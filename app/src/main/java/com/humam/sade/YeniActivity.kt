@@ -1,0 +1,96 @@
+package com.humam.sade
+
+import android.os.Bundle
+import android.text.InputType
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/** Güncelleme notu ve kısa anket. Cevaplar telefonda durur; kişi gönderirse kendi mesaj ya da e-posta uygulamasından gider. */
+class YeniActivity : PageActivity() {
+    companion object {
+        /** Bir sonraki notta değişir: güncelleyen bir kez görür */
+        const val BAYRAK = "yeniler2"
+
+        val NOTLAR = listOf(
+            "Ana ekran senin düzeninde" to "Boş yere basılı tut: parçaları gizle, sırala; kitap, pano ya da kart destesini kısayol yap. Sıradaki görev ve hicri tarih de burada.",
+            "Saatleri akıllı plan belirler" to "Elle kurulan takvim ve uyku saatleri kalktı. Birkaç soruyla planını kur; plan yoksa sosyal medya, video ve oyun hep beklemeyle açılır.",
+            "Mola" to "1 ya da 7 gün: haklar iki katına çıkar. \"Silesim geliyor\" dersen 7 gün tamamen kapanır.",
+            "Uyku saati" to "Tarayıcı ve iş uygulamaların kısa süre açılır. Süreyi artırmak ve kural kaldırmak artık yarın başlar.",
+            "İşin sosyal medyaysa" to "\"Ben medyacıyım\" de: iş için açılır, Reels süresi ayrı sayılır.",
+            "Yeni bekleme ekranı" to "Üç adım: dur, niyet et, süre seç.",
+            "Muhasebe tek ekranda" to "Gün, hafta, ay grafikleri; Reels sayın ve süren; istediğin kutucuğu gizle.",
+            "Kartlar" to "Eşleştirme ve şıklı oyun, yeni hazır desteler, bilemediklerini tur sonunda çalışma.",
+            "Kitap, pano, dua" to "Tam ekran okuma, kaldığın yerden devam, yeni silgi, dua defterinde yazma yardımı.",
+            "Mazeretli gün" to "Hastalık, yolculuk gibi günler eksik sayılmaz.")
+
+        class Soru(val k: String, val soru: String, val sik: List<String>)
+        val SORULAR = listOf(
+            Soru("kural", "Kurallar düzgün çalışıyor mu?", listOf("Evet", "Bazen atlıyor", "Sık sık kapanıyor")),
+            Soru("hiz", "Telefonda yavaşlama, ısınma ya da pil sorunu oldu mu?", listOf("Olmadı", "Biraz", "Belirgin")),
+            Soru("sert", "Kısıtlar nasıl geliyor?", listOf("Hafif", "Yerinde", "Ağır")),
+            Soru("kolay", "Aradığını bulabiliyor musun?", listOf("Kolayca", "Bazen zor", "Çoğu zaman zor")),
+            Soru("fayda", "En çok ne işine yarıyor?", listOf("Bekleme ve plan", "Ahiret Yolum", "Kartlar", "Kitap ve pano", "Muhasebe", "Hiçbiri")))
+
+        fun cevap(k: String): Int = Db.flagInt("anket_$k") - 1
+        /** Gönderilecek metin; hiç cevap yoksa null */
+        fun metin(serbest: String, bilgi: String): String? {
+            val l = SORULAR.mapNotNull { s -> s.sik.getOrNull(cevap(s.k))?.let { "${s.soru}\n→ $it" } }
+            if (l.isEmpty() && serbest.isBlank()) return null
+            return "Sadece Telefon · kısa anket\n\n" + l.joinToString("\n\n") + (if (serbest.isBlank()) "" else "\n\nBir şeyi değiştirsem:\n→ ${serbest.trim()}") + "\n\n$bilgi"
+        }
+    }
+
+    private lateinit var serbest: EditText
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        title("Yenilikler")
+        NOTLAR.forEach { (b, m) ->
+            col.addView(label(b, 17f).apply { setPadding(0, dp(14), 0, dp(2)) })
+            col.addView(label(m, 14f, Look.gray).apply { setLineSpacing(0f, 1.2f) })
+        }
+        action("Nasıl kullanılır? Hareketli anlatım  ›", 15f, Look.accent) { AnlatimActivity.open(this, null) }
+
+        section("Kısa anket")
+        col.addView(label("Dokunarak cevapla; istediğini boş bırak. Bir soruya cevap da yeter.", 14f, Look.gray))
+        SORULAR.forEach { soruCiz(it) }
+        col.addView(label("Bir şeyi değiştirsen ne olurdu?", 16f).apply { setPadding(0, dp(20), 0, dp(6)) })
+        serbest = styleField(EditText(this)).apply {
+            hint = "Kısaca yaz"; setText(Db.flagStr("anketNot")); textSize = 16f * Look.scale
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; minLines = 2
+        }
+        col.addView(serbest)
+        space(18)
+        gonderTusu("WhatsApp ile gönder", true) { yolla(false) }
+        gonderTusu("E-posta ile gönder", false) { yolla(true) }
+        col.addView(label("Mesaj uygulaman hazır metinle açılır; göndermeden görür ve değiştirirsin. Yanına yalnız sürüm ve telefon modeli eklenir, kullanım verin gitmez.", 13f, Look.gray).apply { setLineSpacing(0f, 1.2f); setPadding(0, dp(10), 0, 0) })
+    }
+
+    override fun onPause() { super.onPause(); if (::serbest.isInitialized) Db.setFlagStr("anketNot", serbest.text.toString()) }
+
+    private fun yolla(eposta: Boolean) {
+        val m = metin(serbest.text.toString(), Feedback.kisaBilgi(this)) ?: run { toast("Önce bir soruya cevap ver"); return }
+        if (Feedback.gonder(this, m, eposta)) Db.setFlag("anketGitti", true)
+    }
+
+    private fun gonderTusu(t: String, dolu: Boolean, f: () -> Unit) = col.addView(label(t, 16f, if (dolu) Look.bg else Look.fg).apply {
+        gravity = android.view.Gravity.CENTER; setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = if (dolu) android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(if (Look.colored) Look.accent else Look.fg) } else cardBg(16)
+        setOnClickListener { buzz(); f() }
+    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+    /** Şıklar alt alta: uzun yazı da büyük yazı da sığar */
+    private fun soruCiz(s: Soru) {
+        col.addView(label(s.soru, 16f).apply { setPadding(0, dp(20), 0, dp(4)) })
+        val l = ArrayList<TextView>()
+        fun yaz() = l.forEachIndexed { i, tv -> val on = cevap(s.k) == i
+            tv.text = (if (on) "●  " else "○  ") + s.sik[i]; tv.setTextColor(if (on) Look.accent else Look.fg); tv.contentDescription = s.sik[i] + if (on) ", seçili" else "" }
+        s.sik.forEachIndexed { i, _ ->
+            val tv = label("", 15.5f).apply { setPadding(dp(4), dp(9), 0, dp(9)); setOnClickListener { buzz(); Db.setFlagInt("anket_${s.k}", if (cevap(s.k) == i) 0 else i + 1); yaz() } }
+            l += tv; col.addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        yaz()
+    }
+}

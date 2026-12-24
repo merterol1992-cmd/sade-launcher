@@ -149,7 +149,7 @@ class EkranTest : DbTestBase() {
         a.onBack(); assertTrue("geri önce tam ekranı kapatır", !a.full && aa.isShown && !a.isFinishing)
         c.pause(); assertEquals("Mesnevi · Bölüm 1", Devam.get()!!.optString("n"))
         assertTrue(Devam.get(System.currentTimeMillis() + 25 * 3_600_000L) == null)
-        Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlag("yeniler1", true)
+        Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlag(YeniActivity.BAYRAK, true)
         val m = Robolectric.buildActivity(MainActivity::class.java).setup(); idle(300)
         val row = findText(m.get().window.decorView, "Devam et: Mesnevi · Bölüm 1")!!; assertTrue(row.isShown)
         run { var h: View = row; while (h.parent.let { it is ViewGroup && it.parent !is Pager }) h = h.parent as View
@@ -508,6 +508,16 @@ class EkranTest : DbTestBase() {
             val h = Robolectric.buildActivity(Bos::class.java).setup().get(); val c = android.widget.LinearLayout(h).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 40, 40, 40); setBackgroundColor(Look.bg) }; h.setContentView(c)
             Gosterge.full(h, Gosterge.frame(h, c, "Uyku saatinde", null), "gece", Gosterge.compute(ctx, 1, 0), null) {}; idle(300); shot(h, "gece_kutucuk"); assertTrue(texts(h.window.decorView).contains("1 gece · 3 giriş"))
         } finally { alan.set(Apps, old) }
+    }
+
+    @Test fun yeniliklerVeAnket() {
+        prepare(); val y = Robolectric.buildActivity(YeniActivity::class.java).setup().get(); idle(300); shot(y, "yeni_not")
+        findText(y.window.decorView, "○  Bazen atlıyor")!!.performClick(); assertEquals(1, YeniActivity.cevap("kural"))
+        val sc = findText(y.window.decorView, "WhatsApp ile gönder")!!; var p: View = sc; while (p !is android.widget.ScrollView) p = p.parent as View
+        p.scrollTo(0, 100_000); idle(100); shot(y, "yeni_anket2"); p.scrollTo(0, (p as ViewGroup).getChildAt(0).height / 2 - 200); shot(y, "yeni_anket")
+        val sh = shadowOf(y); while (sh.nextStartedActivity != null) {}; sc.performClick()
+        val i = sh.nextStartedActivity; assertTrue(i.dataString!!, i.dataString!!.startsWith("https://wa.me/") && android.net.Uri.decode(i.dataString).contains("Bazen atlıyor")); assertTrue(Db.flag("anketGitti"))
+        findText(y.window.decorView, "E-posta ile gönder")!!.performClick(); assertEquals(Intent.ACTION_SENDTO, sh.nextStartedActivity.action)
     }
 
     @Test fun tarayiciEkrani() {

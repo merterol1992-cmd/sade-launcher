@@ -97,6 +97,7 @@ class SettingsActivity : PageActivity() {
         out += Hit("Ben medyacıyım\nişim sosyal medya medyacı reels hakkı içerik üretici reels shorts kısa video iş akış", "medya", "Kurallar")
         out += Hit("Tarayıcım\ntarayıcı chrome firefox opera brave edge internet bilinmeyen", "tarayici", "Kurallar")
         out += Hit("Ana ekranı düzenle\nana ekran kısayol araç pano kitap kart tarih hicri miladi görev kartı parça sıra", "ev", "Tema ve ana ekran")
+        out += Hit("Yenilikler ve kısa anket\ngüncelleme notu sürüm soru test deneme görüş", "yeni", "Yardım")
         out += Hit("Mola ver\nkuralları kapat engelleri kapat durdur ara ver zorluyor silesim geliyor tatil", "mola", "Kurallar")
         out += Hit("Planı durdur\nplanı kapat akıllı planlama bitir", "plan", "Planım · en altta")
         return out.distinctBy { it.page + "|" + it.text }.also { index = it }
@@ -134,6 +135,7 @@ class SettingsActivity : PageActivity() {
                         if (h.page == "medya") Medya.sor(this@SettingsActivity) { recreate() }
                         else if (h.page == "tarayici") Tarayici.sor(this@SettingsActivity) { recreate() }
                         else if (h.page == "ev") startActivity(Intent(this@SettingsActivity, EvActivity::class.java))
+                        else if (h.page == "yeni") startActivity(Intent(this@SettingsActivity, YeniActivity::class.java))
                         else if (h.page == "mola") Vicdan.sor(this@SettingsActivity) { recreate() }
                         else if (h.page == "plan") go("plan")
                         else startActivity(Intent(this@SettingsActivity, SettingsActivity::class.java).putExtra(PAGE, h.page).putExtra(FIND, h.text))
@@ -351,6 +353,7 @@ class SettingsActivity : PageActivity() {
         hubGroup("yardim", "Yardım", "Nasıl kullanılır, hata bildir, yedekleme") {
             navRowAction("Nasıl kullanılır?", "Hareketli kısa anlatımlar: pano, kartlar, bekleme ekranı…") { AnlatimActivity.open(this, null) }
             navRowAction("Uygulama turu", "Özellikler sayfa sayfa") { startActivity(Intent(this, TourActivity::class.java)) }
+            navRowAction("Yenilikler ve kısa anket", if (Db.flag("anketGitti")) "Cevabın gitti, teşekkürler" else "Son güncellemede ne değişti, beş kısa soru") { startActivity(Intent(this, YeniActivity::class.java)) }
             navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
             navRow("Yedekleme", Backup.lastText(), "backup")
             if (pOk >= pTotal) setupSub = navRow("Kurulum ve izinler", "", "setup")
@@ -407,14 +410,8 @@ class SettingsActivity : PageActivity() {
                 Bekleyen.appSureSor(this, e.pkg, e.label, opts[w]) { recreate() }
             }
         }
-        acts += (if (c.friction) "Her açılışta bekleme: açık" else "Her açılışta bekleme: kapalı") to {
-            if (c.friction) looseConfirm(e.label, "Bekleme ekranı kaldırılsın mı?") { Db.edit(e.pkg) { it.friction = false }; recreate() }
-            else { Db.edit(e.pkg) { it.friction = true }; recreate() }
-        }
-        acts += (if (c.block) "Engelli: kaldır" else "Tamamen engelle") to {
-            if (c.block) looseConfirm(e.label, "Engel kaldırılsın mı?") { Db.edit(e.pkg) { it.block = false }; recreate() }
-            else { Db.edit(e.pkg) { it.block = true }; recreate() }
-        }
+        acts += Bekleyen.kuralAdi("appFr", e.pkg, "Her açılışta bekleme: açık", "Her açılışta bekleme: kapalı") to { Bekleyen.kuralSor(this, "appFr", e.pkg, e.label) { recreate() } }
+        acts += Bekleyen.kuralAdi("appBl", e.pkg, "Engelli: kaldır", "Tamamen engelle") to { Bekleyen.kuralSor(this, "appBl", e.pkg, e.label) { recreate() } }
         acts += "Bildirim: ${arrayOf("normal", "öncelikli", "her zaman beklet")[c.notif]}" to {
             choose("Bildirimler", listOf("Normal (moda göre)", "Öncelikli (hiç bekletme)", "Her zaman beklet")) { w -> Db.edit(e.pkg) { it.notif = w }; recreate() }
         }

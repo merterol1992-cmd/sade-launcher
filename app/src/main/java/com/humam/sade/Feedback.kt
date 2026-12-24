@@ -8,6 +8,7 @@ import android.os.Build
 /** Hata bildir · öneri: e-posta uygulaması hazır konu ve cihaz bilgisiyle açılır (uygulamanın internet izni yok) */
 object Feedback {
     const val MAIL = "merterol1992@gmail.com"
+    private const val WA = "https://wa.me/905355589122?text="
 
     private fun prop(k: String): String = runCatching {
         val c = Class.forName("android.os.SystemProperties")
@@ -42,10 +43,19 @@ object Feedback {
         }
     }
 
+    /** Kısa anketin cevabı: mesaj ya da e-posta uygulaması hazır metinle açılır, gönder tuşuna kişi basar */
+    fun gonder(a: Activity, metin: String, eposta: Boolean): Boolean {
+        val paylas = Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_EMAIL, arrayOf(MAIL)).putExtra(Intent.EXTRA_SUBJECT, "Sadece Telefon · anket").putExtra(Intent.EXTRA_TEXT, metin), "Gönder")
+        val i = if (eposta) Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).putExtra(Intent.EXTRA_EMAIL, arrayOf(MAIL)).putExtra(Intent.EXTRA_SUBJECT, "Sadece Telefon · anket").putExtra(Intent.EXTRA_TEXT, metin)
+            else Intent(Intent.ACTION_VIEW, Uri.parse(WA + Uri.encode(metin)))
+        return runCatching { a.startActivity(i) }.recoverCatching { a.startActivity(paylas) }.onFailure { a.toast("Gönderecek uygulama bulunamadı: $MAIL") }.isSuccess
+    }
+    fun kisaBilgi(a: Activity): String = "Sürüm ${runCatching { a.packageManager.getPackageInfo(a.packageName, 0).versionName }.getOrNull() ?: ""} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
+
     private fun whatsapp(a: Activity) {
         val ver = runCatching { a.packageManager.getPackageInfo(a.packageName, 0).versionName }.getOrNull() ?: ""
         val text = "Sadece Telefon $ver · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}\n\nGeri bildirim: "
-        try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/905355589122?text=" + Uri.encode(text)))) }
+        try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WA + Uri.encode(text)))) }
         catch (_: Exception) { mail(a) }
     }
 

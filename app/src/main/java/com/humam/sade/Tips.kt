@@ -47,6 +47,8 @@ object Tips {
             { Gestures.action(Gestures.DOUBLE) != Gestures.IDEA && Gestures.action(Gestures.UP) != Gestures.IDEA }, { a -> settings(a, "look") }),
         Tip("ev", "Ana ekranı düzenle: boş yere uzun bas; kitap, pano ya da kartlarını kısayol yap",
             { Db.favorites.none { it.startsWith("tool:") } }, { a -> a.startActivity(Intent(a, EvActivity::class.java)) }),
+        Tip("anket", "Beş kısa soru: uygulama sende nasıl çalışıyor? Cevabın WhatsApp ya da e-posta ile gider",
+            { !Db.flag("anketGitti") }, { a -> a.startActivity(Intent(a, YeniActivity::class.java)) }),
         Tip("tour", "Uygulamanın kısa tanıtımı: 1 dakikada neler yapabildiğini gör",
             { !Db.flag("tourSeen") }, { a -> a.startActivity(Intent(a, TourActivity::class.java)) }),
     )
