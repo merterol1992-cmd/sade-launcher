@@ -446,6 +446,21 @@ class EkranTest : DbTestBase() {
         for (k in Kart.READY.map { it.first }) Kart.buildReady(ctx, k).let { r -> if (k.startsWith("a:")) assertEquals(k, Regex("\\((\\d+)\\)").find(Kart.READY.first { it.first == k }.second)!!.groupValues[1].toInt(), r.cards.size); for (c in r.cards) { val x = Oyun.cevap(r, c); assertTrue("$k: ${c.f}", x.length in 1..75) } }
     }
 
+    /** PDF tam ekran: boş kenarlar dışarıda, yazı büyür; kapanınca sayfa eski hâline döner */
+    @Test fun pdfTamEkran() {
+        prepare(); val b = Bitmap.createBitmap(1000, 1560, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFFFFDF5.toInt()) }
+        val p = android.graphics.Paint().apply { color = 0xFF202020.toInt(); textSize = 34f }
+        Canvas(b).let { c -> for (i in 0..30) c.drawText("Yazı satırı örneği, sayfanın eni boyunca uzanır $i", 112f, 150f + i * 42, p) }
+        val (k, paper) = metinKutusu(b); assertEquals(0xFFFFFDF5.toInt(), paper); assertTrue("$k", k!!.left in 60f..112f && k.top in 60f..150f && k.bottom in 1400f..1470f)
+        assertEquals(null, metinKutusu(Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(-1) }).first)
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val z = ZoomView(a); a.setContentView(z); idle()
+        fun sol(): Int { val o = Bitmap.createBitmap(z.width, z.height, Bitmap.Config.ARGB_8888); Canvas(o).let { it.drawColor(paper); z.draw(it) }
+            return (0 until o.width).first { x -> (0 until o.height step 2).any { y -> android.graphics.Color.red(o.getPixel(x, y)) < 120 } } }
+        z.setBitmap(b, k); val dar = sol(); z.setBackgroundColor(paper); z.trimOn = true; val genis = sol(); shot(a, "pdf_tam")
+        assertTrue("kenar boşluğu azalır: $dar → $genis", genis < dar / 2 && genis > 0)
+        z.trimOn = false; assertEquals(dar, sol())
+    }
+
     @Test fun favoriler() {
         prepare()
         Favs.addBook("İlim, amel edilmedikçe sahibine yüktür.", "/x/a.epub", "İhyâ", "Bölüm 3", 2)

@@ -35,8 +35,19 @@ object Devam {
 
 /** Sistem çubuklarını gizler / getirir */
 object TamEkran {
-    fun set(a: Activity, on: Boolean) { runCatching {
+    private var old: Pair<android.view.View, android.graphics.drawable.Drawable?>? = null
+    /** Kamera şeridi de dahil bütün ekranın zemini: kitabın kâğıt rengi. null: eskisi geri gelir */
+    fun paper(a: Activity, color: Int?) {
+        val c = a.findViewById<android.view.View>(android.R.id.content) ?: return
+        if (color != null) { if (old?.first !== c) old = c to c.background; c.setBackgroundColor(color) }
+        else old?.let { (v, d) -> if (v === c) v.background = d; old = null }
+    }
+
+    fun set(a: Activity, on: Boolean) { if (!on) paper(a, null); runCatching {
         val w = a.window
+        // varsayılan kipte çubuklar gizlenince kamera hizası siyah şerit kalıyordu
+        if (android.os.Build.VERSION.SDK_INT >= 28) w.attributes = w.attributes.apply { layoutInDisplayCutoutMode =
+            if (on) android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT }
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             val c = w.insetsController ?: return
             if (on) { c.hide(android.view.WindowInsets.Type.systemBars()); c.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }

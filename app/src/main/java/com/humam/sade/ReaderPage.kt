@@ -208,7 +208,19 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         topBar?.visibility = if (on) View.GONE else View.VISIBLE; footBar?.visibility = if (on) View.GONE else View.VISIBLE
         mini?.visibility = if (on) View.VISIBLE else View.GONE
         TamEkran.set(a, on); if (on) TamEkran.tip(a)
+        zoom?.trimOn = on; paintPaper()
     }
+    /** Tam ekranda zemin kâğıt renginde: sayfanın bittiği yer belli olmaz, duvar kâğıdı araya girmez */
+    private var paper = Color.WHITE
+    private var trimW = 0f
+    private fun paintPaper() {
+        val c = if (!full) null else if (night) Color.rgb(255 - Color.red(paper), 255 - Color.green(paper), 255 - Color.blue(paper)) else paper
+        readRoot?.setBackgroundColor(c ?: Color.TRANSPARENT)
+        TamEkran.paper(a, c)
+        val soft = if (c != null && Color.luminance(c) > 0.4f) Color.rgb(110, 110, 110) else Color.rgb(150, 150, 150)
+        (mini as? ViewGroup)?.let { g -> for (i in 0 until g.childCount) (g.getChildAt(i) as? TextView)?.setTextColor(soft) }
+    }
+    private var readRoot: View? = null
     fun exitFull(): Boolean { if (full) { setFull(false); return true }; return text?.exitFull() == true }
 
     /** Ana ekrana dönülürken açık olan okuma "Devam et" satırına yazılır */
@@ -431,6 +443,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         view.removeAllViews()
 
         val root = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        readRoot = root; trimW = 0f; paper = Color.WHITE
         // üst şerit
         val bar = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(14), a.dp(30), a.dp(10), a.dp(4)) }
         if (!quran) bar.addView(a.label("‹ Kitaplar", 15f, Look.gray).apply { setPadding(0, a.dp(8), a.dp(12), a.dp(8)); setOnClickListener { doc = null; show() } })
@@ -654,12 +667,17 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
                     }
                 }
             }.getOrNull()
+            val kutu = bmp?.let { runCatching { metinKutusu(it) }.getOrNull() }
             ui.post {
                 if (gen != renderGen) return@post
                 // gece: renkleri ters çevir (siyah zemin, açık yazı)
                 zoom?.filter = if (nightNow) ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
                     -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f))) else null
-                zoom?.setBitmap(bmp)
+                kutu?.let { (_, c) -> paper = c }
+                // yazı boyu sayfadan sayfaya oynamasın: kitapta görülen en geniş satır ölçü alınır
+                val t = kutu?.first?.let { k -> trimW = maxOf(trimW, k.width()); val add = (trimW - k.width()) / 2
+                    android.graphics.RectF(k).apply { inset(-add, 0f); if (left < 0f) offset(-left, 0f); if (right > bmp.width) offset(bmp.width - right, 0f) } }
+                zoom?.trimOn = full; zoom?.setBitmap(bmp, t); paintPaper()
                 zoom?.ink = loadInk(p)
             }
         }.start()
@@ -756,7 +774,14 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     /** Yakınlaştırılmamışken yatay savurma: +1 sağa, -1 sola */
     var onFlingX: ((Int) -> Unit)? = null
 
-    fun setBitmap(b: Bitmap?) { bmp = b; scale = 1f; tx = 0f; ty = 0f; crop = null; invalidate() }
+    /** Tam ekran: sayfanın boş kenarları dışarıda kalır, yazı ekrana göre büyür */
+    var trimOn = false
+        set(v) { if (field != v) { field = v; scale = 1f; tx = 0f; ty = 0f; invalidate() } }
+    private var trim: android.graphics.RectF? = null
+    private val whole = android.graphics.RectF()
+    private fun region(b: Bitmap) = trim?.takeIf { trimOn } ?: whole.apply { set(0f, 0f, b.width.toFloat(), b.height.toFloat()) }
+
+    fun setBitmap(b: Bitmap?, box: android.graphics.RectF? = null) { bmp = b; trim = box; scale = 1f; tx = 0f; ty = 0f; crop = null; invalidate() }
 
     // ---- kalemle not: sayfanın üstüne yazılır (koordinatlar sayfa genişliğine göre, 0..1)
     /** 0 kapalı, 1 kalem, 2 fosforlu, 3 silgi */
@@ -836,14 +861,19 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     private var multi = false
     private var fx0 = 0f; private var fy0 = 0f
 
-    private fun base(): Float { val b = bmp ?: return 1f; return width.toFloat() / b.width }
+    private fun base(): Float {
+        val b = bmp ?: return 1f; val w = width.toFloat() / b.width
+        if (!trimOn || trim == null) return w
+        // yazı ekranın enine sığana kadar büyür; sayfa bir bakışta görünsün diye boyu da sığmalı
+        val r = region(b); return minOf(width / r.width(), height / r.height(), w * 1.6f).coerceAtLeast(w)
+    }
 
     private fun clamp() {
         val b = bmp ?: return
         val s = base() * scale
-        val cw = b.width * s; val ch = b.height * s
-        tx = if (cw <= width) (width - cw) / 2 else tx.coerceIn(width - cw, 0f)
-        ty = if (ch <= height) (height - ch) / 2 else ty.coerceIn(height - ch, 0f)
+        val r = region(b); val cw = r.width() * s; val ch = r.height() * s; val l = r.left * s; val t = r.top * s
+        tx = if (cw <= width + 0.5f) (width - cw) / 2 - l else tx.coerceIn(width - cw - l, -l)
+        ty = if (ch <= height + 0.5f) (height - ch) / 2 - t else ty.coerceIn(height - ch - t, -t)
     }
 
     private val sgd = android.view.ScaleGestureDetector(ctx, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -1008,4 +1038,26 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
             }
         }
     }
+}
+
+/**
+ * Sayfadaki yazının sardığı kutu (az payla) ve kâğıdın rengi. Boş sayfada kutu null.
+ * Kâğıt rengi dört köşenin ortancasıdır; ondan belirgin farklı pikseller yazı sayılır.
+ */
+fun metinKutusu(b: Bitmap): Pair<android.graphics.RectF?, Int> {
+    fun lum(c: Int) = (Color.red(c) * 3 + Color.green(c) * 6 + Color.blue(c)) / 10
+    val m = (minOf(b.width, b.height) / 60).coerceAtLeast(1)
+    val paper = listOf(b.getPixel(m, m), b.getPixel(b.width - 1 - m, m), b.getPixel(m, b.height - 1 - m), b.getPixel(b.width - 1 - m, b.height - 1 - m)).sortedBy(::lum)[2]
+    val step = (b.width / 500).coerceAtLeast(1); val row = IntArray(b.width); val col = IntArray(b.width / step + 1); val pl = lum(paper)
+    var top = -1; var bottom = -1
+    for (y in 0 until b.height step step) {
+        b.getPixels(row, 0, b.width, 0, y, b.width, 1)
+        var n = 0
+        for (x in 0 until b.width step step) if (Math.abs(lum(row[x]) - pl) > 60) { n++; col[x / step]++ }
+        if (n >= 2) { if (top < 0) top = y; bottom = y }
+    }
+    val l = col.indexOfFirst { it >= 2 }; val r = col.indexOfLast { it >= 2 }
+    if (top < 0 || l < 0) return null to paper
+    val pad = b.width * 0.035f
+    return android.graphics.RectF((l * step - pad).coerceAtLeast(0f), (top - pad).coerceAtLeast(0f), (r * step + pad).coerceAtMost(b.width.toFloat()), (bottom + pad).coerceAtMost(b.height.toFloat())) to paper
 }
