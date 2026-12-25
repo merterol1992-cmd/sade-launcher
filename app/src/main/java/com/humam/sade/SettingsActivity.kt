@@ -1014,6 +1014,7 @@ class SettingsActivity : PageActivity() {
 
         section("Sayfalar")
         note("Ana ekrandan sağa sola kaydırınca sırayla bu sayfalar gelir. Oklarla sırayı değiştir, anahtarla gizle. Ana ekran hep açık.")
+        if (Db.featYol) toggle("Ana ekran tuşu önce Ahiret Yolum'a getirsin", Db.flag("ilkYol")) { Db.setFlag("ilkYol", it) }
         pagesBox = box()
         renderPages()
 

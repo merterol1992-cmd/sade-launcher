@@ -152,6 +152,7 @@ class HuzurActivity : BaseActivity() {
         val alt = Avlu.simgeler()
         c.satir("Bu yılki hedefim", Hedef.cumle) { Avlu.yap(this, "hedef"); finish() }
         for ((k, ad) in listOf("otur" to "Otur, zikret", "dua" to "Dua et", "kuran" to "Kur'an oku", "gece" to "Gece namazı", "dinle" to "Dinle", "dusun" to "Düşün", "yaz" to "Rabbine yaz", "kitap" to "Kitap oku")) if (k !in alt) c.satir(ad, "") { if (k == "kuran" || k == "kitap") { Avlu.yap(this, k); finish() } else git(k) }
+        if (Avlu.halKip == 4) c.satir("Hâlime göre bir ayet", "") { val hl = Huzur.haller(Vakit.simdi()); choose("Kalbin nasıl?", hl.map { it.ad }) { Avlu.halYaz(hl[it].k); git("hal", hl[it].k) } }
         c.satir("Zikirlerim", "") { git("zikirler") }
         c.satir("Yazdıklarım", "") { git("defter") }
         c.satir("Dua defterim", "") { startActivity(Intent(this, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "defter")) }
@@ -176,6 +177,8 @@ class HuzurActivity : BaseActivity() {
             else { Yol.setFlag("namaz", true); Db.setFlagStr("kazaAutoFrom", Yol.dayKey(-1)); duzen() } }
         if (nz) c.satir("Kaza ve namaz ayarları", if (Yol.kazaMode != 2) "Kaza kendiliğinden yazılıyor" else "Kaza kendiliğinden yazılmıyor") { NamazAyar.menu(this) { duzen() } }
         c.satir("Karşılayan ayet", listOf("Sayfaya her girişte", "Günde bir kez", "Kapalı")[Avlu.kapiModu]) { choose("Karşılayan ayet", listOf("Sayfaya her girişte", "Günde bir kez", "Kapalı")) { Db.setFlagInt("yvKapi", it); duzen() } }
+        c.satir("Hâlimi sor", Avlu.HAL_SOR[Avlu.halKip]) { choose("Kalbin nasıl, diye ne sıklıkla sorayım?\nSormadığım zaman ortada bir ayet durur.", Avlu.HAL_SOR) { Avlu.halKipYaz(it); duzen() } }
+        anahtar("Ana sayfam bu olsun", "Ana ekran tuşu önce buraya getirir; bir daha basınca uygulamalarının olduğu ekran gelir", Db.flag("ilkYol")) { Db.setFlag("ilkYol", !Db.flag("ilkYol")); duzen() }
         bayrak("Yazılar kendiliğinden çekilsin", "Sekiz saniye dokunmayınca. Boş yere dokunmak da çeker", "yvKaybol")
         bayrak("Geçen ayetler", "Yazılar çekilince bahçenin üstünden", "yvAyet")
         bayrak("Haftalık öneri", "Planına sırası gelince tek adım", "yvOneri")

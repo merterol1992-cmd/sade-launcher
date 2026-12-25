@@ -77,6 +77,8 @@ class EkranTest : DbTestBase() {
         val i = Avlu.vakitNo(); if (i != null) { Yol.edit { it.put("f$i", false) }; ciz(); findText(y.view, "Kıldım")!!.performClick(); idle(300); assertTrue(Yol.day().optBoolean("f$i")); findText(y.view, "Geri al")!!.performClick(); idle(300); assertFalse(Yol.day().optBoolean("f$i")) }
         Yol.setFlag("namaz", false); ciz(); assertFalse(texts(y.view).contains("kıldın mı")); Yol.setFlag("namaz", true)
         Hedef.taslakYaz(Hedef.Taslak(step = 1)); ciz(); assertTrue(texts(y.view).contains("Planın yarım kaldı")); shot(a, "avlu_serit"); Hedef.taslakYaz(null)
+        // hâl sorusu kapalıyken ortada bir ayet durur
+        Avlu.halKipYaz(4); ciz(); assertTrue(findView(y.view) { it is Cark } == null && texts(y.view).contains("meâlen") && !texts(y.view).contains("Hâlimi seç")); tasma(y.view); Avlu.halKipYaz(3); Avlu.halSoruldu(0); ciz(); shot(a, "avlu_sakin"); findText(y.view, "Hâlimi seç")!!.performClick(); idle(700); assertTrue(findView(y.view) { it is Cark } != null); Avlu.halKipYaz(0)
         // her girişte bir ayet; içeriden dönüşte çıkmaz; dokunulmadan kapanır
         val at = AvluPage::class.java.getDeclaredField("kapiAt").apply { isAccessible = true }; at.setLong(y, 0L); Avlu.iceriden = true; y.refresh(); idle(300); assertTrue(findText(a.window.decorView, "Kapı") == null)
         Avlu.iceriden = false; y.refresh(); idle(1500); assertTrue("her girişte karşılar", findText(a.window.decorView, "Kapı") != null); shot(a, "avlu_karsila"); idle(5000); assertTrue("kendiliğinden kapanır", findText(a.window.decorView, "Kapı") == null); idle(1500)

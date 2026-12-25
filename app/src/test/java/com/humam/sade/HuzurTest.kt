@@ -53,6 +53,17 @@ class HuzurTest : DbTestBase() {
     @Test fun hazirSecenekler() {
         Yol.init(ctx); for (d in Hedef.DALLAR) { assertTrue(d.sec.size >= 5); for (s in d.sec) { assertTrue(s.ad, s.ad.isNotBlank() && s.ay.isNotBlank() && s.hafta.isNotBlank()); for (k in s.kur) { Hedef.kur(k); assertTrue("${s.ad}: $k", Hedef.takipte(k)); assertTrue(Hedef.anlat(k).isNotBlank()) } } }
     }
+    @Test fun halSorusuSikligi() {
+        Yol.init(ctx); fun temizle() = Db.setFlagStr("yvHalSor", ""); assertEquals("standart: her vakit bir kez", 1, Avlu.halKip)
+        temizle(); assertTrue(Avlu.halSorulsun(1)); Avlu.halSoruldu(1); assertFalse(Avlu.halSorulsun(1)); assertTrue(Avlu.halSorulsun(2))
+        Avlu.halKipYaz(0); assertTrue(Avlu.halSorulsun(1)); Avlu.halKipYaz(3); assertFalse(Avlu.halSorulsun(4)); temizle(); assertTrue(Avlu.halSorulsun(4))
+        Avlu.halKipYaz(2); for (v in 1..3) { assertTrue(Avlu.halSorulsun(v)); Avlu.halSoruldu(v) }; assertFalse("günde üçten sonra sormaz", Avlu.halSorulsun(4))
+        Avlu.halKipYaz(4); temizle(); assertFalse(Avlu.halSorulsun(0)); Db.setFlagStr("yvHalSor", "20200101|0,1,2,3,4"); Avlu.halKipYaz(1); assertTrue("ertesi gün yeniden sorar", Avlu.halSorulsun(0))
+    }
+    @Test fun anaEkranTusu() {
+        val y = MainActivity.P_YOL; val h = MainActivity.P_HOME
+        assertEquals(h, MainActivity.evTusu(false, false, y)); assertEquals("başka uygulamadan", y, MainActivity.evTusu(true, false, y)); assertEquals(y, MainActivity.evTusu(true, false, h)); assertEquals("oradayken basınca uygulamalar", h, MainActivity.evTusu(true, true, y)); assertEquals(y, MainActivity.evTusu(true, true, h))
+    }
     @Test fun namazSorusununVakti() {
         val t = intArrayOf(409, 501, 791, 938, 1061, 1149); assertEquals(listOf(4, 0, null, 1, 2, 3, 4), listOf(100, 450, 600, 800, 1000, 1100, 1300).map { Avlu.vakitNo(it, t) })
     }

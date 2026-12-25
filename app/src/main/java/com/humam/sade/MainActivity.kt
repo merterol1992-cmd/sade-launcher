@@ -135,7 +135,7 @@ class MainActivity : BaseActivity() {
         themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}"
         root.removeAllViews(); duzenV = null
         root.rootBg()
-        val keepKind = if (::pager.isInitialized) kindAt(pager.page) else P_HOME
+        val keepKind = if (::pager.isInitialized) kindAt(pager.page) else if (Db.flag("ilkYol") && Db.flag("setupDone")) P_YOL else P_HOME
         home = buildHome()
         tasksPage = TasksPage(this)
         todayPage = TodayPage(this)
@@ -297,7 +297,7 @@ class MainActivity : BaseActivity() {
         Veli.kapat()        // ayarlardan çıkıldı: velinin yetkisi biter
         // aynı sayfaya geri dönüldü (ekran kapanıp açıldı, başka uygulamadan gelindi): yarıda kalan bir şey yok
         if (!homeIntent && ::pager.isInitialized && pager.page == devamPage) Devam.clear()
-        homeIntent = false; devamPage = -1
+        homeIntent = false; devamPage = -1; onde = true
         loadKisiler()   // izin telefonun ayarından verilip dönülmüş olabilir
         Veli.migrate()
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
@@ -500,7 +500,10 @@ class MainActivity : BaseActivity() {
         super.onPause()
     }
 
+    /** Ana ekran tuşuna basıldığında zaten öndeydik (başka uygulamadan gelinmedi) */
+    private var onde = false
     override fun onStop() {
+        onde = false
         closeDrawer()
         super.onStop()
     }
@@ -510,7 +513,8 @@ class MainActivity : BaseActivity() {
         homeIntent = true
         closeDrawer()
         boardEditors.forEach { it.dismissPopups() }
-        val p = intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
+        val tus = intent?.hasExtra(EXTRA_PAGE) != true && intent?.getBooleanExtra(EXTRA_EV, false) != true
+        val p = if (tus && ::pager.isInitialized) evTusu(Db.flag("ilkYol") && phys(P_YOL) >= 0, onde, slots.getOrNull(pager.page)?.kind ?: P_HOME) else intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
         duzenKapat()
         if (::pager.isInitialized) { goLogical(p); focusSec(p, intent) }
         if (intent?.getBooleanExtra(EXTRA_EV, false) == true) { intent.removeExtra(EXTRA_EV); duzenAc() }
@@ -1839,6 +1843,8 @@ class MainActivity : BaseActivity() {
     }
 
     companion object {
+        /** Ana ekran tuşu nereye: ana sayfa Ahiret Yolum seçildiyse önce oraya, oradayken basılınca uygulamaların ekranına */
+        fun evTusu(ilkYol: Boolean, onde: Boolean, sayfa: Int): Int = if (ilkYol && !(onde && sayfa == P_YOL)) P_YOL else P_HOME
         const val EXTRA_PAGE = "page"
         const val EXTRA_EV = "evDuzen"
         const val EXTRA_SEC = "sec"

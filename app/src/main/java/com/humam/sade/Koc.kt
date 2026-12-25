@@ -256,7 +256,7 @@ object Koc {
             if (hv >= 0 && min in (t[intArrayOf(0, 2, 3, 4, 5)[hv]] + 25) until (t[intArrayOf(0, 2, 3, 4, 5)[hv]] + 120) && !fired("hzHedef")) {
                 val l = Hedef.hatirlat(); if (l.isEmpty()) markFired("hzHedef") else if (send(ctx, "hzHedef", false, l[0], (l.drop(1).joinToString("\n") { "• $it" }).ifEmpty { "Az ama devamlı." }, yolAc)) { markFired("hzHedef"); return }
             }
-            if (hv < 0 && min in (t[3] - 50) until (t[4] - 20) && !distracting && !fired("hzGun")) {
+            if (hv < 0 && min in (t[3] - 50) until (t[4] - 20) && !distracting && !fired("hzGun") && Avlu.halSorulsun(Vakit.hesap(min, t))) {
                 val s = Huzur.SORU[Vakit.hesap(min, t)]; if (send(ctx, "hzGun", false, s[c.get(Calendar.DAY_OF_YEAR) % s.size], "Bir dakikan varsa kapı açık. Yoksa sorun değil.", yolAc)) { markFired("hzGun"); return }
             }
             // mübarek gün ya da oruç akşamı varsa onun yerine geçer
