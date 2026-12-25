@@ -82,7 +82,7 @@ class HuzurActivity : BaseActivity() {
     private fun hal(h: Huzur.Hal, i: Int = Calendar.getInstance().get(Calendar.DAY_OF_YEAR), j: Int = i): Unit = ekran(.62f, true) { c ->
         val x = h.ayet[i % h.ayet.size]; val (hm, hk) = h.hadis[j % h.hadis.size]
         c.addView(hz(h.ad, 30f, Hz.INK, true))
-        c.addView(hzAr(x.ar, if (x.ar.length > 60) 23f else 28f).apply { gravity = Gravity.RIGHT; setPadding(0, dp(14), 0, dp(6)) }, LinearLayout.LayoutParams(-1, -2))
+        c.addView(hzAr(x.ar, boyAr(x.ar, 28f)).apply { gravity = Gravity.RIGHT; setPadding(0, dp(14), 0, dp(6)) }, LinearLayout.LayoutParams(-1, -2))
         c.addView(hz(x.meal, 22f, Hz.INK, true)); c.addView(hz("${x.kaynak} · meâlen", 13.5f, Hz.SOFT).apply { setPadding(0, dp(4), 0, 0) })
         if (x.not.isNotEmpty()) c.addView(hz(x.not, 15f, Hz.SOFT).apply { setPadding(0, dp(8), 0, 0) })
         c.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL
@@ -121,7 +121,7 @@ class HuzurActivity : BaseActivity() {
             val nefes = NefesView(this); val ip = hz("söyledikçe dokun", 14f, Hz.SOFT).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) }
             c.addView(FrameLayout(this).apply { addView(nefes, FrameLayout.LayoutParams(-1, -1)); isClickable = true; contentDescription = "$ad, söyledikçe dokun"
                 addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                    if (z != null) addView(hzAr(z.ar, if (z.ar.length > 45) 27f else 35f).apply { gravity = Gravity.CENTER })
+                    if (z != null) addView(hzAr(z.ar, boyAr(z.ar, 35f)).apply { gravity = Gravity.CENTER })
                     addView(hz(DuaAr.soyle(ad), 23f, Hz.INK, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(4)) })
                     if (z != null) addView(hz(z.anlam, 15.5f, Hz.SOFT).apply { gravity = Gravity.CENTER }); addView(ip) }, FrameLayout.LayoutParams(-1, -1))
                 setOnClickListener { buzz(); nefes.parla(); Yol.addZikir(i, 1); if (Yol.day().optInt("z$i") == hedef) { handler.postDelayed({ buzz() }, 160); handler.postDelayed({ buzz() }, 340); ip.text = "hedefine vardın; istersen devam et" } } }, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -208,7 +208,9 @@ class HuzurActivity : BaseActivity() {
     // ---------------------------------------------------------------- düşün
 
     private fun dusun(n: Int): Unit = ekran(.76f) { c ->
-        val s = Huzur.DUSUN[(Calendar.getInstance().get(Calendar.DAY_OF_YEAR) + n) % Huzur.DUSUN.size]
+        // ağır geçen günlerde ölümü soran sorular çıkmaz
+        val l = if (Avlu.agirGecti()) Huzur.DUSUN.filterNot { it.contains("Kabre") || it.contains("ömrün") || it.contains("Yarın sorulsa") } else Huzur.DUSUN
+        val s = l[(Calendar.getInstance().get(Calendar.DAY_OF_YEAR) + n) % l.size]
         c.bos(); c.orta(s, 31f); val ip = c.orta("Cevap yazma. Bir dakika yalnız dur.", 15.5f, Hz.SOFT, false, 16); c.bos()
         val son = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; alpha = 0f; visibility = View.INVISIBLE; tus("Yazmak istiyorum") { git("yaz", s) }; sessiz("Başka soru") { dusun(n + 1) } }
         c.addView(son); handler.postDelayed({ buzz(); Yol.edit { it.put("tefekkur", true) }; ip.text = ""; son.visibility = View.VISIBLE; son.animate().alpha(1f).setDuration(1200).start() }, 60_000L)

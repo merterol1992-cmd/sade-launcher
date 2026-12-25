@@ -110,7 +110,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         val sv = ScrollView(a).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(col) }
         icerik.addView(sv, FrameLayout.LayoutParams(-1, -1))
         if (sekme == 0) avlu(col) else yolum(col)
-        sv.background = if (sekme == 1) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x330F211C, 0xE60F211C.toInt(), 0xFF0F211C.toInt())) else null
+        sv.background = if (sekme == 1) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x330F211C, 0xE60F211C.toInt(), 0xFF0F211C.toInt())) else GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0, 0xB30B1916.toInt(), 0xD90B1916.toInt()))
         sv.post { sv.scrollTo(0, y) }
         altSira.removeAllViews()
         listOf("Avlu", "Yolum").forEachIndexed { i, t -> altSira.addView(a.hz(t, 16f, if (i == sekme) Hz.ALTIN else Hz.SOFT).apply { gravity = Gravity.CENTER; if (i == sekme) typeface = Typeface.create(Look.font, Typeface.BOLD)
@@ -134,13 +134,20 @@ class AvluPage(private val a: Activity) : YolSayfa {
         for (h in if (hepsi) hl else hl.take(5)) sar.addView(hap(h.ad) { Avlu.halYaz(h.k); Avlu.ac(a, "hal", h.k) })
         if (!hepsi) sar.addView(hap("Başka…") { hepsi = true; ciz() })
         c.addView(sar, LinearLayout.LayoutParams(-1, -2))
-        c.addView(View(a), LinearLayout.LayoutParams(-1, a.dp(150), 1f))
+        // manzaraya dokununca yazılar çekilir, bahçe tek başına kalır
+        c.addView(View(a).apply { contentDescription = "Bahçeyi gör"; setOnClickListener { a.buzz(); bahceGor() } }, LinearLayout.LayoutParams(-1, a.dp(150), 1f))
         val kitap = Yol.text("kitapAd").ifEmpty { "kaldığın yerden" }
         val k = listOf(Triple("Otur", "zikir, dua, sessizlik", "otur"), Triple("Dua et", "kalbini O'na aç", "dua"), Triple("Kur'an oku", "kaldığın yerden", "kuran"), Triple("Dinle", "gözünü kapat", "dinle"),
             Triple("Düşün", "tek soru, bir dakika", "dusun"), Triple("Yaz", "kimse görmez", "yaz"), Triple("Kitap oku", kitap, "kitap"), Triple("Yılım", "${Hedef.yil()} hedeflerim", "hedef"))
         for (i in k.indices step 2) c.addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL
             for (j in 0..1) { val (t, s, m) = k[i + j]; addView(kapiSatir(t, s) { if (m == "kitap") { a.buzz(); Avlu.sayfa(a, MainActivity.P_OKU) } else Avlu.yap(a, m) }, LinearLayout.LayoutParams(0, -1, 1f).apply { if (j == 0) marginEnd = a.dp(20) }) } })
         namaz(c)
+    }
+    private fun bahceGor() {
+        bahce.uyan(); val ort = View(a).apply { contentDescription = "Yazıları geri getir" }
+        for (v in listOf(icerik, altSira)) v.animate().alpha(0f).setDuration(800).withEndAction { v.visibility = View.INVISIBLE }.start()
+        kok.addView(ort, FrameLayout.LayoutParams(-1, -1)); bahce.yuru()
+        ort.setOnClickListener { kok.removeView(ort); for (v in listOf(icerik, altSira)) { v.animate().cancel(); v.visibility = View.VISIBLE; belir(v) } }
     }
     private fun hap(t: String, f: () -> Unit) = a.hz(t, 16f).apply { gravity = Gravity.CENTER; setPadding(a.dp(17), a.dp(11), a.dp(17), a.dp(11)); background = KartPage.round(a, 24, 0x550C1A22, Hz.KENAR); setOnClickListener { a.buzz(); f() } }
     private fun kapiSatir(t: String, s: String, f: () -> Unit) = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL
@@ -199,10 +206,10 @@ class AvluPage(private val a: Activity) : YolSayfa {
     private fun kapiAc() {
         val gun = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) + Calendar.getInstance().get(Calendar.YEAR)
         val ay = Huzur.KAPI[gun % Huzur.KAPI.size]; val don = Huzur.KAPI[1]; var i = 0
-        val ic = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(28), a.dp(110), a.dp(28), a.dp(30)) }
+        val ic = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(24), a.dp(64), a.dp(24), a.dp(30)) }
         fun ciz(n: Int) {
             ic.removeAllViews(); val x = if (n == 0) ay else don
-            if (n < 2) ic.addView(a.hzAr(x.ar, if (x.ar.length > 40) 27f else 36f).apply { gravity = Gravity.CENTER })
+            if (n < 2) ic.addView(a.hzAr(x.ar, boyAr(x.ar, 36f)).apply { gravity = Gravity.CENTER })
             ic.addView(a.hz(if (n < 2) x.meal else Hedef.cumle.ifEmpty { "${Hedef.yil()} senesinde nasıl bir kul olmak istiyorsun?" }, 26f, Hz.INK, true).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(14), 0, a.dp(12)) })
             ic.addView(a.hz(if (n < 2) x.kaynak + " · meâlen" else if (Hedef.cumle.isEmpty()) "Yolum sayfasında yazabilirsin" else "Kendi sözün", 14f, Hz.SOFT).apply { gravity = Gravity.CENTER })
             ic.addView(View(a), LinearLayout.LayoutParams(1, 0, 1f)); ic.addView(a.hz(if (n < 2) "dokun" else "içeri gir", 15f, Hz.SOFT).apply { gravity = Gravity.CENTER })

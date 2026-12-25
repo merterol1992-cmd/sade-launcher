@@ -56,6 +56,9 @@ object Hz {
 fun Context.hz(s: CharSequence, size: Float, color: Int = Hz.INK, serif: Boolean = false): TextView = label("", size, color).apply { text = s; if (serif) typeface = Typeface.SERIF; setLineSpacing(0f, if (serif) 1.12f else 1.2f) }
 fun Context.hzAr(s: String, size: Float): TextView = label(s, size, Hz.INK).apply { textDirection = View.TEXT_DIRECTION_RTL; Hz.mushaf(this@hzAr)?.let { typeface = it }; setLineSpacing(0f, 1.15f) }
 
+/** Uzun ayet küçülür: tek kelime alta taşmasın */
+fun boyAr(s: String, en: Float): Float { val n = s.count { it.isLetter() }; return when { n > 70 -> 21f; n > 40 -> 23f; n > 26 -> minOf(en, 25f); else -> en } }
+
 /** Pencerenin arkası (durum ve gezinme çubuğu) sahnenin renklerini alır; kapatınca tema geri gelir */
 fun Activity.sahneZemin(v: Int?) {
     if (v == null) { Look.applyWindow(this); return }
@@ -163,7 +166,7 @@ class BahceView(ctx: Context) : View(ctx) {
     private fun cicekCiz(c: Canvas, i: Int, b: Float, t: Float, q: Paint) {
         if (b <= 0f) return; val x = CY[i * 2]; val y = CY[i * 2 + 1]; val s = (y - 440f) / 270f * 5.2f * b; val e = dalga(t, 8f, i * .19f) * 1.2f
         q.shader = null; q.color = Color.rgb(46, 92, 70); q.strokeWidth = s * .28f; c.drawLine(x, y + s * 3.2f, x + e, y, q)
-        q.color = alfa(CR[i % 4], 46); c.drawCircle(x + e, y, s * 3f, q); q.color = CR[i % 4]
+        q.color = alfa(CR[i % 4], 22); c.drawCircle(x + e, y, s * 3.2f, q); c.drawCircle(x + e, y, s * 2f, q); q.color = CR[i % 4]
         for (k in 0 until 5) { val a = k * 72.0 * PI / 180 - PI / 2; c.drawCircle(x + e + (kotlin.math.cos(a) * s * .8f).toFloat(), y + (sin(a) * s * .8f).toFloat(), s * .62f, q) }
         q.color = Color.rgb(196, 120, 60); c.drawCircle(x + e, y, s * .42f, q)
     }

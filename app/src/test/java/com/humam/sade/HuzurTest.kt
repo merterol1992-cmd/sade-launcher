@@ -31,9 +31,10 @@ class HuzurTest : DbTestBase() {
     }
     @Test fun bahceBuyurSolmaz() {
         Yol.init(ctx); ctx.getSharedPreferences("yol", 0).edit().clear().commit(); Yol.init(ctx); Db.setFlagStr("fidan", "")
-        for (i in 1..10) Yol.edit(Yol.dayKey(i)) { it.put("dua", true) }
+        fun bosalt() { for (i in 0..59) Yol.edit(Yol.dayKey(i)) { o -> o.keys().asSequence().toList().forEach { o.remove(it) } } }
+        bosalt(); for (i in 1..10) Yol.edit(Yol.dayKey(i)) { it.put("dua", true) }
         assertEquals(10, Avlu.bahceGun()); assertEquals("aynı gün değişmez", 10, Avlu.bahceGun())
-        for (i in 1..10) Yol.edit(Yol.dayKey(i)) { it.remove("dua") }; Db.setFlagStr("fidan", Yol.dayKey(3).let { "${it.take(4)}-${it.substring(4, 6)}-${it.drop(6)}" } + "|10")
+        bosalt(); Db.setFlagStr("fidan", Yol.dayKey(3).let { "${it.take(4)}-${it.substring(4, 6)}-${it.drop(6)}" } + "|10")
         assertEquals("kaçan gün eksiltmez", 10, Avlu.bahceGun())
         assertEquals(0, Avlu.cicek()); Yol.edit { it.put("dua", true); it.put("z0", 5); it.put("f0", true) }; assertEquals(3, Avlu.cicek())
         assertFalse(Avlu.agirGecti()); for (i in 0..3) Yol.edit(Yol.dayKey(i)) { it.put("hal", "uzgun") }; assertTrue(Avlu.agirGecti())

@@ -43,8 +43,9 @@ class EkranTest : DbTestBase() {
         val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val y = AvluPage(a); a.setContentView(y.view); Db.setFlagStr("kapiGun", ""); y.refresh(); idle(2500); shot(a, "avlu_kapi")
         val k = findText(a.window.decorView, "Kapı")!!; repeat(3) { k.performClick(); idle(2500) }; assertTrue("kapı kapanır", findText(a.window.decorView, "Kapı") == null); assertEquals(Db.today(), Db.flagStr("kapiGun"))
         val b = AvluPage::class.java.getDeclaredField("bahce").apply { isAccessible = true }.get(y) as BahceView; val vf = AvluPage::class.java.getDeclaredField("vakit").apply { isAccessible = true }; val ciz = AvluPage::class.java.getDeclaredMethod("ciz").apply { isAccessible = true }
-        for (v in 0..4) { vf.set(y, v); b.goster(v); ciz.invoke(y); idle(3200); shot(a, "avlu_$v") }
+        for (v in 0..4) { vf.set(y, v); b.goster(v); BahceView::class.java.getDeclaredField("gecisAt").apply { isAccessible = true }.setLong(b, 0L); ciz.invoke(y); idle(400); shot(a, "avlu_$v") }
         assertTrue(texts(y.view).contains("Otur")); assertFalse("avluda sayaç yok", Regex("[0-9]+ ?/ ?[0-9]+").containsMatchIn(texts(y.view)))
+        findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(1500); shot(a, "avlu_bahce"); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(1500)
         findText(a.window.decorView, "Yolum")!!.performClick(); idle(1500); shot(a, "avlu_yolum"); assertTrue(texts(y.view).contains("Cuma akşamı birlikte Kur'an"))
         for ((m, kk) in listOf("hal" to "daralmis", "otur" to "", "dua" to "", "dinle" to "", "dusun" to "", "yaz" to "", "defter" to "", "niyet" to "")) {
             val h = Robolectric.buildActivity(HuzurActivity::class.java, Intent().putExtra(HuzurActivity.M, m).putExtra(HuzurActivity.K, kk)).setup(); idle(1600); shot(h.get(), "huzur_$m")
