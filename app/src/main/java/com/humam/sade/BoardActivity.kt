@@ -754,8 +754,8 @@ class BoardEditor(
         }
         // yazı boyu: kutudaki harfler seçilen boyda görünür
         var boy = item?.fs ?: Boards.notBoyu
-        val kutu = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(a.fieldBox(et)) }
-        val sira = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(24), dp(12), dp(24), 0) }
+        val kutu = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        val sira = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; setPadding(dp(24), dp(8), dp(24), dp(4)) }
         fun ciz() {
             et.textSize = floatArrayOf(13f, 17f, 23f, 30f)[boy.coerceIn(0, 3)] * Look.scale
             sira.removeAllViews()
@@ -764,7 +764,7 @@ class BoardEditor(
                 setOnClickListener { a.buzz(); boy = i; ciz() }
             }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i < 3) marginEnd = dp(8) }) }
         }
-        ciz(); kutu.addView(sira)
+        ciz(); et.maxLines = 8; kutu.addView(sira); kutu.addView(a.fieldBox(et))
         noteDlg = Pencere(a)
             .setTitle(if (item == null) "Yeni not" else "Not")
             .setView(kutu)
