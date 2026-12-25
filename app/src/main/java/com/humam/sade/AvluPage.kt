@@ -48,6 +48,8 @@ object Avlu {
     /** Hâl sorusu ne sıklıkla: 0 her girişte · 1 her vakit bir kez · 2 günde en çok üç · 3 günde bir · 4 hiç */
     val HAL_SOR = listOf("Sayfaya her girişte", "Her vakit bir kez", "Günde en çok üç kez", "Günde bir kez", "Hiç sorma")
     val halKip: Int get() = if (Db.flagStr("yvHal").isEmpty()) 1 else Db.flagInt("yvHalKip").coerceIn(0, 4)
+    /** Karttaki soru: her girişte sıradaki */
+    val SORU = listOf("Ne hâldeyim?", "Nasılsın?", "Kalbin nasıl?", "İçinden ne geçiyor?", "Bugün nasıl geçiyor?")
     fun halKipYaz(k: Int) { Db.setFlagStr("yvHal", "1"); Db.setFlagInt("yvHalKip", k) }
     /** Bugün hangi vakitlerde soruldu (gün imsakla döner) */
     private fun halSorulan(): List<Int> { val p = Db.flagStr("yvHalSor").split('|'); return if (p.size == 2 && p[0] == Yol.dayKey()) p[1].split(',').mapNotNull { it.toIntOrNull() } else emptyList() }
@@ -137,7 +139,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         if (ort != null) yaziGel(false)
         val iceriden = Avlu.iceriden; Avlu.iceriden = false; val ilk = Db.flagStr("kapiGun") != Db.today(); val now = System.currentTimeMillis()
         if (!iceriden && soruV >= 0 && now - soruAt > 4_000L) { Avlu.halSoruldu(soruV); soruV = -1 }
-        if (!iceriden) elleSor = false
+        if (!iceriden) { elleSor = false; if (now - soruDegis > 8_000L) { soruDegis = now; Db.setFlagInt("yvSoruNo", (Db.flagInt("yvSoruNo") + 1) % 1000) } }
         ciz(); zamanla()
         // içeriden dönüşte değil, sayfaya her girişte bir ayet karşılar
         if (kapi == null && Avlu.kapiModu != 2 && (ilk || (Avlu.kapiModu == 0 && !iceriden && now - kapiAt > 8_000L))) kapiAc(ilk)
@@ -162,9 +164,14 @@ class AvluPage(private val a: Activity) : YolSayfa {
         c.addView(FrameLayout(a).apply { addView(ck, FrameLayout.LayoutParams(a.dp(270), a.dp(250), Gravity.CENTER)) }, LinearLayout.LayoutParams(-1, 0, 1f))
         serit(c); namaz(c); simgeler(c)
     }
-    /** Sorulmayan zamanlarda bahçe boş durur; solda tek bir soru, dokununca çark gelir */
-    private fun sakin(c: LinearLayout) = c.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
-        if (Avlu.halKip != 4) addView(golge(a.hz("Ne hâldeyim?", 30f, Hz.INK, true)).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(60); setPadding(0, 0, a.dp(24), 0); setOnClickListener { a.buzz(); elleSor = true; ciz(); belir(icerik, 500) } }, LinearLayout.LayoutParams(-2, -2))
+    private var soruDegis = 0L
+    /** Sorulmayan zamanlarda bulutların hizasında küçük bir kart durur; soru her girişte değişir, dokununca çark gelir */
+    private fun sakin(c: LinearLayout) = c.addView(LinearLayout(a).apply { gravity = Gravity.TOP or Gravity.LEFT
+        if (Avlu.halKip != 4) addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dp(58); setPadding(a.dp(20), a.dp(8), a.dp(16), a.dp(8)); contentDescription = "Hâlini seç"
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(20).toFloat(); setColor(android.graphics.Color.argb(120, 10, 22, 30)); setStroke(a.dp(1), Hz.KENAR) }
+            addView(a.hz(Avlu.SORU[Db.flagInt("yvSoruNo").mod(Avlu.SORU.size)], 23f, Hz.INK, true)); addView(a.hz("›", 23f, Hz.ALTIN).apply { setPadding(a.dp(12), 0, 0, 0) })
+            setOnClickListener { a.buzz(); elleSor = true; ciz(); belir(icerik, 500) }
+        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = a.dp(64) })
     }, LinearLayout.LayoutParams(-1, 0, 1f))
     private fun belir(v: View, sure: Long = 700) { v.alpha = 0f; v.animate().alpha(1f).setDuration(sure).start() }
 
@@ -183,7 +190,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         icerik.animate().alpha(0f).setDuration(900).withEndAction { if (ort != null) icerik.visibility = View.INVISIBLE }.start()
         ort = View(a).apply { contentDescription = "Yazıları geri getir"; setOnClickListener { a.buzz(); yaziGel(true) } }.also { kok.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         gecenNo = (System.currentTimeMillis() / 60_000L % Huzur.GECEN.size).toInt(); gecenBas = System.currentTimeMillis()
-        if (Avlu.ayetGecer) kok.postDelayed(sonraki, 12_000L)      // önce yalnız bahçe; ayet ancak durup bakana gelir
+        if (Avlu.ayetGecer) kok.postDelayed(sonraki, 1_200L)
     }
     private fun yaziGel(yavas: Boolean) {
         ort?.let { kok.removeView(it) }; ort = null; kok.removeCallbacks(sonraki); gecen.animate().cancel(); gecen.animate().alpha(0f).setDuration(300).start()
