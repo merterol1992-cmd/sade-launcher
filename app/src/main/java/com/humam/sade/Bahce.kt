@@ -265,7 +265,8 @@ object BahceZemin {
         private val p = Paint(Paint.FILTER_BITMAP_FLAG); private val r = android.graphics.Rect(); private var kendi: Bitmap? = null
         override fun draw(cv: Canvas) {
             val b = bounds; if (b.isEmpty) return
-            if (kucuk) { val m = kendi ?: BahceView(c.applicationContext).resim(b.width(), b.height() * 2, v, 1f).also { kendi = it }; cv.drawBitmap(m, android.graphics.Rect(0, m.height * 3 / 10, m.width, m.height * 8 / 10), b, p) }
+            if (kucuk) { val m = kendi ?: BahceView(c.applicationContext).resim(b.width(), b.width() * 860 / 400, v, .6f).also { kendi = it }; val y = m.height * b.height() / (b.width() * 860 / 400).coerceAtLeast(1); val o = (m.height * .53f).toInt()      // ufuk ortada
+                cv.drawBitmap(m, android.graphics.Rect(0, (o - y / 2).coerceAtLeast(0), m.width, (o + y / 2).coerceAtMost(m.height)), b, p) }
             else {
                 // pencere klavyeyle ya da çubuklarla küçülse de manzara ezilmesin: ekranın tamamına göre çizilir, alttan hizalanır
                 val dm = c.resources.displayMetrics; val h = maxOf(b.height(), dm.heightPixels); val m = resim(c, b.width(), h, v)

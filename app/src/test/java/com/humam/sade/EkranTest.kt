@@ -88,7 +88,8 @@ class EkranTest : DbTestBase() {
     @Test fun bahceTemasi() {
         prepare(); Yol.init(ctx); Db.theme = Look.BAHCE; Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true)
         try {
-            val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(600); shot(m, "bahce_ana"); assertTrue(BahceZemin.cizilen in 0..4)
+            val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(600); m.goLogical(MainActivity.P_TASKS); idle(900); m.goLogical(MainActivity.P_HOME); idle(1200); shot(m, "bahce_ana"); assertTrue(BahceZemin.cizilen in 0..4); m.goLogical(MainActivity.P_YOL); idle(9000); shot(m, "bahce_yol")
+            m.goLogical(MainActivity.P_HOME); idle(900); for (v in listOf(1, 2, 4)) { m.window.decorView.background = BahceZemin::class.java.declaredClasses.first { it.simpleName == "Zemin" }.declaredConstructors.first { it.parameterCount == 4 }.apply { isAccessible = true }.newInstance(m, v, BahceZemin.los / 100f, false) as android.graphics.drawable.Drawable; shot(m, "bahce_ana$v") }
             for ((k, ad) in listOf(MainActivity.P_TASKS to "gorev", MainActivity.P_TODAY to "bugun", MainActivity.P_KURAN to "kuran")) { m.goLogical(k); idle(900); shot(m, "bahce_$ad") }
             val g = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false).putExtra("full", true)).setup().get(); idle(1500); shot(g, "bahce_bekleme")
             val s = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "look")).setup().get(); idle(400); shot(s, "bahce_ayar"); assertTrue(findText(s.window.decorView, "● Bahçe") != null)
