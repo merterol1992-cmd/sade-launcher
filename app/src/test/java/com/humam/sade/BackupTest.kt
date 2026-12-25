@@ -63,7 +63,7 @@ class OzelTest : DbTestBase() {
     }
     /** Klasör seçimi duvar kâğıdı seçimiyle aynı numarayı kullanıyordu: "Temizle" bu yüzden çalışmıyordu */
     @Test fun istekNumaralariAyri() {
-        val l = Class.forName("com.humam.sade.SettingsActivityKt").declaredFields.filter { it.name.startsWith("REQ_") }.map { it.isAccessible = true; it.getInt(null) }
+        val l = SettingsActivity::class.java.declaredFields.filter { it.name.startsWith("REQ_") }.map { it.isAccessible = true; it.getInt(null) }
         assertTrue("$l", l.size >= 4 && l.distinct().size == l.size && Ozel.ISTEK !in l)
     }
 }

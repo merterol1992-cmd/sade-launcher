@@ -131,11 +131,11 @@ class IcerikActivity : BaseActivity() {
     /** Dua defteri: isteğe bağlı; yalnızca bu telefonda kalır */
     private fun defter() {
         if (Ozel.kilitli(this)) { col.addView(label("Defterin kilitli · aç  ›", 17f, Look.accent).apply { setPadding(0, dp(18), 0, dp(18)); setOnClickListener { buzz(); Ozel.kilitAc(this@IcerikActivity) } }); return }
-        p("Kendi dualarını yaz, kabul olunca işaretle. Sadece bu telefonda kalır.")
+        p("Kendi dualarını yaz, kabul olunca işaretle. Yalnız bu telefonda ve kendi yedeğinde durur.")
         if (!Yol.flag("duaDefter", false)) {
             col.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; background = cardBg(); setPadding(dp(18), dp(14), dp(18), dp(14))
-                addView(label("Kendi dualarını yaz: anne baban için, bir işin için, ümmet için. Kabul olunca işaretle; zamanla Rabbinin cevaplarını görürsün. Sadece bu telefonda kalır.", 14f, Look.gray).apply { setLineSpacing(0f, 1.3f) })
+                addView(label("Kendi dualarını yaz: anne baban için, bir işin için, ümmet için. Kabul olunca işaretle; zamanla Rabbinin cevaplarını görürsün. Yalnız bu telefonda ve kendi yedeğinde durur.", 14f, Look.gray).apply { setLineSpacing(0f, 1.3f) })
                 addView(label("Dua defterini başlat  ›", 15f, Look.accent).apply { setPadding(0, dp(10), 0, 0) })
                 setOnClickListener { buzz(); Yol.setFlag("duaDefter", true); draw() }
             }, lp(6))

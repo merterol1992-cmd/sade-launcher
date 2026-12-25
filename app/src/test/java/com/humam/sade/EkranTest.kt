@@ -69,9 +69,10 @@ class EkranTest : DbTestBase() {
         prepare(); Yol.init(ctx); Db.setFlagStr("ozelAnahtar", ""); val s = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "backup")).setup().get(); idle(500); shot(s, "yedek"); val t = texts(s.window.decorView)
         for (x in listOf("Telefondaki yedekler", "Yedekte parolayla kilitle: kapalı", "Defterleri açarken telefon kilidini sor")) assertTrue(x, t.contains(x)); (findView(s.window.decorView) { it is android.widget.ScrollView } as android.widget.ScrollView).scrollTo(0, 1100); idle(100); shot(s, "yedek2")
         // telefon kilidi: açıkken defter görünmez
-        Yol.setText("avluDefter", "[{\"d\":\"20261226\",\"s\":\"\",\"t\":\"gizli-yazı\"}]"); Yol.setText("duaDefter", "[{\"t\":\"gizli-dua\"}]"); shadowOf(ctx.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceSecure(true); Ozel.kilitSor = true; Ozel.kapat()
-        val i = Robolectric.buildActivity(IcerikActivity::class.java, Intent().putExtra(IcerikActivity.TOPIC, "defter")).setup().get(); idle(300); assertFalse(texts(i.window.decorView).contains("gizli-dua")); Ozel.acildi()
-        val j = Robolectric.buildActivity(IcerikActivity::class.java, Intent().putExtra(IcerikActivity.TOPIC, "defter")).setup().get(); idle(300); assertTrue(texts(j.window.decorView).contains("gizli-dua")); Ozel.kilitSor = false; Ozel.kapat()
+        Yol.setText("avluDefter", "[{\"d\":\"20261226\",\"s\":\"\",\"t\":\"gizli-yazı\"}]"); Yol.setText("duaDefter", "[{\"t\":\"gizli-dua\"}]"); Yol.setFlag("duaDefter", true); fun bekle(a: Activity) { for (n in 0..200) { idle(20); if (!texts(a.window.decorView).contains("Yükleniyor")) return; Thread.sleep(50) } }
+        shadowOf(ctx.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceSecure(true); Ozel.kilitSor = true; Ozel.kapat()
+        val i = Robolectric.buildActivity(IcerikActivity::class.java, Intent().putExtra(IcerikActivity.TOPIC, "defter")).setup().get(); bekle(i); assertTrue(texts(i.window.decorView).contains("Defterin kilitli")); assertFalse(texts(i.window.decorView).contains("gizli-dua")); Ozel.acildi()
+        val j = Robolectric.buildActivity(IcerikActivity::class.java, Intent().putExtra(IcerikActivity.TOPIC, "defter")).setup().get(); bekle(j); assertTrue(texts(j.window.decorView).contains("gizli-dua")); Ozel.kilitSor = false; Ozel.kapat(); Yol.setText("avluDefter", "[]"); Yol.setText("duaDefter", "[]"); Yol.setFlag("duaDefter", false)
     }
     /** Hiçbir parça kendi kutusundan taşmıyor */
     private fun tasma(v: View) { if (v !is ViewGroup) return; for (i in 0 until v.childCount) { val k = v.getChildAt(i); if (k.visibility != View.VISIBLE || v is android.widget.ScrollView) continue

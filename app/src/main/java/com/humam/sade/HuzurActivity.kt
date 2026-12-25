@@ -350,7 +350,7 @@ class HuzurActivity : BaseActivity() {
 
     private fun oku(): JSONArray = runCatching { JSONArray(Yol.text("avluDefter", "[]")) }.getOrDefault(JSONArray())
     private fun yaz(soru: String): Unit = ekran(.72f) { c ->
-        c.addView(hz(soru.ifEmpty { "Rabbine yaz" }, if (soru.isEmpty()) 30f else 23f, Hz.INK, true)); val alt = hz("Yalnız bu telefonda durur. Yazıp silmek de olur.", 15f, Hz.SOFT).apply { setPadding(0, dp(6), 0, dp(12)) }; c.addView(alt); c.cizgi()
+        c.addView(hz(soru.ifEmpty { "Rabbine yaz" }, if (soru.isEmpty()) 30f else 23f, Hz.INK, true)); val alt = hz("Yalnız bu telefonda ve kendi yedeğinde durur. Yazıp silmek de olur.", 15f, Hz.SOFT).apply { setPadding(0, dp(6), 0, dp(12)) }; c.addView(alt); c.cizgi()
         val et = EditText(this).apply { background = null; hint = "Yâ Rabbi…"; setHintTextColor(Hz.KENAR); setTextColor(Hz.INK); typeface = Typeface.SERIF; textSize = 20f * Look.scale; gravity = Gravity.TOP or Gravity.START; setLineSpacing(0f, 1.25f); setPadding(0, dp(14), 0, dp(14))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; setText(Db.flagStr("avluTaslak")) }
         yazEt = et; c.addView(et, LinearLayout.LayoutParams(-1, 0, 1f))
