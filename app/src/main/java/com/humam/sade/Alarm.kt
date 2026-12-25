@@ -142,7 +142,7 @@ class AlarmActivity : BaseActivity() {
         col.addView(label(intent.getStringExtra("text") ?: "", 34f).apply {
             typeface = Look.thin; gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(48))
         })
-        fun btn(t: String, color: Int, act: String) = Yazi(this).apply {
+        fun btn(t: String, color: Int, act: String) = MetinView(this).apply {
             text = t; textSize = 20f; setTextColor(color); gravity = Gravity.CENTER
             background = cardBg(20)
             setPadding(dp(20), dp(18), dp(20), dp(18))

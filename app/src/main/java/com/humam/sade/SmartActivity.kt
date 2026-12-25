@@ -942,7 +942,7 @@ class SmartActivity : BaseActivity() {
         else -> Look.accent
     }
 
-    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = Yazi(this).apply {
+    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = MetinView(this).apply {
         text = t; gravity = Gravity.CENTER; textSize = 16f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD)
         setTextColor(if (primary) Color.WHITE else Look.fg)
         background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); if (primary) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }
@@ -992,7 +992,7 @@ class SmartActivity : BaseActivity() {
         body.addView(box, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
     }
 
-    private fun chip(t: String, on: Boolean, onClick: () -> Unit) = Yazi(this).apply {
+    private fun chip(t: String, on: Boolean, onClick: () -> Unit) = MetinView(this).apply {
         text = t; gravity = Gravity.CENTER; textSize = 13f * Look.scale; typeface = Look.font
         setTextColor(if (on) Color.WHITE else Look.fg)
         background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }

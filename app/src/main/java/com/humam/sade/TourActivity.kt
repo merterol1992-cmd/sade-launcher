@@ -202,7 +202,7 @@ class TourActivity : BaseActivity() {
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(22), dp(6), dp(22), dp(16)) }
         backBtn = label("‹ Menü", 15f, Look.gray).apply { setPadding(0, dp(12), dp(16), dp(12)); setOnClickListener { buzz(); pager.go(0) } }
         bar.addView(backBtn, LinearLayout.LayoutParams(0, -2, 1f))
-        nextBtn = Yazi(this).apply {
+        nextBtn = MetinView(this).apply {
             gravity = Gravity.CENTER; textSize = 16f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD)
             setTextColor(Color.WHITE); setPadding(dp(26), 0, dp(26), 0)
             background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Look.accent) }

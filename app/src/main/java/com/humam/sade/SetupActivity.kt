@@ -311,7 +311,7 @@ class SetupActivity : BaseActivity() {
         if (one == null) Db.setFlagStr("setupStep", s.id)
         val ok = s.done(this)
         stepTv.text = if (one != null) "BUGÜNÜN ADIMI" else "ADIM ${idx + 1} / ${steps.size}"
-        if (s.id == "theme") body.addView(Yazi(this).apply {
+        if (s.id == "theme") body.addView(MetinView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ"; textSize = 28f; setTextColor(Look.accent); gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_RTL; setPadding(0, dp(6), 0, dp(14))
             runCatching { if (!Quran.ready) Thread { Quran.load(this@SetupActivity); runOnUiThread { Quran.font?.let { typeface = it } } }.start() else Quran.font?.let { typeface = it } }
@@ -642,7 +642,7 @@ class SetupActivity : BaseActivity() {
 
     // ================================================================ parçalar
 
-    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = Yazi(this).apply {
+    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = MetinView(this).apply {
         text = t; gravity = Gravity.CENTER; textSize = 17f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD)
         setTextColor(if (primary) Color.WHITE else Look.fg)
         background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (primary) Look.accent else Look.card) }

@@ -794,7 +794,7 @@ class MainActivity : BaseActivity() {
             fr.addView(icon(R.drawable.ic_idea, Look.gray) { FikirActivity.open(this) }.apply {
                 setOnLongClickListener { FikirActivity.open(this@MainActivity, voice = true); true }
             })
-            ideaBadge = Yazi(this).apply {
+            ideaBadge = MetinView(this).apply {
                 textSize = 10f; setTextColor(Look.gray); typeface = Look.font
                 isClickable = false
             }

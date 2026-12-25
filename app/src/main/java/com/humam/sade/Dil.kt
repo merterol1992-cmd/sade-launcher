@@ -7,7 +7,7 @@ import android.widget.TextView
 
 /**
  * Dil: kaynak metin Türkçedir ve koddaki yerinde durur; İngilizce karşılığı assets/dil/en.tsv'dedir ("$n dk" → "{0} dk").
- * Çeviri yalnız gösterirken yapılır ([Yazi], toast, [Pencere], bildirim): kararlar, kayıtlar ve karşılaştırmalar hep Türkçe metinle çalışır.
+ * Çeviri yalnız gösterirken yapılır ([MetinView], toast, [Pencere], bildirim): kararlar, kayıtlar ve karşılaştırmalar hep Türkçe metinle çalışır.
  * Türkçede hiçbir şey yapmaz. Arapça metne dokunmaz. Karşılığı olmayan metin Türkçe kalır ([eksik] testte listelenir).
  */
 object Dil {
@@ -117,7 +117,7 @@ object Dil {
 
 /** Uygulamanın yazı görünümü: verilen Türkçe metni seçili dilde gösterir */
 @SuppressLint("AppCompatCustomView")
-class Yazi(ctx: Context) : TextView(ctx) {
+class MetinView(ctx: Context) : TextView(ctx) {
     override fun setText(t: CharSequence?, type: BufferType?) = super.setText(Dil.c(t), type)
     override fun setContentDescription(t: CharSequence?) = super.setContentDescription(Dil.c(t))
 }

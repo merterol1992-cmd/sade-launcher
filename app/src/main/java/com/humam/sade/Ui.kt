@@ -257,7 +257,7 @@ abstract class BaseActivity : Activity() {
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
 fun Context.label(s: String, size: Float, color: Int = Look.fg): TextView =
-    Yazi(this).apply {
+    MetinView(this).apply {
         text = s
         textSize = size * Look.scale
         setTextColor(color)
@@ -663,7 +663,7 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
                 background = if (i == 7) android.graphics.drawable.LayerDrawable(arrayOf(roundWall(Wall.preview(this@themeGrid, Wall.preset), dp(16).toFloat()), frameD)) else frameD
                 setOnClickListener { buzz(); onPick(i) }
             }
-            cell.addView(Yazi(this@themeGrid).apply { text = "09:24"; textSize = 26f; typeface = Look.thin; setTextColor(t.fg) })
+            cell.addView(MetinView(this@themeGrid).apply { text = "09:24"; textSize = 26f; typeface = Look.thin; setTextColor(t.fg) })
             val bar = android.widget.LinearLayout(this@themeGrid).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -677,9 +677,9 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
             if (i >= 2) for (c in dd) bar.addView(android.view.View(this@themeGrid).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) }
             }, android.widget.LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(5) })
-            bar.addView(Yazi(this@themeGrid).apply { text = if (i == 7) "renkli" else if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
+            bar.addView(MetinView(this@themeGrid).apply { text = if (i == 7) "renkli" else if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
             cell.addView(bar, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-            cell.addView(Yazi(this@themeGrid).apply {
+            cell.addView(MetinView(this@themeGrid).apply {
                 text = (if (sel) "● " else "") + Look.THEMES[i]
                 textSize = 14f; setTextColor(if (sel) t.accent else t.fg); setPadding(0, dp(10), 0, 0)
             })

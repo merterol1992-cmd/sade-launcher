@@ -42,7 +42,7 @@ class WritePad(
     private var by = 0.05f
 
     private val surface = Surface(a)
-    private val sizeTv = Yazi(a)
+    private val sizeTv = MetinView(a)
     private val colorBtn = View(a)
 
     private fun dp(v: Int) = a.dp(v)
