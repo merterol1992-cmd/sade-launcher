@@ -204,7 +204,7 @@ object Kapi {
     val ACIL_WHY = listOf("Sağlık", "Aile", "İş zorunluluğu", "Yolculuk", "Diğer")
 
     /** Planı değiştirmeden seçilen süre için askıya alır (Serbest mod); günlük haklar sürer. */
-    fun acil(a: Activity, done: (() -> Unit)? = null, veli: Boolean = false) {
+    fun acil(a: Activity, veli: Boolean = false, done: (() -> Unit)? = null) {
         if (acilLeft() <= 0) { a.toast("Bu ayın acil durum hakları bitti"); return }
         if (sleepNow()) {
             Pencere(a).setTitle("Uyku saatindesin")
@@ -212,7 +212,7 @@ object Kapi {
                 .setPositiveButton("Tamam", null).show()
             return
         }
-        if (Db.pinOn && !veli) { a.withParent("Acil durum hakkı kullanılsın mı?") { acil(a, done, true) }; return }
+        if (Db.pinOn && !veli) { a.withParent("Acil durum hakkı kullanılsın mı?") { acil(a, true, done) }; return }
         a.choose("Acil durum · ne oldu?", ACIL_WHY) { w ->
             val toEnd = ((Gun.startMs() + DAY_MS - System.currentTimeMillis()) / 60_000L).toInt().coerceAtLeast(30)
             val durs = listOf(120 to "2 saat", 240 to "4 saat", toEnd to "Gün sonuna kadar")
