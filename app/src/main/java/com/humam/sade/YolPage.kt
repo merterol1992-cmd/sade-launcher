@@ -60,7 +60,7 @@ class YolPage(private val a: Activity) {
         head.addView(a.pageTitle("Ahiret Yolum"), LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(a.yardim("yol"))
         head.addView(a.label("⋯", 24f, Look.gray).apply {
-            contentDescription = "Ahiret Yolum menüsü"
+            contentDescription = Dil.t("Ahiret Yolum menüsü")
             setPadding(a.dp(16), a.dp(4), a.dp(4), a.dp(8)); setOnClickListener { a.buzz(); topMenu() }
         })
         list.addView(head)
@@ -794,7 +794,7 @@ class YolPage(private val a: Activity) {
                 addView(a.label(name, 16f))
                 if (de != name) addView(a.label(de, 15f, G).apply { setPadding(0, a.dp(2), 0, 0) })
                 if (z != null) addView(a.label(z.anlam, 13f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0) })
-                if (z != null && DuaAr.mode != 2) addView(TextView(a).apply {
+                if (z != null && DuaAr.mode != 2) addView(Yazi(a).apply {
                     text = z.ar; textSize = 17f; setTextColor(Look.gray)
                     // adın altında, solda dursun (sağa yaslanınca sayacın üstüne biniyordu)
                     textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.LEFT; textAlignment = View.TEXT_ALIGNMENT_GRAVITY

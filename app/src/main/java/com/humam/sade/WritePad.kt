@@ -42,7 +42,7 @@ class WritePad(
     private var by = 0.05f
 
     private val surface = Surface(a)
-    private val sizeTv = TextView(a)
+    private val sizeTv = Yazi(a)
     private val colorBtn = View(a)
 
     private fun dp(v: Int) = a.dp(v)
@@ -68,10 +68,10 @@ class WritePad(
         })
         bar.addView(btn("↵", "Alt satır", 44) { newLine() }.apply { background = pill() }, LayoutParams(dp(44), dp(38)).apply { marginStart = dp(8) })
         bar.addView(View(a), LayoutParams(0, 1, 1f))
-        colorBtn.contentDescription = "Renk"; colorBtn.setOnClickListener { a.buzz(); onPalette(colorBtn) }
+        colorBtn.contentDescription = Dil.t("Renk"); colorBtn.setOnClickListener { a.buzz(); onPalette(colorBtn) }
         bar.addView(colorBtn, LayoutParams(dp(28), dp(28)))
         sizeTv.apply {
-            textSize = 14f; setTextColor(Look.fg); gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0); background = pill(); contentDescription = "Yazı boyu"
+            textSize = 14f; setTextColor(Look.fg); gravity = Gravity.CENTER; setPadding(dp(12), 0, dp(12), 0); background = pill(); contentDescription = Dil.t("Yazı boyu")
             setOnClickListener { a.buzz(); size = (size + 1) % 3; Db.setFlagInt("padSize", size + 1); sizeTv.text = SIZE_NAMES[size]; place() }
             text = SIZE_NAMES[size]
         }

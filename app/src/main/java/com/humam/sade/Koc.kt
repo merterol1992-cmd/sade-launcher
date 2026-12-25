@@ -515,10 +515,10 @@ object Koc {
         }
         val b = Notification.Builder(ctx, CH)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle(title).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
+            .setContentTitle(Dil.t(title)).setContentText(Dil.t(body)).setStyle(Notification.BigTextStyle().bigText(Dil.t(body)))
             .setOngoing(true).setOnlyAlertOnce(!alert)
             .setContentIntent(PendingIntent.getActivity(ctx, 81, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            .addAction(Notification.Action.Builder(null, "Plana dön", pi(ctx, "planDon")).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("Plana dön"), pi(ctx, "planDon")).build())
         if (alert) { nm.cancel(NID + 7); countSent("serbest") }
         try { nm.notify(NID + 7, b.build()) } catch (_: SecurityException) { }
     }
@@ -553,14 +553,14 @@ object Koc {
         val b = Notification.Builder(ctx, if (alarm) CH_NAMAZ else CH)
             .setSmallIcon(R.drawable.ic_bell)
             .setCategory(if (alarm) Notification.CATEGORY_ALARM else Notification.CATEGORY_RECOMMENDATION)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(Notification.BigTextStyle().bigText(body))
+            .setContentTitle(Dil.t(title))
+            .setContentText(Dil.t(body))
+            .setStyle(Notification.BigTextStyle().bigText(Dil.t(body)))
             .setContentIntent(content)
             .setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "30 dk Sessizlik", pi(ctx, "sessiz")).build())
-            .addAction(Notification.Action.Builder(null, "Bugün sus", pi(ctx, "mute")).build())
-            .addAction(Notification.Action.Builder(null, "Yönet", PendingIntent.getActivity(ctx, 80,
+            .addAction(Notification.Action.Builder(null, Dil.t("30 dk Sessizlik"), pi(ctx, "sessiz")).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("Bugün sus"), pi(ctx, "mute")).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("Yönet"), PendingIntent.getActivity(ctx, 80,
                 Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "bildirim").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
         try { nm.notify(if (isYol(key)) NID + 5 else NID, b.build()) } catch (_: SecurityException) { return false }
@@ -600,9 +600,9 @@ object Koc {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = Notification.Builder(ctx, CH)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle("Bugün $n hatırlatma geldi")
-            .setContentText("Çok mu geliyor? Gel, ayarlayalım: az, dengeli ya da türlerini tek tek seç.")
-            .setStyle(Notification.BigTextStyle().bigText("Çok mu geliyor? Gel, ayarlayalım: az, dengeli ya da türlerini tek tek seç. Namaz hatırlatmaları her seçimde gelir."))
+            .setContentTitle(Dil.t("Bugün $n hatırlatma geldi"))
+            .setContentText(Dil.t("Çok mu geliyor? Gel, ayarlayalım: az, dengeli ya da türlerini tek tek seç."))
+            .setStyle(Notification.BigTextStyle().bigText(Dil.t("Çok mu geliyor? Gel, ayarlayalım: az, dengeli ya da türlerini tek tek seç. Namaz hatırlatmaları her seçimde gelir.")))
             .setContentIntent(open).setAutoCancel(true)
         try { channel(ctx).notify(NID + 6, b.build()) } catch (_: SecurityException) { }
     }
@@ -618,12 +618,12 @@ object Koc {
         )
         val n = Notification.Builder(ctx, CH_NAMAZ).setCategory(Notification.CATEGORY_ALARM)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle("$name namazını kıldın mı?")
-            .setContentText(pick(ASK))
+            .setContentTitle(Dil.t("$name namazını kıldın mı?"))
+            .setContentText(Dil.t(pick(ASK)))
             .setContentIntent(content)
             .setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "Kıldım", pi(ctx, "kildim", k)).build())
-            .addAction(Notification.Action.Builder(null, "20 dk sonra", pi(ctx, "snooze", k)).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("Kıldım"), pi(ctx, "kildim", k)).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("20 dk sonra"), pi(ctx, "snooze", k)).build())
             .build()
         try { nm.notify(NID + 1, n) } catch (_: SecurityException) { return false }
         recordSent("ask$k")
@@ -637,10 +637,10 @@ object Koc {
             .putExtra(MainActivity.EXTRA_SEC, "namaz").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, CH_NAMAZ).setCategory(Notification.CATEGORY_REMINDER)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle("$name vakti $left dk sonra çıkıyor")
-            .setContentText("Kıldıysan işaretle; işaretlenmeyen vakit kazaya yazılır.")
+            .setContentTitle(Dil.t("$name vakti $left dk sonra çıkıyor"))
+            .setContentText(Dil.t("Kıldıysan işaretle; işaretlenmeyen vakit kazaya yazılır."))
             .setContentIntent(content).setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "Kıldım", pi(ctx, "kildim", k)).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("Kıldım"), pi(ctx, "kildim", k)).build())
             .build()
         try { channel(ctx).notify(NID + 1, n) } catch (_: SecurityException) { return false }
         markFired("end$k")
@@ -655,10 +655,10 @@ object Koc {
             .putExtra(MainActivity.EXTRA_SEC, "namaz").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, CH_NAMAZ).setCategory(Notification.CATEGORY_REMINDER)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle("$names kazaya yazıldı")
-            .setContentText("Kıldıysan ve işaretlemeyi unuttuysan düzelt.")
+            .setContentTitle(Dil.t("$names kazaya yazıldı"))
+            .setContentText(Dil.t("Kıldıysan ve işaretlemeyi unuttuysan düzelt."))
             .setContentIntent(content).setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "Kılmıştım, düzelt", pi(ctx, "bugunKildim", bits)).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("Kılmıştım, düzelt"), pi(ctx, "bugunKildim", bits)).build())
             .build()
         try { channel(ctx).notify(NID + 3, n) } catch (_: SecurityException) { return false }
         return true
@@ -671,10 +671,10 @@ object Koc {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, CH_NAMAZ).setCategory(Notification.CATEGORY_REMINDER)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle("Dün maalesef kazaya kalan: $names")
-            .setContentText("Kıldıysan ve işaretlemeyi unuttuysan düzelt. Kılamadıysan kazası var; Allah kolaylık versin.")
+            .setContentTitle(Dil.t("Dün maalesef kazaya kalan: $names"))
+            .setContentText(Dil.t("Kıldıysan ve işaretlemeyi unuttuysan düzelt. Kılamadıysan kazası var; Allah kolaylık versin."))
             .setContentIntent(content).setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "Kılmıştım, düzelt", pi(ctx, "dunKildim", bits)).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("Kılmıştım, düzelt"), pi(ctx, "dunKildim", bits)).build())
             .build()
         try { channel(ctx).notify(NID + 2, n) } catch (_: SecurityException) { return false }
         Db.setFlagStr("kazaAsked", Yol.dayKey())

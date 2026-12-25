@@ -324,7 +324,7 @@ class AhiretActivity : BaseActivity() {
         }
     }
 
-    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
+    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = Yazi(this).apply {
         text = t; gravity = Gravity.CENTER; textSize = 16f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD)
         setTextColor(if (primary) Color.WHITE else Look.fg)
         background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); if (primary) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }

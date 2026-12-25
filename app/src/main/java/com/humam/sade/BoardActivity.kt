@@ -85,7 +85,7 @@ class BoardEditor(
 
     private fun buildDock() {
         dock = LinearLayout(a).apply { gravity = Gravity.CENTER }
-        grip = android.widget.ImageView(a).apply { scaleType = android.widget.ImageView.ScaleType.CENTER; setImageDrawable(ToolIcon(a, "grip").apply { color = Look.gray }); contentDescription = "Araç çubuğunu taşı" }
+        grip = android.widget.ImageView(a).apply { scaleType = android.widget.ImageView.ScaleType.CENTER; setImageDrawable(ToolIcon(a, "grip").apply { color = Look.gray }); contentDescription = Dil.t("Araç çubuğunu taşı") }
         dock.addView(grip, LinearLayout.LayoutParams(dp(38), dp(42)))
         Db.flagStr("toolXY").split(",").takeIf { it.size == 2 }?.let { p -> p[0].toFloatOrNull()?.let { fx = it }; p[1].toFloatOrNull()?.let { fy = it } }
         stage.addView(edgeHint, android.widget.FrameLayout.LayoutParams(0, 0))
@@ -777,7 +777,7 @@ class BoardEditor(
         canvasView.selected = t; canvasView.invalidate()
         val d = android.app.Dialog(a); d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); background = KartPage.round(a, 20, Look.pane, Look.cardStroke) }
-        val et = a.styleField(EditText(a)).apply { setText(t.text); setSelection(t.text.length); hint = "Yazını yaz"; maxLines = 3
+        val et = a.styleField(EditText(a)).apply { setText(t.text); setSelection(t.text.length); hint = Dil.t("Yazını yaz"); maxLines = 3
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
         // harf boyu sabit; panonun kenarına gelen satır alta iner, sağda başlayan yazı sola kayar
         var line = t.h / Boards.textLines(t).size; val x0 = t.x; val bw = canvasView.dims().first

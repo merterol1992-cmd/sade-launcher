@@ -792,10 +792,10 @@ object Yol {
         )
         val n = Notification.Builder(ctx, CH)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle("$name vakti girdi")
-            .setContentText(ezanText(idx).first)
+            .setContentTitle(Dil.t("$name vakti girdi"))
+            .setContentText(Dil.t(ezanText(idx).first))
             // vakit girer girmez "kıldın mı" sorulmaz: önce cemaate davet; soru ~40 dk sonra ayrı gelir
-            .setStyle(Notification.BigTextStyle().bigText(ezanText(idx).let { "${it.first}\n— ${it.second}" } + "\n\n" + CEMAAT.random()))
+            .setStyle(Notification.BigTextStyle().bigText(Dil.t(ezanText(idx).let { "${it.first}\n— ${it.second}" } + "\n\n" + CEMAAT.random())))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_ALARM)
@@ -843,7 +843,7 @@ object Yol {
     }
 
     fun dateText(key: String): String = runCatching {
-        SimpleDateFormat("d MMM", Locale("tr")).format(dayFmt.parse(key) ?: Date())
+        SimpleDateFormat("d MMM", Dil.yerel).format(dayFmt.parse(key) ?: Date())
     }.getOrDefault(key)
 }
 

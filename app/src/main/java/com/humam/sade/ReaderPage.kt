@@ -448,7 +448,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val bar = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(14), a.dp(30), a.dp(10), a.dp(4)) }
         if (!quran) bar.addView(a.label("‹ Kitaplar", 15f, Look.gray).apply { setPadding(0, a.dp(8), a.dp(12), a.dp(8)); setOnClickListener { doc = null; show() } })
         bar.addView(a.label(d.optString("n"), 15f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
-        bar.addView(a.label("⛶", 18f, Look.gray).apply { contentDescription = "Tam ekran"
+        bar.addView(a.label("⛶", 18f, Look.gray).apply { contentDescription = Dil.t("Tam ekran")
             setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(6)); setOnClickListener { a.buzz(); setFull(true) } })
         bar.addView(a.label("☾", 18f, if (night) Look.accent else Look.gray).apply {
             setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(6)); setOnClickListener { night = !night; render() }

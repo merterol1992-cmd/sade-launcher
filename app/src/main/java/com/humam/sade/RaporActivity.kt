@@ -102,7 +102,7 @@ class RaporActivity : Activity() {
                 addView(label("", 13f), LinearLayout.LayoutParams(0, -2, 1f))
                 for (v in Rehber.VAKIT) addView(label(v.take(2), 12f, Look.gray).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(34), -2))
             })
-            val inF = SimpleDateFormat("yyyyMMdd", Locale.US); val outF = SimpleDateFormat("d MMM EEE", Locale("tr"))
+            val inF = SimpleDateFormat("yyyyMMdd", Locale.US); val outF = SimpleDateFormat("d MMM EEE", Dil.yerel)
             for (i in keys.indices.take(31)) {
                 val o = days[i]
                 val name = runCatching { outF.format(inF.parse(keys[i])!!) }.getOrDefault(keys[i])

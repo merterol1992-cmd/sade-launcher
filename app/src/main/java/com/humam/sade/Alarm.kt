@@ -80,7 +80,7 @@ object TaskAlarm {
         })
         Goals.load(ctx)
         val t = Goals.find(id)
-        val title = (t?.at?.takeIf { it > 0 }?.let { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it)) + " · " } ?: "") + text
+        val title = (t?.at?.takeIf { it > 0 }?.let { SimpleDateFormat("HH:mm", Dil.yerel).format(Date(it)) + " · " } ?: "") + text
         val nid = NID_BASE + (id % 90_000).toInt()
         val full = PendingIntent.getActivity(ctx, nid,
             Intent(ctx, AlarmActivity::class.java).putExtra("id", id).putExtra("text", title)
@@ -88,16 +88,16 @@ object TaskAlarm {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, CH)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle(title)
-            .setContentText(Goals.find(id)?.let { Goals.groupOf(it)?.name } ?: "Görev")
+            .setContentTitle(Dil.t(title))
+            .setContentText(Dil.t(Goals.find(id)?.let { Goals.groupOf(it)?.name } ?: "Görev"))
             .setCategory(Notification.CATEGORY_ALARM)
             .setFullScreenIntent(full, true)
             .setContentIntent(full)
             .setOngoing(true)
             .setDeleteIntent(action(ctx, "ok", id, nid + 3))
-            .addAction(Notification.Action.Builder(null, "Tamam", action(ctx, "ok", id, nid)).build())
-            .addAction(Notification.Action.Builder(null, "İş bitti", action(ctx, "done", id, nid + 1)).build())
-            .addAction(Notification.Action.Builder(null, "10 dk ertele", action(ctx, "snooze", id, nid + 2)).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("Tamam"), action(ctx, "ok", id, nid)).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("İş bitti"), action(ctx, "done", id, nid + 1)).build())
+            .addAction(Notification.Action.Builder(null, Dil.t("10 dk ertele"), action(ctx, "snooze", id, nid + 2)).build())
             .build()
         try { nm.notify(nid, n) } catch (_: SecurityException) { }
         vibrate(ctx)
@@ -142,7 +142,7 @@ class AlarmActivity : BaseActivity() {
         col.addView(label(intent.getStringExtra("text") ?: "", 34f).apply {
             typeface = Look.thin; gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(48))
         })
-        fun btn(t: String, color: Int, act: String) = TextView(this).apply {
+        fun btn(t: String, color: Int, act: String) = Yazi(this).apply {
             text = t; textSize = 20f; setTextColor(color); gravity = Gravity.CENTER
             background = cardBg(20)
             setPadding(dp(20), dp(18), dp(20), dp(18))

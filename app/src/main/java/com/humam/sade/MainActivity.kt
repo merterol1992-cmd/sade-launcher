@@ -132,7 +132,7 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}${if (Dil.en) "en" else ""}/${Look.paintMode}/${Wall.stamp(this)}"
         root.removeAllViews(); duzenV = null
         root.rootBg()
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else P_HOME
@@ -337,7 +337,7 @@ class MainActivity : BaseActivity() {
         }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
         else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { Plansiz.sor(this) } }
-        if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}") build()
+        if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}${if (Dil.en) "en" else ""}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -778,7 +778,7 @@ class MainActivity : BaseActivity() {
             addView(View(this@MainActivity).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Look.accent) }
             }, android.widget.FrameLayout.LayoutParams(dp(10), dp(10), Gravity.CENTER))
-            contentDescription = "Hikâyem"
+            contentDescription = Dil.t("Hikâyem")
             setOnClickListener {
                 buzz()
                 val i = Intent(this@MainActivity, StoryActivity::class.java)
@@ -794,7 +794,7 @@ class MainActivity : BaseActivity() {
             fr.addView(icon(R.drawable.ic_idea, Look.gray) { FikirActivity.open(this) }.apply {
                 setOnLongClickListener { FikirActivity.open(this@MainActivity, voice = true); true }
             })
-            ideaBadge = TextView(this).apply {
+            ideaBadge = Yazi(this).apply {
                 textSize = 10f; setTextColor(Look.gray); typeface = Look.font
                 isClickable = false
             }
@@ -853,7 +853,7 @@ class MainActivity : BaseActivity() {
         anketRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
             addView(label("Uygulama nasıl gidiyor? 5 kısa soru  ›", 13f, Look.accent).apply { setPadding(0, dp(7), 0, dp(7)); setOnClickListener { buzz(); startActivity(Intent(this@MainActivity, YeniActivity::class.java)) } }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(label("×", 18f, Look.gray).apply { contentDescription = "Anketi kapat"; setPadding(dp(14), dp(4), dp(10), dp(6)); setOnClickListener { buzz()
+            addView(label("×", 18f, Look.gray).apply { contentDescription = Dil.t("Anketi kapat"); setPadding(dp(14), dp(4), dp(10), dp(6)); setOnClickListener { buzz()
                 choose("Kısa anket", listOf("Bu akşam değil", "Bir daha sorma")) { w -> if (w == 0) Db.setFlagStr("anketSonra", Db.today()) else { Db.setFlag("anketKapat", true); toast("Ayarlar › Yardım'da duruyor") }; refreshStatus() } } })
         }
         status.addView(anketRow, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -914,12 +914,12 @@ class MainActivity : BaseActivity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = cardBg(14); visibility = View.GONE
             devamTv = label("", 15f, Look.accent).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE; setPadding(dp(14), dp(11), 0, dp(11)) }
             addView(devamTv, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(label("×", 20f, Look.gray).apply { contentDescription = "Kaldır"; setPadding(dp(14), dp(6), dp(14), dp(8)); setOnClickListener { buzz(); Devam.clear(); refreshDevam() } })
+            addView(label("×", 20f, Look.gray).apply { contentDescription = Dil.t("Kaldır"); setPadding(dp(14), dp(6), dp(14), dp(8)); setOnClickListener { buzz(); Devam.clear(); refreshDevam() } })
             setOnClickListener { buzz(); devamAc() }
         }
         gorevRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = cardBg(14); visibility = View.GONE
-            addView(label("○", 20f, Look.accent).apply { contentDescription = "Görevi bitir"; setPadding(dp(14), dp(9), dp(10), dp(9))
+            addView(label("○", 20f, Look.accent).apply { contentDescription = Dil.t("Görevi bitir"); setPadding(dp(14), dp(9), dp(10), dp(9))
                 setOnClickListener { val t = gorev ?: return@setOnClickListener; buzz(); Ev.bitir(this@MainActivity, t); toast("Bitti: ${t.text}"); refreshGorev() } })
             gorevTv = label("", 15f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
             addView(gorevTv, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -1280,7 +1280,7 @@ class MainActivity : BaseActivity() {
             rootBg(opaque = true)
         }
         search = EditText(this).apply {
-            hint = "ara"
+            hint = Dil.t("ara")
             setHintTextColor(Look.dim)
             setTextColor(Look.fg)
             textSize = 24f * Look.scale
@@ -1360,7 +1360,7 @@ class MainActivity : BaseActivity() {
             rows.addAll(apps.filter { it.key in keys && (n.isEmpty() || it.norm.contains(n)) })
             search.hint = "$f ›"
         } else {
-            search.hint = "ara"
+            search.hint = Dil.t("ara")
             val last = Recent.lastUsed(this)
             val visible = apps.filter { !Db.cfg(it.pkg).hidden }
             if (n.isEmpty()) {

@@ -487,20 +487,20 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         val content = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(70, 50, 70, 40); gravity = Gravity.CENTER_VERTICAL }
         content.addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(TextView(a).apply { text = "cüz ${Quran.juz(g0)}"; setTextSize(unit, px * 0.42f); setTextColor(cSub) }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(TextView(a).apply { text = Quran.sureOf(g0).name; setTextSize(unit, px * 0.42f); setTextColor(cSub) })
+            addView(Yazi(a).apply { text = "cüz ${Quran.juz(g0)}"; setTextSize(unit, px * 0.42f); setTextColor(cSub) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(Yazi(a).apply { text = Quran.sureOf(g0).name; setTextSize(unit, px * 0.42f); setTextColor(cSub) })
             setPadding(0, 0, 0, 16)
         })
         var g = g0
         while (g <= g1) {
             val s = Quran.sureOf(g)
             if (g == s.start) {
-                content.addView(TextView(a).apply {
+                content.addView(Yazi(a).apply {
                     text = "سُورَةُ ${s.arName}"; setTextSize(unit, px * 0.95f); setTextColor(cAcc); gravity = Gravity.CENTER; Quran.font?.let { typeface = it }
                     setPadding(20, 4, 20, 14)
                     background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 18f; setStroke(3, cAcc); setColor(cHl) }
                 }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14; bottomMargin = 4 })
-                if (s.no != 1 && s.no != 9) content.addView(TextView(a).apply {
+                if (s.no != 1 && s.no != 9) content.addView(Yazi(a).apply {
                     text = BESMELE; setTextSize(unit, px); setTextColor(cFg); gravity = Gravity.CENTER; Quran.font?.let { typeface = it }
                 })
             }
@@ -508,7 +508,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             content.addView(arTv().apply { setTextSize(unit, px); setLineSpacing(0f, 1.12f); fillFlow(this, g, end, hl) })
             g = end + 1
         }
-        content.addView(TextView(a).apply { text = Quran.arDigits(p); setTextSize(unit, px * 0.5f); setTextColor(cSub); gravity = Gravity.CENTER; setPadding(0, 18, 0, 0) })
+        content.addView(Yazi(a).apply { text = Quran.arDigits(p); setTextSize(unit, px * 0.5f); setTextColor(cSub); gravity = Gravity.CENTER; setPadding(0, 18, 0, 0) })
         val minH = (PW * 1.45f).toInt()
         content.measure(View.MeasureSpec.makeMeasureSpec(PW, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         val h = maxOf(content.measuredHeight, minH)
@@ -565,7 +565,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         return null
     }
 
-    private fun arTv(): TextView = TextView(a).apply {
+    private fun arTv(): TextView = Yazi(a).apply {
         textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.RIGHT; setTextColor(cFg)
         justificationMode = android.text.Layout.JUSTIFICATION_MODE_INTER_WORD
         Quran.font?.let { typeface = it }
@@ -653,7 +653,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         val s = Quran.sures[no - 1]
         return LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(18), a.dp(12), a.dp(18), a.dp(6))
-            addView(TextView(a).apply {
+            addView(Yazi(a).apply {
                 text = "سُورَةُ ${s.arName}"; textSize = 24f; setTextColor(cAcc); gravity = Gravity.CENTER; Quran.font?.let { typeface = it }
                 setPadding(a.dp(12), a.dp(4), a.dp(12), a.dp(8))
                 background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(10).toFloat(); setStroke(a.dp(1), cAcc); setColor(cHl) }
@@ -661,7 +661,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             addView(a.label("${s.no}. ${s.name} · ${s.count} ayet", 12f, cSub).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(6), 0, 0) })
             if (s.no != 1 && s.no != 9) {
                 if (mode == 2) addView(a.label("Rahmân ve Rahîm olan Allah'ın adıyla", 15f, cSub).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, 0) })
-                else addView(TextView(a).apply { text = BESMELE; textSize = arSize.toFloat(); setTextColor(cFg); gravity = Gravity.CENTER; Quran.font?.let { typeface = it }; setPadding(0, a.dp(10), 0, 0) })
+                else addView(Yazi(a).apply { text = BESMELE; textSize = arSize.toFloat(); setTextColor(cFg); gravity = Gravity.CENTER; Quran.font?.let { typeface = it }; setPadding(0, a.dp(10), 0, 0) })
             }
         }
     }
@@ -851,15 +851,15 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         val bg = Color.rgb(246, 238, 218); val fg = Color.rgb(38, 30, 20); val acc = Color.rgb(150, 100, 40)
         val v = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL; setPadding(80, 90, 80, 70); setBackgroundColor(bg)
-            addView(TextView(a).apply {
+            addView(Yazi(a).apply {
                 text = textOf(g0, g1, true, false).substringBefore("\n—"); setTextSize(unit, if (g1 - g0 > 3) 46f else 58f); setTextColor(fg)
                 textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.CENTER
                 Quran.font?.let { typeface = it }; setLineSpacing(0f, 1.15f)
             })
             addView(View(a).apply { setBackgroundColor(acc) }, LinearLayout.LayoutParams(160, 3).apply { topMargin = 40; bottomMargin = 40; gravity = Gravity.CENTER_HORIZONTAL })
-            addView(TextView(a).apply { text = textOf(g0, g1, false, true).substringBefore("\n—"); setTextSize(unit, if (g1 - g0 > 3) 34f else 40f); setTextColor(fg); setLineSpacing(0f, 1.3f); gravity = Gravity.CENTER })
-            addView(TextView(a).apply { text = rangeRef(g0, g1); setTextSize(unit, 36f); setTextColor(acc); setPadding(0, 36, 0, 0); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
-            addView(TextView(a).apply { text = "Elmalılı Hamdi Yazır meali"; setTextSize(unit, 26f); setTextColor(Color.rgb(140, 125, 100)); setPadding(0, 8, 0, 0); gravity = Gravity.CENTER })
+            addView(Yazi(a).apply { text = textOf(g0, g1, false, true).substringBefore("\n—"); setTextSize(unit, if (g1 - g0 > 3) 34f else 40f); setTextColor(fg); setLineSpacing(0f, 1.3f); gravity = Gravity.CENTER })
+            addView(Yazi(a).apply { text = rangeRef(g0, g1); setTextSize(unit, 36f); setTextColor(acc); setPadding(0, 36, 0, 0); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+            addView(Yazi(a).apply { text = "Elmalılı Hamdi Yazır meali"; setTextSize(unit, 26f); setTextColor(Color.rgb(140, 125, 100)); setPadding(0, 8, 0, 0); gravity = Gravity.CENTER })
         }
         v.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         v.layout(0, 0, W, v.measuredHeight)

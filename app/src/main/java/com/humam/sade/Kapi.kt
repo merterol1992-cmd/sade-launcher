@@ -91,14 +91,14 @@ object Kapi {
     /** Bekleme + (gerekirse) sebep yazma + kendi sözün. PIN açıksa PIN de sorulur. */
     private fun gate(a: Activity, title: String, msg: String, sec: Int, needText: Boolean, onOk: (String) -> Unit) {
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(22), a.dp(8), a.dp(22), 0) }
-        box.addView(TextView(a).apply { text = msg; textSize = 15f; setTextColor(Look.fg); setLineSpacing(0f, 1.2f) })
+        box.addView(Yazi(a).apply { text = msg; textSize = 15f; setTextColor(Look.fg); setLineSpacing(0f, 1.2f) })
         Smart.myWhy().takeIf { it.isNotEmpty() && tempo >= 1 }?.let {
-            box.addView(TextView(a).apply { text = "Kendi sözün: “$it”"; textSize = 14f; setTextColor(Look.accent); setPadding(0, a.dp(12), 0, 0) })
+            box.addView(Yazi(a).apply { text = "Kendi sözün: “$it”"; textSize = 14f; setTextColor(Look.accent); setPadding(0, a.dp(12), 0, 0) })
         }
         var et: EditText? = null
         if (needText) {
-            box.addView(TextView(a).apply { text = "Neden? Kısa bir cümleyle yaz; haftalık kontrolde görünür."; textSize = 13f; setTextColor(Look.gray); setPadding(0, a.dp(14), 0, a.dp(6)) })
-            et = a.styleField(EditText(a)).apply { hint = "ör. yarınki toplantı için dosyaya bakmam lazım"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
+            box.addView(Yazi(a).apply { text = "Neden? Kısa bir cümleyle yaz; haftalık kontrolde görünür."; textSize = 13f; setTextColor(Look.gray); setPadding(0, a.dp(14), 0, a.dp(6)) })
+            et = a.styleField(EditText(a)).apply { hint = Dil.t("ör. yarınki toplantı için dosyaya bakmam lazım"); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
             box.addView(a.fieldBox(et))
         }
         val d = Pencere(a).setTitle(title).setView(box)
@@ -395,7 +395,7 @@ object Kapi {
         val ms = msg.values.sum()
         if (ms < 3 * 60_000L) return null
         val top = msg.maxByOrNull { it.value }?.key?.let { Apps.labelOf(ctx, it) }
-        val f = java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr"))
+        val f = java.text.SimpleDateFormat("HH:mm", Dil.yerel)
         return "Dün gece uyku saatinde mesajlaşmada ${ms / 60_000L} dk" + (top?.let { " (en çok $it)" } ?: "") +
             " · uyku ${f.format(java.util.Date(s))}–${f.format(java.util.Date(e))}."
     }

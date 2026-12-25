@@ -128,7 +128,7 @@ fun Activity.forgotPin(after: (() -> Unit)? = null) {
     val et = styleField(EditText(this)).apply {
         isSingleLine = true
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-        hint = "XXXX-XXXX"
+        hint = Dil.t("XXXX-XXXX")
     }
     Pencere(this)
         .setTitle("Kurtarma kodu")

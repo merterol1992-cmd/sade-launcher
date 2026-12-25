@@ -150,7 +150,7 @@ class FikirActivity : BaseActivity() {
         paintKinds()
 
         et = EditText(this).apply {
-            hint = "Aklındakini yaz…"
+            hint = Dil.t("Aklındakini yaz…")
             setHintTextColor(Look.dim)
             setTextColor(Look.fg)
             textSize = 19f * Look.scale

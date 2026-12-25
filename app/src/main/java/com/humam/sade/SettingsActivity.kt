@@ -106,7 +106,7 @@ class SettingsActivity : PageActivity() {
     private fun searchBox() {
         // yazı alanı renklendirilmez: Bahar'da kırmızı/pembe tonda yazı okunmuyordu
         val et = styleField(EditText(this)).apply {
-            hint = "Ayarlarda ara (ör. kısa video, PIN, tema)"
+            hint = Dil.t("Ayarlarda ara (ör. kısa video, PIN, tema)")
             textSize = 16f * Look.scale; isSingleLine = true
         }
         col.addView(et, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(8); bottomMargin = dp(4) })
@@ -172,7 +172,7 @@ class SettingsActivity : PageActivity() {
         val et = styleField(EditText(this)).apply {
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            hint = "PIN"
+            hint = Dil.t("PIN")
         }
         Pencere(this)
             .setTitle("Ayarlar kilitli")
@@ -342,6 +342,7 @@ class SettingsActivity : PageActivity() {
         }
         hubGroup("gorunum", "Görünüm", "Tema, yazı, ana ekran, söz kartı") {
             navRow("Tema ve ana ekran", "Renkler, arka plan, yazı, sayfalar", "look")
+            navRowAction("Dil · Language", Dil.AD[if (Dil.en) 1 else 0]) { choose("Dil · Language", Dil.AD) { w -> Dil.secim = w + 1; recreate() } }
             navRow("Ayet, hadis ve sözler", "Ana ekrandaki söz kartı", "content")
             navRowAction("Söz kartında", Content.SRC_NAMES[Db.flagInt("quoteSrc").coerceIn(0, 2)]) {
                 choose("Ana ekrandaki kartta", Content.SRC_NAMES) { k -> Db.setFlagInt("quoteSrc", k); recreate() }
@@ -1196,7 +1197,7 @@ class SettingsActivity : PageActivity() {
                 (if (Db.hasLocation) "✓ Konum var" else "✕ Konum yok: önce aşağıdan konumu al"),
                 (if (Reminders.canNotify(this)) "✓ Bildirim izni açık" else "✕ Bildirim izni kapalı"),
                 (if (chOff) "✕ \"Ezan vakti\" bildirim kanalı kapalı" else "✓ Ezan kanalı açık"),
-                (if (Yol.flag("ezan", true) && at > System.currentTimeMillis()) "✓ Sonraki: " + java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale("tr")).format(java.util.Date(at)) else "✕ Sonraki ezan kurulu değil"),
+                (if (Yol.flag("ezan", true) && at > System.currentTimeMillis()) "✓ Sonraki: " + java.text.SimpleDateFormat("EEE HH:mm", Dil.yerel).format(java.util.Date(at)) else "✕ Sonraki ezan kurulu değil"),
                 (if (Koc.enabled) "✓ Akıllı bildirimler açık" else "◐ Akıllı bildirimler kapalı (\"Kıldın mı?\" yine gelir)"),
                 (if (FocusService.instance != null) "✓ Odak servisi çalışıyor" else "✕ Odak servisi kapalı: \"Kıldın mı?\" ve vakit uyarıları gelmez"),
                 (if (dndOn) "◐ Rahatsız Etmeyin şu an açık: namaz bildirimleri yine de geçer" else "✓ Rahatsız Etmeyin kapalı"))
@@ -1298,7 +1299,7 @@ class SettingsActivity : PageActivity() {
         title("Sözler")
         note("Ana ekrandaki kart her gün bir söz gösterir; dokununca sonrakine geçer. Liste boşsa varsayılan seçki (ayetler, hadisler, büyüklerin sözleri ve telefonun bir araç olduğunu hatırlatan sözler) kullanılır. Kendi listeni yazarsan her sözü bir boş satırla ayır, kaynağı \"— \" ile son satıra yaz.")
         contentEt = EditText(this).apply {
-            hint = "Boş = varsayılan liste"
+            hint = Dil.t("Boş = varsayılan liste")
             setHintTextColor(Look.dim)
             setTextColor(Look.fg)
             textSize = 14f

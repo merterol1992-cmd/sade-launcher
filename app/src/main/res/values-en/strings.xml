@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android'in kendi ekranlarında görünenler (Erişilebilirlik): telefonun diline uyar. Uygulama içi metinler assets/dil/en.tsv'de. -->
+<resources>
+    <string name="focus_label">Sadece Telefon · Focus</string>
+    <string name="focus_desc">Shows a pause screen or takes you back to the home screen when an app you limited comes to the front, shows usage time as a thin bar at the top, counts short videos, checks in when time runs out in essential apps, makes messaging apps wait during your own sleep hours, recognises distracting sites in the browser and locks the phone when you double-tap the home screen. It only reads the name of the app in front, the technical names of screen parts and the site name in the browser\'s address bar; it doesn\'t read what you type or your messages. No data leaves the phone.</string>
+</resources>

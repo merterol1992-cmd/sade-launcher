@@ -24,6 +24,10 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      # çeviri dosyası bozuk ya da tamamlanan ekranda çevrilmemiş metin varsa dur
+      - name: Dil denetimi
+        run: python3 tools/dil.py kontrol && python3 tools/dil.py | tail -1
+
       # Robolectric'in indirdiği Android kütüphanesi (testler için): her derlemede yeniden indirilmesin
       - uses: actions/cache@v4
         with:
@@ -109,3 +113,17 @@ jobs:
             SadeceTelefon-${{ env.VER }}.aab
             SadeceTelefon-Play-${{ env.VER }}.aab
           make_latest: true
+
+      # İngilizce deneme: ayrı uygulama; "latest" sayılmaz, testçilere giden sürümü etkilemez
+      - name: İngilizce deneme sürümü
+        if: github.ref == 'refs/heads/deneme/ingilizce'
+        run: cp SadeceTelefon-$VER.apk SadeceTelefon-EN-$VER.apk
+      - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/deneme/ingilizce'
+        with:
+          tag_name: en-${{ env.VER }}
+          target_commitish: ${{ github.sha }}
+          name: Sadece Telefon EN ${{ env.VER }} (İngilizce deneme)
+          files: SadeceTelefon-EN-${{ env.VER }}.apk
+          prerelease: true
+          make_latest: false

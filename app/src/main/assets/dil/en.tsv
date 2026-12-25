@@ -1,0 +1,577 @@
+# Türkçe<TAB>İngilizce. {0} {1}: değişen parçalar; \n satır; "tekil|çoğul" ({0} == 1 ise ilki). Denetim: tools/dil.py
+# Gece, Kacan
+yapay zekâda	in AI apps
+gerekli uygulamalarda	in essential apps
+Bu hafta {0} gece girdin. İşlerini gündüz bitir; gece uykunun hakkı.	You went in on {0} night this week. Finish your work by day; the night belongs to sleep.|You went in on {0} nights this week. Finish your work by day; the night belongs to sleep.
+İşlerini gündüz bitir; gece uykunun hakkı.	Finish your work by day; the night belongs to sleep.
+Şu an zaten serbestsin.	You're already in free time.
+İş ya da ders saatin bitince kullanabilirsin.	You can use it once work or class is over.
+Güne başlangıçtan sonra kullanabilirsin.	You can use it after your morning start.
+Yatmadan önceki saatte ve uykuda kullanılmaz.	It can't be used in the hour before bed or during sleep.
+Kaçan serbest saatin · {0} dk	Missed free time · {0} min
+Bugün kaçan serbest saat yok	No missed free time today
+{0} dk duruyor	{0} min waiting
+Hakkın bu gece biter, yarına kalmaz.	It expires tonight and doesn't carry over.
+Tamam	OK
+Kaçan serbest saatini kullan\nBugün {0} dk kullanmadın. Günlük hakların aynı kalır.	Use your missed free time\nYou left {0} min unused today. Your daily limits stay the same.
+Şimdi · {0} dk	Now · {0} min
+Şu an kullanılamıyor	Can't be used right now
+Serbest saatin başladı: {0} dk	Your free time has started: {0} min
+Kaçan serbest saat kullanılsın mı?	Use the missed free time?
+# Duzen, Ev
+{0}: kaldır	{0}: remove
+Öne taşı	Move earlier
+Sona taşı	Move later
++ Uygulama	+ App
+Görünüm	Appearance
+Kart	Card
+Izgara	Grid
+Liste	List
+Görünümü değiştir: {0}	Change view: {0}
++ Araç	+ Tool
+Sürükleyerek yerleştir	Drag to arrange
+Bitti	Done
+Tarih: {0}. Değiştirmek için dokun	Date: {0}. Tap to change
+Ekle	Add
+Ana ekrandaki uygulamalar	Apps on the home screen
+Vazgeç	Cancel
+Araçlar\nEn çok {0} tane	Tools\nUp to {0}
+En çok {0} araç; önce birini çıkar	Up to {0} tools; remove one first
+Namaz vakti	Prayer time
+Durum satırı	Status line
+Sıradaki görev	Next task
+Devam et	Continue
+Uygulamalar	Apps
+Araçlar	Tools
+Söz kartı	Quote card
+Miladi ve hicri	Gregorian and Hijri
+Yalnız miladi	Gregorian only
+Yalnız hicri	Hijri only
+Şerit	Strip
+Görevler	Tasks
+Kitap	Books
+Kartlar	Flashcards
+Notlar ve fikirler	Notes and ideas
+Favori sözler	Favourite quotes
+Ahiret Yolum	My Akhirah Path
+Muhasebe	Daily review
+Pano · {0}	Board · {0}
+Deste · {0}	Deck · {0}
+Kur'an	Qur'an
+pano	board
+sayfa {0}	page {0}
+sayfa {0} / {1}	page {0} / {1}
+bugün {0} iş	{0} task today|{0} tasks today
+bugün iş yok	no tasks today
+{0} tekrar bekliyor	{0} review due|{0} reviews due
+bugünlük tamam	done for today
+kitap ekle	add a book
+bölüm {0} / {1}	chapter {0} / {1}
+başlanmadı	not started
+{0} kart bekliyor	{0} card due|{0} cards due
+{0} dk	{0} min
+{0} saat	{0} hour|{0} hours
+{0} sn	{0} sec
+{0} iş	{0} task|{0} tasks
+# GateActivity
+Mesaj / paylaşım	Message / posting
+Dernek / okul işi	Work / school
+Ders / sohbet	Class / lecture
+Boş vakit	Free time
+Devam etmek\nistiyor musun?	Do you want\nto continue?
+Gir	Enter
+Kısaca yaz · {0} dk	Write briefly · {0} min
+İş/ders oturumu: süre günlük {0} hakkından düşmez. Bugün kalan iş/ders hakkı: {1}.	Work/study session: this doesn't count against your daily {0} limit. Work/study time left today: {1}.
+Bugünkü iş/ders hakkın doldu ({0} dk).	Your work/study time for today is used up ({0} min).
+Neden?  ›	Why?  ›
+Kart tekrarı · {0}	Review cards · {0}
+Kitaba devam	Continue your book
+1 sayfa Kur'an	1 page of Qur'an
+Bugün bu uygulamayı {0}. kez denedin.	Attempts to open this app today: {0}.
+Uyku	Sleep
+Görevlere git  ›	Go to tasks  ›
+Ana ekran	Home screen
+Bunu sık iş için açıyorsun. Gerekli işaretleyeyim mi? O zaman beklemeden açılır: "İşim var" ya da "Bir bakıp çıkacağım".	You often open this for work. Mark it as essential? Then it opens without a wait: "I need it" or "Just a quick look".
+Evet, gerekli	Yes, essential
+Hayır	No
+Evet	Yes
+Süre doldu.	Time's up.
+Bugün ilk kez	First time today
+Bugün {0}. kez	Opens today: {0}
+Bugünkü {0} hakkın doldu.	Your {0} limit for today is used up.
+Yalnızca iş ya da ders için.	For work or study only.
+Gerekiyorsa bekleyip niyetini seç.	If you need it, wait and choose your intention.
+nefes al	breathe in
+dokun · zikir	tap · dhikr
+nefes ver	breathe out
+Yerine	Instead
+Boş vakit · önce 33 zikir	Free time · 33 dhikr first
+Boş vakit · bugünlük bitti	Free time · used up for today
+İş · içerik	Work · content
+Önce geri sayım bitsin	Let the countdown finish first
+Şu an yalnız iş ya da ders için açılır	Right now it opens for work or study only
+Ne için açıyorsun?	What are you opening it for?
+Önce bir sayfa Kur'an ya da biraz zikir?  ›	A page of Qur'an or a little dhikr first?  ›
+Ne kadar?	How long?
+Acil · beklemeden 5 dk (bugün {0} hak)  ›	Urgent · 5 min, no wait ({0} left today)  ›
+Sabaha bırakıyorum	I'll leave it until morning
+Bir an dur	Pause for a moment
+başka bir tane  ›	another one  ›
+Önceki oturumundan {0} dk kaldı; çıkıp girmek süreyi yenilemez.	{0} min left from your last session; leaving and coming back doesn't reset it.
+Kendi sözün: “{0}”	Your own words: “{0}”
+Gir · {0}	Enter · {0}
+Takip edebildiğim bir tarayıcı yüklü değil.	No browser I can follow is installed.
+Şunlardan biriyle aç	Open with one of these
+Tarayıcı yükle  ›	Install a browser  ›
+Bu tarayıcıda hangi sitede olduğunu göremiyorum. Takip edebildiğim biriyle beklemeden açabilirsin.	I can't see which site you're on in this browser. With one I can follow, it opens without a wait.
+Yine de burada aç · en çok 5 dk  ›	Open here anyway · 5 min max  ›
+Uyku saatin.	It's your sleep time.
+Bu gece {0} {1} dk oldu. Yarına kalsa olur mu? Gerekiyorsa bekle, 5 dk açılır.	Tonight: {1} min {0}. Can it wait until tomorrow? If you need it, wait and it opens for 5 min.
+Bu gece {0} {1} dk oldu.	Tonight: {1} min {0}.
+{0} dk daha rahat girersin; sonra her giriş bekletir.	{0} more min of easy access; after that every opening makes you wait.
+Yalnız iş ya da ders için: bu gece {0} dk kaldı. Dolunca sabaha kadar kapalı.	For work or study only: {0} min left tonight. After that it's closed until morning.
+İş için bu gece {0} dk kaldı. Reels bunun en çok {1} dakikası.	{0} min left for work tonight. Reels can take up to {1} min of that.
+Bu gece tarayıcıda {0} dk geçirdin; gecelik süren doldu. Gerçekten acilse kısaca bak.	You've spent {0} min in the browser tonight; your nightly time is used up. If it's truly urgent, take a quick look.
+Kısaca bak, sonra bırak. Sosyal medya ve video siteleri kapalı.	Take a quick look, then put it down. Social media and video sites are closed.
+Bu gece {0} dk kaldı. Sosyal medya ve video siteleri kapalı.	{0} min left tonight. Social media and video sites are closed.
+İş	Work
+Acil	Urgent
+Aç	Open
+İşim var · gerçekten lazım	I need it · for something real
+Bugünkü iş/ders hakkın doldu	Your work/study time for today is used up
+Önceki oturumundan {0} dk kaldı · kapatıp açmak süreyi yenilemez	{0} min left from your last session · reopening doesn't reset it
+Haktan düşmez · iş için Reels:	Doesn't count against your limit · Reels for work:
+bugünlük bitti	used up for today
+{0} dk kaldı	{0} min left
+Günlük haktan düşmez · süre bitince sorarım	Doesn't count against your limit · I'll ask when time's up
+{0} dk · iş	{0} min · work
+Bir bakıp çıkacağım	Just a quick look
+Önceki bakışından {0} dk kaldı	{0} min left from your last look
+5 dk · bitince sorarım	5 min · I'll ask when it's over
+Bugünkü hakkın doldu · kısa ek süre	Today's limit is used up · short extra time
+Plan bu saatte kapalı tutuyor · kısa süre	Your plan keeps it closed now · short time
+Olağan bekleme ekranı	The usual pause screen
+Bugün {0}. vazgeçişin	Times you've walked away today: {0}
+Bugünün ilk vazgeçişi	Your first walk-away today
+Allah kabul etsin	May Allah accept it
+sağ üstte sayaç	timer at the top right
+sayaç için Odak servisini aç	turn on the Focus service for a timer
+başladı{0}	started{0}
+{0} dk başladı	{0} min started
+Önce	First
+her zaman engelli	always blocked
+bugün kapalı	closed today
+Bir şey mi lazım?	Need something?
+33 zikir çek, 15 dk açılsın  ›	Say 33 dhikr, open for 15 min  ›
+Bir sayfa Kur'an oku, 15 dk açılsın  ›	Read a page of Qur'an, open for 15 min  ›
+Bir sayfa oku; döndüğünde 15 dk açık olacak	Read one page; it'll be open for 15 min when you return
+Acil işim var · 5 dk  ›	It's urgent · 5 min  ›
+Gerçekten acil mi?	Is it really urgent?
+5 dakika açılır; kısa videoya kayarsan kapanır.	It opens for 5 minutes and closes if you drift into short videos.
+5 dakika açılır, sonra kapanır.	It opens for 5 minutes, then closes.
+Haftalık kontrolde görünür. Bugün {0} hakkın var.	It shows in your weekly check. Uses left today: {0}.
+İlk kez bir {0} uygulaması açılıyor	First time opening an app of this kind: {0}
+Velinle birlikte seçin: hangi günler, günde ne kadar?	Choose with your parent: which days, how long per day?
+Hangi günler, günde ne kadar olsun? Sonra Ayarlar › Kategoriler'den değişir.	Which days, and how long per day? You can change it later in Settings › Categories.
+Sınırsız	No limit
+30 dk	30 min
+Veli onayıyla kaydet  ›	Save with parent approval  ›
+Kaydet  ›	Save  ›
+günde {0} dk	{0} min a day
+Şimdilik böyle kalsın	Leave it for now
+Veli: türünü seç  ›	Parent: choose its type  ›
+{0} ne tür bir uygulama?	What kind of app is {0}?
+Oyun	Games
+Sosyal medya	Social media
+Video	Video
+Yapay zekâ	AI
+İletişim (mesaj, arama)	Communication (messages, calls)
+Diğer (ders, araç)	Other (study, tools)
+Tür	Type
+Veli onayı  ›	Parent approval  ›
+Ne kadar açılsın?	Open for how long?
+1 saat	1 hour
+{0} · {1} dk onay	{0} · {1} min approved
+{0} dk açık	open for {0} min
+Sübhânallah	SubhanAllah
+Elhamdülillah	Alhamdulillah
+Allahu ekber	Allahu akbar
+Estağfirullah	Astaghfirullah
+ekrana dokun · her dokunuş bir zikir	tap the screen · each tap is one dhikr
+15 dk · Allah kabul etsin	15 min · May Allah accept it
+{0} kapandı	{0} closed
+Tarayıcıda {0} açtın; bu yüzden kapattım. Gerekiyorsa uygulamasından aç, orada bekleme ekranı ve iş/ders seçeneği var.	You opened {0} in the browser, so I closed it. If you need it, open the app; it has the pause screen and the work/study option.
+Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.	You drifted into short videos, so I closed it. Just so you know.
+Bu geceki Reels süren doldu (en çok {0} dk). Paylaşım ve mesaj için kalan süren: {1} dk. İşlerini gündüz bitir.	Your Reels time for tonight is used up ({0} min max). Left for posting and messages: {1} min. Finish your work by day.
+Bugün iş için Reels'te {0} dk geçirdin; hakkın {1} dk idi. Yarın yenilenir. Paylaşım ve mesaj için uygulamayı yeniden açabilirsin.	You spent {0} min on Reels for work today; your limit was {1} min. It resets tomorrow. You can reopen the app for posting and messages.
+Bu uygulamayı iş ya da ders için açmıştın. İşin bitince kısa videolara serbest zamanında bakarsın.	You opened this app for work or study. Short videos can wait for your free time.
+Şu an uyku zamanı. Lütfen bu saatte kaydırma yapma; yarın sabah daha dinç olursun.	It's time to sleep. Please don't scroll now; you'll feel fresher in the morning.
+Şu an namaz vakti. Önce namaz; kaydırma bekleyebilir.	It's prayer time. Prayer first; scrolling can wait.
+Şu an {0} zamanı. Lütfen bu saatlerde kaydırma yapma; serbest zamanın zaten var, kısa videoları oraya ayır.	It's {0} time. Please don't scroll now; you already have free time, so keep short videos for then.
+Canın mı sıkıldı? Sıkıntının ilacı ekran değil; bir sayfa Kur'an?	Bored? A screen won't cure it. How about a page of Qur'an?
+Yorgun musun? Ekran dinlendirmez; beş dakika göz kapat.	Tired? Screens don't give rest; close your eyes for five minutes.
+Biriyle konuşmak mı istiyorsun? Bir kardeşini ara.	Want to talk to someone? Call a friend.
+Bir bildirim mi çekti seni? Önce ona bak, sonra çık.	Did a notification pull you in? Check it, then leave.
+El alışkanlıkla mı uzandı? Fark ettin; bu bile bir kazanç.	Did your hand reach out of habit? You noticed; that's already a win.
+İş için mi açıyorsun? O zaman iş bitince çık; söz mü?	Opening it for work? Then leave when you're done. Promise?
+# Policy
+Sohbet	Lecture
+Sessizlik	Silence
+{0}'e kadar	until {0}
+Bu uygulama her zaman engelli.	This app is always blocked.
+Uyku saati: mesajlar sabaha kalabilir.	Sleep time: messages can wait until morning.
+Yalnız iş için açılır.	Opens for work only.
+İlk {0} · velinle birlikte ayarla.	First {0} app · set it up with your parent.
+Uyku saati: iş için bu gece {0} dk kaldı.	Sleep time: {0} min left for work tonight.
+Uyku saati: bugünkü iş/ders hakkın doldu. İşlerini gündüz bitir.	Sleep time: your work/study time for today is used up. Finish your work by day.
+Uyku saati.	Sleep time.
+Uyku saati: bu gecenin iş süresi doldu ({0} dk). İşlerini gündüz bitir.	Sleep time: tonight's work time is used up ({0} min). Finish your work by day.
+{0}. Bu tarayıcıda hangi sitede olduğunu göremiyorum; bu saatte kapalı.	{0}. I can't see which site you're on in this browser; it's closed at this hour.
+Takip edemediğim tarayıcılarda bugünkü {0} dakika doldu.	Today's {0} minutes in browsers I can't follow are used up.
+Bu tarayıcının sitesini göremiyorum: en çok 5 dk.	I can't see the site in this browser: 5 min max.
+Uyku saati: tarayıcı kısa süre açılır.	Sleep time: the browser opens briefly.
+{0} Plan bu saatte kapalı tutuyor.	{0} Your plan keeps it closed now.
+{0} modu.	{0} mode.
+Bugünün işleri bitmedi: {0} iş kaldı.	Today's tasks aren't done: {0} left.
+Bugünkü hakkın doldu ({0} dk	Today's limit is used up ({0} min
+{0} dk ek	{0} min extra
+{0} kapalı (kategori kuralı).	{0}: closed (category rule).
+Bugünkü {0} hakkın doldu ({1} dk	Your {0} limit for today is used up ({1} min
+Uygulama ayarı: her zaman engelli.	App setting: always blocked.
+elle seçildi	chosen by you
+Akıllı plan	Smart plan
+planda dilim yok	no block in the plan
+takvim	schedule
+Mod: {0} ({1})	Mode: {0} ({1})
+Mod: {0} ({1}), {2}	Mode: {0} ({1}), {2}
+bu uygulama {0}	this app is {0}
+serbest	free
+bekletmeli	behind a pause
+kapalı	closed
+Gerekli: medyacı olduğun için. Uyku saatinde yalnız iş için; bu gece {0} / {1} dk kaldı (Reels en çok {2}).	Essential: you work in media. During sleep hours for work only; {0} / {1} min left tonight (Reels {2} max).
+Gerekli: medyacı olduğun için. Beklemeden "İş / Boş vakit" sorar.	Essential: you work in media. It asks "Work / Free time" without a wait.
+Tarayıcı uyku saatinde kısa açılır: bir açılışta {0} dk	The browser opens briefly during sleep hours: {0} min per opening
+Tarayıcı uyku saatinde kısa açılır: bir açılışta {0} dk, gecede {1} dk.	The browser opens briefly during sleep hours: {0} min per opening, {1} min a night.
+gecede {0} dk.	{0} min a night.
+Gerekli ama oyalayan: uyku saatinde yalnız iş/ders için; bu gece {0} / {1} dk kaldı.	Essential but distracting: during sleep hours for work/study only; {0} / {1} min left tonight.
+Uyku saatinde kapanmaz: bu gece {0} {1} dk oldu; ilk {2} dk rahat, sonra {3}	Never closed during sleep hours. Tonight: {1} min {0}; the first {2} min are easy, then {3}
+Uyku saatinde kapanmaz: bu gece {0} {1} dk oldu; ilk {2} dk rahat, sonra	Never closed during sleep hours. Tonight: {1} min {0}; the first {2} min are easy, then
+her girişte uzayan bekleme	a wait that grows with every opening
+kısa bekleme	a short wait
+Gerekli işaretli	Marked essential
+Gerekli işaretli, ama {0} sayıldığı için girerken "Ne için açıyorsun?" sorar.	Marked essential, but since it counts as {0} it asks "What are you opening it for?"
+, ama {0} sayıldığı için girerken "Ne için açıyorsun?" sorar.	, but since it counts as {0} it asks "What are you opening it for?"
+Gerekli işaretli, ama yalnız iş/ders saatinde; şu an o saat değil.	Marked essential, but only during work/study hours; it isn't that time now.
+Kendini sosyal medya diye tanıtıyor, emin değilim: sen cevaplayana kadar yalnız bekletmeli. Kategori'den "Diğer" dersen serbest olur.	It calls itself social media and I'm not sure: until you answer, it only makes you wait. Choose "Other" under Category to free it.
+Sessizlik/Sohbet: dikkat dağıtıcılar kapalı.	Silence/Lecture: distractions are closed.
+Ahiret Yolu kilidi: önce {0}	Akhirah Path lock: first {0}
+Ahiret Yolu kilidi: önce	Akhirah Path lock: first
+Görev kilidi: bugün {0} iş kaldı.	Task lock: tasks left today: {0}.
+Görev kilidi: bugünün işleri bitti.	Task lock: today's tasks are done.
+senin {0} dk	yours {0} min
+plan {0} dk	plan {0} min
+Günlük hak: {0} / {1} dk ({2})	Daily limit: {0} / {1} min ({2})
+{0} dk ek süre	{0} min extra time
+Günlük hak: yok.	Daily limit: none.
+Kategori ({0}): kapalı.	Category ({0}): closed.
+Kategori ({0}): bekletmeli.	Category ({0}): behind a pause.
+Türünü elle seçmişsin.	You chose its type yourself.
+Kategori hakkı ({0}): {1} / {2} dk.	Category limit ({0}): {1} / {2} min.
+Uygulama ayarı: her açılışta bekleme.	App setting: a pause at every opening.
+Şu an açık: {0}.	Open now: {0}.
+İş/ders hakkı: bugün {0} dk kaldı (oturum açılırsa haktan düşmez).	Work/study time: {0} min left today (a session doesn't count against your limit).
+# MainActivity
+Özel tasarım · karta dokun, rengi değişsin	Custom design · tap a card to change its colour
+Bitir ✓	Finish ✓
+Renkler kaydedildi	Colours saved
+Uygulama son kullanımda çöktü\nKaydı göndermen hatanın bulunmasını sağlar. Kişisel bilgi içermez.	The app crashed last time\nSending the log helps find the bug. It contains no personal information.
+Kaydı gönder	Send the log
+Sil	Delete
+Önceki ayarların geri geldi	Your previous settings are back
+Uygulama yeniden kurulunca Android, Google yedeğindeki ayarlarını kendiliğinden geri yükledi: tema, planın, Ahiret Yolum kayıtların. Bu yüzden tanıtım ve sorular baştan gelmedi.\n\nİzinler yedeklenmez; eksik olanlar için kırmızı satıra dokun.	When the app was reinstalled, Android restored your settings from your Google backup: theme, plan and Akhirah Path records. That's why the intro and questions didn't start over.\n\nPermissions aren't backed up; tap the red line for any that are missing.
+Konum değişti; namaz vakitleri güncellendi	Location changed; prayer times updated
+Ana ekrandan çıkar	Remove from home screen
+Ana ekranı düzenle	Edit home screen
+Sıradaki görev (varsa görünür)	Next task (shown when there is one)
+Devam et (yarım kalan varsa görünür)	Continue (shown when something is unfinished)
+Devam et: {0}	Continue: {0}
+Resim eklenemedi	Couldn't add the picture
+Yeni pano	New board
+Her ders, proje ya da konu için ayrı bir pano açabilirsin.	You can open a separate board for each class, project or topic.
+Pano ekle	Add board
+Pano adı	Board name
+Pano {0}	Board {0}
+Hasan el-Bennâ'nın 10 tavsiyesi, muhasebe, ezber	Hasan al-Banna's 10 counsels, daily review, memorisation
+saatli hatırlatma ve alarmlı iş listesi	to-do list with timed reminders and alarms
+bekletilen bildirimler ve kullanım özeti	held notifications and usage summary
+resim, not ve ders programı panosu	a board for pictures, notes and timetables
+mushafını aç, kaldığın yerden oku, hatmini takip et	open your mushaf, read on from where you left off, track your khatm
+PDF kitaplarını oku, sayfalar Ahiret Yolum'a sayılır	read your PDF books; the pages count towards My Akhirah Path
+ayet, hadis, Arapça kelime ve kendi kartlarını tekrar et	review verses, hadith, Arabic words and your own cards
+Burada {0} olabilir\n{1}. Sayfayı açayım mı?	{0} could go here\n{1}. Open the page?
+Şimdi değil	Not now
+Mod değiştir	Change mode
+Bildirimler ve Bugün	Notifications and Today
+Yeni sürümü yükle	Install the new version
+Hata bildir · öneri	Report a bug · suggest
+Sayfa ekle\nSıra ve gizleme: Ayarlar › Görünüm › Tema ve ana ekran › Sayfalar	Add a page\nOrder and hiding: Settings › Appearance › Theme and home screen › Pages
+Kilitlemek için Odak servisi açık olmalı	The Focus service must be on to lock the phone
+Uygulama bulunamadı	App not found
+Bu ipucu bir daha çıkmayacak	This tip won't show again
+Uygulama nasıl gidiyor? 5 kısa soru  ›	How is the app going? 5 short questions  ›
+Anketi kapat	Close the survey
+Kısa anket	Short survey
+Bu akşam değil	Not tonight
+Bir daha sorma	Don't ask again
+Ayarlar › Yardım'da duruyor	It stays in Settings › Help
+Söz	Quote
+Paylaş	Share
+Favorilere ekle	Add to favourites
+Kopyala	Copy
+Kartta ne çıksın? · {0}	What should the card show? · {0}
+Favorilere eklendi	Added to favourites
+Ana ekrandaki kartta	On the home screen card
+Kopyalandı	Copied
+Kaldır	Remove
+Görevi bitir	Complete the task
+Bitti: {0}	Done: {0}
+Telefon uygulaması bulunamadı	Phone app not found
+Kamera bulunamadı	Camera not found
+Odak servisi takıldı	The Focus service is stuck
+Arka planı temizleyince telefon Sadece Telefon'u kapattı; Android de servisi "hatalı çalışıyor" diye bıraktı.\n\n	Clearing recent apps made the phone close Sadece Telefon, and Android marked the service as "malfunctioning".\n\n
+Şimdi: Erişilebilirlik'te "Sadece Telefon · Odak"ı kapatıp yeniden aç.\n\n	Now: turn "Sadece Telefon · Focus" off and on again in Accessibility.\n\n
+Bir daha olmasın:	To prevent it:
+otomatik başlatmayı aç ve	turn on autostart and
+"Sadece Telefon · kilit" kartını son uygulamalarda kilitle.	lock the "Sadece Telefon · lock" card in recent apps.
+Erişilebilirlik'i aç	Open Accessibility
+Kilit kartı	Lock card
+Kapat	Close
+Kart hazırlığına dön: {0}  ›	Back to making cards: {0}  ›
+Yeni sürüm var · güncelle  ›	New version available · update  ›
+Kurallar çalışmıyor\nOdak servisi takıldı. Düzelt  ›	The rules aren't working\nThe Focus service is stuck. Fix  ›
+Kurallar çalışmıyor\nOdak servisi kapalı. Aç  ›	The rules aren't working\nThe Focus service is off. Turn on  ›
+vakit için konum gir	set a location for prayer times
+Elle	Manual
+Akıllı plan · Serbest saat	Smart plan · Free time
+Plan yok · hepsi bekletmeli	No plan · everything waits
+Serbest	Free
+haftalık muhasebe	weekly review
+{0} hal hatır	{0} check-in|{0} check-ins
+{0} bildirim	{0} notification|{0} notifications
+Ahiret Yolum {0}/{1}	My Akhirah Path {0}/{1}
+Bugünün adımı\n{0}  ›	Today's step\n{0}  ›
+İpucu: {0}  ›	Tip: {0}  ›
+Yukarı kaydır → uygulamalar\nUygulamaya uzun bas → favorilere ekle	Swipe up → apps\nLong-press an app → add to favourites
+bugün {0}	today {0}
+Gizli uygulama: {0}	Hidden app: {0}
+{0} dikkat dağıtıcı uygulama modlara eklendi (Ayarlar › Modlar)	Distracting apps added to modes: {0} (Settings › Modes)
+Son kullanılanlar	Recently used
+Klasörler	Folders
+Tümü	All
+Gizli	Hidden
+Gizli uygulama · {0} sn	Hidden app · {0} sec
+Kişiler	Contacts
+Google'da ya da kişilerde ara	Search Google or contacts
+Google'da ara	Search Google
+Ara	Search
+Mesaj gönder	Send a message
+Kişiyi aç	Open contact
+{0} · PIN ile aç	{0} · open with PIN
+Kişilerde de ara (izin ver)	Search contacts too (allow)
+Google'da ara: “{0}”	Search Google: “{0}”
+Favorilerden çıkar	Remove from favourites
+Yeniden adlandır	Rename
+Yeni isim (boş = orijinal)	New name (empty = original)
+Klasöre ekle / çıkar	Add to / remove from folder
+Kategori: {0}	Category: {0}
+Günlük limit: {0}	Daily limit: {0}
+plan: {0} dk	plan: {0} min
+Durumu: neden açık / kapalı?	Status: why is it open / closed?
+Bekleme ekranını kaldır	Remove the pause screen
+Her açılışta bekleme ekranı	Pause screen at every opening
+Engeli kaldır	Unblock
+Tamamen engelle	Block completely
+öncelikli	priority
+her zaman beklet	always hold
+Bildirim: {0}	Notifications: {0}
+Bildirimler	Notifications
+Normal (moda göre)	Normal (follows the mode)
+Öncelikli (hiç bekletme)	Priority (never hold)
+Her zaman beklet	Always hold
+Listeden gizle	Hide from the list
+Sistem bildirim ayarları	System notification settings
+Uygulama bilgisi	App info
+{0} kaldırılsın mı?	Uninstall {0}?
+Otomatik	Automatic
+İletişim	Communication
+Diğer	Other
+Kategori	Category
+{0} kategorisi değişsin mi?	Change the category of {0}?
+Kategori kurallarının dışına çıkarıyorsun.	You're taking it out of the category rules.
+Limit için Ayarlar › Kullanım erişimi gerekli	Limits need Settings › Usage access
+Günlük limit	Daily limit
+\nŞu an {0} dk. Azaltmak hemen, artırmak yarın başlar.	\nCurrently {0} min. Lowering starts now, raising starts tomorrow.
+Yok	None
+Yeni klasör…	New folder…
+Klasör	Folder
+Klasör adı	Folder name
+Ana ekrana ekle	Add to home screen
+Klasörü sil	Delete folder
+Kürsü ekranı	Speaker screen
+{0} bitsin mi?	End {0}?
+Takvimdeki moda dönülecek.	You'll return to the scheduled mode.
+Plana dön	Back to plan
+Ben Medyacıyım	I work in media
+açık	on
+Mod · plan şu an: {0}	Mode · plan right now: {0}
+Mod	Mode
+\nSerbest: modlar kalkar, günlük haklar sürer	\nFree: modes are lifted, daily limits stay
+Sohbet ne kadar?	How long is the lecture?
+Sessizlik ne kadar?	Silence for how long?
+{0} sa {1} dk	{0} h {1} min
+{0} sa	{0} h
+Uyku {0}'te başlıyor; o zamana kadar	Sleep starts at {0}; until then
+Bugünkü Serbest süren bitti	Your Free time for today is used up
+{0} tempoda günde {1} dk Serbest moda geçebilirsin; bugünkü süre doldu. Planın kendi serbest saatleri ayrı. Gerçekten gerekiyorsa uygulamanın bekleme ekranında "Acil işim var · 5 dk" var.	At the {0} pace you can switch to Free for {1} min a day, and today's is used up. The plan's own free hours are separate. If you really need it, the app's pause screen has "It's urgent · 5 min".
+{0} ne kadar?	{0} for how long?
+\nBugün Serbest için {0} dk kaldı	\n{0} min of Free left today
+{0} moduna neden geçiyorsun?	Why are you switching to {0} mode?
+{0} moduna geç	Switch to {0} mode
+Şu anki {0} modundan daha serbest bir moda geçiyorsun. Haftalık raporda bu süre ve açtığın uygulamalar görünecek.	You're switching to a looser mode than {0}. The weekly report will show this time and the apps you opened.
+Saat uygulaması bulunamadı	Clock app not found
+Aşağı kaydırma için Odak servisi gerekli (Ayarlar › Kurulum)	Swiping down needs the Focus service (Settings › Setup)
+# Ui, PageActivity, Auto, Apps, Usage, Db
+Hafif	Light
+İnce	Thin
+Normal	Normal
+Dar	Condensed
+Serif	Serif
+Daktilo	Typewriter
+Küçük	Small
+Büyük	Large
+Siyah	Black
+Beyaz	White
+Renkli koyu	Colourful dark
+Renkli açık	Colourful light
+Bahar	Spring
+Bahar açık	Spring light
+Çerçeve	Outline
+Canlı	Vivid
+Namaz, ibadet	Prayer, worship
+Kur'an, meal	Qur'an, translation
+Dua, zikir	Dua, dhikr
+İlim, hadis, kitap	Knowledge, hadith, books
+Kardeşlik, infak	Fellowship, giving
+Hatırlatma, uyarı	Reminders, alerts
+Diğer kartlar	Other cards
+Yeşil	Green
+Mavi	Blue
+Mor	Purple
+Sarı	Yellow
+Pembe	Pink
+Turkuaz	Turquoise
+Turuncu	Orange
+Gri mavi	Grey blue
+Kırmızı	Red
+Nane	Mint
+Simge ızgarası	Icon grid
+Açılamadı	Couldn't open it
+{0}\n\nBu işlem PIN gerektiriyor.	{0}\n\nThis needs the PIN.
+PIN yanlış	Wrong PIN
+Onayla	Confirm
+Onayla ({0})	Confirm ({0})
+Unuttum	I forgot
+{0}\n\nVeli PIN'i gerekiyor.	{0}\n\nThe parent PIN is needed.
+Yanlış PIN · {0}	Wrong PIN · {0}
+\n\nÇıkış yolları: iş/ders oturumu (haktan düşmez) · hak dolunca bekleyip kısa ek süre · Akıllı plan › Soruları yeniden yanıtla.	\n\nWays out: a work/study session (doesn't count against your limit) · a wait and short extra time once the limit is used up · Smart plan › Answer the questions again.
+yazı	text
+{0}  Devamı ›	{0}  More ›
+Bu özelliği kapatmak istediğine emin misin?	Are you sure you want to turn this feature off?
+Mesajlaşma ve iş	Messaging and work
+kısıtlanmaz	not restricted
+Kanallar, gruplar, videolar	Channels, groups, videos
+sosyal medya gibi: modlarda kapalı ya da bekletmeli, günlük hak	like social media: closed or paused in modes, with a daily limit
+İkisi de	Both
+her açılışta bekleme ekranı ve sayaç; kapanmaz	a pause screen and timer at every opening; never closed
+Bunlardan sosyal medya olan var mı?\nTelefona kendini "sosyal" diye tanıtmışlar. Olanları işaretle; kalanlar serbest olur.	Are any of these social media?\nThey told the phone they're "social". Tick the ones that are; the rest will be free.
+Sonra	Later
+Uygulama türleri kaydedilsin mi?	Save the app types?
+Tarayıcı	Browser
+{0} (iş)	{0} (work)
+bildirim beklet	hold notifications
+rahatsız etme	do not disturb
+kısıt yok	no restrictions
+Pzt	Mon
+Sal	Tue
+Çar	Wed
+Per	Thu
+Cum	Fri
+Cmt	Sat
+Paz	Sun
+Her gün	Every day
+Hafta içi	Weekdays
+Hafta sonu	Weekend
+Sosyal medya engelli	Social media blocked
+Odak	Focus
+Sınırlı kullanım	Limited use
+Namaz	Prayer
+iş/ders oturumu	work/study session
+{0} içinde dönmezsen kapanır	closes if you don't return within {0}
+içinde dönmezsen kapanır	closes if you don't return within this time
+# Ayarlar ana sayfası
+Ayarlar	Settings
+Ayarlarda ara (ör. kısa video, PIN, tema)	Search settings (e.g. short video, PIN, theme)
+Bulunamadı.	Not found.
+Merhaba, {0}  ›	Hello, {0}  ›
+Merhaba · sana nasıl seslenelim?  ›	Hello · what should we call you?  ›
+Planım	My plan
+Planın yok, hepsi bekletmeli · kur  ›	You have no plan, everything waits · set it up  ›
+Birkaç soruyla sana özel takvim  ›	A schedule made for you in a few questions  ›
+{0}. hafta · kademe {1}/3 · şu an: {2}	Week {0} · stage {1}/3 · now: {2}
+Günlük	Daily
+Namaz, Ahiret Yolum, okuma, bildirimler	Prayer, My Akhirah Path, reading, notifications
+Vakitler, hatırlatma, kaza	Times, reminders, missed prayers
+Bölümler ve hedefler	Sections and goals
+Okuma ve öğrenme	Reading and learning
+Kitaplar, kartlar, bekleme ekranında öneriler	Books, flashcards, suggestions on the pause screen
+Hatırlatmalar ve gelen mesajlar	Reminders and incoming messages
+{0} açık	{0} on
+Kurallar	Rules
+Uygulamalarım	My apps
+Hangisi serbest, hangisi bekler	Which are free, which wait
+Bekleme ekranı	Pause screen
+Zikir, niyet, sayaç, görev kilidi	Dhikr, intention, timer, task lock
+Kategoriler	Categories
+Sosyal, video, oyun: kural ve hak	Social, video, games: rules and limits
+Modlar ve yeni gün	Modes and new day
+Elle başlattığın modlar, Ben Medyacıyım, gün başlangıcı	Modes you start yourself, I work in media, start of the day
+Tarayıcım	My browser
+PIN ve kilit	PIN and lock
+PIN açık	PIN on
+Gevşetmeyi PIN'e bağla	Require the PIN to loosen rules
+Gençler için kurulum	Setup for young people
+Yaşa göre hazır ayar	Presets by age
+Tema, yazı, ana ekran, söz kartı	Theme, font, home screen, quote card
+Tema ve ana ekran	Theme and home screen
+Renkler, arka plan, yazı, sayfalar	Colours, background, font, pages
+Ayet, hadis ve sözler	Verses, hadith and quotes
+Ana ekrandaki söz kartı	The quote card on the home screen
+Yardım	Help
+Nasıl kullanılır, hata bildir, yedekleme	How to use, report a bug, backup
+Nasıl kullanılır?	How does it work?
+Hareketli kısa anlatımlar: pano, kartlar, bekleme ekranı…	Short animated guides: boards, flashcards, pause screen…
+Sayfalardaki ? işareti	The ? mark on pages
+Uygulama turu	App tour
+Özellikler sayfa sayfa	Features page by page
+Yenilikler ve kısa anket	What's new and a short survey
+Son güncellemede ne değişti, beş kısa soru	What changed in the last update, five short questions
+E-posta ya da WhatsApp	Email or WhatsApp
+Yedekleme	Backup
+Gizlilik	Privacy
+Hangi veri ne için	Which data is used for what
+Kurulum ve izinler	Setup and permissions
+Hepsi tamam	All done
+Mola ver	Take a break
+Hafta	Week
+bu uygulama	this app is
+Kartta ne çıksın?	What should the card show?

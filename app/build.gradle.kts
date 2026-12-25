@@ -14,6 +14,8 @@ val verPatch = buildNo - verBase
 // -Pplay: Play Store paketi (com.sadecetelefon), Play yükleme anahtarıyla (PLAY_* secrets) imzalanır.
 // Normal derleme: test APK'sı (com.humam.sade), SIGN_* anahtarıyla. İkisi ayrı uygulama, aynı telefonda yan yana durabilir.
 val play = project.hasProperty("play")
+// deneme/ingilizce dalı: ayrı uygulama (com.humam.sade.en), testçilerdeki sürümün yanına kurulur; İngilizce açılır
+val ingilizce = System.getenv("GITHUB_REF_NAME") == "deneme/ingilizce" || project.hasProperty("ingilizce")
 val verName = "$verMajorMinor.${verPatch.coerceAtLeast(0)}"
 
 android {
@@ -21,11 +23,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = if (play) "com.sadecetelefon" else "com.humam.sade"
+        applicationId = if (play) "com.sadecetelefon" else if (ingilizce) "com.humam.sade.en" else "com.humam.sade"
         minSdk = 26
         targetSdk = 36
         versionCode = buildNo
-        versionName = verName
+        versionName = verName + (if (ingilizce) "-en" else "")
+        manifestPlaceholders["ad"] = if (ingilizce && !play) "Sadece Telefon EN" else "@string/app_name"
     }
 
     // Sabit imza: her derleme aynı anahtarla imzalanır, böylece güncellemeler

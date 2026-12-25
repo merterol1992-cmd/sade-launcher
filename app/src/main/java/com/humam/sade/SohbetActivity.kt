@@ -81,7 +81,7 @@ class SohbetActivity : BaseActivity() {
         })
         noteEt = EditText(this).apply {
             setText(Db.sohbetNote)
-            hint = "Başlıklar, ayetler, örnekler…"
+            hint = Dil.t("Başlıklar, ayetler, örnekler…")
             setHintTextColor(Look.dim)
             setTextColor(Look.fg)
             textSize = 20f * Look.scale

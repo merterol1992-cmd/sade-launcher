@@ -86,7 +86,7 @@ class OnbActivity : BaseActivity() {
         space(14)
         body.addView(label("Hiç bekletilmeyecek kişi ve gruplar (isteğe bağlı)", 14f, Look.fg).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
         val et = EditText(this).apply {
-            setText(Db.flagStr("priorityPeople")); hint = "Annem, Patron, Müşteriler grubu…"
+            setText(Db.flagStr("priorityPeople")); hint = Dil.t("Annem, Patron, Müşteriler grubu…")
             textSize = 15f * Look.scale; setTextColor(Look.fg); setHintTextColor(Look.gray); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
         }
         body.addView(et, lp(4))
@@ -120,7 +120,7 @@ class OnbActivity : BaseActivity() {
     private fun head(t: String) = body.addView(label(t, 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
     private fun p(t: String) = body.addView(label(t, 15f, Look.gray).apply { setLineSpacing(0f, 1.3f); setPadding(0, dp(6), 0, 0) })
 
-    private fun btn(t: String, primary: Boolean, onClick: () -> Unit) = body.addView(TextView(this).apply {
+    private fun btn(t: String, primary: Boolean, onClick: () -> Unit) = body.addView(Yazi(this).apply {
         text = t; gravity = Gravity.CENTER; textSize = 17f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD)
         setTextColor(if (primary) Color.WHITE else Look.fg)
         background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (primary) Look.accent else Look.card) }

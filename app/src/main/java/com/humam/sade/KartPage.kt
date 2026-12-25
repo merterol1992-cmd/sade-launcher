@@ -222,7 +222,7 @@ class KartPage(private val a: Activity) {
             p.color = Look.cardStroke; c.drawOval(r, p)
             p.color = Look.accent; if (f > 0f) c.drawArc(r, -90f, 360f * f, false, p)
             tp.textSize = height * 0.32f
-            c.drawText(t, width / 2f, height / 2f - (tp.ascent() + tp.descent()) / 2, tp)
+            c.drawText(Dil.t(t), width / 2f, height / 2f - (tp.ascent() + tp.descent()) / 2, tp)
         }
     }
 }

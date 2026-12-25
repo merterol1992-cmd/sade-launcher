@@ -71,7 +71,7 @@ class EpubActivity : BaseActivity() {
         top.addView(label("☰", 19f, Look.gray).apply { setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { buzz(); tocMenu() } })
         top.addView(label("⋯", 20f, Look.gray).apply { setPadding(dp(10), dp(6), dp(8), dp(6)); setOnClickListener { buzz(); moreMenu() } })
         root.addView(top)
-        top.addView(label("⛶", 18f, Look.gray).apply { contentDescription = "Tam ekran"; setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { buzz(); setFull(true) } }, 2)
+        top.addView(label("⛶", 18f, Look.gray).apply { contentDescription = Dil.t("Tam ekran"); setPadding(dp(10), dp(6), dp(10), dp(6)); setOnClickListener { buzz(); setFull(true) } }, 2)
 
         web = Reader(this)
         root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))

@@ -41,7 +41,7 @@ class CropActivity : BaseActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(16), dp(14))
         }
-        fun btn(t: String, c: Int, click: () -> Unit) = TextView(this).apply {
+        fun btn(t: String, c: Int, click: () -> Unit) = Yazi(this).apply {
             text = t; textSize = 17f; setTextColor(c); gravity = Gravity.CENTER
             setPadding(dp(14), dp(12), dp(14), dp(12))
             setOnClickListener { buzz(); click() }

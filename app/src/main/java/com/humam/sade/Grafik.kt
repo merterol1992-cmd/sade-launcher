@@ -31,8 +31,8 @@ class DonutView(ctx: Context, private val parts: List<Pair<Long, Int>>, private 
             }
         }
         val cy = height / 2f
-        c.drawText(center, width / 2f, cy + big.textSize * 0.2f, big)
-        if (sub.isNotEmpty()) c.drawText(sub, width / 2f, cy + big.textSize * 0.2f + small.textSize * 1.4f, small)
+        c.drawText(Dil.t(center), width / 2f, cy + big.textSize * 0.2f, big)
+        if (sub.isNotEmpty()) c.drawText(Dil.t(sub), width / 2f, cy + big.textSize * 0.2f + small.textSize * 1.4f, small)
     }
 
     companion object {
@@ -61,11 +61,11 @@ class DaysView(ctx: Context, private val values: List<Long>, private val labels:
             val pad = w * (if (n > 14) 0.12f else 0.22f)
             c.drawRoundRect(i * w + pad, t0 + h - bh, (i + 1) * w - pad, t0 + h, rr, rr, if (i == n - 1) last else bar)
             // az çubukta her birinin süresi üstünde; çok çubukta yalnız en uzunun
-            if (n <= 8 || values[i] == values.max()) c.drawText(short(values[i]), (i * w + w / 2).coerceIn(txt.textSize * 1.4f, width - txt.textSize * 1.4f), t0 + h - bh - 4f, txt)
+            if (n <= 8 || values[i] == values.max()) c.drawText(Dil.t(short(values[i])), (i * w + w / 2).coerceIn(txt.textSize * 1.4f, width - txt.textSize * 1.4f), t0 + h - bh - 4f, txt)
         }
         if (avg > 0) { val y = t0 + h - h * (avg / max); c.drawLine(0f, y, width.toFloat(), y, line) }
         val step = if (n > 14) n / 6 else 1
-        for (i in 0 until n) if (i % step == 0 || i == n - 1) c.drawText(labels.getOrElse(i) { "" }, i * w + w / 2, height - 3f, txt)
+        for (i in 0 until n) if (i % step == 0 || i == n - 1) c.drawText(Dil.t(labels.getOrElse(i) { "" }), i * w + w / 2, height - 3f, txt)
     }
 
     private fun short(ms: Long): String { yaz?.let { return it(ms) }; val m = (ms / 60_000).toInt(); return if (m < 60) "$m dk" else "${m / 60}:${"%02d".format(m % 60)}" }

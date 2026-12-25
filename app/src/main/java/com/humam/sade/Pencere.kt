@@ -26,6 +26,16 @@ class Pencere(private val c: Context) : AlertDialog.Builder(c, Look.dialogTheme)
         })
     }
 
+    // metinler seçili dilde
+    override fun setMessage(t: CharSequence?): AlertDialog.Builder = super.setMessage(Dil.c(t))
+    override fun setPositiveButton(t: CharSequence?, l: android.content.DialogInterface.OnClickListener?): AlertDialog.Builder = super.setPositiveButton(Dil.c(t), l)
+    override fun setNegativeButton(t: CharSequence?, l: android.content.DialogInterface.OnClickListener?): AlertDialog.Builder = super.setNegativeButton(Dil.c(t), l)
+    override fun setNeutralButton(t: CharSequence?, l: android.content.DialogInterface.OnClickListener?): AlertDialog.Builder = super.setNeutralButton(Dil.c(t), l)
+    private fun cev(l: Array<out CharSequence>?): Array<CharSequence>? = l?.map { Dil.c(it)!! }?.toTypedArray()
+    override fun setItems(l: Array<out CharSequence>?, f: android.content.DialogInterface.OnClickListener?): AlertDialog.Builder = super.setItems(cev(l), f)
+    override fun setMultiChoiceItems(l: Array<out CharSequence>?, s: BooleanArray?, f: android.content.DialogInterface.OnMultiChoiceClickListener?): AlertDialog.Builder = super.setMultiChoiceItems(cev(l), s, f)
+    override fun setSingleChoiceItems(l: Array<out CharSequence>?, i: Int, f: android.content.DialogInterface.OnClickListener?): AlertDialog.Builder = super.setSingleChoiceItems(cev(l), i, f)
+
     override fun create(): AlertDialog {
         val d = super.create()
         d.window?.let { w ->

@@ -281,10 +281,10 @@ class FocusService : AccessibilityService() {
                 cornerRadius = dp(18).toFloat(); setColor(0xF2111111.toInt()); setStroke(dp(1), 0x55FFFFFF)
             }
         }
-        box.addView(android.widget.TextView(this).apply { this.text = text; textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); setLineSpacing(0f, 1.2f) })
+        box.addView(Yazi(this).apply { this.text = text; textSize = 15f; setTextColor(0xFFFFFFFF.toInt()); setLineSpacing(0f, 1.2f) })
         val row = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
         buttons.forEachIndexed { k, (t, act) ->
-            row.addView(android.widget.TextView(this).apply {
+            row.addView(Yazi(this).apply {
                 this.text = t; textSize = 15f; setTextColor(if (k == 0) 0xFF7FC8A9.toInt() else 0xFFCCCCCC.toInt())
                 setPadding(dp(4), dp(8), dp(20), dp(8)); setOnClickListener { removeCheckin(); act() }
             })
@@ -550,7 +550,7 @@ class FocusService : AccessibilityService() {
     private fun balonGoster(n: Int) {
         handler.removeCallbacks(balonGizle)
         val v = balon ?: try {
-            val t = android.widget.TextView(this).apply {
+            val t = Yazi(this).apply {
                 textSize = 14f; setTextColor(0xE6FFFFFF.toInt()); gravity = Gravity.CENTER; minWidth = dp(38); minHeight = dp(38)
                 setPadding(dp(9), 0, dp(9), 0)
                 background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(19).toFloat(); setColor(0x80666666.toInt()) }
@@ -1002,7 +1002,7 @@ class FocusService : AccessibilityService() {
             if (Db.flag("counterCompact") && !warning && reels == null) (if (rem >= 0) remText else String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)) else full
         }
         val tv = counter ?: try {
-            val v = android.widget.TextView(this).apply {
+            val v = Yazi(this).apply {
                 textSize = 13f
                 setTextColor(0xFFFFFFFF.toInt())
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
@@ -1065,7 +1065,7 @@ class FocusService : AccessibilityService() {
 
     fun showTest(): String? {
         return try {
-            val v = android.widget.TextView(this).apply {
+            val v = Yazi(this).apply {
                 text = "Sayaç testi · çalışıyor"
                 textSize = 14f
                 setTextColor(0xFFFFFFFF.toInt())
@@ -1141,7 +1141,7 @@ class FocusService : AccessibilityService() {
     private fun showNudge(text: String) {
         handler.removeCallbacks(hideNudge)
         val tv = nudgeView ?: try {
-            val v = android.widget.TextView(this).apply {
+            val v = Yazi(this).apply {
                 textSize = 14f
                 setTextColor(0xFFFFFFFF.toInt())
                 maxWidth = resources.displayMetrics.widthPixels - dp(48)

@@ -552,6 +552,27 @@ class EkranTest : DbTestBase() {
         var v: View = findText(m.window.decorView, "Ben Medyacıyım")!!; while (v !is android.widget.ScrollView && v.parent is View) v = v.parent as View; v.scrollTo(0, 100_000); idle(50); shot(m, "modlar")
     }
 
+    /** İngilizce: çevirisi biten ekranlarda Türkçe metin kalmaz; Arapça durur */
+    @Test fun ingilizceEkranlar() {
+        prepare(); val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }
+        fun e(ad: String, p: String) = AppEntry(ad, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L)
+        val l = listOf(e("WhatsApp", "com.whatsapp"), e("Instagram", "com.instagram.android"), e("Chrome", "com.android.chrome"), e("YouTube", "com.google.android.youtube")); alan.set(Apps, l)
+        val tr = Regex("[çğışÇĞİŞ]")
+        try {
+            Dil.secim = 2; Dil.izle = true; Dil.eksik.clear()
+            fun kapi(p: String, ad: String, i: android.content.Intent = GateActivity.friction(ctx, p, null, false)): String { val g = Robolectric.buildActivity(GateActivity::class.java, i).setup().get(); idle(300); shot(g, ad); return texts(g.window.decorView) }
+            val k = kapi("com.instagram.android", "en_bekleme"); assertTrue(k, k.contains("breathe in"))
+            Db.setFlagStr("smartPlan", "{\"stage\":1}"); val id = (0..5000).first { Smart.isPlanMode(it) }; Db.modes.removeAll { it.id == id }; Db.modes += Mode(id, "Uyku").apply { dnd = true; mute = true; block.addAll(l.map { it.pkg }) }
+            Db.schedule.clear(); for (g in 0..6) Db.schedule += Slot(1 shl g, 0, 1439, id); Smart.profile = Smart.Profile().apply { needed.add("com.google.android.youtube") }
+            for ((p, ad) in listOf("com.android.chrome" to "en_gece_tarayici", "com.google.android.youtube" to "en_gece_youtube")) kapi(p, ad).let { assertTrue(it, it.contains("sleep time") && it.contains("Cancel") && !tr.containsMatchIn(it)) }
+            Db.schedule.clear(); Db.favorites = listOf(l[0].key, l[1].key, "tool:kitap", "tool:kart", "tool:kuran")
+            val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(800); val ap = MainActivity::class.java.getDeclaredField("apps").apply { isAccessible = true }; ap.set(m, l); m.duzenAc(); idle(300); shot(m, "en_duzen")
+            val d = texts(m.window.decorView); assertTrue(d, d.contains("Drag to arrange") && d.contains("Flashcards")); m.onBack(); idle(300)
+            shot(Robolectric.buildActivity(SettingsActivity::class.java).setup().get().also { idle(300) }, "en_ayarlar")
+            File("build/ekran/en_eksik.txt").writeText(Dil.eksik.joinToString("\n") { "EN-EKSIK " + it.replace("\n", "\\n") })
+        } finally { alan.set(Apps, old); Dil.secim = 1; Dil.izle = false; Dil.eksik.clear() }
+    }
+
     @Test fun yeniliklerVeAnket() {
         prepare(); val y = Robolectric.buildActivity(YeniActivity::class.java).setup().get(); idle(300); shot(y, "yeni_not")
         findText(y.window.decorView, "○  Bazen atlıyor")!!.performClick(); assertEquals(1, YeniActivity.cevap("kural"))

@@ -94,7 +94,7 @@ class TasksPage(private val a: Activity) {
         isVerticalScrollBarEnabled = false
         addView(list)
     }
-    private val fmtTime = SimpleDateFormat("d MMM HH:mm", Locale("tr"))
+    private val fmtTime = SimpleDateFormat("d MMM HH:mm", Dil.yerel)
     private val collapsed = mutableSetOf<Long>()
     private var archiveOpen = false
     private var inboxAll = false
@@ -309,7 +309,7 @@ class TasksPage(private val a: Activity) {
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (t.at > 0 && !t.done) {
             val today = Db.today() == SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(t.at))
-            val f = if (today) SimpleDateFormat("HH:mm", Locale("tr")) else fmtTime
+            val f = if (today) SimpleDateFormat("HH:mm", Dil.yerel) else fmtTime
             row.addView(a.label(f.format(Date(t.at)) + when { t.lead < 0 -> ""; t.alarm -> " ⏰"; else -> " •" }, 13f,
                 if (t.at < System.currentTimeMillis()) Look.dim else Look.accent).apply { setPadding(a.dp(10), 0, 0, 0) })
         } else if (t.remindAt > System.currentTimeMillis() && !t.done) {
@@ -610,7 +610,7 @@ class TasksPage(private val a: Activity) {
     private fun pickLead(t: GoalTask, at: Long) {
         val leads = listOf(0 to "Tam vaktinde", 15 to "15 dk önce", 30 to "30 dk önce", 45 to "45 dk önce",
             60 to "1 saat önce", 120 to "2 saat önce", -1 to "Haber verme")
-        val hhmm = SimpleDateFormat("d MMM HH:mm", Locale("tr")).format(Date(at))
+        val hhmm = SimpleDateFormat("d MMM HH:mm", Dil.yerel).format(Date(at))
         a.choose("$hhmm · ne zaman haber verilsin?", leads.map { it.second }) { w ->
             val lead = leads[w].first
             t.at = at; t.lead = lead
@@ -638,8 +638,8 @@ class TasksPage(private val a: Activity) {
             val sch = Policy.scheduled(r)
             val m = sch.mode
             if (m.id == 0) { t.alarm = true; setReminder(t, r); return@choose }
-            val hhmm = SimpleDateFormat("HH:mm", Locale("tr")).format(Date(r))
-            val endTxt = sch.until?.let { SimpleDateFormat("HH:mm", Locale("tr")).format(Date(it)) }
+            val hhmm = SimpleDateFormat("HH:mm", Dil.yerel).format(Date(r))
+            val endTxt = sch.until?.let { SimpleDateFormat("HH:mm", Dil.yerel).format(Date(it)) }
             val opts = mutableListOf("Yine de alarm çalsın", "Sessiz bildirim olsun")
             if (sch.until != null) opts += "${m.name} bitince çalsın ($endTxt)"
             a.choose("$hhmm · ${m.name} zamanına denk geliyor", opts) { c ->
@@ -673,7 +673,7 @@ class TodayPage(private val a: Activity) {
         isVerticalScrollBarEnabled = false
         addView(list)
     }
-    private val timeFmt = SimpleDateFormat("HH:mm", Locale("tr"))
+    private val timeFmt = SimpleDateFormat("HH:mm", Dil.yerel)
 
     fun refresh() {
         list.removeAllViews()
@@ -1024,7 +1024,7 @@ class HistView(ctx: Context, private val hours: LongArray) : View(ctx) {
         }
         // ölçek: en uzun saat, tepedeki ince çizgide yazar
         if ((hours.maxOrNull() ?: 0L) >= 60_000L) {
-            txt.textAlign = Paint.Align.RIGHT; canvas.drawText("en çok ${Usage.fmt(max.toLong())}", width.toFloat(), txt.textSize, txt); txt.textAlign = Paint.Align.LEFT
+            txt.textAlign = Paint.Align.RIGHT; canvas.drawText(Dil.t("en çok ${Usage.fmt(max.toLong())}"), width.toFloat(), txt.textSize, txt); txt.textAlign = Paint.Align.LEFT
             txt.alpha = 90; canvas.drawLine(0f, top0, width.toFloat(), top0, txt); txt.alpha = 255
         }
         for (i in intArrayOf(0, 6, 12, 18)) canvas.drawText("$i", i * w + w * 0.18f, height.toFloat() - 2f, txt)
@@ -1040,7 +1040,7 @@ fun Activity.notifGroupView(
     pkg: String, group: List<NotifService.Held>, fromPanel: Boolean, onChange: () -> Unit
 ): View {
     val a = this
-    val fmt = SimpleDateFormat("HH:mm", Locale("tr"))
+    val fmt = SimpleDateFormat("HH:mm", Dil.yerel)
     fun remove(h: NotifService.Held) { if (fromPanel) NotifService.dismiss(h.key) else NotifService.remove(h) }
 
     val card = LinearLayout(a).apply {

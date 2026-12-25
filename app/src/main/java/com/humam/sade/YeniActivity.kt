@@ -59,7 +59,7 @@ class YeniActivity : PageActivity() {
         SORULAR.forEach { soruCiz(it) }
         col.addView(label("Bir şeyi değiştirsen ne olurdu?", 16f).apply { setPadding(0, dp(20), 0, dp(6)) })
         serbest = styleField(EditText(this)).apply {
-            hint = "Kısaca yaz"; setText(Db.flagStr("anketNot")); textSize = 16f * Look.scale
+            hint = Dil.t("Kısaca yaz"); setText(Db.flagStr("anketNot")); textSize = 16f * Look.scale
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; minLines = 2
         }
         col.addView(serbest)

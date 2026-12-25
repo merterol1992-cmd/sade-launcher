@@ -82,7 +82,7 @@ class AnlatimActivity : BaseActivity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(12), dp(24), dp(18)) }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(label(k.ad, 15f, Look.gray), LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(label("✕", 20f, Look.gray).apply { contentDescription = "Kapat"; setPadding(dp(16), dp(8), 0, dp(8)); setOnClickListener { buzz(); if (direct) finish() else { konu = null; render() } } })
+        top.addView(label("✕", 20f, Look.gray).apply { contentDescription = Dil.t("Kapat"); setPadding(dp(16), dp(8), 0, dp(8)); setOnClickListener { buzz(); if (direct) finish() else { konu = null; render() } } })
         root.addView(top)
         // kaçıncı adım: üstte ince çubuklar
         root.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL
@@ -123,7 +123,7 @@ object Yardim {
 
 /** Sayfa başlığındaki küçük "?" */
 fun Activity.yardim(id: String): TextView = label("?", 14f, Look.gray).apply {
-    gravity = Gravity.CENTER; contentDescription = "Nasıl kullanılır?"
+    gravity = Gravity.CENTER; contentDescription = Dil.t("Nasıl kullanılır?")
     background = android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0); setStroke(dp(1), Look.dim) }, dp(8))
     layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
     setOnClickListener { buzz(); AnlatimActivity.open(this@yardim, id) }

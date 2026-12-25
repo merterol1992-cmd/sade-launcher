@@ -112,6 +112,7 @@ object Db {
         if (::sp.isInitialized) return
         sp = ctx.applicationContext.getSharedPreferences("sade", Context.MODE_PRIVATE)
         load()
+        Dil.init(ctx)
         runCatching { Gecis.calis() }
     }
 
@@ -609,7 +610,7 @@ object Db {
 
     /** Veli kaydı: onaylar, yanlış PIN, kapanan servis (son 40) */
     fun logVeli(t: String) {
-        val f = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale("tr")).format(java.util.Date())
+        val f = java.text.SimpleDateFormat("d MMM HH:mm", Dil.yerel).format(java.util.Date())
         putStr("veliLog", (listOf("$f · $t") + veliLog).take(40).joinToString("\n"))
     }
     val veliLog: List<String> get() = str("veliLog").split('\n').filter { it.isNotBlank() }

@@ -374,7 +374,7 @@ class SmartActivity : BaseActivity() {
         label2("Kendi cümlenle: bunu neden istiyorsun?")
         note("Zorlandığın anlarda bildirimlerde ve engel ekranında sana kendi sözünü hatırlatırım. Başkasının nasihatinden çok kendi sözün tutar.", Look.gray)
         body.addView(android.widget.EditText(this).apply {
-            setText(Db.flagStr("myWhy")); hint = "ör. Çocuklarıma daha çok vakit ayırmak istiyorum"
+            setText(Db.flagStr("myWhy")); hint = Dil.t("ör. Çocuklarıma daha çok vakit ayırmak istiyorum")
             styleField(this)
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -942,7 +942,7 @@ class SmartActivity : BaseActivity() {
         else -> Look.accent
     }
 
-    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
+    private fun button(t: String, primary: Boolean, onClick: () -> Unit) = Yazi(this).apply {
         text = t; gravity = Gravity.CENTER; textSize = 16f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD)
         setTextColor(if (primary) Color.WHITE else Look.fg)
         background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); if (primary) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }
@@ -992,7 +992,7 @@ class SmartActivity : BaseActivity() {
         body.addView(box, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
     }
 
-    private fun chip(t: String, on: Boolean, onClick: () -> Unit) = TextView(this).apply {
+    private fun chip(t: String, on: Boolean, onClick: () -> Unit) = Yazi(this).apply {
         text = t; gravity = Gravity.CENTER; textSize = 13f * Look.scale; typeface = Look.font
         setTextColor(if (on) Color.WHITE else Look.fg)
         background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); if (on) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }
@@ -1030,7 +1030,7 @@ class SmartActivity : BaseActivity() {
         p("Hangi gün hangi vardiyadasın? Bugün değişmez; ileriki günleri değiştirebilirsin. Girmediğin günler geçen haftanın aynı günü gibi sayılır.")
         val p0 = Smart.profile
         fun name(i: Int) = if (i < 0 || i >= p0.shifts.size) "İzin" else "${i + 1}. vardiya · ${Smart.hh(p0.shifts[i][0])}–${Smart.hh(p0.shifts[i][1])}"
-        val fmt = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale("tr"))
+        val fmt = java.text.SimpleDateFormat("EEE d MMM", Dil.yerel)
         for (off in 0..14) {
             val c = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, off) }
             val i = Smart.shiftOn(off)
@@ -1160,7 +1160,7 @@ class SmartActivity : BaseActivity() {
             val cw = (width - lw) / 24f
             for (d in 0 until minOf(7, strip.length())) {
                 val r = strip.getJSONArray(d)
-                c.drawText(Slot.DAY_NAMES[d], 0f, d * rowH + rowH * 0.7f, pt)
+                c.drawText(Dil.t(Slot.DAY_NAMES[d]), 0f, d * rowH + rowH * 0.7f, pt)
                 for (h in 0..23) {
                     val m = r.optInt(h, -1)
                     p.color = colors[m] ?: Look.card

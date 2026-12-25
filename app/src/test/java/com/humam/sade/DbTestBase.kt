@@ -23,6 +23,7 @@ abstract class DbTestBase {
     @Before fun resetDb() {
         ctx = RuntimeEnvironment.getApplication()
         Db.resetForTest(ctx)
+        Dil.init(ctx); Dil.secim = 1      // testler Türkçe metne bakar; İngilizceyi isteyen test kendisi açar
     }
 
     /** Bu mod elle seçilmiş gibi şu an geçerli olsun */
