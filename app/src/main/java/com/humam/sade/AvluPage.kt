@@ -229,7 +229,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
 /** Eski ayrıntılı sayfa, yeni görünümden açılan "kayıtlarım": aynı veriler */
 class KayitActivity : BaseActivity() {
     companion object { const val SEC = "sec" }
-    private lateinit var y: YolPage
-    override fun onCreate(savedInstanceState: android.os.Bundle?) { super.onCreate(savedInstanceState); y = YolPage(this); setContentView(FrameLayout(this).apply { rootBg(); addView(y.view) }) }
-    override fun onResume() { super.onResume(); val s = intent.getStringExtra(SEC) ?: ""; if (s.isEmpty()) y.refresh() else { intent.removeExtra(SEC); y.focus(s) } }
+    private lateinit var sayfa: YolPage
+    override fun onCreate(savedInstanceState: android.os.Bundle?) { super.onCreate(savedInstanceState); sayfa = YolPage(this); setContentView(FrameLayout(this).apply { rootBg(); addView(sayfa.view) }) }
+    override fun onResume() { super.onResume(); val s = intent.getStringExtra(SEC) ?: ""; if (s.isEmpty()) sayfa.refresh() else { intent.removeExtra(SEC); sayfa.focus(s) } }
 }
