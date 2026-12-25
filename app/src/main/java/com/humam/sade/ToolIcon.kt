@@ -60,6 +60,11 @@ class ToolIcon(ctx: Context, kind: String) : Drawable() {
                 c.drawLine(8f, 8.5f, 16f, 8.5f, p); c.drawLine(12f, 8.5f, 12f, 16.5f, p) }
             "text" -> { c.drawPath(path(5f, 7.5f, 5f, 4.5f, 19f, 4.5f, 19f, 7.5f), p); c.drawLine(12f, 4.5f, 12f, 19.5f, p); c.drawLine(9f, 19.5f, 15f, 19.5f, p) }
             "plus" -> { c.drawCircle(12f, 12f, 8.5f, p); c.drawLine(12f, 8f, 12f, 16f, p); c.drawLine(8f, 12f, 16f, 12f, p) }
+            "otur" -> { for (i in 0 until 11) { val a = Math.PI * 2 * i / 11 + Math.PI / 2; if (i > 0) c.drawCircle(12f + (7.2f * Math.cos(a)).toFloat(), 10f + (7.2f * Math.sin(a)).toFloat(), 1.25f, fp) }; c.drawCircle(12f, 17.4f, 1.7f, p); c.drawLine(12f, 19.2f, 12f, 22.2f, p) }
+            "dua" -> for (s in intArrayOf(-1, 1)) c.drawPath(Path().apply { moveTo(12f + s * .9f, 20f); cubicTo(12f + s * 5f, 19.4f, 12f + s * 8.4f, 15.5f, 12f + s * 8.8f, 6.6f); cubicTo(12f + s * 7.6f, 5.6f, 12f + s * 6.6f, 6.4f, 12f + s * 6.2f, 8.2f); cubicTo(12f + s * 5.4f, 11.4f, 12f + s * 3f, 12f, 12f + s * .9f, 14.2f); close() }, p)
+            "dinle" -> { c.drawPath(Path().apply { arcTo(RectF(4f, 4f, 20f, 20f), 180f, 180f) }, p); c.drawRoundRect(3.2f, 12.5f, 7.2f, 19.5f, 1.8f, 1.8f, p); c.drawRoundRect(16.8f, 12.5f, 20.8f, 19.5f, 1.8f, 1.8f, p) }
+            "gece" -> c.drawPath(Path().apply { moveTo(19.5f, 14.4f); cubicTo(12.5f, 16.6f, 7.4f, 11.2f, 9.8f, 4.4f); cubicTo(1.8f, 7f, 2.2f, 19.4f, 11.6f, 20.2f); cubicTo(15.4f, 20.4f, 18.4f, 18f, 19.5f, 14.4f); close() }, p)
+            "diger" -> for (x in floatArrayOf(7f, 17f)) for (y in floatArrayOf(7f, 17f)) c.drawCircle(x, y, 2.4f, p)
             "kitap" -> { c.drawPath(Path().apply { moveTo(12f, 6.2f); cubicTo(9.8f, 4.6f, 6.6f, 4.2f, 3.4f, 4.6f); lineTo(3.4f, 18f); cubicTo(6.6f, 17.6f, 9.8f, 18f, 12f, 19.6f); cubicTo(14.2f, 18f, 17.4f, 17.6f, 20.6f, 18f); lineTo(20.6f, 4.6f); cubicTo(17.4f, 4.2f, 14.2f, 4.6f, 12f, 6.2f); close() }, p); c.drawLine(12f, 6.2f, 12f, 19.6f, p) }
             "kuran" -> { c.drawRoundRect(4.8f, 3f, 19.2f, 21f, 2.2f, 2.2f, p); c.drawLine(8.5f, 17.6f, 15.5f, 17.6f, p)
                 c.drawPath(Path().apply { arcTo(RectF(8.4f, 6.4f, 15.6f, 13.6f), 40f, 280f, true); arcTo(RectF(11.02f, 7.42f, 16.18f, 12.58f), -63.3f, -233.4f, false); close() }, fp) }

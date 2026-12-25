@@ -774,7 +774,7 @@ class YolPage(private val a: Activity) : YolSayfa {
     }
 
     private fun zikirBlock(o: org.json.JSONObject) {
-        val zs = Yol.zikirItems().withIndex().joinToString(" · ") { (i, z) -> "${o.optInt("z$i")}/${z.second}" }
+        val zl = Yol.zikirItems(); val zs = if (zl.size > 4) "${zl.withIndex().count { (i, z) -> o.optInt("z$i") >= z.second }}/${zl.size}" else zl.withIndex().joinToString(" · ") { (i, z) -> "${o.optInt("z$i")}/${z.second}" }
         if (!header("zikir", "Zikir", zs)) return
         val c = card()
         c.addView(a.label("Sabah ve akşam zikirleri, dualar" + (if (o.optBoolean("zs")) " · sabah ✓" else "") + (if (o.optBoolean("za")) " · akşam ✓" else "") + "  ›", 14f, G).apply {
@@ -826,6 +826,7 @@ class YolPage(private val a: Activity) : YolSayfa {
             c.addView(row)
         }
         c.addView(a.label("Satıra dokun: +1 · uzun bas: toplu ekle", 12f, Look.dim))
+        c.addView(a.label("Zikir ekle ya da çıkar  ›", 14f, Look.accent).apply { setPadding(0, a.dp(10), 0, a.dp(2)); setOnClickListener { a.buzz(); Avlu.ac(a, "zikirler") } })
         list.addView(c, lp(0))
     }
 

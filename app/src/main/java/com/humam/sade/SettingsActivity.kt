@@ -1358,7 +1358,7 @@ class SettingsActivity : PageActivity() {
         yolNums["mealGoal"] = field("Kur'an meali: günlük sayfa", Yol.mealGoal.toString(), InputType.TYPE_CLASS_NUMBER)
         yolNums["kitapGoal"] = field("Kitap: günlük sayfa", Yol.kitapGoal.toString(), InputType.TYPE_CLASS_NUMBER)
         yolNums["sporGoal"] = field("Spor: haftada kaç gün", Yol.sporGoal.toString(), InputType.TYPE_CLASS_NUMBER)
-        yolZikrEt = field("Zikirler (her satır: isim = hedef, en çok 5)", Yol.text("zikir", Yol.zikirItems().joinToString("\n") { "${it.first} = ${it.second}" })).apply {
+        yolZikrEt = field("Zikirler (her satır: isim = hedef)", Yol.text("zikir", Yol.zikirItems().joinToString("\n") { "${it.first} = ${it.second}" })).apply {
             isSingleLine = false; minLines = 3
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }

@@ -129,7 +129,7 @@ object Yol {
             val p = l.split("=")
             val name = p[0].trim()
             if (name.isEmpty()) null else name to (p.getOrNull(1)?.trim()?.toIntOrNull() ?: 33).coerceIn(1, 10000)
-        }.take(5)
+        }.take(40)
 
     // ---------------------------------------------------------------- günlük kayıt
 
@@ -297,7 +297,7 @@ object Yol {
         val norm = { t: String -> t.trim().lowercase(Locale("tr")) }
         val bi = items.indexOfFirst { norm(it.first) == norm(base) }
         val pick = if (bi >= 0 && o.optInt("z$bi") < items[bi].second) bi
-            else items.indices.firstOrNull { o.optInt("z$it") < items[it].second } ?: bi
+            else items.indices.firstOrNull { o.optInt("z$it") < items[it].second && items[it].first.length <= 36 } ?: bi   // uzun zikir bekleme ekranına sığmaz
         if (pick < 0) return base to ""
         val z = items[pick]
         val n = o.optInt("z$pick")
@@ -327,7 +327,7 @@ object Yol {
         // mazeretli günde okuma mezhebe göre değişir: okunduysa sayılır, okunmadıysa eksik sayılmaz
         "kuran" -> if (o.optInt("kuran") >= goalOf("kuran", kuranGoal, o)) true else if (Mazeret.count(o) == 5) null else false
         "meal" -> o.optInt("meal") >= goalOf("meal", mealGoal, o)
-        "zikir" -> zikirItems().withIndex().all { (i, z) -> o.optInt("z$i") >= z.second }
+        "zikir" -> zikirItems().take(o.optInt("g_zikir", 99)).withIndex().all { (i, z) -> o.optInt("z$i") >= z.second }
         "hadis" -> o.optBoolean("hadis")
         "kitap" -> o.optInt("kitap") >= goalOf("kitap", kitapGoal, o)
         "arapca" -> o.optBoolean("arapca")

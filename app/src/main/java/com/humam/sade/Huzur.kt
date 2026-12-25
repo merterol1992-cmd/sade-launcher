@@ -10,7 +10,7 @@ object Huzur {
     class Yap(val ad: String, val iste: String)
     class Hal(val k: String, val ad: String, val ayet: List<Ayet>, val hadis: List<Pair<String, String>>, val yap: List<Yap>)
 
-    /** Günün ilk açılışında karşılayan ayetler: her gün biri */
+    /** Ahiret Yolum'a girerken karşılayan ayetler: her girişte sıradaki */
     val KAPI = listOf(
         Ayet(81, 26, "فَاَيْنَ تَذْهَبُونَ", "Nereye bu gidiş?\n(Nereye kadar?)", "Tekvîr 26"),
         Ayet(89, 28, "اِرْجِعٖٓي اِلٰى رَبِّكِ رَاضِيَةً مَرْضِيَّةً", "Dön Rabbine:\nsen O'ndan razı, O senden razı.", "Fecr 28"),
@@ -22,7 +22,59 @@ object Huzur {
         Ayet(6, 162, "اِنَّ صَلَاتٖي وَنُسُكٖي وَمَحْيَايَ وَمَمَاتٖي لِلّٰهِ رَبِّ الْعَالَمٖينَ", "Namazım, ibadetim, hayatım ve ölümüm\nâlemlerin Rabbi Allah içindir.", "En'âm 162"),
         Ayet(87, 17, "وَالْاٰخِرَةُ خَيْرٌ وَاَبْقٰى", "Ahiret daha hayırlı ve daha kalıcıdır.", "A'lâ 17"),
         Ayet(20, 124, "وَمَنْ اَعْرَضَ عَنْ ذِكْرٖي فَاِنَّ لَهُ مَعٖيشَةً ضَنْكًا", "Kim beni anmaktan yüz çevirirse, ona daracık bir hayat vardır.", "Tâhâ 124"),
-        Ayet(29, 69, "وَالَّذٖينَ جَاهَدُوا فٖينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا", "Bizim uğrumuzda çabalayanları yollarımıza ulaştırırız.", "Ankebût 69"))
+        Ayet(29, 69, "وَالَّذٖينَ جَاهَدُوا فٖينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا", "Bizim uğrumuzda çabalayanları yollarımıza ulaştırırız.", "Ankebût 69"),
+        Ayet(82, 6, "يَٓا اَيُّهَا الْاِنْسَانُ مَا غَرَّكَ بِرَبِّكَ الْكَرٖيمِ", "Ey insan! Bunca cömert Rabbine karşı seni aldatan ne?", "İnfitâr 6"),
+        Ayet(51, 50, "فَفِرُّٓوا اِلَى اللّٰهِ", "Öyleyse Allah'a koşun.", "Zâriyât 50"),
+        Ayet(21, 1, "اِقْتَرَبَ لِلنَّاسِ حِسَابُهُمْ وَهُمْ فٖي غَفْلَةٍ مُعْرِضُونَ", "İnsanların hesap günü yaklaştı; onlar hâlâ gaflet içinde, yüz çeviriyorlar.", "Enbiyâ 1"),
+        Ayet(102, 1, "اَلْهٰيكُمُ التَّكَاثُرُۙ حَتّٰى زُرْتُمُ الْمَقَابِرَ", "Daha çok, daha çok derken oyalandınız;\nta kabirlere varıncaya kadar.", "Tekâsür 1-2", 2),
+        Ayet(29, 64, "وَمَا هٰذِهِ الْحَيٰوةُ الدُّنْيَٓا اِلَّا لَهْوٌ وَلَعِبٌۜ وَاِنَّ الدَّارَ الْاٰخِرَةَ لَهِيَ الْحَيَوَانُۢ", "Bu dünya hayatı bir oyun ve eğlenceden ibaret.\nAsıl hayat, ahiret yurdudur.", "Ankebût 64"),
+        Ayet(55, 26, "كُلُّ مَنْ عَلَيْهَا فَانٍۚ وَيَبْقٰى وَجْهُ رَبِّكَ ذُو الْجَلَالِ وَالْاِكْرَامِ", "Yeryüzünde kim varsa gelip geçici.\nKalacak olan, Rabbinin zatıdır.", "Rahmân 26-27", 27),
+        Ayet(35, 15, "يَٓا اَيُّهَا النَّاسُ اَنْتُمُ الْفُقَرَٓاءُ اِلَى اللّٰهِ", "Ey insanlar! Allah'a muhtaç olan sizsiniz.", "Fâtır 15"),
+        Ayet(9, 38, "اَرَضٖيتُمْ بِالْحَيٰوةِ الدُّنْيَا مِنَ الْاٰخِرَةِ", "Ahireti bırakıp dünya hayatına mı razı oldunuz?", "Tevbe 38"),
+        Ayet(35, 5, "فَلَا تَغُرَّنَّكُمُ الْحَيٰوةُ الدُّنْيَا", "Sakın dünya hayatı sizi aldatmasın.", "Fâtır 5"),
+        Ayet(24, 22, "اَلَا تُحِبُّونَ اَنْ يَغْفِرَ اللّٰهُ لَكُمْ", "Allah'ın sizi bağışlamasını istemez misiniz?", "Nûr 22"),
+        Ayet(28, 88, "كُلُّ شَيْءٍ هَالِكٌ اِلَّا وَجْهَهُۜ لَهُ الْحُكْمُ وَاِلَيْهِ تُرْجَعُونَ", "O'ndan başka her şey yok olacak.\nHepiniz O'na döneceksiniz.", "Kasas 88"))
+
+    /** Yazılar çekilince bahçenin üstünden geçen, yatıştıran ayetler */
+    val GECEN = listOf(
+        Ayet(94, 1, "اَلَمْ نَشْرَحْ لَكَ صَدْرَكَ", "Göğsünü açıp ferahlatmadık mı?", "İnşirah 1"),
+        Ayet(94, 2, "وَوَضَعْنَا عَنْكَ وِزْرَكَۙ اَلَّذٖٓي اَنْقَضَ ظَهْرَكَ", "Belini büken yükünü üzerinden kaldırmadık mı?", "İnşirah 2-3", 3),
+        Ayet(94, 4, "وَرَفَعْنَا لَكَ ذِكْرَكَ", "Senin adını yüceltmedik mi?", "İnşirah 4"),
+        Ayet(94, 5, "فَاِنَّ مَعَ الْعُسْرِ يُسْرًا", "Demek ki zorluğun yanında bir kolaylık var.", "İnşirah 5"),
+        Ayet(94, 6, "اِنَّ مَعَ الْعُسْرِ يُسْرًا", "Gerçekten, zorlukla beraber bir kolaylık vardır.", "İnşirah 6"),
+        Ayet(93, 3, "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلٰى", "Rabbin seni bırakmadı, sana darılmadı da.", "Duhâ 3"),
+        Ayet(93, 5, "وَلَسَوْفَ يُعْطٖيكَ رَبُّكَ فَتَرْضٰى", "Rabbin sana verecek, sen de razı olacaksın.", "Duhâ 5"),
+        Ayet(2, 186, "وَاِذَا سَاَلَكَ عِبَادٖي عَنّٖي فَاِنّٖي قَرٖيبٌۜ اُجٖيبُ دَعْوَةَ الدَّاعِ اِذَا دَعَانِ", "Kullarım sana beni sorarsa: Ben çok yakınım.\nBana dua edenin duasına karşılık veririm.", "Bakara 186"),
+        Ayet(50, 16, "وَنَحْنُ اَقْرَبُ اِلَيْهِ مِنْ حَبْلِ الْوَرٖيدِ", "Biz ona şah damarından daha yakınız.", "Kâf 16"),
+        Ayet(57, 4, "وَهُوَ مَعَكُمْ اَيْنَ مَا كُنْتُمْ", "Nerede olursanız olun, O sizinle beraberdir.", "Hadîd 4"),
+        Ayet(2, 222, "اِنَّ اللّٰهَ يُحِبُّ التَّوَّابٖينَ وَيُحِبُّ الْمُتَطَهِّرٖينَ", "Allah çok tövbe edenleri sever, tertemiz olanları sever.", "Bakara 222"),
+        Ayet(11, 90, "اِنَّ رَبّٖي رَحٖيمٌ وَدُودٌ", "Rabbim çok merhametlidir, kullarını çok sever.", "Hûd 90"),
+        Ayet(53, 39, "وَاَنْ لَيْسَ لِلْاِنْسَانِ اِلَّا مَا سَعٰى", "İnsana ancak çalışıp çabaladığı kalır.", "Necm 39"),
+        Ayet(17, 70, "وَلَقَدْ كَرَّمْنَا بَنٖٓي اٰدَمَ", "Biz insanoğluna değer verdik, onu üstün kıldık.", "İsrâ 70"),
+        Ayet(2, 115, "فَاَيْنَمَا تُوَلُّوا فَثَمَّ وَجْهُ اللّٰهِ", "Nereye dönerseniz dönün, Allah'ın yüzü oradadır.", "Bakara 115"),
+        Ayet(6, 59, "وَمَا تَسْقُطُ مِنْ وَرَقَةٍ اِلَّا يَعْلَمُهَا", "Bir yaprak düşmez ki O bilmesin.", "En'âm 59"),
+        Ayet(13, 28, "اَلَا بِذِكْرِ اللّٰهِ تَطْمَئِنُّ الْقُلُوبُ", "Bilin ki kalpler ancak Allah'ı anmakla huzur bulur.", "Ra'd 28"))
+    val GECE = listOf(
+        Ayet(73, 6, "اِنَّ نَاشِئَةَ الَّيْلِ هِيَ اَشَدُّ وَطْـًٔا وَاَقْوَمُ قٖيلًا", "Gece kalkışı kalbe daha derin işler; söz de daha sağlam olur.", "Müzzemmil 6"),
+        Ayet(17, 79, "وَمِنَ الَّيْلِ فَتَهَجَّدْ بِهٖ نَافِلَةً لَكَۗ عَسٰٓى اَنْ يَبْعَثَكَ رَبُّكَ مَقَامًا مَحْمُودًا", "Gecenin bir kısmında kalk, sana mahsus bir namaz kıl.\nBelki Rabbin seni övülmüş bir makama ulaştırır.", "İsrâ 79"),
+        Ayet(32, 16, "تَتَجَافٰى جُنُوبُهُمْ عَنِ الْمَضَاجِعِ يَدْعُونَ رَبَّهُمْ خَوْفًا وَطَمَعًا", "Yataklarından kalkar, korku ve ümitle Rablerine yalvarırlar.", "Secde 16"))
+
+    /** Hâle göre Peygamberimizin ve Kur'an'ın duaları: Icerik.DUA başlıkları (kaynakları orada) */
+    val HAL_DUA = mapOf(
+        "daralmis" to listOf("Sıkıntı anında", "Hz. Yûnus'un duası", "Beni nefsime bırakma"), "huzursuz" to listOf("Kalp sebatı", "Tasa ve üzüntüden sığınma"),
+        "yorgun" to listOf("Tasa ve üzüntüden sığınma", "Hz. Fâtıma tesbihi"), "yalniz" to listOf("Senin sevgini isterim", "Beni nefsime bırakma"),
+        "uzgun" to listOf("Hüzün ve keder", "Musibet anında"), "kaygili" to listOf("Hasbünallâh", "Tasa ve üzüntüden sığınma"),
+        "pisman" to listOf("Seyyidü'l-istiğfâr", "Hz. Ebû Bekir'e öğrettiği", "Hz. Âdem'in duası"), "daginik" to listOf("Zikir, şükür, güzel ibadet", "Faydasız ilimden sığınma"),
+        "ofkeli" to listOf("Öfkelenince", "Hatalarımı bağışla"), "kararsiz" to listOf("İstihare", "Hz. Mûsâ'nın duası"), "sukur" to listOf("Zikir, şükür, güzel ibadet", "Nimetin gitmesinden sığınma"))
+    /** Dua konusunun yanına, sırayla */
+    val KONU_DUA = mapOf(
+        "Ailem" to listOf("Aile için"), "Ahiretim" to listOf("Azabından koru (üç kez)", "Dinimi, dünyamı, ahiretimi düzelt"), "Kalbim" to listOf("Senin sevgini isterim", "Zikir, şükür, güzel ibadet", "Beni nefsime bırakma"),
+        "Günahım" to listOf("Seyyidü'l-istiğfâr", "Hz. Ebû Bekir'e öğrettiği", "Hatalarımı bağışla", "Hz. Âdem'in duası"), "İlmim, vaktim" to listOf("Sabah namazından sonra", "Faydasız ilimden sığınma"),
+        "Sağlığım, rızkım" to listOf("Âfiyet (üç kez)", "Borçtan kurtulmak", "Ağrı ve hastalıkta"), "Bugünkü derdim" to listOf("Sıkıntı anında", "Hüzün ve keder", "Yâ Hayyu yâ Kayyûm", "Hz. Yûnus'un duası"), "Ümmet" to listOf("Bana yardım et"))
+    fun dualar(l: List<String>): List<Icerik.Item> = l.mapNotNull { t -> Icerik.DUA.firstNotNullOfOrNull { s -> s.items.firstOrNull { it.title == t } } }
+    /** Hâlin zikri (Zikirler listesindeki adıyla) */
+    val HAL_ZIKIR = mapOf("daralmis" to "Yâ Hayyu yâ Kayyûm, bi-rahmetike estağîs", "huzursuz" to "Lâ ilâhe illallâh", "yorgun" to "Lâ havle ve lâ kuvvete illâ billâh", "yalniz" to "Salavat", "uzgun" to "Lâ ilâhe illâ ente sübhâneke innî küntü mine'z-zâlimîn",
+        "kaygili" to "Hasbünallâhu ve ni'me'l-vekîl", "pisman" to "Rabbi'ğfir lî ve tüb aleyye inneke ente't-tevvâbü'r-rahîm", "daginik" to "Estağfirullah", "ofkeli" to "Estağfirullah", "kararsiz" to "Yâ mukallibe'l-kulûb, sebbit kalbî alâ dînik", "sukur" to "Sübhânallâhi velhamdülillâhi ve lâ ilâhe illallâhu vallâhu ekber")
 
     val HAL = listOf(
         Hal("daralmis", "Daralmış", listOf(

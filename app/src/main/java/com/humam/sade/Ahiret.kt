@@ -149,6 +149,15 @@ object Ahiret {
         q.add(at, k); saveQueue(q)
     }
 
+    /** Kişinin hedefinden seçtiği amel plana girer: sıradan düşer, bugünden sayılır. hedef: günlük sayfa (0: dokunma) */
+    fun ekle(k: String, hedef: Int = 0) {
+        val once = Yol.on(k)
+        if (!once) { Yol.setFlag(k, true); Yol.setText("ayAdd_$k", Yol.dayKey()) }
+        saveQueue(queue().apply { remove(k) }); Yol.setText("ayOut", JSONArray(out().apply { remove(k) }).toString())
+        val gk = GOALS[k] ?: return
+        if (hedef > 0 && (!once || Yol.num(gk, if (k == "kitap") 10 else 1) != hedef)) { if (k == "kuran") Yol.setNum("hatimEnd", 0); Yol.setNum(gk, hedef); Yol.setText("ayGoal_$k", Yol.dayKey()) }
+    }
+
     // ---------------------------------------------------------------- kademe motoru
 
     class Sug(val id: String, val up: Boolean, val title: String, val body: String, val soz: Pair<String, String>, val apply: () -> Unit)
@@ -369,7 +378,7 @@ object Ahiret {
             val line = "Allâhu ekber, lâ ilâhe illallâh, elhamdülillâh = 100"
             val cur = Yol.text("zikir", Yol.zikirItems().joinToString("\n") { "${it.first} = ${it.second}" })
             if (!cur.contains("Allâhu ekber, lâ ilâhe")) {
-                val lines = cur.lines().filter { it.isNotBlank() }.take(4) + line
+                val lines = cur.lines().filter { it.isNotBlank() } + line
                 Yol.setText("zikir", lines.joinToString("\n"))
             }
             "Zikrine tekbir-tehlil eklendi (100)."

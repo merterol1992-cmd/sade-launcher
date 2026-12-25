@@ -82,6 +82,8 @@
             android:label="Kart ekle" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
         <activity android:name=".DuaYazActivity" android:exported="false" android:taskAffinity="${applicationId}.dua" android:launchMode="singleTask"
             android:label="Dua yaz" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+        <activity android:name=".PlanYazActivity" android:exported="false" android:taskAffinity="${applicationId}.plan" android:launchMode="singleTask"
+            android:label="Bu yılki plan" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" />
         <activity android:name=".ListeActivity" android:exported="false" />
         <activity android:name=".MuhasebeActivity" android:exported="false" />
         <activity android:name=".EpubActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout" />

@@ -104,7 +104,7 @@ object DuaAr {
     )
     /** Şapka, büyük harf, boşluk ve noktalama farkı sayılmaz: "Sübhânallâhi ve bihamdihî" = "subhanallahi ve bihamdihi" */
     internal fun sade(s: String) = java.text.Normalizer.normalize(s.lowercase(java.util.Locale("tr")).replace('ı', 'i'), java.text.Normalizer.Form.NFD).filter { it in 'a'..'z' }
-    fun zikirOf(name: String): Zikir? { val n = sade(name.substringBefore('(')); return ZIKIR.firstOrNull { n in it.ad || n in it.etiket } }
+    fun zikirOf(name: String): Zikir? { val n = sade(name.substringBefore('(')); return ZIKIR.firstOrNull { n in it.ad || n in it.etiket } ?: Zikirler.bul(name)?.let { Zikir(it.ar, it.ad, it.anlam, listOf(n)) } }
     /** Dille söylenecek hâli: "Salavat" → "Allâhümme salli alâ Muhammed"; adı zaten okunuşuysa aynen kalır */
     fun soyle(name: String): String { val n = sade(name.substringBefore('(')); return ZIKIR.firstOrNull { n in it.etiket }?.okunus ?: name }
 

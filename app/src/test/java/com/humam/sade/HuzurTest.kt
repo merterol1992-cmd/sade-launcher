@@ -8,10 +8,47 @@ class HuzurTest : DbTestBase() {
     /** Ayetlerin Arapçası uygulamanın mushafıyla harfi harfine aynı olmalı */
     @Test fun ayetlerMushaftan() {
         Quran.load(ctx)
-        val l = Huzur.KAPI + Huzur.HAL.flatMap { it.ayet }
+        val l = Huzur.KAPI + Huzur.GECEN + Huzur.GECE + Huzur.HAL.flatMap { it.ayet }
         for (a in l) { val b = Quran.sures[a.sure - 1].start; val tam = (a.no..maxOf(a.no, a.son)).joinToString(" ") { Quran.ar[b + it - 1] }; assertTrue("${a.kaynak}: ${a.ar}", tam.contains(a.ar)); assertTrue(a.meal.isNotBlank()) }
         assertTrue(l.size >= 35); for (h in Huzur.HAL) { assertTrue(h.hadis.all { it.second.isNotBlank() }); assertTrue("${h.ad}: en az üç çözüm", h.yap.size >= 3) }
         for (v in 0..4) assertEquals(Huzur.HAL.size, Huzur.haller(v).distinct().size)
+    }
+    /** Hâllere ve konulara bağlanan her dua ile zikir gerçekten var, kaynaklı */
+    @Test fun dualarVeZikirler() {
+        val b = Huzur.HAL_DUA.values.flatten() + Huzur.KONU_DUA.values.flatten()
+        for (t in b) { val d = Huzur.dualar(listOf(t)).singleOrNull(); assertNotNull(t, d); assertTrue(t, d!!.kaynak.isNotBlank() && d.anlam.isNotBlank()) }
+        assertEquals(Huzur.HAL.map { it.k }.toSet(), Huzur.HAL_DUA.keys); assertEquals(Huzur.HAL.map { it.k }.toSet(), Huzur.HAL_ZIKIR.keys); assertTrue(Huzur.KONU_DUA.keys.all { k -> Huzur.DUA.any { it.ad == k } })
+        for (z in Huzur.HAL_ZIKIR.values) assertNotNull(z, Zikirler.bul(z)); for (z in Zikirler.LIST) { assertFalse(z.ad, z.ad.contains('=')); assertNotNull(z.ad, DuaAr.zikirOf(z.ad)); assertTrue(z.kaynak.isNotBlank()) }
+    }
+    @Test fun zikirEkleCikar() {
+        Yol.init(ctx); ctx.getSharedPreferences("yol", 0).edit().clear().commit(); Yol.setText("zikir", "Estağfirullah = 2\nSalavat = 3")
+        for (i in 1..3) Yol.edit(Yol.dayKey(i)) { it.put("z0", 2); it.put("z1", 3) }
+        assertEquals(3, Yol.streak("zikir"))
+        assertFalse("aynı zikir iki kez girmez", Zikirler.ekle("Estağfirullâh", 5)); assertTrue(Zikirler.ekle("Lâ ilâhe illallâh", 100)); assertEquals(3, Yol.zikirItems().size)
+        assertEquals("eklemek seriyi bozmaz", 3, Yol.streak("zikir"))
+        for (i in 4..9) assertTrue(Zikirler.ekle("Zikir $i".replace("4", "dört").replace("5", "beş").replace("6", "altı").replace("7", "yedi").replace("8", "sekiz").replace("9", "dokuz"), 1)); assertEquals("beş sınırı yok", 9, Yol.zikirItems().size)
+        Yol.addZikir(1, 1); Yol.addZikir(2, 7); assertTrue(Zikirler.cikar(0)); assertEquals("sayılar kayar", 1, Yol.day().optInt("z0")); assertEquals(7, Yol.day().optInt("z1")); assertEquals(3, Yol.day(Yol.dayKey(1)).optInt("z0")); assertEquals(3, Yol.streak("zikir"))
+        Yol.setText("zikir", "Salavat = 3"); assertFalse("son zikir çıkmaz", Zikirler.cikar(0))
+    }
+    @Test fun planKomutuVeCevabi() {
+        Yol.init(ctx); ctx.getSharedPreferences("yol", 0).edit().clear().commit(); Hedef.koy("rab", "yil", "Her gün Kur'an okumak"); Hedef.koy("nefs", "yil", "gizli-konu")
+        val t = Hedef.Taslak(sure = 1, zaman = setOf(2, 3), not = "vardiyalı çalışıyorum"); val k = Hedef.komut(t)
+        for (s in listOf("20 dakika", "Akşam, Yatmadan önce", "vardiyalı çalışıyorum", "ADIM | Rabbimle |", "GÜNLÜK | Kur'an", "HATIRLAT")) assertTrue(s, k.contains(s))
+        assertFalse(k.contains("gizli-konu") || k.contains("Nefsim")); assertFalse("ham kod kalmaz", k.contains("\${")); assertFalse("komut cevap sanılmaz", Hedef.cevapMi(k)); assertFalse(Hedef.cevapMi("Merhaba, nasılsın?"))
+        val c = "Tabii!\n```\nHEDEF PLANI\n**ADIM** | Rabbimle | [Akşamdan sonra 2 sayfa] | Beş akşam 1 sayfa\nADIM | Nefsim | x | y\nGÜNLÜK | Kur’an | 2 sayfa\nGÜNLÜK | Kitap | 0\nGÜNLÜK | Meal | 500\nZİKİR | Estağfirullah | 100\nEKLE | Gece namazı, Günün hadisi, Ezber\nHATIRLAT | Akşam\nBUGÜN | Akşam 1 sayfa oku\n```"
+        assertTrue(Hedef.cevapMi(c)); val p = Hedef.plan(c)
+        assertEquals("Akşamdan sonra 2 sayfa" to "Beş akşam 1 sayfa", p.adim["rab"]); assertEquals(setOf("rab"), p.adim.keys)
+        assertEquals(listOf("kuran=2", "meal=20", "zikir:Estağfirullah=100", "nafile", "hadis"), p.kur); assertEquals(3, p.vakit); assertEquals("Akşam 1 sayfa oku", p.bugun)
+        assertFalse(Yol.on("nafile")); p.kur.forEach { Hedef.kur(it) }; assertTrue(Yol.on("nafile") && Yol.on("meal")); assertEquals(2, Yol.kuranGoal); assertEquals(20, Yol.mealGoal); assertEquals(3, Yol.zikirItems().size); assertTrue(p.kur.all { Hedef.takipte(it) })
+        assertTrue(Hedef.azaltir("meal=5")); assertFalse(Hedef.azaltir("meal=30"))
+        Hedef.taslakYaz(Hedef.Taslak(step = 1, zaman = setOf(0, 4), not = "x")); assertEquals(setOf(0, 4), Hedef.bekleyen()!!.zaman); Hedef.taslakYaz(null); assertNull(Hedef.bekleyen())
+    }
+    /** Hazır seçeneklerin her biri plana bağlanabiliyor */
+    @Test fun hazirSecenekler() {
+        Yol.init(ctx); for (d in Hedef.DALLAR) { assertTrue(d.sec.size >= 5); for (s in d.sec) { assertTrue(s.ad, s.ad.isNotBlank() && s.ay.isNotBlank() && s.hafta.isNotBlank()); for (k in s.kur) { Hedef.kur(k); assertTrue("${s.ad}: $k", Hedef.takipte(k)); assertTrue(Hedef.anlat(k).isNotBlank()) } } }
+    }
+    @Test fun namazSorusununVakti() {
+        val t = intArrayOf(409, 501, 791, 938, 1061, 1149); assertEquals(listOf(4, 0, null, 1, 2, 3, 4), listOf(100, 450, 600, 800, 1000, 1100, 1300).map { Avlu.vakitNo(it, t) })
     }
     @Test fun vakitler() {
         val t = intArrayOf(409, 501, 791, 938, 1061, 1149)
