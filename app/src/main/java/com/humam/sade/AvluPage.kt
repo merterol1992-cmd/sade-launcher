@@ -52,7 +52,7 @@ object Avlu {
     /** O gün açan çiçekler: beş vakit, Kur'an, zikir, dua, tefekkür, hadis, yazı; sayı olarak hiçbir yerde yazmaz */
     fun cicek(o: org.json.JSONObject = Yol.day()): Int = (0..4).count { o.optBoolean("f$it") } + listOf(o.optInt("kuran") > 0 || o.optInt("meal") > 0, (0..4).any { o.optInt("z$it") > 0 }, o.optBoolean("dua"), o.optBoolean("tefekkur"), o.optBoolean("hadis"), o.optBoolean("yazdi"), o.optInt("kitap") > 0).count { it }
     fun donat(b: BahceView) { val g = bahceGun(); b.gun = g; b.fidan = g / 5; b.cicekler(cicek()) }
-    private val AGIR = setOf("huzursuz", "uzgun", "kaygili", "yalniz", "pisman")
+    private val AGIR = setOf("daralmis", "huzursuz", "uzgun", "kaygili", "yalniz", "pisman")
     fun halYaz(k: String) { Yol.edit { it.put("hal", k) } }
     /** Son yedi günün en az dördü ağır geçtiyse yalnız ayet göstermek yetmez: birine açılması da önerilir */
     fun agirGecti(): Boolean = (0..6).count { Yol.day(Yol.dayKey(it)).optString("hal") in AGIR } >= 4

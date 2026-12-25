@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Robolectric
@@ -45,7 +46,7 @@ class EkranTest : DbTestBase() {
         for (v in 0..4) { vf.set(y, v); b.goster(v); ciz.invoke(y); idle(3200); shot(a, "avlu_$v") }
         assertTrue(texts(y.view).contains("Otur")); assertFalse("avluda sayaç yok", Regex("[0-9]+ ?/ ?[0-9]+").containsMatchIn(texts(y.view)))
         findText(a.window.decorView, "Yolum")!!.performClick(); idle(1500); shot(a, "avlu_yolum"); assertTrue(texts(y.view).contains("Cuma akşamı birlikte Kur'an"))
-        for ((m, kk) in listOf("hal" to "huzursuz", "otur" to "", "dua" to "", "dinle" to "", "dusun" to "", "yaz" to "", "defter" to "", "niyet" to "")) {
+        for ((m, kk) in listOf("hal" to "daralmis", "otur" to "", "dua" to "", "dinle" to "", "dusun" to "", "yaz" to "", "defter" to "", "niyet" to "")) {
             val h = Robolectric.buildActivity(HuzurActivity::class.java, Intent().putExtra(HuzurActivity.M, m).putExtra(HuzurActivity.K, kk)).setup(); idle(1600); shot(h.get(), "huzur_$m")
             if (m == "otur") { findText(h.get().window.decorView, "5 dakika")!!.performClick(); idle(1600); shot(h.get(), "huzur_zikir"); val once = Yol.day().optInt("z0")
                 findView(h.get().window.decorView) { it.contentDescription?.endsWith("söyledikçe dokun") == true }!!.performClick(); assertEquals(once + 1, Yol.day().optInt("z0"))

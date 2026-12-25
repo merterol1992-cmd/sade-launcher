@@ -5,7 +5,7 @@ package com.humam.sade
  * Türkçeleri meâlen, kısa ve sade söyleyiştir. Hadislerin yanında kaynağı durur.
  */
 object Huzur {
-    class Ayet(val sure: Int, val no: Int, val ar: String, val meal: String, val kaynak: String)
+    class Ayet(val sure: Int, val no: Int, val ar: String, val meal: String, val kaynak: String, val son: Int = 0, val not: String = "")
     /** is: dokununca açılan yer; boşsa telefonun dışında yapılacak iş */
     class Yap(val ad: String, val iste: String)
     class Hal(val k: String, val ad: String, val ayet: List<Ayet>, val hadis: List<Pair<String, String>>, val yap: List<Yap>)
@@ -25,6 +25,17 @@ object Huzur {
         Ayet(29, 69, "وَالَّذٖينَ جَاهَدُوا فٖينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا", "Bizim uğrumuzda çabalayanları yollarımıza ulaştırırız.", "Ankebût 69"))
 
     val HAL = listOf(
+        Hal("daralmis", "Daralmış", listOf(
+            Ayet(94, 1, "اَلَمْ نَشْرَحْ لَكَ صَدْرَكَۙ وَوَضَعْنَا عَنْكَ وِزْرَكَۙ اَلَّذٖٓي اَنْقَضَ ظَهْرَكَۙ وَرَفَعْنَا لَكَ ذِكْرَكَ", "Göğsünü açıp ferahlatmadık mı? Belini büken yükünü üzerinden kaldırmadık mı? Senin adını yüceltmedik mi?", "İnşirah 1-4", 4, "Mekke'nin en ağır yıllarında, Peygamberimiz'i ﷺ teselli için indi."),
+            Ayet(93, 1, "وَالضُّحٰىۙ وَالَّيْلِ اِذَا سَجٰىۙ مَا وَدَّعَكَ رَبُّكَ وَمَا قَلٰى", "Kuşluk vaktine ve dindiğinde geceye andolsun: Rabbin seni bırakmadı, sana darılmadı da.", "Duhâ 1-3", 3, "Vahiy bir süre kesilmiş, müşrikler \"Rabbin seni terk etti\" demişti. (Buhârî, Tefsîr 93; Müslim, Cihâd 114)"),
+            Ayet(15, 97, "وَلَقَدْ نَعْلَمُ اَنَّكَ يَضٖيقُ صَدْرُكَ بِمَا يَقُولُونَۙ فَسَبِّحْ بِحَمْدِ رَبِّكَ وَكُنْ مِنَ السَّاجِدٖينَ", "Biliyoruz, söyledikleri yüzünden göğsün daralıyor. Sen Rabbini hamd ile an ve secde edenlerden ol.", "Hicr 97-98", 98, "Alaya alınan Peygamberimiz'e ﷺ verilen çare: zikir ve secde."),
+            Ayet(74, 1, "يَٓا اَيُّهَا الْمُدَّثِّرُۙ قُمْ فَاَنْذِرْۙ وَرَبَّكَ فَكَبِّرْ", "Ey örtüsüne bürünen! Kalk ve uyar. Rabbini yücelt.", "Müddessir 1-3", 3, "İlk vahyin sarsıntısıyla evine dönüp \"Beni örtün\" dediğinde. (Buhârî, Bed'ü'l-vahy 3; Müslim, Îmân 255)"),
+            Ayet(73, 1, "يَٓا اَيُّهَا الْمُزَّمِّلُۙ قُمِ الَّيْلَ اِلَّا قَلٖيلًا", "Ey örtünüp bürünen! Gecenin birazı dışında kalk, namaz kıl.", "Müzzemmil 1-2", 2, "Ağır bir yük gelirken ilk hazırlık gece namazıydı."),
+            Ayet(52, 48, "وَاصْبِرْ لِحُكْمِ رَبِّكَ فَاِنَّكَ بِاَعْيُنِنَا", "Rabbinin hükmüne sabret; sen gözümüzün önündesin.", "Tûr 48"),
+            Ayet(2, 214, "اللّٰهِ قَرٖيبٌ", "\"Allah'ın yardımı ne zaman?\" dediler. Bilin ki Allah'ın yardımı yakındır.", "Bakara 214", 0, "Önceki müminler de sarsılmış, peygamberleriyle birlikte bunu sormuşlardı."),
+            Ayet(3, 139, "وَلَا تَهِنُوا وَلَا تَحْزَنُوا وَاَنْتُمُ الْاَعْلَوْنَ اِنْ كُنْتُمْ مُؤْمِنٖينَ", "Gevşemeyin, üzülmeyin. İnanıyorsanız üstün olan sizsiniz.", "Âl-i İmrân 139", 0, "Uhud'da yetmiş şehit verildikten sonra indi.")),
+            listOf("Peygamberimiz ﷺ bir şey kendisini üzdüğünde namaza dururdu." to "Ebû Dâvûd, Tatavvu 22 (1319)", "Bil ki zafer sabırla, ferahlık sıkıntıyla, kolaylık da zorlukla beraberdir." to "Ahmed b. Hanbel, Müsned, I, 307"),
+            listOf(Yap("Secde et; söyleyecek söz bulamasan da kal", ""), Yap("Gece kalk, iki rekât kıl", ""), Yap("Rabbini an: beş dakika otur", "otur"), Yap("Derdini O'na aç", "dua"))),
         Hal("huzursuz", "Huzursuz", listOf(
             Ayet(13, 28, "اَلَا بِذِكْرِ اللّٰهِ تَطْمَئِنُّ الْقُلُوبُ", "Bilin ki kalpler ancak Allah'ı anmakla huzur bulur.", "Ra'd 28"),
             Ayet(48, 4, "هُوَ الَّذٖٓي اَنْزَلَ السَّكٖينَةَ فٖي قُلُوبِ الْمُؤْمِنٖينَ لِيَزْدَادُٓوا اٖيمَانًا مَعَ اٖيمَانِهِمْ", "İmanları artsın diye müminlerin kalplerine huzuru indiren O'dur.", "Fetih 4"),
@@ -93,9 +104,9 @@ object Huzur {
         listOf("Bugün seni ne yordu?", "Eve nasıl bir kalple döndün?", "Kalbin nasıl?", "Güneş battı. İçinde ne kaldı?", "Bugün kalbin neye takıldı?"))
     /** Vaktin en olası hâlleri önce görünür */
     private val ONCE = listOf(
-        listOf("huzursuz", "pisman", "yalniz", "uzgun", "sukur"), listOf("sukur", "yorgun", "kaygili", "daginik", "huzursuz"),
-        listOf("daginik", "yorgun", "ofkeli", "kaygili", "sukur"), listOf("yorgun", "daginik", "huzursuz", "kararsiz", "sukur"),
-        listOf("yorgun", "huzursuz", "sukur", "ofkeli", "pisman"))
+        listOf("daralmis", "huzursuz", "pisman", "yalniz", "sukur"), listOf("sukur", "yorgun", "kaygili", "daginik", "huzursuz"),
+        listOf("daginik", "yorgun", "ofkeli", "daralmis", "sukur"), listOf("yorgun", "daginik", "huzursuz", "kararsiz", "sukur"),
+        listOf("yorgun", "daralmis", "huzursuz", "sukur", "pisman"))
     fun haller(v: Int): List<Hal> = ONCE[v].mapNotNull { hal(it) }.let { it + HAL.filter { h -> h !in it } }
 
     /** Tefekkür soruları (vakte göre değil, sırayla; her gün başka) */

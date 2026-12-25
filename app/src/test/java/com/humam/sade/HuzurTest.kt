@@ -9,7 +9,7 @@ class HuzurTest : DbTestBase() {
     @Test fun ayetlerMushaftan() {
         Quran.load(ctx)
         val l = Huzur.KAPI + Huzur.HAL.flatMap { it.ayet }
-        for (a in l) { val tam = Quran.ar[Quran.sures[a.sure - 1].start + a.no - 1]; assertTrue("${a.kaynak}: ${a.ar}", tam.contains(a.ar)); assertTrue(a.meal.isNotBlank()) }
+        for (a in l) { val b = Quran.sures[a.sure - 1].start; val tam = (a.no..maxOf(a.no, a.son)).joinToString(" ") { Quran.ar[b + it - 1] }; assertTrue("${a.kaynak}: ${a.ar}", tam.contains(a.ar)); assertTrue(a.meal.isNotBlank()) }
         assertTrue(l.size >= 35); for (h in Huzur.HAL) { assertTrue(h.hadis.all { it.second.isNotBlank() }); assertTrue("${h.ad}: en az üç çözüm", h.yap.size >= 3) }
         for (v in 0..4) assertEquals(Huzur.HAL.size, Huzur.haller(v).distinct().size)
     }

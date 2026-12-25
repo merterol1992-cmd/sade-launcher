@@ -84,6 +84,7 @@ class HuzurActivity : BaseActivity() {
         c.addView(hz(h.ad, 30f, Hz.INK, true))
         c.addView(hzAr(x.ar, if (x.ar.length > 60) 23f else 28f).apply { gravity = Gravity.RIGHT; setPadding(0, dp(14), 0, dp(6)) }, LinearLayout.LayoutParams(-1, -2))
         c.addView(hz(x.meal, 22f, Hz.INK, true)); c.addView(hz("${x.kaynak} · meâlen", 13.5f, Hz.SOFT).apply { setPadding(0, dp(4), 0, 0) })
+        if (x.not.isNotEmpty()) c.addView(hz(x.not, 15f, Hz.SOFT).apply { setPadding(0, dp(8), 0, 0) })
         c.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL
             fun k(s: String, f: () -> Unit) = addView(hz(s, 15f, Hz.ALTIN).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(46); setPadding(0, 0, dp(24), 0); setOnClickListener { buzz(); f() } })
             k("Başka ayet") { hal(h, i + 1, j + 1) }; k("Panoya koy") { Avlu.panoyaKoy(this@HuzurActivity, "${x.meal}\n(${x.kaynak})") } })
