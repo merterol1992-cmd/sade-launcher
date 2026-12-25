@@ -147,6 +147,34 @@ class EkranTest : DbTestBase() {
         assertEquals("text", Board.from(Board(1, "x").apply { items += BItem(1, "text", 0f, 0f, 1f, 1f, "a") }.toJson()).items[0].type)
     }
 
+    /** El yazısı metne çevrilince çizimin yerinde, benzer boyda yazı olur; tek geri almada çizim döner. Not eklerken yazı boyu seçilir */
+    @Test fun elYazisiYerineMetin() {
+        val e = board(0, "pano_x3"); val b = e.board; b.strokes.clear(); b.items.clear(); val act = e.view.context as Activity
+        // iki satır el yazısı: her satırda beş dikey iz (harf boyu 0,08)
+        fun satir(y: Float) = (0..4).map { Stroke(2, 0.006f, 255, floatArrayOf(0.2f + it * 0.1f, y, 0.22f + it * 0.1f, y + 0.08f)) }
+        val iz = satir(0.3f) + satir(0.42f); val blk = Ink.make(5, iz); b.items += blk
+        assertEquals(2, Yazi.satirSay(iz))
+        val t = Yazi.yerlestir(1, iz, "Ders notu\nYarın 9", 1f, false)
+        assertEquals(0.2f, t.x, 0.02f); assertEquals(0.3f, t.y, 0.02f); assertEquals("yükseklik çizime yakın", 0.2f, t.h, 0.06f); assertEquals(2, t.tc)
+        val uzun = Yazi.yerlestir(1, iz, "Bu cümle okunurken tek satıra birleşmiş oldukça uzun bir metin", 1f, false); assertTrue(uzun.x + uzun.w <= 1f && Boards.textLines(uzun).size > 1)
+        assertTrue("altına", Yazi.yerlestir(1, iz, "a", 1f, true).y > 0.49f)
+        Yazi.result(act, b, "Ders notu\nYarın 9", 1f, { e.canvasView.snapshot() }, { e.canvasView.invalidate() }, Yazi.Kaynak(iz) { b.items.removeAll { it.id == 5L } }); idle(300)
+        val d = org.robolectric.shadows.ShadowDialog.getLatestDialog(); shot2(d, "pano_cevir_pencere")
+        findText(d.window!!.decorView, "Çizimin yerine yaz")!!.performClick(); idle(300)
+        assertEquals(listOf("text"), b.items.map { it.type }); b.items += BItem(8, "note", 0.2f, 0.7f, 0.5f, 0.3f, "Büyük boy not", 0, "", 0, 2); e.canvasView.invalidate(); shot(act, "pano_cevir"); b.items.removeAt(1)
+        e.canvasView.undo(); assertEquals("geri al: çizim döner", listOf("ink"), b.items.map { it.type })
+        // not penceresi
+        e.notAc(null); idle(300); val nd = e.noteDlg as android.app.AlertDialog
+        fun et(v: View): android.widget.EditText? = if (v is android.widget.EditText) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { et(v.getChildAt(it)) } else null
+        et(nd.window!!.decorView)!!.setText("Uzun bir not kâğıda sığmayınca kesilmez, kâğıt aşağı uzar. ".repeat(5)); findText(nd.window!!.decorView, "Yazı boyu: Büyük")!!.performClick(); idle(); shot2(nd, "pano_not_pencere")
+        nd.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick(); idle(300)
+        val n = b.items.last(); assertEquals("note", n.type); assertEquals(2, n.fs); assertTrue("kâğıt uzadı ${n.h}", n.h > 0.4f); assertEquals(2, Boards.notBoyu); shot(act, "pano_not_boy")
+    }
+    private fun shot2(d: android.app.Dialog, name: String) {
+        val v = d.window!!.decorView; if (v.width == 0) return
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); File("build/ekran").apply { mkdirs() }.resolve("$name.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 70, it) }
+    }
+
     /** Rehber izni yokken arama sessiz kalmaz: daveti gösterir; kalıcı rette dokununca telefonun ayarı açılır */
     @Test fun kisiIzni() {
         val app = org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()); app.denyPermissions(android.Manifest.permission.READ_CONTACTS)

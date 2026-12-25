@@ -371,7 +371,7 @@ class BoardEditor(
             onOpenImage = { a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file)) }
             onMenu = { itemMenu(it) }
             onUnlock = { setEditing(true) }
-            onFocusBack = { Yazi.onBack(a, board) { invalidate() } }
+            onFocusBack = { Yazi.onBack(a, board, dims().first, { snapshot() }) { invalidate() } }
             onSelection = { sel -> selectionMenu(sel) }
         }
         // orta: [sol araçlar] [pano + yazma alanı] [sağ araçlar]; üst/alt araçlar bunun üstünde/altında
@@ -427,7 +427,11 @@ class BoardEditor(
                         startGroup(copies)
                         a.toast("Kopya hazır: sürükleyip yerleştir")
                     }
-                    "Yazıya çevir (Google Lens)" -> Yazi.start(a, sel.strokes)
+                    "Yazıya çevir (Google Lens)" -> Yazi.start(a, sel.strokes) {
+                        val kalan = sel.strokes.filterNot { Yazi.kalemMi(it) }
+                        val blk = takeOut(sel); board.items.removeAll { it in blk }
+                        if (kalan.isNotEmpty()) board.items += Ink.make(Goals.newId(), kalan)
+                    }
                     else -> {
                         canvasView.snapshot()
                         takeOut(sel)
@@ -748,9 +752,22 @@ class BoardEditor(
             gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
-        Pencere(a)
+        // yazı boyu: kutudaki harfler seçilen boyda görünür
+        var boy = item?.fs ?: Boards.notBoyu
+        val kutu = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(a.fieldBox(et)) }
+        val sira = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(24), dp(12), dp(24), 0) }
+        fun ciz() {
+            et.textSize = floatArrayOf(13f, 17f, 23f, 30f)[boy.coerceIn(0, 3)] * Look.scale
+            sira.removeAllViews()
+            Boards.SIZE_NAMES.forEachIndexed { i, ad -> sira.addView(a.label("A", floatArrayOf(13f, 17f, 21f, 26f)[i], if (i == boy) Look.bg else Look.fg).apply {
+                contentDescription = "Yazı boyu: $ad"; gravity = Gravity.CENTER; background = KartPage.round(a, 14, if (i == boy) Look.accent else 0, if (i == boy) 0 else Look.cardStroke)
+                setOnClickListener { a.buzz(); boy = i; ciz() }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i < 3) marginEnd = dp(8) }) }
+        }
+        ciz(); kutu.addView(sira)
+        noteDlg = Pencere(a)
             .setTitle(if (item == null) "Yeni not" else "Not")
-            .setView(a.fieldBox(et))
+            .setView(kutu)
             .setNegativeButton("Vazgeç", null)
             .setNeutralButton("El yazısı") { _, _ -> Yazi.handwritingTip(a) }
             .setPositiveButton("Kaydet") { _, _ ->
@@ -760,8 +777,9 @@ class BoardEditor(
                 if (item == null) {
                     val y = canvasView.visibleCenterY() - 0.15f
                     val x = (canvasView.visibleCenterX() - 0.25f).coerceAtLeast(0.02f)
-                    board.items += BItem(Goals.newId(), "note", x, y.coerceAtLeast(0.02f), 0.5f, 0.3f, t, 0)
-                } else item.text = t
+                    board.items += BItem(Goals.newId(), "note", x, y.coerceAtLeast(0.02f), 0.5f, 0.3f, t, 0, "", 0, boy).also { Boards.fitNote(a, it) }
+                } else { item.text = t; item.fs = boy; Boards.fitNote(a, item) }
+                Boards.notBoyu = boy
                 Boards.save(); canvasView.invalidate()
             }
             .show()
@@ -832,6 +850,8 @@ class BoardEditor(
         d.show(); et.requestFocus()
         textDlg = d; textEt = et
     }
+    internal var noteDlg: android.app.Dialog? = null
+    internal fun notAc(item: BItem?) = editNote(item)
     internal var textDlg: android.app.Dialog? = null; internal var textEt: EditText? = null
     private fun put(t: BItem, v: BItem) { t.x = v.x; t.y = v.y; t.w = v.w; t.h = v.h; t.text = v.text; t.color = v.color; t.tc = v.tc; t.fs = v.fs }
 
@@ -852,11 +872,14 @@ class BoardEditor(
                 "Görevlere ekle" -> Yazi.toTasks(a, it.text)
                 "Not rengi" -> a.choose("Not rengi", Boards.NOTE_NAMES.toList()) { c -> it.color = c; Boards.save(); canvasView.invalidate() }
                 "Yazı rengi" -> a.choose("Yazı rengi", Boards.TEXT_NAMES.toList()) { c -> it.tc = c; Boards.save(); canvasView.invalidate() }
-                "Yazı boyu" -> a.choose("Yazı boyu", Boards.SIZE_NAMES.toList()) { c -> it.fs = c; Boards.save(); canvasView.invalidate() }
+                "Yazı boyu" -> a.choose("Yazı boyu", Boards.SIZE_NAMES.toList()) { c -> it.fs = c; Boards.fitNote(a, it); Boards.save(); canvasView.invalidate() }
                 "Döndür" -> rotate(it)
                 "Kırp" -> a.startActivity(Intent(a, CropActivity::class.java).putExtra("board", board.id).putExtra("item", it.id))
                 "Tam ekran aç" -> a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file))
-                "Yazıya çevir (Google Lens)" -> Yazi.start(a, Ink.toBoard(it))
+                "Yazıya çevir (Google Lens)" -> Yazi.start(a, Ink.toBoard(it)) {
+                    val i = board.items.indexOfFirst { x -> x.id == it.id }; val kalan = Ink.toBoard(it).filterNot { s -> Yazi.kalemMi(s) }
+                    if (i >= 0) { if (kalan.isEmpty()) board.items.removeAt(i) else board.items[i] = Ink.make(it.id, kalan) }
+                }
                 "Renk" -> a.choose("Yazı rengi", Boards.PEN_NAMES.toList()) { c -> Ink.recolor(it, c); Boards.save(); canvasView.invalidate() }
                 "Kopyala" -> board.items += BItem(Goals.newId(), it.type, it.x + 0.04f, it.y + 0.04f, it.w, it.h, it.text, it.color, it.file, it.tc, it.fs, it.ink)
                 "Sil" -> { board.items.remove(it); canvasView.selected = null }

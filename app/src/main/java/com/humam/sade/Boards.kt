@@ -231,6 +231,18 @@ object Boards {
         val ls = textLines(t); val size = t.h / ls.size / 1.25f; val p = textPaint(t, 100f)
         t.w = ((ls.maxOf { p.measureText(it) } / 100f + 0.5f) * size).coerceAtLeast(size)
     }
+    /** Not kâğıdında son seçilen yazı boyu */
+    var notBoyu: Int
+        get() = Db.flagInt("notBoyu").let { if (it in 1..4) it - 1 else 1 }
+        set(v) = Db.setFlagInt("notBoyu", v.coerceIn(0, 3) + 1)
+    /** Not metni kâğıda sığmıyorsa kâğıdı aşağı uzatır (kısaltmaz) */
+    fun fitNote(ctx: Context, t: BItem) {
+        val u = ctx.resources.displayMetrics.widthPixels.toFloat(); val d = ctx.resources.displayMetrics.density
+        val p = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = (0.045f * u).coerceIn(11 * d, 22 * d) * SIZE_F[t.fs.coerceIn(0, 3)] }
+        val pad = if (t.color == NOTE_CLEAR) 0.01f * u else 0.03f * u
+        val l = StaticLayout.Builder.obtain(t.text, 0, t.text.length, p, (t.w * u - 2 * pad).toInt().coerceAtLeast(10)).setLineSpacing(0f, 1.15f).build()
+        t.h = maxOf(t.h, ((l.lineCount * p.fontSpacing * 1.15f + 2 * pad) / u + 0.01f).coerceAtMost(3f))
+    }
     private fun drawText(c: Canvas, t: BItem, r: RectF, paper: Boolean) {
         val ls = textLines(t); val lh = r.height() / ls.size; val size = lh / 1.25f; val p = textPaint(t, size); val col = penColor(t.tc, paper)
         val ters = if (Color.luminance(col) > 0.4f) Color.rgb(15, 15, 18) else Color.WHITE

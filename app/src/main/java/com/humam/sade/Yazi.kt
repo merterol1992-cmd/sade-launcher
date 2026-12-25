@@ -59,9 +59,10 @@ object Yazi {
         return bmp
     }
 
-    fun start(a: Activity, strokes: List<Stroke>) {
+    fun start(a: Activity, strokes: List<Stroke>, sil: (() -> Unit)? = null) {
         val bmp = render(strokes)
         if (bmp == null) { a.toast("Panoda kalemle yazılmış bir şey yok"); return }
+        kaynak = Kaynak(strokes.filter { kalemMi(it) }, sil)
         val go = {
             Thread {
                 val f = File(ShareProvider.dir(a), "yazi.png")
@@ -74,7 +75,7 @@ object Yazi {
         Db.setFlagInt("yaziUsed", n + 1)
         Pencere(a)
             .setTitle("Yazıya çevir")
-            .setMessage("Kalemle yazdıkların resim olarak Google Lens'e gönderilir (uygulamamız internete bağlanmaz; tanımayı Lens yapar).\n\nLens'te: Metin › Tümünü seç › Kopyala. Sonra buraya dön; metni not ya da görev olarak eklerim.\n\nİpucu: harfleri ayrık ve büyük yazarsan daha iyi okur.")
+            .setMessage("Kalemle yazdıkların resim olarak Google Lens'e gönderilir (uygulamamız internete bağlanmaz; tanımayı Lens yapar).\n\nLens'te: Metin › Tümünü seç › Kopyala. Sonra buraya dön; metni çizimin yerine yazı, not ya da görev olarak eklerim.\n\nİpucu: harfleri ayrık ve büyük yazarsan daha iyi okur.")
             .setNegativeButton("Vazgeç", null)
             .setPositiveButton("Gönder") { _, _ -> go() }
             .show()
@@ -130,35 +131,86 @@ object Yazi {
         cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString() ?: ""
     }.getOrDefault("")
 
+    // ---- çevrilen yazının panodaki yeri
+
+    /** Metne çevrilen kalem izleri (fosforlu ve boya hariç) */
+    fun kalemMi(s: Stroke) = s.alpha >= 200 && s.pts.size >= 2 && !s.fill
+
+    /** Çevrilen el yazısı: nerede, ne boyda; sil: çizimi panodan kaldırır (bütün pano çevrildiyse yok, çizimler de gitmesin) */
+    class Kaynak(val strokes: List<Stroke>, val sil: (() -> Unit)?)
+    private var kaynak: Kaynak? = null
+
+    private fun kutu(l: List<Stroke>) = android.graphics.RectF(l.minOf { it.box.left }, l.minOf { it.box.top }, l.maxOf { it.box.right }, l.maxOf { it.box.bottom })
+
+    /** El yazısı kaç satır: dikeyde birbirine değen izler aynı satırdır; nokta ve çengeller satır sayılmaz */
+    fun satirSay(l: List<Stroke>): Int {
+        if (l.isEmpty()) return 1
+        val g = ArrayList<FloatArray>()
+        for (s in l.sortedBy { it.box.top }) { val e = g.lastOrNull(); if (e != null && s.box.top <= e[1]) e[1] = maxOf(e[1], s.box.bottom) else g += floatArrayOf(s.box.top, s.box.bottom) }
+        val enb = g.maxOf { it[1] - it[0] }
+        return g.count { it[1] - it[0] >= enb * 0.4f }.coerceAtLeast(1)
+    }
+
+    /** Okunan metni çizimin yerinde (ya da altında), benzer boyda ve aynı renkte yazıya dönüştürür */
+    fun yerlestir(id: Long, strokes: List<Stroke>, metin: String, panoW: Float, altina: Boolean): BItem {
+        val l = strokes.filter { kalemMi(it) }.ifEmpty { strokes }
+        val r = kutu(l); val ham = metin.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val n = maxOf(satirSay(l), ham.size)
+        // satır aralığı harf boyunun 1,25 katı: n satırın yüksekliği = boy × (1 + 1,25 × (n − 1))
+        var line = (r.height() / (1f + 1.25f * (n - 1)) * 1.25f).coerceIn(0.025f, 0.8f)
+        val renk = l.groupBy { it.color }.maxByOrNull { (_, v) -> v.sumOf { it.pts.size } }?.key ?: 0
+        val t = BItem(id, "text", r.left, r.top, 0.1f, line, ham.joinToString("\n"), 0, "", renk, 0)
+        fun olc() { t.h = line * Boards.textLines(t).size; Boards.fitText(t) }
+        olc()
+        val enFazla = minOf(maxOf(r.width() * 1.1f, 0.12f), panoW - 0.04f)
+        if (t.w > enFazla) {
+            // satırlar tutuyorsa harf küçülür (en çok yarıya); tutmuyorsa kelimeden bölünür
+            if (ham.size >= n) { line = (line * maxOf(enFazla / t.w, 0.5f)).coerceAtLeast(0.025f); olc() }
+            if (t.w > enFazla * 1.02f) { t.text = Boards.wrapText(t.text, enFazla, line, false); olc() }
+        }
+        t.x = minOf(r.left, panoW - 0.02f - t.w).coerceAtLeast(0f)
+        t.y = if (altina) r.bottom + line * 0.3f else r.top
+        return t
+    }
+
     /** Pano ekranı odağı geri alınca çağrılır (pano okunabilsin diye odak şart). */
-    fun onBack(a: Activity, board: Board, onDone: () -> Unit) {
+    fun onBack(a: Activity, board: Board, panoW: Float, snap: () -> Unit, onDone: () -> Unit) {
         if (pendingAt == 0L) return
-        if (System.currentTimeMillis() - pendingAt > 15 * 60_000L) { pendingAt = 0L; return }
+        if (System.currentTimeMillis() - pendingAt > 15 * 60_000L) { pendingAt = 0L; kaynak = null; return }
         val t = clipText(a).trim()
         if (t.isEmpty() || t.hashCode() == clipBefore) {
             if (!hinted) { hinted = true; a.toast("Lens'te metni kopyalayınca buraya dön") }
             return
         }
         pendingAt = 0L
-        result(a, board, t, onDone)
+        result(a, board, t, panoW, snap, onDone)
     }
 
-    private fun result(a: Activity, board: Board, text: String, onDone: () -> Unit) {
+    internal fun result(a: Activity, board: Board, text: String, panoW: Float, snap: () -> Unit, onDone: () -> Unit, k: Kaynak? = kaynak) {
+        kaynak = null
         val et = a.styleField(EditText(a)).apply {
-            setText(text); minLines = 3; gravity = Gravity.TOP or Gravity.START
+            setText(text); minLines = 2; maxLines = 6; gravity = Gravity.TOP or Gravity.START
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
-        Pencere(a)
-            .setTitle("Okunan yazı · düzeltebilirsin")
-            .setView(a.fieldBox(et))
-            .setNegativeButton("Vazgeç", null)
-            .setNeutralButton("Görevlere ekle") { _, _ -> toTasks(a, et.text.toString()) }
-            .setPositiveButton("Not olarak ekle") { _, _ ->
-                val t = et.text.toString().trim(); if (t.isEmpty()) return@setPositiveButton
-                board.items += BItem(Goals.newId(), "note", 0.25f, 0.05f, 0.5f, 0.3f, t, 0)
-                Boards.save(); onDone(); a.toast("Not eklendi")
-            }
-            .show()
+        val box = android.widget.LinearLayout(a).apply { orientation = android.widget.LinearLayout.VERTICAL; addView(a.fieldBox(et)) }
+        var d: android.app.AlertDialog? = null
+        fun sec(ad: String, f: (String) -> Unit) = box.addView(a.label(ad, 17f, Look.accent).apply {
+            setPadding(a.dp(24), a.dp(11), a.dp(24), a.dp(11))
+            setOnClickListener { a.buzz(); val t = et.text.toString().trim(); if (t.isNotEmpty()) { d?.dismiss(); f(t) } }
+        })
+        fun ekle(it: BItem, sil: Boolean) { snap(); if (sil) k?.sil?.invoke(); board.items += it; Boards.save(); onDone() }
+        val iz = k?.strokes?.takeIf { it.isNotEmpty() }
+        if (iz != null) {
+            if (k?.sil != null) sec("Çizimin yerine yaz") { ekle(yerlestir(Goals.newId(), iz, it, panoW, false), true); a.toast("Yazıya çevrildi · geri almak için ↶") }
+            sec("Çizim kalsın, altına yaz") { ekle(yerlestir(Goals.newId(), iz, it, panoW, true), false) }
+        }
+        sec("Not kâğıdı olarak ekle") { t ->
+            val r = iz?.let { kutu(it) }
+            val n = BItem(Goals.newId(), "note", (r?.left ?: 0.25f).coerceIn(0.02f, maxOf(0.02f, panoW - 0.52f)), r?.let { it.bottom + 0.03f } ?: 0.05f, 0.5f, 0.3f, t, 0, "", 0, Boards.notBoyu)
+            Boards.fitNote(a, n); ekle(n, false)
+        }
+        sec("Görevlere ekle") { toTasks(a, it) }
+        d = Pencere(a).setTitle("Okunan yazı · düzeltebilirsin").setView(box).setNegativeButton("Vazgeç", null).show()
     }
 
     /** Her dolu satır ayrı bir görev; madde işaretleri temizlenir. */

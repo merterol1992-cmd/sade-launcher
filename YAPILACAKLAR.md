@@ -13,3 +13,13 @@
 
 ## Kart oyunu: kalan
 - Eşleştirme, dört şık ve şıksız hatırlama yapıldı. Sırada kelime dizme (Arapça, hadis).
+
+## Pano: benzerlerinde olup bizde olmayanlar (25 Aralık araştırması)
+- Kalemle yazarken parmak/avuç yok sayılsın (parmak kaydırır, kalem yazar).
+- Seçince renk ve kalınlık değiştirme, köşeden büyütme; serbest (kement) seçim.
+- El yazısını satıra hizalama.
+- Zemin şablonu: çizgili, kareli, noktalı.
+- Yazı ve notlarda, panolar arasında arama.
+- Bant: üstünü kapat, dokununca aç (ezber için).
+- PDF sayfasını panoya alıp üstüne yazma.
+- Büyük iş: ses kaydıyla eş not, katmanlar, el yazısında arama.
