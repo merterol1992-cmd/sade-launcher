@@ -59,6 +59,7 @@ def gorunur(t):
     if re.fullmatch(r'[dMyEHhms:. ·/\'-]+', o): return False
     if re.search(r'[çğıöşüÇĞİÖŞÜ]', o): return True
     if ' ' in o: return True
+    if t.strip('\n') != o and re.search(r'(^|[ (])[a-z]{3,}([ ).,]|$)', t) and not re.search(r'[:/=|_#]', k): return True      # " toplam {0}" gibi birleşen parçalar
     return bool(re.fullmatch(r'[A-Z][a-z]{2,}', o))
 
 def oku_tsv():

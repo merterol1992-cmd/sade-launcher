@@ -33,6 +33,7 @@ object Dil {
     private val YER = Regex("\\{(\\d)\\}")
     /** Cümle ve parça sınırları: birleştirilerek kurulan metinler parça parça çevrilir */
     private val AYRAC = Regex("(?<=[.!?:])\\s+|\\s*\\n+\\s*| · |  +")
+    private val BIRIM = Regex("^ (dk|sn|sa|saat|gün|kez|gece|dakika)\\b")
     private fun oz(s: String) = s.trim { it in SUS }
 
     private val sozluk: Sozluk by lazy {
@@ -43,8 +44,11 @@ object Dil {
             if (YER.containsMatchIn(o)) {
                 val sira = YER.findAll(o).map { it.groupValues[1].toInt() }.toList(); val par = o.split(YER)
                 val harf = par.sumOf { p -> p.count { it.isLetter() } }; if (harf < 2) return
-                val re = par.mapIndexed { i, p -> Regex.escape(p) + if (i < par.size - 1) "(.+?)" else "" }.joinToString("")
-                k += Kalip(Regex(re, RegexOption.DOT_MATCHES_ALL), oz2(b), sira, par.maxByOrNull { it.length }!!, harf, !AYRAC.containsMatchIn(o))
+                // "{1} dk" gibi birimden önce sayı beklenir: yan yana iki değişken karışmasın. Sayı değilse ("1 sa 5 dk") gevşek biçim denenir
+                fun re(sayi: Boolean) = par.mapIndexed { i, p -> Regex.escape(p) + if (i == par.size - 1) "" else if (sayi && BIRIM.containsMatchIn(par[i + 1])) "(\\d+)" else "(.+?)" }.joinToString("")
+                val cek = par.maxByOrNull { it.length }!!; val tek = !AYRAC.containsMatchIn(o)
+                if (re(true) != re(false)) k += Kalip(Regex(re(true), RegexOption.DOT_MATCHES_ALL), oz2(b), sira, cek, harf, tek)
+                k += Kalip(Regex(re(false), RegexOption.DOT_MATCHES_ALL), oz2(b), sira, cek, harf, tek)
             } else {
                 val e = oz(b)
                 if (o !in oz || !parca) oz[o] = e
