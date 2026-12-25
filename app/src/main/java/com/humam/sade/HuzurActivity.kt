@@ -52,7 +52,7 @@ class HuzurActivity : BaseActivity() {
         setContentView(FrameLayout(this).apply { addView(bahce, FrameLayout.LayoutParams(-1, -1)); addView(govde, FrameLayout.LayoutParams(-1, -1)) })
         val m = intent.getStringExtra(M) ?: "otur"
         if (m == "yaz" || m == "defter") window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)     // son uygulamalar resminde görünmesin
-        when (m) { "hal" -> hal(Huzur.hal(intent.getStringExtra(K) ?: "") ?: Huzur.HAL[0]); "dua" -> dua(); "dinle" -> dinle(); "dusun" -> dusun(0); "yaz" -> yaz(intent.getStringExtra(K) ?: ""); "defter" -> defter(); "niyet" -> niyet(); "diger" -> diger(); "duzen" -> duzen(); "gece" -> gece(); "zikirler" -> zikirler(); else -> otur() }
+        when (m) { "hal" -> hal(Huzur.hal(intent.getStringExtra(K) ?: "") ?: Huzur.HAL[0]); "dua" -> dua(); "dinle" -> dinle(); "dusun" -> dusun(); "yaz" -> yaz(intent.getStringExtra(K) ?: ""); "defter" -> defter(); "niyet" -> niyet(); "diger" -> diger(); "duzen" -> duzen(); "gece" -> gece(); "zikirler" -> zikirler(); else -> otur() }
     }
     override fun onBack() { geri?.let { geri = null; it(); return }; finish() }
     override fun finish() { super.finish(); @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }
@@ -86,25 +86,34 @@ class HuzurActivity : BaseActivity() {
 
     // ---------------------------------------------------------------- hâl
 
-    private fun hal(h: Huzur.Hal, i: Int = Calendar.getInstance().get(Calendar.DAY_OF_YEAR), hadis: Boolean = false): Unit = ekran(.62f, true) { c ->
-        geri = null; val x = h.ayet[i % h.ayet.size]; val (hm, hk) = h.hadis[i % h.hadis.size]
-        c.addView(hz(h.ad, 30f, Hz.INK, true))
-        c.addView(hzAr(x.ar, boyAr(x.ar, 28f)).apply { gravity = Gravity.RIGHT; setPadding(0, dp(12), 0, dp(6)) }, LinearLayout.LayoutParams(-1, -2))
-        c.addView(hz(x.meal, 22f, Hz.INK, true)); c.addView(hz("${x.kaynak} · meâlen", 13.5f, Hz.SOFT).apply { setPadding(0, dp(4), 0, 0) })
-        if (x.not.isNotEmpty()) c.addView(hz(x.not, 14.5f, Hz.SOFT).apply { setPadding(0, dp(6), 0, 0) })
-        if (hadis) { c.addView(hz("“$hm”", 18f, Hz.INK, true).apply { setPadding(0, dp(12), 0, dp(3)) }); c.addView(hz(hk, 13.5f, Hz.SOFT)) }
-        c.baglar("Başka ayet" to { hal(h, i + 1, hadis) }, (if (hadis) "Hadisi kapat" else "Hadis") to { hal(h, i, !hadis) }, "Panoya koy" to { Avlu.panoyaKoy(this, "${x.meal}\n(${x.kaynak})") })
+    /** Yalnız bu parça değişir: sayfanın geri kalanı yerinde durur, kaydırma bozulmaz */
+    private fun yenile(v: LinearLayout, f: () -> Unit) { v.minimumHeight = v.height; v.animate().cancel(); v.animate().alpha(0f).setDuration(220).withEndAction { v.removeAllViews(); f(); v.animate().alpha(1f).setDuration(450).start() }.start() }
+    private fun parca() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+    private fun hal(h: Huzur.Hal, i0: Int = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)): Unit = ekran(.62f, true) { c ->
+        geri = null; var i = i0; var hadis = false
+        c.addView(hz(h.ad, 30f, Hz.INK, true)); val ust = parca(); c.addView(ust, LinearLayout.LayoutParams(-1, -2))
+        fun yaz() { val x = h.ayet[i % h.ayet.size]
+            if (hadis) { val (hm, hk) = h.hadis[i % h.hadis.size]; ust.addView(hz("“$hm”", 21f, Hz.INK, true).apply { setPadding(0, dp(14), 0, dp(5)) }); ust.addView(hz(hk, 13.5f, Hz.SOFT)); return }
+            ust.addView(hzAr(x.ar, boyAr(x.ar, 28f)).apply { gravity = Gravity.RIGHT; setPadding(0, dp(12), 0, dp(6)) }, LinearLayout.LayoutParams(-1, -2))
+            ust.addView(hz(x.meal, 22f, Hz.INK, true)); ust.addView(hz("${x.kaynak} · meâlen", 13.5f, Hz.SOFT).apply { setPadding(0, dp(4), 0, 0) })
+            if (x.not.isNotEmpty()) ust.addView(hz(x.not, 14.5f, Hz.SOFT).apply { setPadding(0, dp(6), 0, 0) }) }
+        yaz()
+        c.baglar("Başka ayet" to { if (hadis) hadis = false else i++; yenile(ust) { yaz() } }, "Hadis" to { if (hadis) i++; hadis = true; yenile(ust) { yaz() } },
+            "Panoya koy" to { if (hadis) h.hadis[i % h.hadis.size].let { Avlu.panoyaKoy(this, "${it.first}\n(${it.second})") } else h.ayet[i % h.ayet.size].let { Avlu.panoyaKoy(this, "${it.meal}\n(${it.kaynak})") } })
         val dl = Huzur.dualar(Huzur.HAL_DUA[h.k] ?: emptyList())
         if (dl.isNotEmpty()) c.satir("Bu hâlin duası", "") { duaGoster(h.ad, dl, 0) { hal(h, i) } }
         Huzur.HAL_ZIKIR[h.k]?.let { Zikirler.bul(it) }?.let { z -> c.satir("Bu hâlin zikri", "") { zikirTek(z) { hal(h, i) } } }
         for (y in h.yap) if (y.iste != "dua") c.satir(y.ad, "", y.iste.isNotEmpty()) { if (y.iste in setOf("otur", "yaz", "dusun", "dinle")) git(y.iste) else { Avlu.yap(this, y.iste); finish() } }
         if (Avlu.agirGecti()) { c.cizgi(); c.addView(hz("Birkaç gündür ağır geçiyor gibi. Bunu yalnız taşıma: güvendiğin biriyle konuş; geçmiyorsa bir uzmana gitmek de tedbirdir.", 16f, Hz.INK).apply { setPadding(0, dp(16), 0, dp(8)) }) }
     }
-    /** Kaynaklı dualar, tek tek */
-    private fun duaGoster(baslik: String, l: List<Icerik.Item>, i: Int, don: () -> Unit) {
-        sessizBit(); val d = l[i % l.size]
-        ekran(.74f, true) { c -> c.addView(hz(baslik, 15f, Hz.ALTIN)); c.addView(hz(d.title, 26f, Hz.INK, true).apply { setPadding(0, dp(6), 0, dp(8)) }); duaMetni(c, DuaAr.of(d.title), d.okunus, d.anlam, d.kaynak)
-            if (l.size > 1) c.baglar("Başka dua (${i % l.size + 1}/${l.size})" to { duaGoster(baslik, l, i + 1, don) }, "Panoya koy" to { Avlu.panoyaKoy(this, "${d.okunus}\n\n${d.anlam}\n(${d.kaynak})") }) else c.baglar("Panoya koy" to { Avlu.panoyaKoy(this, "${d.okunus}\n\n${d.anlam}\n(${d.kaynak})") })
+    /** Kaynaklı dualar, tek tek; yalnız dua değişir */
+    private fun duaGoster(baslik: String, l: List<Icerik.Item>, i0: Int, don: () -> Unit) {
+        sessizBit(); var i = i0
+        ekran(.74f, true) { c -> c.addView(hz(baslik, 15f, Hz.ALTIN)); val ust = parca(); c.addView(ust, LinearLayout.LayoutParams(-1, -2))
+            fun yaz() { val d = l[i % l.size]; ust.addView(hz(d.title, 26f, Hz.INK, true).apply { setPadding(0, dp(6), 0, dp(8)) }); duaMetni(ust, DuaAr.of(d.title), d.okunus, d.anlam, d.kaynak) }
+            yaz(); val pano = "Panoya koy" to { val d = l[i % l.size]; Avlu.panoyaKoy(this, "${d.okunus}\n\n${d.anlam}\n(${d.kaynak})") }
+            if (l.size > 1) c.baglar("Başka dua" to { i++; yenile(ust) { yaz() } }, pano) else c.baglar(pano)
             c.bos(); c.tus("Ellerini aç") { avuc("Söyle.", "Acele yok.") { son() }; geri = { duaGoster(baslik, l, i, don) } } }
         geri = { don() }
     }
@@ -144,9 +153,13 @@ class HuzurActivity : BaseActivity() {
         c.satir("Bu yılki hedefim", Hedef.cumle) { Avlu.yap(this, "hedef"); finish() }
         for ((k, ad) in listOf("otur" to "Otur, zikret", "dua" to "Dua et", "kuran" to "Kur'an oku", "gece" to "Gece namazı", "dinle" to "Dinle", "dusun" to "Düşün", "yaz" to "Rabbine yaz", "kitap" to "Kitap oku")) if (k !in alt) c.satir(ad, "") { if (k == "kuran" || k == "kitap") { Avlu.yap(this, k); finish() } else git(k) }
         c.satir("Zikirlerim", "") { git("zikirler") }
-        c.satir("Kayıtlarım", if (Yol.on("namaz")) "Namaz, kaza, oruç, ezber, rapor" else "Zikir, oruç, ezber, rapor") { Avlu.kayit(this); finish() }
         c.satir("Yazdıklarım", "") { git("defter") }
         c.satir("Dua defterim", "") { startActivity(Intent(this, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "defter")) }
+        c.cizgi(); c.addView(hz("Arkadaki planım", 15.5f, Hz.ALTIN).apply { setPadding(0, dp(24), 0, dp(6)) })
+        c.satir("Günün özeti", "Klasik sayfanın tamamı: namaz, kaza, ezber, oruç, haftanın önerisi") { Avlu.kayit(this); finish() }
+        c.satir("Raporum", "Seriler, eksikler, tavsiyeler") { startActivity(Intent(this, RaporActivity::class.java)) }
+        c.satir("Haftanın özeti", "") { startActivity(Intent(this, WeekActivity::class.java)) }
+        if (Ahiret.done) c.satir("Planımı değiştir", "") { startActivity(Intent(this, AhiretActivity::class.java)); finish() }
         if (!Ahiret.done) c.satir("Ahiret Yolum'u bana göre kur", "Birkaç soru; ağır ağır artan bir plan") { startActivity(Intent(this, AhiretActivity::class.java)); finish() }
         c.satir("Sayfayı düzenle", "") { git("duzen") }
     }
@@ -167,9 +180,9 @@ class HuzurActivity : BaseActivity() {
         bayrak("Geçen ayetler", "Yazılar çekilince bahçenin üstünden", "yvAyet")
         bayrak("Haftalık öneri", "Planına sırası gelince tek adım", "yvOneri")
         bayrak("Günün çiçekleri", "Yaptıkça açan çiçekler, kuşlar, dere", "yvCicek")
-        c.cizgi(); c.addView(hz("Alttaki simgeler (en çok dört)", 15.5f, Hz.ALTIN).apply { setPadding(0, dp(24), 0, dp(6)) })
+        c.cizgi(); c.addView(hz("Alttaki simgeler (en çok yedi)", 15.5f, Hz.ALTIN).apply { setPadding(0, dp(24), 0, dp(6)) })
         val sec = Avlu.simgeler()
-        for ((k, ad) in Avlu.SIMGE) if (k != "diger") anahtar(ad, "", k in sec) { if (k in sec) Avlu.simgeYaz(sec - k) else if (sec.size >= 4) { toast("En çok dört. Önce birini kapat"); return@anahtar } else Avlu.simgeYaz(Avlu.SIMGE.keys.filter { it in sec || it == k }); duzen() }
+        for ((k, ad) in Avlu.SIMGE) if (k != "diger") anahtar(ad, "", k in sec) { if (k in sec) Avlu.simgeYaz(sec - k) else if (sec.size >= 7) { toast("En çok yedi. Önce birini kapat"); return@anahtar } else Avlu.simgeYaz(Avlu.SIMGE.keys.filter { it in sec || it == k }); duzen() }
         c.addView(hz("Kapattıkların \"Diğer\" içinde durur.", 13.5f, Hz.SOFT).apply { setPadding(0, dp(12), 0, 0) })
     }
 
@@ -302,16 +315,31 @@ class HuzurActivity : BaseActivity() {
         c.satir("Kendim yazayım", "") { ask("Yarının niyeti", "") { if (it.isNotBlank()) sec(it.trim()) } }
     }
 
-    // ---------------------------------------------------------------- düşün
+    // ---------------------------------------------------------------- düşün: konu seç, sorular tek tek gelir
 
-    private fun dusun(n: Int): Unit = ekran(.76f) { c ->
-        // ağır geçen günlerde ölümü soran sorular çıkmaz
-        val l = if (Avlu.agirGecti()) Huzur.DUSUN.filterNot { it.contains("Kabre") || it.contains("ömrün") || it.contains("Yarın sorulsa") } else Huzur.DUSUN
-        val s = l[(Calendar.getInstance().get(Calendar.DAY_OF_YEAR) + n) % l.size]
-        c.bos(); c.orta(s, 31f); val ip = c.orta("Cevap yazma. Bir dakika yalnız dur.", 15.5f, Hz.SOFT, false, 16); c.bos()
-        val son = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; alpha = 0f; visibility = View.INVISIBLE; tus("Yazmak istiyorum") { git("yaz", s) }; sessiz("Başka soru") { dusun(n + 1) } }
-        c.addView(son); handler.postDelayed({ buzz(); Yol.edit { it.put("tefekkur", true) }; ip.text = ""; son.visibility = View.VISIBLE; son.animate().alpha(1f).setDuration(1200).start() }, 60_000L)
-        ip.setOnClickListener { son.visibility = View.VISIBLE; son.alpha = 1f }
+    private fun dusun(): Unit = ekran(.7f, true) { c ->
+        geri = null; val agir = Avlu.agirGecti()
+        c.addView(hz("Ne düşünelim?", 30f, Hz.INK, true).apply { setPadding(0, 0, 0, dp(8)) })
+        c.satir("Bana sen sor", "Günün sorusu") { val l = if (agir) Huzur.DUSUN.filterNot { it.contains("Kabre") || it.contains("ömrün") || it.contains("Yarın sorulsa") } else Huzur.DUSUN
+            konuDusun(Huzur.Tefekkur("gun", "Günün sorusu", l, null), Calendar.getInstance().get(Calendar.DAY_OF_YEAR)) }
+        // ağır geçen günlerde ölüm konusu öne çıkmaz
+        for (t in Huzur.TEFEKKUR) if (!agir || t.k != "olum") c.satir(t.ad, "") { konuDusun(t, Db.flagInt("dus_${t.k}")) }
+    }
+    private fun konuDusun(t: Huzur.Tefekkur, bas: Int) {
+        var i = bas
+        ekran(.78f, true) { c ->
+            c.addView(hz(t.ad, 15.5f, Hz.ALTIN))
+            t.ayet?.let { x -> c.addView(hzAr(x.ar, boyAr(x.ar, 26f)).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(4)) }, LinearLayout.LayoutParams(-1, -2)); c.orta(x.meal, 17f, Hz.SOFT); c.orta("${x.kaynak} · meâlen", 13f, Hz.SOFT, false, 4) }
+            t.hadis?.let { (m, k) -> c.orta("“$m”", 17f, Hz.SOFT, ust = 12); c.orta(k, 13f, Hz.SOFT, false, 4) }
+            c.bos(); val orta = parca(); c.addView(orta, LinearLayout.LayoutParams(-1, -2))
+            fun yaz() { val s = t.soru[i % t.soru.size]; orta.orta(s.substringBefore("\n("), if (s.length > 120) 23f else 28f); if (s.contains("\n(")) orta.orta(s.substringAfter("\n(").removeSuffix(")"), 13f, Hz.SOFT, false, 8) }
+            yaz(); c.bos()
+            c.tus("Başka soru") { i++; if (t.k != "gun") Db.setFlagInt("dus_${t.k}", (i) % t.soru.size); yenile(orta) { yaz() } }
+            c.sessiz("Yazmak istiyorum") { git("yaz", t.soru[i % t.soru.size].substringBefore("\n(")) }
+            // yarım dakika kalan tefekkür etmiş sayılır; kimse saymaz, bahçede bir çiçek açar
+            handler.postDelayed({ Yol.edit { it.put("tefekkur", true) } }, 30_000L)
+        }
+        geri = { dusun() }
     }
 
     // ---------------------------------------------------------------- yaz

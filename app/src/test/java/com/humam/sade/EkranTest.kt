@@ -53,6 +53,9 @@ class EkranTest : DbTestBase() {
                 findView(h.get().window.decorView) { it.contentDescription?.endsWith("söyledikçe dokun") == true }!!.performClick(); assertEquals(once + 1, Yol.day().optInt("z0"))
                 repeat(Yol.zikirItems().size) { (findText(h.get().window.decorView, "Sonrakine geç") ?: findText(h.get().window.decorView, "Duaya geç"))!!.performClick(); idle(1500) }
                 assertTrue("sessizlik otururken açık", Db.silenceActive); findText(h.get().window.decorView, "Âmin")!!.performClick(); idle(3600); assertFalse("bitince sessizlik kalkar", Db.silenceActive); shot(h.get(), "huzur_son") }
+            if (m == "dusun") { fun de(t: String) = findText(h.get().window.decorView, t); de("Sahabe  ›")!!.let { (it.parent as View).performClick() }; idle(1300); shot(h.get(), "huzur_sahabe"); val s0 = texts(h.get().window.decorView)
+                de("Başka soru")!!.performClick(); idle(900); assertTrue("soru değişir", texts(h.get().window.decorView) != s0); idle(30_000); assertTrue(Yol.day().optBoolean("tefekkur")); h.get().onBack(); idle(1300); assertTrue(texts(h.get().window.decorView).contains("Ne düşünelim?")) }
+            if (m == "hal") { fun de(t: String) = findText(h.get().window.decorView, t); val sat = de("Bu hâlin duası  ›"); de("Başka ayet")!!.performClick(); idle(900); assertTrue("yalnız ayet değişir, sayfa yeniden kurulmaz", de("Bu hâlin duası  ›") === sat); de("Hadis")!!.performClick(); idle(900); assertTrue(de("Bu hâlin duası  ›") === sat); shot(h.get(), "huzur_hal_hadis") }
             h.pause().stop().destroy()
         }
         val hd = Robolectric.buildActivity(HedefActivity::class.java).setup().get(); idle(600); shot(hd, "hedef"); findText(hd.window.decorView, "Ailem")!!.let { (it.parent as View).performClick() }; idle(300); val sv = findView(hd.window.decorView) { it is android.widget.ScrollView } as android.widget.ScrollView; sv.scrollTo(0, 900); idle(100); shot(hd, "hedef2")

@@ -231,7 +231,7 @@ object Icerik {
             Item("Ağrı ve hastalıkta", okunus = "Elini ağrıyan yere koyup üç kez \"Bismillâh\", yedi kez: E'ûzü bi-izzetillâhi ve kudretihî min şerri mâ ecidü ve uhâzir.", anlam = "Hissettiğim ve korktuğum şeyin şerrinden Allah'ın izzetine ve kudretine sığınırım.", kaynak = "Müslim, Selâm 67 (2202)"),
             Item("Korku anında", okunus = "Allâhümme innâ nec'alüke fî nuhûrihim ve neûzü bike min şürûrihim.", anlam = "Allah'ım! Seni onların karşısına koyar, onların şerlerinden sana sığınırız.", kaynak = "Ebû Dâvûd, Vitir 30 (1537)"),
             Item("İstihare", okunus = "Allâhümme innî esteḫîruke bi-ilmik, ve estakdiruke bi-kudretik, ve es'elüke min fadlike'l-azîm. Fe inneke takdiru ve lâ akdir, ve ta'lemu ve lâ a'lem, ve ente allâmü'l-ğuyûb. Allâhümme in künte ta'lemu enne hâze'l-emra (işini söyle) hayrun lî fî dînî ve meâşî ve âkıbeti emrî, fakdurhü lî ve yessirhü lî, sümme bârik lî fîh. Ve in künte ta'lemu enne hâze'l-emra şerrun lî fî dînî ve meâşî ve âkıbeti emrî, fasrifhü annî vasrifnî anh, vakdur liye'l-hayra haysü kâne, sümme erdınî bih.",
-                anlam = "Bir işe karar verirken iki rekât namaz kılıp bu dua okunur: Allah'ım! İlminle senden hayırlısını, kudretinle güç isterim… Bu iş dinim, geçimim ve işimin sonu için hayırlıysa onu bana takdir et, kolaylaştır ve bereketli kıl; hayırlı değilse onu benden, beni ondan uzaklaştır ve hayır nerede ise onu bana takdir et, sonra beni ondan razı kıl.", kaynak = "Buhârî, Teheccüd 25 (1162)"),
+                anlam = "Bir işe karar verirken iki rekât namaz kılıp bu dua okunur: Allah'ım! İlminle senden hayırlısını, kudretinle güç isterim… Bu iş dinim, geçimim ve işimin sonu için hayırlıysa onu bana takdir et, kolaylaştır ve bereketli kıl; hayırlı değilse onu benden, beni ondan uzaklaştır ve hayır nerede ise onu bana takdir et, sonra beni ondan razı kıl.", kaynak = "Buhârî, Daavât 48 (6382)"),
         )),
         Section("Peygamberimizin duaları", "Uzun bas: dua defterine ekle, paylaş.", listOf(
             Item("En çok yaptığı dua", okunus = "Rabbenâ âtinâ fi'd-dünyâ haseneten ve fi'l-âhirati haseneten ve kınâ azâbe'n-nâr.",
@@ -344,7 +344,7 @@ object Icerik {
         "Sizin için fakirlikten korkmuyorum; dünyanın sizden öncekilere açıldığı gibi size de açılmasından, onlar gibi onda yarışmanızdan ve onları helak ettiği gibi sizi de helak etmesinden korkuyorum." to "Buhârî, Rikâk 7; Müslim, Zühd 6",
         "Dünya tatlı ve yeşildir. Allah sizi ona halef kılıp nasıl amel edeceğinize bakacaktır." to "Müslim, Zikir 99 (2742)",
         "Koyun sürüsüne salınan iki aç kurt, kişinin mala ve makama düşkünlüğünün dinine verdiği zarardan daha zararlı değildir." to "Tirmizî, Zühd 43 (2376)",
-        "Dünyaya karşı zâhid ol ki Allah seni sevsin; insanların elindekine karşı zâhid ol ki insanlar seni sevsin." to "İbn Mâce, Zühd 1 (4102)",
+        "Müslüman Müslümanın kardeşidir; ona haksızlık etmez, onu yalnız bırakmaz. Kim kardeşinin bir ihtiyacını görürse Allah da onun ihtiyacını görür." to "Buhârî, Mezâlim 3 (2442)",
         "Sizden kim sabaha bedeni sağlıklı, evinde güven içinde ve günlük yiyeceği yanında olarak çıkarsa, sanki dünya ona verilmiş gibidir." to "Tirmizî, Zühd 34 (2346)",
         "Sizden aşağıdakine bakın, üstünüzdekine bakmayın; bu, Allah'ın size verdiği nimeti küçümsememeniz için daha uygundur." to "Müslim, Zühd 9 (2963)",
         "Cennet hoşa gitmeyen şeylerle, cehennem ise nefsin arzularıyla kuşatılmıştır." to "Buhârî, Rikâk 28; Müslim, Cennet 1",

@@ -261,7 +261,7 @@ object Koc {
             }
             // mübarek gün ya da oruç akşamı varsa onun yerine geçer
             if (min in (t[5] + 45) until (23 * 60) && !fired("hzAksam") && !fired("mubarek") && !fired("orucH")) {
-                if (send(ctx, "hzAksam", false, "Yarın için ne hazırladın?", (Yol.niyet(Yol.day()).takeIf { it.isNotEmpty() }?.let { "Bugünkü niyetin: $it.\n" } ?: "") + "“Herkes baksın: yarın için önden ne gönderdi?” (Haşr 18, meâlen) Yarına tek bir niyet yaz, telefonu bırak.",
+                if (send(ctx, "hzAksam", false, "Yarın için ne hazırladın?", (Yol.niyet(Yol.day()).takeIf { it.isNotEmpty() }?.let { "Bugünkü niyetin: $it.\n" } ?: "") + "“Herkes, yarına ne hazırladığına baksın.” (Haşr 18, meâlen) Yarına tek bir niyet yaz, telefonu bırak.",
                         Intent(ctx, HuzurActivity::class.java).putExtra(HuzurActivity.M, "niyet"))) { markFired("hzAksam"); return }
             }
         }

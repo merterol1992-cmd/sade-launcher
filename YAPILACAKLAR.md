@@ -25,7 +25,7 @@
 - Büyük iş: ses kaydıyla eş not, katmanlar, el yazısında arama.
 
 ## Ahiret Yolum · yol ve bahçe (1.3.x'te geldi): kalan
-- Hocaya gösterilecek: Huzur.kt (KAPI, GECEN, GECE, hâller) ve Zikirler.kt içindeki kısa mealler, iniş anları ve hadis kaynakları (Play'e çıkmadan).
+- Hocaya gösterilecek: Huzur.kt (KAPI, GECEN, GECE, hâller) ve Zikirler.kt içindeki kısa mealler (Diyanet mealiyle ve hadis metinleriyle karşılaştırıldı, yine de hoca görmeli), iniş anları ve hadis kaynakları (Play'e çıkmadan).
 - Yıl mektubu (bir yıl sonra açılır), helalleşme listesi, dua defterinde "kabul oldu" sayfası.
 - "Dinle" için izinli hazır tilavet ve dua kayıtları.
 - Hareketli anlatım (?) eski sayfayı gösteriyor; yeni görünüm için çizilecek.

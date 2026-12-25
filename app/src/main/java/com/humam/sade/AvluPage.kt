@@ -50,9 +50,9 @@ object Avlu {
     val kaybolur: Boolean get() = Db.flag("yvKaybol", true)
     val ayetGecer: Boolean get() = Db.flag("yvAyet", true)
     val oneri: Boolean get() = Db.flag("yvOneri", true)
-    /** Alttaki simgeler: en çok dördü seçilir, sonuncusu hep "Diğer" */
-    val SIMGE = linkedMapOf("otur" to "Otur", "dua" to "Dua", "kuran" to "Kur'an", "gece" to "Gece namazı", "dinle" to "Dinle", "dusun" to "Düşün", "yaz" to "Yaz", "kitap" to "Kitap", "hedef" to "Hedefim", "diger" to "Diğer")
-    fun simgeler(): List<String> = Db.flagStr("yvSimge").ifEmpty { "otur,dua,kuran" }.split(',').filter { it in SIMGE && it != "diger" }.take(4)
+    /** Alttaki simgeler: en çok yedi seçilir. İlk üçü ve "Diğer" altta, kalanı üst sırada */
+    val SIMGE = linkedMapOf("otur" to "Otur", "dua" to "Dua", "kuran" to "Kur'an", "dusun" to "Düşün", "yaz" to "Yaz", "dinle" to "Dinle", "hedef" to "Hedefim", "gece" to "Gece", "kitap" to "Kitap", "diger" to "Diğer")
+    fun simgeler(): List<String> = Db.flagStr("yvSimge").ifEmpty { "otur,dua,kuran,dusun,yaz,dinle,hedef" }.split(',').filter { it in SIMGE && it != "diger" }.take(7)
     fun simgeYaz(l: List<String>) = Db.setFlagStr("yvSimge", l.joinToString(",").ifEmpty { "-" })
     fun cizim(k: String) = when (k) { "dusun" -> "fikir"; "yaz" -> "pen"; "hedef" -> "yol"; else -> k }
     /** İçinde bulunulan farz vakti (0 sabah … 4 yatsı); güneşle öğle arasında yok */
@@ -221,11 +221,11 @@ class AvluPage(private val a: Activity) : YolSayfa {
         soru()
     }
 
-    private fun simgeler(c: LinearLayout) = c.addView(LinearLayout(a).apply {
-        for (k in Avlu.simgeler() + "diger") addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumHeight = a.dp(66); val ad = Avlu.SIMGE[k] ?: k; contentDescription = ad
-            addView(android.widget.ImageView(a).apply { setImageDrawable(ToolIcon(a, Avlu.cizim(k)).apply { color = Hz.INK }) }, LinearLayout.LayoutParams(a.dp(26), a.dp(26)))
-            addView(a.hz(ad, 13.5f, Hz.SOFT).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, a.dp(5), 0, 0) }); setOnClickListener { Avlu.yap(a, k) } }, LinearLayout.LayoutParams(0, -2, 1f))
-    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(4) })
+    private fun simgeler(c: LinearLayout) { val l = Avlu.simgeler(); for (sira in listOf(l.drop(3), l.take(3) + "diger")) if (sira.isNotEmpty()) c.addView(LinearLayout(a).apply {
+        for (k in sira) addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumHeight = a.dp(60); val ad = Avlu.SIMGE[k] ?: k; contentDescription = ad
+            addView(android.widget.ImageView(a).apply { setImageDrawable(ToolIcon(a, Avlu.cizim(k)).apply { color = Hz.INK }) }, LinearLayout.LayoutParams(a.dp(25), a.dp(25)))
+            addView(a.hz(ad, 13.5f, Hz.SOFT).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, a.dp(4), 0, 0) }); setOnClickListener { Avlu.yap(a, k) } }, LinearLayout.LayoutParams(0, -2, 1f))
+    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(2) }) }
 
     // ---------------------------------------------------------------- kapı: girerken karşılayan ayet
 

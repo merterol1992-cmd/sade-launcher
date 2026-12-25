@@ -19,7 +19,7 @@ object Konusma {
     /** "Dayanabilirim" diyene: kısa, sakin, tatmin edici */
     private val DAYAN = listOf(
         "Allah sabredenlerle beraberdir. — Bakara 2/153",
-        "Zorlukla beraber bir kolaylık vardır. — İnşirah 94/5",
+        "Şüphesiz ki zorlukla beraber bir kolaylık vardır. — İnşirah 94/6",
         "Amellerin Allah katında en sevimlisi, az da olsa devamlı olanıdır. — Buhârî, Rikâk 18",
         "Kim sabretmeye çalışırsa Allah ona sabır verir. — Buhârî, Zekât 50",
         "Allah kimseye gücünün yetmeyeceği bir yük yüklemez. — Bakara 2/286",

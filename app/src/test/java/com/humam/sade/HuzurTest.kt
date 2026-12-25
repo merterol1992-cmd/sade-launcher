@@ -10,7 +10,7 @@ class HuzurTest : DbTestBase() {
     /** Ayetlerin Arapçası uygulamanın mushafıyla harfi harfine aynı olmalı */
     @Test fun ayetlerMushaftan() {
         Quran.load(ctx)
-        val l = Huzur.KAPI + Huzur.GECEN + Huzur.GECE + Huzur.HAL.flatMap { it.ayet }
+        val l = Huzur.KAPI + Huzur.GECEN + Huzur.GECE + Huzur.HAL.flatMap { it.ayet } + Huzur.TEFEKKUR.mapNotNull { it.ayet }
         for (a in l) { val b = Quran.sures[a.sure - 1].start; val tam = (a.no..maxOf(a.no, a.son)).joinToString(" ") { Quran.ar[b + it - 1] }; assertTrue("${a.kaynak}: ${a.ar}", tam.contains(a.ar)); assertTrue(a.meal.isNotBlank()) }
         assertTrue(l.size >= 35); for (h in Huzur.HAL) { assertTrue(h.hadis.all { it.second.isNotBlank() }); assertTrue("${h.ad}: en az üç çözüm", h.yap.size >= 3) }
         for (v in 0..4) assertEquals(Huzur.HAL.size, Huzur.haller(v).distinct().size)
@@ -21,6 +21,10 @@ class HuzurTest : DbTestBase() {
         for (t in b) { val d = Huzur.dualar(listOf(t)).singleOrNull(); assertNotNull(t, d); assertTrue(t, d!!.kaynak.isNotBlank() && d.anlam.isNotBlank()) }
         assertEquals(Huzur.HAL.map { it.k }.toSet(), Huzur.HAL_DUA.keys); assertEquals(Huzur.HAL.map { it.k }.toSet(), Huzur.HAL_ZIKIR.keys); assertTrue(Huzur.KONU_DUA.keys.all { k -> Huzur.DUA.any { it.ad == k } })
         for (z in Huzur.HAL_ZIKIR.values) assertNotNull(z, Zikirler.bul(z)); for (z in Zikirler.LIST) { assertFalse(z.ad, z.ad.contains('=')); assertNotNull(z.ad, DuaAr.zikirOf(z.ad)); assertTrue(z.kaynak.isNotBlank()) }
+    }
+    @Test fun tefekkurKonulari() {
+        assertTrue(Huzur.TEFEKKUR.size >= 12); assertEquals(Huzur.TEFEKKUR.size, Huzur.TEFEKKUR.map { it.k }.distinct().size)
+        for (t in Huzur.TEFEKKUR) { assertTrue(t.ad, t.soru.size >= 6 && t.soru.distinct().size == t.soru.size && t.soru.all { it.contains('?') }); assertTrue("${t.ad}: başında ayet ya da hadis", t.ayet != null || t.hadis != null) }
     }
     @Test fun zikirEkleCikar() {
         Yol.init(ctx); temiz(); Yol.setText("zikir", "Estağfirullah = 2\nSalavat = 3")
