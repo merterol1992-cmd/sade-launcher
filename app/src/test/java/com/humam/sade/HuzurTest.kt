@@ -62,8 +62,15 @@ class HuzurTest : DbTestBase() {
         Avlu.halKipYaz(4); temizle(); assertFalse(Avlu.halSorulsun(0)); Db.setFlagStr("yvHalSor", "20200101|0,1,2,3,4"); Avlu.halKipYaz(1); assertTrue("ertesi gün yeniden sorar", Avlu.halSorulsun(0))
     }
     @Test fun anaEkranTusu() {
-        val y = MainActivity.P_YOL; val h = MainActivity.P_HOME
-        assertEquals(h, MainActivity.evTusu(false, false, y)); assertEquals("başka uygulamadan", y, MainActivity.evTusu(true, false, y)); assertEquals(y, MainActivity.evTusu(true, false, h)); assertEquals("oradayken basınca uygulamalar", h, MainActivity.evTusu(true, true, y)); assertEquals(y, MainActivity.evTusu(true, true, h))
+        val y = MainActivity.P_YOL; val h = MainActivity.P_HOME; val g = MainActivity.P_TASKS
+        assertEquals(h, MainActivity.evTusu(-1, false, y)); assertEquals("başka uygulamadan", y, MainActivity.evTusu(y, false, y)); assertEquals(y, MainActivity.evTusu(y, false, h)); assertEquals("oradayken basınca uygulamalar", h, MainActivity.evTusu(y, true, y)); assertEquals(y, MainActivity.evTusu(y, true, h)); assertEquals(g, MainActivity.evTusu(g, false, h))
+        assertEquals("standart: eskisi gibi", Gestures.NONE, Gestures.action(Gestures.HOME)); Db.setFlag("ilkYol", true); assertEquals("1.3.24'te seçen korunur", Gestures.PAGE + y, Gestures.action(Gestures.HOME)); Db.setFlag("ilkYol", false)
+        val o = Gestures.homeOptions().map { it.first }; assertFalse("uygulama açan ya da kilitleyen iş yok", Gestures.APP in o || Gestures.LOCK in o || Gestures.CAMERA in o); assertEquals(o.size, o.distinct().size)
+        for (k in o) { Gestures.set(Gestures.HOME, k); assertNotEquals("?", Gestures.label(ctx, Gestures.HOME)) }; Gestures.set(Gestures.HOME, Gestures.NONE)
+    }
+    @Test fun oncekiTemayaDonus() {
+        Db.theme = 4; Db.favStyleRaw = 2; temaSec(Look.BAHCE); assertTrue(Look.bahce && Look.wall && !Look.light); assertEquals(4 to 2, oncekiTema()); val (t, f) = oncekiTema()!!; temaSec(t, f); assertEquals(4, Db.theme); assertEquals(2, Db.favStyleRaw); assertEquals(Look.BAHCE, oncekiTema()!!.first)
+        assertEquals("her temanın adı ve rengi var", Look.BAHCE + 1, Look.THEMES.size); Db.theme = 0; Db.favStyleRaw = -1
     }
     @Test fun namazSorusununVakti() {
         val t = intArrayOf(409, 501, 791, 938, 1061, 1149); assertEquals(listOf(4, 0, null, 1, 2, 3, 4), listOf(100, 450, 600, 800, 1000, 1100, 1300).map { Avlu.vakitNo(it, t) })

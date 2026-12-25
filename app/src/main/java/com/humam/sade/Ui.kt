@@ -27,7 +27,10 @@ object Look {
         "Daktilo" to "monospace"
     )
     val SIZES = arrayOf("Küçük", "Normal", "Büyük")
-    val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık", "Bahar", "Bahar açık", "Çerçeve", "Canlı")
+    val THEMES = arrayOf("Siyah", "Beyaz", "Renkli koyu", "Renkli açık", "Bahar", "Bahar açık", "Çerçeve", "Canlı", "Bahçe")
+    /** Bahçe: Ahiret Yolum'un manzarası bütün sayfaların arkasında (Canlı'nın cam kartlarıyla) */
+    const val BAHCE = 8
+    val bahce: Boolean get() = Db.theme == BAHCE
 
     /** Renkli temalarda uygulama ikonları gösterilir. */
     val icons: Boolean get() = when (Db.flagInt("iconMode")) { 1 -> true; 2 -> false; else -> Db.theme >= 2 }
@@ -37,7 +40,7 @@ object Look {
     /** Çerçeve teması: kartın içi koyu kalır, yalnızca çerçevesi alanın renginde (tanıtım ekranındaki gibi) */
     val frame: Boolean get() = Db.theme == 6
     /** Canlı tema: renk geçişli ya da fotoğraflı arka plan, cam gibi yarı saydam kartlar */
-    val wall: Boolean get() = Db.theme == 7
+    val wall: Boolean get() = Db.theme == 7 || Db.theme == BAHCE
     /** Özel tasarım: Ayarlar › Tema'dan açılır; açıkken kartlara dokununca renk değişir, basılı tutunca seçilir */
     val paintMode: Boolean get() = colored && Db.flag("designMode")
 
@@ -123,7 +126,7 @@ object Look {
     var scale = 1f
     var dialogTheme = R.style.PencereKoyu
     /** Pencere ve alttan açılan menülerin zemini */
-    val pane get() = if (light) Color.WHITE else Color.rgb(22, 22, 24)
+    val pane get() = if (light) Color.WHITE else if (bahce) Color.rgb(16, 32, 28) else Color.rgb(22, 22, 24)
     var card = Color.rgb(20, 20, 20)
     /** Yalnızca ayarlarda "açık" durumunu göstermek için. */
     var accent = Color.rgb(77, 141, 255)
@@ -167,6 +170,12 @@ object Look {
                 card = Color.argb(80, 10, 12, 24); cardStroke = Color.argb(60, 255, 255, 255)
                 accent = Color.rgb(130, 190, 255)
             }
+            BAHCE -> { // Bahçe: manzaranın renkleri; kartlar yarı saydam
+                bg = Hz.KOYU; fg = Hz.INK
+                gray = Color.rgb(211, 207, 192); dim = Color.rgb(138, 148, 136)
+                card = Color.argb(118, 8, 21, 18); cardStroke = Color.argb(58, 246, 239, 226)
+                accent = Hz.ALTIN
+            }
             6 -> { // Çerçeve: koyu zemin, gri-siyah kart, renkli çerçeve
                 bg = Color.rgb(10, 10, 12); fg = Color.rgb(238, 239, 242)
                 gray = Color.rgb(150, 153, 162); dim = Color.rgb(70, 72, 80)
@@ -188,7 +197,7 @@ object Look {
     @Suppress("DEPRECATION")
     fun applyWindow(a: Activity) {
         val w = a.window
-        if (wall) w.decorView.background = Wall.drawable(a) else w.decorView.setBackgroundColor(bg)
+        if (wall) w.decorView.background = Wall.zemin(a) else w.decorView.setBackgroundColor(bg)
         if (android.os.Build.VERSION.SDK_INT < 35) {
             w.statusBarColor = if (wall) Color.TRANSPARENT else bg
             w.navigationBarColor = if (wall) Color.TRANSPARENT else bg
@@ -642,12 +651,14 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
             T(0xFF111217.toInt(), 0xFF1F2530.toInt(), 0xFFF0F1F5.toInt(), 0xFF9EA2AF.toInt(), 0xFF78AFF5.toInt()),
             T(0xFFFAF8F5.toInt(), 0xFFEEF7F1.toInt(), 0xFF1E1E24.toInt(), 0xFF666672.toInt(), 0xFF4076D6.toInt()),
             T(0xFF0A0A0C.toInt(), 0xFF16171A.toInt(), 0xFFEEEFF2.toInt(), 0xFF9699A2.toInt(), 0xFF78AFF5.toInt()),
-            T(0xFF2B4FB8.toInt(), 0x500A0C18, 0xFFFFFFFF.toInt(), 0xFFCDD2DE.toInt(), 0xFF82BEFF.toInt())
+            T(0xFF2B4FB8.toInt(), 0x500A0C18, 0xFFFFFFFF.toInt(), 0xFFCDD2DE.toInt(), 0xFF82BEFF.toInt()),
+            T(Hz.KOYU, 0x76081512, Hz.INK, 0xFFD3CFC0.toInt(), Hz.ALTIN)
         )
         val dots = intArrayOf(0xFFE87084.toInt(), 0xFFF0A550.toInt(), 0xFFA082EC.toInt())
         val grid = android.widget.LinearLayout(this@themeGrid).apply { orientation = android.widget.LinearLayout.VERTICAL }
         var row: android.widget.LinearLayout? = null
-        ts.forEachIndexed { i, t ->
+        // Bahçe ilk sırada, tek başına ve geniş; sonra ikişer ikişer eskiler
+        for (i in listOf(Look.BAHCE) + (0 until Look.BAHCE)) { val t = ts[i]; val genis = i == Look.BAHCE
             if (i % 2 == 0) {
                 row = android.widget.LinearLayout(this@themeGrid).apply { orientation = android.widget.LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, dp(6)) }
                 grid.addView(row)
@@ -657,10 +668,10 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
                 orientation = android.widget.LinearLayout.VERTICAL
                 setPadding(dp(14), dp(14), dp(14), dp(12))
                 val frameD = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(16).toFloat(); setColor(if (i == 7) 0 else t.bg)
+                    cornerRadius = dp(16).toFloat(); setColor(if (i >= 7) 0 else t.bg)
                     setStroke(dp(if (sel) 3 else 1), if (sel) Look.accent else Look.cardStroke)
                 }
-                background = if (i == 7) android.graphics.drawable.LayerDrawable(arrayOf(roundWall(Wall.preview(this@themeGrid, Wall.preset), dp(16).toFloat()), frameD)) else frameD
+                background = if (genis) android.graphics.drawable.LayerDrawable(arrayOf(roundWall(BahceZemin.ornek(this@themeGrid), dp(16).toFloat()), frameD)) else if (i == 7) android.graphics.drawable.LayerDrawable(arrayOf(roundWall(Wall.preview(this@themeGrid, Wall.preset), dp(16).toFloat()), frameD)) else frameD
                 setOnClickListener { buzz(); onPick(i) }
             }
             cell.addView(android.widget.TextView(this@themeGrid).apply { text = "09:24"; textSize = 26f; typeface = Look.thin; setTextColor(t.fg) })
@@ -670,25 +681,30 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = dp(8).toFloat(); setColor(t.card)
                     if (i == 6) setStroke(dp(2), Look.SWATCH[1].second)
-                    if (i == 7) setStroke(dp(1), 0x40FFFFFF)
+                    if (i >= 7) setStroke(dp(1), 0x40FFFFFF)
                 }
             }
             val dd = if (i >= 4) Look.SWATCH.take(5).map { it.second }.toIntArray() else dots
             if (i >= 2) for (c in dd) bar.addView(android.view.View(this@themeGrid).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) }
             }, android.widget.LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(5) })
-            bar.addView(android.widget.TextView(this@themeGrid).apply { text = if (i == 7) "renkli" else if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
+            bar.addView(android.widget.TextView(this@themeGrid).apply { text = if (genis) "manzara" else if (i == 7) "renkli" else if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
             cell.addView(bar, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             cell.addView(android.widget.TextView(this@themeGrid).apply {
                 text = (if (sel) "● " else "") + Look.THEMES[i]
                 textSize = 14f; setTextColor(if (sel) t.accent else t.fg); setPadding(0, dp(10), 0, 0)
             })
             row!!.addView(cell, android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (i % 2 == 0) rightMargin = dp(6) else leftMargin = dp(6)
+                if (genis) Unit else if (i % 2 == 0) rightMargin = dp(6) else leftMargin = dp(6)
             })
         }
     return grid
 }
+
+/** Tema değiştirir; öncekini saklar ki tek dokunuşla dönülebilsin */
+fun temaSec(i: Int, fav: Int = -1) { Db.setFlagStr("oncekiTema", "${Db.theme}|${Db.favStyleRaw}"); Db.theme = i; Db.favStyleRaw = fav }
+/** (tema, favori görünümü); hiç değiştirilmediyse null */
+fun oncekiTema(): Pair<Int, Int>? = Db.flagStr("oncekiTema").split('|').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 && it[0] in Look.THEMES.indices && it[0] != Db.theme }?.let { it[0] to it[1] }
 
 /** Önizleme için yuvarlatılmış köşeli arka plan */
 fun roundWall(d: android.graphics.drawable.Drawable, r: Float): android.graphics.drawable.Drawable = object : android.graphics.drawable.Drawable() {

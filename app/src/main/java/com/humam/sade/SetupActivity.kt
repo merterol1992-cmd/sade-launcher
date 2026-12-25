@@ -580,7 +580,7 @@ class SetupActivity : BaseActivity() {
         label2("Görünümünü seç")
         body.addView(themeGrid { i ->
             if (Db.theme != i) {
-                Db.theme = i; Db.favStyleRaw = -1
+                temaSec(i)
                 intent.putExtra("start", idx)
                 recreate()
             }

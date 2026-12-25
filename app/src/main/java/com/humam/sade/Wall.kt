@@ -136,6 +136,9 @@ object Wall {
         override fun getOpacity(): Int = PixelFormat.OPAQUE
     }
 
+    /** Seçili temanın zemini: Canlı'da seçilen arka plan, Bahçe'de manzara */
+    fun zemin(ctx: Context): Drawable = if (Look.bahce) BahceZemin.drawable(ctx) else drawable(ctx)
+
     /** Ayarlardaki küçük önizleme kartı için */
     fun preview(ctx: Context, p: Int): Drawable = drawable(ctx, p)
 }
@@ -143,10 +146,10 @@ object Wall {
 /** Ekranın kök görünümü: Canlı temada arka planı pencere çizer, kök saydam kalır */
 fun android.view.View.rootBg(opaque: Boolean = false) {
     if (!Look.wall) setBackgroundColor(Look.bg)
-    else if (opaque) background = Wall.drawable(context)
+    else if (opaque) background = Wall.zemin(context)
     else setBackgroundColor(Color.TRANSPARENT)
 }
 
 /** Ana ekran yeniden çizilsin mi: arka plan ayarları */
-fun Wall.stamp(ctx: Context): String = "$preset/$dim/$blur/" + java.io.File(ctx.filesDir, "wall.jpg").lastModified()
+fun Wall.stamp(ctx: Context): String = (if (Look.bahce) "b${BahceZemin.los}/" else "") + "$preset/$dim/$blur/" + java.io.File(ctx.filesDir, "wall.jpg").lastModified()
 

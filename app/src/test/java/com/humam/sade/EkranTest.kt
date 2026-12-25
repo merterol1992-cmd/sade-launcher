@@ -84,6 +84,17 @@ class EkranTest : DbTestBase() {
         Avlu.iceriden = false; y.refresh(); idle(1500); assertTrue("her girişte karşılar", findText(a.window.decorView, "Kapı") != null); shot(a, "avlu_karsila"); idle(5000); assertTrue("kendiliğinden kapanır", findText(a.window.decorView, "Kapı") == null); idle(1500)
         findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(5000); shot(a, "avlu_ayet"); assertTrue("ayet geçer", texts(y.view).contains("meâlen")); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(800); assertTrue(texts(y.view).contains("Otur"))
     }
+    /** Bahçe teması: ana ekran, öteki sayfalar, bekleme ekranı ve tema seçimi */
+    @Test fun bahceTemasi() {
+        prepare(); Yol.init(ctx); Db.theme = Look.BAHCE; Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true)
+        try {
+            val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(600); shot(m, "bahce_ana"); assertTrue(BahceZemin.cizilen in 0..4)
+            for ((k, ad) in listOf(MainActivity.P_TASKS to "gorev", MainActivity.P_TODAY to "bugun", MainActivity.P_KURAN to "kuran")) { m.goLogical(k); idle(900); shot(m, "bahce_$ad") }
+            val g = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false).putExtra("full", true)).setup().get(); idle(1500); shot(g, "bahce_bekleme")
+            val s = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "look")).setup().get(); idle(400); shot(s, "bahce_ayar"); assertTrue(findText(s.window.decorView, "● Bahçe") != null)
+        } finally { Db.theme = 0 }
+        val e = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "look")).setup().get(); idle(300); assertTrue("eski temalar duruyor", findText(e.window.decorView, "● Siyah") != null && findText(e.window.decorView, "Canlı") != null)
+    }
     @Test fun planSayfasi() {
         prepare(); Yol.init(ctx); Db.setFlagStr("planTaslak", ""); Hedef.koy("rab", "yil", "Her gün Kur'an okumak"); Hedef.koy("aile", "yil", "Sofrada telefonsuz bir ev")
         val c = Robolectric.buildActivity(PlanYazActivity::class.java).setup(); val a = c.get(); idle(500); shot(a, "plan_1")

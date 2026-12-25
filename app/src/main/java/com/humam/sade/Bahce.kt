@@ -123,6 +123,15 @@ class BahceView(ctx: Context) : View(ctx) {
     }
     private var hMax = 0
 
+    /** Tema zemini için durağan manzara (hareket ve çiçek yok; öndeki ağaçlar dahil) */
+    fun resim(w: Int, h: Int, v: Int, olcek: Float = 0.7f): Bitmap {
+        vakit = v; hMax = h; k = maxOf(w / 400f, h / 860f); ox = (w - 400 * k) / 2; oy = h - 860 * k
+        val b = Bitmap.createBitmap((w * olcek).toInt().coerceAtLeast(1), (h * olcek).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(b); c.scale(olcek, olcek); c.translate(ox, oy); c.scale(k, k); sabit(c)
+        hurma(c, 66f, 560f, 120f, KOYU2); selvi(c, 28f, 566f, 112f, KOYU2); selvi(c, 6f, 572f, 90f, KOYU2); nar(c, 330f, 590f, 96f, KOYU2, true); selvi(c, 378f, 582f, 130f, KOYU2)
+        return b
+    }
+
     private fun yap(w: Int, h: Int): Bitmap {
         val s = 0.7f; val b = Bitmap.createBitmap((w * s).toInt().coerceAtLeast(1), (h * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val c = Canvas(b); c.scale(s, s); c.translate(ox, oy); c.scale(k, k); sabit(c); return b
@@ -231,6 +240,43 @@ class BahceView(ctx: Context) : View(ctx) {
     private inline fun agac(c: Canvas, x: Float, y: Float, d: Float, f: () -> Unit) { c.save(); c.rotate(d, x, y); f(); c.restore() }
     override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) uyan() }
     override fun onDetachedFromWindow() { removeCallbacks(kare); bekliyor = false; bmp = null; eski = null; super.onDetachedFromWindow() }
+}
+
+/**
+ * "Bahçe" teması: Ahiret Yolum'un manzarası bütün uygulamanın arkasında, vakte göre değişir ama durur.
+ * Ana ekranda loş, öteki sayfalarda ve bekleme ekranında daha koyu; asıl canlı hâli yalnız Ahiret Yolum'dadır.
+ */
+object BahceZemin {
+    private var bmp: Bitmap? = null; private var iz = ""
+    /** Pencereye en son çizilen vakit: ana ekrana dönünce değiştiyse yenilenir */
+    var cizilen = -1; private set
+    /** Ana ekranın karartması 0..80 (%); öteki sayfalar bunun üstüne koyulaşır */
+    var los: Int
+        get() = Db.flagInt("bahceLos").let { if (it == 0) 34 else it - 1 }.coerceIn(0, 80)
+        set(v) = Db.setFlagInt("bahceLos", v.coerceIn(0, 80) + 1)
+    private fun resim(c: Context, w: Int, h: Int, v: Int): Bitmap { val k = "$w/$h/$v"; bmp?.let { if (iz == k && !it.isRecycled) return it }; return BahceView(c.applicationContext).resim(w, h, v).also { bmp = it; iz = k } }
+    /** 0..1 karartma: ana ekran kişinin seçtiği kadar, diğerleri okunacak kadar koyu */
+    fun karart(c: Context): Float = if (c is MainActivity) los / 100f else maxOf(.70f, los / 100f)
+    fun drawable(c: Context, koyu: Float = karart(c)): android.graphics.drawable.Drawable { val v = runCatching { Vakit.simdi() }.getOrDefault(2); if (c is MainActivity) cizilen = v; return Zemin(c, v, koyu, false) }
+    /** Ayarlardaki küçük örnek */
+    fun ornek(c: Context): android.graphics.drawable.Drawable = Zemin(c, 4, .10f, true)
+
+    private class Zemin(val c: Context, val v: Int, val koyu: Float, val kucuk: Boolean) : android.graphics.drawable.Drawable() {
+        private val p = Paint(Paint.FILTER_BITMAP_FLAG); private val r = android.graphics.Rect(); private var kendi: Bitmap? = null
+        override fun draw(cv: Canvas) {
+            val b = bounds; if (b.isEmpty) return
+            if (kucuk) { val m = kendi ?: BahceView(c.applicationContext).resim(b.width(), b.height() * 2, v, 1f).also { kendi = it }; cv.drawBitmap(m, android.graphics.Rect(0, m.height * 3 / 10, m.width, m.height * 8 / 10), b, p) }
+            else {
+                // pencere klavyeyle ya da çubuklarla küçülse de manzara ezilmesin: ekranın tamamına göre çizilir, alttan hizalanır
+                val dm = c.resources.displayMetrics; val h = maxOf(b.height(), dm.heightPixels); val m = resim(c, b.width(), h, v)
+                r.set(b.left, b.top, b.right, b.top + h); cv.save(); cv.clipRect(b); cv.drawBitmap(m, null, r, p); cv.restore()
+            }
+            val a = (koyu * 255).toInt().coerceIn(0, 255); p.color = Color.argb(a, 7, 17, 15); cv.drawRect(b, p); p.color = Color.BLACK
+        }
+        override fun setAlpha(a: Int) {}
+        override fun setColorFilter(f: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
+    }
 }
 
 /** Nefes alan ışık: oturma, dua ve dinleme ekranlarının ortasında; dokununca bir an parlar */

@@ -135,7 +135,7 @@ class MainActivity : BaseActivity() {
         themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}"
         root.removeAllViews(); duzenV = null
         root.rootBg()
-        val keepKind = if (::pager.isInitialized) kindAt(pager.page) else if (Db.flag("ilkYol") && Db.flag("setupDone")) P_YOL else P_HOME
+        val keepKind = if (::pager.isInitialized) kindAt(pager.page) else Gestures.action(Gestures.HOME).let { if (it >= Gestures.PAGE && Db.flag("setupDone")) it - Gestures.PAGE else P_HOME }
         home = buildHome()
         tasksPage = TasksPage(this)
         todayPage = TodayPage(this)
@@ -344,6 +344,8 @@ class MainActivity : BaseActivity() {
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
+        // vakit değiştiyse arkadaki manzara da değişir (sayfalar yeniden kurulmaz)
+        if (Look.bahce && BahceZemin.cizilen != Vakit.simdi()) { Look.applyWindow(this); sahneAyar(pager.page) }
         refreshHome()
         refreshPage(pager.page)
         Yol.scheduleEzan(this)
@@ -514,9 +516,10 @@ class MainActivity : BaseActivity() {
         closeDrawer()
         boardEditors.forEach { it.dismissPopups() }
         val tus = intent?.hasExtra(EXTRA_PAGE) != true && intent?.getBooleanExtra(EXTRA_EV, false) != true
-        val p = if (tus && ::pager.isInitialized) evTusu(Db.flag("ilkYol") && phys(P_YOL) >= 0, onde, slots.getOrNull(pager.page)?.kind ?: P_HOME) else intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
+        val p = if (tus && ::pager.isInitialized) evTusu(Gestures.action(Gestures.HOME).let { if (it >= Gestures.PAGE && phys(it - Gestures.PAGE) >= 0) it - Gestures.PAGE else -1 }, onde, slots.getOrNull(pager.page)?.kind ?: P_HOME) else intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
         duzenKapat()
         if (::pager.isInitialized) { goLogical(p); focusSec(p, intent) }
+        if (tus && !onde) when (Gestures.action(Gestures.HOME)) { Gestures.APPS -> openDrawer(); Gestures.SEARCH -> openDrawer(web = true) }
         if (intent?.getBooleanExtra(EXTRA_EV, false) == true) { intent.removeExtra(EXTRA_EV); duzenAc() }
     }
 
@@ -588,9 +591,17 @@ class MainActivity : BaseActivity() {
                 }
             }
         }
+        slots.forEachIndexed { i, s -> pager.strip.getChildAt(i)?.let { zeminle(it, s.kind) } }
         if (pager.width > 0) pager.requestLayout()
         pager.post { pager.relayoutPages() }
         updateDots()
+    }
+
+    /** Bahçe teması: görev, Bugün ve kart sayfalarında manzara iyice koyulaşır; Kur'an, kitap ve panoda düz zemin (okurken dikkat dağılmasın) */
+    private fun zeminle(v: View, kind: Int) {
+        val c = if (!Look.bahce) null else when (kind) { P_TASKS, P_TODAY, P_KART -> android.graphics.Color.argb(150, 7, 17, 15); P_KURAN, P_OKU, P_PANO -> Look.bg; else -> null }
+        if (c != null) { v.background = android.graphics.drawable.ColorDrawable(c); v.setTag(R.id.bahce_zemin, true) }
+        else if (v.getTag(R.id.bahce_zemin) == true) { v.setTag(R.id.bahce_zemin, null); v.background = null }
     }
 
     private fun addBoardPage(): View = LinearLayout(this).apply {
@@ -1843,8 +1854,8 @@ class MainActivity : BaseActivity() {
     }
 
     companion object {
-        /** Ana ekran tuşu nereye: ana sayfa Ahiret Yolum seçildiyse önce oraya, oradayken basılınca uygulamaların ekranına */
-        fun evTusu(ilkYol: Boolean, onde: Boolean, sayfa: Int): Int = if (ilkYol && !(onde && sayfa == P_YOL)) P_YOL else P_HOME
+        /** Ana ekran tuşu nereye: önce seçilen sayfa (hedef; -1 yok), oradayken basılınca uygulamaların ekranı */
+        fun evTusu(hedef: Int, onde: Boolean, sayfa: Int): Int = if (hedef >= 0 && !(onde && sayfa == hedef)) hedef else P_HOME
         const val EXTRA_PAGE = "page"
         const val EXTRA_EV = "evDuzen"
         const val EXTRA_SEC = "sec"

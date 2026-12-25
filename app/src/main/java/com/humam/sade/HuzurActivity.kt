@@ -178,7 +178,7 @@ class HuzurActivity : BaseActivity() {
         if (nz) c.satir("Kaza ve namaz ayarları", if (Yol.kazaMode != 2) "Kaza kendiliğinden yazılıyor" else "Kaza kendiliğinden yazılmıyor") { NamazAyar.menu(this) { duzen() } }
         c.satir("Karşılayan ayet", listOf("Sayfaya her girişte", "Günde bir kez", "Kapalı")[Avlu.kapiModu]) { choose("Karşılayan ayet", listOf("Sayfaya her girişte", "Günde bir kez", "Kapalı")) { Db.setFlagInt("yvKapi", it); duzen() } }
         c.satir("Hâlimi sor", Avlu.HAL_SOR[Avlu.halKip]) { choose("Kalbin nasıl, diye ne sıklıkla sorayım?\nSormadığım zaman ortada bir ayet durur.", Avlu.HAL_SOR) { Avlu.halKipYaz(it); duzen() } }
-        anahtar("Ana sayfam bu olsun", "Ana ekran tuşu önce buraya getirir; bir daha basınca uygulamalarının olduğu ekran gelir", Db.flag("ilkYol")) { Db.setFlag("ilkYol", !Db.flag("ilkYol")); duzen() }
+        anahtar("Ana sayfam bu olsun", "Ana ekran tuşu önce buraya getirir; bir daha basınca uygulamalarının olduğu ekran gelir", Gestures.action(Gestures.HOME) == Gestures.PAGE + MainActivity.P_YOL) { if (Gestures.action(Gestures.HOME) == Gestures.PAGE + MainActivity.P_YOL) { Gestures.set(Gestures.HOME, Gestures.NONE); Db.setFlag("ilkYol", false); duzen() } else Gestures.homeSec(this, Gestures.PAGE + MainActivity.P_YOL) { duzen() } }
         bayrak("Yazılar kendiliğinden çekilsin", "Sekiz saniye dokunmayınca. Boş yere dokunmak da çeker", "yvKaybol")
         bayrak("Geçen ayetler", "Yazılar çekilince bahçenin üstünden", "yvAyet")
         bayrak("Haftalık öneri", "Planına sırası gelince tek adım", "yvOneri")

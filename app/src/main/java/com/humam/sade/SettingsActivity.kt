@@ -994,7 +994,16 @@ class SettingsActivity : PageActivity() {
 
         section("Tema")
         themePicker()
-        if (Look.wall) wallPicker()
+        if (Look.bahce) {
+            section("Bahçe")
+            col.addView(label("Ana ekranda loşluk: %${BahceZemin.los}", 15f))
+            col.addView(android.widget.SeekBar(this).apply { max = 80; progress = BahceZemin.los
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: android.widget.SeekBar?, v: Int, u: Boolean) {}
+                    override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+                    override fun onStopTrackingTouch(s: android.widget.SeekBar?) { BahceZemin.los = progress; recreate() } }) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+            note("Yazılar zor okunuyorsa artır. Öteki sayfalar zaten daha koyudur.")
+        } else if (Look.wall) wallPicker()
 
         section("Ana ekran")
         action("Ana ekranı düzenle  ›", 17f) { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_EV, true)) }
@@ -1014,11 +1023,11 @@ class SettingsActivity : PageActivity() {
 
         section("Sayfalar")
         note("Ana ekrandan sağa sola kaydırınca sırayla bu sayfalar gelir. Oklarla sırayı değiştir, anahtarla gizle. Ana ekran hep açık.")
-        if (Db.featYol) toggle("Ana ekran tuşu önce Ahiret Yolum'a getirsin", Db.flag("ilkYol")) { Db.setFlag("ilkYol", it) }
         pagesBox = box()
         renderPages()
 
         section("Hareketler (ana ekranda)")
+        action("Ana ekran tuşuna basınca: ${Gestures.label(this, Gestures.HOME)}  ›", 17f) { val o = Gestures.homeOptions(); choose("Ana ekran tuşu önce nereye getirsin?\nOradayken bir daha basınca uygulamalarının olduğu ekran gelir.", o.map { it.second }) { Gestures.homeSec(this, o[it].first) { recreate() } } }
         for ((g, n) in Gestures.GESTURE_NAMES) {
             action("$n: ${Gestures.label(this, g)}  ›", 17f) { pickGesture(g, n) }
         }
@@ -1100,9 +1109,16 @@ class SettingsActivity : PageActivity() {
 
     /** Temaların küçük önizlemesi; dokununca seçilir. */
     private fun themePicker() {
-        val grid = themeGrid { i -> if (Db.theme != i) { Db.theme = i; Db.favStyleRaw = -1; recreate() } }
+        val grid = themeGrid { i -> if (Db.theme != i) {
+            temaSec(i)
+            // Bahçe ilk seçildiğinde bir kez: ana ekran tuşu da oraya getirsin mi
+            if (i == Look.BAHCE && Db.featYol && !Db.flag("bahceSor") && Gestures.action(Gestures.HOME) == Gestures.NONE) { Db.setFlag("bahceSor", true)
+                Pencere(this).setTitle("Ana ekran tuşu da önce Ahiret Yolum'a getirsin mi?").setMessage("Oradayken bir daha basınca uygulamalarının olduğu ekran gelir. Sonra Hareketler bölümünden değiştirebilirsin.")
+                    .setNegativeButton("Hayır, eskisi gibi") { _, _ -> recreate() }.setPositiveButton("Evet") { _, _ -> Gestures.homeSec(this, Gestures.PAGE + MainActivity.P_YOL) { recreate() } }.setOnCancelListener { recreate() }.show()
+            } else recreate() } }
         col.addView(grid)
-        note("Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: uygulama simgeleri ve kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…). Çerçeve: kartların içi koyu kalır, yalnızca çerçevesi alanın renginde.")
+        oncekiTema()?.let { (t, f) -> action("Önceki temaya dön: ${Look.THEMES[t]}  ›") { temaSec(t, f); recreate() } }
+        note("Bahçe: Ahiret Yolum'un manzarası her yerde, vakte göre değişir; ana ekranda loş, okuma sayfalarında sade zemin. Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: uygulama simgeleri ve kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…). Çerçeve: kartların içi koyu kalır, yalnızca çerçevesi alanın renginde.")
         if (Look.colored) {
             section("Özel tasarım")
             action("Özel tasarımı başlat  ›") {

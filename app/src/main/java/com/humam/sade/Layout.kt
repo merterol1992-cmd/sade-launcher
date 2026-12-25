@@ -54,6 +54,8 @@ object Gestures {
     const val UP = "up"
     const val DOWN = "down"
     const val DOUBLE = "dbl"
+    /** Ana ekran tuşu: önce seçilen yer, oradayken bir daha basınca uygulamaların olduğu ekran */
+    const val HOME = "home"
 
     const val APPS = 0
     const val SEARCH = 1
@@ -81,8 +83,12 @@ object Gestures {
     private fun default(g: String): Int = when (g) {
         UP -> APPS
         DOWN -> if (Db.swipeDown == 1) SEARCH else NOTIF
+        HOME -> if (Db.flag("ilkYol")) PAGE + MainActivity.P_YOL else NONE
         else -> LOCK
     }
+    /** Ana ekran tuşuna uygun olanlar: uygulama açmak ve kilitlemek yok, yoksa ana ekrana ulaşılamaz */
+    fun homeOptions(): List<Pair<Int, String>> = listOf(NONE to "Ana ekran (eskisi gibi)", PAGE + MainActivity.P_YOL to "Ahiret Yolum") +
+        options().filter { it.first >= PAGE && it.first != PAGE + MainActivity.P_YOL } + listOf(APPS to "Uygulama listesi", SEARCH to "Arama")
 
     fun action(g: String): Int = Db.flagStr("g_$g").toIntOrNull() ?: default(g)
     fun appOf(g: String): String = Db.flagStr("g_${g}_app")
@@ -95,7 +101,15 @@ object Gestures {
     fun label(ctx: android.content.Context, g: String): String {
         val a = action(g)
         if (a == APP) return appOf(g).let { if (it.isEmpty()) "Uygulama" else Apps.labelOf(ctx, it) }
-        return options().firstOrNull { it.first == a }?.second ?: "?"
+        return (if (g == HOME) homeOptions() else options()).firstOrNull { it.first == a }?.second ?: "?"
+    }
+
+    /** Ana ekran tuşunun işi: Ahiret Yolum seçilirse karşılayan ayet de sorulur (her gelişte birkaç saniye tutar) */
+    fun homeSec(a: android.app.Activity, act: Int, done: () -> Unit) {
+        set(HOME, act); Db.setFlag("ilkYol", false)
+        if (act >= PAGE && Tips.pageOff(act - PAGE)) Tips.enablePage(act - PAGE)
+        if (act != PAGE + MainActivity.P_YOL || !Avlu.acik) { done(); return }
+        a.choose("Her gelişte bir ayet karşılasın mı?\nBeş saniye durur, dokununca hemen geçer. Tuşa bir daha basınca da uygulamaların gelir.", listOf("Her gelişte", "Yalnız günün ilk girişinde", "Hiç")) { Db.setFlagInt("yvKapi", it); done() }
     }
 
     /** Hareketle açılabilecek uygulamalar: sosyal medya, video ve oyun hariç (sürtünmesiz kapı olmasın). */
