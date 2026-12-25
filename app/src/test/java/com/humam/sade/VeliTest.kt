@@ -81,6 +81,12 @@ class VeliTest : DbTestBase() {
         assertTrue(Db.pinAt > 0)
     }
 
+    @Test fun sistemCokmesiUygulamaninDegil() {
+        assertTrue(Crash.sistem(RuntimeException(android.os.DeadSystemException())))
+        assertFalse(Crash.sistem(IllegalStateException(NullPointerException())))
+        assertTrue("Meet sorulmaz", Auto.bilinen("com.google.android.apps.tachyon"))
+    }
+
     @Test fun uykuDegisikligiGevsetmeSayilir() {
         fun p(s: Int, w: Int) = Smart.Profile(sleep = s, wake = w)
         assertEquals(0, Smart.uykuAcilan(p(1380, 420), p(1380, 420)))

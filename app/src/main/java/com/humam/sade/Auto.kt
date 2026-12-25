@@ -53,7 +53,7 @@ object Auto {
         "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger",
         "org.thoughtcrime.securesms", "com.google.android.apps.messaging",
         "com.facebook.orca", "com.discord", "com.linkedin.android",
-        "com.microsoft.teams", "us.zoom.videomeetings", "com.google.android.gm",
+        "com.microsoft.teams", "us.zoom.videomeetings", "com.google.android.apps.tachyon", "com.google.android.apps.meetings", "com.google.android.gm",
         "com.viber.voip", "jp.naver.line.android", "com.imo.android.imoim", "com.skype.raider", "com.turkcell.bip"
     )
 

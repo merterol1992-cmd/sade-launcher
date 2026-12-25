@@ -18,7 +18,7 @@ object Crash {
         val app = ctx.applicationContext
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            runCatching {
+            if (!sistem(e)) runCatching {
                 val ver = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: ""
                 val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw))
                 val txt = "Sadece Telefon $ver · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}\n" +
@@ -29,7 +29,11 @@ object Crash {
         }
     }
 
-    fun pending(ctx: Context): String? = file(ctx).takeIf { it.exists() }?.readText()
+    /** Telefonun kendi sistemi çöktü ya da yeniden başlıyor (DeadSystem): uygulamanın hatası değildir, kişiye sorulmaz */
+    fun sistem(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(8).any { sistemAdi(it.javaClass.name) }
+    fun sistemAdi(s: String) = s.contains("android.os.DeadSystem")
+
+    fun pending(ctx: Context): String? = file(ctx).takeIf { it.exists() }?.readText()?.let { if (sistemAdi(it)) { clear(ctx); null } else it }
 
     fun clear(ctx: Context) { runCatching { file(ctx).delete() } }
 

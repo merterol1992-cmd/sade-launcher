@@ -301,10 +301,12 @@ class MainActivity : BaseActivity() {
         loadKisiler()   // izin telefonun ayarından verilip dönülmüş olabilir
         Veli.migrate()
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
-        if (duzenV == null) runCatching { Auto.sosyalSor(this) }
+        // aynı anda tek pencere: çökme kaydı varsa önce o, uygulama türü sorusu sonraki dönüşte
+        val cokme = if (crashAsked) null else Crash.pending(this)
+        if (duzenV == null && cokme == null) runCatching { Auto.sosyalSor(this) }
         if (!crashAsked) {
             crashAsked = true
-            Crash.pending(this)?.let { txt ->
+            cokme?.let { txt ->
                 choose("Uygulama son kullanımda çöktü\nKaydı göndermen hatanın bulunmasını sağlar. Kişisel bilgi içermez.", listOf("Kaydı gönder", "Sil")) { w ->
                     if (w == 0) Crash.send(this, txt) else Crash.clear(this)
                 }
