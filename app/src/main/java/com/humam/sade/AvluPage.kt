@@ -171,7 +171,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(20).toFloat(); setColor(android.graphics.Color.argb(120, 10, 22, 30)); setStroke(a.dp(1), Hz.KENAR) }
             addView(a.hz(Avlu.SORU[Db.flagInt("yvSoruNo").mod(Avlu.SORU.size)], 23f, Hz.INK, true)); addView(a.hz("›", 23f, Hz.ALTIN).apply { setPadding(a.dp(12), 0, 0, 0) })
             setOnClickListener { a.buzz(); elleSor = true; ciz(); belir(icerik, 500) }
-        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = a.dp(64) })
+        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = a.dp(120) })
     }, LinearLayout.LayoutParams(-1, 0, 1f))
     private fun belir(v: View, sure: Long = 700) { v.alpha = 0f; v.animate().alpha(1f).setDuration(sure).start() }
 
