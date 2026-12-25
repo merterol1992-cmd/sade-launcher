@@ -59,7 +59,7 @@ class MainActivity : BaseActivity() {
     private val boardEditors = mutableListOf<BoardEditor>()
     /** Dokunuş bir pano yüzeyinde başladıysa sayfa kaydırma devre dışı */
     private var touchOnBoard = false
-    private lateinit var yolPage: YolPage
+    private lateinit var yolPage: YolSayfa
     private val quranPage by lazy { ReaderPage(this, quran = true) }
     private val bookPage by lazy { ReaderPage(this, quran = false) }
     private val kartPage by lazy { KartPage(this) }
@@ -132,14 +132,14 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}"
         root.removeAllViews(); duzenV = null
         root.rootBg()
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else P_HOME
         home = buildHome()
         tasksPage = TasksPage(this)
         todayPage = TodayPage(this)
-        yolPage = YolPage(this)
+        yolPage = if (Avlu.acik) AvluPage(this) else YolPage(this)
         pager = Pager(this).apply { onPage = { p -> boardEditors.forEach { it.setEditing(false) }; onPageShown(p) } }
         drawer = buildDrawer().apply { visibility = View.GONE }
         root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -340,7 +340,7 @@ class MainActivity : BaseActivity() {
         }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
         else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { Plansiz.sor(this) } }
-        if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}") build()
+        if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -519,6 +519,7 @@ class MainActivity : BaseActivity() {
     /** Bildirimden gelen bölüm isteği (ör. Ahiret Yolum › Zikir): o bölüm açılır ve görünür */
     private fun focusSec(p: Int, i: Intent?) {
         if (p == P_KURAN) { openKuran(); return }
+        if (p == P_OKU && Tips.pageOff(p)) { sayfaAc(p); return }
         val sec = i?.getStringExtra(EXTRA_SEC) ?: return
         i.removeExtra(EXTRA_SEC)
         if (p == P_YOL && ::yolPage.isInitialized) handler.postDelayed({ yolPage.focus(sec) }, 250)
@@ -687,6 +688,9 @@ class MainActivity : BaseActivity() {
         pager.post { pager.relayoutPages(); pager.scrollTo(p * pager.width, 0); quranPage.onRotate(); bookPage.onRotate() }
     }
 
+    /** Kapalı sayfayı da açarak gider (Ahiret Yolum'dan Kur'an ve kitaba geçiş) */
+    fun sayfayaGit(p: Int) { if (p == P_KURAN) openKuran() else sayfaAc(p) }
+
     fun goLogical(kind: Int) {
         val i = phys(kind)
         pager.go(if (i >= 0) i else homeIdx())
@@ -724,10 +728,15 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private var sahnede = false
+    /** Ahiret Yolum açıkken durum ve gezinme çubuğunun arkası manzaranın renginde; çıkınca tema */
+    private fun sahneAyar(p: Int) { val s = Avlu.acik && slots.getOrNull(p)?.kind == P_YOL; if (s) sahneZemin(Vakit.simdi()) else if (sahnede) { sahneZemin(null) }; root.apply { if (s) background = null else if (sahnede) rootBg() }; sahnede = s }
+
     private fun onPageShown(p: Int) {
         if (slots.getOrNull(p)?.kind != P_KURAN && slots.any { it.kind == P_KURAN }) quranPage.onLeave()
         if (slots.getOrNull(p)?.kind != P_OKU && slots.any { it.kind == P_OKU }) bookPage.exitFull()
         updateDots()
+        sahneAyar(p)
         refreshPage(p)
         when (slots.getOrNull(p)?.kind) { P_TASKS -> "gorev"; P_TODAY -> "bugun"; P_YOL -> "yol"; P_KURAN, P_OKU -> "kuran"; P_KART -> "kart"; P_PANO -> "pano"; else -> null }?.let { Yardim.gun(it) }
     }

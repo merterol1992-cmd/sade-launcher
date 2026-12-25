@@ -34,6 +34,7 @@ object Koc {
         "duaEzan" to "Dua: ezan ile kamet arası (günde bir)", "duaCuma" to "Dua: cuma günündeki saat", "duaGece" to "Dua: gecenin son üçte biri (teheccüd açıksa)",
         "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)",
         "duaHatir" to "Dua: üç gündür dua işaretlenmediyse",
+        "hzGun" to "Gün içinde: kalbin nasıl?", "hzAksam" to "Yatsıdan sonra: yarın için ne hazırladın?",
         "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı",
         "risk" to "Zor saatin yaklaşırken önceden hatırlatma", "basari" to "Başarılar: rozet ve tebrik",
         "soon" to "Vakte az kala dikkat dağıtıcıdaysan", "kildin" to "Kıldın mı? (vakit girdikten bir süre sonra)",
@@ -72,7 +73,11 @@ object Koc {
     /** Şu anki düzey: 0 az · 1 dengeli · 2 sınırsız · -1 özel (sınırlar elle değişmiş) */
     fun level(): Int = when { maxPerDay == 3 && maxYol == 3 -> 0; maxPerDay == 8 && maxYol == 10 -> 1; maxPerDay >= SINIRSIZ && maxYol >= SINIRSIZ -> 2; else -> -1 }
     /** Ahiret Yolu türleri: kullanım uyarılarından ayrı sayılır */
-    private val YOL_TYPES = listOf("ybKilit", "duaHatir", "ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
+    private val YOL_TYPES = listOf("ybKilit", "hzGun", "hzAksam", "duaHatir", "ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
+    /** Yol ve bahçe görünümünde Ahiret Yolu bildirimleri günde en çok üç; bunların yerini sabah, gün içi ve yatsı sorusu alır */
+    private val SUSAN = listOf("duaHatir", "ogut", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih")
+    private val YENI = listOf("hzGun", "hzAksam")
+    fun yolTurleri(): List<String> = if (Avlu.acik) listOf("morning", "hzGun", "hzAksam", "mubarek", "orucH", "infak", "ybKilit") else listOf("morning", "gunDua", "sunGun", "duaEzan", "duaCuma", "duaGece", "duaHatir", "ogut", "mubarek", "orucH", "infak", "ybKilit")
     private fun isYol(key: String) = YOL_TYPES.any { key.startsWith(it) }
     private val dava: Boolean get() = Db.featYol
     private val namazOn: Boolean get() = Db.flag("namazAsk", true) || Db.flag("namazSoon", true)
@@ -121,6 +126,7 @@ object Koc {
         // iki grup ayrı sayılır ve ayrı aralıklanır: Ahiret Yolu / telefon kullanımı
         val y = isYol(key)
         if (Db.flagInt(if (y) "kocCountY" else "kocCount") >= (if (y) maxYol else maxPerDay)) return false
+        if (y && Avlu.acik && !key.startsWith("ybKilit") && Db.flagInt("kocCountY") >= 3) return false
         val last = Db.flagStr(if (y) "kocLastY" else "kocLast").toLongOrNull() ?: 0L
         return System.currentTimeMillis() - last >= (if (y) 20 else 30) * 60_000L
     }
@@ -239,6 +245,19 @@ object Koc {
             }
             if (inSleep in 0..40 && !fired("uykuBasla") && Kapi.sleepNow(now)) {
                 if (send(ctx, "uykuBasla", false, "Uyku başladı", "$nightRule Arama ve rehber açık. ${Smart.myWhy().takeIf { it.isNotEmpty() }?.let { "\u201c$it\u201d" } ?: "Hayırlı geceler."}")) { markFired("uykuBasla"); return }
+            }
+        }
+
+        // ---- yol ve bahçe: gün içinde bir soru, yatsıdan sonra bir soru
+        if (dava && Avlu.acik && Db.hasLocation) {
+            val t = PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets); val yolAc = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL)
+            if (min in (t[3] - 50) until (t[4] - 20) && !distracting && !fired("hzGun")) {
+                val s = Huzur.SORU[Vakit.hesap(min, t)]; if (send(ctx, "hzGun", false, s[c.get(Calendar.DAY_OF_YEAR) % s.size], "Bir dakikan varsa kapı açık. Yoksa sorun değil.", yolAc)) { markFired("hzGun"); return }
+            }
+            // mübarek gün ya da oruç akşamı varsa onun yerine geçer
+            if (min in (t[5] + 45) until (23 * 60) && !fired("hzAksam") && !fired("mubarek") && !fired("orucH")) {
+                if (send(ctx, "hzAksam", false, "Yarın için ne hazırladın?", (Yol.niyet(Yol.day()).takeIf { it.isNotEmpty() }?.let { "Bugünkü niyetin: $it.\n" } ?: "") + "“Herkes baksın: yarın için önden ne gönderdi?” (Haşr 18, meâlen) Yarına tek bir niyet yaz, telefonu bırak.",
+                        Intent(ctx, HuzurActivity::class.java).putExtra(HuzurActivity.M, "niyet"))) { markFired("hzAksam"); return }
             }
         }
 
@@ -447,7 +466,7 @@ object Koc {
             val body = if (dava) {
                 val di = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % 10
                 val due = Yol.dueCount()
-                Yol.BENNA[di] + (if (due > 0) "\nHal hatır: bugün $due kardeşin seni bekliyor." else "")
+                (if (Avlu.acik) Hedef.adimlar("hafta").joinToString("\n") { "• ${it.second}" }.let { if (it.isEmpty()) "Tek bir niyet seç, akşam yalnız onu sor." else "Bu haftaki adımların:\n$it" } else Yol.BENNA[di]) + (if (due > 0) "\nHal hatır: bugün $due kardeşin seni bekliyor." else "")
             } else pick(MORNING_S)
             val tasks = Goals.today().filter { !it.done }.take(3).joinToString("\n") { "• " + it.text }
             // dün akşam hikâyede seçilen niyet
@@ -463,7 +482,7 @@ object Koc {
             val body2c = (if (typeOn("serbest")) runCatching { Kapi.lastNightLine(ctx) }.getOrNull() else null)?.let { "$it\n\n$body2b" } ?: body2b
             // dün gece mesajlaşma: sınır yok, ayna var
             val body2 = (if (typeOn("uyku")) runCatching { Kapi.nightMsgLine(ctx) }.getOrNull() else null)?.let { "$it\n\n$body2c" } ?: body2c
-            send(ctx, "morning", false, if (dava) "Günün tavsiyesi" else "Günaydın", body2,
+            send(ctx, "morning", false, if (dava && Avlu.acik) "Bugün için tek niyetin ne?" else if (dava) "Günün tavsiyesi" else "Günaydın", body2,
                 if (dava) Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_YOL) else null)
         }
     }
@@ -540,6 +559,7 @@ object Koc {
         )
 
     private fun send(ctx: Context, key: String, important: Boolean, title: String, body: String, open: Intent? = null): Boolean {
+        if (if (Avlu.acik) SUSAN.any { key.startsWith(it) } else key in YENI) { markFired(key); return false }
         TYPES.firstOrNull { key.startsWith(it.first) }?.let { if (!typeOn(it.first)) { markFired(key); return false } }
         if (!canSend(important, key) || !Reminders.canNotify(ctx)) return false
         val nm = channel(ctx)

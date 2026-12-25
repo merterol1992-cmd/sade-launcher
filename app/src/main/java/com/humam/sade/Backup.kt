@@ -21,7 +21,7 @@ import java.util.zip.ZipOutputStream
 /**
  * Yedekleme: bütün ayarlar, görevler, Yol kayıtları ve pano resimleri tek bir .zip dosyasında.
  * Otomatik yedek her gün telefondaki İndirilenler/SadeceTelefon klasörüne yazılır
- * (uygulama silinse de kalır), son 7 yedek tutulur.
+ * (uygulama silinse de kalır), son birkaç yedek tutulur (kac).
  */
 object Backup {
     private val PREFS = arrayOf("sade", "yol", "kartlar", "okuma_ink", "gunluk")
@@ -30,7 +30,10 @@ object Backup {
         // izin durumu telefona aittir, yedekle taşınmaz
         "kisiRed", "kisiSorildi", "devam", "duaTaslak")
     const val FOLDER = "SadeceTelefon"
-    private const val KEEP = 7
+    /** Saklanacak yedek sayısı (kurulumda ve Ayarlar'da sorulur) */
+    var kac: Int
+        get() = Db.flagInt("yedekKac").let { if (it <= 0) 3 else it }
+        set(v) = Db.setFlagInt("yedekKac", v)
 
     /** Okunan PDF'ler (Kur'an, meal, kitaplar): ayarlarda yalnızca bağlantıları durur */
     // Db.setFlagStr anahtarları "fs_" önekiyle saklar. Önceki sürümlerde önek unutulmuştu: PDF'ler hiç yedeklenmiyordu.
@@ -71,7 +74,7 @@ object Backup {
                 zip.putNextEntry(ZipEntry("prefs/$name.json")); zip.write(o.toString().toByteArray()); zip.closeEntry()
             }
             val base = ctx.filesDir
-            base.walkTopDown().filter { it.isFile && !it.relativeTo(base).path.startsWith("docs") }.forEach { f ->
+            base.walkTopDown().filter { it.isFile && !it.relativeTo(base).path.startsWith("docs") && (withDocs || !it.relativeTo(base).path.startsWith("ses/")) }.forEach { f ->
                 zip.putNextEntry(ZipEntry("files/" + f.relativeTo(base).path))
                 f.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
@@ -123,12 +126,13 @@ object Backup {
                 }
             }
         }
-        if (!ok || (prefs.isEmpty() && docMap.length() == 0)) {
+        val sesler = File(tmp, "ses").listFiles()?.isNotEmpty() == true
+        if (!ok || (prefs.isEmpty() && docMap.length() == 0 && !sesler)) {
             lastError = if (!ok) "Dosyada Sadece Telefon imzası yok (başka bir .zip ya da yarım kalmış yedek olabilir)." else "Dosyada ne ayar ne kitap var."
             tmp.deleteRecursively(); tmpDocs.deleteRecursively(); return false
         }
         // yalnız kitaplar dosyası: ayarlara dokunmadan PDF'leri yerleştir, bağlantıları çevir
-        if (prefs.isEmpty()) { tmp.deleteRecursively(); placeDocs(ctx, docMap, tmpDocs); tmpDocs.deleteRecursively(); return true }
+        if (prefs.isEmpty()) { if (sesler) File(tmp, "ses").copyRecursively(File(ctx.filesDir, "ses"), overwrite = true); tmp.deleteRecursively(); placeDocs(ctx, docMap, tmpDocs); tmpDocs.deleteRecursively(); return true }
         for ((name, o) in prefs) {
             if (name !in PREFS) continue
             val ed = ctx.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
@@ -202,7 +206,7 @@ object Backup {
         return try {
             cr.openOutputStream(uri)?.use { write(ctx, it, withDocs) } ?: throw IllegalStateException()
             cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-            prune(ctx)
+            temizle(ctx)
             Db.lastBackup = System.currentTimeMillis()
             name
         } catch (e: Exception) {
@@ -223,7 +227,7 @@ object Backup {
         } catch (e: Exception) { f.delete(); null }
     }
 
-    /** Kendi yazdığımız yedeklerden en yeni 7'si kalır. */
+    /** Kendi yazdığımız yedeklerden en yeni birkaçı kalır. */
     /** İndirilenler/SadeceTelefon'daki en yeni yedek (yalnız bu kurulumun yazdıkları görünür; Android 10+) */
     fun latest(ctx: Context): Uri? {
         if (Build.VERSION.SDK_INT < 29) return null
@@ -260,6 +264,23 @@ object Backup {
                 Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload%2F$FOLDER"))
         }
 
+    // ---- seçilmiş klasör: önceki kurulumlardan kalan yedekler (Android onları MediaStore'da göstermez)
+    class Eski(val uri: Uri, val ad: String, val boy: Long, val at: Long)
+    private val AD = Regex("^SadeceTelefon-yedek-.*\\.zip$"); private val KITAP = Regex("^SadeceTelefon-kitaplar.*\\.zip$")
+    /** Silinecekler: en yeni [kalsin] yedek ve en yeni kitap dosyası dışındakiler */
+    internal fun fazla(l: List<Eski>, kalsin: Int): List<Eski> = l.filter { AD.matches(it.ad) }.sortedWith(compareByDescending<Eski> { it.ad.take(35) }.thenByDescending { it.at }).drop(kalsin.coerceAtLeast(1)) + l.filter { KITAP.matches(it.ad) }.sortedByDescending { it.at }.drop(1)
+    fun klasorIntent(): android.content.Intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+        if (Build.VERSION.SDK_INT >= 26) putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload%2F$FOLDER")) }
+    /** Klasör seçilmemişse ya da ulaşılamıyorsa hata verir */
+    fun fazlalar(ctx: Context): List<Eski> {
+        val dc = android.provider.DocumentsContract::class.java; val agac = Uri.parse(Db.flagStr("yedekKlasor").ifEmpty { throw IllegalStateException(dc.name) })
+        val cocuk = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(agac, android.provider.DocumentsContract.getTreeDocumentId(agac)); val l = ArrayList<Eski>()
+        ctx.contentResolver.query(cocuk, arrayOf("document_id", "_display_name", "_size", "last_modified"), null, null, null)!!.use { q -> while (q.moveToNext()) l += Eski(android.provider.DocumentsContract.buildDocumentUriUsingTree(agac, q.getString(0)), q.getString(1) ?: "", q.getLong(2), q.getLong(3)) }
+        return fazla(l, kac)
+    }
+    fun sil(ctx: Context, l: List<Eski>): Int = l.count { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, it.uri) }.getOrDefault(false) }
+    fun temizle(ctx: Context) { runCatching { prune(ctx) }; if (Db.flagStr("yedekKlasor").isNotEmpty()) runCatching { sil(ctx, fazlalar(ctx)) } }
+
     private fun prune(ctx: Context) {
         if (Build.VERSION.SDK_INT < 29) return
         val cr = ctx.contentResolver
@@ -274,7 +295,7 @@ object Backup {
                 list += android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)) to c.getString(1)
             }
         }
-        list.sortedByDescending { it.second }.drop(KEEP).forEach { runCatching { cr.delete(it.first, null, null) } }
+        list.sortedByDescending { it.second }.drop(kac).forEach { runCatching { cr.delete(it.first, null, null) } }
     }
 
     /** Günde bir kez, arka planda. */
@@ -293,7 +314,7 @@ object Backup {
     const val BOOKS_NAME = "SadeceTelefon-kitaplar.zip"
 
     /** Kitap listesinin imzası: kitap eklenip çıkarılınca değişir */
-    private fun booksSig(ctx: Context): String = docUris(ctx).sorted().joinToString("|").hashCode().toString()
+    private fun booksSig(ctx: Context): String = (docUris(ctx).sorted() + Sesler.list(ctx).map { "${it.name}:${it.length()}" }).joinToString("|").hashCode().toString()
 
     /**
      * Kitap PDF'leri günlük yedeği büyütmesin diye ayrı tek bir dosyada (İndirilenler/SadeceTelefon/SadeceTelefon-kitaplar.zip).
@@ -301,7 +322,7 @@ object Backup {
      */
     fun booksIfChanged(ctx: Context, force: Boolean = false): Boolean {
         if (Build.VERSION.SDK_INT < 29) return false
-        val uris = docUris(ctx); if (uris.isEmpty()) return false
+        if (docUris(ctx).isEmpty() && Sesler.list(ctx).isEmpty()) return false
         val sig = booksSig(ctx)
         if (!force && sig == Db.flagStr("booksSig")) return false
         val cr = ctx.contentResolver
@@ -323,6 +344,7 @@ object Backup {
                 ZipOutputStream(out).use { zip ->
                     val meta = JSONObject().put("app", "SadeceTelefon").put("v", 1).put("kind", "books").put("at", System.currentTimeMillis())
                     zip.putNextEntry(ZipEntry("meta.json")); zip.write(meta.toString().toByteArray()); zip.closeEntry()
+                    for (f in Sesler.list(ctx)) { zip.putNextEntry(ZipEntry("files/ses/${f.name}")); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
                     writeDocs(ctx, zip)
                 }
             } ?: throw IllegalStateException()

@@ -40,7 +40,7 @@ class SetupActivity : BaseActivity() {
     private lateinit var mainBtn: TextView
     private lateinit var skipBtn: TextView
     private var steps = listOf<Step>()
-    private val LATER = setOf("recents", "loc", "favs", "plan", "yol", "amac", "bildirim")
+    private val LATER = setOf("recents", "loc", "favs", "plan", "yol", "amac", "bildirim", "yedek")
     private var idx = 0
     private var advancing = false
     private val W = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -284,6 +284,9 @@ class SetupActivity : BaseActivity() {
                 listOf(), "Ayarla", { Db.flag("onbNotifDone") },
                 { a -> a.startActivity(Intent(a, OnbActivity::class.java).putExtra(OnbActivity.PHASE, "notif")) })
         }
+        if (Build.VERSION.SDK_INT >= 29 && !Db.flag("setupDone")) list += Step("yedek", "Yedek alınsın mı?",
+            "Ayarların, kayıtların ve notların her gün telefonundaki İndirilenler klasörüne yedeklenir. Uygulama silinse de kalır. Eskiler birikmesin diye yenisi yazılınca en eskisi silinir.",
+            listOf(), "Devam", { null }, { }, extra = { s -> s.yedekChooser() })
         // yeni kurulumda bildirim izni en sonda, bildirim tercihleriyle birlikte sorulur
         if (Build.VERSION.SDK_INT >= 33 && !Db.flag("onb3") && !(Db.flag("onb2") && !Db.flag("onbNotif"))) list += Step("post", "Hatırlatmalar gelebilsin",
             "Ezan, görev ve akıllı hatırlatmalar bildirim olarak gelsin.",
@@ -291,6 +294,15 @@ class SetupActivity : BaseActivity() {
             "İzin ver", { Reminders.canNotify(it) },
             { a -> a.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9) })
         return list
+    }
+
+    private fun yedekChooser(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, 0)
+        val l = listOf("Her gün, son 3 yedek kalsın" to 3, "Her gün, yalnız sonuncusu kalsın" to 1, "Her gün, son 7 yedek kalsın" to 7, "Yedek alma" to 0)
+        fun ciz() { removeAllViews(); val cur = if (!Db.autoBackup) 0 else Backup.kac
+            for ((t, n) in l) addView(label((if (n == cur) "✓  " else "    ") + t, 16f).apply { setPadding(dp(14), dp(13), dp(14), dp(13)); background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (n == cur) Look.card else 0); setStroke(dp(1), if (n == cur) Look.accent else Look.dim) }
+                setOnClickListener { buzz(); Db.autoBackup = n > 0; if (n > 0) Backup.kac = n; ciz() } }, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) }) }
+        ciz()
     }
 
     // ================================================================ çizim

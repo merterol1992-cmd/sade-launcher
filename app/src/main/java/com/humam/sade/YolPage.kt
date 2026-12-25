@@ -19,12 +19,12 @@ private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 /** Ana ekranın en solundaki "Yol" sayfası: dava adamının günlük takibi. */
-class YolPage(private val a: Activity) {
+class YolPage(private val a: Activity) : YolSayfa {
     private val list = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(a.dp(24), a.dp(16), a.dp(24), a.dp(48))
     }
-    val view: View = ScrollView(a).apply {
+    override val view: View = ScrollView(a).apply {
         isVerticalScrollBarEnabled = false
         addView(list)
     }
@@ -39,7 +39,7 @@ class YolPage(private val a: Activity) {
 
     /** "Bu hafta" şeridi: dokunulduğunda ana ekran sayfası kaymasın */
     private var strip: android.widget.HorizontalScrollView? = null
-    fun holdsTouch(rawX: Float, rawY: Float): Boolean {
+    override fun holdsTouch(rawX: Float, rawY: Float): Boolean {
         val v = strip ?: return false
         if (!v.isShown) return false
         val loc = IntArray(2); v.getLocationOnScreen(loc)
@@ -47,7 +47,7 @@ class YolPage(private val a: Activity) {
     }
     private val VAKIT_IDX = intArrayOf(0, 2, 3, 4, 5)
 
-    fun refresh() {
+    override fun refresh() {
         Yol.init(a)
         // yeniden çizerken kaydırma yeri korunur
         val keepY = view.scrollY
@@ -172,6 +172,7 @@ class YolPage(private val a: Activity) {
     private fun topMenu() {
         val simple = Db.simpleUi
         val acts = listOfNotNull<Pair<String, () -> Unit>>(
+            if (!Avlu.acik && a is MainActivity) "Yol ve bahçe görünümüne geç" to { Db.setFlag("yolKlasik", false); a.recreate() } else null,
             "Rapor" to { openRapor() },
             "Hikâyem" to { StoryActivity.open(a) },
             "Muhasebe" to { a.startActivity(Intent(a, MuhasebeActivity::class.java)) },
@@ -743,7 +744,7 @@ class YolPage(private val a: Activity) {
         row.addView(chip("Kaldığın yerden oku ›", false) {
             Db.setFlag("kuranPdf", false)
             QuranText.openMode = if (meal) 2 else 0
-            (a as? MainActivity)?.openKuran()
+            Avlu.sayfa(a, MainActivity.P_KURAN)
         }, chipLp())
         c.addView(row)
         val pk = if (meal) "hatimMPage" else "hatimPage"; val ck = if (meal) "hatimMCount" else "hatimCount"
@@ -999,12 +1000,12 @@ class YolPage(private val a: Activity) {
                 Db.setFlag("kuranPdf", false)
                 if (Quran.ready) QuranText.jumpTo = Quran.g(m.groupValues[1].toInt(), m.groupValues[2].toInt())
                 else Db.setFlagStr("qtPos", "${m.groupValues[1]}:${m.groupValues[2]}")
-                (a as? MainActivity)?.openKuran()
+                Avlu.sayfa(a, MainActivity.P_KURAN)
             }
             return
         }
         val m = Regex("Kur'an s\\.(\\d+)").find(name) ?: return
-        v.setOnClickListener { ReaderPage.jumpTo = m.groupValues[1].toInt() - 1; (a as? MainActivity)?.openKuran() }
+        v.setOnClickListener { ReaderPage.jumpTo = m.groupValues[1].toInt() - 1; Avlu.sayfa(a, MainActivity.P_KURAN) }
     }
 
     private fun addEzber() = EzberUi.add(a) { refresh() }
@@ -1178,7 +1179,7 @@ class YolPage(private val a: Activity) {
      * Döndürür: bölüm açık mı.
      */
     /** Bildirimden gelince: bölümü aç ve ekranın üstüne getir */
-    fun focus(key: String) {
+    override fun focus(key: String) {
         Yol.setCollapsed(key, false)
         if (key in setOf("namaz", "dua", "zikir")) Yol.setCollapsed("g_ibadet", false)
         refresh()

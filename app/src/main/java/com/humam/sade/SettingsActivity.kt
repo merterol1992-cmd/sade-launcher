@@ -667,7 +667,7 @@ class SettingsActivity : PageActivity() {
             }
         }
         types("namaz", "Namaz", listOf("soon", "kildin", "tesbih", "cuma"), ezan = true)
-        if (Db.featYol) types("yol", "Ahiret Yolu", listOf("morning", "gunDua", "sunGun", "duaEzan", "duaCuma", "duaGece", "duaHatir", "ogut", "mubarek", "orucH", "infak", "ybKilit"))
+        if (Db.featYol) types("yol", if (Avlu.acik) "Ahiret Yolu · günde en çok üç" else "Ahiret Yolu", Koc.yolTurleri())
         types("kullanim", "Telefon kullanımı", listOf("burst", "cat", "night", "unlock", "reels", "risk", "held", "serbest", "uyku"))
         types("tesvik", "Özet ve teşvik", listOf("hikaye", "good", "basari"))
 
@@ -1343,6 +1343,7 @@ class SettingsActivity : PageActivity() {
         title("Ahiret Yolum", "yol")
         note("Namaz, Kur'an ve günlük amellerin takibi: sana göre kurulan ve onayınla yavaş yavaş artan plan. Her parça ayrı açılıp kapanır; veriler yalnızca bu telefonda kalır.")
         toggle("Ahiret Yolum modu", Db.featYol) { Db.featYol = it; Yol.scheduleEzan(this) }
+        navRowAction("Sayfa görünümü: " + if (Avlu.acik) "Yol ve bahçe" else "Klasik", "Kayıtların ikisinde de aynı; istediğin zaman değiştir") { choose("Sayfa görünümü", listOf("Yol ve bahçe", "Klasik (liste)")) { w -> Db.setFlag("yolKlasik", w == 1); recreate() } }
         navRowAction("Planı yeniden kur", if (Ahiret.done) "Birkaç soruyla sana göre plan" else "Henüz kurulmadı: birkaç soruyla başla") { startActivity(Intent(this, AhiretActivity::class.java)) }
 
         section("Parçalar")
@@ -1374,6 +1375,20 @@ class SettingsActivity : PageActivity() {
 
     private var backupInfo: TextView? = null
 
+    /** Klasör bir kez seçilir; silinecekler sayısıyla sorulur */
+    private fun eskiYedek() {
+        if (Db.flagStr("yedekKlasor").isEmpty()) {
+            Pencere(this).setTitle("Yedek klasörünü göster").setMessage("Açılan ekranda İndirilenler › ${Backup.FOLDER} klasöründeyken \"Bu klasörü kullan\"a bas. Yalnız adı \"SadeceTelefon-yedek\" ile başlayan dosyalara dokunurum.")
+                .setNegativeButton("Vazgeç", null).setPositiveButton("Klasörü aç") { _, _ -> @Suppress("DEPRECATION") runCatching { startActivityForResult(Backup.klasorIntent(), REQ_KLASOR) }.onFailure { toast("Klasör seçici açılamadı") } }.show(); return
+        }
+        Thread { val l = runCatching { Backup.fazlalar(applicationContext) }.getOrNull()
+            runOnUiThread { if (isFinishing) return@runOnUiThread
+                if (l == null) { Db.setFlagStr("yedekKlasor", ""); toast("Klasöre ulaşılamadı, yeniden seç"); return@runOnUiThread }
+                if (l.isEmpty()) { toast("Fazla yedek yok"); return@runOnUiThread }
+                Pencere(this).setTitle("${l.size} eski yedek silinsin mi?").setMessage("Toplam ${l.sumOf { it.boy } / 1_000_000} MB. Son ${Backup.kac} yedek kalır.").setNegativeButton("Vazgeç", null)
+                    .setPositiveButton("Sil") { _, _ -> Thread { val n = Backup.sil(applicationContext, l); runOnUiThread { toast("$n eski yedek silindi") } }.start() }.show() } }.start()
+    }
+
     private fun backupPage() {
         title("Yedekleme")
         note("Yedek tek bir .zip dosyasıdır: ayarlar, tema ve renkler, modlar ve takvim, görevler, panolar, favoriler, Ahiret Yolum kayıtları, kaza, muhasebeler, akıllı plan ve 60 günlük kullanım ritmi. Geri yükleyince her şey kaldığı yerden devam eder.")
@@ -1398,8 +1413,12 @@ class SettingsActivity : PageActivity() {
 
         section("Otomatik")
         toggle("Her gün telefona yedekle", Db.autoBackup) { Db.autoBackup = it }
-        note("Günde bir kez, ana ekran açıldığında, İndirilenler'e. Son 7 yedek tutulur. Okuma yerlerin (Kur'an, meal, kitaplar) her yedekte var.")
-        note("Kitap PDF'leri günlük yedeği büyütmesin diye ayrı tek bir dosyada: ${Backup.BOOKS_NAME}. Kitap ekleyip çıkardığında kendiliğinden yenilenir. Yeni telefonda önce günlük yedeği, sonra bu dosyayı geri yükle." +
+        lateinit var kac: TextView
+        kac = action("Saklanacak yedek: son ${Backup.kac}  ›") { choose("Kaç yedek saklansın?\nYenisi yazılınca eskisi silinir.", listOf("Yalnız sonuncusu", "Son 3", "Son 7")) { w -> Backup.kac = intArrayOf(1, 3, 7)[w]; kac.text = "Saklanacak yedek: son ${Backup.kac}  ›"; Thread { runCatching { Backup.temizle(applicationContext) } }.start() } }
+        action("Birikmiş eski yedekleri temizle  ›") { eskiYedek() }
+        note("Uygulamayı silip yeniden kurduysan Android eski yedekleri bize göstermez, bu yüzden birikir. Bir kez klasörü gösterirsen son ${Backup.kac} tanesi kalır, gerisi silinir; sonra kendiliğinden temiz kalır.")
+        note("Günde bir kez, ana ekran açıldığında, İndirilenler'e. Okuma yerlerin (Kur'an, meal, kitaplar) her yedekte var.")
+        note("Kitap PDF'leri ve \"Dinle\" bölümüne eklediğin sesler günlük yedeği büyütmesin diye ayrı tek bir dosyada: ${Backup.BOOKS_NAME}. Kitap ekleyip çıkardığında kendiliğinden yenilenir. Yeni telefonda önce günlük yedeği, sonra bu dosyayı geri yükle." +
             (Backup.booksText()?.let { "\n$it" } ?: ""))
         action("Google hesabı yedeği  ›") {
             runCatching { startActivity(Intent("android.settings.BACKUP_AND_RESET_SETTINGS")) }
@@ -1469,6 +1488,7 @@ class SettingsActivity : PageActivity() {
                 runOnUiThread { backupInfo?.text = Backup.lastText(); toast(if (ok) "Yedek kaydedildi" else "Kaydedilemedi") }
             }.start()
             REQ_RESTORE -> restoreBackup(uri)
+            REQ_KLASOR -> { runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }; Db.setFlagStr("yedekKlasor", uri.toString()); eskiYedek() }
         }
     }
 
@@ -1520,6 +1540,7 @@ class SettingsActivity : PageActivity() {
         const val FIND = "find"
         private const val REQ_SAVE = 51
         private const val REQ_RESTORE = 52
+        private const val REQ_KLASOR = 53
         private const val REQ_WALL = 53
         private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         const val DECIMAL = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED

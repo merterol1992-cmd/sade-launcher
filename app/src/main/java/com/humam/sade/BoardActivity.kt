@@ -409,6 +409,7 @@ class BoardEditor(
         val hasInk = sel.strokes.isNotEmpty()
         val opts = mutableListOf("Taşı", "Kopyala")
         if (hasInk) opts += "Yazıya çevir (Google Lens)"
+        if (Boards.list.size > 1) opts += "Başka panoya kopyala"
         opts += "Sil"
         val n = sel.strokes.size + sel.items.size
         val dlg = Pencere(a)
@@ -427,6 +428,7 @@ class BoardEditor(
                         startGroup(copies)
                         a.toast("Kopya hazır: sürükleyip yerleştir")
                     }
+                    "Başka panoya kopyala" -> baskaPano(sel.items + if (hasInk) listOf(Ink.make(Goals.newId(), sel.strokes)) else emptyList())
                     "Yazıya çevir (Google Lens)" -> Yazi.start(a, sel.strokes) {
                         val kalan = sel.strokes.filterNot { Yazi.kalemMi(it) }
                         val blk = takeOut(sel); board.items.removeAll { it in blk }
@@ -855,6 +857,12 @@ class BoardEditor(
     internal var textDlg: android.app.Dialog? = null; internal var textEt: EditText? = null
     private fun put(t: BItem, v: BItem) { t.x = v.x; t.y = v.y; t.w = v.w; t.h = v.h; t.text = v.text; t.color = v.color; t.tc = v.tc; t.fs = v.fs }
 
+    /** Seçilenleri başka panonun altına kopyalar; aralarındaki yerleşim korunur, resmin dosyası da ayrı kopyalanır */
+    private fun baskaPano(l: List<BItem>) {
+        val d = Boards.list.filter { it.id != board.id }; if (d.isEmpty() || l.isEmpty()) return
+        a.choose("Hangi panoya?", d.map { it.name }) { w -> Boards.kopyala(a, l, d[w]); a.toast("${d[w].name} panosuna kopyalandı") }
+    }
+
     private fun itemMenu(it: BItem) {
         val opts = mutableListOf("Öne getir", "Arkaya gönder")
         if (it.type == "note") { opts += "Görevlere ekle"; opts += "Düzenle"; opts += "Not rengi"; opts += "Yazı rengi"; opts += "Yazı boyu" }
@@ -862,6 +870,7 @@ class BoardEditor(
         if (it.type == "img") { opts += "Döndür"; opts += "Kırp"; opts += "Tam ekran aç" }
         if (it.type == "ink") { opts += "Yazıya çevir (Google Lens)"; opts += "Renk" }
         opts += "Kopyala"
+        if (Boards.list.size > 1) opts += "Başka panoya kopyala"
         opts += "Sil"
         a.choose(when (it.type) { "img" -> "Resim"; "ink" -> "El yazısı"; "text" -> "Yazı"; else -> "Not" }, opts) { w ->
             canvasView.snapshot()
@@ -882,6 +891,7 @@ class BoardEditor(
                 }
                 "Renk" -> a.choose("Yazı rengi", Boards.PEN_NAMES.toList()) { c -> Ink.recolor(it, c); Boards.save(); canvasView.invalidate() }
                 "Kopyala" -> board.items += BItem(Goals.newId(), it.type, it.x + 0.04f, it.y + 0.04f, it.w, it.h, it.text, it.color, it.file, it.tc, it.fs, it.ink)
+                "Başka panoya kopyala" -> baskaPano(listOf(it))
                 "Sil" -> { board.items.remove(it); canvasView.selected = null }
             }
             Boards.save(); canvasView.invalidate()

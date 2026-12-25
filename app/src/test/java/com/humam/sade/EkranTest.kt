@@ -35,6 +35,31 @@ class EkranTest : DbTestBase() {
         File("build/ekran").apply { mkdirs() }.resolve("$name.jpg").outputStream().use { k.compress(Bitmap.CompressFormat.JPEG, 78, it) }
     }
 
+    /** Yol ve bahçe: beş vakit, kapı, avlu, yolum ve bütün kapılar çizilir */
+    @Test fun yolVeBahce() {
+        prepare(); Yol.init(ctx); Db.setFlagStr("fidan", "${Db.today()}|46"); Yol.edit { it.put("f0", true); it.put("f1", true); it.put("dua", true); it.put("z0", 9); it.put("kuran", 1) }
+        Hedef.cumle = "Sözü az, Kur'an'ı çok, evinde huzurlu bir kul"; Hedef.koy("aile", "yil", "Sofrada telefonsuz bir ev"); Hedef.koy("aile", "ay", "Haftada bir akşam yalnız onlara"); Hedef.koy("aile", "hafta", "Cuma akşamı birlikte Kur'an")
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val y = AvluPage(a); a.setContentView(y.view); Db.setFlagStr("kapiGun", ""); y.refresh(); idle(2500); shot(a, "avlu_kapi")
+        val k = findText(a.window.decorView, "Kapı")!!; repeat(3) { k.performClick(); idle(2500) }; assertTrue("kapı kapanır", findText(a.window.decorView, "Kapı") == null); assertEquals(Db.today(), Db.flagStr("kapiGun"))
+        val b = AvluPage::class.java.getDeclaredField("bahce").apply { isAccessible = true }.get(y) as BahceView; val vf = AvluPage::class.java.getDeclaredField("vakit").apply { isAccessible = true }; val ciz = AvluPage::class.java.getDeclaredMethod("ciz").apply { isAccessible = true }
+        for (v in 0..4) { vf.set(y, v); b.goster(v); ciz.invoke(y); idle(3200); shot(a, "avlu_$v") }
+        assertTrue(texts(y.view).contains("Otur")); assertFalse("avluda sayaç yok", Regex("[0-9]+ ?/ ?[0-9]+").containsMatchIn(texts(y.view)))
+        findText(a.window.decorView, "Yolum")!!.performClick(); idle(1500); shot(a, "avlu_yolum"); assertTrue(texts(y.view).contains("Cuma akşamı birlikte Kur'an"))
+        for ((m, kk) in listOf("hal" to "huzursuz", "otur" to "", "dua" to "", "dinle" to "", "dusun" to "", "yaz" to "", "defter" to "", "niyet" to "")) {
+            val h = Robolectric.buildActivity(HuzurActivity::class.java, Intent().putExtra(HuzurActivity.M, m).putExtra(HuzurActivity.K, kk)).setup(); idle(1600); shot(h.get(), "huzur_$m")
+            if (m == "otur") { findText(h.get().window.decorView, "5 dakika")!!.performClick(); idle(1600); shot(h.get(), "huzur_zikir"); val once = Yol.day().optInt("z0")
+                findView(h.get().window.decorView) { it.contentDescription?.endsWith("söyledikçe dokun") == true }!!.performClick(); assertEquals(once + 1, Yol.day().optInt("z0"))
+                repeat(Yol.zikirItems().size) { (findText(h.get().window.decorView, "Sonrakine geç") ?: findText(h.get().window.decorView, "Duaya geç"))!!.performClick(); idle(1500) }
+                assertTrue("sessizlik otururken açık", Db.silenceActive); findText(h.get().window.decorView, "Âmin")!!.performClick(); idle(3600); assertFalse("bitince sessizlik kalkar", Db.silenceActive); shot(h.get(), "huzur_son") }
+            h.pause().stop().destroy()
+        }
+        val hd = Robolectric.buildActivity(HedefActivity::class.java).setup().get(); idle(600); shot(hd, "hedef"); findText(hd.window.decorView, "Ailem")!!.let { (it.parent as View).performClick() }; idle(300); val sv = findView(hd.window.decorView) { it is android.widget.ScrollView } as android.widget.ScrollView; sv.scrollTo(0, 900); idle(100); shot(hd, "hedef2")
+        val ky = Robolectric.buildActivity(KayitActivity::class.java).setup().get(); idle(300); assertTrue(findText(ky.window.decorView, "Ahiret Yolum") != null)
+        // klasik sayfaya dönüş
+        Db.setFlag("yolKlasik", true); assertFalse(Avlu.acik); Db.setFlag("yolKlasik", false)
+    }
+    private fun findView(v: View, f: (View) -> Boolean): View? = if (f(v)) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { findView(v.getChildAt(it), f) } else null
+
     @Test fun veliSayfasi() {
         prepare(); val yt = "com.google.android.youtube"; val ig = "com.instagram.android"
         val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }

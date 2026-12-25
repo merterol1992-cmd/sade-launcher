@@ -107,6 +107,9 @@
         <activity android:name=".WeekActivity" android:exported="false" />
         <activity android:name=".YeniActivity" android:exported="false" />
         <activity android:name=".VeliActivity" android:exported="false" />
+        <activity android:name=".HuzurActivity" android:exported="false" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" />
+        <activity android:name=".HedefActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" />
+        <activity android:name=".KayitActivity" android:exported="false" />
         <activity android:name=".FikirActivity" android:exported="false" android:taskAffinity="" android:excludeFromRecents="true" android:windowSoftInputMode="stateVisible|adjustResize" />
         <activity android:name=".CropActivity" android:exported="false" />
         <activity android:name=".SohbetActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />

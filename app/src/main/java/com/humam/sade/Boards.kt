@@ -231,6 +231,12 @@ object Boards {
         val ls = textLines(t); val size = t.h / ls.size / 1.25f; val p = textPaint(t, 100f)
         t.w = ((ls.maxOf { p.measureText(it) } / 100f + 0.5f) * size).coerceAtLeast(size)
     }
+    fun kopyala(ctx: Context, l: List<BItem>, hedef: Board) {
+        val x0 = l.minOf { it.x }; val y0 = l.minOf { it.y }; val alt = contentEnd(hedef).second; val y1 = if (alt > 0f) alt + 0.04f else 0.04f
+        for (i in l) { val f = if (i.type == "img" && i.file.isNotEmpty()) "k${Goals.newId()}_${i.file}".also { n -> runCatching { File(Pano.dir(ctx), i.file).copyTo(File(Pano.dir(ctx), n)) } } else i.file
+            hedef.items += BItem(Goals.newId(), i.type, i.x - x0 + 0.04f, i.y - y0 + y1, i.w, i.h, i.text, i.color, f, i.tc, i.fs, i.ink) }
+        save()
+    }
     /** Not kâğıdında son seçilen yazı boyu */
     var notBoyu: Int
         get() = Db.flagInt("notBoyu").let { if (it in 1..4) it - 1 else 1 }
