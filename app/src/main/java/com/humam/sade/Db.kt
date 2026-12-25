@@ -356,7 +356,7 @@ object Db {
     // ---- kategori kuralları (Auto.SOCIAL / VIDEO / GAME)
     /** 0 serbest, 1 bekletmeli, 2 engelli */
     /** 0 serbest · 1 bekletmeli · 2 engelli. Sosyal medya, video ve oyun en az bekletmelidir (gevşetmek plandan olur); veli isterse serbest bırakır. */
-    fun catRule(k: Int): Int = int("catRule_$k", if (k == Auto.AI) 0 else 1).let { if (it == 0 && k in 1..3 && !pinOn) 1 else it }
+    fun catRule(k: Int): Int = int("catRule_$k", if (k == Auto.AI) 0 else 1).let { if (it == 0 && k in 1..3 && !pinOn && !Smart.planVar) 1 else it }   // plan yoksa bekletmeli; plan varsa serbest saati plan belirler
     fun setCatRule(k: Int, v: Int) = putInt("catRule_$k", v.coerceIn(0, 2))
     /** Günlük hak (dk), 0 = sınırsız */
     fun catLimit(k: Int): Int {

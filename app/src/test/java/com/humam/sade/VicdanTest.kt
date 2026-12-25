@@ -154,6 +154,16 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
         Db.setFlag("gecis1", false); Db.setFlagStr("rahatUntil", ""); Db.schedule.clear(); Db.schedule += Slot(127, 1320, 420, 4); Db.schedule += Slot(31, 510, 930, 1); Gecis.calis(); assertTrue("genç kurulumu kalır", Policy.elTakvim)
     }
 
+    /** Gerçek plan kurulumu: serbest saatte sosyal medya, video, oyun beklemesiz; plan kalkınca yine bekletmeli */
+    @Test fun planinSerbestSaatiBeklemesiz() {
+        val x = "com.twitter.android"; Db.schedule.clear(); assertTrue("plansız bekletmeli", d(x) is Policy.Decision.Friction)
+        Smart.apply(ctx, org.json.JSONObject("{\"stage\":1,\"modes\":[],\"slots\":[],\"apps\":[]}"), Smart.Profile()); assertTrue(Policy.serbestSaat())
+        for (p in listOf(x, IG, "com.google.android.youtube")) assertTrue("$p ${d(p)}", d(p) is Policy.Decision.Allow)
+        val id = planModu(false); Db.mode(id)!!.block.add(x); assertTrue("kapalı saat aynı", d(x) is Policy.Decision.Friction)
+        Db.schedule.clear(); Db.edit(x) { it.friction = true }; assertTrue("kendi koyduğu bekleme kalır", d(x) is Policy.Decision.Friction); Db.edit(x) { it.friction = false }
+        Smart.stop(); assertTrue("plan kalkınca bekletmeli", d(x) is Policy.Decision.Friction)
+    }
+
     @Test fun medyaciSerbestSaatte() {
         plan(); Db.schedule.clear(); Medya.ac(20, setOf(IG)); assertTrue(Policy.serbestSaat())
         assertTrue("serbest saatte sorulmaz ${d()}", d() is Policy.Decision.Allow); assertTrue("başka uygulama değişmez", d("com.twitter.android") is Policy.Decision.Friction)

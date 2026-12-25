@@ -820,7 +820,7 @@ class SettingsActivity : PageActivity() {
             note(if (apps.isEmpty()) "Bu kategoride uygulama yok." else apps.take(8).joinToString(", ") { it.label } + if (apps.size > 8) " +${apps.size - 8}" else "")
             lateinit var ruleTv: TextView
             ruleTv = action("Kural: ${ruleNames[Db.catRule(k)]}  ›") {
-                val ilk = if (k == Auto.AI || Db.pinOn) 0 else 1       // sosyal medya, video, oyun: serbestlik plandan gelir
+                val ilk = if (k == Auto.AI || Db.pinOn || Smart.planVar) 0 else 1       // sosyal medya, video, oyun: serbestlik plandan gelir
                 choose("${Auto.kindName(k)} kuralı", listOf(
                     "Serbest — bekleme yok (modlar yine geçerli)",
                     "Bekletmeli — bekleme ekranı, zikir, niyet",
