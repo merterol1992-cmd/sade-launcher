@@ -1357,7 +1357,7 @@ class SettingsActivity : PageActivity() {
     // ================================================================ kaydet
 
     private fun yolPage() {
-        title("Ahiret Yolum", "yol")
+        title("Ahiret Yolum", if (Avlu.acik) "bahce" else "yol")
         note("Namaz, Kur'an ve günlük amellerin takibi: sana göre kurulan ve onayınla yavaş yavaş artan plan. Her parça ayrı açılıp kapanır; veriler yalnızca bu telefonda kalır.")
         toggle("Ahiret Yolum modu", Db.featYol) { Db.featYol = it; Yol.scheduleEzan(this) }
         navRowAction("Sayfa görünümü: " + if (Avlu.acik) "Yol ve bahçe" else "Klasik", "Kayıtların ikisinde de aynı; istediğin zaman değiştir") { choose("Sayfa görünümü", listOf("Yol ve bahçe", "Klasik (liste)")) { w -> Db.setFlag("yolKlasik", w == 1); recreate() } }
@@ -1392,24 +1392,59 @@ class SettingsActivity : PageActivity() {
 
     private var backupInfo: TextView? = null
 
+    /** Klasör seçilince sürecek iş (temizlik ya da liste) */
+    private var klasorSonra: (() -> Unit)? = null
+    private fun klasorSec(sonra: () -> Unit) { klasorSonra = sonra
+        Pencere(this).setTitle("Yedek klasörünü göster").setMessage("Açılan ekranda İndirilenler › ${Backup.FOLDER} klasöründeyken \"Bu klasörü kullan\"a bas. Yalnız adı \"SadeceTelefon-yedek\" ve \"SadeceTelefon-kitaplar\" ile başlayan dosyalara dokunurum.")
+            .setNegativeButton("Vazgeç", null).setPositiveButton("Klasörü aç") { _, _ -> @Suppress("DEPRECATION") runCatching { startActivityForResult(Backup.klasorIntent(), REQ_KLASOR) }.onFailure { toast("Klasör seçici açılamadı") } }.show() }
+    private fun klasorGeldi(uri: android.net.Uri) { runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        Thread { val n = runCatching { Backup.klasordekiler(applicationContext, uri.toString()).size }.getOrDefault(0)
+            runOnUiThread { if (isFinishing) return@runOnUiThread
+                if (n == 0) { Pencere(this).setTitle("Bu klasörde yedek yok").setMessage("Yedekler İndirilenler › ${Backup.FOLDER} klasöründe durur. Onu seçip dene.").setPositiveButton("Yeniden seç") { _, _ -> klasorSec(klasorSonra ?: {}) }.setNegativeButton("Vazgeç", null).show(); return@runOnUiThread }
+                Db.setFlagStr("yedekKlasor", uri.toString()); (klasorSonra ?: { eskiYedek() })() } }.start() }
+
     /** Klasör bir kez seçilir; silinecekler sayısıyla sorulur */
     private fun eskiYedek() {
-        if (Db.flagStr("yedekKlasor").isEmpty()) {
-            Pencere(this).setTitle("Yedek klasörünü göster").setMessage("Açılan ekranda İndirilenler › ${Backup.FOLDER} klasöründeyken \"Bu klasörü kullan\"a bas. Yalnız adı \"SadeceTelefon-yedek\" ile başlayan dosyalara dokunurum.")
-                .setNegativeButton("Vazgeç", null).setPositiveButton("Klasörü aç") { _, _ -> @Suppress("DEPRECATION") runCatching { startActivityForResult(Backup.klasorIntent(), REQ_KLASOR) }.onFailure { toast("Klasör seçici açılamadı") } }.show(); return
-        }
-        Thread { val l = runCatching { Backup.fazlalar(applicationContext) }.getOrNull()
+        if (Db.flagStr("yedekKlasor").isEmpty()) { klasorSec { eskiYedek() }; return }
+        toast("Yedeklere bakıyorum…")
+        Thread { val h = runCatching { Backup.klasordekiler(applicationContext) }.getOrNull(); val l = h?.let { Backup.fazla(it, Backup.kac) }
             runOnUiThread { if (isFinishing) return@runOnUiThread
-                if (l == null) { Db.setFlagStr("yedekKlasor", ""); toast("Klasöre ulaşılamadı, yeniden seç"); return@runOnUiThread }
-                if (l.isEmpty()) { toast("Fazla yedek yok"); return@runOnUiThread }
-                Pencere(this).setTitle("${l.size} eski yedek silinsin mi?").setMessage("Toplam ${l.sumOf { it.boy } / 1_000_000} MB. Son ${Backup.kac} yedek kalır.").setNegativeButton("Vazgeç", null)
-                    .setPositiveButton("Sil") { _, _ -> Thread { val n = Backup.sil(applicationContext, l); runOnUiThread { toast("$n eski yedek silindi") } }.start() }.show() } }.start()
+                if (l == null) { Db.setFlagStr("yedekKlasor", ""); toast("Klasöre ulaşılamadı, yeniden seç"); klasorSec { eskiYedek() }; return@runOnUiThread }
+                if (l.isEmpty()) { Pencere(this).setTitle("Fazla yedek yok").setMessage("Klasörde ${h.size} dosya var ve hepsi gerekli: son ${Backup.kac} günün yedeği, önceki kurulumların sonuncusu ve kitaplar.").setPositiveButton("Tamam", null).show(); return@runOnUiThread }
+                Pencere(this).setTitle("${l.size} eski yedek silinsin mi?").setMessage("Toplam ${(l.sumOf { it.boy } / 1_000_000).coerceAtLeast(1)} MB yer açılır. Kalacaklar: son ${Backup.kac} günün yedeği, önceki kurulumların her birinden sonuncusu ve en dolu olanı.").setNegativeButton("Vazgeç", null)
+                    .setPositiveButton("Sil") { _, _ -> Thread { val n = Backup.sil(applicationContext, l); runOnUiThread { if (!isFinishing) Pencere(this).setTitle("$n yedek silindi").setMessage(if (n < l.size) "${l.size - n} dosya silinemedi. Telefonunun Dosyalar uygulamasından silebilirsin." else "${h.size - n} dosya kaldı.").setPositiveButton("Tamam", null).show() } }.start() }.show() } }.start()
     }
+
+    /** Telefondaki yedekler: tarihi ve ne kadar dolu olduğuyla; dokununca geri yükle, gönder ya da sil */
+    private fun yedekListesi() { toast("Yedeklere bakıyorum…")
+        Thread { val l = Backup.hepsi(applicationContext)
+            runOnUiThread { if (isFinishing) return@runOnUiThread; val ek = Db.flagStr("yedekKlasor").isEmpty()
+                val ad = l.map { Backup.satir(it) } + (if (ek) listOf("Önceki kurulumların yedeklerini de göster…") else emptyList())
+                if (ad.isEmpty()) { toast("Telefonda yedek bulunamadı"); return@runOnUiThread }
+                choose("Telefondaki yedekler" + (if (l.isEmpty()) "\nBu kurulumun yazdığı yedek yok." else ""), ad) { i ->
+                    if (i >= l.size) klasorSec { yedekListesi() } else { val e = l[i]; choose(Backup.satir(e) + "\n${e.ad} · ${e.boy / 1024} KB", listOf("Geri yükle", "Sil")) { w ->
+                        if (w == 0) withParent("Yedekten geri yükle") { restoreBackup(e.uri) }
+                        else Pencere(this).setTitle("Bu yedek silinsin mi?").setMessage(Backup.satir(e)).setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> Thread { val n = Backup.sil(applicationContext, listOf(e)); runOnUiThread { toast(if (n == 1) "Silindi" else "Silinemedi"); yedekListesi() } }.start() }.show() } } } } }.start() }
+
+    private fun ozelBolum() {
+        section("Özel yazıların")
+        note("Yazdıkların, dua defterin ve hedeflerin (\"Nefsim\" dahil). Telefonda başka uygulamalar bunları okuyamaz; ama yedek dosyasını eline geçiren, parola yoksa okuyabilir.")
+        if (Ozel.bekleyen(this)) action("Geri yüklenen yedekte kilitli yazıların var: aç  ›", 17f, Look.amber) { ozelParolaSor { recreate() } }
+        action("Yedekte parolayla kilitle: ${if (Ozel.parolali) "açık" else "kapalı"}  ›") {
+            if (Ozel.parolali) choose("Yedekteki özel yazılar kilitli", listOf("Parolayı değiştir", "Kilidi kaldır (yeni yedekler için)")) { w -> if (w == 0) ozelParola() else { Ozel.parolaKoy(""); recreate() } } else ozelParola() }
+        toggle("Defterleri açarken telefon kilidini sor", Ozel.kilitSor) { on ->
+            if (on && !(getSystemService(KEYGUARD_SERVICE) as android.app.KeyguardManager).isDeviceSecure) { toast("Önce telefonuna ekran kilidi (PIN, desen, parmak izi) kur"); recreate() }
+            else if (on) { Ozel.kilitSor = true; Ozel.kapat() } else { Ozel.kapat(); if (Ozel.kilitli(this)) { Ozel.kilitAc(this) } else Ozel.kilitSor = false } }
+    }
+    private fun ozelParola() = ask("Parola belirle (en az 6 harf ya da rakam)\nUnutursan yedekteki bu yazılar açılamaz; ben de açamam. Geri kalan her şey yine yüklenir.", "") { p ->
+        if (p.length < 6) toast("En az 6 karakter olsun") else ask("Aynı parolayı bir daha yaz", "") { q -> if (p != q) toast("İkisi aynı değil") else Thread { Ozel.parolaKoy(p); runOnUiThread { toast("Bundan sonraki yedeklerde kilitli"); recreate() } }.start() } }
 
     private fun backupPage() {
         title("Yedekleme")
         note("Yedek tek bir .zip dosyasıdır: ayarlar, tema ve renkler, modlar ve takvim, görevler, panolar, favoriler, Ahiret Yolum kayıtları, kaza, muhasebeler, akıllı plan ve 60 günlük kullanım ritmi. Geri yükleyince her şey kaldığı yerden devam eder.")
         backupInfo = note(Backup.lastText())
+
+        action("Telefondaki yedekler  ›") { yedekListesi() }
 
         section("Yedeği nereye alayım?")
         action("Telefona kaydet  ›") {
@@ -1431,9 +1466,9 @@ class SettingsActivity : PageActivity() {
         section("Otomatik")
         toggle("Her gün telefona yedekle", Db.autoBackup) { Db.autoBackup = it }
         lateinit var kac: TextView
-        kac = action("Saklanacak yedek: son ${Backup.kac}  ›") { choose("Kaç yedek saklansın?\nYenisi yazılınca eskisi silinir.", listOf("Yalnız sonuncusu", "Son 3", "Son 7")) { w -> Backup.kac = intArrayOf(1, 3, 7)[w]; kac.text = "Saklanacak yedek: son ${Backup.kac}  ›"; Thread { runCatching { Backup.temizle(applicationContext) } }.start() } }
+        kac = action("Saklanacak yedek: son ${Backup.kac}  ›") { choose("Kaç yedek saklansın?\nYenisi yazılınca eskisi silinir.", listOf("Yalnız son günün", "Son 3 günün", "Son 7 günün")) { w -> Backup.kac = intArrayOf(1, 3, 7)[w]; kac.text = "Saklanacak yedek: son ${Backup.kac}  ›"; Thread { runCatching { Backup.temizle(applicationContext) } }.start() } }
         action("Birikmiş eski yedekleri temizle  ›") { eskiYedek() }
-        note("Uygulamayı silip yeniden kurduysan Android eski yedekleri bize göstermez, bu yüzden birikir. Bir kez klasörü gösterirsen son ${Backup.kac} tanesi kalır, gerisi silinir; sonra kendiliğinden temiz kalır.")
+        note("Uygulamayı silip yeniden kurduysan Android eski yedekleri bize göstermez, bu yüzden birikir. Klasörü bir kez gösterirsen fazlası silinir. Her kurulumun son yedeği ve en dolu olanı hep kalır.")
         note("Günde bir kez, ana ekran açıldığında, İndirilenler'e. Okuma yerlerin (Kur'an, meal, kitaplar) her yedekte var.")
         note("Kitap PDF'leri ve \"Dinle\" bölümüne eklediğin sesler günlük yedeği büyütmesin diye ayrı tek bir dosyada: ${Backup.BOOKS_NAME}. Kitap ekleyip çıkardığında kendiliğinden yenilenir. Yeni telefonda önce günlük yedeği, sonra bu dosyayı geri yükle." +
             (Backup.booksText()?.let { "\n$it" } ?: ""))
@@ -1443,6 +1478,8 @@ class SettingsActivity : PageActivity() {
                 .onFailure { safeStart(Intent(android.provider.Settings.ACTION_SETTINGS)) }
         }
         note("Android'in kendi yedeği. Telefonunda Google yedeklemesi açıksa Sadece Telefon'un verileri de Google hesabına yedeklenir ve yeni telefonda aynı hesapla girince kendiliğinden geri gelir. Bu yedeği Android ve Google yapar; kitap PDF'leri boyut sınırı yüzünden dahil edilmez.")
+
+        ozelBolum()
 
         section("Geri yükle")
         action("Yedekten geri yükle  ›") {
@@ -1483,6 +1520,7 @@ class SettingsActivity : PageActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == Ozel.ISTEK) { @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data); if (resultCode == RESULT_OK) Ozel.kilitSor = false; recreate(); return }
         if (requestCode == REQ_WALL) {
             super.onActivityResult(requestCode, resultCode, data)
             val uri = data?.data ?: return
@@ -1505,7 +1543,7 @@ class SettingsActivity : PageActivity() {
                 runOnUiThread { backupInfo?.text = Backup.lastText(); toast(if (ok) "Yedek kaydedildi" else "Kaydedilemedi") }
             }.start()
             REQ_RESTORE -> restoreBackup(uri)
-            REQ_KLASOR -> { runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }; Db.setFlagStr("yedekKlasor", uri.toString()); eskiYedek() }
+            REQ_KLASOR -> klasorGeldi(uri)
         }
     }
 
@@ -1558,7 +1596,7 @@ class SettingsActivity : PageActivity() {
         private const val REQ_SAVE = 51
         private const val REQ_RESTORE = 52
         private const val REQ_KLASOR = 53
-        private const val REQ_WALL = 53
+        private const val REQ_WALL = 54
         private const val WRAP = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         const val DECIMAL = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
     }

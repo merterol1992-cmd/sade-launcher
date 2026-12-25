@@ -108,6 +108,15 @@ class HuzurTest : DbTestBase() {
         assertEquals(setOf("SadeceTelefon-yedek-2026-12-20-0900.zip", "SadeceTelefon-kitaplar (1).zip"), Backup.fazla(l, 3).map { it.ad }.toSet())
         assertEquals("hiç yedeksiz bırakmaz", 3, Backup.fazla(l, 0).count { it.ad.contains("yedek") })
     }
+    /** Yaşanan kayıp: yeni kurulumun boş yedekleri eski dolu yedeği klasörden atıyordu */
+    @Test fun oncekiKurulumunYedegiKalir() {
+        fun e(g: String, kur: String, gun: Int, boy: Long = 100) = Backup.Eski(android.net.Uri.EMPTY, "SadeceTelefon-yedek-2026-12-$g.zip", boy, 0, kur, gun)
+        val l = listOf(e("26-0900", "yeni", 2), e("25-2300", "yeni", 1), e("25-1200", "yeni", 1), e("24-0900", "yeni", 1), e("23-0900", "yeni", 0), e("22-0900", "eski", 40), e("21-0900", "eski", 39), e("10-0900", "", -1, 100), e("09-0900", "", -1, 900), e("08-0900", "", -1, 90))
+        val sil = Backup.fazla(l, 3).map { it.ad.drop(28).take(7) }.toSet()
+        assertEquals(setOf("25-1200", "23-0900", "21-0900", "08-0900"), sil)
+        // kayıt silinip baştan başlanmış: dolu olan yine kalır
+        assertFalse(Backup.fazla(listOf(e("26-0900", "a", 1), e("25-0900", "a", 1), e("20-0900", "a", 60)), 1).any { it.gun == 60 })
+    }
     @Test fun sesYedegi() {
         val f = java.io.File(Sesler.dir(ctx), "Zikrim.m4a").apply { writeText("ses") }
         fun adlar(d: Boolean) = java.io.ByteArrayOutputStream().also { Backup.write(ctx, it, d) }.toByteArray().let { b -> val z = java.util.zip.ZipInputStream(b.inputStream()); generateSequence { z.nextEntry }.map { it.name }.toList() }

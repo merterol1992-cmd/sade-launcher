@@ -65,6 +65,14 @@ class EkranTest : DbTestBase() {
         // klasik sayfaya dönüş
         Db.setFlag("yolKlasik", true); assertFalse(Avlu.acik); Db.setFlag("yolKlasik", false)
     }
+    @Test fun yedekSayfasi() {
+        prepare(); Yol.init(ctx); Db.setFlagStr("ozelAnahtar", ""); val s = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "backup")).setup().get(); idle(500); shot(s, "yedek"); val t = texts(s.window.decorView)
+        for (x in listOf("Telefondaki yedekler", "Yedekte parolayla kilitle: kapalı", "Defterleri açarken telefon kilidini sor")) assertTrue(x, t.contains(x)); (findView(s.window.decorView) { it is android.widget.ScrollView } as android.widget.ScrollView).scrollTo(0, 1100); idle(100); shot(s, "yedek2")
+        // telefon kilidi: açıkken defter görünmez
+        Yol.setText("avluDefter", "[{\"d\":\"20261226\",\"s\":\"\",\"t\":\"gizli-yazı\"}]"); Yol.setText("duaDefter", "[{\"t\":\"gizli-dua\"}]"); shadowOf(ctx.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceSecure(true); Ozel.kilitSor = true; Ozel.kapat()
+        val i = Robolectric.buildActivity(IcerikActivity::class.java, Intent().putExtra(IcerikActivity.TOPIC, "defter")).setup().get(); idle(300); assertFalse(texts(i.window.decorView).contains("gizli-dua")); Ozel.acildi()
+        val j = Robolectric.buildActivity(IcerikActivity::class.java, Intent().putExtra(IcerikActivity.TOPIC, "defter")).setup().get(); idle(300); assertTrue(texts(j.window.decorView).contains("gizli-dua")); Ozel.kilitSor = false; Ozel.kapat()
+    }
     /** Hiçbir parça kendi kutusundan taşmıyor */
     private fun tasma(v: View) { if (v !is ViewGroup) return; for (i in 0 until v.childCount) { val k = v.getChildAt(i); if (k.visibility != View.VISIBLE || v is android.widget.ScrollView) continue
         assertTrue("${k.javaClass.simpleName} ${k.contentDescription ?: (k as? android.widget.TextView)?.text} taşıyor: ${k.right}>${v.width} ${k.bottom}>${v.height}", k.right <= v.width + 1 && k.bottom <= v.height + 1); tasma(k) } }
@@ -77,12 +85,12 @@ class EkranTest : DbTestBase() {
         val i = Avlu.vakitNo(); if (i != null) { Yol.edit { it.put("f$i", false) }; ciz(); findText(y.view, "Kıldım")!!.performClick(); idle(300); assertTrue(Yol.day().optBoolean("f$i")); findText(y.view, "Geri al")!!.performClick(); idle(300); assertFalse(Yol.day().optBoolean("f$i")) }
         Yol.setFlag("namaz", false); ciz(); assertFalse(texts(y.view).contains("kıldın mı")); Yol.setFlag("namaz", true)
         Hedef.taslakYaz(Hedef.Taslak(step = 1)); ciz(); assertTrue(texts(y.view).contains("Planın yarım kaldı")); shot(a, "avlu_serit"); Hedef.taslakYaz(null)
-        // hâl sorusu kapalıyken ortada bir ayet durur
-        Avlu.halKipYaz(4); ciz(); assertTrue(findView(y.view) { it is Cark } == null && texts(y.view).contains("meâlen") && !texts(y.view).contains("Hâlimi seç")); tasma(y.view); Avlu.halKipYaz(3); Avlu.halSoruldu(0); ciz(); shot(a, "avlu_sakin"); findText(y.view, "Hâlimi seç")!!.performClick(); idle(700); assertTrue(findView(y.view) { it is Cark } != null); Avlu.halKipYaz(0)
+        // hâl sorulmayan vakitte bahçe boş, solda tek soru
+        Avlu.halKipYaz(4); ciz(); assertTrue(findView(y.view) { it is Cark } == null && !texts(y.view).contains("meâlen") && !texts(y.view).contains("Ne hâldeyim?")); tasma(y.view); Avlu.halKipYaz(3); Avlu.halSoruldu(0); ciz(); shot(a, "avlu_sakin"); findText(y.view, "Ne hâldeyim?")!!.let { assertTrue("solda", it.left == 0); it.performClick() }; idle(700); assertTrue(findView(y.view) { it is Cark } != null); Avlu.halKipYaz(0)
         // her girişte bir ayet; içeriden dönüşte çıkmaz; dokunulmadan kapanır
         val at = AvluPage::class.java.getDeclaredField("kapiAt").apply { isAccessible = true }; at.setLong(y, 0L); Avlu.iceriden = true; y.refresh(); idle(300); assertTrue(findText(a.window.decorView, "Kapı") == null)
         Avlu.iceriden = false; y.refresh(); idle(1500); assertTrue("her girişte karşılar", findText(a.window.decorView, "Kapı") != null); shot(a, "avlu_karsila"); idle(5000); assertTrue("kendiliğinden kapanır", findText(a.window.decorView, "Kapı") == null); idle(1500)
-        findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(5000); shot(a, "avlu_ayet"); assertTrue("ayet geçer", texts(y.view).contains("meâlen")); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(800); assertTrue(texts(y.view).contains("Otur"))
+        findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(5000); assertTrue("önce yalnız bahçe", !texts(y.view).contains("meâlen")); shot(a, "avlu_bos"); idle(11_000); shot(a, "avlu_ayet"); assertTrue("ayet geçer", texts(y.view).contains("meâlen")); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(800); assertTrue(texts(y.view).contains("Otur"))
     }
     /** Bahçe teması: ana ekran, öteki sayfalar, bekleme ekranı ve tema seçimi */
     @Test fun bahceTemasi() {

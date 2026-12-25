@@ -595,7 +595,7 @@ class SetupActivity : BaseActivity() {
             addView(label("Yedeğin varsa yükle: ayarların, temanın, Ahiret Yolum kayıtların ve ezberlerin geri gelir. Yedekler İndirilenler › SadeceTelefon klasöründe durur.", 13f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
             addView(label("Yedeğimi yükle  ›", 16f, Look.accent).apply {
                 setPadding(0, dp(4), 0, dp(4))
-                setOnClickListener { buzz(); val u = Backup.latest(this@SetupActivity); if (u != null) restoreBackup(u) else runCatching { startActivityForResult(Backup.pickIntent(), REQ_PICK) }.onFailure { toast("Dosya seçici açılamadı") } }
+                setOnClickListener { buzz(); val u = Backup.latest(this@SetupActivity)?.takeIf { (Backup.kunye(this@SetupActivity, it)?.gun ?: 0) != 0 }; if (u != null) restoreBackup(u) else runCatching { startActivityForResult(Backup.pickIntent(), REQ_PICK) }.onFailure { toast("Dosya seçici açılamadı") } }
             })
         })
         body.addView(label("Kaynak: Digital 2026 Global Overview Report (GWI, We Are Social, Meltwater); RTÜK Medyametre 2025.", 11f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })

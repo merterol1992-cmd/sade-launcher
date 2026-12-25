@@ -753,7 +753,7 @@ class MainActivity : BaseActivity() {
         updateDots()
         sahneAyar(p)
         refreshPage(p)
-        when (slots.getOrNull(p)?.kind) { P_TASKS -> "gorev"; P_TODAY -> "bugun"; P_YOL -> "yol"; P_KURAN, P_OKU -> "kuran"; P_KART -> "kart"; P_PANO -> "pano"; else -> null }?.let { Yardim.gun(it) }
+        when (slots.getOrNull(p)?.kind) { P_TASKS -> "gorev"; P_TODAY -> "bugun"; P_YOL -> if (Avlu.acik) "bahce" else "yol"; P_KURAN, P_OKU -> "kuran"; P_KART -> "kart"; P_PANO -> "pano"; else -> null }?.let { Yardim.gun(it) }
     }
 
     override fun onBack() {

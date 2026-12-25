@@ -26,6 +26,48 @@ class BackupTest : DbTestBase() {
     }
 }
 
+/** Özel yazıların parolası, atlanan kayıtlar ve sağlamlık denetimi */
+class OzelTest : DbTestBase() {
+    private fun sp(n: String) = ctx.getSharedPreferences(n, android.content.Context.MODE_PRIVATE)
+    private fun yaz(k: String, v: String) = sp("yol").edit().putString(k, v).commit()
+    private fun al(): ByteArray { val o = java.io.ByteArrayOutputStream(); Backup.write(ctx, o); return o.toByteArray() }
+    private fun ac(b: ByteArray): Map<String, String> { val m = HashMap<String, String>(); java.util.zip.ZipInputStream(b.inputStream()).use { z -> while (true) { val e = z.nextEntry ?: break; m[e.name] = z.readBytes().decodeToString() } }; return m }
+    private fun yukle(b: ByteArray) { assertTrue(Backup.restore(ctx, b.inputStream())); Db.resetReload(ctx) }
+    @org.junit.Before fun bosalt() { sp("yol").edit().clear().commit(); java.io.File(ctx.filesDir, "ozel_bekleyen.enc").delete() }
+
+    @Test fun kilitliYedek() {
+        val gizli = JSONArray().put(JSONObject().put("d", "20261226").put("t", "gizli cümlem")).toString()
+        yaz("t_avluDefter", gizli); yaz("t_duaDefter", "[{\"t\":\"annem için\"}]"); yaz("t_hedef_2027", "{\"nefs\":\"gizli-nefs\"}"); yaz("t_zikir", "Salavat = 3"); Db.setFlagStr("avluTaslak", "yarım-yazı")
+        assertTrue("parolasız yedek açıktır", ac(al()).values.any { it.contains("gizli cümlem") })
+        Ozel.parolaKoy("bahçe123"); val anahtar = Db.flagStr("ozelAnahtar").split('|')[1]; val b = al(); val hep = ac(b).values.joinToString("\n")
+        for (s in listOf("gizli cümlem", "annem için", "gizli-nefs", "yarım-yazı", anahtar, "bahçe123")) assertTrue(s, !hep.contains(s)); assertTrue(hep.contains("Salavat = 3"))
+        // aynı telefon: sormadan açılır
+        yaz("t_avluDefter", "[]"); yukle(b); assertTrue(sp("yol").getString("t_avluDefter", "")!!.contains("gizli cümlem")); assertTrue(!Ozel.bekleyen(ctx)); assertTrue(Ozel.parolali)
+        // yeni telefon: gerisi yüklenir, yazılar parolayı bekler; yanlış parola bozmaz; telefondaki yazı silinmez, birleşir
+        Ozel.parolaKoy(""); yaz("t_avluDefter", "[{\"t\":\"yeni yazı\"}]"); yaz("t_duaDefter", "[]"); yaz("t_hedef_2027", ""); yukle(b)
+        assertEquals("Salavat = 3", sp("yol").getString("t_zikir", "")); assertTrue(Ozel.bekleyen(ctx)); assertTrue(sp("yol").getString("t_avluDefter", "")!!.contains("yeni yazı"))
+        val ara = al()                                                        // beklerken alınan yedek kilitli parçayı da taşır
+        assertTrue(!Ozel.bekleyeniAc(ctx, "yanlış1")); assertTrue(Ozel.bekleyen(ctx)); assertTrue(Ozel.bekleyeniAc(ctx, "bahçe123")); assertTrue(!Ozel.bekleyen(ctx))
+        val son = sp("yol").getString("t_avluDefter", "")!!; assertTrue(son.contains("gizli cümlem") && son.contains("yeni yazı")); assertTrue(sp("yol").getString("t_hedef_2027", "")!!.contains("gizli-nefs"))
+        yaz("t_avluDefter", "[]"); yukle(ara); assertTrue(Ozel.bekleyen(ctx)); assertTrue(Ozel.bekleyeniAc(ctx, "bahçe123"))
+    }
+    @Test fun buTelefonaAitOlanlarTasinmaz() {
+        Db.setFlagStr("yedekKlasor", "content://eski"); Db.setFlagStr("devam", "x"); Db.setFlagStr("kalan", "evet"); val b = al(); val kur = Db.flagStr("kurId"); assertTrue(kur.length == 8)
+        val s = ac(b)["prefs/sade.json"]!!; for (k in listOf("yedekKlasor", "fs_devam", "fs_kurId")) assertTrue(k, !s.contains(k)); assertTrue(ac(b)["meta.json"]!!.contains(kur))
+        Db.setFlagStr("yedekKlasor", "content://yeni"); Db.setFlagStr("kurId", "baskabir"); yukle(b)
+        assertEquals("content://yeni", Db.flagStr("yedekKlasor")); assertEquals("baskabir", Db.flagStr("kurId")); assertEquals("evet", Db.flagStr("kalan"))
+    }
+    @Test fun bozukYedekAnlasilir() {
+        for (i in 1..400) yaz("d_2026%04d".format(i), "{\"dua\":true,\"n\":$i}"); val t = System.nanoTime(); val b = al(); val ms = (System.nanoTime() - t) / 1_000_000
+        assertTrue(Backup.saglam(b.inputStream())); assertTrue("yarım kalmış dosya", !Backup.saglam(b.copyOf(b.size / 3).inputStream())); assertTrue(!Backup.saglam("selam".byteInputStream())); assertEquals(400, Backup.gunSay(ctx)); assertTrue("400 günlük yedek $ms ms", ms < 3000)
+    }
+    /** Klasör seçimi duvar kâğıdı seçimiyle aynı numarayı kullanıyordu: "Temizle" bu yüzden çalışmıyordu */
+    @Test fun istekNumaralariAyri() {
+        val l = Class.forName("com.humam.sade.SettingsActivityKt").declaredFields.filter { it.name.startsWith("REQ_") }.map { it.isAccessible = true; it.getInt(null) }
+        assertTrue("$l", l.size >= 4 && l.distinct().size == l.size && Ozel.ISTEK !in l)
+    }
+}
+
 /** Yedek al → kitabı sil → geri yükle: kitap ve ayarlar geri gelmeli. */
 class BackupRoundTripTest : DbTestBase() {
     @Test fun bookComesBack() {

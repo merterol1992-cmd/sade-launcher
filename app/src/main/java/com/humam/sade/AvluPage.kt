@@ -139,7 +139,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         if (!iceriden && soruV >= 0 && now - soruAt > 4_000L) { Avlu.halSoruldu(soruV); soruV = -1 }
         if (!iceriden) elleSor = false
         ciz(); zamanla()
-        // içeriden dönüşte değil, sayfaya her girişte bir ayet karşılar; günün ilki üç adımlıdır
+        // içeriden dönüşte değil, sayfaya her girişte bir ayet karşılar
         if (kapi == null && Avlu.kapiModu != 2 && (ilk || (Avlu.kapiModu == 0 && !iceriden && now - kapiAt > 8_000L))) kapiAc(ilk)
     }
 
@@ -150,6 +150,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         icerik.addView(c, FrameLayout.LayoutParams(-1, -1))
         c.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL
             addView(a.hz(listOfNotNull(Vakit.AD[vakit], if (Yol.on("namaz")) Vakit.siradaki() else null).joinToString("  ·  "), 14.5f, Hz.SOFT), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(a.yardim("bahce").apply { setTextColor(Hz.SOFT) })
             addView(a.hz("⚙", 21f, Hz.SOFT).apply { contentDescription = "Ahiret Yolum ayarı"; gravity = Gravity.CENTER; minWidth = a.dp(48); minHeight = a.dp(44); setOnClickListener { a.buzz(); ayar() } }) })
         if (!elleSor && !Avlu.halSorulsun(vakit)) { cark = null; soruV = -1; sakin(c); serit(c); namaz(c); simgeler(c); return }
         if (soruV < 0) { soruV = vakit; soruAt = System.currentTimeMillis() }
@@ -161,16 +162,10 @@ class AvluPage(private val a: Activity) : YolSayfa {
         c.addView(FrameLayout(a).apply { addView(ck, FrameLayout.LayoutParams(a.dp(270), a.dp(250), Gravity.CENTER)) }, LinearLayout.LayoutParams(-1, 0, 1f))
         serit(c); namaz(c); simgeler(c)
     }
-    /** Sorulmayan zamanlarda ortada tek bir ayet durur; isteyen hâlini yine seçer */
-    private fun sakin(c: LinearLayout) {
-        val x = Huzur.GECEN[(Calendar.getInstance().get(Calendar.DAY_OF_YEAR) * 5 + vakit) % Huzur.GECEN.size]
-        c.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(a.dp(8), 0, a.dp(8), 0)
-            addView(golge(a.hzAr(x.ar, boyAr(x.ar, 27f))).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
-            addView(golge(a.hz(x.meal, 20f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(6), 0, a.dp(4)) }, LinearLayout.LayoutParams(-1, -2))
-            addView(golge(a.hz("${x.kaynak} · meâlen", 13f, Hz.INK)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
-            if (Avlu.halKip != 4) addView(a.hz("Hâlimi seç", 15f, Hz.ALTIN).apply { gravity = Gravity.CENTER; minHeight = a.dp(48); setPadding(a.dp(18), 0, a.dp(18), 0); setOnClickListener { a.buzz(); elleSor = true; ciz(); belir(icerik, 500) } }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = a.dp(8) })
-        }, LinearLayout.LayoutParams(-1, 0, 1f))
-    }
+    /** Sorulmayan zamanlarda bahçe boş durur; solda tek bir soru, dokununca çark gelir */
+    private fun sakin(c: LinearLayout) = c.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
+        if (Avlu.halKip != 4) addView(golge(a.hz("Ne hâldeyim?", 30f, Hz.INK, true)).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(60); setPadding(0, 0, a.dp(24), 0); setOnClickListener { a.buzz(); elleSor = true; ciz(); belir(icerik, 500) } }, LinearLayout.LayoutParams(-2, -2))
+    }, LinearLayout.LayoutParams(-1, 0, 1f))
     private fun belir(v: View, sure: Long = 700) { v.alpha = 0f; v.animate().alpha(1f).setDuration(sure).start() }
 
     // ---------------------------------------------------------------- yazıların çekilmesi ve geçen ayetler
@@ -188,7 +183,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         icerik.animate().alpha(0f).setDuration(900).withEndAction { if (ort != null) icerik.visibility = View.INVISIBLE }.start()
         ort = View(a).apply { contentDescription = "Yazıları geri getir"; setOnClickListener { a.buzz(); yaziGel(true) } }.also { kok.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         gecenNo = (System.currentTimeMillis() / 60_000L % Huzur.GECEN.size).toInt(); gecenBas = System.currentTimeMillis()
-        if (Avlu.ayetGecer) kok.postDelayed(sonraki, 1_200L)
+        if (Avlu.ayetGecer) kok.postDelayed(sonraki, 12_000L)      // önce yalnız bahçe; ayet ancak durup bakana gelir
     }
     private fun yaziGel(yavas: Boolean) {
         ort?.let { kok.removeView(it) }; ort = null; kok.removeCallbacks(sonraki); gecen.animate().cancel(); gecen.animate().alpha(0f).setDuration(300).start()
@@ -257,10 +252,10 @@ class AvluPage(private val a: Activity) : YolSayfa {
         val no = Db.flagInt("kapiNo"); Db.setFlagInt("kapiNo", (no + 1) % 100_000)
         // ağır geçen günlerde uyaran değil, yatıştıran ayet karşılar
         val l = if (Avlu.agirGecti()) Huzur.GECEN else Huzur.KAPI
-        val ay = l[no % l.size]; val don = Huzur.KAPI[1]; var i = 0; val adim = if (ilk) 3 else 1
+        val ay = l[no % l.size]; var i = 0; val adim = 1
         val ic = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(24), a.dp(64), a.dp(24), a.dp(30)) }
         fun ciz(n: Int) {
-            ic.removeAllViews(); val x = if (n == 0) ay else don
+            ic.removeAllViews(); val x = ay
             if (n < 2) ic.addView(golge(a.hzAr(x.ar, boyAr(x.ar, 36f))).apply { gravity = Gravity.CENTER })
             ic.addView(golge(a.hz(if (n < 2) x.meal else Hedef.cumle.ifEmpty { "${Hedef.yil()} senesinde nasıl bir kul olmak istiyorsun?" }, 26f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(14), 0, a.dp(12)) })
             ic.addView(golge(a.hz(if (n < 2) x.kaynak + " · meâlen" else if (Hedef.cumle.isEmpty()) "\"Bu yılki hedefim\" sayfasında yazabilirsin" else "Kendi sözün", 14f, Hz.INK)).apply { gravity = Gravity.CENTER })
@@ -273,7 +268,6 @@ class AvluPage(private val a: Activity) : YolSayfa {
         ilerle = Runnable {
             if (kapi !== o) return@Runnable
             kok.removeCallbacks(ilerle); bahce.uyan(); Db.setFlagStr("kapiGun", Db.today()); i++
-            if (i == 1 && ay === don) i++
             if (i < adim) { ic.animate().alpha(0f).setDuration(600).withEndAction { ciz(i); ic.animate().alpha(1f).setDuration(1100).start() }.start(); if (!okuyucu()) kok.postDelayed(ilerle, 7_500L) }
             else { kapi = null; kapiAt = System.currentTimeMillis(); o.isClickable = false; ic.animate().cancel(); ic.animate().alpha(0f).setDuration(500).withEndAction { kok.removeView(o) }.start(); icerik.visibility = View.VISIBLE; belir(icerik, 900); zamanla() }
         }

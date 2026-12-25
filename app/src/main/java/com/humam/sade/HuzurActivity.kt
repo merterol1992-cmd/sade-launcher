@@ -302,6 +302,7 @@ class HuzurActivity : BaseActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(rq: Int, rc: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(rq, rc, data)
+        if (rq == Ozel.ISTEK) { if (rc == Activity.RESULT_OK) { Ozel.acildi(); defter() }; return }
         val u = data?.data ?: return; if (rc != Activity.RESULT_OK || (rq != SES && rq != KAYIT)) return
         val app = applicationContext
         Thread { val f = Sesler.ekle(app, u); runOnUiThread { if (!isFinishing) { toast(if (f == null) "Ses eklenemedi" else "Eklendi: ${Sesler.ad(f)}"); dinle(); if (f != null && rq == KAYIT) menu(f) } } }.start()
@@ -361,6 +362,7 @@ class HuzurActivity : BaseActivity() {
     override fun onPause() { yazEt?.let { Db.setFlagStr("avluTaslak", it.text.toString()) }; super.onPause() }
 
     private fun defter(): Unit = ekran(.76f, true) { c ->
+        if (Ozel.kilitli(this)) { c.addView(hz("Yazdıklarım", 30f, Hz.INK, true)); c.bos(); c.orta("Kilitli.", 22f, Hz.SOFT); c.bos(); c.tus("Kilidi aç") { Ozel.kilitAc(this) }; return@ekran }
         val l = oku(); c.addView(hz("Yazdıklarım", 30f, Hz.INK, true).apply { setPadding(0, 0, 0, dp(10)) })
         if (l.length() == 0) c.addView(hz("Henüz bir şey saklamadın.", 16f, Hz.SOFT)) else for (i in l.length() - 1 downTo 0) { val o = l.getJSONObject(i)
             val g = runCatching { java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale("tr")).format(java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).parse(o.optString("d"))!!) }.getOrDefault("")

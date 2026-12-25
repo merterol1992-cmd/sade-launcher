@@ -82,6 +82,16 @@ class Sahne(private val ctx: android.content.Context, private val c: Canvas, val
     }
     /** a anında kısa bir dokunuş (0..1..0) */
     fun dokun(an: Float, sure: Float = 0.1f): Float { val x = (t - an) / sure; return if (x < 0f || x > 1f) 0f else Math.sin(Math.PI * x).toFloat() }
+    // ---- Ahiret Yolum'un gerçek manzarası (bir kez çizilir)
+    companion object { private var mz: android.graphics.Bitmap? = null }
+    fun manzara(isik: Float = 1f) {
+        val m = mz ?: BahceView(ctx.applicationContext).resim(400, 860, 4, 1f).also { mz = it }
+        c.save(); c.clipPath(Path().apply { addRoundRect(RectF(2f, 2f, 98f, 98f), 6f, 6f, Path.Direction.CW) }); p.style = Paint.Style.FILL; p.color = Color.BLACK; p.isFilterBitmap = true
+        c.drawBitmap(m, android.graphics.Rect(0, 270, 400, 670), RectF(2f, 2f, 98f, 98f), p); p.color = Color.argb((mix(.62f, .16f, isik) * 255).toInt(), 7, 17, 15); c.drawRect(2f, 2f, 98f, 98f, p); c.restore()
+    }
+    fun hap(s: String, x: Float, y: Float, a: Float) { if (a <= 0f) return; kutu(x - 27f, y - 8f, 54f, 16f, 8f, Color.argb(90, 12, 26, 34), Hz.KENAR, a); if (s.isNotEmpty()) yazi(s, x, y + 2.8f, 9f, Hz.INK, orta = true, a = a) }
+    fun kapilar(a: Float, secili: Int = -1) { if (a <= 0f) return; listOf("dusun" to "Düşün", "yaz" to "Yaz", "dinle" to "Dinle", "hedef" to "Hedefim", "otur" to "Otur", "dua" to "Dua", "kuran" to "Kur'an", "diger" to "Diğer").forEachIndexed { i, (k, ad) -> val x = 17f + (i % 4) * 22f; val y = 71f + (i / 4) * 14f; val r = if (i == secili) Hz.ALTIN else Hz.INK; simge(Avlu.cizim(k), x, y, 6f, r, a); yazi(ad, x, y + 7f, 3.6f, r, orta = true, a = a) } }
+    fun cicek(x: Float, y: Float, k: Float, i: Int) { if (k <= 0f) return; val r = intArrayOf(Color.rgb(255, 244, 222), Color.rgb(244, 190, 160), Hz.ALTIN, Color.rgb(222, 205, 240))[i % 4]; daire(x, y, 5f * k, r, .16f); for (n in 0 until 5) { val q = n * 1.2566f - 1.57f; daire(x + kotlin.math.cos(q) * 1.7f * k, y + kotlin.math.sin(q) * 1.7f * k, 1.25f * k, r) }; daire(x, y, .9f * k, Color.rgb(196, 120, 60)) }
     fun kaydir(dx: Float, dy: Float, f: () -> Unit) { c.save(); c.translate(dx, dy); f(); c.restore() }
     fun kirp(x: Float, y: Float, w: Float, h: Float, f: () -> Unit) { c.save(); c.clipRect(x, y, x + w, y + h); f(); c.restore() }
 }
@@ -169,7 +179,28 @@ object Anlatim {
                 v.forEachIndexed { i, h -> val k = ara(0.05f + i * 0.06f, 0.25f + i * 0.06f); val hh = 34f * h * k; kutu(12f + i * 11.4f, 62f - hh, 7f, hh, 1.5f, if (i == 6) mavi else gri, 0) }
                 dugme("Onayla", 10f, 74f, 38f, 12f, t > 0.7f); dugme("Böyle kalsın", 52f, 74f, 38f, 12f); parmak(32f, mix(95f, 80f, ara(0.45f, 0.65f)), dokun(0.68f, 0.16f), ara(0.4f, 0.5f)) })),
 
-        Konu("yol", "Ahiret Yolum", "Namaz, zikir, hedefler", listOf(
+        Konu("bahce", "Ahiret Yolum", "Bahçe, hâlin, hedefin", listOf(
+            Kare("Önce bir ayet karşılar", "Sayfaya her girişte bir ayet gelir, birkaç saniye sonra bahçe açılır. Beklemek istemezsen dokun.") {
+                manzara(); val k = ara(0.05f, 0.2f) * (1f - ara(0.55f, 0.7f)); yazi("O hâlde Allah'a koşun.", 50f, 26f, 7f, Hz.INK, orta = true, a = k); yazi("Zâriyât 50", 50f, 34f, 4.2f, Hz.INK, orta = true, a = k)
+                val b = ara(0.7f, 0.9f); yazi("Kalbin nasıl?", 50f, 22f, 7f, Hz.INK, orta = true, a = b); hap("Yorgun", 50f, 48f, b); kapilar(b) },
+            Kare("Hâlini seç", "Çarkı yukarı aşağı kaydır, ortadakine dokun. O hâle uygun bir ayet, dua, zikir ve yapabileceğin küçük bir iş gelir.") {
+                val g = ara(0.55f, 0.68f); manzara(1f - g * .55f); val l = listOf("Şükür dolu", "Yorgun", "Daralmış", "Huzursuz"); val k = ara(0.12f, 0.42f)
+                if (g < 1f) { for (i in l.indices) { val y = 48f + (i - 1 - k) * 15f; val u = kotlin.math.abs(y - 48f) / 15f; if (u < 1.8f) yazi(l[i], 50f, y + 2.4f, mix(9f, 5.4f, u.coerceAtMost(1f)), Hz.INK, orta = true, a = (1f - u * .55f).coerceAtLeast(0f) * (1f - g)) }; hap("", 50f, 48f, 1f - g) }
+                yazi("Daralmış", 12f, 20f, 8f, Hz.INK, a = g); yazi("Şüphesiz ki zorlukla beraber", 12f, 38f, 5.6f, Hz.INK, a = g); yazi("bir kolaylık vardır.", 12f, 46f, 5.6f, Hz.INK, a = g); listOf("Bu hâlin duası  ›", "Bu hâlin zikri  ›", "Beş dakika otur  ›").forEachIndexed { i, s -> yazi(s, 12f, 62f + i * 11f, 5f, Hz.ALTIN, a = ara(0.66f + i * .06f, 0.76f + i * .06f)) }
+                parmak(64f, mix(70f, 50f, k), dokun(0.48f, 0.12f), 1f - ara(0.58f, 0.66f)) },
+            Kare("Yazılar çekilir, bahçe kalır", "Dokunmadan durursan ya da boş yere dokunursan yazılar kaybolur. Biraz beklersen ayetler geçer. Bir daha dokununca yazılar geri gelir.") {
+                manzara(); val k = 1f - ara(0.22f, 0.4f); yazi("Kalbin nasıl?", 50f, 22f, 7f, Hz.INK, orta = true, a = k); hap("Yorgun", 50f, 48f, k); kapilar(k); val y = ara(0.55f, 0.75f)
+                yazi("Nerede olursanız olun,", 50f, 28f, 6.4f, Hz.INK, orta = true, a = y); yazi("O sizinle beraberdir.", 50f, 36f, 6.4f, Hz.INK, orta = true, a = y); yazi("Hadîd 4", 50f, 43f, 4f, Hz.INK, orta = true, a = y); parmak(76f, 34f, dokun(0.14f, 0.12f), 1f - ara(0.3f, 0.4f)) },
+            Kare("Sekiz kapı", "Otur ve zikret, dua et, düşün, yaz, dinle. Otururken ve dua ederken bildirimler susar. Kayıtların, raporun ve klasik sayfa “Diğer”in içinde.") {
+                val g = ara(0.55f, 0.7f); manzara(1f - g * .6f); kapilar(1f - g, if (t in 0.35f..0.6f) 0 else -1); parmak(mix(60f, 18f, ara(0.1f, 0.36f)), mix(50f, 72f, ara(0.1f, 0.36f)), dokun(0.38f, 0.14f), 1f - ara(0.5f, 0.6f))
+                yazi("Sahabe", 50f, 26f, 5f, Hz.ALTIN, orta = true, a = g); yazi("Mahşerde hangisinin", 50f, 46f, 7f, Hz.INK, orta = true, a = g); yazi("yanında durmak isterdin?", 50f, 56f, 7f, Hz.INK, orta = true, a = g) },
+            Kare("Bu yılki hedefin güne insin", "“Hedefim”de hazır bir hedef seç ya da kendin yaz. “Planımı kur” dersen yapay zekâ onu aya, haftaya ve güne böler; sen görmeden hiçbir şey değişmez.") {
+                manzara(.35f); listOf("Yıl" to "Kur'an'ı mealiyle bitirmek", "Ay" to "Her gün iki sayfa meal", "Hafta" to "Beş gün iki sayfa", "Bugün" to "Akşamdan sonra iki sayfa").forEachIndexed { i, (u, s) -> val k = ara(0.05f + i * .2f, 0.22f + i * .2f); val y = 18f + i * 21f
+                    if (i > 0) cizgi(floatArrayOf(14f, y - 18f, 14f, y - 3f), Hz.ALTIN, .6f, k); daire(14f, y, 1.8f, Hz.ALTIN, k); yazi(u, 21f, y - 1.6f, 4.2f, Hz.ALTIN, a = k); yazi(s, 21f, y + 5.4f, 5.8f, Hz.INK, a = k, en = 72f) } },
+            Kare("Bahçen senin", "Yaptıkça çiçek açar, devam ettikçe fidanlar büyür; kaçırınca hiçbir şey solmaz. Ne görüneceğini, ne sıklıkla sorulacağını ⚙ › Sayfayı düzenle'den seçersin.") {
+                manzara(); for ((i, p) in listOf(46f to 82f, 78f to 84f, 34f to 74f, 66f to 70f, 26f to 88f, 88f to 74f).withIndex()) cicek(p.first, p.second, ara(0.08f + i * .12f, 0.24f + i * .12f), i); yazi("Yatsıyı kıldın mı?", 10f, 14f, 5f, Hz.INK, a = 1f - ara(0.3f, 0.4f)); yazi("Allah kabul etsin.", 10f, 14f, 5f, Hz.ALTIN, a = ara(0.4f, 0.5f)); yazi("Kıldım", 78f, 14f, 5f, Hz.ALTIN, a = 1f - ara(0.3f, 0.4f)); parmak(84f, 13f, dokun(0.22f, 0.12f), 1f - ara(0.32f, 0.42f)) })),
+
+        Konu("yol", "Ahiret Yolum · klasik", "Namaz, zikir, hedefler", listOf(
             Kare("Günün tek halkada", "Seçtiğin ameller tamamlandıkça halka dolar. Üstteki ⋯ menüsünde rapor, Hikâyem, bölümleri düzenleme ve ayarlar var.") {
                 val k = ara(0.1f, 0.8f); yay(50f, 44f, 22f, yesil, k * 0.78f, 4f); yazi("${(k * 7).toInt()}/9", 50f, 48f, 11f, orta = true); yazi("Akşama 36 dk", 50f, 84f, 5.4f, gri, orta = true) },
             Kare("Namazı işaretle", "Kıldığın vaktin “Farz” düğmesine dokun. İşaretlenmeyen vakit kazaya yazılır; istemezsen Namaz başlığının yanındaki ⚙ ile kapatırsın.") {

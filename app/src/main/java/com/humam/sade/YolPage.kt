@@ -438,7 +438,7 @@ class YolPage(private val a: Activity) : YolSayfa {
     private fun duaBlock(o: org.json.JSONObject) {
         val done = o.optBoolean("dua")
         val week = (0..6).count { Yol.day(Yol.dayKey(it)).optBoolean("dua") }
-        val defter = runCatching { org.json.JSONArray(Yol.text("duaDefter", "[]")) }.getOrNull()?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { !it.optBoolean("ok") } } ?: emptyList()
+        val defter = runCatching { org.json.JSONArray(Yol.text("duaDefter", "[]")) }.getOrNull()?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { !it.optBoolean("ok") } }?.takeIf { !Ozel.kilitli(a) } ?: emptyList()
         list.addView(card().apply {
             addView(a.label("Bugün Rabbinle konuştun mu?", 15f, Look.gray))
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(8), 0, 0) }

@@ -22,6 +22,8 @@ class IcerikActivity : BaseActivity() {
         Thread { Quran.load(this); runOnUiThread { ready = true; draw() } }.start()
     }
     private var ready = false
+    @Deprecated("Deprecated in Java") @Suppress("DEPRECATION")
+    override fun onActivityResult(rq: Int, rc: Int, d: android.content.Intent?) { super.onActivityResult(rq, rc, d); if (rq == Ozel.ISTEK && rc == RESULT_OK) { Ozel.acildi(); draw() } }
     /** Dua yazma sayfasından dönüş */
     override fun onResume() { super.onResume(); if (ready && intent.getStringExtra(TOPIC) == "defter") draw() }
 
@@ -128,6 +130,7 @@ class IcerikActivity : BaseActivity() {
 
     /** Dua defteri: isteğe bağlı; yalnızca bu telefonda kalır */
     private fun defter() {
+        if (Ozel.kilitli(this)) { col.addView(label("Defterin kilitli · aç  ›", 17f, Look.accent).apply { setPadding(0, dp(18), 0, dp(18)); setOnClickListener { buzz(); Ozel.kilitAc(this@IcerikActivity) } }); return }
         p("Kendi dualarını yaz, kabul olunca işaretle. Sadece bu telefonda kalır.")
         if (!Yol.flag("duaDefter", false)) {
             col.addView(LinearLayout(this).apply {
