@@ -151,9 +151,10 @@ class AvluPage(private val a: Activity) : YolSayfa {
 
     // ---------------------------------------------------------------- yazıların çekilmesi ve geçen ayetler
 
-    private fun gorunur() = kok.isShown && kok.hasWindowFocus() && kok.getGlobalVisibleRect(android.graphics.Rect()).let { it && android.graphics.Rect().also { r -> kok.getGlobalVisibleRect(r) }.width() > kok.width / 2 }
+    /** Sayfa gerçekten önde mi: yandaki sayfaya geçilmişse ya da uygulama arkadaysa değil */
+    private fun gorunur(): Boolean { val r = android.graphics.Rect(); return kok.isShown && kok.windowVisibility == View.VISIBLE && kok.getGlobalVisibleRect(r) && r.width() > kok.width / 2 }
     private fun okuyucu() = (a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true
-    private val cekil = Runnable { if (kapi == null && ort == null && gorunur() && Avlu.kaybolur && !okuyucu()) yaziGit() }
+    private val cekil = Runnable { if (kapi == null && ort == null && kok.hasWindowFocus() && gorunur() && Avlu.kaybolur && !okuyucu()) yaziGit() }
     private fun birak() { kok.removeCallbacks(cekil); kok.removeCallbacks(sonraki) }
     private fun zamanla() { kok.removeCallbacks(cekil); if (ort == null && kapi == null) kok.postDelayed(cekil, 8_000L) }
 
@@ -181,7 +182,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
                 val x = Huzur.GECEN[gecenNo++ % Huzur.GECEN.size]; gecen.removeAllViews()
                 gecen.addView(golge(a.hzAr(x.ar, boyAr(x.ar, 29f))).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
                 gecen.addView(golge(a.hz(x.meal, 21f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(8), 0, a.dp(5)) }, LinearLayout.LayoutParams(-1, -2))
-                gecen.addView(golge(a.hz("${x.kaynak} · meâlen", 13f, Hz.SOFT)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
+                gecen.addView(golge(a.hz("${x.kaynak} · meâlen", 13f, Hz.INK)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
                 gecen.animate().alpha(1f).setDuration(1_900).start(); kok.postDelayed(this, 10_500L) }.start()
         }
     }
@@ -238,7 +239,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
             ic.removeAllViews(); val x = if (n == 0) ay else don
             if (n < 2) ic.addView(golge(a.hzAr(x.ar, boyAr(x.ar, 36f))).apply { gravity = Gravity.CENTER })
             ic.addView(golge(a.hz(if (n < 2) x.meal else Hedef.cumle.ifEmpty { "${Hedef.yil()} senesinde nasıl bir kul olmak istiyorsun?" }, 26f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(14), 0, a.dp(12)) })
-            ic.addView(golge(a.hz(if (n < 2) x.kaynak + " · meâlen" else if (Hedef.cumle.isEmpty()) "\"Bu yılki hedefim\" sayfasında yazabilirsin" else "Kendi sözün", 14f, Hz.SOFT)).apply { gravity = Gravity.CENTER })
+            ic.addView(golge(a.hz(if (n < 2) x.kaynak + " · meâlen" else if (Hedef.cumle.isEmpty()) "\"Bu yılki hedefim\" sayfasında yazabilirsin" else "Kendi sözün", 14f, Hz.INK)).apply { gravity = Gravity.CENTER })
         }
         val o = FrameLayout(a).apply { isClickable = true; addView(ic, FrameLayout.LayoutParams(-1, -1)); contentDescription = "Kapı" }
         if (ort != null) yaziGel(false); kok.removeCallbacks(cekil)

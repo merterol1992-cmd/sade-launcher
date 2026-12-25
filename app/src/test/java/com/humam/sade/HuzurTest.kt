@@ -5,6 +5,8 @@ import org.junit.Test
 import java.util.Calendar
 
 class HuzurTest : DbTestBase() {
+    /** Yol'un kaydı testler arasında yaşar (ilk testin dosyası): doğrudan onu boşalt */
+    private fun temiz() { (Yol::class.java.getDeclaredField("sp").apply { isAccessible = true }.get(Yol) as android.content.SharedPreferences).edit().clear().commit() }
     /** Ayetlerin Arapçası uygulamanın mushafıyla harfi harfine aynı olmalı */
     @Test fun ayetlerMushaftan() {
         Quran.load(ctx)
@@ -21,7 +23,7 @@ class HuzurTest : DbTestBase() {
         for (z in Huzur.HAL_ZIKIR.values) assertNotNull(z, Zikirler.bul(z)); for (z in Zikirler.LIST) { assertFalse(z.ad, z.ad.contains('=')); assertNotNull(z.ad, DuaAr.zikirOf(z.ad)); assertTrue(z.kaynak.isNotBlank()) }
     }
     @Test fun zikirEkleCikar() {
-        Yol.init(ctx); ctx.getSharedPreferences("yol", 0).edit().clear().commit(); Yol.setText("zikir", "Estağfirullah = 2\nSalavat = 3")
+        Yol.init(ctx); temiz(); Yol.setText("zikir", "Estağfirullah = 2\nSalavat = 3")
         for (i in 1..3) Yol.edit(Yol.dayKey(i)) { it.put("z0", 2); it.put("z1", 3) }
         assertEquals(3, Yol.streak("zikir"))
         assertFalse("aynı zikir iki kez girmez", Zikirler.ekle("Estağfirullâh", 5)); assertTrue(Zikirler.ekle("Lâ ilâhe illallâh", 100)); assertEquals(3, Yol.zikirItems().size)
@@ -31,7 +33,7 @@ class HuzurTest : DbTestBase() {
         Yol.setText("zikir", "Salavat = 3"); assertFalse("son zikir çıkmaz", Zikirler.cikar(0))
     }
     @Test fun planKomutuVeCevabi() {
-        Yol.init(ctx); ctx.getSharedPreferences("yol", 0).edit().clear().commit(); Hedef.koy("rab", "yil", "Her gün Kur'an okumak"); Hedef.koy("nefs", "yil", "gizli-konu")
+        Yol.init(ctx); temiz(); Hedef.koy("rab", "yil", "Her gün Kur'an okumak"); Hedef.koy("nefs", "yil", "gizli-konu")
         val t = Hedef.Taslak(sure = 1, zaman = setOf(2, 3), not = "vardiyalı çalışıyorum"); val k = Hedef.komut(t)
         for (s in listOf("20 dakika", "Akşam, Yatmadan önce", "vardiyalı çalışıyorum", "ADIM | Rabbimle |", "GÜNLÜK | Kur'an", "HATIRLAT")) assertTrue(s, k.contains(s))
         assertFalse(k.contains("gizli-konu") || k.contains("Nefsim")); assertFalse("ham kod kalmaz", k.contains("\${")); assertFalse("komut cevap sanılmaz", Hedef.cevapMi(k)); assertFalse(Hedef.cevapMi("Merhaba, nasılsın?"))
@@ -60,14 +62,14 @@ class HuzurTest : DbTestBase() {
         assertEquals("2026-12-21", Hedef.haftaKey(gun(2026, 12, 27))); assertEquals("2026-12-21", Hedef.haftaKey(gun(2026, 12, 21)))
         assertEquals(365, Hedef.gunler(gun(2026, 12, 26)).let { it.first + it.second })
         assertEquals(3 to 5, Hedef.bol(1250, 261, 104).let { it.first to it.second.coerceAtMost(5) }); val (n, _) = Hedef.bol(604, 261, 104); assertTrue(n * (261 + 208) >= 604)
-        Yol.init(ctx); Hedef.cumle = "Huzurlu bir kul"; Hedef.koy("aile", "yil", "Sofrada telefonsuz"); Hedef.koy("nefs", "yil", "gizli-konu"); Hedef.koy("aile", "ay", "Cuma akşamı")
+        Yol.init(ctx); temiz(); Hedef.cumle = "Huzurlu bir kul"; Hedef.koy("aile", "yil", "Sofrada telefonsuz"); Hedef.koy("nefs", "yil", "gizli-konu"); Hedef.koy("aile", "ay", "Cuma akşamı")
         assertEquals(listOf("aile", "nefs").toSet(), Hedef.dolu().map { it.k }.toSet()); assertEquals("nefs", Hedef.ayBekleyen().single().k)
         val k = Hedef.komut(); assertFalse("nefis dalı gönderilmez", k.contains("gizli-konu") || k.contains("Nefsim")); assertFalse("komutun kendisi cevap sanılmaz", Hedef.cevapMi(k))
         val c = "HEDEF PLANI\nAilem | Cuma akşamı birlikte | Pazar kahvaltı\n**Rabbimle** | Bir sayfa | Üç gece\nNefsim | x | y"
         assertTrue(Hedef.cevapMi(c)); assertEquals(setOf("aile", "rab"), Hedef.coz(c).keys); assertEquals("Pazar kahvaltı", Hedef.coz(c)["aile"]!!.second)
     }
     @Test fun bahceBuyurSolmaz() {
-        Yol.init(ctx); ctx.getSharedPreferences("yol", 0).edit().clear().commit(); Yol.init(ctx); Db.setFlagStr("fidan", "")
+        Yol.init(ctx); temiz(); Yol.init(ctx); Db.setFlagStr("fidan", "")
         fun bosalt() { for (i in 0..59) Yol.edit(Yol.dayKey(i)) { o -> o.keys().asSequence().toList().forEach { o.remove(it) } } }
         bosalt(); for (i in 1..10) Yol.edit(Yol.dayKey(i)) { it.put("dua", true) }
         assertEquals(10, Avlu.bahceGun()); assertEquals("aynı gün değişmez", 10, Avlu.bahceGun())

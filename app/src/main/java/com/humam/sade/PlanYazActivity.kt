@@ -58,7 +58,7 @@ class PlanYazActivity : BaseActivity() {
 
     // ---- parçalar
     private fun ciz() {
-        notEt = null; val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(6), dp(24), dp(16)) }
+        notEt = null; val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; isFocusableInTouchMode = true; setPadding(dp(24), dp(6), dp(24), dp(16)) }
         val alt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(4), dp(24), dp(14)) }
         c.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; addView(hz(if (t.step == 0) "‹ Kapat" else "‹ Geri", 15f, Hz.SOFT).apply { minHeight = dp(46); minWidth = dp(72); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { buzz(); onBack() } }, LinearLayout.LayoutParams(0, -2, 1f)); addView(hz("${t.step + 1} / 3", 14f, Hz.SOFT)) })
         when (t.step) { 0 -> sorular(c, alt); 1 -> bekle(c, alt); else -> onizle(c, alt) }
