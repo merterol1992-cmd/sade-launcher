@@ -469,7 +469,7 @@ object Gosterge {
                 val ds = if (len == 1) prev.days.reversed() + cur.days else cur.days.reversed()
                 val gece = ds.count { it.log.optInt("gcN") > 0 }; val top = ds.sumOf { it.log.optInt("gcN") }
                 c.addView(a.label(if (gece == 0) "Girmedin" else "$gece gece · $top giriş", 30f).apply { typeface = Look.thin })
-                c.addView(a.label("son ${ds.size} gecede, iş ya da tarayıcı için", 13.5f, Look.gray))
+                c.addView(a.label("son ${ds.size} gecede, iş ya da gerekli uygulama için", 13.5f, Look.gray))
                 if (gece > 0) {
                     c.addView(DaysView(a, ds.map { it.log.optInt("gcN").toLong() }, ds.map { dayFmt.format(it.start) }, 0L, nav?.let { nv -> { i: Int -> nv(0, ds[i].back) } }) { "$it" },
                         LinearLayout.LayoutParams(-1, a.dp(110)).apply { topMargin = a.dp(10) })

@@ -343,8 +343,10 @@ class FocusService : AccessibilityService() {
         removeCheckin()
         val name = Apps.labelOf(this, pkg)
         val work = !browser && Db.flag("ltw_$pkg")
-        val ext = maxOf(10, minOf(15, Oturum.tFor(pkg) / 2))
-        val text = if (!browser && !work && Oturum.niyet(pkg) && !Oturum.risky(pkg)) "$name: bakış süren doldu. Bırakıyor musun?"
+        val g = if (browser) 0 else Gece.sureli(pkg); val gecen = if (g > 0) Gece.gecen(this, g) else 0
+        val ext = if (g > 0) Gece.adim(gecen) else maxOf(10, minOf(15, Oturum.tFor(pkg) / 2))
+        val text = if (g > 0) "Uyku saatin. Bu gece ${Gece.grupAdi(g)} $gecen dk oldu. Yarına kalsa olur mu?"
+            else if (!browser && !work && Oturum.niyet(pkg) && !Oturum.risky(pkg)) "$name: bakış süren doldu. Bırakıyor musun?"
             else Koc.checkinText(name, work, browser)
         val ok = showCard(pkg, text, listOf(
             "Bitir" to {
@@ -354,7 +356,7 @@ class FocusService : AccessibilityService() {
             },
             "Devam · $ext dk" to {
                 if (browser) { Db.logInc("ltDevam"); browserNextAsk = System.currentTimeMillis() + ext * 60_000L }
-                else Oturum.onContinue(pkg)
+                else Oturum.onContinue(pkg, if (g > 0) ext else 0)
                 check()
             }
         )) {

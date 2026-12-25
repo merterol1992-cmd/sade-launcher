@@ -163,6 +163,8 @@ object Policy {
         if (Vicdan.tam) return Vicdan.decide(ctx, pkg, now)
         val d = decideRaw(ctx, pkg, now)
         if (Oturum.unknownBrowser(ctx, pkg)) return d      // sitesi görülmeyen tarayıcı niyetle uzun açılmaz
+        // uykuda gerekli uygulama ve yapay zekâ: plan listesinde olmasa da gece kapısından geçer
+        if (d is Decision.Allow && pkg != ctx.packageName && Gece.sureli(pkg) > 0 && !Db.sessionActive(pkg, now) && Db.grantUntil(pkg) <= now) return Decision.Friction(false)
         if (d is Decision.Allow || pkg == ctx.packageName || !Oturum.niyetNow(pkg)) return d
         // gece mesajlaşma kendi akışında (yalnız uyarı)
         if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) return d
@@ -231,10 +233,11 @@ object Policy {
         // iş/ders oturumu: çıkıp 3 dk'dan uzun kalınca biter (eskiden süre bitene kadar sorulmadan açılıyordu)
         if (workable && Db.isWork(pkg) && Db.sessionActive(pkg, now)) return Decision.Allow
         // işi sosyal medya olan: uyku saatinde de yalnız iş için, gecede tek kısa tur
-        if (Medya.night(pkg, a.mode) && (pkg in a.mode.block || pkg in a.mode.friction)) {
+        if ((Medya.night(pkg, a.mode) && (pkg in a.mode.block || pkg in a.mode.friction)) || Gece.oyalayan(pkg, a.mode)) {
             if (Db.isWork(pkg) && Db.sessionActive(pkg, now)) return Decision.Allow
             val nl = Gece.medyaKalan(a.until)
             if (nl > 0 && workLeft) return Decision.Friction(false, workOnly = true, reason = "Uyku saati: iş için bu gece $nl dk kaldı.")
+            if (nl > 0) return Decision.Block(if (Db.workCap > 0) "Uyku saati: bugünkü iş/ders hakkın doldu. İşlerini gündüz bitir." else "Uyku saati.", a.until)
             return Decision.Block("Uyku saati: bu gecenin iş süresi doldu (${Gece.medyaDk} dk). İşlerini gündüz bitir.", a.until)
         }
         if (a.mode.id == Db.SILENCE_MODE && kind != Auto.NONE) {
@@ -379,6 +382,9 @@ object Policy {
             " · bu uygulama " + arrayOf("serbest", "bekletmeli", "kapalı")[inMode] + ".") to inMode
         if (Medya.gerekli(pkg)) out += (if (isSleep(a.mode)) "Gerekli: medyacı olduğun için. Uyku saatinde yalnız iş için; bu gece ${Gece.medyaKalan(a.until)} / ${Gece.medyaDk} dk kaldı (Reels en çok ${Gece.reelsDk})." else "Gerekli: medyacı olduğun için. Beklemeden \"İş / Boş vakit\" sorar.") to (if (isSleep(a.mode)) 1 else 0)
         else if (Gece.tarayici(pkg, a.mode)) out += ("Tarayıcı uyku saatinde kısa açılır: bir açılışta ${Gece.tarAdim} dk" + (if (Gece.tarToplam > 0) ", gecede ${Gece.tarToplam} dk." else ".")) to 1
+        else if (Gece.oyalayan(pkg, a.mode)) out += "Gerekli ama oyalayan: uyku saatinde yalnız iş/ders için; bu gece ${Gece.medyaKalan(a.until)} / ${Gece.medyaDk} dk kaldı." to 1
+        else if (Gece.sureli(pkg, a.mode) > 0) Gece.sureli(pkg, a.mode).let { g -> val n = Gece.gecen(ctx, g)
+            out += ("Uyku saatinde kapanmaz: bu gece ${Gece.grupAdi(g)} $n dk oldu; ilk ${Gece.rahat} dk rahat, sonra " + (if (g == Gece.YZ) "her girişte uzayan bekleme" else "kısa bekleme") + ".") to (if (n >= Gece.rahat) 1 else 0) }
         else if (Smart.neededNow(pkg)) out += ("Gerekli işaretli" + if (k == Auto.NONE) "." else ", ama ${Auto.kindName(k).lowercase(tr)} sayıldığı için girerken \"Ne için açıyorsun?\" sorar.") to (if (k == Auto.NONE) 0 else 1)
         else if (runCatching { pkg in Smart.profile.needed }.getOrDefault(false)) out += "Gerekli işaretli, ama yalnız iş/ders saatinde; şu an o saat değil." to 1
         if (k == Auto.NONE && Auto.belirsiz(pkg)) out += "Kendini sosyal medya diye tanıtıyor, emin değilim: sen cevaplayana kadar yalnız bekletmeli. Kategori'den \"Diğer\" dersen serbest olur." to 1
@@ -411,7 +417,7 @@ object Policy {
         Db.sessionText(pkg)?.let { out.add(0, "Şu an açık: $it." to 0) }
         if (Db.workCap > 0) {
             val wl = Db.workCap - Stats.workUsedTotal(ctx) / 60_000
-            out += "İş/ders hakkı: bugün ${wl.coerceAtLeast(0)} dk kaldı (oturum açılırsa haktan düşmez)." to 0
+            if (k in 1..3) out += "İş/ders hakkı: bugün ${wl.coerceAtLeast(0)} dk kaldı (oturum açılırsa haktan düşmez)." to 0
         }
         return out
     }

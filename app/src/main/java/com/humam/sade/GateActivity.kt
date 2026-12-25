@@ -93,7 +93,7 @@ class GateActivity : BaseActivity() {
     private var over: String? = null
 
     /** İşi sosyal medya olan, uyku saatinde: gecelik süreden kalan */
-    private val medyaGece by lazy { Medya.night(pkg, Policy.current().mode) }
+    private val medyaGece by lazy { Policy.current().mode.let { Medya.night(pkg, it) || Gece.oyalayan(pkg, it) } }
     private fun workLeftMin(): Int = (Db.workCap - (Stats.workUsedTotal(this) / 60_000).toInt()).coerceAtLeast(0).let { if (medyaGece) minOf(it, Gece.medyaKalan()) else it }
 
     private fun updateButtons() {
@@ -241,7 +241,7 @@ class GateActivity : BaseActivity() {
         over = intent.getStringExtra("over")
         if (!intent.getBooleanExtra("full", false) && Oturum.unknownBrowser(this, pkg)) { tarayiciGate(name); return }
         // uyku saatinde medyacı ve tarayıcı: zikir ve nefes yok, kısa süre var
-        if (medyaGece || Gece.tarayici(pkg)) { geceGate(name); return }
+        if (medyaGece || Gece.tarayici(pkg) || Gece.sureli(pkg) > 0) { geceGate(name); return }
         // gerekli ama dikkat dağıtıcı: geri sayım yok, tek dokunuşla niyet (akıllı oturum)
         // gece WhatsApp (Yumuşak/Dengeli): yalnız uyarı; niyet, zikir, süre yok
         if (over == null && Kapi.nightMsg(pkg) && Kapi.pureFree(pkg)) { nightWarn(name); return }
@@ -564,7 +564,8 @@ class GateActivity : BaseActivity() {
         Db.setFlag("lt_$pkg", false)
         val is_ = medyaGece
         val kalan = if (is_) workLeftMin() else if (Gece.tarToplam == 0) Gece.tarAdim else (Gece.tarToplam - Gece.tarKullanilan(this)).coerceAtLeast(0)
-        val acil = !is_ && kalan <= 0
+        val g = if (is_) 0 else Gece.sureli(pkg); val gecen = if (g > 0) Gece.gecen(this, g) else 0; val kp = if (g > 0) Gece.kapi(g, gecen) else null
+        val acil = g == 0 && !is_ && kalan <= 0
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(32), dp(48), dp(32), dp(40)); rootBg(opaque = true)
@@ -572,20 +573,26 @@ class GateActivity : BaseActivity() {
         box.addView(label(name, 34f).apply { typeface = Look.thin })
         box.addView(label("Uyku saatin.", 17f, Look.gray).apply { setPadding(0, dp(10), 0, dp(4)) })
         box.addView(label(when {
+            kp != null && kp.doldu -> "Bu gece ${Gece.grupAdi(g)} $gecen dk oldu. Yarına kalsa olur mu? Gerekiyorsa bekle, 5 dk açılır."
+            kp != null -> (if (gecen > 0) "Bu gece ${Gece.grupAdi(g)} $gecen dk oldu. " else "") + "${(Gece.rahat - gecen)} dk daha rahat girersin; sonra her giriş bekletir."
+            is_ && !Medya.gerekli(pkg) -> "Yalnız iş ya da ders için: bu gece $kalan dk kaldı. Dolunca sabaha kadar kapalı."
             is_ -> "İş için bu gece $kalan dk kaldı. Reels bunun en çok ${minOf(Medya.leftMin(), kalan)} dakikası."
             acil -> "Bu gece tarayıcıda ${Gece.tarKullanilan(this)} dk geçirdin; gecelik süren doldu. Gerçekten acilse kısaca bak."
             Gece.tarToplam == 0 -> "Kısaca bak, sonra bırak. Sosyal medya ve video siteleri kapalı."
             else -> "Bu gece $kalan dk kaldı. Sosyal medya ve video siteleri kapalı."
         }, 17f).apply { setLineSpacing(0f, 1.25f); setPadding(0, 0, 0, dp(6)) })
         box.addView(label(Gece.soz(), 14.5f, Look.gray).apply { setLineSpacing(0f, 1.2f); setPadding(0, 0, 0, dp(20)) })
-        val sure = if (is_) listOf(5, kalan).filter { it <= kalan }.distinct().ifEmpty { listOf(kalan) } else if (acil) listOf(5) else listOf(minOf(Gece.tarAdim, kalan))
-        var sn = if (acil) 60 else Gece.bekle
+        val sure = kp?.sureler ?: if (is_) listOf(5, kalan).filter { it <= kalan }.distinct().ifEmpty { listOf(kalan) } else if (acil) listOf(5) else listOf(minOf(Gece.tarAdim, kalan))
+        var sn = kp?.bekle ?: if (acil) 60 else Gece.bekle
         val dug = ArrayList<Pair<TextView, String>>()
         sure.filter { it > 0 }.forEach { m ->
             val yazi = (if (is_) "İş" else if (acil) "Acil" else "Aç") + " · $m dk"
             val b = label(yazi, 19f).apply {
                 setPadding(dp(18), dp(16), dp(18), dp(16)); background = cardBg(18)
-                setOnClickListener { if (sn > 0) return@setOnClickListener; buzz(); if (is_) choice = 1; Gece.gir(pkg); proceed(m, work = is_) }
+                setOnClickListener { if (sn > 0) return@setOnClickListener; buzz(); if (is_) choice = 1; Gece.gir(pkg)
+                    if (kp == null) { proceed(m, work = is_); return@setOnClickListener }
+                    if (kp.doldu) Gece.ustGir(g)
+                    Oturum.start(pkg, m, work = true, link = false, resume = false); Db.logInc("i1"); toast("$m dk"); Apps.start(this@GateActivity, key, pkg); finish() }
             }
             dug += b to yazi
             box.addView(b, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(10) })

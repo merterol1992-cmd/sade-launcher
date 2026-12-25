@@ -525,6 +525,10 @@ class EkranTest : DbTestBase() {
             Db.schedule.clear(); for (g in 0..6) Db.schedule += Slot(1 shl g, 0, 1439, id); Medya.ac(20, setOf("com.instagram.android"))
             val ig = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.instagram.android", null, false, true)).setup().get(); idle(300); shot(ig, "gece_medya"); assertTrue(texts(ig.window.decorView).let { it.contains("İş · 15 dk") && it.contains("gündüz bitir") && !it.contains("nefes") })
             val ch = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false)).setup().get(); idle(300); shot(ch, "gece_tarayici"); assertTrue(texts(ch.window.decorView).contains("Aç · 10 dk"))
+            Smart.profile = Smart.Profile().apply { needed.addAll(listOf("com.google.android.youtube", "com.anthropic.claude")) }
+            fun kapi(p: String, ad: String): String { val g = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, p, null, false)).setup().get(); idle(300); shot(g, ad); return texts(g.window.decorView) }
+            assertTrue(kapi("com.google.android.youtube", "gece_youtube").let { it.contains("Yalnız iş ya da ders") && !it.contains("Reels") && it.contains("İş · 15 dk") })
+            assertTrue(kapi("com.anthropic.claude", "gece_yz").let { it.contains("30 dk daha rahat") && it.contains("Aç · 15 dk") && !it.contains("Ne için") })
             repeat(3) { Gece.gir("com.instagram.android") }
             val h = Robolectric.buildActivity(Bos::class.java).setup().get(); val c = android.widget.LinearLayout(h).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 40, 40, 40); setBackgroundColor(Look.bg) }; h.setContentView(c)
             Gosterge.full(h, Gosterge.frame(h, c, "Uyku saatinde", null), "gece", Gosterge.compute(ctx, 1, 0), null) {}; idle(300); shot(h, "gece_kutucuk"); assertTrue(texts(h.window.decorView).contains("1 gece · 3 giriş"))

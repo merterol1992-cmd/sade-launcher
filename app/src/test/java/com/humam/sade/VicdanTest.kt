@@ -201,6 +201,35 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
         assertEquals(10, Gece.tarAdim); assertEquals(30, Gece.tarToplam); Gece.gir(ch); assertEquals(1, Gece.haftaGece()); assertEquals(0, Gece.haftaGece(1))
     }
 
+    private val YT = "com.google.android.youtube"; private val AI = "com.anthropic.claude"; private val BANKA = "com.ornek.banka"
+    private fun gerekliUyku(): Int { plan(); val id = planModu(true); Smart.profile = Smart.Profile().apply { needed.addAll(listOf(YT, AI, BANKA)) }
+        Db.mode(id)!!.friction.addAll(listOf(YT, AI, BANKA)); return id }
+
+    /** Oyalayan gerekli: gecede 15 dk iş, dolunca kapalı; medyacının uygulamasıyla aynı süreden */
+    @Test fun geceOyalayanGerekli() {
+        gerekliUyku(); assertTrue(Gece.oyalayan(YT)); assertEquals(0, Gece.sureli(YT))
+        val f = d(YT); assertTrue("yalnız iş $f", f is Policy.Decision.Friction && f.workOnly); val t = now()
+        Db.addWorkSession(YT, t, t + 10 * MIN); assertEquals(5, Gece.medyaKalan())
+        Medya.ac(20, setOf(IG)); assertFalse(Gece.oyalayan(IG)); assertTrue("medyacı aynı kapıda", d(IG).let { it is Policy.Decision.Friction && it.workOnly })
+        Db.addWorkSession(IG, t + 10 * MIN, t + 16 * MIN); assertTrue(d(YT) is Policy.Decision.Block); assertTrue("ikisi aynı süreden", d(IG) is Policy.Decision.Block)
+        assertTrue("gerekli olmayan video kapalı", !Gece.oyalayan("com.zhiliaoapp.musically"))
+        Db.schedule.clear(); assertFalse("gündüz etkilenmez", Gece.oyalayan(YT)); assertEquals(0, Gece.sureli(AI))
+    }
+
+    /** Yapay zekâ ve diğer gerekliler hiç kapanmaz: önce rahat süre, sonra bekleme */
+    @Test fun geceYapayZekaVeGerekli() {
+        val id = gerekliUyku(); assertEquals(Gece.YZ, Gece.sureli(AI)); assertEquals(Gece.DIGER, Gece.sureli(BANKA)); assertEquals("WhatsApp kendi kuralında", 0, Gece.sureli("com.whatsapp")); assertEquals(0, Gece.sureli("com.android.chrome"))
+        for (p in listOf(AI, BANKA)) { assertTrue(d(p).let { it is Policy.Decision.Friction && !it.workOnly }); Db.setSession(p, now(), now() + 5 * MIN); assertTrue(d(p) is Policy.Decision.Allow); Db.setSession(p, 0, 0) }
+        Db.mode(id)!!.friction.clear(); assertTrue("listede olmasa da sorar", d(AI) is Policy.Decision.Friction); Db.mode(id)!!.block.add(AI); assertTrue("eski planda kapalı kalmasın", d(AI) is Policy.Decision.Friction)
+        assertEquals(30, Gece.rahat); Gece.kapi(Gece.YZ, 0).let { assertEquals(listOf(5, 15), it.sureler); assertEquals(10, it.bekle); assertFalse(it.doldu) }
+        assertEquals(listOf(5), Gece.kapi(Gece.YZ, 22).sureler); assertEquals(listOf(5, 15, 30), Gece.kapi(Gece.DIGER, 0).sureler); assertEquals(0, Gece.kapi(Gece.DIGER, 0).bekle)
+        val b = (1..6).map { Gece.kapi(Gece.YZ, 30).bekle.also { Gece.ustGir(Gece.YZ) } }; assertEquals("bekleme büyür", listOf(30, 60, 90, 120, 120, 120), b)
+        assertEquals("diğerinde sabit", 10, Gece.kapi(Gece.DIGER, 99).bekle); assertTrue(Gece.kapi(Gece.DIGER, 99).doldu)
+        assertEquals(15, Gece.adim(0)); assertEquals(8, Gece.adim(22)); assertEquals(5, Gece.adim(45))
+        val s = now(); Oturum.start(AI, 5, work = true, link = false, resume = false); assertEquals(5, Oturum.onContinue(AI, 5)); assertTrue(Db.sessionEnd(AI) <= s + 5 * MIN + 5000); assertEquals("iş süresi medyacıdan yemez", 15, Gece.medyaKalan())
+        Db.setPin("1234"); Smart.profile = Smart.Profile(); assertEquals("velinin kuralı", 0, Gece.sureli(AI))
+    }
+
     @Test fun sureArtirmakYarin() {
         assertFalse("ilk sınır hemen", Bekleyen.appSure(IG, "IG", 45)); assertFalse("yeni konan ilk 10 dk değişir", Bekleyen.appSure(IG, "IG", 0)); Bekleyen.appSure(IG, "IG", 30); Db.setFlagStr("yk_appLim$IG", ""); assertEquals(30, Db.cfg(IG).limit)
         assertTrue(Bekleyen.appSure(IG, "IG", 60)); assertTrue(Bekleyen.appSure(IG, "IG", 0)); assertEquals("bugün değişmez", 30, Db.cfg(IG).limit); assertEquals(0, Bekleyen.deger("appLim", IG))

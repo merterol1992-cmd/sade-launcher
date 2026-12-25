@@ -136,16 +136,16 @@ object Oturum {
     }
 
     /** Yoklamada "Devam": kısa bir uzatma (15 dk ya da T'nin yarısı) */
-    fun onContinue(pkg: String): Int {
+    fun onContinue(pkg: String, gece: Int = 0): Int {
         val now = System.currentTimeMillis()
-        val ext = maxOf(10, minOf(15, tFor(pkg) / 2))
+        val ext = if (gece > 0) gece else maxOf(10, minOf(15, tFor(pkg) / 2))
         val work = Db.flag("ltw_$pkg")
         Db.setSession(pkg, Db.sessionStart(pkg).takeIf { it > 0 } ?: now, now + ext * 60_000L)
         Db.setWork(pkg, work)
         if (work) { Db.addWorkSession(pkg, now, now + ext * 60_000L); Db.logAdd("workmin", ext) }
         Db.setFlagInt("ltc_$pkg", checkins(pkg) + 1)
         Db.logInc("ltDevam")
-        learn(pkg, 'd')
+        if (gece == 0) learn(pkg, 'd')      // gece uzatmaları gündüzkü süreyi kısaltmasın
         return ext
     }
 
