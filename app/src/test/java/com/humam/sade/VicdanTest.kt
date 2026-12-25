@@ -156,9 +156,9 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
 
     /** Kaçan serbest saat: aynı gün, bir kez, işe ve yatmadan önceye taşmadan */
     @Test fun kacanSerbestSaat() {
-        plan(); val id = planModu(false); fun h(s: Int) = s * 60 / BugunPlan.CELL; val T = Smart.T_OTHER
+        plan(); val id = planModu(false); val tt = Smart.T_OTHER; fun h(s: Int): Int { return s * 60 / BugunPlan.CELL }
         val base = IntArray(BugunPlan.N) { if (it in h(17) until h(18)) -1 else id }
-        val tur = { i: Int -> when (i) { in h(9) until h(16) -> Smart.T_WORK; in h(17) until h(18) -> Smart.T_SOCIAL; in h(22) until h(23) -> Smart.T_BED; in h(23) until BugunPlan.N -> Smart.T_SLEEP; else -> T } }
+        val tur = { i: Int -> when (i) { in h(9) until h(16) -> Smart.T_WORK; in h(17) until h(18) -> Smart.T_SOCIAL; in h(22) until h(23) -> Smart.T_BED; in h(23) until BugunPlan.N -> Smart.T_SLEEP; else -> tt } }
         fun k(c: IntArray, dk: Int, ac: Int = 0) = Kacan.hesap(c, base, tur, dk) { _, _ -> ac }
         assertEquals("saat gelmeden yok", 0, k(base, 16 * 60 + 30).dk); assertEquals("sürerken yok", 0, k(base, 17 * 60 + 30).dk)
         assertEquals("kullandıysa yok", 0, k(base, 19 * 60, 10).dk); k(base, 19 * 60).let { assertEquals(60, it.dk); assertEquals(60, it.simdi) }
