@@ -54,7 +54,8 @@ class HuzurTest : DbTestBase() {
         Yol.init(ctx); for (d in Hedef.DALLAR) { assertTrue(d.sec.size >= 5); for (s in d.sec) { assertTrue(s.ad, s.ad.isNotBlank() && s.ay.isNotBlank() && s.hafta.isNotBlank()); for (k in s.kur) { Hedef.kur(k); assertTrue("${s.ad}: $k", Hedef.takipte(k)); assertTrue(Hedef.anlat(k).isNotBlank()) } } }
     }
     @Test fun halSorusuSikligi() {
-        Yol.init(ctx); fun temizle() = Db.setFlagStr("yvHalSor", ""); assertEquals("standart: her vakit bir kez", 1, Avlu.halKip)
+        Yol.init(ctx); val temizle = { Db.setFlagStr("yvHalSor", "") }
+        assertEquals("standart: her vakit bir kez", 1, Avlu.halKip)
         temizle(); assertTrue(Avlu.halSorulsun(1)); Avlu.halSoruldu(1); assertFalse(Avlu.halSorulsun(1)); assertTrue(Avlu.halSorulsun(2))
         Avlu.halKipYaz(0); assertTrue(Avlu.halSorulsun(1)); Avlu.halKipYaz(3); assertFalse(Avlu.halSorulsun(4)); temizle(); assertTrue(Avlu.halSorulsun(4))
         Avlu.halKipYaz(2); for (v in 1..3) { assertTrue(Avlu.halSorulsun(v)); Avlu.halSoruldu(v) }; assertFalse("günde üçten sonra sormaz", Avlu.halSorulsun(4))
