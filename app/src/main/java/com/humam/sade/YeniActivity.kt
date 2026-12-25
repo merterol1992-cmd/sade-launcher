@@ -20,6 +20,7 @@ class YeniActivity : PageActivity() {
             "Mola" to "1 ya da 7 gün: haklar iki katına çıkar. \"Silesim geliyor\" dersen 7 gün tamamen kapanır.",
             "Uyku saati" to "Tarayıcı ve iş uygulamaların kısa süre açılır. Süreyi artırmak ve kural kaldırmak artık yarın başlar.",
             "İşin sosyal medyaysa" to "\"Ben Medyacıyım\" seçeneği modların yanında: seçtiğin uygulamalar iş için açılır, Reels süresi ayrı sayılır.",
+            "Veli sayfası" to "PIN'le girilir: uygulamayı kapat, süre koy, uyku saatini ve günleri değiştir, tek seferde kaydet. Bir uygulama için verilen PIN artık başka ayarları açmaz.",
             "Yeni bekleme ekranı" to "Üç adım: dur, niyet et, süre seç.",
             "Muhasebe tek ekranda" to "Gün, hafta, ay grafikleri; Reels sayın ve süren; istediğin kutucuğu gizle.",
             "Kartlar" to "Eşleştirme ve şıklı oyun, yeni hazır desteler, bilemediklerini tur sonunda çalışma.",

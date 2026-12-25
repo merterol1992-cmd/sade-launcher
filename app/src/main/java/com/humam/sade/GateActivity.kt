@@ -189,6 +189,7 @@ class GateActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Veli.kapat()
         val p = intent.getStringExtra(PKG)
         if (p == null) { finish(); return }
         pkg = p
@@ -790,7 +791,7 @@ class GateActivity : BaseActivity() {
     private fun earnOptions(col: LinearLayout, reason: String, tasks: Boolean) {
         if (tasks || reason.startsWith("Önce:") || reason.contains("her zaman engelli")) return
         // veli kurallarında zikirle/acil hakkıyla açmak yok: karar velinin
-        if (Db.pinOn && (reason.contains("bugün kapalı") || reason.startsWith("İlk ") || reason == Veli.NEW_APP)) return
+        if (Db.pinOn && (reason.contains("bugün kapalı") || reason.startsWith("İlk ") || reason.startsWith("Bugünkü") || reason == Veli.NEW_APP)) return
         val m = runCatching { Policy.current().mode }.getOrNull()
         val strict = m != null && (Policy.isSleep(m) || m.id == Db.PRAYER_MODE)
         val day = Db.logDay(Db.today())
@@ -904,7 +905,8 @@ class GateActivity : BaseActivity() {
                 buzz()
                 withParent("Veli onayı") {
                     val opts = intArrayOf(15, 30, 60)
-                    choose("Ne kadar açılsın?", opts.map { if (it == 60) "1 saat" else "$it dk" }) { w ->
+                    choose("Ne kadar açılsın?", opts.map { if (it == 60) "1 saat" else "$it dk" } + "Kuralları ve planı düzenle  ›") { w ->
+                        if (w == opts.size) { Veli.ac(); startActivity(Intent(this@GateActivity, VeliActivity::class.java)); finish(); return@choose }
                         Db.logInc("veli"); Db.logVeli("${Apps.labelOf(this@GateActivity, pkg)} · ${opts[w]} dk onay")
                         grantAndOpen(opts[w])
                     }

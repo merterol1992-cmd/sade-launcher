@@ -151,7 +151,7 @@ object Konusma {
             4 -> {
                 if (Db.pinOn) { text(a, c, "Ayarlar veli kilidinde. Bunu velinle konuşalım; zorlandığın yeri ona söyle.", 15.5f); c.addView(closeLink(a, close)); return }
                 text(a, c, "Silmeden önce, bir yol seçelim. Tek kuralı gevşetmek yarın başlar; tamamen kapatmak hemen, 7 gün sürer.", 15.5f)
-                flow(a, c, listOf(chip(a, "Gevşetilecekleri seç", true) { gevset(a, d, false, reload) }, chip(a, "7 gün tamamen kapat" + Vicdan.kalanGun(Vicdan.TAM).let { if (it > 0) " · $it gün sonra" else "" }, false) {
+                flow(a, c, listOf(chip(a, "Gevşetilecekleri seç", true) { gevset(a, d, false, reload = reload) }, chip(a, "7 gün tamamen kapat" + Vicdan.kalanGun(Vicdan.TAM).let { if (it > 0) " · $it gün sonra" else "" }, false) {
                     val kalan = Vicdan.kalanGun(Vicdan.TAM)
                     if (kalan > 0) Vicdan.hakYok(a, Vicdan.TAM, null)
                     else Pencere(a).setTitle("7 gün tamamen kapansın mı?").setMessage("Hiçbir kural uygulanmaz: bekleme, süre sınırı, uyku ve namaz modu durur. Menüler, namaz bildirimleri ve kullanım kaydı çalışır. 7 gün sonra planın kendiliğinden döner. Hak ${Vicdan.ARALIK} günde bir.")
@@ -246,8 +246,8 @@ object Konusma {
         return out.filter { it.item.t + it.item.k !in pending }.sortedByDescending { it.weight }
     }
 
-    fun gevset(a: Activity, d: Gosterge.Data, wait: Boolean = true, reload: () -> Unit) {
-        if (Db.pinOn && !Veli.parentNow()) { a.toast("Bu ayarlar veli kilidinde"); return }
+    fun gevset(a: Activity, d: Gosterge.Data, wait: Boolean = true, veli: Boolean = false, reload: () -> Unit) {
+        if (Db.pinOn && !veli) { a.withParent("Kural gevşesin mi?") { gevset(a, d, false, true, reload) }; return }
         val ks = kurallar(d)
         if (ks.isEmpty()) { a.toast("Gevşetilecek bir kural bulamadım"); return }
         a.choose("Neyi gevşetelim?\nEn çok kullandıkların üstte. Değişiklik yarın başlar.", ks.map { it.text }) { w ->
@@ -276,7 +276,7 @@ object Konusma {
             flow(a, c, buttons.mapIndexed { i, (t, f) -> chip(a, t, i == 0, f) })
         }
         if (w.esnetme >= 5 && !snoozed("esn")) card("Bir kural fazla sıkı olabilir", "Son 7 günde ${w.esnetme} kez esnettin. Sık esnetilen kural ya çok sıkıdır ya yanlış saattedir.",
-            listOf("Gevşetilecekleri seç" to { gevset(a, d, true, reload) }, "Bu hafta değil" to { snooze("esn"); reload() }))
+            listOf("Gevşetilecekleri seç" to { gevset(a, d, true, reload = reload) }, "Bu hafta değil" to { snooze("esn"); reload() }))
         for (s in d.advice.filter { !snoozed(it.pkg) && it.pkg !in Db.adviceIgnored }) {
             val lim = Advice.suggestedLimit(s)
             card("${Apps.labelOf(a, s.pkg)}: günde $lim dk", "${s.reason}. Sınır hemen başlar.",

@@ -106,6 +106,7 @@
         <activity android:name=".NotificationsActivity" android:exported="false" />
         <activity android:name=".WeekActivity" android:exported="false" />
         <activity android:name=".YeniActivity" android:exported="false" />
+        <activity android:name=".VeliActivity" android:exported="false" />
         <activity android:name=".FikirActivity" android:exported="false" android:taskAffinity="" android:excludeFromRecents="true" android:windowSoftInputMode="stateVisible|adjustResize" />
         <activity android:name=".CropActivity" android:exported="false" />
         <activity android:name=".SohbetActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />

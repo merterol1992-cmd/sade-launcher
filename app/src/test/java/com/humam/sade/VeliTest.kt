@@ -69,15 +69,39 @@ class VeliTest : DbTestBase() {
         assertFalse(Db.checkRecovery(code))
     }
 
-    @Test fun correctPinOpensParentWindow() {
+    @Test fun pinTekIsIcinAyarAcikKalmaz() {
         Veli.unlockedUntil = 0L
         Db.setPin("1234")
         assertFalse(Veli.parentNow())
         assertFalse(Db.checkPin("0000"))
         assertFalse(Veli.parentNow())
         assertTrue(Db.checkPin("1234"))
-        assertTrue(Veli.parentNow())
+        assertFalse("tek onay başka işleri açmaz", Veli.parentNow())
+        Veli.ac(); assertTrue(Veli.parentNow()); Veli.kapat(); assertFalse(Veli.parentNow())
         assertTrue(Db.pinAt > 0)
+    }
+
+    @Test fun uykuDegisikligiGevsetmeSayilir() {
+        fun p(s: Int, w: Int) = Smart.Profile(sleep = s, wake = w)
+        assertEquals(0, Smart.uykuAcilan(p(1380, 420), p(1380, 420)))
+        assertEquals("geç yatma", 60, Smart.uykuAcilan(p(1380, 420), p(0, 420)))
+        assertEquals("erken kalkma", 30, Smart.uykuAcilan(p(1380, 420), p(1380, 390)))
+        assertEquals("kaydırma", 60, Smart.uykuAcilan(p(1380, 420), p(0, 480)))
+        assertEquals("uzatmak serbest", 0, Smart.uykuAcilan(p(1380, 420), p(1320, 450)))
+    }
+
+    @Test fun veliTaslagiKaydedinceUygulanir() {
+        Db.setPin("1234"); val x = "com.google.android.youtube"
+        val t = VeliKural.Taslak(); t.uyg[x] = VeliKural.KAPALI; t.gun[Auto.GAME] = 96
+        assertEquals("kaydetmeden kural yok", VeliKural.YOK, VeliKural.durum(x))
+        assertEquals(2, t.degisenler { it }.size)
+        Db.setGrant(x, System.currentTimeMillis() + 600_000)
+        assertFalse(t.uygula()); assertEquals(VeliKural.KAPALI, VeliKural.durum(x)); assertEquals(96, Db.catDays(Auto.GAME))
+        assertTrue("eski izin de biter", Policy.decide(ctx, x) is Policy.Decision.Block)
+        Db.setGrant(x, System.currentTimeMillis() + 600_000)
+        assertTrue("veli onayı kapalı uygulamayı da açar", Policy.decide(ctx, x) is Policy.Decision.Allow)
+        assertTrue(t.degisenler { it }.isEmpty())
+        VeliKural.yaz(x, 30); assertEquals(30, VeliKural.durum(x)); assertFalse(Db.cfg(x).block)
     }
 
     @Test fun veliLogNewestFirst() {

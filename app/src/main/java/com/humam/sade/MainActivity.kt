@@ -294,6 +294,7 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        Veli.kapat()        // ayarlardan çıkıldı: velinin yetkisi biter
         // aynı sayfaya geri dönüldü (ekran kapanıp açıldı, başka uygulamadan gelindi): yarıda kalan bir şey yok
         if (!homeIntent && ::pager.isInitialized && pager.page == devamPage) Devam.clear()
         homeIntent = false; devamPage = -1

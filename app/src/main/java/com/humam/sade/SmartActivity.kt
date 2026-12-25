@@ -750,6 +750,7 @@ class SmartActivity : BaseActivity() {
             for (d in 0 until s.length()) s.optJSONArray(d)?.let { a -> for (h in 0 until a.length()) if (a.optInt(h) < 0) n++ }; return n }
         val fo = freeHours(cur); val fn = freeHours(pl)
         if (cur != null && fn > fo) out += "haftada ${fn - fo} saat daha serbest"
+        if (Smart.uykuAcilan(old, prof) > 0) out += if (old.shift == 2) "vardiyalarda uyku saati kısalıyor ya da kayıyor" else "uyku ${Smart.hh(old.sleep)}–${Smart.hh(old.wake)} → ${Smart.hh(prof.sleep)}–${Smart.hh(prof.wake)}"
         if ((old.needWork - prof.needWork).any { it in prof.needed }) out += "gerekli uygulama iş/ders saati dışında da gerekli oldu"
         if ((prof.needed - old.needed).isNotEmpty()) out += "${(prof.needed - old.needed).size} uygulama gerekli olarak eklendi"
         prof.days?.let { d -> Smart.DAY_CATS.forEachIndexed { i, k -> val add = d[i] and Db.catDays(k).inv()
@@ -1038,11 +1039,11 @@ class SmartActivity : BaseActivity() {
             val title = (if (off == 0) "Bugün" else if (off == 1) "Yarın" else fmt.format(c.time)) + "  ·  " + name(i)
             option(title, if (off == 0) "bugün değişmez" else if (set) null else "geçen haftadan", false) {
                 if (off == 0) { toast("Bugünün vardiyası değişmez; yarından itibaren seç"); return@option }
-                choose(title, (p0.shifts.indices.map { name(it) } + "İzin")) { w ->
+                withParent(title) { choose(title, (p0.shifts.indices.map { name(it) } + "İzin")) { w ->
                     Smart.setShift(off, if (w >= p0.shifts.size) -1 else w)
                     toast("Plan güncelleniyor…")
                     Thread { runCatching { Smart.shiftTick(applicationContext) }; runOnUiThread { if (!isFinishing) homeSub { pShifts() } } }.start()
-                }
+                } }
             }
         }
     }

@@ -806,6 +806,17 @@ object Smart {
     val DAY_CATS = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME)
 
     /** Sorularda seçilen günleri kategori ayarına yaz; profilde tutma (Ayarlar'daki değişikliği sonra ezmesin) */
+    /** Eski uyku saatlerinden yeni planda uyku olmaktan çıkan dakika: geç yatmak, erken kalkmak ya da kaydırmak gevşetmedir */
+    fun uykuAcilan(old: Profile, nw: Profile): Int {
+        fun f(s0: Int, w0: Int, s1: Int, w1: Int): Int {
+            fun ic(m: Int, s: Int, w: Int) = if (s <= w) m in s until w else m >= s || m < w
+            return (0 until 1440).count { ic(it, s0 % 1440, w0 % 1440) && !ic(it, s1 % 1440, w1 % 1440) }
+        }
+        if (old.shift == 2 && nw.shift == 2 && old.shifts.size == nw.shifts.size)
+            return old.shifts.indices.sumOf { val a = old.shifts[it]; val b = nw.shifts[it]; f(a[2], a[3], b[2], b[3]) }
+        return f(old.sleep, old.wake, nw.sleep, nw.wake)
+    }
+
     fun applyDays(p: Profile) {
         val d = p.days ?: return
         DAY_CATS.forEachIndexed { i, k -> if (d[i] != Db.catDays(k) || Db.catDaysPending(k) != null) Db.setCatDays(k, d[i]); Veli.setAsked(k) }

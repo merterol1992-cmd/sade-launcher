@@ -90,6 +90,7 @@ object Kapi {
 
     /** Bekleme + (gerekirse) sebep yazma + kendi sözün. PIN açıksa PIN de sorulur. */
     private fun gate(a: Activity, title: String, msg: String, sec: Int, needText: Boolean, onOk: (String) -> Unit) {
+        if (Veli.parentNow()) { onOk("Veli"); return }      // veli ayarlarda: bekletilmez
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(22), a.dp(8), a.dp(22), 0) }
         box.addView(TextView(a).apply { text = msg; textSize = 15f; setTextColor(Look.fg); setLineSpacing(0f, 1.2f) })
         Smart.myWhy().takeIf { it.isNotEmpty() && tempo >= 1 }?.let {
@@ -116,7 +117,7 @@ object Kapi {
         btn.setOnClickListener {
             val text = et?.text?.toString()?.trim() ?: ""
             d.dismiss()
-            if (Db.pinOn && !Veli.parentNow()) a.askPin("$title\n\nPIN gerekiyor.") { pin -> if (Db.checkPin(pin)) onOk(text) else a.toast("PIN yanlış") }
+            if (Db.pinOn && !Veli.parentNow()) a.askPin("$title\n\nPIN gerekiyor.") { pin -> if (a.pinOk(pin)) onOk(text) else a.toast("PIN yanlış") }
             else onOk(text)
         }
         upd()
@@ -148,6 +149,7 @@ object Kapi {
      * kind/arg: 24 saat sonra uygulanacak işi tarif eder (Kapi.run çözer).
      */
     fun permanent(a: Activity, label: String, msg: String, kind: String, arg: String = "", now: () -> Unit) {
+        if (Veli.parentNow()) { logWhy(kind, "Veli"); now(); return }
         if (!strict) {
             gate(a, label, msg, if (tempo == 0) 30 else 60, false) { logWhy(kind, ""); now() }
             return
@@ -202,7 +204,7 @@ object Kapi {
     val ACIL_WHY = listOf("Sağlık", "Aile", "İş zorunluluğu", "Yolculuk", "Diğer")
 
     /** Planı değiştirmeden seçilen süre için askıya alır (Serbest mod); günlük haklar sürer. */
-    fun acil(a: Activity, done: (() -> Unit)? = null) {
+    fun acil(a: Activity, done: (() -> Unit)? = null, veli: Boolean = false) {
         if (acilLeft() <= 0) { a.toast("Bu ayın acil durum hakları bitti"); return }
         if (sleepNow()) {
             Pencere(a).setTitle("Uyku saatindesin")
@@ -210,6 +212,7 @@ object Kapi {
                 .setPositiveButton("Tamam", null).show()
             return
         }
+        if (Db.pinOn && !veli) { a.withParent("Acil durum hakkı kullanılsın mı?") { acil(a, done, true) }; return }
         a.choose("Acil durum · ne oldu?", ACIL_WHY) { w ->
             val toEnd = ((Gun.startMs() + DAY_MS - System.currentTimeMillis()) / 60_000L).toInt().coerceAtLeast(30)
             val durs = listOf(120 to "2 saat", 240 to "4 saat", toEnd to "Gün sonuna kadar")

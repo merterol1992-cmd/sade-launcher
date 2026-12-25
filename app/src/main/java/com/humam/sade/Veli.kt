@@ -23,9 +23,13 @@ object Veli {
     /** Gün sorulan kategoriler */
     val ASK = listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME)
 
-    /** Doğru PIN girildikten sonra 10 dk */
+    /** Veli ayarlarda: PIN yalnız ayar sayfalarında 10 dk hatırlanır; ana ekrana dönünce ya da ekran kapanınca biter.
+     *  Bekleme ekranında ya da tek bir iş için verilen PIN yalnız o iş içindir. */
     @Volatile var unlockedUntil = 0L
     fun parentNow(): Boolean = Db.pinOn && System.currentTimeMillis() < unlockedUntil
+
+    fun ac() { unlockedUntil = System.currentTimeMillis() + 10 * 60_000L }
+    fun kapat() { unlockedUntil = 0L }
 
     /** Pazartesi = 0 … Pazar = 6 (mantıksal gün) */
     fun todayIdx(): Int = Policy.dayIndex(Calendar.getInstance().apply { timeInMillis = Gun.startMs() })
@@ -112,14 +116,21 @@ fun Context.dayChips(init: Int, onChange: (Int) -> Unit): LinearLayout {
     return row
 }
 
+/** PIN doğru mu? Yalnız ayar sayfalarında girildiyse veli yetkisi açık kalır */
+fun Activity.pinOk(pin: String): Boolean {
+    val ok = Db.checkPin(pin)
+    if (ok && (this is SettingsActivity || this is VeliActivity || this is AhiretActivity)) Veli.ac()
+    return ok
+}
+
 /** PIN konduktan hemen sonra: kurtarma kodunu bir kez göster */
-fun Activity.showRecovery() {
+fun Activity.showRecovery(after: (() -> Unit)? = null) {
     val code = Db.newRecovery()
     Pencere(this)
         .setTitle("Kurtarma kodu")
         .setMessage("$code\n\nPIN'i unutursan bu kodla sıfırlayabilirsin. Bir kâğıda yaz ve korunan kişinin göremeyeceği bir yerde sakla.\n\nBu kod bir daha gösterilmez.")
         .setCancelable(false)
-        .setPositiveButton("Yazdım", null)
+        .setPositiveButton("Yazdım") { _, _ -> after?.invoke() }
         .show()
 }
 

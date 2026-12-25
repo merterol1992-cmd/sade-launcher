@@ -434,7 +434,7 @@ fun Activity.slowConfirm(title: String, msg: String, seconds: Int = 20, quick: B
     if (Db.pinOn) {
         if (Veli.parentNow()) { onOk(); return }
         askPin("$title\n\nBu işlem PIN gerektiriyor.") { pin ->
-            if (Db.checkPin(pin)) onOk() else toast("PIN yanlış")
+            if (pinOk(pin)) onOk() else toast("PIN yanlış")
         }
         return
     }
@@ -497,11 +497,11 @@ fun Activity.askPin(title: String, forgot: Boolean = true, onCancel: (() -> Unit
         .show()
 }
 
-/** Veli yanındaysa (son 10 dk PIN girildiyse) doğrudan, değilse PIN sorar */
+/** Veli ayarlardaysa (Veli.ac) doğrudan, değilse PIN sorar */
 fun Activity.withParent(title: String, onCancel: (() -> Unit)? = null, onOk: () -> Unit) {
     if (!Db.pinOn || Veli.parentNow()) { onOk(); return }
     askPin("$title\n\nVeli PIN'i gerekiyor.", onCancel = onCancel) { pin ->
-        if (Db.checkPin(pin)) onOk() else { toast("PIN yanlış"); Db.logInc("pinWrong"); Db.logVeli("Yanlış PIN · $title"); onCancel?.invoke() }
+        if (pinOk(pin)) onOk() else { toast("PIN yanlış"); Db.logInc("pinWrong"); Db.logVeli("Yanlış PIN · $title"); onCancel?.invoke() }
     }
 }
 

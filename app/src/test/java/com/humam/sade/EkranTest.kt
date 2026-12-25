@@ -35,6 +35,29 @@ class EkranTest : DbTestBase() {
         File("build/ekran").apply { mkdirs() }.resolve("$name.jpg").outputStream().use { k.compress(Bitmap.CompressFormat.JPEG, 78, it) }
     }
 
+    @Test fun veliSayfasi() {
+        prepare(); val yt = "com.google.android.youtube"; val ig = "com.instagram.android"
+        val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }
+        fun e(n: String, p: String) = AppEntry(n, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L)
+        try {
+            alan.set(Apps, listOf(e("YouTube", yt), e("Instagram", ig), e("Hesap makinesi", "com.x.hesap")))
+            Db.setPin("1234"); Veli.kapat()
+            val a = Robolectric.buildActivity(VeliActivity::class.java).setup().get(); idle(300)
+            fun gorunur(s: String) = findText(a.window.decorView, s)
+            assertTrue("PIN girilmeden sayfa görünmez", gorunur("Veli sayfası")?.isShown != true)
+            a.finish()
+            Veli.ac(); Db.edit(ig) { it.limit = 30 }
+            val b = Robolectric.buildActivity(VeliActivity::class.java).setup().get(); idle(300)
+            assertTrue(findText(b.window.decorView, "Veli sayfası")!!.isShown)
+            assertTrue(findText(b.window.decorView, "günde 30 dk") != null)
+            assertTrue(findText(b.window.decorView, "Değişiklik yok · Çık") != null)
+            val t = VeliActivity::class.java.getDeclaredField("t").apply { isAccessible = true }.get(b) as VeliKural.Taslak
+            t.uyg[yt] = VeliKural.KAPALI
+            VeliActivity::class.java.getDeclaredMethod("kur").apply { isAccessible = true }.invoke(b); idle(300)
+            assertTrue(findText(b.window.decorView, "1 değişikliği kaydet") != null); shot(b, "veli")
+        } finally { alan.set(Apps, old); Db.setPin(null) }
+    }
+
     private fun prepare() {
         Db.theme = 6
         Kart.resetForTest(); Kart.addReady("arapca")

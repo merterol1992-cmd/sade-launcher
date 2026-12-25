@@ -164,9 +164,9 @@ class SettingsActivity : PageActivity() {
         }, 350)
     }
 
-    /** Ayar kilidi: PIN varsa ve kilit açıksa ayarlara girmek PIN ister (10 dk geçerli). */
+    /** Ayar kilidi: PIN varsa ve kilit açıksa ayarlara girmek PIN ister (ana ekrana dönene kadar, en çok 10 dk). */
     private fun locked(): Boolean =
-        Db.pinOn && Db.flag("settingsLock") && page != "look" && !Veli.parentNow() && System.currentTimeMillis() - unlockedAt > 10 * 60_000L
+        Db.pinOn && Db.flag("settingsLock") && page != "look" && !Veli.parentNow()
 
     private fun unlockThen(go: () -> Unit) {
         val et = styleField(EditText(this)).apply {
@@ -189,7 +189,7 @@ class SettingsActivity : PageActivity() {
             .setNegativeButton("Vazgeç") { _, _ -> finish() }
             .setNeutralButton("Yalnız görünüm") { _, _ -> startActivity(Intent(this, SettingsActivity::class.java).putExtra(PAGE, "look")); finish() }
             .setPositiveButton("Aç") { _, _ ->
-                if (Db.checkPin(et.text.toString())) { unlockedAt = System.currentTimeMillis(); go() }
+                if (pinOk(et.text.toString())) go()
                 else { toast("PIN yanlış"); finish() }
             }
             .show()
@@ -581,6 +581,8 @@ class SettingsActivity : PageActivity() {
         note("Görevlerde \"Bugün\" işaretli iş varsa, bitmeden sosyal medya, video ve oyun açılmaz.")
     }
 
+    private fun veliSayfasi() = startActivity(Intent(this, VeliActivity::class.java))
+
     private fun securityPage() {
         title("PIN ve kilit")
         note("PIN açıkken kısıtları gevşetmek (mod gevşetme, hak artırma, engel kaldırma) PIN ister. PIN'i güvendiğin birine koydur.")
@@ -589,9 +591,10 @@ class SettingsActivity : PageActivity() {
             if (!v && Db.pinOn) slowConfirm("Ayar kilidi kapatılsın mı?", "") { Db.setFlag("settingsLock", false) }
             else Db.setFlag("settingsLock", v)
         }
-        note("Yalnızca PIN açıkken geçerli; bir kez açınca 10 dakika sormaz. Görünüm (tema, yazı) her zaman serbest.")
+        note("Yalnızca PIN açıkken geçerli; PIN'le girince ana ekrana dönene ya da ekran kapanana kadar (en çok 10 dakika) sormaz. Bekleme ekranında verilen PIN yalnız o iş içindir. Görünüm (tema, yazı) her zaman serbest.")
         if (Db.pinOn) {
             section("Veli")
+            action("Veli sayfası: kuralları düzenle  ›") { withParent("Veli sayfası") { veliSayfasi() } }
             note("PIN açıkken: kapalı günde ve dolan hakta yalnız \"Veli onayı\" açar; PIN konduktan sonra yüklenen ve türü bilinmeyen uygulamalar sen türünü seçene kadar kapalı; ilk kez açılan oyun, sosyal medya ya da video için günleri ve süreyi sen seçersin. Uygulama kaldırma ve Ahiret Yolum ayarları da PIN ister.")
             action("Yeni kurtarma kodu  ›") { withParent("Yeni kurtarma kodu") { showRecovery() } }
             note("Eski kod geçersiz olur.")
@@ -742,8 +745,8 @@ class SettingsActivity : PageActivity() {
                 askPin("PIN'i tekrar gir", forgot = false) { p2 ->
                     if (p1 != p2) { toast("PIN'ler eşleşmedi"); return@askPin }
                     Db.setPin(p1); Db.setFlag("settingsLock", true)
-                    unlockedAt = System.currentTimeMillis()
-                    toast("PIN ve ayar kilidi açık"); showRecovery()
+                    Veli.ac()
+                    toast("PIN ve ayar kilidi açık"); showRecovery { veliSayfasi() }
                 }
             }
         }
@@ -784,7 +787,7 @@ class SettingsActivity : PageActivity() {
                 if (p1.length < 4) { toast("En az 4 hane"); return@askPin }
                 askPin("PIN'i tekrar gir", forgot = false) { p2 ->
                     if (p1 != p2) { toast("PIN'ler eşleşmedi"); return@askPin }
-                    Db.setPin(p1); setSwitch(true); toast("Kilit yetkisi açık"); showRecovery()
+                    Db.setPin(p1); setSwitch(true); Veli.ac(); toast("Kilit yetkisi açık"); showRecovery { veliSayfasi() }
                 }
             }
         } else {
@@ -1511,7 +1514,6 @@ class SettingsActivity : PageActivity() {
 
     companion object {
         /** Ayar kilidi açıldıktan sonraki 10 dk (süreç içinde) */
-        private var unlockedAt = 0L
         /** Bildirimler sayfasında açık bırakılan bölümler (süreç içinde) */
         private val foldOpen = HashSet<String>()
         const val PAGE = "page"

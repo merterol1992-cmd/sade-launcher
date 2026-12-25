@@ -161,7 +161,8 @@ object Policy {
 
     fun decide(ctx: Context, pkg: String, now: Long = System.currentTimeMillis()): Decision {
         if (Vicdan.tam) return Vicdan.decide(ctx, pkg, now)
-        val d = decideRaw(ctx, pkg, now)
+        // veli PIN'i varken dolan hak bekleyerek uzatılmaz: yalnız veli onayı açar
+        val d = decideRaw(ctx, pkg, now).let { if (Db.pinOn && it is Decision.Friction && it.over != null && !it.over.startsWith("mode:")) Decision.Block(it.reason ?: "Bugünkü hakkın doldu.", null) else it }
         if (Oturum.unknownBrowser(ctx, pkg)) return d      // sitesi görülmeyen tarayıcı niyetle uzun açılmaz
         // uykuda gerekli uygulama ve yapay zekâ: plan listesinde olmasa da gece kapısından geçer
         if (d is Decision.Allow && pkg != ctx.packageName && Gece.sureli(pkg) > 0 && !Db.sessionActive(pkg, now) && Db.grantUntil(pkg) <= now) return Decision.Friction(false)
@@ -169,7 +170,7 @@ object Policy {
         // gece mesajlaşma kendi akışında (yalnız uyarı)
         if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg)) return d
         // kişinin ya da velinin açık kuralları niyet ekranıyla aşılmaz
-        if (d is Decision.Block && (d.tasks || Db.cfg(pkg).block || d.reason == Veli.NEW_APP || d.reason.contains("bugün kapalı") ||
+        if (d is Decision.Block && (d.tasks || Db.cfg(pkg).block || d.reason == Veli.NEW_APP || (Db.pinOn && d.reason.startsWith("Bugünkü")) || d.reason.contains("bugün kapalı") ||
                 d.reason.startsWith("İlk ") || d.reason.contains("kategori kuralı"))) return d
         // medyacı, plandaki serbest saatte: karışılmaz; süre olağan sosyal medya hakkından düşer, hak dolunca sorulur
         if (d is Decision.Friction && !d.workOnly && d.over == null && d.reason == null && Medya.gerekli(pkg) && !Db.cfg(pkg).friction && serbestSaat(now)) return Decision.Allow
@@ -192,7 +193,7 @@ object Policy {
         if (pkg == ctx.packageName) return Decision.Allow
         val c = Db.cfg(pkg)
         val a = current(now)
-        if (c.block) return Decision.Block("Bu uygulama her zaman engelli.", null)
+        if (c.block && !(Db.pinOn && Db.grantUntil(pkg) > now)) return Decision.Block("Bu uygulama her zaman engelli.", null)
         // engel ekranından kazanılan izin: bir sayfa Kur'an okunduysa 15 dk
         runCatching {
             val e = Db.flagStr("earnK").split('|')
@@ -204,6 +205,8 @@ object Policy {
             }
         }
         if (Db.grantUntil(pkg) > now) return Decision.Allow
+        // velinin uygulamaya koyduğu günlük süre: iş/ders seçmek de aşmaz
+        if (Db.pinOn && c.limit > 0 && Usage.granted(ctx) && (Usage.todayMs(ctx, pkg) + Oturum.webMs(pkg)) / 60_000 >= c.limit) return Decision.Block("Bugünkü hakkın doldu (${c.limit} dk).", null)
         // uyku diliminde mesajlaşma (arama, rehber, SMS hariç): Kararlı'da kapalı (yalnız 5 dk acil), diğerlerinde bekleme ve kısa süre
         if (isSleep(a.mode) && Kapi.isMsg(pkg)) {
             val why = "Uyku saati: mesajlar sabaha kalabilir."

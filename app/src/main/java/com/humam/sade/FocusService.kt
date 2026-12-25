@@ -119,7 +119,7 @@ class FocusService : AccessibilityService() {
                 return
             }
             if (i?.action == Intent.ACTION_SCREEN_OFF) {
-                screenOffAt = System.currentTimeMillis()
+                screenOffAt = System.currentTimeMillis(); Veli.kapat()
                 // ekran kapalıyken sayaç durur, kontrol döngüsü dakikada bire iner (mod geçişleri, Rahatsız Etmeyin)
                 handler.removeCallbacks(counterTick); counterRunning = false
                 removeNudge()

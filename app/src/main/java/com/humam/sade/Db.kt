@@ -600,11 +600,9 @@ object Db {
     /** PIN'in ilk konduğu an: bundan sonra yüklenen tanınmayan uygulamalar veli onayı ister */
     val pinAt: Long get() = sp.getLong("pinAt", 0L)
 
-    /** Doğru PIN 10 dk boyunca "veli yanında" sayılır */
+    /** Yalnız doğrular; veli yetkisini açık tutmak çağıranın işi (pinOk) */
     fun checkPin(pin: String): Boolean {
-        val ok = pinOn && hash(pin) == str("pinHash")
-        if (ok) Veli.unlockedUntil = System.currentTimeMillis() + 10 * 60_000L
-        return ok
+        return pinOn && hash(pin) == str("pinHash")
     }
 
     /** Veli kaydı: onaylar, yanlış PIN, kapanan servis (son 40) */
