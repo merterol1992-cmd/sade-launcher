@@ -32,7 +32,7 @@ object Dil {
     private class Sozluk(val tam: Map<String, String>, val oz: Map<String, String>, val kalip: List<Kalip>)
     private val YER = Regex("\\{(\\d)\\}")
     /** Cümle ve parça sınırları: birleştirilerek kurulan metinler parça parça çevrilir */
-    private val AYRAC = Regex("(?<=[.!?:])\\s+|\\s*\\n+\\s*| · |  +")
+    private val AYRAC = Regex("(?<=[.!?:])\\s+|\\s*\\n+\\s*| · | \\+ |  +")
     private val BIRIM = Regex("^ (dk|sn|sa|saat|gün|kez|gece|dakika)\\b")
     private fun oz(s: String) = s.trim { it in SUS }
 
