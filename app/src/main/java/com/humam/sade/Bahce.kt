@@ -54,7 +54,7 @@ object Hz {
     val UST = intArrayOf(Color.rgb(10, 21, 48), Color.rgb(36, 65, 107), Color.rgb(27, 78, 105), Color.rgb(40, 66, 98), Color.rgb(42, 38, 80))
 }
 fun Context.hz(s: CharSequence, size: Float, color: Int = Hz.INK, serif: Boolean = false): TextView = label("", size, color).apply { text = s; if (serif) typeface = Typeface.SERIF; setLineSpacing(0f, if (serif) 1.12f else 1.2f) }
-fun Context.hzAr(s: String, size: Float): TextView = label(s, size, Hz.INK).apply { textDirection = View.TEXT_DIRECTION_RTL; Hz.mushaf(this@hzAr)?.let { typeface = it }; setLineSpacing(0f, 1.15f) }
+fun Context.hzAr(s: String, size: Float): TextView = label(s, size, Hz.INK).apply { textDirection = View.TEXT_DIRECTION_RTL; if (android.os.Build.VERSION.SDK_INT >= 23) breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED; Hz.mushaf(this@hzAr)?.let { typeface = it }; setLineSpacing(0f, 1.15f) }
 
 /** Uzun ayet küçülür: tek kelime alta taşmasın */
 fun boyAr(s: String, en: Float): Float { val n = s.count { it.isLetter() }; return when { n > 70 -> 21f; n > 40 -> 23f; n > 26 -> minOf(en, 25f); else -> en } }
@@ -150,7 +150,7 @@ class BahceView(ctx: Context) : View(ctx) {
         c.drawPath(Path().apply { moveTo(197f, 464f); cubicTo(214f, 484f, 236f, 494f, 214f, 514f); cubicTo(192f, 534f, 120f, 552f, 142f, 592f); cubicTo(164f, 632f, 312f, 640f, 262f, 710f); cubicTo(212f, 780f, 90f, 790f, 60f, 880f); lineTo(340f, 880f)
             cubicTo(330f, 800f, 372f, 760f, 356f, 690f); cubicTo(340f, 620f, 214f, 610f, 208f, 574f); cubicTo(202f, 538f, 262f, 530f, 246f, 498f); cubicTo(238f, 482f, 210f, 474f, 203f, 464f); close() }, p)
         p.shader = null
-        if (gun >= 40) { p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.color = alfa(r.gok[2], 120); p.strokeWidth = 7f; c.drawPath(dere, p); p.color = alfa(r.gok[2], 70); p.strokeWidth = 13f; c.drawPath(dere, p); p.style = Paint.Style.FILL }
+        if (gun >= 40) { p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.color = alfa(SU, if (vakit == 0) 80 else 135); p.strokeWidth = 7f; c.drawPath(dere, p); p.color = alfa(SU, if (vakit == 0) 28 else 45); p.strokeWidth = 13f; c.drawPath(dere, p); p.style = Paint.Style.FILL }
         for ((x, y, b) in listOf(Triple(168f, 466f, 26f), Triple(180f, 465f, 32f), Triple(222f, 465f, 30f), Triple(234f, 466f, 24f))) selvi(c, x, y, b, r.dag[2])
         hurma(c, 150f, 470f, 34f, r.dag[2]); hurma(c, 252f, 469f, 38f, r.dag[2])
         // fidanlar: yolun iki yanında, uzaktan yakına
@@ -170,6 +170,7 @@ class BahceView(ctx: Context) : View(ctx) {
         for (k in 0 until 5) { val a = k * 72.0 * PI / 180 - PI / 2; c.drawCircle(x + e + (kotlin.math.cos(a) * s * .8f).toFloat(), y + (sin(a) * s * .8f).toFloat(), s * .62f, q) }
         q.color = Color.rgb(196, 120, 60); c.drawCircle(x + e, y, s * .42f, q)
     }
+    private val SU = Color.rgb(150, 200, 214)
     private val KOYU2 = Color.rgb(10, 26, 22)
     private fun alfa(c: Int, a: Int) = Color.argb(a, Color.red(c), Color.green(c), Color.blue(c))
     private fun halo(c: Canvas, x: Float, y: Float, r: Float, renk: Int, a: Int) { p.style = Paint.Style.FILL; p.color = Color.BLACK; p.shader = RadialGradient(x, y, r, intArrayOf(alfa(renk, a), alfa(renk, a / 3), alfa(renk, 0)), floatArrayOf(0f, .42f, 1f), Shader.TileMode.CLAMP); c.drawCircle(x, y, r, p); p.shader = null }
