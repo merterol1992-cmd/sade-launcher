@@ -803,6 +803,7 @@ class SmartActivity : BaseActivity() {
         }
         if (Kapi.strict && Kapi.acilLeft() > 0 && !Kapi.sleepNow() && !(Db.overrideMode == 0 && Db.overrideUntil > System.currentTimeMillis()))
             bigAction("Acil durum", "Bu ay ${Kapi.acilLeft()} hakkın var. Planı değiştirmez; seçtiğin süre için askıya alır") { Kapi.acil(this) { render() } }
+        Kacan.durum(this).let { k -> if (k.dk > 0) bigAction(Kacan.ad(k), if (k.simdi > 0) "Bugün kullanmadın. Dokun, şimdi başlasın; yarına kalmaz" else k.neden) { Kacan.sor(this) { render() } } }
         val frozen = BugunPlan.edited() && Db.flagStr("bpFrozen") == Db.today()
         if (frozen) note("Bugün eski saatlerle; yeni cevapların yarından geçerli (bugün serbest süreyi artırıyordu).", Look.amber)
         bigAction(if (BugunPlan.edited()) "Bugün planım farklı · düzenlendi" else "Bugün planım farklı",

@@ -154,6 +154,20 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
         Db.setFlag("gecis1", false); Db.setFlagStr("rahatUntil", ""); Db.schedule.clear(); Db.schedule += Slot(127, 1320, 420, 4); Db.schedule += Slot(31, 510, 930, 1); Gecis.calis(); assertTrue("genç kurulumu kalır", Policy.elTakvim)
     }
 
+    /** Kaçan serbest saat: aynı gün, bir kez, işe ve yatmadan önceye taşmadan */
+    @Test fun kacanSerbestSaat() {
+        plan(); val id = planModu(false); fun h(s: Int) = s * 60 / BugunPlan.CELL; val T = Smart.T_OTHER
+        val base = IntArray(BugunPlan.N) { if (it in h(17) until h(18)) -1 else id }
+        val tur = { i: Int -> when (i) { in h(9) until h(16) -> Smart.T_WORK; in h(17) until h(18) -> Smart.T_SOCIAL; in h(22) until h(23) -> Smart.T_BED; in h(23) until BugunPlan.N -> Smart.T_SLEEP; else -> T } }
+        fun k(c: IntArray, dk: Int, ac: Int = 0) = Kacan.hesap(c, base, tur, dk) { _, _ -> ac }
+        assertEquals("saat gelmeden yok", 0, k(base, 16 * 60 + 30).dk); assertEquals("sürerken yok", 0, k(base, 17 * 60 + 30).dk)
+        assertEquals("kullandıysa yok", 0, k(base, 19 * 60, 10).dk); k(base, 19 * 60).let { assertEquals(60, it.dk); assertEquals(60, it.simdi) }
+        k(base, 21 * 60 + 30).let { assertEquals(60, it.dk); assertEquals("yatmadan önceye taşmaz", 30, it.simdi) }; k(base, 22 * 60 + 10).let { assertEquals(0, it.simdi); assertTrue(it.neden.contains("Yatmadan")) }
+        val y = Kacan.tasi(base, k(base, 19 * 60 + 2), 19 * 60 + 2, 30); assertTrue((h(19) until h(19) + 6).all { y[it] == -1 }); assertEquals(id, y[h(19) + 6])
+        assertEquals("serbest süre artmaz", base.count { it < 0 }, y.count { it < 0 }); assertEquals(null, BugunPlan.check(y, y, base, 20 * 60))
+        assertEquals("kullandıktan sonra yalnız kalan", 30, Kacan.hesap(y, base, tur, 20 * 60) { f, _ -> if (f >= 19 * 60) 25 else 0 }.dk)
+    }
+
     /** Gerçek plan kurulumu: serbest saatte sosyal medya, video, oyun beklemesiz; plan kalkınca yine bekletmeli */
     @Test fun planinSerbestSaatiBeklemesiz() {
         val x = "com.twitter.android"; Db.schedule.clear(); assertTrue("plansız bekletmeli", d(x) is Policy.Decision.Friction)

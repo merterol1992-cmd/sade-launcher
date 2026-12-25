@@ -1705,11 +1705,14 @@ class MainActivity : BaseActivity() {
             }
             return
         }
+        val kacan = Kacan.durum(this)
         val items = modes.map { if (it.id == now.mode.id) "● ${it.name}" else it.name } +
-            (if (now.manual) listOf("Plana dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…", "Ben Medyacıyım" + (if (Medya.on) " · açık" else "…"))
+            (if (now.manual) listOf("Plana dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…", "Ben Medyacıyım" + (if (Medya.on) " · açık" else "…")) +
+            (if (kacan.dk > 0) listOf(Kacan.ad(kacan)) else emptyList())
         choose((if (Smart.current != null) "Mod · plan şu an: ${Policy.scheduled().mode.name}" else "Mod") +
             "\nSerbest: modlar kalkar, günlük haklar sürer", items) { w ->
             val extra = w - modes.size - (if (now.manual) 1 else 0)
+            if (extra == 3) { Kacan.sor(this) { refreshStatus() }; return@choose }
             if (extra == 2) { Medya.sor(this) { FocusService.poke(); refreshStatus() }; return@choose }
             if (extra >= 0) {
                 val sohbet = extra == 1
