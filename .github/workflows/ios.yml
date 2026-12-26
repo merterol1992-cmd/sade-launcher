@@ -6,11 +6,11 @@ permissions:
   contents: read
 jobs:
   derle:
-    # Mac makineleri bazen dolu oluyor: hangi tür boşsa sonuç oradan gelir
+    # Apple işlemcili Mac makineleri 26 Aralık 2026da sürekli doluydu, Intel olan çalıştı
     strategy:
       fail-fast: false
       matrix:
-        makine: [macos-26, macos-26-intel, macos-15-intel]
+        makine: [macos-26-intel]
     runs-on: ${{ matrix.makine }}
     timeout-minutes: 30
     steps:
