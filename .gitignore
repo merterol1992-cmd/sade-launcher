@@ -1,0 +1,6 @@
+Uretilen/
+*.xcodeproj/
+.DS_Store
+*.p12
+*.p8
+*.mobileprovision
