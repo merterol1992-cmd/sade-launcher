@@ -629,7 +629,7 @@ struct YazdiklarimSayfasi: View {
     private func kilitAc() async {
         let c = LAContext()
         c.localizedCancelTitle = "Vazgeç"
-        if c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
+        if !Deneme.kilitsiz, c.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
             guard (try? await c.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Yazdıklarını yalnız sen açabilesin")) == true else { return }
         }
         if defter.yazilariOku() { withAnimation { acik = true } } else { not = "Yazılar şu an okunamadı. Telefonu kilitleyip aç, yeniden dene." }

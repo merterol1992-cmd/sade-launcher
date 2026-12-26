@@ -43,6 +43,15 @@ enum Deneme {
         #endif
     }
 
+    /// Simülatörde şifre penceresi testleri durdurmasın
+    static var kilitsiz: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "kilitsiz")
+        #else
+        false
+        #endif
+    }
+
     #if DEBUG
     @MainActor static func hazirla() {
         let u = UserDefaults.standard, d = Defter.ortak

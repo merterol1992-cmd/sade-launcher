@@ -68,7 +68,7 @@ final class YolumGezinti: XCTestCase {
     }
 
     func testYazSaklaSil() {
-        ac("-ekran", "yaz", "-saat", "18:00")
+        ac("-ekran", "yaz", "-saat", "18:00", "-kilitsiz", "1")
         let alan = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN {49, 52}")).firstMatch
         bekle(alan); alan.tap()
         let metin = "deneme \(Int.random(in: 1000...9999))"
@@ -76,11 +76,23 @@ final class YolumGezinti: XCTestCase {
         dugme("Sakla").tap()
         bekle(dugme("Yaz")); dugme("Yaz").tap()
         bekle(dugme("Yazdıklarım")); dugme("Yazdıklarım").tap()
-        bekle(yazi(metin), not: "saklanan yazı listede olmalı")
+        let v = yazi(metin).waitForExistence(timeout: 12)
+        if !v { print("AGAC \(app.debugDescription)") }
+        XCTAssertTrue(v, "saklanan yazı listede olmalı")
         app.buttons["Bu yazıyı sil"].firstMatch.tap()
         bekle(app.buttons["Sil"]); app.buttons["Sil"].tap()
         sleep(1)
         XCTAssertFalse(yazi(metin).exists)
+    }
+
+    /// Kilit açılmadan yazılar görünmemeli
+    func testYazilarKilitliAcilir() {
+        ac("-ekran", "yazdiklarim", "-saat", "18:00")
+        sleep(6)
+        print("KILIT uygulama: \(app.debugDescription)")
+        print("KILIT sistem: \(XCUIApplication(bundleIdentifier: "com.apple.springboard").debugDescription)")
+        XCTAssertTrue(dugme("Kilidi aç").exists || app.state != .runningForeground, "telefonun kilidi sorulmalı")
+        XCTAssertFalse(app.buttons["Bu yazıyı sil"].exists)
     }
 
     func testAyardanYerSec() {

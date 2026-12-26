@@ -71,6 +71,7 @@ struct YolumEkrani: View {
         case "dua", "konu": yer = .dua
         case "dusun", "soru": yer = .dusun
         case "yaz": yer = .yaz("")
+        case "yazdiklarim": yer = .yazdiklarim
         case "ayar": yer = .ayar
         case "zikirlerim": yer = .zikirlerim
         default: break
