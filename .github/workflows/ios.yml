@@ -6,11 +6,11 @@ permissions:
   contents: read
 jobs:
   derle:
-    # Mac makineleri bazen dolu oluyor: iki türden hangisi boşsa sonuç oradan gelir
+    # Mac makineleri bazen dolu oluyor: hangi tür boşsa sonuç oradan gelir
     strategy:
       fail-fast: false
       matrix:
-        makine: [macos-26, macos-15]
+        makine: [macos-26, macos-26-intel, macos-15-intel]
     runs-on: ${{ matrix.makine }}
     timeout-minutes: 30
     steps:
