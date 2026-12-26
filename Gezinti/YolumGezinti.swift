@@ -89,8 +89,6 @@ final class YolumGezinti: XCTestCase {
     func testYazilarKilitliAcilir() {
         ac("-ekran", "yazdiklarim", "-saat", "18:00")
         sleep(6)
-        print("KILIT uygulama: \(app.debugDescription)")
-        print("KILIT sistem: \(XCUIApplication(bundleIdentifier: "com.apple.springboard").debugDescription)")
         XCTAssertTrue(dugme("Kilidi aç").exists || app.state != .runningForeground, "telefonun kilidi sorulmalı")
         XCTAssertFalse(app.buttons["Bu yazıyı sil"].exists)
     }
