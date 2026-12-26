@@ -854,6 +854,9 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     /** Arama sonucu kutuları (görüntü koordinatı) */
     var vurgu: List<android.graphics.RectF> = emptyList()
         set(v) { field = v; invalidate() }
+    /** Alttaki sayfa bu görünümün arkasındaki canlı görünümdür; burada yalnız üstteki yaprak çizilir */
+    var altCanli = false
+        set(v) { field = v; invalidate() }
     internal var kay = 0f; private var yatay = false; private var eksen = 0; private var gecisAnim: android.animation.ValueAnimator? = null
     private val yerP = android.graphics.Paint(); private val golgeP = android.graphics.Paint()
     private fun yonu(k: Float) = if ((k > 0) == (ilerYon > 0)) 1 else -1
@@ -891,7 +894,7 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
         val u = (if (ileri) Math.abs(kay) / w else 1f - Math.abs(kay) / w).coerceIn(0f, 1f); val m = ilerYon > 0
         val simdi = { k: android.graphics.Canvas -> yaprakCiz(k, bmp, trim, kagit, ink, true) }; val oteki = { k: android.graphics.Canvas -> yaprakCiz(k, y?.b, y?.box, y?.kagit ?: kagit, y?.ink ?: emptyList(), false) }
         val ust = if (ileri) simdi else oteki; val alt = if (ileri) oteki else simdi
-        alt(c); c.drawColor(Color.argb((70 * (1 - u)).toInt(), 0, 0, 0))
+        if (!altCanli) alt(c); c.drawColor(Color.argb((70 * (1 - u)).toInt(), 0, 0, 0))
         fun X(v: Float) = if (m) w - v else v
         if (cevir != 2) { val off = if (m) w * u else -w * u; c.save(); c.translate(off, 0f); ust(c); c.restore(); val k = X(w - w * u); golge(c, k, k + (if (m) -18 else 18) * d, 110); return }
         // kıvrılma: kat yeri sayfanın dış kenarından sırta yürür, kalkan kısmın arkası görünür

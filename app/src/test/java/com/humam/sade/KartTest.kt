@@ -74,6 +74,8 @@ class KartTest : DbTestBase() {
         assertEquals("Giriş Hz. Ömer & Ali, İslâm'a girdi.", t); assertEquals("İslâm", PdfAra.bul(t, "islam", 2).single().soz)
         val b = listOf(100L, 300L, 600L); assertEquals(.25, EpubSayfa.oran(b, 1, .5), 1e-9); for (o in listOf(0.0, .05, .1, .33, .4, .77, 1.0)) { val (c, f) = EpubSayfa.yer(b, o); assertEquals(o, EpubSayfa.oran(b, c, f), 1e-6) }
         assertTrue(EpubSayfa.css(392, 760, 110).contains("column-width:348px"))
+        val h = EpubSayfa.hazirla("<html><head><title/><link href='a.css'/></head><body><a id='n1'/><p>Yazı<br/></p></body></html>", "p{}", 7); assertTrue(h, h.contains("<title></title>") && h.contains("<a id='n1'></a>") && h.contains("<br/>") && h.contains("__g=7") && h.indexOf("st-css") in h.indexOf("a.css")..h.indexOf("</head>"))
+        assertTrue(EpubSayfa.hazirla("<body><p>x</p></body>", "p{}", 1).startsWith("<head><style")); assertTrue(EpubSayfa.hazirla("<p>x</p>", "p{}", 1).contains("<body><p>x</p></body>"))
     }
     @Test fun epubAcilir() {
         val f = File.createTempFile("kitap", ".epub")

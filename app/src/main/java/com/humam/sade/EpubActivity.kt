@@ -158,11 +158,9 @@ class EpubActivity : BaseActivity() {
 
     private fun css(): String {
         val link = if (theme == 2) "#8AB4F8" else "#2A5DB0"
-        return "html,body{background:${BG[theme]} !important;color:${FG[theme]} !important}" +
+        return EpubSayfa.renkler(BG[theme], FG[theme], link) +
             (if (sayfali) EpubSayfa.css(cssW, cssH, font) else "body{font-size:$font% !important;line-height:1.65 !important;padding:6px 20px 80px !important;margin:0 !important;word-wrap:break-word;-webkit-text-size-adjust:none}img,svg,image{max-width:100% !important;height:auto !important}") +
-            "::selection{background:rgba(255,176,32,.45)}" +
-            "p,div,span,li,h1,h2,h3,h4,h5,blockquote{color:inherit !important;background:transparent !important}" +
-            "*{-webkit-user-select:text !important;user-select:text !important}a{color:$link !important}"
+            "::selection{background:rgba(255,176,32,.45)}*{-webkit-user-select:text !important;user-select:text !important}"
     }
 
     private fun injectCss() {
@@ -212,15 +210,19 @@ class EpubActivity : BaseActivity() {
     private fun copy(t: String) { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("kitap", t)); toast("Kopyalandı") }
     private fun toCard(t: String) { Kart.init(this); Kart.fromText(t, "${book?.title ?: ""} · Bölüm ${ch + 1}"); toast("Kart yapıldı · Kartlar › Kitaplardan") }
 
+    private var yukNo = 0; private var bekleme = 0
     private fun load() {
         val b = book ?: return
+        // sayfa ölçüsü bilinmeden yüklenmez (stil yazıyla birlikte girer)
+        if (web.width == 0 && bekleme++ < 100) { web.postDelayed({ if (!isFinishing) load() }, 16); return }
+        bekleme = 0
         val path = b.chapters[ch]
         val html = b.bytes(path)?.toString(Charsets.UTF_8) ?: "<p>Bu bölüm okunamadı.</p>"
         val dir = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
         yuklendi = false
         if (!sayfali) setInfo("Bölüm ${ch + 1} / ${b.chapters.size}")
         lastY = 0
-        web.loadDataWithBaseURL("https://$HOST/$dir", html, "text/html", "utf-8", null)
+        web.loadDataWithBaseURL("https://$HOST/$dir", EpubSayfa.hazirla(html, css(), ++yukNo), "text/html", "utf-8", null)
     }
 
     /** Bölüme gider; [id]: bölümün içindeki başlık ya da dipnot */
@@ -256,34 +258,51 @@ class EpubActivity : BaseActivity() {
         if (sayfali && c == ch && yuklendi) { if (s == -3) kur(-3, fr, id, sonra) else web.evaluateJavascript("__k.git($s)") { v -> if (oku(v)) cizilince(sonra) }; return }
         ch = c; bekSayfa = s; restoreFr = fr; capa = id; hazirIs = sonra; load()
     }
+    private fun sayfaGeldi() {
+        val fr = restoreFr; restoreFr = 0.0; val id = capa; capa = ""; val s = bekSayfa; bekSayfa = -3; val is0 = hazirIs; hazirIs = null
+        if (sayfali) { paintHls(); kur(s, fr, id) { is0?.invoke() }; return }
+        paintHls(); yuklendi = true
+        if (id.isNotEmpty()) web.postDelayed({ web.evaluateJavascript("(function(){var e=document.getElementById(${JSONObject.quote(id)});if(e)e.scrollIntoView()})()", null); is0?.invoke() }, 150)
+        else if (fr > 0.0) web.postDelayed({ web.evaluateJavascript("window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*$fr)", null); is0?.invoke() }, 150) else is0?.invoke()
+    }
     /** Yazı boyu ya da zemin değişti */
     private fun yenile() { paintChrome(); if (sayfali) kur(-2) else injectCss() }
 
     private fun komsu(yon: Int): Pair<Int, Int>? { val n = book?.chapters?.size ?: 0
         return if (yon > 0) (if (sayfa < sayfaN - 1) ch to sayfa + 1 else if (ch < n - 1) ch + 1 to 0 else null) else if (sayfa > 0) ch to sayfa - 1 else if (ch > 0) ch - 1 to -1 else null }
-    private var gecerken = false; private var nesil = 0; private var hedefHazir = false; private var sonuc = 0; private var donus = 0 to 0; private var hareket = false; private var beklenen: (() -> Unit)? = null
-    private fun yakala(): android.graphics.Bitmap? = runCatching { android.graphics.Bitmap.createBitmap(web.width, web.height, android.graphics.Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(Color.parseColor(BG[theme])); c.translate(-web.scrollX.toFloat(), -web.scrollY.toFloat()); web.draw(c) } }.getOrNull()
+    // Geçiş: ekrandaki sayfanın resmi üste konur, alttaki gerçek sayfa hemen istenen yere gider; üstteki yaprak parmakla çekilir.
+    // Alttan görünen hep canlı sayfadır: numara ile görünen sayfa ayrışamaz, eski ya da renksiz bir resim kalamaz.
+    private var gecerken = false; private var nesil = 0; private var hedefHazir = false; private var sonuc = 0; private var donus = 0 to 0; private var beklenen: (() -> Unit)? = null
+    private var ortuHazir = false; private var bekDx = 0f; private var bekBirak: Float? = null
+    private fun yazilim(): android.graphics.Bitmap? = runCatching { android.graphics.Bitmap.createBitmap(web.width, web.height, android.graphics.Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(Color.parseColor(BG[theme])); c.translate(-web.scrollX.toFloat(), -web.scrollY.toFloat()); web.draw(c) } }.getOrNull()
+    /** Ekranda o an ne görünüyorsa o */
+    private fun yakala(f: (android.graphics.Bitmap?) -> Unit) { runCatching { val b = android.graphics.Bitmap.createBitmap(web.width, web.height, android.graphics.Bitmap.Config.ARGB_8888); val l = IntArray(2); web.getLocationInWindow(l)
+        android.view.PixelCopy.request(window, android.graphics.Rect(l[0], l[1], l[0] + web.width, l[1] + web.height), b, { r -> f(if (r == android.view.PixelCopy.SUCCESS) b else yazilim()) }, handler) }.onFailure { f(yazilim()) } }
 
-    /** Ekrandaki sayfanın resmi üste konur, altta komşu sayfa hazırlanır; hazır olunca geçişe onun resmi girer */
     private fun cevirBasla(yon: Int): Boolean {
         if (gecerken || !yuklendi || mode != null) return false
-        val k = komsu(yon); val b = yakala() ?: return false; val bg = Color.parseColor(BG[theme]); val g = ++nesil
-        gecerken = true; hedefHazir = k == null; sonuc = 0; donus = ch to sayfa; hareket = k != null; beklenen = null
-        ortu.setBackgroundColor(bg); ortu.kagit = bg; ortu.cevir = SayfaGecis.tur.coerceAtLeast(1); ortu.setBitmap(b); ortu.sonrakiY = null; ortu.oncekiY = null; ortu.varSonraki = yon > 0 && k != null; ortu.varOnceki = yon < 0 && k != null; ortu.visibility = View.VISIBLE
-        if (k == null) { toast(if (yon < 0) "Kitabın başı" else "Kitabın sonu"); return true }
-        ortu.post { if (g == nesil) git(k.first, k.second) { if (g != nesil) return@git; hedefHazir = true
-            if (sonuc == 1) ortuKapat() else { yakala()?.let { h -> ZoomView.Yaprak(h, null, bg, mutableListOf()) }?.let { if (yon > 0) ortu.sonrakiY = it else ortu.oncekiY = it }; ortu.invalidate(); beklenen?.let { f -> beklenen = null; f() } } } }
+        val k = komsu(yon); if (k == null) { toast(if (yon < 0) "Kitabın başı" else "Kitabın sonu"); return false }
+        val bg = Color.parseColor(BG[theme]); val g = ++nesil
+        gecerken = true; hedefHazir = false; sonuc = 0; donus = ch to sayfa; beklenen = null; ortuHazir = false; bekDx = 0f; bekBirak = null
+        yakala { b -> if (g != nesil || isFinishing) return@yakala
+            if (b == null) { git(k.first, k.second) { if (g == nesil) ortuKapat() }; return@yakala }
+            // hangi yöne çekilirse çekilsin üstteki yaprak o yana gider
+            ortu.ilerYon = -yon; ortu.kagit = bg; ortu.background = null; ortu.altCanli = false; ortu.cevir = SayfaGecis.tur.coerceAtLeast(1); ortu.setBitmap(b); ortu.sonrakiY = null; ortu.oncekiY = null; ortu.varSonraki = true; ortu.varOnceki = false
+            ortu.visibility = View.VISIBLE; ortuHazir = true; if (bekDx != 0f) ortu.kaydir(bekDx); bekBirak?.let { ortu.birak(it) }
+            ortu.postOnAnimation { if (g == nesil) git(k.first, k.second) { if (g != nesil) return@git; hedefHazir = true; if (sonuc == 1) ortuKapat() else { ortu.altCanli = true; beklenen?.let { f -> beklenen = null; f() } } } } }
         // sayfa hazırlanamazsa ekran örtülü kalmasın
-        ortu.postDelayed({ if (g == nesil && gecerken && sonuc == 1) ortuKapat() }, 4_000L)
+        ortu.postDelayed({ if (g == nesil && gecerken) ortuKapat() }, 5_000L)
         return true
     }
-    private fun cevrildi() { sonuc = 1; screensSinceMark += 1f; if (hedefHazir) ortuKapat() }
-    private fun dondu() { sonuc = -1; if (!hareket) { ortuKapat(); return }; val g = ++nesil; git(donus.first, donus.second) { if (g == nesil) ortuKapat() }; ortu.postDelayed({ if (g == nesil && gecerken) ortuKapat() }, 4_000L) }
-    private fun ortuKapat() { nesil++; gecerken = false; beklenen = null; ortu.visibility = View.GONE; ortu.setBitmap(null); ortu.sonrakiY = null; ortu.oncekiY = null; saveProgress(); cubukYaz() }
+    private fun cek(dx: Float) { if (ortuHazir) ortu.kaydir(dx) else bekDx += dx }
+    private fun birak(v: Float) { if (ortuHazir) ortu.birak(v) else bekBirak = v }
+    private fun cevrildi() { sonuc = 1; screensSinceMark += 1f; if (hedefHazir) ortuKapat() else ortu.setBackgroundColor(Color.parseColor(BG[theme])) }
+    private fun dondu() { sonuc = -1; val g = ++nesil; git(donus.first, donus.second) { if (g == nesil) ortuKapat() }; ortu.postDelayed({ if (g == nesil && gecerken) ortuKapat() }, 5_000L) }
+    private fun ortuKapat() { nesil++; gecerken = false; ortuHazir = false; beklenen = null; ortu.visibility = View.GONE; ortu.background = null; ortu.altCanli = false; ortu.setBitmap(null); saveProgress(); cubukYaz() }
     /** Kenara dokununca ya da alttaki düğmeyle */
     private fun cevirTus(yon: Int) { val k = komsu(yon); if (k == null) { toast(if (yon < 0) "Kitabın başı" else "Kitabın sonu"); return }; if (gecerken || !yuklendi) return; buzz()
         if (SayfaGecis.tur == 0) { if (yon > 0) screensSinceMark += 1f; git(k.first, k.second) { saveProgress() }; return }
-        if (!cevirBasla(yon)) return; val g = nesil; val f = { if (g == nesil) ortu.cevirYap(yon); Unit }; beklenen = f; ortu.postDelayed({ if (beklenen === f) { beklenen = null; f() } }, 400L) }
+        if (!cevirBasla(yon)) return; val g = nesil; val f = { if (g == nesil && ortuHazir) ortu.cevirYap(1); Unit }; beklenen = f; ortu.postDelayed({ if (beklenen === f) { beklenen = null; f() } }, 500L) }
 
     // ---------------------------------------------------------------- çubuklar, arama, ayraç
 
@@ -302,7 +321,7 @@ class EpubActivity : BaseActivity() {
     /** Kaydırarak okurken yer sayfadan sorulur */
     private fun yerAl(f: () -> Unit) { if (sayfali) { sonFr = simdi(); f() } else web.evaluateJavascript("(function(){var h=document.documentElement.scrollHeight-innerHeight;return h>0?scrollY/h:0})()") { v -> sonFr = v?.toDoubleOrNull() ?: 0.0; f() } }
     private fun cubukYaz() { val k = cubuk ?: return; if (sayfali) sonFr = simdi(); k.goster(binde(ch, sonFr), geri?.let { (c, fr) -> if (c == ch && Math.abs(fr - sonFr) < .001) "" else "↩ %${binde(c, fr) / 10}" } ?: "", ayracSira() >= 0) }
-    private fun uzaga(c: Int, fr: Double, id: String = "") = yerAl { geri = ch to sonFr; buzz(); saveProgress(); git(c, -3, fr, id) { saveProgress(); yerAl { cubukYaz() } } }
+    private fun uzaga(c: Int, fr: Double, id: String = "") = yerAl { if (gecerken) ortuKapat(); geri = ch to sonFr; buzz(); saveProgress(); git(c, -3, fr, id) { saveProgress(); yerAl { cubukYaz() } } }
     private fun ayraclar(): List<JSONObject> = entry()?.optJSONArray("ay")?.let { x -> (0 until x.length()).map { x.getJSONObject(it) } } ?: emptyList()
     private fun ayracSira(): Int = ayraclar().indexOfFirst { it.optInt("c") == ch && (if (sayfali) Math.round(it.optDouble("fr") * (sayfaN - 1)).toInt() == sayfa else Math.abs(it.optDouble("fr") - sonFr) < .02) }
     private fun ayracKoy() = yerAl { val i = ayracSira(); val l = ayraclar().toMutableList()
@@ -399,12 +418,8 @@ class EpubActivity : BaseActivity() {
                     return true
                 }
                 override fun onPageFinished(view: WebView, url: String?) {
-                    evaluateJavascript(EpubSayfa.JS, null)
-                    val fr = restoreFr; restoreFr = 0.0; val id = capa; capa = ""; val s = bekSayfa; bekSayfa = -3; val is0 = hazirIs; hazirIs = null
-                    if (sayfali) { paintHls(); kur(s, fr, id) { is0?.invoke() }; return }
-                    injectCss(); paintHls(); yuklendi = true
-                    if (id.isNotEmpty()) postDelayed({ evaluateJavascript("(function(){var e=document.getElementById(${JSONObject.quote(id)});if(e)e.scrollIntoView()})()", null); is0?.invoke() }, 150)
-                    else if (fr > 0.0) postDelayed({ evaluateJavascript("window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*$fr)", null); is0?.invoke() }, 150) else is0?.invoke()
+                    // yarıda bırakılan eski yüklemenin bitişi yenisinin yerine geçmesin
+                    evaluateJavascript("window.__g||0") { v -> if (v?.toIntOrNull() == yukNo && !yuklendi) sayfaGeldi() }
                 }
             }
             setOnScrollChangeListener { _, _, y, _, _ ->
@@ -439,12 +454,12 @@ class EpubActivity : BaseActivity() {
                 android.view.MotionEvent.ACTION_DOWN -> { ortu.gecisiBitir(); x0 = e.x; y0 = e.y; cekiyor = false; duz = false; yoksay = gecerken; hiz?.recycle(); hiz = android.view.VelocityTracker.obtain().apply { addMovement(e) }; return yoksay }
                 android.view.MotionEvent.ACTION_MOVE -> { if (yoksay) return true; hiz?.addMovement(e)
                     if (!cekiyor && !duz) { if (mode != null || e.pointerCount > 1 || Math.abs(e.x - x0) < slop * 1.2f || Math.abs(e.x - x0) < Math.abs(e.y - y0) * 1.2f) return false
-                        if (SayfaGecis.tur == 0) duz = true else if (cevirBasla(if (e.x < x0) 1 else -1)) cekiyor = true else return false
+                        if (SayfaGecis.tur == 0) duz = true else if (cevirBasla(if (e.x < x0) 1 else -1)) cekiyor = true else yoksay = true
                         cubukKapat(); val c = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }; tap.onTouchEvent(c); super.onTouchEvent(c); c.recycle(); sonX = e.x }
-                    if (cekiyor) { ortu.kaydir(e.x - sonX); sonX = e.x }; return true }
+                    if (cekiyor) { cek(e.x - sonX); sonX = e.x }; return true }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { if (yoksay) return true; if (!cekiyor && !duz) return false
                     val v = hiz?.let { it.addMovement(e); it.computeCurrentVelocity(1000); it.xVelocity } ?: 0f
-                    if (cekiyor) ortu.birak(if (e.actionMasked == android.view.MotionEvent.ACTION_UP) v else 0f) else if (Math.abs(e.x - x0) > width * .12f) cevirTus(if (e.x < x0) 1 else -1)
+                    if (cekiyor) this@EpubActivity.birak(if (e.actionMasked == android.view.MotionEvent.ACTION_UP) v else 0f) else if (Math.abs(e.x - x0) > width * .12f) cevirTus(if (e.x < x0) 1 else -1)
                     cekiyor = false; duz = false; return true }
             }
             return yoksay || cekiyor || duz

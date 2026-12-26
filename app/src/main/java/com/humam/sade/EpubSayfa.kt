@@ -6,17 +6,31 @@ object EpubSayfa {
     const val JS = """(function(){if(window.__k)return;var K=window.__k={w:0,h:0,n:1,s:0,m:22,
 tut:function(){var r=null;try{r=document.caretRangeFromPoint(this.m+6,34)}catch(e){}return r},
 yer:function(r){if(!r)return -1;var q=r.getBoundingClientRect();if(!q||(q.left===0&&q.top===0&&q.width===0&&q.height===0)){var e=r.startContainer;if(e.nodeType!==1)e=e.parentElement;if(!e)return -1;var l=e.getClientRects();if(!l.length)return -1;q=l[0]}
-return Math.max(0,Math.min(this.n-1,Math.floor((q.left+window.scrollX+1)/this.w)))},
+return Math.max(0,Math.min(this.n-1,Math.floor((q.left+this.s*this.w+1)/this.w)))},
 stil:function(c){var s=document.getElementById('st-css');if(!s){s=document.createElement('style');s.id='st-css';(document.head||document.documentElement).appendChild(s)}s.textContent=c},
-say:function(){var e=document.documentElement;e.style.setProperty('width',this.w+'px','important');this.n=Math.max(1,Math.round(document.body.scrollWidth/this.w));e.style.setProperty('width',(this.n*this.w)+'px','important');return this.n},
-git:function(s){if(s<0)s=this.n-1;this.s=Math.max(0,Math.min(this.n-1,s));window.scrollTo(this.s*this.w,0);return[this.s,this.n]},
-kur:function(c,w,h,s,fr,id){var r=(s===-2)?this.tut():null;this.w=w;this.h=h;this.stil(c);this.say();
-if(id){var e=document.getElementById(id)||document.getElementsByName(id)[0];if(e){var a=document.createRange();a.selectNode(e);var l=e.getClientRects();if(l.length)return this.git(Math.floor((l[0].left+window.scrollX+1)/w))}}
+say:function(){this.n=Math.max(1,Math.round(document.body.scrollWidth/this.w));return this.n},
+sabit:function(){if(window.scrollX||window.scrollY)window.scrollTo(0,0);if(document.body.scrollLeft)document.body.scrollLeft=0},
+git:function(s){if(s<0)s=this.n-1;this.s=Math.max(0,Math.min(this.n-1,s));document.body.style.setProperty('transform','translateX('+(-this.s*this.w)+'px)','important');this.sabit();return[this.s,this.n]},
+kur:function(c,w,h,s,fr,id){var r=(s===-2)?this.tut():null;this.s=0;document.body.style.setProperty('transform','none','important');this.w=w;this.h=h;this.stil(c);this.say();
+if(id){var e=document.getElementById(id)||document.getElementsByName(id)[0];if(e){var a=document.createRange();a.selectNode(e);var l=e.getClientRects();if(l.length)return this.git(Math.floor((l[0].left+this.s*w+1)/w))}}
 if(s===-2){var y=this.yer(r);if(y>=0)return this.git(y)}
 if(s>=0||s===-1)return this.git(s);return this.git(Math.round(fr*(this.n-1)))},
 soz:function(){var r=this.tut();if(!r)return'';var t=(r.startContainer.textContent||'').substr(r.startOffset,90);return t.replace(/\s+/g,' ').trim()},
-bul:function(q,k){var g=window.getSelection();g.removeAllRanges();var i=0,o=false;var b=document.createRange();b.setStart(document.body,0);b.collapse(true);g.addRange(b);while(i<=k&&(o=window.find(q,true,false,false,false,false,false)))i++;
-if(!this.w)return[0,1];if(i<=k||!g.rangeCount){window.scrollTo(this.s*this.w,0);return[this.s,this.n]}var l=g.getRangeAt(0).getClientRects();return this.git(l.length?Math.floor((l[0].left+window.scrollX+1)/this.w):this.s)}};})()"""
+bulAk:function(q,k){var g=window.getSelection();g.removeAllRanges();var b=document.createRange();b.setStart(document.body,0);b.collapse(true);g.addRange(b);var i=0;while(i<=k&&window.find(q,true,false,false,false,false,false))i++;return[0,1]},
+bul:function(q,k){if(!this.w)return this.bulAk(q,k);var g=window.getSelection();g.removeAllRanges();var i=0,o=false;var b=document.createRange();b.setStart(document.body,0);b.collapse(true);g.addRange(b);while(i<=k&&(o=window.find(q,true,false,false,false,false,false)))i++;
+this.sabit();if(i<=k||!g.rangeCount){return[this.s,this.n]}var l=g.getRangeAt(0).getClientRects();return this.git(l.length?Math.floor((l[0].left+this.s*this.w+1)/this.w):this.s)}};window.addEventListener('scroll',function(){if(K.w)K.sabit()});})()"""
+
+    /** Zemin ve yazı rengi: kitabın kendi renkleri ne kadar ısrarcı olursa olsun seçilen zemine uyar; vurgular kalır */
+    fun renkler(bg: String, fg: String, link: String): String =
+        "html:not(#_),body:not(#_){background:$bg !important;color:$fg !important}body:not(#_) *:not(#_):not(a){color:inherit !important}a:not(#_){color:$link !important}" +
+        "body:not(#_) *:not(#_):not([style*='rgba(255, 200, 60']){background-color:transparent !important}body:not(#_) [style*='rgba(255, 200, 60']:not(#_):not(#__){background-color:rgba(255,200,60,.38) !important}"
+
+    private val BOS = Regex("(?i)<(title|script|style|a|span|div|p|i|b|em|strong|sup|sub|small|td|th|h[1-6]|iframe|textarea)(\\s[^<>]*)?/>")
+    /** Stil ve betik sayfayla birlikte yüklenir: yazı bir an bile yanlış renkte görünmez. XHTML'in kendini kapatan etiketleri de açılır (yoksa sayfanın gerisini yutar) */
+    fun hazirla(html: String, css: String, no: Int): String { val t = BOS.replace(html) { m -> "<${m.groupValues[1]}${m.groupValues[2]}></${m.groupValues[1]}>" }
+        val ek = "<style id=\"st-css\">$css</style><script>window.__g=$no;$JS</script>"
+        val i = t.indexOf("</head>", ignoreCase = true); if (i >= 0) return t.substring(0, i) + ek + t.substring(i)
+        val b = t.indexOf("<body", ignoreCase = true); return if (b >= 0) t.substring(0, b) + "<head>$ek</head>" + t.substring(b) else "<html><head>$ek</head><body>$t</body></html>" }
 
     fun css(w: Int, h: Int, font: Int): String =
         "html{height:${h}px !important;margin:0 !important;padding:0 !important;overflow:hidden !important}" +
