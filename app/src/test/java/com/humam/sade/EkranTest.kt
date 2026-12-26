@@ -106,7 +106,7 @@ class EkranTest : DbTestBase() {
         val res = Boards.render(ctx, b, android.graphics.RectF(0f, 0f, 1f, 1f), 800); assertTrue("desen resme çıkar", (0 until 800).map { res.getPixel(790, it) }.distinct().size > 1)
     }
     /** Hiçbir parça kendi kutusundan taşmıyor */
-    private fun tasma(v: View) { if (v !is ViewGroup) return; for (i in 0 until v.childCount) { val k = v.getChildAt(i); if (k.visibility != View.VISIBLE || v is android.widget.ScrollView) continue
+    private fun tasma(v: View) { if (v !is ViewGroup) return; for (i in 0 until v.childCount) { val k = v.getChildAt(i); if (k.visibility != View.VISIBLE || v is android.widget.ScrollView || v is android.widget.HorizontalScrollView) continue
         assertTrue("${k.javaClass.simpleName} ${k.contentDescription ?: (k as? android.widget.TextView)?.text} taşıyor: ${k.right}>${v.width} ${k.bottom}>${v.height}", k.right <= v.width + 1 && k.bottom <= v.height + 1); tasma(k) } }
     private fun avluDokunus(a: Activity, y: AvluPage) {
         val ck = findView(y.view) { it is Cark } as Cark; assertTrue("çark dar kalmaz: ${ck.height}", ck.height > 0)
