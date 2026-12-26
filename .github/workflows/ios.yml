@@ -41,7 +41,7 @@ jobs:
           # İletide [test:Hedef/Sınıf/test,…] varsa yalnız onlar koşar
           YALNIZ=$(printf '%s' "$ILETI" | sed -n 's/.*\[test:\([^]]*\)\].*/\1/p' | tr ',' '\n' | sed 's/^/-only-testing:/' | tr '\n' ' ')
           xcodebuild test $YALNIZ -project SadeceTelefonDeneme.xcodeproj -scheme SadeceTelefonDeneme \
-            -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO
+            -destination "id=$ID" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO
       - name: Ekran görüntüleri
         if: always() && env.ID && contains(github.event.head_commit.message, '[ekran]')
         run: |
@@ -71,5 +71,6 @@ jobs:
           cek soru 5 -ekran soru -saat 08:30
           cek yaz 5 -ekran yaz -saat 18:00
           cek ayar 5 -ekran ayar -saat 14:10
+          cek anaekran 6 -ekran anaekran -saat 14:10
           cek zikirlerim 5 -ekran zikirlerim -saat 14:10
           xcrun simctl spawn "$ID" log show --last 5m --predicate 'process == "SadeceTelefonDeneme" AND messageType == fault' --style compact 2>/dev/null | tail -20

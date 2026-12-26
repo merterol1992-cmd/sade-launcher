@@ -2,13 +2,14 @@ import SwiftUI
 
 /// Bahçeden açılan sayfalar. Hepsi aynı manzaranın önünde, karartılmış olarak durur.
 enum Yer: Equatable {
-    case hal(String), otur, dua, dusun, yaz(String), yazdiklarim, zikirlerim, ayar, bekleme
+    case hal(String), otur, dua, dusun, yaz(String), yazdiklarim, zikirlerim, ayar, bekleme, anaEkran
 }
 
 /// Ahiret Yolum, tek ekran: girince bir ayet karşılar; sonra bir soru, hâl çarkı, vaktin namazı ve birkaç simge.
 /// Dokunulmayınca yazılar çekilir, bahçe kalır, üstünden yatıştıran ayetler geçer.
 struct YolumEkrani: View {
     @EnvironmentObject private var defter: Defter
+    @EnvironmentObject private var yonlendirici: Yonlendirici
     @StateObject private var bahce = BahceDurumu()
     @Environment(\.scenePhase) private var evre
     @Environment(\.accessibilityVoiceOverEnabled) private var ekranOkuyucu
@@ -48,6 +49,11 @@ struct YolumEkrani: View {
         .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in bahce.uyan() }.onEnded { _ in dokunus += 1 }, isEnabled: yer == nil)
         .sheet(isPresented: $yerSec) { YerSecimi() }
         .onAppear(perform: ilkAcilis)
+        .onReceive(yonlendirici.$sayfa) { s in
+            guard let s else { return }
+            kapi = nil; cekildi = false
+            ac2(s)
+        }
         .onChange(of: evre) { _, y in
             if y == .active { geldi() }
             if y == .background { gitti() }
@@ -74,6 +80,7 @@ struct YolumEkrani: View {
         case "yazdiklarim": yer = .yazdiklarim
         case "ayar": yer = .ayar
         case "zikirlerim": yer = .zikirlerim
+        case "anaekran": yer = .anaEkran
         default: break
         }
         if soruVar { soruAni = Date() }
@@ -131,6 +138,11 @@ struct YolumEkrani: View {
 
     private func cek() { gecen = nil; withAnimation(.easeInOut(duration: 0.9)) { cekildi = true } }
     private func ac(_ y: Yer) { withAnimation(.easeInOut(duration: 0.6)) { yer = y } }
+    /// Ana ekrandaki satırdan gelen istek
+    private func ac2(_ s: String) {
+        withAnimation(.easeInOut(duration: 0.4)) { yer = s == "otur" ? .otur : nil }
+        Task { yonlendirici.sayfa = nil }
+    }
     private func kapat() { withAnimation(.easeInOut(duration: 0.6)) { yer = nil } }
 
     @ViewBuilder private func sayfa(_ y: Yer) -> some View {
@@ -144,6 +156,7 @@ struct YolumEkrani: View {
         case .zikirlerim: ZikirlerimSayfasi(kapat: kapat)
         case .ayar: AyarSayfasi(git: ac, kapat: kapat)
         case .bekleme: SonucEkrani(kapat: kapat)
+        case .anaEkran: AnaEkranSayfasi(kapat: kapat)
         }
     }
 

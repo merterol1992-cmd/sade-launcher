@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.2"
+    MARKETING_VERSION: "0.3"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
@@ -15,6 +15,13 @@ targets:
     platform: iOS
     sources:
       - path: Kaynak
+      - path: Paylasilan
+    dependencies:
+      - target: AracTakimi
+    entitlements:
+      path: Uretilen/Uygulama.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.sadecetelefon.deneme]
     info:
       path: Uretilen/Info.plist
       properties:
@@ -30,9 +37,34 @@ targets:
         NSFaceIDUsageDescription: Yazdıklarını yalnız sen açabilesin diye.
         NSLocationWhenInUseUsageDescription: Namaz vakitlerini bulunduğun yere göre hesaplamak için. Konum telefondan çıkmaz.
         NSLocationDefaultAccuracyReduced: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.sadecetelefon.deneme
+            CFBundleURLSchemes: [sadecetelefon]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sadecetelefon.deneme
+  AracTakimi:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AracTakimi
+      - path: Paylasilan
+    info:
+      path: Uretilen/AracTakimi.plist
+      properties:
+        CFBundleDisplayName: Sadece Telefon
+        CFBundleDevelopmentRegion: tr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Uretilen/AracTakimi.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.sadecetelefon.deneme]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sadecetelefon.deneme.takim
   Testler:
     type: bundle.unit-test
     platform: iOS

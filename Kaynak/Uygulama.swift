@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct SadeceTelefon: App {
     @StateObject private var durum = Durum.ortak
+    @StateObject private var yonlendirici = Yonlendirici.ortak
     @Environment(\.scenePhase) private var evre
 
     init() {
@@ -19,6 +20,9 @@ struct SadeceTelefon: App {
                     BeklemeEkrani(bekleyis: b).id(b.id).background(.black).transition(.opacity)
                 }
             }
+            .overlay { if let k = yonlendirici.acilan { GecisEkrani(kisayol: k) } }
+            .onOpenURL { yonlendirici.gel($0) }
+            .environmentObject(yonlendirici)
             .foregroundStyle(Renk.yazi)
             .tint(Renk.altin)
             .environmentObject(durum)
@@ -27,7 +31,7 @@ struct SadeceTelefon: App {
             .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .onChange(of: evre) { _, yeni in
-            if yeni == .background { durum.ayrildi() }
+            if yeni == .background { durum.ayrildi(); yonlendirici.bitir() }
         }
     }
 }

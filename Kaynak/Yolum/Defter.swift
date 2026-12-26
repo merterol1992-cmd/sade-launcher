@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 
 /// Bir günde yapılanlar. Sayı olarak hiçbir yerde gösterilmez, bahçede çiçek olur.
 struct GunKaydi: Codable, Equatable {
@@ -87,6 +88,9 @@ final class Defter: ObservableObject {
     func yerSec(_ ad: String, _ e: Double, _ b: Double) {
         enlem = e; boylam = b; yerAdi = ad
         depo.set(e, forKey: "enlem"); depo.set(b, forKey: "boylam")
+        guard depo == .standard else { return }     // testler araç takımını etkilemesin
+        Paylasim.ortak.yer = (e, b)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func vakitler(_ d: Date? = nil) -> [Int]? {

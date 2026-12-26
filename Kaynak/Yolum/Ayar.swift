@@ -10,6 +10,7 @@ struct AyarSayfasi: View {
     var body: some View {
         Sayfa(koyu: 0.76, geri: kapat) {
             Baslik("Ayarlar").padding(.bottom, 8)
+            Satir(ad: "Ana ekran", alt: "Yalnız seçtiğin uygulamalar, yazıyla") { git(.anaEkran) }
             Satir(ad: "Bulunduğun yer", alt: defter.yerAdi.isEmpty ? "Seçilmedi; vakitler yaklaşık saatlere göre" : defter.yerAdi) { yerSec = true }
             if let t = defter.vakitler() {
                 HStack {
