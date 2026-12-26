@@ -41,7 +41,7 @@ struct Cark: View {
     }
 }
 
-private struct CarkCizimi: View, @preconcurrency Animatable {
+private struct CarkCizimi: View, Animatable {
     var yer: Double
     let adlar: [String]
     let ara: CGFloat

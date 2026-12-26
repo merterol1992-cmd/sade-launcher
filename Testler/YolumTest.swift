@@ -67,7 +67,11 @@ final class YolumTest: XCTestCase {
         saat = gun(2026, 12, 26, 5)
         XCTAssertEqual(defter.gunAnahtari(), "20261226")
         defter.yerSec("İstanbul", 41.01, 28.98)
-        XCTAssertEqual(defter.gunAnahtari(), "20261225", "imsak 06:48")
+        let imsak = defter.vakitler()![0]
+        saat = gun(2026, 12, 26, 0, imsak - 1)
+        XCTAssertEqual(defter.gunAnahtari(), "20261225", "imsaktan bir dakika önce")
+        saat = gun(2026, 12, 26, 0, imsak)
+        XCTAssertEqual(defter.gunAnahtari(), "20261226")
     }
 
     func testBahceBuyurSolmaz() {
