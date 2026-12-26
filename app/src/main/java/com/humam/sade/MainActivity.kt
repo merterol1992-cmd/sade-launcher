@@ -1111,7 +1111,7 @@ class MainActivity : BaseActivity() {
         warnTv.maxLines = if (a11yOff) 4 else if (izin) 3 else 1
         warnTv.background = if (a11yOff) KartPage.round(this, 14, android.graphics.Color.rgb(196, 48, 54)) else if (izin) KartPage.round(this, 14, KartPage.soft(Look.amber, 34), Look.amber) else null
         if (kutu) warnTv.setPadding(dp(14), dp(10), dp(14), dp(10)) else warnTv.setPadding(0, dp(3), 0, dp(3))
-        warnTv.text = if (!a11yOff && draft != null) "Kart hazırlığına dön: ${KartTaslak.title(draft)}  ›" else if (izin) Perms.eksikYazi(eksik) else if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Kurallar çalışmıyor\nOdak servisi takıldı. Düzelt  ›" else "Kurallar çalışmıyor\nOdak servisi kapalı. Aç  ›"
+        warnTv.text = if (!a11yOff && draft != null) "Kart hazırlığına dön: ${KartTaslak.title(draft)}  ›" else if (izin) Perms.eksikYazi(eksik) else if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Şu an seni koruyan bir şey yok\nOdak servisi takıldı. Düzelt  ›" else "Şu an seni koruyan bir şey yok\nOdak servisi kapalı. Aç  ›"
         if (a11yOff && eksik.isNotEmpty()) warnTv.append("\n${eksik.size} izin daha eksik")
         // namaz vakti
         prayerTv.text = if (!Db.hasLocation) "vakit için konum gir"
