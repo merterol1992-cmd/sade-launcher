@@ -19,6 +19,10 @@ class Epub private constructor(val file: File, val title: String, val chapters: 
         zip.getInputStream(e).use { it.readBytes() }
     }.getOrNull()
 
+    /** Bölümlerin zip içindeki açık boyu (kitabın yüzdesi için) */
+    val boylar: List<Long> by lazy { chapters.map { c -> (zip.getEntry(c) ?: runCatching { zip.getEntry(java.net.URLDecoder.decode(c, "UTF-8")) }.getOrNull())?.size?.coerceAtLeast(1) ?: 1L } }
+    fun metin(i: Int): String = runCatching { EpubSayfa.duzYazi(bytes(chapters[i])!!.toString(Charsets.UTF_8)) }.getOrDefault("")
+
     /** İçindekilerdeki başlığın bölüm sırası */
     fun chapterOf(href: String): Int = chapters.indexOfFirst { it == href.substringBefore('#') }
 

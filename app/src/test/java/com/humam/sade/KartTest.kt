@@ -69,6 +69,12 @@ class KartTest : DbTestBase() {
         assertEquals("Kişi sevdiğiyle beraberdir.", h.cards[0].b); assertEquals("Buhârî, Edeb 96", h.cards[0].src)
     }
 
+    @Test fun epubSayfaYardimcilari() {
+        val t = EpubSayfa.duzYazi("<html><head><title>x</title></head><body class='a'><style>p{}</style><h1>Giriş</h1><p>Hz. &Ouml;mer &amp; <i>Al</i>i, &#304;sl&acirc;m&#x27;a</p><!-- gizli --><p>girdi.</p></body></html>")
+        assertEquals("Giriş Hz. Ömer & Ali, İslâm'a girdi.", t); assertEquals("İslâm", PdfAra.bul(t, "islam", 2).single().soz)
+        val b = listOf(100L, 300L, 600L); assertEquals(.25, EpubSayfa.oran(b, 1, .5), 1e-9); for (o in listOf(0.0, .05, .1, .33, .4, .77, 1.0)) { val (c, f) = EpubSayfa.yer(b, o); assertEquals(o, EpubSayfa.oran(b, c, f), 1e-6) }
+        assertTrue(EpubSayfa.css(392, 760, 110).contains("column-width:348px"))
+    }
     @Test fun epubAcilir() {
         val f = File.createTempFile("kitap", ".epub")
         ZipOutputStream(f.outputStream()).use { z ->

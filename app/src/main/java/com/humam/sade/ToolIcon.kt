@@ -57,6 +57,12 @@ class ToolIcon(ctx: Context, kind: String) : Drawable() {
                 c.drawPath(Path().apply { moveTo(6.5f, 16.5f); cubicTo(8f, 12f, 9.5f, 12.5f, 9.3f, 15.5f); cubicTo(9.2f, 18f, 12f, 16.5f, 12.8f, 14.5f); cubicTo(13.5f, 17f, 15f, 17f, 17.5f, 15.2f) }, p)
                 c.drawPath(path(9f, 6.5f, 12f, 3.5f, 15f, 6.5f), p) }
             "bant" -> { c.drawLine(4f, 4.5f, 20f, 4.5f, p); c.drawLine(4f, 19.5f, 14f, 19.5f, p); c.drawRoundRect(3f, 8.5f, 21f, 15.5f, 1.8f, 1.8f, p); c.drawRoundRect(3f, 8.5f, 14f, 15.5f, 1.8f, 1.8f, fp) }
+            "yazdir" -> { c.drawPath(path(7f, 8.5f, 7f, 3.5f, 17f, 3.5f, 17f, 8.5f), p); c.drawPath(path(7f, 17f, 3.5f, 17f, 3.5f, 8.5f, 20.5f, 8.5f, 20.5f, 17f, 17f, 17f), p); c.drawRect(7f, 13.5f, 17f, 20.5f, p) }
+            "tamekran" -> for (q in 0..3) { c.save(); c.rotate(90f * q, 12f, 12f); c.drawPath(path(4f, 9f, 4f, 4f, 9f, 4f), p); c.restore() }
+            "kagit" -> { c.drawRoundRect(4.5f, 3.5f, 19.5f, 20.5f, 1.8f, 1.8f, p); for (y in listOf(8.5f, 12.5f, 16.5f)) c.drawLine(8f, y, 16f, y, p) }
+            "boyut" -> { c.drawRoundRect(3.5f, 3.5f, 20.5f, 20.5f, 1.8f, 1.8f, p); c.drawPath(path(12.5f, 7f, 17f, 7f, 17f, 11.5f), p); c.drawPath(path(7f, 12.5f, 7f, 17f, 11.5f, 17f), p); c.drawLine(7.4f, 16.6f, 16.6f, 7.4f, p) }
+            "sirala" -> { c.drawPath(path(5f, 7.5f, 8f, 4.5f, 11f, 7.5f), p); c.drawLine(8f, 4.5f, 8f, 19f, p); c.drawPath(path(13f, 16.5f, 16f, 19.5f, 19f, 16.5f), p); c.drawLine(16f, 5f, 16f, 19.5f, p) }
+            "sil" -> { c.drawLine(4.5f, 6.5f, 19.5f, 6.5f, p); c.drawPath(path(9f, 6.5f, 9f, 3.8f, 15f, 3.8f, 15f, 6.5f), p); c.drawPath(path(6.3f, 6.5f, 7.2f, 20.2f, 16.8f, 20.2f, 17.7f, 6.5f), p); c.drawLine(10.3f, 10.5f, 10.3f, 16.5f, p); c.drawLine(13.7f, 10.5f, 13.7f, 16.5f, p) }
             "ara" -> { c.drawCircle(10.5f, 10.5f, 6f, p); c.drawLine(15f, 15f, 20f, 20f, p) }
             "lens" -> { for (q in 0..3) { c.save(); c.rotate(90f * q, 12f, 12f); c.drawPath(path(3.5f, 8f, 3.5f, 3.5f, 8f, 3.5f), p); c.restore() }
                 c.drawLine(8f, 8.5f, 16f, 8.5f, p); c.drawLine(12f, 8.5f, 12f, 16.5f, p) }

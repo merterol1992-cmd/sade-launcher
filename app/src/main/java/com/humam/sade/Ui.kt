@@ -367,7 +367,17 @@ fun Context.safeStart(i: Intent) {
 }
 
 /** Alttan açılan, temaya uygun seçim paneli. Başlığın ilk satırı başlık, kalanı açıklama. */
-fun Activity.choose(title: String, items: List<String>, onPick: (Int) -> Unit) {
+fun Activity.choose(title: String, items: List<String>, onPick: (Int) -> Unit) { altSayfa(title) { list, d ->
+    items.forEachIndexed { i, t ->
+        list.addView(label(t, 17f).apply {
+            setPadding(0, dp(14), 0, dp(14))
+            setOnClickListener { buzz(); d.dismiss(); onPick(i) }
+        })
+    }
+} }
+
+/** Alttan açılan sayfa: başlık, kaydırılabilir içerik */
+fun Activity.altSayfa(title: String, build: (android.widget.LinearLayout, android.app.Dialog) -> Unit): android.app.Dialog {
     val d = android.app.Dialog(this)
     d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
     val col = android.widget.LinearLayout(this).apply {
@@ -386,12 +396,7 @@ fun Activity.choose(title: String, items: List<String>, onPick: (Int) -> Unit) {
     col.addView(label(lines[0], 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
     if (lines.size > 1) col.addView(label(lines.drop(1).joinToString("\n"), 13f, Look.gray).apply { setPadding(0, dp(4), 0, 0) })
     val list = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(0, dp(8), 0, 0) }
-    items.forEachIndexed { i, t ->
-        list.addView(label(t, 17f).apply {
-            setPadding(0, dp(14), 0, dp(14))
-            setOnClickListener { buzz(); d.dismiss(); onPick(i) }
-        })
-    }
+    build(list, d)
     col.addView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(list) },
         android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
     d.setContentView(col)
@@ -406,6 +411,7 @@ fun Activity.choose(title: String, items: List<String>, onPick: (Int) -> Unit) {
         col.post { if (col.height > maxH) w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, maxH) }
     }
     d.show()
+    return d
 }
 
 /** Uygulamanın yazı alanı: yumuşak köşeli, ince çerçeveli, sade (bütün sorularda aynı) */

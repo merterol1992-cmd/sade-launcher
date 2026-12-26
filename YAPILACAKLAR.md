@@ -25,5 +25,5 @@
 
 ## PDF okuma (1.3.x): kalan
 - İçindekiler (bölüm listesi): Android'in PDF altyapısı vermiyor, dosyadan ayrıca okunmalı.
-- EPUB'da ve metin mushafında da parmakla sayfa çevirme.
+- Metin mushafında da parmakla sayfa çevirme.
 - Sesli okuma (telefonun kendi ses motoruyla).

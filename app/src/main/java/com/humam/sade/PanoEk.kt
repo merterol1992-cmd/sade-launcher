@@ -10,6 +10,7 @@ import android.graphics.RectF
 object Desen {
     const val NOKTA = 0; const val CIZGI = 1; const val KARE = 2; const val KILAVUZ = 3; const val DUZ = 4
     val AD = arrayOf("Noktalı", "Çizgili", "Kareli", "Kılavuz çizgili (güzel yazı)", "Düz")
+    val KISA = arrayOf("Noktalı", "Çizgili", "Kareli", "Güzel yazı", "Düz")
     val ARA = arrayOf("Dar", "Normal", "Geniş")
     fun adim(b: Board): Float { val i = b.aralik.coerceIn(0, 2)
         return when (b.desen) { CIZGI -> floatArrayOf(.04f, .06f, .09f)[i]; KARE -> floatArrayOf(.035f, .05f, .075f)[i]; KILAVUZ -> floatArrayOf(.12f, .17f, .24f)[i]; else -> .05f } }

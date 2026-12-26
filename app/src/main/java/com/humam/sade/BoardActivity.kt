@@ -65,6 +65,8 @@ class BoardEditor(
     private fun ipucu() { val t = hintTv ?: return; val b = Bant.varMi(board)
         t.text = if (b) "Banda dokun: açılır, kapanır  ·  hepsini kapat ›" else "Çizmek ve yazmak için panoya iki kez dokun · sağa kaydır: yeni pano"
         t.setTextColor(if (b) Look.accent else Look.dim); if (b) t.setOnClickListener { a.buzz(); Bant.hepsi(board, false); Boards.save(); canvasView.invalidate() } else { t.setOnClickListener(null); t.isClickable = false } }
+    private val aracAd get() = Db.flag("aracAd", true)
+    private val aracAdlari = ArrayList<View>()
     private val toolBtns = ArrayList<Pair<android.widget.ImageView, () -> Boolean>>()
     private lateinit var toolsBox: LinearLayout
     private lateinit var middle: LinearLayout
@@ -323,39 +325,43 @@ class BoardEditor(
         }
         toolsBox = tools
         // her araç bir simge; adı basılı tutunca çıkar
-        fun icon(kind: String, name: String, on: () -> Boolean = { false }, long: ((View) -> Unit)? = null, click: (View) -> Unit) {
+        fun icon(kind: String, name: String, on: () -> Boolean = { false }, long: ((View) -> Unit)? = null, kisa: String = "", click: (View) -> Unit) {
             val v = android.widget.ImageView(a).apply {
                 scaleType = android.widget.ImageView.ScaleType.CENTER; setImageDrawable(ToolIcon(a, kind)); contentDescription = name; tooltipText = name
                 setOnClickListener { a.buzz(); click(this) }
                 if (long != null) setOnLongClickListener { a.buzz(); long(this); true }
             }
             toolBtns += v to on
-            tools.addView(v, LinearLayout.LayoutParams(dp(42), dp(42)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+            // simgenin altında kısa adı: ne işe yaradığı denemeden anlaşılsın
+            tools.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                addView(v, LinearLayout.LayoutParams(dp(40), dp(38)).apply { topMargin = dp(1) })
+                addView(a.label(kisa, 10.5f, Look.gray).apply { gravity = Gravity.CENTER; maxLines = 1; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO; setPadding(0, 0, 0, dp(3)); visibility = if (aracAd) View.VISIBLE else View.GONE; setOnClickListener { v.performClick() } }.also { aracAdlari += it }, LinearLayout.LayoutParams(-1, -2))
+            }, LinearLayout.LayoutParams(dp(50), ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         // dokununca araç seçilir ve küçük menüsü (kalınlık, renk, şekil) açılır
-        icon("pen", "Kalem", { canvasView.mode == BoardView.PEN }) { setMode(BoardView.PEN); penMenu(it) }
-        icon("marker", "Fosforlu kalem", { canvasView.mode == BoardView.MARKER }) { setMode(BoardView.MARKER); penMenu(it) }
-        icon(if (Db.flag("eraseCut")) "eraseCut" else "erase", "Silgi (basılı tut: silgi türü)", { canvasView.mode == BoardView.ERASE }, { setMode(BoardView.ERASE); eraseMenu(it) }) {
+        icon("pen", "Kalem", { canvasView.mode == BoardView.PEN }, kisa = "Kalem") { setMode(BoardView.PEN); penMenu(it) }
+        icon("marker", "Fosforlu kalem", { canvasView.mode == BoardView.MARKER }, kisa = "Fosforlu") { setMode(BoardView.MARKER); penMenu(it) }
+        icon(if (Db.flag("eraseCut")) "eraseCut" else "erase", "Silgi (basılı tut: silgi türü)", { canvasView.mode == BoardView.ERASE }, { setMode(BoardView.ERASE); eraseMenu(it) }, kisa = "Silgi") {
             if (canvasView.mode == BoardView.ERASE) eraseMenu(it) else setMode(BoardView.ERASE)
         }
         eraseBtn = toolBtns.last().first
-        icon("undo", "Geri al") { canvasView.undo() }
-        icon("redo", "İleri al") { canvasView.redo() }
-        icon("shape", "Şekil", { canvasView.mode in BoardView.SHAPES }) { if (canvasView.mode !in BoardView.SHAPES) setMode(lastShape); shapeMenu(it) }
-        icon("text", "Yazı ekle: panoya ya da resmin üstüne", { canvasView.mode == BoardView.TEXT }) {
+        icon("undo", "Geri al", kisa = "Geri al") { canvasView.undo() }
+        icon("redo", "İleri al", kisa = "İleri al") { canvasView.redo() }
+        icon("shape", "Şekil", { canvasView.mode in BoardView.SHAPES }, kisa = "Şekil") { if (canvasView.mode !in BoardView.SHAPES) setMode(lastShape); shapeMenu(it) }
+        icon("text", "Yazı ekle: panoya ya da resmin üstüne", { canvasView.mode == BoardView.TEXT }, kisa = "Yazı") {
             setMode(BoardView.TEXT); if (!Db.flag("textTip")) { Db.setFlag("textTip", true); a.toast("Yazının geleceği yere dokun") }
         }
-        icon("bant", "Ezber bandı: üstünü kapat, dokununca aç", { canvasView.mode == BoardView.BANT }) {
+        icon("bant", "Ezber bandı: üstünü kapat, dokununca aç", { canvasView.mode == BoardView.BANT }, kisa = "Bant") {
             setMode(BoardView.BANT); if (!Db.flag("bantTip")) { Db.setFlag("bantTip", true); a.toast("Kapatmak istediğin yazının üstünden çek. Banda dokununca açılır, bir daha dokununca kapanır.") }
         }
-        icon("select", "Seç: çevresini çiz ya da köşeden köşeye çek", { canvasView.mode == BoardView.SELECT || canvasView.mode == BoardView.GROUP }) {
+        icon("select", "Seç: çevresini çiz ya da köşeden köşeye çek", { canvasView.mode == BoardView.SELECT || canvasView.mode == BoardView.GROUP }, kisa = "Seç") {
             setMode(BoardView.SELECT); if (!Db.flag("kementTip")) { Db.setFlag("kementTip", true); a.toast("Çevresini çizerek ya da köşeden köşeye çekerek seç") }
         }
-        icon("move", "Taşı", { canvasView.mode == BoardView.MOVE }) { setMode(BoardView.MOVE) }
-        icon("fill", "Boya kovası", { canvasView.mode == BoardView.FILL }) { setMode(BoardView.FILL); fillMenu(it) }
-        icon("pad", "Yazma alanı: büyük yaz, küçük yerleşsin", { pad != null }) { togglePad() }
+        icon("move", "Taşı", { canvasView.mode == BoardView.MOVE }, kisa = "Taşı") { setMode(BoardView.MOVE) }
+        icon("fill", "Boya kovası", { canvasView.mode == BoardView.FILL }, kisa = "Boya") { setMode(BoardView.FILL); fillMenu(it) }
+        icon("pad", "Yazma alanı: büyük yaz, küçük yerleşsin", { pad != null }, kisa = "Büyük yaz") { togglePad() }
         // seyrek kullanılanlar tek düğmede, adlarıyla
-        icon("plus", "Ekle: not, resim, el yazısını çevir") {
+        icon("plus", "Ekle: not, resim, el yazısını çevir", kisa = "Ekle") {
             a.choose("Panoya ekle", listOf("Yazı (resmin üstüne de)", "Not kâğıdı", "Resim", "El yazısını metne çevir (Google Lens)")) { w -> when (w) { 0 -> { setMode(BoardView.TEXT); a.toast("Yazının geleceği yere dokun") }; 1 -> editNote(null); 2 -> pickImage(); else -> Yazi.start(a, allInk()) } }
         }
         colorBtn = a.label("", 1f)
@@ -648,65 +654,87 @@ class BoardEditor(
         a.ask("Pano adı", board.name) { n -> if (n.isNotEmpty()) { board.name = n; nameTv.text = n; Boards.save(); onBoardsChanged() } }
     }
 
-    private fun boardMenu() {
-        val opts = mutableListOf("Boyut: ${Boards.SIZE_LABELS[board.size.coerceIn(0, 5)]}", "Araç çubuğu: ${TOOL_POS[toolPos]}", "Resim olarak kaydet", "Yazdır / PDF",
-            "Yazıya çevir (Google Lens)", "Temizle…", "Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
-        val ds = "Zemin deseni: ${Desen.AD[board.desen]}"; opts.add(1, ds); val kl = "Yazma: ${if (BoardView.kalemKip == 1) "yalnız kalem, parmak kaydırır" else "parmak ve kalem"}"; opts += kl
-        val ac = "Bütün bantları aç"; val kp = "Bütün bantları kapat"; if (Bant.varMi(board)) { opts += ac; opts += kp }
-        if (embedded) opts += "Tam ekran aç"
-        opts += "Bu panoyu sil"
-        if (embedded) opts += "Pano sayfasını kaldır"
-        a.choose(board.name, opts) { w ->
-            when (opts[w]) {
-                "Yazıya çevir (Google Lens)" -> Yazi.start(a, allInk())
-                "Resim olarak kaydet" -> { canvasView.flushGroup(); PanoExport.saveImage(a, board) }
-                ds -> a.choose("Zemin deseni", Desen.AD.toList()) { k -> board.desen = k; Boards.save(); canvasView.invalidate()
-                    if (Desen.cizilir(board)) a.choose("Satır aralığı", Desen.ARA.toList()) { n -> board.aralik = n; Boards.save(); canvasView.invalidate() } }
-                kl -> a.choose("Panoya ne yazsın?\nYalnız kalem: avucun iz bırakmaz, parmağın panoyu kaydırır. Telefonun kalemi ayırt edebiliyorsa (S Pen gibi) çalışır; ucu yumuşak ucuz kalemler parmak sayılır.", listOf("Parmak ve kalem", "Yalnız kalem")) { BoardView.kalemKip = if (it == 1) 1 else 2 }
-                ac, kp -> { Bant.hepsi(board, opts[w] == ac); Boards.save(); canvasView.invalidate() }
-                opts[2] -> a.choose("Araç çubuğu (noktalı tutamaçtan sürükleyerek de taşınır)", TOOL_POS.toList()) { p ->
-                    Db.setFlagInt("toolPos", p); placeTools(p)
+    internal var menuDlg: android.app.Dialog? = null
+    /** ⋯ menüsü: üstte sık işler, altında başlıklı gruplar; her satırda simge, ad ve şu anki değer */
+    internal fun boardMenu() {
+        menuDlg = a.altSayfa(board.name) { l, d ->
+            val W = ViewGroup.LayoutParams.WRAP_CONTENT
+            val ust = LinearLayout(a).apply { setPadding(0, dp(4), 0, dp(4)) }; l.addView(ust, LinearLayout.LayoutParams(-1, W))
+            fun kutu(tur: String, ad: String, f: () -> Unit) = ust.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; contentDescription = ad; minimumHeight = dp(76); background = KartPage.round(a, 14, Look.card, Look.cardStroke)
+                addView(android.widget.ImageView(a).apply { setImageDrawable(ToolIcon(a, tur)) }, LinearLayout.LayoutParams(dp(24), dp(24))); addView(a.label(ad, 12f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(dp(2), dp(6), dp(2), 0) })
+                setOnClickListener { a.buzz(); d.dismiss(); f() } }, LinearLayout.LayoutParams(0, W, 1f).apply { if (ust.childCount > 0) marginStart = dp(8) })
+            fun baslik(t: String) = l.addView(a.label(t.uppercase(java.util.Locale("tr")), 12f, Look.gray).apply { letterSpacing = .08f; setPadding(0, dp(18), 0, dp(2)) })
+            fun satir(tur: String, ad: String, deger: String = "", renk: Int = Look.fg, f: () -> Unit) = l.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(50); contentDescription = ad
+                addView(android.widget.ImageView(a).apply { setImageDrawable(ToolIcon(a, tur).apply { color = renk }) }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(14) })
+                addView(a.label(ad, 16.5f, renk)); addView(a.label(deger, 14f, Look.gray).apply { gravity = Gravity.END; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, W, 1f))
+                setOnClickListener { a.buzz(); d.dismiss(); f() } }, LinearLayout.LayoutParams(-1, W))
+            kutu("image", "Resim olarak kaydet") { canvasView.flushGroup(); PanoExport.saveImage(a, board) }
+            kutu("yazdir", "Yazdır ya da PDF") { canvasView.flushGroup(); PanoExport.print(a, board) }
+            kutu("lens", "Yazıya çevir") { Yazi.start(a, allInk()) }
+            if (embedded) kutu("tamekran", "Tam ekran aç") { a.startActivity(Intent(a, BoardActivity::class.java).putExtra("id", board.id)) }
+            baslik("Görünüm")
+            satir("kagit", "Kâğıt", "${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]} · ${Desen.KISA[board.desen]}") { kagitSayfasi() }
+            satir("boyut", "Boyut", Boards.SIZE_LABELS[board.size.coerceIn(0, 5)]) { a.choose("Pano boyutu", listOf("Ekran · telefon genişliği, aşağı uzar", "A4 dikey", "A4 yatay", "A3 dikey", "A3 yatay", "Sonsuz · yazdıkça sağa ve aşağı büyür")) { k ->
+                board.size = k; Boards.save(); canvasView.resetView(); if (k != 0) a.toast("İki parmakla uzaklaşınca panonun tamamı görünür") } }
+            satir("grip", "Araç çubuğu", TOOL_POS[toolPos] + if (aracAd) "" else " · adsız") { a.choose("Araç çubuğu\nNoktalı tutamaçtan sürükleyerek de taşınır.", TOOL_POS.toList() + (if (aracAd) "Simgelerin adını gizle" else "Simgelerin adını göster")) { p ->
+                if (p < TOOL_POS.size) { Db.setFlagInt("toolPos", p); placeTools(p) } else { Db.setFlag("aracAd", !aracAd); aracAdlari.forEach { it.visibility = if (aracAd) View.VISIBLE else View.GONE }; stage.post { positionFloat() } } } }
+            baslik("Yazma")
+            satir("pen", "Ne yazsın", if (BoardView.kalemKip == 1) "Yalnız kalem" else "Parmak ve kalem") { a.choose("Panoya ne yazsın?\nYalnız kalem: avucun iz bırakmaz, parmağın panoyu kaydırır. Telefonun kalemi ayırt edebiliyorsa (S Pen gibi) çalışır; kalemin yoksa öbüründe kalsın.", listOf("Parmak ve kalem", "Yalnız kalem")) { BoardView.kalemKip = if (it == 1) 1 else 2 } }
+            val b = board.items.filter { it.type == Bant.TUR }
+            if (b.isNotEmpty()) satir("bant", "Ezber bantları", "${b.count { !Bant.acik(it) }} kapalı · ${b.count { Bant.acik(it) }} açık") { a.choose("Ezber bantları", listOf("Hepsini kapat", "Hepsini aç")) { Bant.hepsi(board, it == 1); Boards.save(); canvasView.invalidate() } }
+            baslik("Panolar")
+            if (embedded && Boards.list.size > 1) satir("sirala", "Panoların sırası", "${Boards.list.size} pano") { siraSayfasi() }
+            satir("text", "Adını değiştir", board.name) { rename() }
+            satir("plus", "Yeni pano") { newBoard() }
+            baslik("Silme")
+            satir("erase", "Temizle", "çizim, not, resim") { a.choose("Ne temizlensin?", listOf("Çizimler", "Notlar", "Resimler", "Hepsi")) { w2 ->
+                canvasView.snapshot()
+                when (w2) {
+                    0 -> board.strokes.clear()
+                    1 -> board.items.removeAll { it.type != "img" }
+                    2 -> board.items.removeAll { it.type == "img" }
+                    else -> { board.strokes.clear(); board.items.clear() }
                 }
-                "Yazdır / PDF" -> { canvasView.flushGroup(); PanoExport.print(a, board) }
-                opts[0] -> a.choose("Pano boyutu", listOf(
-                    "Ekran · telefon genişliği, aşağı uzar", "A4 dikey", "A4 yatay", "A3 dikey", "A3 yatay",
-                    "Sonsuz · yazdıkça sağa ve aşağı büyür")) { k ->
-                    board.size = k; Boards.save(); canvasView.resetView()
-                    if (k != 0) a.toast("İki parmakla uzaklaşınca panonun tamamı görünür")
-                }
-                "Yeni pano" -> newBoard()
-                "Adını değiştir" -> rename()
-                "Tam ekran aç" -> a.startActivity(Intent(a, BoardActivity::class.java).putExtra("id", board.id))
-                "Temizle…" -> a.choose("Ne temizlensin?", listOf("Çizimler", "Notlar", "Resimler", "Hepsi")) { w2 ->
-                    canvasView.snapshot()
-                    when (w2) {
-                        0 -> board.strokes.clear()
-                        1 -> board.items.removeAll { it.type != "img" }
-                        2 -> board.items.removeAll { it.type == "img" }
-                        else -> { board.strokes.clear(); board.items.clear() }
-                    }
-                    Boards.save(); canvasView.invalidate()
-                    a.toast("Temizlendi · geri almak için ↶")
-                }
-                "Bu panoyu sil" -> a.slowConfirm("${board.name} silinsin mi?", "Panodaki resimler, notlar ve çizimler silinir." +
-                    (if (Boards.list.size == 1) " Son pano: Pano sayfası da kalkar; Ayarlar › Görünüm › Sayfalar'dan geri açabilirsin." else ""), 5, quick = true) {
-                    // resim dosyalarını da sil
-                    board.items.filter { it.type == "img" && it.file.isNotEmpty() }.forEach { runCatching { java.io.File(Pano.dir(a), it.file).delete() } }
-                    Boards.list.remove(board)
-                    if (Boards.list.isEmpty()) {
-                        Boards.list += Board(Goals.newId(), "Pano")
-                        Pages.setHidden(MainActivity.P_PANO, true)
-                        Boards.save(); a.recreate(); return@slowConfirm
-                    }
-                    Boards.save(); onBoardsChanged()
-                }
-                "Pano sayfasını kaldır" -> a.slowConfirm("Pano sayfası kaldırılsın mı?", "Panoların silinmez. Geri açmak için: Ayarlar › Görünüm › Sayfalar.", 0, quick = true) {
-                    Pages.setHidden(MainActivity.P_PANO, true); a.recreate()
-                }
-                else -> a.choose("Zemin rengi", Boards.BG_NAMES.toList()) { c ->
-                    board.bg = c; Boards.save(); paintTools(); canvasView.refreshBg()
-                }
+                Boards.save(); canvasView.invalidate(); a.toast("Temizlendi · geri almak için ↶") } }
+            satir("sil", "Bu panoyu sil", renk = Look.red) { panoyuSil() }
+            if (embedded) satir("diger", "Pano sayfasını gizle", "silinmez") { a.slowConfirm("Pano sayfası gizlensin mi?", "Panoların silinmez. Geri açmak için: Ayarlar › Görünüm › Sayfalar.", 0, quick = true) { Pages.setHidden(MainActivity.P_PANO, true); a.recreate() } }
+        }
+    }
+    private fun panoyuSil() = a.slowConfirm("${board.name} silinsin mi?", "Panodaki resimler, notlar ve çizimler silinir." +
+        (if (Boards.list.size == 1) " Son pano: Pano sayfası da kalkar; Ayarlar › Görünüm › Sayfalar'dan geri açabilirsin." else ""), 5, quick = true) {
+        // resim dosyalarını da sil
+        board.items.filter { it.type == "img" && it.file.isNotEmpty() }.forEach { runCatching { java.io.File(Pano.dir(a), it.file).delete() } }
+        Boards.list.remove(board)
+        if (Boards.list.isEmpty()) {
+            Boards.list += Board(Goals.newId(), "Pano")
+            Pages.setHidden(MainActivity.P_PANO, true)
+            Boards.save(); a.recreate(); return@slowConfirm
+        }
+        Boards.save(); onBoardsChanged()
+    }
+    private fun siraSayfasi() { canvasView.flushGroup(); Sirala.sheet(a, "Panoların sırası", Boards.list.map { it.id.toString() to it.name }, board.id.toString()) { ids -> Boards.sirala(ids.mapNotNull { it.toLongOrNull() }); onBoardsChanged() } }
+
+    /** Kâğıt: zemin rengi, desen ve aralık tek sayfada; dokununca arkadaki panoda hemen görünür */
+    private fun kagitSayfasi() {
+        menuDlg = a.altSayfa("Kâğıt") { l, _ ->
+            fun ciz() {
+                l.removeAllViews()
+                fun kutular(n: Int, sutun: Int, ad: (Int) -> String, secili: (Int) -> Boolean, ayar: (Board, Int) -> Unit, sec: (Int) -> Unit) { for (r in (0 until n).chunked(sutun)) { val row = LinearLayout(a); l.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                    for (k in 0 until sutun) { val i = r.getOrNull(k); if (i == null) { row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(8) }); continue }
+                        val orn = Board(0, "").apply { bg = board.bg; desen = board.desen; aralik = board.aralik; ayar(this, i) }
+                        row.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; contentDescription = ad(i); setOnClickListener { a.buzz(); sec(i); Boards.save(); paintTools(); canvasView.refreshBg(); ciz() }
+                            addView(object : View(a) { private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                                override fun onDraw(c: Canvas) { val g = dp(12).toFloat(); val q = RectF(1f, 1f, width - 1f, height - 1f); val on = secili(i)
+                                    c.save(); c.clipPath(android.graphics.Path().apply { addRoundRect(q, g, g, android.graphics.Path.Direction.CW) }); c.drawColor(Boards.bgColor(orn)); val u = width * 2.4f; val v = RectF(0f, 0f, width / u, height / u); Desen.ciz(c, orn, u, v, 9f, 9f, dp(1).toFloat())
+                                    if (orn.desen == Desen.NOKTA) { p.style = android.graphics.Paint.Style.FILL; p.color = Boards.dotColor(orn); var y = u / 20; while (y < height) { var x = u / 20; while (x < width) { c.drawCircle(x, y, dp(1).toFloat(), p); x += u / 20 }; y += u / 20 } }
+                                    c.restore(); p.style = android.graphics.Paint.Style.STROKE; p.color = if (on) Look.accent else Look.cardStroke; p.strokeWidth = dp(if (on) 3 else 1).toFloat(); q.inset(p.strokeWidth / 2, p.strokeWidth / 2); c.drawRoundRect(q, g, g, p) } }, LinearLayout.LayoutParams(-1, dp(58)))
+                            addView(a.label(ad(i), 12f, if (secili(i)) Look.fg else Look.gray).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, dp(4), 0, 0) }, LinearLayout.LayoutParams(-1, -2)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (k > 0) marginStart = dp(8) }) } } }
+                fun baslik(t: String) = l.addView(a.label(t, 14f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
+                baslik("Renk"); kutular(4, 4, { Boards.BG_NAMES[it] }, { it == board.bg }, { o, i -> o.bg = i; o.desen = Desen.DUZ }) { board.bg = it }
+                baslik("Desen"); kutular(5, 3, { Desen.KISA[it] }, { it == board.desen }, { o, i -> o.desen = i }) { board.desen = it }
+                if (Desen.cizilir(board)) { baslik("Satır aralığı"); l.addView(View(a), LinearLayout.LayoutParams(1, dp(8))); chips(l, Desen.ARA.toList(), { board.aralik }) { board.aralik = it; Boards.save(); canvasView.invalidate(); ciz() } }
             }
+            ciz()
         }
     }
 

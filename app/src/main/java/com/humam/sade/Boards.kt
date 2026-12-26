@@ -181,6 +181,9 @@ object Boards {
         Db.boardsJson = a.toString()
     }
 
+    /** Panoların sayfa sırası; listede olmayan pano sonda kalır, hiçbiri kaybolmaz */
+    fun sirala(ids: List<Long>) { val y = list.sortedBy { b -> ids.indexOf(b.id).let { if (it < 0) Int.MAX_VALUE else it } }; list.clear(); list += y; save() }
+
     fun byId(id: Long): Board? = list.firstOrNull { it.id == id }
 
     fun imageRatio(ctx: Context, file: String): Float {

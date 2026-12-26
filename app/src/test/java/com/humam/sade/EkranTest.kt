@@ -100,6 +100,11 @@ class EkranTest : DbTestBase() {
         val r = cv.grup!!.let { g -> android.graphics.RectF(g.minOf { it.x }, g.minOf { it.y }, g.maxOf { it.x + it.w }, g.maxOf { it.y + it.h }) }; val w0 = ink.w
         el(0, r.right, r.bottom); el(2, r.right + r.width() * .25f, r.bottom + r.height() * .25f); el(2, r.right + r.width() * .5f, r.bottom + r.height() * .5f); el(1, r.right + r.width() * .5f, r.bottom + r.height() * .5f); idle(); assertEquals("köşeden büyür", 1.5f, ink.w / w0, .03f); shot(e.view.context as Activity, "pano_sec2")
         el(0, .9f, .1f); el(1, .9f, .1f); idle(); assertEquals(BoardView.SELECT, cv.mode); assertTrue(cv.durum() != once); repeat(4) { cv.undo() }; idle(); assertEquals("geri al başa döner", once, cv.durum())
+        // ⋯ menüsü ve kâğıt sayfası; panoların sırası
+        Boards.list.clear(); Boards.list += listOf(b, Board(701, "Hadis"), Board(702, "Matematik")); e.boardMenu(); idle(300); val mv = e.menuDlg!!.window!!.decorView; val mt = texts(mv)
+        for (x in listOf("Kâğıt", "Panoların sırası", "3 pano", "Resim olarak kaydet", "Bu panoyu sil")) assertTrue(x, mt.contains(x)); shot2(e.menuDlg!!, "pano_menu"); findView(mv) { it.contentDescription == "Kâğıt" }!!.performClick(); idle(300)
+        findView(e.menuDlg!!.window!!.decorView) { it.contentDescription == "Krem" }!!.performClick(); findView(e.menuDlg!!.window!!.decorView) { it.contentDescription == "Güzel yazı" }!!.performClick(); idle(200); assertEquals(3 to 3, b.bg to b.desen); shot2(e.menuDlg!!, "pano_kagit"); e.menuDlg!!.dismiss()
+        Boards.sirala(listOf(702, 701)); assertEquals(listOf("Matematik", "Hadis", b.name), Boards.list.map { it.name })
         // desenler ve bant
         val a = e.view.context as Activity; b.bg = 2; cv.refreshBg(); for (d in 1..3) { b.desen = d; cv.invalidate(); idle(); shot(a, "pano_desen$d") }; b.items += Bant.yeni(android.graphics.RectF(.18f, .5f, .5f, .56f)); e.setEditing(false); idle(); shot(a, "pano_bant"); assertTrue(texts(e.view).contains("hepsini kapat"))
         assertTrue(b.toJson().let { Board.from(it) }.let { it.desen == 3 && it.aralik == 1 && it.items.last().type == "bant" })
@@ -313,6 +318,7 @@ class EkranTest : DbTestBase() {
         val c = Robolectric.buildActivity(EpubActivity::class.java, Intent().putExtra(EpubActivity.EXTRA_FILE, f.absolutePath)).setup(); idle()
         val a = c.get(); val aa = findText(a.window.decorView, "Aa")!!
         findText(a.window.decorView, "Tam ekran")!!.performClick(); idle(); assertTrue(a.full && !aa.isShown)
+        shot(a, "epub_tam"); EpubActivity::class.java.getDeclaredMethod("cubukAc").apply { isAccessible = true }.invoke(a); idle(300); assertTrue(findView(a.window.decorView) { it.contentDescription == "İçindekiler" } != null); shot(a, "epub_cubuk")
         a.onBack(); assertTrue("geri önce tam ekranı kapatır", !a.full && aa.isShown && !a.isFinishing)
         c.pause(); assertEquals("Mesnevi · Bölüm 1", Devam.get()!!.optString("n"))
         assertTrue(Devam.get(System.currentTimeMillis() + 25 * 3_600_000L) == null)
