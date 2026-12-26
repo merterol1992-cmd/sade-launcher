@@ -45,7 +45,7 @@ class BoardEditor(
     private var doneTv: TextView? = null
 
     fun setEditing(on: Boolean) {
-        if (!on) dismissPopups()
+        if (!on) { dismissPopups(); satirBitir() }
         if (!embedded || editing == on) return
         editing = on
         // başka panoda araç çubuğunun yeri değiştiyse buna da uygula
@@ -105,6 +105,7 @@ class BoardEditor(
 
     /** Kenara yaslıyken pano çubuğun kapladığı kadar içeri çekilir */
     private fun padBody() {
+        katCubuk?.let { c -> if (middle.paddingBottom != c.height || middle.paddingTop != 0 || middle.paddingLeft != 0 || middle.paddingRight != 0) middle.post { if (katCubuk === c) middle.setPadding(0, 0, 0, c.height) }; return }
         val w = if (dock.visibility == View.VISIBLE) dock.width else 0
         val h = if (dock.visibility == View.VISIBLE) dock.height else 0
         val (l, t, r, b) = when (toolPos) { 0 -> listOf(0, 0, 0, h); 1 -> listOf(0, h, 0, 0); 2 -> listOf(w, 0, 0, 0); 3 -> listOf(0, 0, w, 0); else -> listOf(0, 0, 0, 0) }
@@ -349,7 +350,7 @@ class BoardEditor(
         icon("redo", "İleri al", kisa = "İleri al") { canvasView.redo() }
         icon("shape", "Şekil", { canvasView.mode in BoardView.SHAPES }, kisa = "Şekil") { if (canvasView.mode !in BoardView.SHAPES) setMode(lastShape); shapeMenu(it) }
         icon("text", "Yazı ekle: panoya ya da resmin üstüne", { canvasView.mode == BoardView.TEXT }, kisa = "Yazı") {
-            setMode(BoardView.TEXT); if (!Db.flag("textTip")) { Db.setFlag("textTip", true); a.toast("Yazının geleceği yere dokun") }
+            setMode(BoardView.TEXT); yaziMenu(it)
         }
         icon("bant", "Ezber bandı: üstünü kapat, dokununca aç", { canvasView.mode == BoardView.BANT }, kisa = "Bant") {
             setMode(BoardView.BANT); if (!Db.flag("bantTip")) { Db.setFlag("bantTip", true); a.toast("Kapatmak istediğin yazının üstünden çek. Banda dokununca açılır, bir daha dokununca kapanır.") }
@@ -382,7 +383,9 @@ class BoardEditor(
             size = (Db.flagInt("penSize") - 1).takeIf { it >= 0 } ?: 1
             onChange = { Boards.save() }
             onEditNote = { if (it.type == "text") editText(it) else editNote(it) }
-            onText = { x, y -> editText(null, x, y) }
+            onText = { x, y -> if (satiraMi()) satirYaz(x, y) else editText(null, x, y) }
+            onSerbest = { x, y -> editText(null, x, y) }
+            onSatir = { x, y -> if (satiraMi()) { satirYaz(x, y); true } else false }
             onOpenImage = { a.startActivity(Intent(a, ImageActivity::class.java).putExtra("file", it.file)) }
             onMenu = { itemMenu(it) }
             onUnlock = { setEditing(true) }
@@ -483,6 +486,7 @@ class BoardEditor(
     private fun allInk(): List<Stroke> { canvasView.flushGroup(); return board.strokes + board.items.filter { it.type == "ink" }.flatMap { Ink.toBoard(it) } }
 
     private fun setMode(m: Int) {
+        if (kat != null) satirBitir()
         if (::canvasView.isInitialized && m != BoardView.GROUP && canvasView.mode == BoardView.GROUP && canvasView.grup != null) { canvasView.onGroupDone = null; canvasView.endGroup() }
         if (::canvasView.isInitialized) { if (m != BoardView.SELECT) canvasView.clearSelection(); if (m != BoardView.PEN) canvasView.flushGroup() }
         canvasView.mode = m
@@ -640,6 +644,39 @@ class BoardEditor(
         chips(box, listOf("Küçük", "Orta", "Büyük"), { canvasView.eraseSize }) { canvasView.eraseSize = it; Db.setFlagInt("eraseSz", it + 1) }
     }
 
+    // ---------------------------------------------------------------- satıra yazma (Word gibi)
+
+    /** 0 zemine göre (çizgili, kareli, güzel yazıda satıra), 1 hep satıra, 2 hep serbest */
+    private fun satiraMi() = when (Db.flagInt("yaziKip")) { 1 -> true; 2 -> false; else -> Desen.cizilir(board) }
+    private fun yaziMenu(anchor: View) = popup(anchor) { box, close ->
+        title(box, "Yazı"); chips(box, listOf("Satıra yaz", "Serbest yazı"), { if (satiraMi()) 0 else 1 }) { Db.setFlagInt("yaziKip", it + 1); close() }
+        box.addView(a.label("Satıra yaz: defter gibi, dokunduğun satırdan başlar.\nSerbest yazı: taşınır, büyür, resmin üstüne konur.\nSonra panoya dokun.", 12.5f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(dp(2), 0, 0, dp(4)) })
+    }
+    private var kat: SatirKat? = null; private var katCubuk: View? = null; private var klavyeKip = -1
+    internal val satirKati: SatirKat? get() = kat
+    private val katKaydet = Runnable { Boards.save() }
+    /** Dokunulan satırdan yazmaya başlar; araç çubuğunun yerini biçim çubuğu alır */
+    internal fun satirYaz(x: Float, y: Float) {
+        kat?.let { it.git(x, y); it.klavye(); return }
+        pad?.close(); canvasView.flushGroup(); canvasView.selected = null; dismissPopups()
+        var uyari = 0L
+        val k = SatirKat(a, board, canvasView, { canvasView.removeCallbacks(katKaydet); canvasView.postDelayed(katKaydet, 900) }) { if (System.currentTimeMillis() - uyari > 3000) { uyari = System.currentTimeMillis(); a.toast("Sayfa doldu. Yeni pano aç ya da Boyut'u \"Ekran\" yap.") } }
+        kat = k; klavyeKip = a.window.attributes.softInputMode; @Suppress("DEPRECATION") a.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        stage.addView(k, 1, android.widget.FrameLayout.LayoutParams(canvasView.width, canvasView.height)); katYeri()
+        dock.visibility = View.GONE
+        val c = k.cubuk({ v, sec -> popup(v, false) { box, close -> title(box, "Yazı rengi"); colors(box, close, k.acik("r") ?: 0, sec) } }) { satirBitir() }; katCubuk = c
+        stage.addView(c, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)); c.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> padBody() }
+        canvasView.addOnLayoutChangeListener(katIzle); canvasView.okunur(Satir.adim(board)); k.git(x, y); k.post { k.klavye() }
+        if (!Db.flag("satirTip")) { Db.setFlag("satirTip", true); a.toast("İstediğin satıra dokun ve yaz · sürükle: sayfa kayar") }
+    }
+    private val katIzle = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> canvasView.post { katYeri(); kat?.imlecGorunsun() } }
+    /** Yazı katmanı panonun tam üstünde durur */
+    private fun katYeri() { val k = kat ?: return; val p = k.layoutParams as android.widget.FrameLayout.LayoutParams; var l = 0; var t = 0; var v: View = canvasView; while (v !== stage) { l += v.left; t += v.top; v = v.parent as? View ?: break }
+        if (p.width != canvasView.width || p.height != canvasView.height || p.leftMargin != l || p.topMargin != t) { p.width = canvasView.width; p.height = canvasView.height; p.leftMargin = l; p.topMargin = t; k.layoutParams = p } }
+    /** true: yazma açıktı ve bitti */
+    fun satirBitir(): Boolean { val k = kat ?: return false; kat = null; k.klavyeKapat(); k.bitir(); canvasView.removeOnLayoutChangeListener(katIzle); canvasView.removeCallbacks(katKaydet); stage.removeView(k); katCubuk?.let { stage.removeView(it) }; katCubuk = null
+        if (klavyeKip >= 0) a.window.setSoftInputMode(klavyeKip); dismissPopups(); if (editing) dock.visibility = View.VISIBLE; padBody(); Boards.save(); setMode(BoardView.MOVE); return true }
+
     private fun fillMenu(anchor: View) = popup(anchor) { box, close ->
         title(box, "Kapalı bir alanın içine dokun")
         colors(box, close)
@@ -657,6 +694,7 @@ class BoardEditor(
     internal var menuDlg: android.app.Dialog? = null
     /** ⋯ menüsü: üstte sık işler, altında başlıklı gruplar; her satırda simge, ad ve şu anki değer */
     internal fun boardMenu() {
+        satirBitir()
         menuDlg = a.altSayfa(board.name) { l, d ->
             val W = ViewGroup.LayoutParams.WRAP_CONTENT
             val ust = LinearLayout(a).apply { setPadding(0, dp(4), 0, dp(4)) }; l.addView(ust, LinearLayout.LayoutParams(-1, W))
@@ -675,7 +713,7 @@ class BoardEditor(
             baslik("Görünüm")
             satir("kagit", "Kâğıt", "${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]} · ${Desen.KISA[board.desen]}") { kagitSayfasi() }
             satir("boyut", "Boyut", Boards.SIZE_LABELS[board.size.coerceIn(0, 5)]) { a.choose("Pano boyutu", listOf("Ekran · telefon genişliği, aşağı uzar", "A4 dikey", "A4 yatay", "A3 dikey", "A3 yatay", "Sonsuz · yazdıkça sağa ve aşağı büyür")) { k ->
-                board.size = k; Boards.save(); canvasView.resetView(); if (k != 0) a.toast("İki parmakla uzaklaşınca panonun tamamı görünür") } }
+                board.size = k; Satir.olc(board); Boards.save(); canvasView.resetView(); if (k != 0) a.toast("İki parmakla uzaklaşınca panonun tamamı görünür") } }
             satir("grip", "Araç çubuğu", TOOL_POS[toolPos] + if (aracAd) "" else " · adsız") { a.choose("Araç çubuğu\nNoktalı tutamaçtan sürükleyerek de taşınır.", TOOL_POS.toList() + (if (aracAd) "Simgelerin adını gizle" else "Simgelerin adını göster")) { p ->
                 if (p < TOOL_POS.size) { Db.setFlagInt("toolPos", p); placeTools(p) } else { Db.setFlag("aracAd", !aracAd); aracAdlari.forEach { it.visibility = if (aracAd) View.VISIBLE else View.GONE }; stage.post { positionFloat() } } } }
             baslik("Yazma")
@@ -722,7 +760,7 @@ class BoardEditor(
                 fun kutular(n: Int, sutun: Int, ad: (Int) -> String, secili: (Int) -> Boolean, ayar: (Board, Int) -> Unit, sec: (Int) -> Unit) { for (r in (0 until n).chunked(sutun)) { val row = LinearLayout(a); l.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
                     for (k in 0 until sutun) { val i = r.getOrNull(k); if (i == null) { row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(8) }); continue }
                         val orn = Board(0, "").apply { bg = board.bg; desen = board.desen; aralik = board.aralik; ayar(this, i) }
-                        row.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; contentDescription = ad(i); setOnClickListener { a.buzz(); sec(i); Boards.save(); paintTools(); canvasView.refreshBg(); ciz() }
+                        row.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; contentDescription = ad(i); setOnClickListener { a.buzz(); sec(i); Boards.save(); paintTools(); Satir.olc(board); canvasView.refreshBg(); ciz() }
                             addView(object : View(a) { private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
                                 override fun onDraw(c: Canvas) { val g = dp(12).toFloat(); val q = RectF(1f, 1f, width - 1f, height - 1f); val on = secili(i)
                                     c.save(); c.clipPath(android.graphics.Path().apply { addRoundRect(q, g, g, android.graphics.Path.Direction.CW) }); c.drawColor(Boards.bgColor(orn)); val u = width * 2.4f; val v = RectF(0f, 0f, width / u, height / u); Desen.ciz(c, orn, u, v, 9f, 9f, dp(1).toFloat())
@@ -732,7 +770,7 @@ class BoardEditor(
                 fun baslik(t: String) = l.addView(a.label(t, 14f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
                 baslik("Renk"); kutular(4, 4, { Boards.BG_NAMES[it] }, { it == board.bg }, { o, i -> o.bg = i; o.desen = Desen.DUZ }) { board.bg = it }
                 baslik("Desen"); kutular(5, 3, { Desen.KISA[it] }, { it == board.desen }, { o, i -> o.desen = i }) { board.desen = it }
-                if (Desen.cizilir(board)) { baslik("Satır aralığı"); l.addView(View(a), LinearLayout.LayoutParams(1, dp(8))); chips(l, Desen.ARA.toList(), { board.aralik }) { board.aralik = it; Boards.save(); canvasView.invalidate(); ciz() } }
+                if (Desen.cizilir(board)) { baslik("Satır aralığı"); l.addView(View(a), LinearLayout.LayoutParams(1, dp(8))); chips(l, Desen.ARA.toList(), { board.aralik }) { board.aralik = it; Satir.olc(board); Boards.save(); canvasView.invalidate(); ciz() } }
             }
             ciz()
         }
@@ -961,8 +999,10 @@ class BoardActivity : BaseActivity() {
         editor?.refresh()
     }
 
+    override fun onBack() { if (editor?.satirBitir() != true) finish() }
+
     override fun onPause() {
-        Boards.save()
+        editor?.satirBitir(); Boards.save()
         editor?.board?.let { b -> if (isFinishing) Devam.clear() else Devam.set("pano", "Pano · ${b.name}") { it.put("id", b.id) } }
         super.onPause()
     }
@@ -1043,6 +1083,23 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     var onEditNote: ((BItem) -> Unit)? = null
     var onOpenImage: ((BItem) -> Unit)? = null
     var onText: ((Float, Float) -> Unit)? = null
+    /** Resmin üstüne yazı: hep serbest */
+    var onSerbest: ((Float, Float) -> Unit)? = null
+    /** Taşı aracında boş bir satıra dokunuldu; true dönerse yazma açıldı */
+    var onSatir: ((Float, Float) -> Boolean)? = null
+    /** Bakış (yakınlık, kayma) her çizimde bildirilir: üstteki yazı katmanı panoyla birlikte gitsin */
+    var onBakis: (() -> Unit)? = null
+    fun ekranX(x: Float) = x * u * zoom + panX
+    fun birimX(x: Float) = (x - panX) / zoom / u
+    fun birimY(y: Float) = (y - panY) / zoom / u
+    fun kaydirBakis(dx: Float, dy: Float) { panX += dx; panY += dy; clampView(); invalidate() }
+    fun yakinlastir(e: MotionEvent) { zoomTouch(e) }
+    /** Yazarken satır çok küçük kalıyorsa yakınlaşır */
+    fun okunur(satir: Float) { val en = 19 * resources.displayMetrics.density; if (satir * u * zoom < en) { zoom = (en / (satir * u)).coerceAtMost(3f); clampView(); invalidate() } }
+    /** İmleç görünür kalsın (birim) */
+    fun gorun(x: Float, y0: Float, y1: Float) { if (height == 0) return; val m = 14 * resources.displayMetrics.density; val ust = y0 * u * zoom + panY; val alt = y1 * u * zoom + panY; val sx = x * u * zoom + panX; var dx = 0f; var dy = 0f
+        if (alt > height - m) dy = height - m - alt; if (ust + dy < 0f) dy = -ust; if (sx > width - m) dx = width - 3 * m - sx else if (sx < m) dx = minOf(3 * m - sx, -panX); if (dx != 0f || dy != 0f) kaydirBakis(dx, dy) }
+    fun gecmiseKoy(d: String) { undoStack.addLast(d); while (undoStack.size > 40) undoStack.removeFirst(); redoStack.clear(); onChange?.invoke() }
     val zoomNow: Float get() = zoom
     /** Panodaki bir yüksekliğin görünüm içindeki yeri (px) */
     fun screenY(y: Float) = y * u * zoom + panY
@@ -1366,7 +1423,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             GROUP -> groupTouch(ev)
             BANT -> bantTouch(ev)
             FILL -> fillTouch(ev)
-            TEXT -> if (ev.actionMasked == MotionEvent.ACTION_UP) { val i = hit(ev.x, ev.y); if (i?.type == "text") onEditNote?.invoke(i) else onText?.invoke(ev.x / u, ev.y / u) }
+            TEXT -> if (ev.actionMasked == MotionEvent.ACTION_UP) { val i = hit(ev.x, ev.y); if (i?.type == "text") onEditNote?.invoke(i) else if (i?.type == "img") onSerbest?.invoke(ev.x / u, ev.y / u) else onText?.invoke(ev.x / u, ev.y / u) }
             else -> moveTouch(ev)
         }
     }
@@ -1414,7 +1471,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     }
 
     override fun onDraw(c: Canvas) {
-        clampView()
+        clampView(); onBakis?.invoke()
         val (bw, bh) = dims()
         val fixed = Boards.fixedDims(board) != null
         if (fixed) {
@@ -1594,7 +1651,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                     if (p.isEmpty()) null else Part(it, all, p)
                 }
                 val sel = Sel(Boards.strokesIn(board.strokes, ic), parts,
-                    board.items.filter { it.type != "ink" && ic(it.x + it.w / 2, it.y + it.h / 2) })
+                    board.items.filter { it.type != "ink" && it.type != Satir.TUR && ic(it.x + it.w / 2, it.y + it.h / 2) })
                 if (sel.empty) {
                     clearSelection()
                     if (box.width() > 0.02f || box.height() > 0.02f) context.toast("Seçtiğin alanda bir şey yok")
@@ -1658,7 +1715,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     private fun hit(x: Float, y: Float): BItem? {
         Bant.bul(board, x / u, y / u)?.let { return it }
         for (i in board.items.indices.reversed()) {
-            val it = board.items[i]
+            val it = board.items[i]; if (it.type == Satir.TUR) continue
             val r = RectF(it.x * u, it.y * u, (it.x + it.w) * u, (it.y + it.h) * u)
             r.inset(-8f / zoom, -8f / zoom)
             if (!r.contains(x, y)) continue
@@ -1696,6 +1753,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             val it = hit(e.x, e.y)
             if (it?.type == Bant.TUR && !moved) { bantAcKapat(it); return true }
+            if (it == null && !moved && !oncekiSecili && onSatir?.invoke(e.x / u, e.y / u) == true) return true
             if ((it?.type == "note" || it?.type == "text") && it === selected && wasSelected && !moved) { onEditNote?.invoke(it); return true }
             return false
         }
@@ -1849,13 +1907,15 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         }
     }
 
+    /** Boşa dokunmak önce seçimi kaldırır, yazmayı açmaz */
+    private var oncekiSecili = false
     private fun moveTouch(e: MotionEvent) {
         scaler.onTouchEvent(e)
         if (e.actionMasked != MotionEvent.ACTION_DOWN) gestures.onTouchEvent(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 moved = false; scaling = false
-                val prev = selected
+                val prev = selected; oncekiSecili = prev != null
                 // seçili öğenin sağ alt tutamacı: serbest boyutlandırma
                 val hs = prev
                 val d = resources.displayMetrics.density

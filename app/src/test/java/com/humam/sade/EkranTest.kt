@@ -110,6 +110,23 @@ class EkranTest : DbTestBase() {
         assertTrue(b.toJson().let { Board.from(it) }.let { it.desen == 3 && it.aralik == 1 && it.items.last().type == "bant" })
         val res = Boards.render(ctx, b, android.graphics.RectF(0f, 0f, 1f, 1f), 800); assertTrue("desen resme çıkar", (0 until 800).map { res.getPixel(790, it) }.distinct().size > 1)
     }
+    /** Satıra yazma: dokunulan satırdan başlar, çizgilere tam oturur; bakarken ve yazarken satırlar aynı yerden bölünür */
+    @Test fun satiraYazma() {
+        val e = board(0, "pano_satir0"); val cv = e.canvasView; val b = e.board; b.items.clear(); b.strokes.clear(); b.bg = 2; b.desen = Desen.CIZGI; cv.refreshBg(); idle(); val a = e.view.context as Activity; Db.setFlagInt("yaziKip", 0); val s = Satir.adim(b); val once = cv.durum()
+        fun dok(x: Float, y: Float) { val n = android.os.SystemClock.uptimeMillis(); for (t in 0..1) { val m = android.view.MotionEvent.obtain(n, n + t * 40, t, x * cv.width, y * cv.width, 0); cv.onTouchEvent(m); m.recycle() }; idle(100) }
+        dok(.4f, s * 2.5f); val k = e.satirKati!!; idle(400); assertEquals("üç satıra dokununca iki satır açılır", 2, k.et.selectionStart); assertEquals(3, k.et.layout.lineCount)
+        fun yaz(t: String) = k.et.text.insert(k.et.selectionStart, t)
+        k.bicim("b"); yaz("Günün hadisi"); assertEquals("başlık", 0, k.acik("b")); yaz("\n"); k.bicim("b"); yaz("Ameller niyetlere göredir; herkesin niyeti ne ise eline geçecek olan da odur. "); k.bicim("k"); yaz("Buhârî"); k.bicim("k"); yaz(" rivayet etmiştir.\n• Birinci"); yaz("\n"); assertTrue("madde sürer", k.et.text.endsWith("\n• ")); yaz("İkinci"); yaz("\nاِنَّمَا الْاَعْمَالُ بِالنِّيَّاتِ"); idle(200)
+        for (i in 0 until k.et.layout.lineCount) assertEquals("satır $i", i * Satir.L, k.et.layout.getLineTop(i)); shot(a, "pano_satir"); val bol = (0 until k.et.layout.lineCount).map { k.et.layout.getLineEnd(it) }; val olcek = k.et.scaleY; assertEquals("ölçek panoya uyar", s * cv.width / Satir.L, olcek, .001f)
+        val metin = k.et.text.toString(); val cb = findView(e.view) { it.contentDescription == "Yazı biçimi" }!!; assertTrue(cb.isShown); findView(cb) { it.contentDescription == "Yazmayı bitir" }!!.performClick(); idle(300)
+        assertTrue(e.satirKati == null); val it = Satir.bul(b)!!; assertEquals(metin, it.text); assertEquals(1, Satir.metin(it, b).getSpans(0, metin.length, Satir.Kalin::class.java).size); shot(a, "pano_satir_bitti")
+        val l = Satir::class.java.getDeclaredMethod("yerlesim", Board::class.java, BItem::class.java).apply { isAccessible = true }.invoke(Satir, b, it) as android.text.StaticLayout; assertEquals("aynı yerden bölünür", bol, (0 until l.lineCount).map { l.getLineEnd(it) }); for (i in 0 until l.lineCount) assertEquals(i * Satir.L, l.getLineTop(i))
+        assertEquals(l.lineCount * s, it.h, .001f); val r = Board.from(b.toJson()); assertEquals(it.file, Satir.bul(r)!!.file)
+        // yazının olduğu yere dokununca imleç oraya gelir; geri al tek adımda eskiye döner; sayfa dolunca taşmaz
+        dok(.1f, s * 3.4f); assertEquals(3, e.satirKati!!.let { q -> q.et.layout.getLineForOffset(q.et.selectionStart) }); e.satirBitir(); idle(); cv.undo(); idle(); assertEquals(once, cv.durum())
+        b.desen = Desen.KILAVUZ; b.size = 1; cv.resetView(); cv.refreshBg(); idle(); e.satirYaz(.2f, .1f); idle(300); val g = e.satirKati!!; g.et.setText("Elif okula gitti.\nBu bir güzel yazı satırı."); idle(200); shot(a, "pano_satir_guzel"); val en = Satir.enCok(b); g.et.text.append("\nx".repeat(en - 2)); idle(); assertEquals(en, g.et.layout.lineCount); g.et.text.append("\ny"); idle(); assertEquals("sayfadan taşmaz", en, g.et.layout.lineCount); e.satirBitir(); Boards.save()
+        assertEquals("", Satir.siradaki("3. ")); assertEquals("4. ", Satir.siradaki("3. kitap")); assertEquals(null, Satir.siradaki("kitap"))
+    }
     /** Hiçbir parça kendi kutusundan taşmıyor */
     private fun tasma(v: View) { if (v !is ViewGroup) return; for (i in 0 until v.childCount) { val k = v.getChildAt(i); if (k.visibility != View.VISIBLE || v is android.widget.ScrollView || v is android.widget.HorizontalScrollView) continue
         assertTrue("${k.javaClass.simpleName} ${k.contentDescription ?: (k as? android.widget.TextView)?.text} taşıyor: ${k.right}>${v.width} ${k.bottom}>${v.height}", k.right <= v.width + 1 && k.bottom <= v.height + 1); tasma(k) } }
@@ -348,7 +365,7 @@ class EkranTest : DbTestBase() {
     @Test fun anlatim() {
         prepare()
         for (k in Anlatim.KONULAR) {
-            assertTrue(k.kareler.size in 3..8)
+            assertTrue(k.kareler.size in 3..9)
             val s = Bitmap.createBitmap(300 * k.kareler.size, 600, Bitmap.Config.ARGB_8888); val c = Canvas(s); c.drawColor(Look.bg)
             k.kareler.forEachIndexed { i, kr -> for (n in 0..20) { val b = Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)); b.scale(3f, 3f); kr.ciz(Sahne(ctx, b, n / 20f)) }
                 for ((r, t) in listOf(0.45f, 1f).withIndex()) { c.save(); c.translate(i * 300f, r * 300f); c.scale(3f, 3f); c.clipRect(0f, 0f, 100f, 100f); kr.ciz(Sahne(ctx, c, t)); c.restore() } }

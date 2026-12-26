@@ -23,7 +23,7 @@ class YeniActivity : PageActivity() {
             "Ahiret Yolum yenilendi" to "Vakte göre değişen bir bahçe, girişte bir ayet ve \"Ne hâldeyim?\" kartı. Otur, dua et, dinle, düşün, yaz; yaptıkça bahçende çiçek açar. Yıl hedeflerin aya, haftaya, güne iner. Eski sayfa ⚙ menüsünde.",
             "Kitap okuma (PDF ve EPUB)" to "Tam ekranda sayfalar parmağınla kayar ya da kıvrılır. Ortaya dokun: kitapta ara, ayraç koy, kaydırıcıyla sayfaya git, geldiğin yere dön.",
             "Tema yalnız renk değiştirir" to "Dizilişin ve simgelerin yerinde kalır. Yeni Bahçe teması var; simgeler gizliyken baş harf kutusu siyah ya da beyaz olabilir.",
-            "Pano" to "Çizgili, kareli ya da kılavuz çizgili zemin. Seçtiğini büyüt, rengini ve kalınlığını değiştir. ⋯ menüsü sadeleşti; panoların sırası da orada. Ezber bandıyla yazının üstünü kapat, dokununca aç. Kalemle yazarken avucun iz bırakmaz.",
+            "Pano" to "Çizgili, kareli ya da kılavuz çizgili zemin; satıra dokun, defter gibi klavyeyle yaz (kalın, başlık, renk, madde). Seçtiğini büyüt, rengini ve kalınlığını değiştir. ⋯ menüsü sadeleşti; panoların sırası da orada. Ezber bandıyla yazının üstünü kapat, dokununca aç. Kalemle yazarken avucun iz bırakmaz.",
             "Yedekleme" to "Eski kurulumların yedeği silinmez, telefondaki yedekler listelenir. İstersen özel yazıların yedekte parolayla kilitlenir.",
             "Veli sayfası" to "PIN'le girilir: uygulamayı kapat, süre koy, uyku saatini ve günleri değiştir, tek seferde kaydet. Bir uygulama için verilen PIN artık başka ayarları açmaz.",
             "Yeni bekleme ekranı" to "Üç adım: dur, niyet et, süre seç.",

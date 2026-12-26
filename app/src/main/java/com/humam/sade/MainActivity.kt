@@ -761,6 +761,7 @@ class MainActivity : BaseActivity() {
         if (drawer.visibility != View.VISIBLE) when (slots.getOrNull(pager.page)?.kind) {
             P_KURAN -> if (quranPage.exitFull()) return
             P_OKU -> if (bookPage.exitFull()) return
+            P_PANO -> if (boardEditors.getOrNull(slots[pager.page].board)?.satirBitir() == true) return
         }
         if (drawer.visibility != View.VISIBLE && pager.page != homeIdx()) { pager.go(homeIdx()); return }
         if (drawer.visibility != View.VISIBLE) return

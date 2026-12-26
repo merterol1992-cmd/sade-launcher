@@ -236,6 +236,10 @@ object Anlatim {
                 kutu(8f, 8f, 84f, 84f, 6f); val k = ara(0.2f, 0.6f); val d = t > 0.68f
                 if (!d) { val x = mix(14f, 10f, k); val y = mix(78f, 34f, k); kutu(x, y, 64f, 11f, 5f, cizgi = mavi); (listOf("grip") + ARACLAR.take(5)).forEachIndexed { i, s -> simge(s, x + 6f + i * 10.4f, y + 5.5f, 6.4f, fg) }; parmak(x + 6, y + 6); if (k > 0.9f) kutu(8f, 8f, 3f, 84f, 1f, mavi, 0, 0.6f) }
                 else { kutu(11f, 14f, 12f, 72f, 5f, cizgi = mavi); (listOf("grip") + ARACLAR.take(5)).forEachIndexed { i, s -> simge(s, 17f, 22f + i * 11.4f, 6.4f, fg) } } },
+            Kare("Satıra dokun, yaz", "⋯ › Kâğıt'tan çizgili zemin seç, sonra bir satıra dokun: klavye açılır, yazı çizginin üstüne oturur. Kalın, başlık, renk ve madde işareti klavyenin üstünde.") {
+                kutu(8f, 8f, 84f, 84f, 6f, dolu = Boards.PAPER); for (i in 1..5) cizgi(floatArrayOf(12f, 14f + i * 11f, 88f, 14f + i * 11f), Color.rgb(170, 195, 225), .5f, 1f); val m = Color.rgb(25, 25, 28)
+                val bir = "Günün hadisi"; val ikinci = "Ameller niyetlere göredir."; val n = (ara(0.28f, 0.5f) * bir.length).toInt(); val k = (ara(0.55f, 0.88f) * ikinci.length).toInt(); yazi(bir.take(n), 14f, 23.6f, 7f, m, kalin = true); yazi(ikinci.take(k), 14f, 34.6f, 6f, m)
+                parmak(30f, 22f, dokun(0.14f, 0.12f), 1f - ara(0.26f, 0.34f)); val c = ara(0.2f, 0.3f); kutu(12f, 76f, 76f, 12f, 4f, a = c); yazi("K", 20f, 84f, 5.4f, kalin = true, a = c); yazi("E", 30f, 84f, 5.4f, a = c); yazi("Başlık", 38f, 84f, 5f, mavi, a = c); daire(60f, 82f, 2.4f, kirmizi, c); yazi("Bitti", 74f, 84f, 5f, mavi, a = c) },
             Kare("Seç, sonra değiştir", "Çevresini çiz ya da köşeden köşeye çek. Seçilen taşınır, köşesinden büyür; üstteki çubuktan rengini ve kalınlığını değiştirirsin.") {
                 kutu(8f, 8f, 84f, 84f, 6f); val s = ara(0.08f, 0.4f); val sec = t > 0.44f; val b = mix(1f, 1.45f, ara(0.7f, 0.9f)); val o = Path().apply { addOval(RectF(24f, 32f, 60f, 62f), Path.Direction.CW) }
                 yazi("Elif", 32f, 50f, 9f * b, if (t > 0.6f) mavi else fg, kalin = true); if (!sec) { val e = ciz(o, mavi, 0.8f, s); parmak(e[0], e[1], 0f) }

@@ -295,7 +295,9 @@ object Boards {
             sel.style = Paint.Style.FILL
             c.drawCircle(r.right, r.bottom, 7 * d, sel)
         }
+        Satir.bul(b)?.let { Satir.ciz(c, b, it, u) }                             // satır yazısı en altta, kâğıdın üstünde
         for (it in b.items) {
+            if (it.type == Satir.TUR) continue
             if (it.type == Bant.TUR) continue                                    // en üstte, çizgilerden sonra
             if (it.type == "ink" && under.isNotEmpty()) {
                 val ir = RectF(it.x, it.y, it.x + it.w, it.y + it.h)
