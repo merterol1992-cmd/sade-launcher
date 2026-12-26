@@ -114,7 +114,7 @@ object Avlu {
 class AvluPage(private val a: Activity) : YolSayfa {
     private val bahce = BahceView(a)
     private val icerik = FrameLayout(a)
-    private val gecen = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(a.dp(30), a.dp(40), a.dp(30), a.dp(190)); alpha = 0f }
+    private val gecen = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(a.dp(30), a.dp(40), a.dp(30), a.dp(290)); alpha = 0f }
     private val kok = object : FrameLayout(a) {
         // her dokunuş bekleme süresini baştan başlatır
         override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked != MotionEvent.ACTION_MOVE) { bahce.uyan(); zamanla() }; return super.dispatchTouchEvent(e) }
@@ -223,6 +223,12 @@ class AvluPage(private val a: Activity) : YolSayfa {
 
     /** En çok bir satır: yarım kalan plan, yoksa Ahiret Yolum planının haftalık önerisi */
     private fun serit(c: LinearLayout) {
+        // bir kez: güncelleyene yenilik, yeni kurana ilk tanışma. Anlatım kendiliğinden açılmaz
+        if (!Db.flag("bahceTanit") && !Db.flag("yI_bahce")) { lateinit var k: LinearLayout; val eski = Backup.gunSay(a) > 1
+            c.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; contentDescription = "Tanıtım kartı"; setPadding(a.dp(16), a.dp(12), a.dp(8), a.dp(2)); k = this
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(20).toFloat(); setColor(android.graphics.Color.argb(120, 10, 22, 30)); setStroke(a.dp(1), Hz.KENAR) }
+                addView(a.hz(if (eski) "Bu sayfa yenilendi. Kısaca göstereyim mi?" else "Burası Ahiret Yolum. Kısaca göstereyim mi?", 16f))
+                satirli(this, "", null, "Göster" to { Db.setFlag("bahceTanit", true); gitsin(k); Avlu.iceriden = true; AnlatimActivity.open(a, "bahce") }, "Gerek yok" to { Db.setFlag("bahceTanit", true); gitsin(k) }) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = a.dp(6) }); return }
         if (Hedef.bekleyen() != null) { satirli(c, "Planın yarım kaldı", null, "Devam et" to { Avlu.iceriden = true; PlanYazActivity.open(a) }); return }
         if (!Avlu.oneri) return
         val s = runCatching { Ahiret.suggestion() }.getOrNull() ?: return

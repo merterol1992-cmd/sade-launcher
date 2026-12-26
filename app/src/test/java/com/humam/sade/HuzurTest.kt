@@ -69,8 +69,21 @@ class HuzurTest : DbTestBase() {
         for (k in o) { Gestures.set(Gestures.HOME, k); assertNotEquals("?", Gestures.label(ctx, Gestures.HOME)) }; Gestures.set(Gestures.HOME, Gestures.NONE)
     }
     @Test fun oncekiTemayaDonus() {
-        Db.theme = 4; Db.favStyleRaw = 2; temaSec(Look.BAHCE); assertTrue(Look.bahce && Look.wall && !Look.light); assertEquals(4 to 2, oncekiTema()); val (t, f) = oncekiTema()!!; temaSec(t, f); assertEquals(4, Db.theme); assertEquals(2, Db.favStyleRaw); assertEquals(Look.BAHCE, oncekiTema()!!.first)
+        Db.theme = 4; Db.favStyleRaw = 2; temaSec(Look.BAHCE); assertTrue(Look.bahce && Look.wall && !Look.light); assertEquals(4 to 2, oncekiTema()); temaSec(oncekiTema()!!.first); assertEquals(4, Db.theme); assertEquals(2, Db.favStyleRaw); assertEquals(Look.BAHCE, oncekiTema()!!.first)
         assertEquals("her temanın adı ve rengi var", Look.BAHCE + 1, Look.THEMES.size); Db.theme = 0; Db.favStyleRaw = -1
+    }
+    /** Bildirilen sorun: tema değişince simge düzeni karta dönüyordu */
+    @Test fun temaYalnizRenkDegistirir() {
+        Db.theme = 2; Db.favStyleRaw = -1; Db.setFlagInt("iconMode", 0); assertEquals(1, Look.favStyle); assertTrue(Look.icons)
+        for (t in listOf(1, 0, 6, Look.BAHCE, 3)) { temaSec(t); assertEquals("tema $t", 1, Look.favStyle); assertTrue(Look.icons) }
+        Db.setFlagInt("iconMode", 2); Db.favStyleRaw = 2; temaSec(4); assertEquals(2, Look.favStyle); assertFalse(Look.icons)
+        temaSec(0, ilk = true); assertEquals(-1, Db.favStyleRaw); Db.setFlagInt("iconMode", 0); Db.theme = 0
+    }
+    @Test fun kitaptaArama() {
+        val t = "Hz. Ömer (radıyallahu anh) İslâm'ı kabul etti.\nOnun İSLAM olması ile Müslümanlar güç buldu."
+        assertEquals(listOf("İslâm", "İSLAM"), PdfAra.bul(t, "islam", 4).map { it.soz }); assertEquals("Ömer", PdfAra.bul(t, "omer", 0).single().soz); assertEquals(t.length, PdfAra.sade(t).length)
+        assertTrue("satır sonu engel değil", PdfAra.bul(t, "etti. onun", 0).size == 1); assertTrue(PdfAra.bul(t, "a", 0).isEmpty()); assertTrue(PdfAra.bul(t, "yok böyle", 0).isEmpty()); assertEquals(4, PdfAra.bul("elma ".repeat(50), "elma", 0).size)
+        val s = PdfAra.bul("kelime ".repeat(40) + "aranan söz " + "kelime ".repeat(40), "aranan", 7).single(); assertTrue(s.once.startsWith("…kelime") && s.sonra.endsWith("…")); assertEquals(7, s.sayfa)
     }
     @Test fun namazSorusununVakti() {
         val t = intArrayOf(409, 501, 791, 938, 1061, 1149); assertEquals(listOf(4, 0, null, 1, 2, 3, 4), listOf(100, 450, 600, 800, 1000, 1100, 1300).map { Avlu.vakitNo(it, t) })

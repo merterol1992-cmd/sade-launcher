@@ -75,6 +75,9 @@ object Look {
 
     /** Favori görünümü: 0 kartlar, 1 simge ızgarası, 2 liste. Seçilmediyse temaya göre. */
     val favStyle: Int get() = Db.favStyleRaw.let { if (it >= 0) it else if (icons) 1 else 0 }
+    /** Simge yerine çıkan baş harfin kutusu: 0 temaya göre, 1 siyah kutu beyaz harf, 2 beyaz kutu siyah harf */
+    val HARF = arrayOf("Temaya göre", "Siyah", "Beyaz")
+    val harf: Int get() = Db.flagInt("harfKutu").coerceIn(0, 2)
     val FAV_STYLES = arrayOf("Kartlar", "Simge ızgarası", "Liste")
 
     /** İşlev renkleri: uyarı ve engel (bütün temalarda aynı anlam) */
@@ -702,7 +705,12 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
 }
 
 /** Tema değiştirir; öncekini saklar ki tek dokunuşla dönülebilsin */
-fun temaSec(i: Int, fav: Int = -1) { Db.setFlagStr("oncekiTema", "${Db.theme}|${Db.favStyleRaw}"); Db.theme = i; Db.favStyleRaw = fav }
+/** Tema yalnız renkleri ve zemini değiştirir: uygulamaların dizilişi ve simgeleri seçim anındaki hâliyle kalır. [ilk]: ilk kurulumda ikisi de temaya uyar */
+fun temaSec(i: Int, ilk: Boolean = false) {
+    val f = Look.favStyle; val s = Look.icons
+    Db.setFlagStr("oncekiTema", "${Db.theme}|${Db.favStyleRaw}"); Db.theme = i
+    if (ilk) Db.favStyleRaw = -1 else { Db.favStyleRaw = f; Db.setFlagInt("iconMode", if (s) 1 else 2) }
+}
 /** (tema, favori görünümü); hiç değiştirilmediyse null */
 fun oncekiTema(): Pair<Int, Int>? = Db.flagStr("oncekiTema").split('|').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 && it[0] in Look.THEMES.indices && it[0] != Db.theme }?.let { it[0] to it[1] }
 

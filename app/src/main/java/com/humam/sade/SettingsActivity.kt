@@ -993,6 +993,7 @@ class SettingsActivity : PageActivity() {
         note("Bekleme ekranı, hatırlatmalar ve günün hikâyesi bu hitapla konuşur.")
 
         section("Tema")
+        note("Yalnız renkleri ve arka planı değiştirir. Dizilişin, simgelerin, yazı tipin ve ana ekran düzenin olduğu gibi kalır.")
         themePicker()
         if (Look.bahce) {
             section("Bahçe")
@@ -1005,17 +1006,21 @@ class SettingsActivity : PageActivity() {
             note("Yazılar zor okunuyorsa artır. Öteki sayfalar zaten daha koyudur.")
         } else if (Look.wall) wallPicker()
 
+        section("Uygulamaların görünüşü")
+        note("Bunlar temadan bağımsızdır; tema değiştirince değişmez.")
+        action("Diziliş: ${Look.FAV_STYLES[Look.favStyle]}  ›", 17f) {
+            choose("Ana ekrandaki uygulamalar", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; recreate() }
+        }
+        action("Uygulama simgeleri: ${if (Look.icons) "görünüyor" else "gizli"}  ›", 17f) {
+            choose("Uygulama simgeleri", listOf("Göster", "Gizle (yalnız ad ya da baş harf)")) { Db.setFlagInt("iconMode", it + 1); recreate() }
+        }
+        action("Baş harf kutusu: ${Look.HARF[Look.harf]}  ›", 17f) {
+            choose("Baş harf kutusu\nSimgeler gizliyken ızgarada ve klasörlerde çıkar.", listOf("Temaya göre", "Siyah kutu, beyaz harf", "Beyaz kutu, siyah harf")) { Db.setFlagInt("harfKutu", it); recreate() }
+        }
+
         section("Ana ekran")
         action("Ana ekranı düzenle  ›", 17f) { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_EV, true)) }
         note("Ana ekranda boş yere basılı tutunca da açılır: sürükle, çıkar, ekle.")
-        action("Sık kullanılanlar: ${Look.FAV_STYLES[Look.favStyle]}  ›", 17f) {
-            choose("Sık kullanılanlar", Look.FAV_STYLES.toList()) { Db.favStyleRaw = it; recreate() }
-        }
-        val iconNames = listOf("Temaya göre", "Göster", "Gizle")
-        action("Uygulama simgeleri: ${iconNames[Db.flagInt("iconMode").coerceIn(0, 2)]}  ›", 17f) {
-            choose("Uygulama simgeleri", iconNames) { Db.setFlagInt("iconMode", it); recreate() }
-        }
-        note("Gizle: renkli temada da yalnızca yazı. Temaya göre: Siyah/Beyaz'da yok, Renkli'de var.")
         toggle("Görevler sayfası", Db.featTasks) { Db.featTasks = it }
         toggle("Biten işler ertesi gün arşive", Db.autoArchive) { Db.autoArchive = it }
         toggle("Aramada tek sonuç kalınca otomatik aç", Db.autoOpen) { Db.autoOpen = it }
@@ -1117,8 +1122,8 @@ class SettingsActivity : PageActivity() {
                     .setNegativeButton("Hayır, eskisi gibi") { _, _ -> recreate() }.setPositiveButton("Evet") { _, _ -> Gestures.homeSec(this, Gestures.PAGE + MainActivity.P_YOL) { recreate() } }.setOnCancelListener { recreate() }.show()
             } else recreate() } }
         col.addView(grid)
-        oncekiTema()?.let { (t, f) -> action("Önceki temaya dön: ${Look.THEMES[t]}  ›") { temaSec(t, f); recreate() } }
-        note("Bahçe: Ahiret Yolum'un manzarası her yerde, vakte göre değişir; ana ekranda loş, okuma sayfalarında sade zemin. Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: uygulama simgeleri ve kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…). Çerçeve: kartların içi koyu kalır, yalnızca çerçevesi alanın renginde.")
+        oncekiTema()?.let { (t, _) -> action("Önceki temaya dön: ${Look.THEMES[t]}  ›") { temaSec(t); recreate() } }
+        note("Bahçe: Ahiret Yolum'un manzarası her yerde, vakte göre değişir; ana ekranda loş, okuma sayfalarında sade zemin. Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…). Çerçeve: kartların içi koyu kalır, yalnızca çerçevesi alanın renginde.")
         if (Look.colored) {
             section("Özel tasarım")
             action("Özel tasarımı başlat  ›") {

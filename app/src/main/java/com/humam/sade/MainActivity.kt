@@ -132,7 +132,7 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}"
         root.removeAllViews(); duzenV = null
         root.rootBg()
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else Gestures.action(Gestures.HOME).let { if (it >= Gestures.PAGE && Db.flag("setupDone")) it - Gestures.PAGE else P_HOME }
@@ -340,7 +340,7 @@ class MainActivity : BaseActivity() {
         }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
         else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { Plansiz.sor(this) } }
-        if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}") build()
+        if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -1215,9 +1215,11 @@ class MainActivity : BaseActivity() {
                 setImageDrawable(Look.styleIcon(f.icon))
                 if (f.dimmed) alpha = 0.35f
                 layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
-            } else label(f.folderLetter ?: "•", size * 0.42f, Look.fg).apply {
+            } else label(f.folderLetter ?: "•", size * 0.42f, when (Look.harf) { 1 -> android.graphics.Color.WHITE; 2 -> android.graphics.Color.BLACK; else -> Look.fg }).apply {
                 gravity = Gravity.CENTER
-                background = cardBg(size / 3)
+                background = if (Look.harf == 0) cardBg(size / 3) else android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(size / 3).toFloat()
+                    setColor(if (Look.harf == 1) android.graphics.Color.BLACK else android.graphics.Color.WHITE); setStroke(dp(1), if (Look.harf == 1) 0x47FFFFFF else 0x33000000) }
+                if (f.dimmed) alpha = 0.5f
                 layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
             }
         return when (Look.favStyle) {

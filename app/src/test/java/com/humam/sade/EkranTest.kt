@@ -74,6 +74,11 @@ class EkranTest : DbTestBase() {
         val i = Robolectric.buildActivity(IcerikActivity::class.java, Intent().putExtra(IcerikActivity.TOPIC, "defter")).setup().get(); bekle(i); assertTrue(texts(i.window.decorView).contains("Defterin kilitli")); assertFalse(texts(i.window.decorView).contains("gizli-dua")); Ozel.acildi()
         val j = Robolectric.buildActivity(IcerikActivity::class.java, Intent().putExtra(IcerikActivity.TOPIC, "defter")).setup().get(); bekle(j); assertTrue(texts(j.window.decorView).contains("gizli-dua")); Ozel.kilitSor = false; Ozel.kapat(); Yol.setText("avluDefter", "[]"); Yol.setText("duaDefter", "[]"); Yol.setFlag("duaDefter", false)
     }
+    @Test fun gorunusAyari() {
+        prepare(); Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.favStyleRaw = 1; Db.setFlagInt("iconMode", 2)
+        for (h in 0..2) { Db.setFlagInt("harfKutu", h); Db.theme = if (h == 2) 0 else 1; val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(600); m.goLogical(MainActivity.P_HOME); idle(900); shot(m, "harf_$h") }
+        Db.setFlagInt("harfKutu", 0); Db.theme = 0; val s = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "look")).setup().get(); idle(400); val t = texts(s.window.decorView); for (x in listOf("Uygulamaların görünüşü", "Diziliş: Simge ızgarası", "Uygulama simgeleri: gizli", "Baş harf kutusu: Temaya göre")) assertTrue(x, t.contains(x, true)); shot(s, "gorunus"); (findView(s.window.decorView) { it is android.widget.ScrollView } as android.widget.ScrollView).scrollTo(0, 1500); idle(100); shot(s, "gorunus2"); Db.favStyleRaw = -1; Db.setFlagInt("iconMode", 0)
+    }
     /** Hiçbir parça kendi kutusundan taşmıyor */
     private fun tasma(v: View) { if (v !is ViewGroup) return; for (i in 0 until v.childCount) { val k = v.getChildAt(i); if (k.visibility != View.VISIBLE || v is android.widget.ScrollView) continue
         assertTrue("${k.javaClass.simpleName} ${k.contentDescription ?: (k as? android.widget.TextView)?.text} taşıyor: ${k.right}>${v.width} ${k.bottom}>${v.height}", k.right <= v.width + 1 && k.bottom <= v.height + 1); tasma(k) } }
@@ -85,6 +90,7 @@ class EkranTest : DbTestBase() {
         fun ciz() { AvluPage::class.java.getDeclaredMethod("ciz").apply { isAccessible = true }.invoke(y); idle(300) }
         val i = Avlu.vakitNo(); if (i != null) { Yol.edit { it.put("f$i", false) }; ciz(); findText(y.view, "Kıldım")!!.performClick(); idle(300); assertTrue(Yol.day().optBoolean("f$i")); findText(y.view, "Geri al")!!.performClick(); idle(300); assertFalse(Yol.day().optBoolean("f$i")) }
         Yol.setFlag("namaz", false); ciz(); assertFalse(texts(y.view).contains("kıldın mı")); Yol.setFlag("namaz", true)
+        Db.setFlag("bahceTanit", false); ciz(); shot(a, "avlu_tanit"); tasma(y.view); findText(y.view, "Gerek yok")!!.performClick(); idle(700); assertTrue(Db.flag("bahceTanit")); ciz(); assertTrue(findView(y.view) { it.contentDescription == "Tanıtım kartı" } == null)
         Hedef.taslakYaz(Hedef.Taslak(step = 1)); ciz(); assertTrue(texts(y.view).contains("Planın yarım kaldı")); shot(a, "avlu_serit"); Hedef.taslakYaz(null)
         // hâl sorulmayan vakitte bahçe boş, solda tek soru
         Avlu.halKipYaz(4); ciz(); assertTrue(findView(y.view) { it is Cark } == null && findText(y.view, "Hâlini seç") == null); tasma(y.view); Avlu.halKipYaz(3); Db.setFlagInt("yvSoruNo", 3); Avlu.halSoruldu(0); ciz(); shot(a, "avlu_sakin"); assertTrue("karttaki soru", findText(y.view, Avlu.SORU[3]) != null); tasma(y.view); findView(y.view) { it.contentDescription == "Hâlini seç" }!!.let { assertTrue("solda", it.left == 0); it.performClick() }; idle(700); assertTrue(findView(y.view) { it is Cark } != null); Avlu.halKipYaz(0)
@@ -594,6 +600,26 @@ class EkranTest : DbTestBase() {
         z.setBitmap(b, k); val dar = sol(); z.setBackgroundColor(paper); z.trimOn = true; val genis = sol(); shot(a, "pdf_tam")
         assertTrue("kenar boşluğu azalır: $dar → $genis", genis < dar / 2 && genis > 0)
         z.trimOn = false; assertEquals(dar, sol())
+    }
+
+    /** Tam ekranda sayfa parmağı izler; bırakınca çevrilir ya da geri döner; ilk ve son sayfada ilerlemez */
+    @Test fun pdfSayfaCevirme() {
+        prepare(); val p = android.graphics.Paint().apply { color = 0xFF202020.toInt(); textSize = 40f }
+        fun sayfa(n: Int) = Bitmap.createBitmap(1000, 1560, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFFFFDF5.toInt()); val c = Canvas(this); for (i in 0..30) c.drawText("Sayfa $n · satır $i · yazı örneği böyle sürer", 100f, 150f + i * 42, p) }
+        fun yap(n: Int) = sayfa(n).let { ZoomView.Yaprak(it, metinKutusu(it).first, 0xFFFFFDF5.toInt(), mutableListOf()) }
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val z = ZoomView(a); a.setContentView(z); idle(); z.trimOn = true; val b = sayfa(5); z.setBitmap(b, metinKutusu(b).first)
+        var cevrilen = 0; val hazirla = { z.sonrakiY = yap(6); z.oncekiY = yap(4); z.varSonraki = true; z.varOnceki = true }; z.onCevrildi = { cevrilen = it; hazirla() }; hazirla(); z.cevir = 1
+        var t0 = 1000L; fun el(tur: Int, x: Float, dt: Long = 60) { t0 += dt; val e = android.view.MotionEvent.obtain(1000L, t0, tur, x, 600f, 0); z.onTouchEvent(e); e.recycle() }
+        val w = z.width.toFloat(); fun cek(x0: Float, x1: Float) { el(0, x0); for (i in 1..6) el(2, x0 + (x1 - x0) * i / 6) }
+        cek(w * .9f, w * .35f); assertTrue("parmağı izler ${z.kay}", z.kay < -w * .4f); shot(a, "pdf_kay"); el(1, w * .35f, 400); idle(600); assertEquals(1, cevrilen); assertEquals(0f, z.kay)
+        cevrilen = 0; cek(w * .9f, w * .8f); el(1, w * .8f, 400); idle(600); assertEquals("az çekince döner", 0, cevrilen); assertEquals(0f, z.kay)
+        cek(w * .1f, w * .7f); shot(a, "pdf_kay_geri"); el(1, w * .7f, 400); idle(600); assertEquals(-1, cevrilen)
+        z.cevir = 2; cek(w * .95f, w * .5f); shot(a, "pdf_kivrik"); el(1, w * .5f, 400); idle(600); assertEquals(1, cevrilen)
+        z.filter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix(floatArrayOf(-1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f))); z.ilerYon = 1; cevrilen = 0; cek(w * .2f, w * .7f); shot(a, "pdf_kivrik_gece"); el(1, w * .7f, 400); idle(600); assertEquals("mushafta sağa çekmek ilerletir", 1, cevrilen); z.filter = null
+        z.varSonraki = false; cevrilen = 0; cek(w * .1f, w * .9f); assertTrue(Math.abs(z.kay) <= w * .11f); el(1, w * .9f, 400); idle(600); assertEquals("son sayfa", 0, cevrilen); assertTrue(z.cevirYap(-1)); idle(600); assertEquals("kenara dokunma", -1, cevrilen)
+        // çubuklar
+        val f = android.widget.FrameLayout(a); a.setContentView(f); (z.parent as? ViewGroup)?.removeView(z); f.addView(z); val k = PdfCubuk(a, "Hayâtü's-Sahâbe 1. Cilt", 543, false); f.addView(k.ust, android.widget.FrameLayout.LayoutParams(-1, -2, 48)); f.addView(k.alt, android.widget.FrameLayout.LayoutParams(-1, -2, 80))
+        k.goster(150, 12, true); idle(300); shot(a, "pdf_cubuk"); val t = texts(f); for (s in listOf("151 / 543 · %27", "↩ s. 13", "Ayraç ✓")) assertTrue(s, t.contains(s)); var basti = false; k.ara = { basti = true }; findView(f) { it.contentDescription == "Kitapta ara" }!!.performClick(); assertTrue(basti); tasma(f)
     }
 
     /** Plan kapalıyken ana ekranda ve Muhasebe'de "Planı şimdi başlat" */

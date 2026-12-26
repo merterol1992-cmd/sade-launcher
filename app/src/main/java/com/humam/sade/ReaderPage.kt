@@ -27,7 +27,7 @@ import org.json.JSONObject
 /**
  * Okuma sayfaları: Kur'an (kendi mushaf PDF'in, hatim takibiyle) ve Okuma (PDF kitaplığı).
  * Telefonla oyalanma isteği geldiğinde Reels yerine buraya geçilsin diye ana ekranın bir kaydırma ötesinde.
- * Sayfa çevirme dokunarak: yatay kaydırma ana ekranın sayfa geçişine ayrılmıştır.
+ * Çubuklar açıkken yatay kaydırma ana ekranın sayfa geçişidir; tam ekranda kitabın sayfası parmakla çevrilir.
  * Okunan her yeni sayfa Ahiret Yolum'a (Kur'an / Kitap) sayılır.
  */
 class ReaderPage(private val a: Activity, private val quran: Boolean) {
@@ -207,8 +207,8 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         if (on) setInk(0)
         topBar?.visibility = if (on) View.GONE else View.VISIBLE; footBar?.visibility = if (on) View.GONE else View.VISIBLE
         mini?.visibility = if (on) View.VISIBLE else View.GONE
-        TamEkran.set(a, on); if (on) TamEkran.tip(a)
-        zoom?.trimOn = on; paintPaper()
+        TamEkran.set(a, on); if (on) TamEkran.tip(a, "Sayfayı parmağınla çevir · arama ve çıkış için ortaya dokun")
+        zoom?.trimOn = on; paintPaper(); cubukKapat(); zoom?.cevir = if (on) gecis else 0; if (on) komsular()
     }
     /** Tam ekranda zemin kâğıt renginde: sayfanın bittiği yer belli olmaz, duvar kâğıdı araya girmez */
     private var paper = Color.WHITE
@@ -266,6 +266,68 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         opt("PDF mushaf", if (quranDoc() != null) "kendi yüklediğin mushaf" else "kendi mushaf PDF'ini seç") { Db.setFlag("kuranPdf", true); text = null; show() }
         view.addView(ScrollView(a).apply { isFillViewport = true; addView(col) }, FrameLayout.LayoutParams(-1, -1))
     }
+    // ---------------------------------------------------------------- tam ekran çubukları, arama, ayraç
+    /** Sayfa geçişi: 1 kayarak, 2 kıvrılarak, 0 düz */
+    private var gecis: Int
+        get() = if (Db.flagStr("pdfGecis").isEmpty()) 1 else Db.flagInt("pdfGecisN").coerceIn(0, 2)
+        set(v) { Db.setFlagStr("pdfGecis", "1"); Db.setFlagInt("pdfGecisN", v); zoom?.cevir = if (full) v else 0 }
+    private var cubuk: PdfCubuk? = null
+    private var geriP = -1                       // kaydırıcı, arama ya da ayraçla gidilmeden önceki sayfa
+    private fun cubukKapat() { cubuk?.let { k -> for (v in listOf(k.ust, k.alt)) (v.parent as? ViewGroup)?.removeView(v) }; cubuk = null }
+    private fun cubukAc() {
+        val d = doc ?: return; val f = cropBarView?.parent as? FrameLayout ?: return; cubukKapat(); clearSel(); dropBar()
+        val k = PdfCubuk(a, d.optString("n"), d.optInt("c").coerceAtLeast(1), quran); cubuk = k
+        k.cik = { setFull(false) }; k.ara = { araAc() }; k.gece = { night = !night; render() }; k.kalem = { cubukKapat(); setInk(1) }; k.menu = { menu() }
+        k.git = { git(it) }; k.sor = { goTo() }; k.don = { val g = geriP; if (g >= 0) git(g) }; k.ayrac = { ayracKoy() }
+        f.addView(k.ust, FrameLayout.LayoutParams(-1, -2, Gravity.TOP)); f.addView(k.alt, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)); cubukYaz()
+        for (v in listOf(k.ust, k.alt)) { v.alpha = 0f; v.animate().alpha(1f).setDuration(160).start() }
+    }
+    private fun cubukYaz() { val d = doc ?: return; cubuk?.goster(d.optInt("p"), geriP, d.optInt("p") in ayraclar(d)) }
+    private fun ayraclar(d: JSONObject): List<Int> = d.optJSONArray("ay")?.let { x -> (0 until x.length()).map { x.optInt(it) } } ?: emptyList()
+    private fun ayracKoy() { val d = doc ?: return; val p = d.optInt("p"); val l = ayraclar(d); d.put("ay", JSONArray(if (p in l) l - p else (l + p).sorted())); persist(d); cubukYaz() }
+    private fun ayracListe() { val d = doc ?: return; val l = ayraclar(d)
+        if (l.isEmpty()) a.choose("Ayraçlar", listOf("Bu sayfaya ayraç koy")) { ayracKoy(); a.toast("Ayraç kondu") }
+        else a.choose("Ayraçlar", l.map { "Sayfa ${it + 1}" } + (if (d.optInt("p") in l) "Bu sayfadakini kaldır" else "Bu sayfaya ayraç koy")) { i -> if (i < l.size) git(l[i]) else ayracKoy() } }
+    /** Uzak bir sayfaya gider; geldiği yer çubukta "↩" olarak durur */
+    private fun git(p: Int) { val d = doc ?: return; val n = p.coerceIn(0, (d.optInt("c") - 1).coerceAtLeast(0)); if (n == d.optInt("p")) { cubukYaz(); return }
+        geriP = d.optInt("p"); d.put("p", n); if (n > d.optInt("max", -1)) d.put("max", n); persist(d); render() }
+
+    private var araGen = 0; private var araSoz = ""; private var araL: List<PdfAra.Sonuc> = emptyList(); private var araI = -1; private var araBar: View? = null
+    private fun araAc() {
+        val d = doc ?: return; val t = pdfText
+        if (t == null) { Pencere(a).setTitle("Bu telefonda PDF içinde aranamıyor").setMessage("Arama Android'in kendi PDF altyapısını kullanır: Android 12 ve üstü, güncel sistem bileşenleri gerekir (Ayarlar › Google Play sistem güncellemesi).").setPositiveButton("Tamam", null).show(); return }
+        val dlg = android.app.Dialog(a, android.R.style.Theme_Black_NoTitleBar); val sonuc = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; val durum = a.label("", 13f, Look.gray).apply { setPadding(0, a.dp(8), 0, a.dp(4)) }
+        val et = a.styleField(android.widget.EditText(a)).apply { hint = "Kitapta ara"; setSingleLine(); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH; setText(araSoz); setSelection(text.length) }
+        val c = d.optInt("c"); val bulunan = ArrayList<PdfAra.Sonuc>()
+        fun satir(s: PdfAra.Sonuc) { val i = bulunan.size; bulunan += s; if (i < 200) sonuc.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(0, a.dp(10), 0, a.dp(10))
+            addView(a.label("Sayfa ${s.sayfa + 1}", 13f, Look.accent)); addView(a.label("", 15f).apply { text = android.text.SpannableStringBuilder(s.once + s.soz + s.sonra).apply { setSpan(android.text.style.StyleSpan(Typeface.BOLD), s.once.length, s.once.length + s.soz.length, 0); setSpan(android.text.style.ForegroundColorSpan(Look.amber), s.once.length, s.once.length + s.soz.length, 0) }; setLineSpacing(0f, 1.2f) })
+            setOnClickListener { a.buzz(); araL = bulunan.toList(); dlg.dismiss(); cubukKapat(); araGit(i) } }) }
+        fun basla() { val q = et.text.toString().trim(); if (PdfAra.sade(q).length < 2) { durum.text = "En az iki harf yaz"; return }
+            araSoz = q; val g = ++araGen; bulunan.clear(); sonuc.removeAllViews(); durum.text = "Aranıyor…"
+            (a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(et.windowToken, 0)
+            var yazi = 0
+            fun sayfa(p: Int) { if (g != araGen) return; textPool.execute { if (g != araGen) return@execute; val m = t.metin(p); if (m.length > 20) yazi++; val l = PdfAra.bul(m, q, p)
+                ui.post { if (g != araGen) return@post; l.forEach(::satir); val son = p + 1 >= c || bulunan.size >= 200
+                    durum.text = if (!son) "Sayfa ${p + 1} / $c · ${bulunan.size} sonuç" else if (yazi == 0) "Bu PDF taranmış resimlerden oluşuyor; içinde yazı aranamaz." else if (bulunan.isEmpty()) "Bulunamadı" else if (bulunan.size >= 200) "İlk 200 sonuç" else "${bulunan.size} sonuç"
+                    if (!son) sayfa(p + 1) } } }
+            sayfa(0) }
+        et.setOnEditorActionListener { _, _, _ -> basla(); true }
+        dlg.setContentView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(if (Look.light) Color.WHITE else Color.rgb(14, 15, 18)); setPadding(a.dp(20), a.dp(30), a.dp(20), 0)
+            addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; addView(a.label("‹", 24f).apply { contentDescription = "Kapat"; gravity = Gravity.CENTER; minWidth = a.dp(40); minHeight = a.dp(48); setOnClickListener { dlg.dismiss() } }); addView(et, LinearLayout.LayoutParams(0, -2, 1f)); addView(a.label("Ara", 16f, Look.accent).apply { gravity = Gravity.CENTER; minWidth = a.dp(56); minHeight = a.dp(48); setOnClickListener { a.buzz(); basla() } }) })
+            addView(durum); addView(ScrollView(a).apply { addView(sonuc) }, LinearLayout.LayoutParams(-1, 0, 1f)) })
+        dlg.setOnDismissListener { araGen++; if (full) TamEkran.set(a, true) }
+        dlg.window?.setSoftInputMode(if (araSoz.isEmpty()) android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE else android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
+        dlg.show(); et.requestFocus(); if (araSoz.isNotEmpty()) basla()
+    }
+    private fun araGit(i: Int) { val s = araL.getOrNull(i) ?: return; val d = doc ?: return; araI = i; if (s.sayfa != d.optInt("p")) git(s.sayfa) else vurgula()
+        araBar?.let { (it.parent as? ViewGroup)?.removeView(it) }; val f = cropBarView?.parent as? FrameLayout ?: return; dropBar(); val bar = bottomBar()
+        bar.addView(a.label("“$araSoz” · ${i + 1} / ${araL.size}", 14f, Color.WHITE).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        barBtn(bar, "‹", if (i > 0) Color.WHITE else Color.DKGRAY) { araGit(i - 1) }; barBtn(bar, "›", if (i < araL.size - 1) Color.WHITE else Color.DKGRAY) { araGit(i + 1) }; barBtn(bar, "Liste") { araKapat(); araAc() }; barBtn(bar, "✕", Color.LTGRAY) { araKapat() }
+        araBar = bar; f.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)) }
+    private fun araKapat() { araBar?.let { (it.parent as? ViewGroup)?.removeView(it) }; araBar = null; araI = -1; zoom?.vurgu = emptyList() }
+    private fun vurgula() { val s = araL.getOrNull(araI); val p = doc?.optInt("p") ?: return; val t = pdfText; zoom?.vurgu = emptyList(); if (s == null || s.sayfa != p || t == null) return
+        textPool.execute { val l = t.kutular(p, s.soz); ui.post { if (doc?.optInt("p") == p && araI >= 0) { val f = 1f / k(); zoom?.vurgu = l.map { android.graphics.RectF(it.left * f, it.top * f, it.right * f, it.bottom * f) } } } } }
+
     private var night: Boolean
         get() = Db.flag("readerNight", !Look.light)
         set(v) = Db.setFlag("readerNight", v)
@@ -347,7 +409,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     }
 
     /** Ekran döndü: yeni genişliğe göre yeniden çiz */
-    fun onRotate() { if (doc != null) render() }
+    fun onRotate() { if (doc != null) { cizili.clear(); render() } }
 
     private val textMode get() = quran && !Db.flag("kuranPdf")
 
@@ -465,9 +527,10 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         zoom = zv
         // mushafta sayfalar sağdan sola ilerler: sola dokun = sonraki
         val leftDir = if (quran) 1 else -1
-        zv.onTapX = { fx -> if (fx < 1f / 3) turn(leftDir) else if (fx > 2f / 3) turn(-leftDir) else { a.buzz(); setFull(!full) } }
-        // tam ekranda ana ekranın sayfaları kaymaz: yatay savurma kitabın sayfasını çevirir
+        zv.onTapX = { fx -> if (cubuk != null) cubukKapat() else if (fx < 1f / 3) turn(leftDir) else if (fx > 2f / 3) turn(-leftDir) else { a.buzz(); if (full) cubukAc() else setFull(true) } }
+        // tam ekranda ana ekranın sayfaları kaymaz: sayfa parmağı izler; geçiş "düz" ise savurmak çevirir
         zv.onFlingX = { dir -> if (full) turn(if (quran) dir else -dir) }
+        zv.ilerYon = if (quran) 1 else -1; zv.onCevrildi = { yon -> turnNow(yon) }; geriP = -1; araBar = null; araI = -1; cubuk = null
         zv.onLongAt = { x, y -> longAt(x, y) }
         zv.onSelDrag = { st, x, y -> dragSel(st, x, y) }
         zv.onSelClear = { clearSel() }
@@ -527,7 +590,8 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         render()
     }
 
-    private fun turn(dir: Int) {
+    private fun turn(dir: Int) { if (zoom?.cevirYap(dir) != true) turnNow(dir) }
+    private fun turnNow(dir: Int) {
         val d = doc ?: return
         val c = d.optInt("c"); val p = d.optInt("p")
         val np = (p + dir).coerceIn(0, (c - 1).coerceAtLeast(0))
@@ -544,20 +608,23 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val d = doc ?: return
         a.ask("Sayfa (1–${d.optInt("c")})", (d.optInt("p") + 1).toString()) { t ->
             val n = t.trim().toIntOrNull() ?: return@ask
-            d.put("p", (n - 1).coerceIn(0, d.optInt("c") - 1))
-            if (d.optInt("p") > d.optInt("max", -1)) d.put("max", d.optInt("p"))
-            persist(d); render()
+            git(n - 1)
         }
     }
 
     private fun menu() {
         val d = doc ?: return
-        val opts = mutableListOf("Sayfaya git")
+        val gec = "Sayfa geçişi: " + listOf("düz", "kayarak", "kıvrılarak")[gecis]
+        val opts = mutableListOf("Sayfaya git", "Ayraçlar", gec)
+        if (!quran) opts.add(0, "Kitapta ara")
         if (quran) { opts += "Bu sayfayı ezbere ekle"; opts += if (Db.flagStr(KEY_M).isEmpty()) "Meal PDF'i bağla" else "Türkçesi (meal)"; opts += "Meal sayfa farkı"; opts += "Başka mushaf PDF'i seç"; opts += "Metin görünümü (mealli)" }
         else { opts.add(0, "Okudum (Ahiret Yolum'a say)"); opts += "Bölge kes: favori ya da Google Lens"; opts += "Favoriler"; opts += "Kitaplara dön" }
         a.choose(d.optString("n"), opts) { w ->
             when (opts[w]) {
                 "Sayfaya git" -> goTo()
+                "Kitapta ara" -> araAc()
+                "Ayraçlar" -> ayracListe()
+                gec -> a.choose("Sayfa geçişi (tam ekranda)", listOf("Kayarak", "Kıvrılarak (kitap yaprağı gibi)", "Düz")) { i -> gecis = listOf(1, 2, 0)[i]; if (full) komsular() }
                 "Okudum (Ahiret Yolum'a say)" -> markRead()
                 "Başka mushaf PDF'i seç" -> pick()
                 "Metin görünümü (mealli)" -> { Db.setFlag("kuranPdf", false); show() }
@@ -641,6 +708,21 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     }
 
     private var renderGen = 0
+    /** Çizilmiş sayfa: görüntü, yazının kutusu, kâğıt rengi, PDF genişliği */
+    private class Cizili(val b: Bitmap, val kutu: android.graphics.RectF?, val kagit: Int, val w: Float)
+    /** Açık sayfa ve tam ekranda iki komşusu (yalnız ana iş parçacığında) */
+    private val cizili = HashMap<Int, Cizili>()
+    private fun sayfaCiz(r: PdfRenderer, p: Int): Cizili? = runCatching {
+        // yakınlaştırınca net görünsün diye ekran genişliğinin 1,6 katı
+        val w = (a.resources.displayMetrics.widthPixels * 1.6f).toInt().coerceAtMost(2600); var pw = 1f
+        val b = synchronized(r) { r.openPage(p).use { pg -> pw = pg.width.toFloat()
+            Bitmap.createBitmap(w, (w.toFloat() * pg.height / pg.width).toInt(), Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE); pg.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) } } }
+        val k = runCatching { metinKutusu(b) }.getOrNull(); Cizili(b, k?.first, k?.second ?: Color.WHITE, pw)
+    }.getOrNull()
+    /** Yazı boyu sayfadan sayfaya oynamasın: kitapta görülen en geniş satır ölçü alınır */
+    private fun kirp(y: Cizili): android.graphics.RectF? = y.kutu?.let { k -> trimW = maxOf(trimW, k.width()); val add = (trimW - k.width()) / 2
+        android.graphics.RectF(k).apply { inset(-add, 0f); if (left < 0f) offset(-left, 0f); if (right > y.b.width) offset(y.b.width - right, 0f) } }
+
     private fun render() {
         clearSel()
         val d = doc ?: return
@@ -650,37 +732,35 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val todayN = if (d.optString("day") == Db.today()) d.optInt("today") else 0
         pageTv?.text = if (quran) "${p + 1} / $c · cüz ${p / 20 + 1} · bugün $todayN" else "${p + 1} / $c" + if (todayN > 0) " · bugün $todayN" else ""
         miniTv?.text = "${p + 1} / $c"
+        cubukYaz()
         val gen = ++renderGen
-        // yakınlaştırınca net görünsün diye ekran genişliğinin 1,6 katı
-        val w = (a.resources.displayMetrics.widthPixels * 1.6f).toInt().coerceAtMost(2600)
-        val nightNow = night
+        cizili.keys.retainAll { it in p - 1..p + 1 }
+        cizili[p]?.let { goster(p, it); return }
+        zoom?.sonrakiY = null; zoom?.oncekiY = null
         Thread {
-            val bmp = runCatching {
-                synchronized(r) {
-                    r.openPage(p).use { pg ->
-                        val h = (w.toFloat() * pg.height / pg.width).toInt()
-                        if (gen == renderGen) pageW = pg.width.toFloat()
-                        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
-                            b.eraseColor(Color.WHITE)
-                            pg.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        }
-                    }
-                }
-            }.getOrNull()
-            val kutu = bmp?.let { runCatching { metinKutusu(it) }.getOrNull() }
-            ui.post {
-                if (gen != renderGen) return@post
-                // gece: renkleri ters çevir (siyah zemin, açık yazı)
-                zoom?.filter = if (nightNow) ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
-                    -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f))) else null
-                kutu?.let { (_, c) -> paper = c }
-                // yazı boyu sayfadan sayfaya oynamasın: kitapta görülen en geniş satır ölçü alınır
-                val t = kutu?.first?.let { k -> trimW = maxOf(trimW, k.width()); val add = (trimW - k.width()) / 2
-                    android.graphics.RectF(k).apply { inset(-add, 0f); if (left < 0f) offset(-left, 0f); if (right > bmp.width) offset(bmp.width - right, 0f) } }
-                zoom?.trimOn = full; zoom?.setBitmap(bmp, t); paintPaper()
-                zoom?.ink = loadInk(p)
-            }
+            val y = sayfaCiz(r, p)
+            ui.post { if (gen != renderGen) return@post; if (y != null) cizili[p] = y; goster(p, y) }
         }.start()
+    }
+    private fun goster(p: Int, y: Cizili?) {
+        // gece: renkleri ters çevir (siyah zemin, açık yazı)
+        zoom?.filter = if (night) ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+            -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f))) else null
+        y?.let { paper = it.kagit; pageW = it.w }
+        zoom?.trimOn = full; zoom?.kagit = paper; zoom?.setBitmap(y?.b, y?.let { kirp(it) }); paintPaper()
+        zoom?.ink = loadInk(p); komsular(); if (araI >= 0) vurgula()
+    }
+    /** Tam ekranda önceki ve sonraki sayfa önceden çizilir: parmakla çekince altından hazır çıkar */
+    private fun komsular() {
+        val z = zoom ?: return; val r = renderer ?: return; val p = doc?.optInt("p") ?: return; val c = r.pageCount
+        z.varSonraki = p < c - 1; z.varOnceki = p > 0
+        fun yaprak(n: Int) = cizili[n]?.let { ZoomView.Yaprak(it.b, kirp(it), it.kagit, loadInk(n)) }
+        z.sonrakiY = yaprak(p + 1); z.oncekiY = yaprak(p - 1)
+        if (!full || gecis == 0) { if (!full) cizili.keys.retainAll { it == p }; return }
+        val eksik = listOf(p + 1, p - 1).filter { it in 0 until c && it !in cizili }; if (eksik.isEmpty()) return
+        val gen = renderGen
+        Thread { for (n in eksik) { if (gen != renderGen) return@Thread; val y = sayfaCiz(r, n) ?: continue
+            ui.post { if (gen == renderGen && full) { cizili[n] = y; if (n > p) zoom?.sonrakiY = yaprak(n) else zoom?.oncekiY = yaprak(n) } } } }.start()
     }
 
     // ---------------------------------------------------------------- kalemle not
@@ -716,6 +796,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     }
 
     private fun close() {
+        renderGen++; cizili.clear(); araGen++
         runCatching { renderer?.close() }; renderer = null
         runCatching { pfd?.close() }; pfd = null
         pdfText?.let { t -> textPool.execute { t.close() } }; pdfText = null
@@ -781,7 +862,70 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     private val whole = android.graphics.RectF()
     private fun region(b: Bitmap) = trim?.takeIf { trimOn } ?: whole.apply { set(0f, 0f, b.width.toFloat(), b.height.toFloat()) }
 
-    fun setBitmap(b: Bitmap?, box: android.graphics.RectF? = null) { bmp = b; trim = box; scale = 1f; tx = 0f; ty = 0f; crop = null; invalidate() }
+    // ---- tam ekranda sayfa çevirme: sayfa parmağı izler, altından komşusu çıkar
+    class Yaprak(val b: Bitmap, val box: android.graphics.RectF?, val kagit: Int, val ink: MutableList<Stroke>)
+    /** 0 yok, 1 kayarak, 2 kıvrılarak */
+    var cevir = 0
+        set(v) { field = v; if (v == 0) { gecisAnim?.cancel(); gecisAnim = null; kay = 0f; yatay = false; invalidate() } }
+    /** Parmak hangi yöne gidince sonraki sayfa gelir: kitapta sola (-1), mushafta sağa (+1) */
+    var ilerYon = -1
+    var sonrakiY: Yaprak? = null; var oncekiY: Yaprak? = null; var varSonraki = false; var varOnceki = false
+    var kagit = Color.WHITE
+    /** +1 sonraki, -1 önceki sayfaya geçildi */
+    var onCevrildi: ((Int) -> Unit)? = null
+    /** Arama sonucu kutuları (görüntü koordinatı) */
+    var vurgu: List<android.graphics.RectF> = emptyList()
+        set(v) { field = v; invalidate() }
+    internal var kay = 0f; private var yatay = false; private var eksen = 0; private var gecisAnim: android.animation.ValueAnimator? = null
+    private val yerP = android.graphics.Paint(); private val golgeP = android.graphics.Paint()
+    private fun yonu(k: Float) = if ((k > 0) == (ilerYon > 0)) 1 else -1
+    private fun varMi(yon: Int) = if (yon > 0) varSonraki else varOnceki
+    private fun kaydir(dx: Float) { val n = kay + dx; kay = if (n == 0f || varMi(yonu(n))) n.coerceIn(-width.toFloat(), width.toFloat()) else n.coerceIn(-width * .1f, width * .1f); invalidate() }
+    private fun birak(v: Float) { yatay = false; if (kay == 0f) return
+        val ok = varMi(yonu(kay)) && !(v * kay < 0 && Math.abs(v) > 400) && (Math.abs(kay) > width * .28f || (v * kay > 0 && Math.abs(v) > 400)); bitir(ok) }
+    private fun bitir(ok: Boolean) { val yon = yonu(kay); val hedef = if (ok) Math.signum(kay) * width else 0f; gecisAnim?.cancel()
+        val an = android.animation.ValueAnimator.ofFloat(kay, hedef); gecisAnim = an; an.duration = (90 + 230 * Math.abs(hedef - kay) / width.coerceAtLeast(1)).toLong(); an.interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+        var iptal = false
+        an.addUpdateListener { kay = it.animatedValue as Float; invalidate() }
+        an.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationCancel(x: android.animation.Animator) { iptal = true }
+            override fun onAnimationEnd(x: android.animation.Animator) { if (gecisAnim === an) gecisAnim = null; if (iptal) return; kay = 0f
+                if (ok) { val y = if (yon > 0) sonrakiY else oncekiY; bmp = y?.b; trim = y?.box; if (y != null) { kagit = y.kagit; ink = y.ink }; sonrakiY = null; oncekiY = null; vurgu = emptyList(); scale = 1f; tx = 0f; ty = 0f; undoInk.clear(); onCevrildi?.invoke(yon) }
+                invalidate() } })
+        an.start() }
+    /** Kenara dokununca aynı geçişle çevirir; geçiş kapalıysa false */
+    fun cevirYap(yon: Int): Boolean { if (cevir == 0 || width == 0 || scale > 1.02f) return false; if (!varMi(yon)) return true; if (gecisAnim != null || kay != 0f) return true
+        kay = ilerYon * yon * 1f; bitir(true); return true }
+    /** Bütün ekranı kaplayan bir yaprak: kâğıt, sayfa, kalem notları */
+    private fun yaprakCiz(c: android.graphics.Canvas, b: Bitmap?, box: android.graphics.RectF?, kg: Int, notlar: List<Stroke>, acik: Boolean) {
+        yerP.color = kg; yerP.colorFilter = filter; c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), yerP); if (b == null) return
+        val rg = box?.takeIf { trimOn } ?: android.graphics.RectF(0f, 0f, b.width.toFloat(), b.height.toFloat()); val s = base(b, box)
+        val x = if (acik) tx else (width - rg.width() * s) / 2 - rg.left * s; val y = if (acik) ty else if (rg.height() * s <= height + .5f) (height - rg.height() * s) / 2 - rg.top * s else -rg.top * s
+        c.save(); c.translate(x, y); c.scale(s, s); c.drawBitmap(b, 0f, 0f, paint); for (st in notlar) Boards.drawStroke(c, st, b.width.toFloat(), inkPaint, true); c.restore()
+    }
+    private fun golge(c: android.graphics.Canvas, x0: Float, x1: Float, koyu: Int) { golgeP.shader = android.graphics.LinearGradient(x0, 0f, x1, 0f, Color.argb(koyu, 0, 0, 0), 0, android.graphics.Shader.TileMode.CLAMP); c.drawRect(minOf(x0, x1), 0f, maxOf(x0, x1), height.toFloat(), golgeP); golgeP.shader = null }
+    private fun gecisCiz(c: android.graphics.Canvas) {
+        val w = width.toFloat(); val d = resources.displayMetrics.density; val ileri = yonu(kay) > 0; val y = if (ileri) sonrakiY else oncekiY
+        // üstteki yaprağın ne kadarı gitti: 0 yerinde, 1 tamamen çekildi. Geri dönerken önceki sayfa üstüne gelir
+        val u = (if (ileri) Math.abs(kay) / w else 1f - Math.abs(kay) / w).coerceIn(0f, 1f); val m = ilerYon > 0
+        val simdi = { k: android.graphics.Canvas -> yaprakCiz(k, bmp, trim, kagit, ink, true) }; val oteki = { k: android.graphics.Canvas -> yaprakCiz(k, y?.b, y?.box, y?.kagit ?: kagit, y?.ink ?: emptyList(), false) }
+        val ust = if (ileri) simdi else oteki; val alt = if (ileri) oteki else simdi
+        alt(c); c.drawColor(Color.argb((70 * (1 - u)).toInt(), 0, 0, 0))
+        fun X(v: Float) = if (m) w - v else v
+        if (cevir != 2) { val off = if (m) w * u else -w * u; c.save(); c.translate(off, 0f); ust(c); c.restore(); val k = X(w - w * u); golge(c, k, k + (if (m) -18 else 18) * d, 110); return }
+        // kıvrılma: kat yeri sayfanın dış kenarından sırta yürür, kalkan kısmın arkası görünür
+        val f = w * (1 - u); val en = minOf(w - f, w * .2f)
+        c.save(); c.clipRect(minOf(X(0f), X(f)), 0f, maxOf(X(0f), X(f)), height.toFloat()); ust(c); c.restore()
+        golge(c, X(f), X(f + 22 * d), 120); golge(c, X(f - en), X(f - en - 14 * d), 70)
+        val l = minOf(X(f - en), X(f)); val r = maxOf(X(f - en), X(f)); if (r - l < 1f) return
+        c.save(); c.clipRect(l, 0f, r, height.toFloat()); val kg = if (ileri) kagit else y?.kagit ?: kagit; yerP.color = kg; yerP.colorFilter = filter; c.drawRect(l, 0f, r, height.toFloat(), yerP)
+        // arka yüzde yazının izi
+        val n = c.saveLayerAlpha(l, 0f, r, height.toFloat(), 26); c.translate(2 * X(f), 0f); c.scale(-1f, 1f); ust(c); c.restoreToCount(n)
+        golgeP.shader = android.graphics.LinearGradient(X(f - en), 0f, X(f), 0f, intArrayOf(Color.argb(60, 0, 0, 0), Color.argb(38, 255, 255, 255), Color.argb(10, 0, 0, 0), Color.argb(96, 0, 0, 0)), floatArrayOf(0f, .35f, .6f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(l, 0f, r, height.toFloat(), golgeP); golgeP.shader = null; c.restore()
+    }
+
+    fun setBitmap(b: Bitmap?, box: android.graphics.RectF? = null) { if (kay != 0f) { gecisAnim?.cancel(); gecisAnim = null; kay = 0f; yatay = false }; vurgu = emptyList(); bmp = b; trim = box; scale = 1f; tx = 0f; ty = 0f; crop = null; invalidate() }
 
     // ---- kalemle not: sayfanın üstüne yazılır (koordinatlar sayfa genişliğine göre, 0..1)
     /** 0 kapalı, 1 kalem, 2 fosforlu, 3 silgi */
@@ -861,11 +1005,12 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     private var multi = false
     private var fx0 = 0f; private var fy0 = 0f
 
-    private fun base(): Float {
-        val b = bmp ?: return 1f; val w = width.toFloat() / b.width
-        if (!trimOn || trim == null) return w
+    private fun base(): Float = bmp?.let { base(it, trim) } ?: 1f
+    private fun base(b: Bitmap, box: android.graphics.RectF?): Float {
+        val w = width.toFloat() / b.width
+        if (!trimOn || box == null) return w
         // yazı ekranın enine sığana kadar büyür; sayfa bir bakışta görünsün diye boyu da sığmalı
-        val r = region(b); return minOf(width / r.width(), height / r.height(), w * 1.6f).coerceAtLeast(w)
+        val r = box; return minOf(width / r.width(), height / r.height(), w * 1.6f).coerceAtLeast(w)
     }
 
     private fun clamp() {
@@ -889,6 +1034,10 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
     private val gd = android.view.GestureDetector(ctx, object : android.view.GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: android.view.MotionEvent) = true
         override fun onScroll(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, dx: Float, dy: Float): Boolean {
+            if (cevir > 0 && scale <= 1.02f && e2.pointerCount == 1) {
+                if (eksen == 0) eksen = if (Math.abs(e2.x - (e1?.x ?: (e2.x + dx))) > Math.abs(e2.y - (e1?.y ?: (e2.y + dy)))) 1 else 2
+                if (eksen == 1) { yatay = true; kaydir(-dx); return true }
+            }
             if (scale > 1.02f) tx -= dx
             ty -= dy; clamp(); invalidate(); return true
         }
@@ -905,6 +1054,7 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
             onLongAt?.invoke((e.x - tx) / s, (e.y - ty) / s)
         }
         override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+            if (yatay) { birak(vx); return true }
             if (scale <= 1.02f && Math.abs(vx) > 700 && Math.abs(vx) > Math.abs(vy) * 1.3f) { onFlingX?.invoke(if (vx > 0) 1 else -1); return true }
             return false
         }
@@ -1000,14 +1150,18 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
             postInvalidateOnAnimation(); return true
         }
         if (selR.isNotEmpty()) { parent?.requestDisallowInterceptTouchEvent(true); if (e.pointerCount == 1 && selTouch(e)) return true }
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { eksen = 0; gecisAnim?.end() }     // geçiş sürerken dokunuldu: hemen tamamla
+        if (e.actionMasked == android.view.MotionEvent.ACTION_POINTER_DOWN && yatay) { yatay = false; eksen = 2; kay = 0f; invalidate() }
         sgd.onTouchEvent(e)
         if (!sgd.isInProgress) gd.onTouchEvent(e)
+        if (yatay && (e.actionMasked == android.view.MotionEvent.ACTION_UP || e.actionMasked == android.view.MotionEvent.ACTION_CANCEL)) birak(0f)
         return true
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { clamp() }
 
     override fun onDraw(c: android.graphics.Canvas) {
+        if (kay != 0f && cevir > 0) { clamp(); gecisCiz(c); return }
         val b = bmp ?: return
         clamp()
         val s = base() * scale
@@ -1016,6 +1170,7 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
         val bw = b.width.toFloat()
         for (st in ink) Boards.drawStroke(c, st, bw, inkPaint, true)
         inkCur?.let { l -> if (l.size >= 2) Boards.drawStroke(c, Stroke(inkColor, if (inkMode == 2) 0.018f else 0.0035f, if (inkMode == 2) 90 else 255, l.toFloatArray()), bw, inkPaint, true) }
+        if (vurgu.isNotEmpty()) { selPaint.color = Color.rgb(255, 176, 32); selPaint.alpha = 110; for (q in vurgu) c.drawRect(q, selPaint) }
         if (selR.isNotEmpty()) { selPaint.color = Look.accent; selPaint.alpha = 85; for (r in selR) c.drawRect(r, selPaint) }
         c.restore()
         if (selR.isNotEmpty()) {

@@ -69,5 +69,5 @@ object TamEkran {
         return row to tv
     }
 
-    fun tip(a: Activity) { if (Db.flagInt("tamTip") < 3) { Db.setFlagInt("tamTip", Db.flagInt("tamTip") + 1); a.toast("Çıkmak için ortaya dokun") } }
+    fun tip(a: Activity, t: String = "Çıkmak için ortaya dokun") { if (Db.flagInt("tamTip") < 3) { Db.setFlagInt("tamTip", Db.flagInt("tamTip") + 1); a.toast(t) } }
 }

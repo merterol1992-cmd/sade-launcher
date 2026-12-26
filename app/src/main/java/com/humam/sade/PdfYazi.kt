@@ -36,6 +36,11 @@ class PdfYazi private constructor(private val pfd: ParcelFileDescriptor, private
         }
     }.getOrNull()
 
+    /** Sayfanın düz yazısı; taranmış sayfada boş */
+    @Synchronized fun metin(page: Int): String = runCatching { r.openPage(page).use { p -> clean(p.textContents.joinToString("\n") { it.text }) } }.getOrDefault("")
+    /** Aranan sözün sayfadaki kutuları */
+    @Synchronized fun kutular(page: Int, soz: String): List<RectF> = runCatching { r.openPage(page).use { p -> p.searchText(soz).flatMap { it.bounds } } }.getOrDefault(emptyList())
+
     @Synchronized fun close() { runCatching { r.close() }; runCatching { pfd.close() } }
 
     companion object {
