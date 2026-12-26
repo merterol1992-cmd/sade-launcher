@@ -57,11 +57,10 @@ final class TakimGezinti: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(2)
         sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5)
-        sleep(1)
-        goruntu("takim1")
-        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.125, dy: 0.037)).tap()
-        sleep(2)
-        goruntu("takim1b")
+        // yavaş makinede düzenleme modu beklerken kapanıyor: araya iş sokulmaz
+        let duzenle = sb.buttons["Edit"].firstMatch
+        XCTAssertTrue(duzenle.waitForExistence(timeout: 6), agac())
+        duzenle.tap()
         let ekle = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget'")).firstMatch
         XCTAssertTrue(ekle.waitForExistence(timeout: 8), agac())
         ekle.tap()
@@ -69,12 +68,10 @@ final class TakimGezinti: XCTestCase {
         XCTAssertTrue(ara.waitForExistence(timeout: 10), agac())
         ara.tap(); ara.typeText("Sadece")
         sleep(3)
-        goruntu("takim2")
         let sonuc = sb.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sadece Telefon' AND elementType IN {9, 75, 48}")).firstMatch
         XCTAssertTrue(sonuc.waitForExistence(timeout: 8), agac())
         sonuc.tap()
-        sleep(4)
-        goruntu("takim3")
+        sleep(3)
         let koy = sb.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget'")).firstMatch
         XCTAssertTrue(koy.waitForExistence(timeout: 8), agac())
         koy.tap()
