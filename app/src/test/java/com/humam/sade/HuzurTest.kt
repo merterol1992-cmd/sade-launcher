@@ -104,6 +104,14 @@ class HuzurTest : DbTestBase() {
         val c = "HEDEF PLANI\nAilem | Cuma akşamı birlikte | Pazar kahvaltı\n**Rabbimle** | Bir sayfa | Üç gece\nNefsim | x | y"
         assertTrue(Hedef.cevapMi(c)); assertEquals(setOf("aile", "rab"), Hedef.coz(c).keys); assertEquals("Pazar kahvaltı", Hedef.coz(c)["aile"]!!.second)
     }
+    @Test fun gununIsiSirasi() {
+        for (k in Isler.AD.keys) Yol.setFlag(k, k in setOf("hadis", "arapca", "zikir")); Db.setFlagStr("yvIsSus", ""); Db.setFlag("yvIs", true)
+        assertEquals(listOf("arapca", "zikir", "hadis", "arapca"), (0..3).map { Isler.hatirla(0, it)!!.first }); assertEquals("hadis", Isler.hatirla(4, 0)!!.first)
+        assertEquals("aynı iş bir soru, bir kendisi", listOf(true, false), listOf(0, 3).map { Isler.hatirla(0, it)!!.second })
+        Yol.edit { it.put("arapca", true) }; assertEquals("biten sorulmaz", setOf("zikir", "hadis"), (0..5).map { Isler.hatirla(0, it)!!.first }.toSet()); assertEquals(2, (0..3).filter { Isler.hatirla(0, it)!!.first == "zikir" }.map { Isler.hatirla(0, it)!!.second }.toSet().size)
+        Isler.sustur("zikir"); Isler.sustur("hadis"); assertNull(Isler.hatirla(0, 0)); Db.setFlagStr("yvIsSus", "20200101|zikir,hadis"); assertNotNull("ertesi gün yeniden", Isler.hatirla(0, 0)); Db.setFlag("yvIs", false); assertNull(Isler.hatirla(0, 0)); Db.setFlag("yvIs", true)
+        Db.setFlagStr("yvSimge", "otur,hedef,gece"); Db.setFlag("yvSimgeB", false); assertEquals(listOf("otur", "bugun", "gece"), Avlu.simgeler()); Db.setFlagStr("yvSimge", ""); assertTrue("bugun" in Avlu.simgeler())
+    }
     @Test fun bahceBuyurSolmaz() {
         Yol.init(ctx); temiz(); Yol.init(ctx); Db.setFlagStr("fidan", "")
         fun bosalt() { for (i in 0..59) Yol.edit(Yol.dayKey(i)) { o -> o.keys().asSequence().toList().forEach { o.remove(it) } } }

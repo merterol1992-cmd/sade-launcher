@@ -47,7 +47,7 @@ class EkranTest : DbTestBase() {
         assertTrue(texts(y.view).contains("Otur") && texts(y.view).contains("Diğer")); tasma(y.view); assertFalse("avluda sayaç yok", Regex("[0-9]+ ?/ ?[0-9]+").containsMatchIn(texts(y.view)))
         findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(1500); shot(a, "avlu_bahce"); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(1500)
         avluDokunus(a, y)
-        for ((m, kk) in listOf("hal" to "daralmis", "otur" to "", "dua" to "", "dinle" to "", "dusun" to "", "yaz" to "", "defter" to "", "niyet" to "", "diger" to "", "duzen" to "", "gece" to "", "zikirler" to "")) {
+        for ((m, kk) in listOf("hal" to "daralmis", "otur" to "", "dua" to "", "dinle" to "", "dusun" to "", "yaz" to "", "defter" to "", "niyet" to "", "diger" to "", "duzen" to "", "gece" to "", "zikirler" to "", "bugun" to "")) {
             val h = Robolectric.buildActivity(HuzurActivity::class.java, Intent().putExtra(HuzurActivity.M, m).putExtra(HuzurActivity.K, kk)).setup(); idle(1600); shot(h.get(), "huzur_$m")
             if (m == "otur") { findText(h.get().window.decorView, "5 dakika")!!.performClick(); idle(1600); shot(h.get(), "huzur_zikir"); val once = Yol.day().optInt("z0")
                 findView(h.get().window.decorView) { it.contentDescription?.endsWith("söyledikçe dokun") == true }!!.performClick(); assertEquals(once + 1, Yol.day().optInt("z0"))
@@ -139,13 +139,33 @@ class EkranTest : DbTestBase() {
         val i = Avlu.vakitNo(); if (i != null) { Yol.edit { it.put("f$i", false) }; ciz(); findText(y.view, "Kıldım")!!.performClick(); idle(300); assertTrue(Yol.day().optBoolean("f$i")); findText(y.view, "Geri al")!!.performClick(); idle(300); assertFalse(Yol.day().optBoolean("f$i")) }
         Yol.setFlag("namaz", false); ciz(); assertFalse(texts(y.view).contains("kıldın mı")); Yol.setFlag("namaz", true)
         Db.setFlag("bahceTanit", false); ciz(); shot(a, "avlu_tanit"); tasma(y.view); findText(y.view, "Gerek yok")!!.performClick(); idle(700); assertTrue(Db.flag("bahceTanit")); ciz(); assertTrue(findView(y.view) { it.contentDescription == "Tanıtım kartı" } == null)
-        Hedef.taslakYaz(Hedef.Taslak(step = 1)); ciz(); assertTrue(texts(y.view).contains("Planın yarım kaldı")); shot(a, "avlu_serit"); Hedef.taslakYaz(null)
+        Db.setFlagInt("yvIsNo", 1); Hedef.taslakYaz(Hedef.Taslak(step = 1)); ciz(); assertTrue(texts(y.view).contains("Planın yarım kaldı")); shot(a, "avlu_serit"); Hedef.taslakYaz(null)
         // hâl sorulmayan vakitte bahçe boş, solda tek soru
         Avlu.halKipYaz(4); ciz(); assertTrue(findView(y.view) { it is Cark } == null && findText(y.view, "Hâlini seç") == null); tasma(y.view); Avlu.halKipYaz(3); Db.setFlagInt("yvSoruNo", 3); Avlu.halSoruldu(0); ciz(); shot(a, "avlu_sakin"); assertTrue("karttaki soru", findText(y.view, Avlu.SORU[3]) != null); tasma(y.view); findView(y.view) { it.contentDescription == "Hâlini seç" }!!.let { assertTrue("solda", it.left == 0); it.performClick() }; idle(700); assertTrue(findView(y.view) { it is Cark } != null); Avlu.halKipYaz(0)
         // her girişte bir ayet; içeriden dönüşte çıkmaz; dokunulmadan kapanır
         val at = AvluPage::class.java.getDeclaredField("kapiAt").apply { isAccessible = true }; at.setLong(y, 0L); Avlu.iceriden = true; y.refresh(); idle(300); assertTrue(findText(a.window.decorView, "Kapı") == null)
         Avlu.iceriden = false; AvluPage::class.java.getDeclaredField("soruDegis").apply { isAccessible = true }.setLong(y, 0L); val n0 = Db.flagInt("yvSoruNo"); y.refresh(); assertEquals("soru her girişte değişir", n0 + 1, Db.flagInt("yvSoruNo")); idle(1500); assertTrue("her girişte karşılar", findText(a.window.decorView, "Kapı") != null); shot(a, "avlu_karsila"); idle(5000); assertTrue("kendiliğinden kapanır", findText(a.window.decorView, "Kapı") == null); idle(1500)
         findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(5000); shot(a, "avlu_ayet"); assertTrue("ayet geçer", texts(y.view).contains("meâlen")); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(800); assertTrue(texts(y.view).contains("Otur"))
+    }
+    /** Günün işi: girişte tek hatırlatma, doğrudan açılır; "Bugün" sayfası */
+    @Test fun gununIsi() {
+        prepare(); Yol.init(ctx); for (k in Isler.AD.keys) Yol.setFlag(k, k in setOf("hadis", "arapca", "zikir", "kuran", "kitap")); Db.setFlag("bahceTanit", true); Yol.setFlag("namaz", false); Avlu.halKipYaz(1); for (v in 0..4) Avlu.halSoruldu(v)
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val y = AvluPage(a); a.setContentView(y.view); Db.setFlagInt("yvKapi", 2); y.refresh(); idle(600)
+        fun ciz() { AvluPage::class.java.getDeclaredMethod("ciz").apply { isAccessible = true }.invoke(y); idle(300) }
+        val vf = AvluPage::class.java.getDeclaredField("vakit").apply { isAccessible = true }; val ac = AvluPage::class.java.getDeclaredField("isAcildi").apply { isAccessible = true }
+        vf.set(y, 0); Db.setFlagInt("yvIsNo", 0); ciz(); shot(a, "is_soru"); tasma(y.view); assertTrue(texts(y.view).contains(Isler.soru("arapca")))
+        Db.setFlagInt("yvIsNo", 9); ciz(); shot(a, "is_kendi"); tasma(y.view); assertTrue(texts(y.view).contains(Yol.arabicToday().anlam))
+        findText(y.view, "Bugün değil")!!.performClick(); idle(700); ac.setBoolean(y, false); ciz(); assertFalse("o gün bir daha sorulmaz", Isler.hatirla(0, 0)!!.first == "arapca" || Isler.hatirla(0, 1)!!.first == "arapca" || Isler.hatirla(0, 2)!!.first == "arapca")
+        // vaktin namazı bekliyorsa yalnız o
+        if (Avlu.vakitNo() != null) { Yol.setFlag("namaz", true); Yol.edit { it.put("f${Avlu.vakitNo()}", false) }; ciz(); assertTrue(texts(y.view).contains("kıldın mı")); assertTrue(findText(y.view, "Hazırım  ›") == null); Yol.setFlag("namaz", false) }
+        // çark ekrandayken tek satır
+        Avlu.halKipYaz(0); Db.setFlagInt("yvIsNo", 0); ciz(); shot(a, "is_cark"); tasma(y.view); assertTrue(findText(y.view, "Hazırım") != null)
+        // sayfa: hadis okunur, listede biter
+        val h = Robolectric.buildActivity(HuzurActivity::class.java, Intent().putExtra(HuzurActivity.M, "bugun")).setup().get(); idle(1600); shot(h, "is_bugun"); fun de(t: String) = findText(h.window.decorView, t)
+        assertTrue(de("Bu yılki hedefim  ›") != null); (de("Günün hadisi  ›")!!.parent as View).performClick(); idle(1600); shot(h, "is_hadis"); de("Okudum")!!.performClick(); idle(1600); assertTrue(Yol.day().optBoolean("hadis")); assertTrue(de("Günün hadisi  ✓  ›") != null)
+        (de("Günün Arapçası  ›")!!.parent as View).performClick(); idle(1600); shot(h, "is_arapca"); h.onBack(); idle(1600); (de("Zikir  ›")!!.parent as View).performClick(); idle(1600); val n = Yol.day().optInt("z0")
+        findView(h.window.decorView) { it.contentDescription?.endsWith("söyledikçe dokun") == true }!!.performClick(); assertEquals(n + 1, Yol.day().optInt("z0")); idle(300); shot(h, "is_zikir"); h.onBack(); idle(1600)
+        (de("Kitap  ›")!!.parent as View).performClick(); idle(1600); shot(h, "is_kitap"); de("+5")!!.performClick(); idle(1600); assertEquals(5, Yol.day().optInt("kitap")); h.onBack(); idle(1600); shot(h, "is_bugun2")
     }
     /** Bahçe teması: ana ekran, öteki sayfalar, bekleme ekranı ve tema seçimi */
     @Test fun bahceTemasi() {

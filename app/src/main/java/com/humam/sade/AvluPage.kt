@@ -61,10 +61,13 @@ object Avlu {
     val ayetGecer: Boolean get() = Db.flag("yvAyet", true)
     val oneri: Boolean get() = Db.flag("yvOneri", true)
     /** Alttaki simgeler: en çok yedi seçilir. İlk üçü ve "Diğer" altta, kalanı üst sırada */
-    val SIMGE = linkedMapOf("otur" to "Otur", "dua" to "Dua", "kuran" to "Kur'an", "dusun" to "Düşün", "yaz" to "Yaz", "dinle" to "Dinle", "hedef" to "Hedefim", "gece" to "Gece", "kitap" to "Kitap", "diger" to "Diğer")
-    fun simgeler(): List<String> = Db.flagStr("yvSimge").ifEmpty { "otur,dua,kuran,dusun,yaz,dinle,hedef" }.split(',').filter { it in SIMGE && it != "diger" }.take(7)
+    val SIMGE = linkedMapOf("otur" to "Otur", "dua" to "Dua", "kuran" to "Kur'an", "dusun" to "Düşün", "yaz" to "Yaz", "dinle" to "Dinle", "bugun" to "Bugün", "hedef" to "Hedefim", "gece" to "Gece", "kitap" to "Kitap", "diger" to "Diğer")
+    /** "Bugün" gelmeden önce kendi simgelerini seçmiş olan: "Hedefim"in yerine geçer, yoksa boş yer varsa eklenir. Bir kez */
+    private fun simgeTasi() { if (Db.flag("yvSimgeB")) return; Db.setFlag("yvSimgeB", true); val s = Db.flagStr("yvSimge"); if (s.isEmpty() || "bugun" in s) return
+        val l = s.split(',').filter { it in SIMGE }; if ("hedef" in l) simgeYaz(l.map { if (it == "hedef") "bugun" else it }) else if (l.size < 7) simgeYaz(l + "bugun") }
+    fun simgeler(): List<String> = Db.flagStr("yvSimge").also { simgeTasi() }.let { Db.flagStr("yvSimge") }.ifEmpty { "otur,dua,kuran,dusun,yaz,dinle,bugun" }.split(',').filter { it in SIMGE && it != "diger" }.take(7)
     fun simgeYaz(l: List<String>) = Db.setFlagStr("yvSimge", l.joinToString(",").ifEmpty { "-" })
-    fun cizim(k: String) = when (k) { "dusun" -> "fikir"; "yaz" -> "pen"; "hedef" -> "yol"; else -> k }
+    fun cizim(k: String) = when (k) { "dusun" -> "fikir"; "yaz" -> "pen"; "hedef" -> "yol"; "bugun" -> "gorev"; else -> k }
     /** İçinde bulunulan farz vakti (0 sabah … 4 yatsı); güneşle öğle arasında yok */
     fun vakitNo(): Int? { val t = Vakit.saatler() ?: return intArrayOf(4, 0, 1, 2, 3)[Vakit.simdi()]
         val c = Calendar.getInstance(); return vakitNo(c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), t) }
@@ -139,14 +142,14 @@ class AvluPage(private val a: Activity) : YolSayfa {
         if (ort != null) yaziGel(false)
         val iceriden = Avlu.iceriden; Avlu.iceriden = false; val ilk = Db.flagStr("kapiGun") != Db.today(); val now = System.currentTimeMillis()
         if (!iceriden && soruV >= 0 && now - soruAt > 4_000L) { Avlu.halSoruldu(soruV); soruV = -1 }
-        if (!iceriden) { elleSor = false; if (now - soruDegis > 8_000L) { soruDegis = now; Db.setFlagInt("yvSoruNo", (Db.flagInt("yvSoruNo") + 1) % 1000) } }
+        if (!iceriden) { elleSor = false; if (now - soruDegis > 8_000L) { soruDegis = now; Db.setFlagInt("yvSoruNo", (Db.flagInt("yvSoruNo") + 1) % 1000); Db.setFlagInt("yvIsNo", (Db.flagInt("yvIsNo") + 1) % 10_000); isAcildi = false } }
         ciz(); zamanla()
         // içeriden dönüşte değil, sayfaya her girişte bir ayet karşılar
         if (kapi == null && Avlu.kapiModu != 2 && (ilk || (Avlu.kapiModu == 0 && !iceriden && now - kapiAt > 8_000L))) kapiAc(ilk)
     }
 
     private fun ciz() {
-        icerik.removeAllViews()
+        icerik.removeAllViews(); isYer = null
         val c = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(22), a.dp(8), a.dp(22), a.dp(8)); contentDescription = "Bahçeyi gör"; setOnClickListener { yaziGit() }
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x260B1916, 0x330B1916, 0x590B1916, 0xD90B1916.toInt())) }
         icerik.addView(c, FrameLayout.LayoutParams(-1, -1))
@@ -154,7 +157,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
             addView(a.hz(listOfNotNull(Vakit.AD[vakit], if (Yol.on("namaz")) Vakit.siradaki() else null).joinToString("  ·  "), 14.5f, Hz.SOFT), LinearLayout.LayoutParams(0, -2, 1f))
             addView(a.yardim("bahce").apply { setTextColor(Hz.SOFT) })
             addView(a.hz("⚙", 21f, Hz.SOFT).apply { contentDescription = "Ahiret Yolum ayarı"; gravity = Gravity.CENTER; minWidth = a.dp(48); minHeight = a.dp(44); setOnClickListener { a.buzz(); ayar() } }) })
-        if (!elleSor && !Avlu.halSorulsun(vakit)) { cark = null; soruV = -1; sakin(c); serit(c); namaz(c); simgeler(c); return }
+        if (!elleSor && !Avlu.halSorulsun(vakit)) { cark = null; soruV = -1; val g = neGelsin(); sakin(c); if (g == "is") isKarti() else serit(c, g); namaz(c); simgeler(c); return }
         if (soruV < 0) { soruV = vakit; soruAt = System.currentTimeMillis() }
         val l = Huzur.SORU[vakit]; val gun = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         c.addView(a.hz(l[gun % l.size], 26f, Hz.INK, true).apply { gravity = Gravity.CENTER; setPadding(a.dp(10), a.dp(12), a.dp(10), 0) }, LinearLayout.LayoutParams(-1, -2))
@@ -162,16 +165,52 @@ class AvluPage(private val a: Activity) : YolSayfa {
         val ck = Cark(a, hl.map { it.ad }, eski) { i -> a.buzz(); Avlu.halSoruldu(vakit); soruV = -1; elleSor = false; Avlu.halYaz(hl[i].k); Avlu.ac(a, "hal", hl[i].k) }; cark = ck
         // küçük ekranda da sığsın: çark kalan yerin içinde, en çok 250 dp
         c.addView(FrameLayout(a).apply { addView(ck, FrameLayout.LayoutParams(a.dp(270), a.dp(250), Gravity.CENTER)) }, LinearLayout.LayoutParams(-1, 0, 1f))
-        serit(c); namaz(c); simgeler(c)
+        neGelsin().let { g -> if (g == "is") isSatiri(c) else serit(c, g) }; namaz(c); simgeler(c)
     }
+    // ---------------------------------------------------------------- günün işi: aynı anda tek hatırlatma
+
+    /** Hatırlatmadan bir iş açıldı: dönüşte hemen sıradaki sorulmaz, bir sonraki girişi bekler */
+    private var isAcildi = false
+    private var isYer: LinearLayout? = null
+    private fun namazBekler(): Boolean { if (!Yol.on("namaz")) return false; val i = Avlu.vakitNo() ?: return false; val o = Yol.day(); return Ahiret.vakitOn(i) && !o.optBoolean("m$i") && !o.optBoolean("f$i") }
+    /** Sıra: tanıtım, vaktin namazı (kendi satırında), günün işi; dört girişte bir de planın haftalık önerisi */
+    private fun neGelsin(): String {
+        if (!Db.flag("bahceTanit") && !Db.flag("yI_bahce")) return "tanit"
+        val nz = namazBekler(); val no = Db.flagInt("yvIsNo"); val i = if (isAcildi) null else Isler.hatirla(vakit)
+        if (Hedef.bekleyen() != null && (nz || i == null || no % 2 == 1)) return "plan"
+        if (nz) return ""
+        return if (i != null && !(no % 4 == 3 && oneri() != null)) "is" else if (isAcildi) "" else "oneri"
+    }
+    private fun isAc(k: String) { isAcildi = true; Isler.ac(a, k) }
+    /** Hâl kartının altındaki kart: ya soru ya işin kendisi */
+    private fun isKarti() {
+        val yer = isYer ?: return; val (k, soru) = Isler.hatirla(vakit) ?: return; val x = if (soru) null else Isler.kendisi(k)
+        yer.removeAllViews()
+        yer.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(20), a.dp(12), a.dp(8), a.dp(2)); contentDescription = "Günün işi: ${Isler.AD[k]}"
+            background = GradientDrawable().apply { cornerRadius = a.dp(20).toFloat(); setColor(android.graphics.Color.argb(120, 10, 22, 30)); setStroke(a.dp(1), Hz.KENAR) }
+            if (x != null) { if (x.first.isNotEmpty()) addView(a.hzAr(x.first, boyAr(x.first, 25f)).apply { gravity = Gravity.RIGHT; setPadding(0, 0, a.dp(12), a.dp(2)) }, LinearLayout.LayoutParams(-1, -2))
+                addView(a.hz(x.second, 17f, Hz.INK, true).apply { setPadding(0, 0, a.dp(12), 0) }); addView(a.hz(x.third, 14f, Hz.SOFT).apply { setPadding(0, a.dp(3), a.dp(12), 0) }) }
+            else addView(a.hz(Isler.soru(k), 18.5f, Hz.INK, true).apply { setPadding(0, 0, a.dp(12), 0) })
+            val kart = this
+            addView(LinearLayout(a).apply { gravity = Gravity.RIGHT
+                addView(a.hz("Bugün değil", 14.5f, Hz.SOFT).apply { gravity = Gravity.CENTER; minHeight = a.dp(48); setPadding(a.dp(12), 0, a.dp(12), 0); setOnClickListener { a.buzz(); Isler.sustur(k); isAcildi = true; gitsin(kart) } })
+                addView(a.hz("Hazırım  ›", 15.5f, Hz.ALTIN).apply { gravity = Gravity.CENTER; minHeight = a.dp(48); setPadding(a.dp(12), 0, a.dp(12), 0); typeface = Typeface.create(Look.font, Typeface.BOLD); setOnClickListener { a.buzz(); isAc(k) } }) }, LinearLayout.LayoutParams(-1, -2))
+            setOnClickListener { a.buzz(); isAc(k) }
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+    /** Çark ekrandayken yer dar: tek satır */
+    private fun isSatiri(c: LinearLayout) { val k = Isler.hatirla(vakit)?.first ?: return; lateinit var v: LinearLayout
+        v = satirli(c, Isler.soru(k), { isAc(k) }, "Hazırım" to { isAc(k) }, "Bugün değil" to { Isler.sustur(k); isAcildi = true; gitsin(v) }) }
+
     private var soruDegis = 0L
     /** Sorulmayan zamanlarda bulutların hizasında küçük bir kart durur; soru her girişte değişir, dokununca çark gelir */
-    private fun sakin(c: LinearLayout) = c.addView(LinearLayout(a).apply { gravity = Gravity.TOP or Gravity.LEFT
+    private fun sakin(c: LinearLayout) = c.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.TOP or Gravity.LEFT
         if (Avlu.halKip != 4) addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dp(58); setPadding(a.dp(20), a.dp(8), a.dp(16), a.dp(8)); contentDescription = "Hâlini seç"
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(20).toFloat(); setColor(android.graphics.Color.argb(120, 10, 22, 30)); setStroke(a.dp(1), Hz.KENAR) }
             addView(a.hz(Avlu.SORU[Db.flagInt("yvSoruNo").mod(Avlu.SORU.size)], 23f, Hz.INK, true)); addView(a.hz("›", 23f, Hz.ALTIN).apply { setPadding(a.dp(12), 0, 0, 0) })
             setOnClickListener { a.buzz(); elleSor = true; ciz(); belir(icerik, 500) }
         }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = a.dp(120) })
+        addView(LinearLayout(a).apply { isYer = this }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(if (Avlu.halKip != 4) 12 else 120) })
     }, LinearLayout.LayoutParams(-1, 0, 1f))
     private fun belir(v: View, sure: Long = 700) { v.alpha = 0f; v.animate().alpha(1f).setDuration(sure).start() }
 
@@ -222,22 +261,25 @@ class AvluPage(private val a: Activity) : YolSayfa {
     private fun gitsin(v: View) { v.animate().alpha(0f).setDuration(500).withEndAction { v.visibility = View.INVISIBLE }.start() }
 
     /** En çok bir satır: yarım kalan plan, yoksa Ahiret Yolum planının haftalık önerisi */
-    private fun serit(c: LinearLayout) {
+    private fun serit(c: LinearLayout, ne: String) {
         // bir kez: güncelleyene yenilik, yeni kurana ilk tanışma. Anlatım kendiliğinden açılmaz
-        if (!Db.flag("bahceTanit") && !Db.flag("yI_bahce")) { lateinit var k: LinearLayout; val eski = Backup.gunSay(a) > 1
+        if (ne == "tanit") { lateinit var k: LinearLayout; val eski = Backup.gunSay(a) > 1
             c.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; contentDescription = "Tanıtım kartı"; setPadding(a.dp(16), a.dp(12), a.dp(8), a.dp(2)); k = this
                 background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(20).toFloat(); setColor(android.graphics.Color.argb(120, 10, 22, 30)); setStroke(a.dp(1), Hz.KENAR) }
                 addView(a.hz(if (eski) "Bu sayfa yenilendi. Kısaca göstereyim mi?" else "Burası Ahiret Yolum. Kısaca göstereyim mi?", 16f))
                 satirli(this, "", null, "Göster" to { Db.setFlag("bahceTanit", true); gitsin(k); Avlu.iceriden = true; AnlatimActivity.open(a, "bahce") }, "Gerek yok" to { Db.setFlag("bahceTanit", true); gitsin(k) }) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = a.dp(6) }); return }
-        if (Hedef.bekleyen() != null) { satirli(c, "Planın yarım kaldı", null, "Devam et" to { Avlu.iceriden = true; PlanYazActivity.open(a) }); return }
-        if (!Avlu.oneri) return
-        val s = runCatching { Ahiret.suggestion() }.getOrNull() ?: return
-        if (!Yol.on("namaz") && (s.id.startsWith("lvl") || s.id.drop(1) in setOf("sunnet", "tesbihat", "nafile") || s.id.drop(3) in setOf("sunnet", "tesbihat", "nafile"))) return
+        if (ne == "plan") { satirli(c, "Planın yarım kaldı", null, "Devam et" to { Avlu.iceriden = true; PlanYazActivity.open(a) }); return }
+        if (ne != "oneri") return
+        val s = oneri() ?: return
         lateinit var v: LinearLayout
         val evet = { val ok = { Ahiret.accept(s); a.toast("Planın güncellendi"); gitsin(v) }; if (s.up) ok() else a.withParent("Plan hafiflesin mi?") { ok() } }
         v = satirli(c, s.title, { Pencere(a).setTitle(s.title).setMessage("${s.body}\n\n“${s.soz.first}”\n(${s.soz.second})").setNegativeButton("Şimdi değil") { _, _ -> Ahiret.reject(s.id); gitsin(v) }.setPositiveButton("Evet") { _, _ -> evet() }.show(); Unit },
             "Evet" to evet, "Şimdi değil" to { Ahiret.reject(s.id); gitsin(v) })
     }
+
+    private fun oneri(): Ahiret.Sug? { if (!Avlu.oneri) return null
+        val s = runCatching { Ahiret.suggestion() }.getOrNull() ?: return null
+        return if (!Yol.on("namaz") && (s.id.startsWith("lvl") || s.id.drop(1) in setOf("sunnet", "tesbihat", "nafile") || s.id.drop(3) in setOf("sunnet", "tesbihat", "nafile"))) null else s }
 
     /** Yalnız içinde bulunulan vakit sorulur; cevap yerinde değişir, sayfa kaymaz */
     private fun namaz(c: LinearLayout) {
@@ -248,8 +290,8 @@ class AvluPage(private val a: Activity) : YolSayfa {
         fun soru() { yer.removeAllViews(); val k = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; yer.addView(k)
             satirli(k, "${listOf("Sabahı", "Öğleyi", "İkindiyi", "Akşamı", "Yatsıyı")[i]} kıldın mı?", null, "Kıldım" to {
                 val d = Yol.day(); if (d.optBoolean("q$i")) Yol.unKaza(Yol.dayKey(), i) else if (!d.optBoolean("f$i")) Yol.toggle("f$i"); Koc.markPrayed()
-                bahce.cicekler(Avlu.cicek(), true); bahce.yuru(); yer.removeAllViews(); val m = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; yer.addView(m)
-                satirli(m, "Allah kabul etsin.", null, "Geri al" to { if (Yol.day().optBoolean("f$i")) Yol.toggle("f$i"); bahce.cicekler(Avlu.cicek()); soru() }); belir(m) }) }
+                bahce.cicekler(Avlu.cicek(), true); bahce.yuru(); isYer?.let { if (neGelsin() == "is") { isKarti(); belir(it, 1200) } }; yer.removeAllViews(); val m = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; yer.addView(m)
+                satirli(m, "Allah kabul etsin.", null, "Geri al" to { if (Yol.day().optBoolean("f$i")) Yol.toggle("f$i"); bahce.cicekler(Avlu.cicek()); isYer?.removeAllViews(); soru() }); belir(m) }) }
         soru()
     }
 
