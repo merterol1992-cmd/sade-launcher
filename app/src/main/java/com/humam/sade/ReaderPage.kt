@@ -901,7 +901,7 @@ class ZoomView(ctx: android.content.Context) : View(ctx) {
         yerP.color = kg; yerP.colorFilter = filter; c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), yerP); if (b == null) return
         val rg = box?.takeIf { trimOn } ?: android.graphics.RectF(0f, 0f, b.width.toFloat(), b.height.toFloat()); val s = base(b, box)
         val x = if (acik) tx else (width - rg.width() * s) / 2 - rg.left * s; val y = if (acik) ty else if (rg.height() * s <= height + .5f) (height - rg.height() * s) / 2 - rg.top * s else -rg.top * s
-        c.save(); c.translate(x, y); c.scale(s, s); c.drawBitmap(b, 0f, 0f, paint); for (st in notlar) Boards.drawStroke(c, st, b.width.toFloat(), inkPaint, true); c.restore()
+        c.save(); c.clipRect(0f, 0f, width.toFloat(), height.toFloat()); c.translate(x, y); c.scale(s, s); c.drawBitmap(b, 0f, 0f, paint); for (st in notlar) Boards.drawStroke(c, st, b.width.toFloat(), inkPaint, true); c.restore()
     }
     private fun golge(c: android.graphics.Canvas, x0: Float, x1: Float, koyu: Int) { golgeP.shader = android.graphics.LinearGradient(x0, 0f, x1, 0f, Color.argb(koyu, 0, 0, 0), 0, android.graphics.Shader.TileMode.CLAMP); c.drawRect(minOf(x0, x1), 0f, maxOf(x0, x1), height.toFloat(), golgeP); golgeP.shader = null }
     private fun gecisCiz(c: android.graphics.Canvas) {

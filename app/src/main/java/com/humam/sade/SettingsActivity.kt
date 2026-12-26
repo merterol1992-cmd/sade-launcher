@@ -1123,7 +1123,7 @@ class SettingsActivity : PageActivity() {
             } else recreate() } }
         col.addView(grid)
         oncekiTema()?.let { (t, _) -> action("Önceki temaya dön: ${Look.THEMES[t]}  ›") { temaSec(t); recreate() } }
-        note("Bahçe: Ahiret Yolum'un manzarası her yerde, vakte göre değişir; ana ekranda loş, okuma sayfalarında sade zemin. Siyah ve Beyaz: yalnızca yazı, en sade. Renkli: kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…). Çerçeve: kartların içi koyu kalır, yalnızca çerçevesi alanın renginde.")
+        note("Bahçe: Ahiret Yolum'un manzarası her yerde, vakte göre değişir; ana ekranda loş, okuma sayfalarında sade zemin. Siyah ve Beyaz: en sade. Renkli: kategori renkleri. Bahar: her alanın kartı kendi açık tonunda (namaz yeşil, Kur'an mavi, dua mor…). Çerçeve: kartların içi koyu kalır, yalnızca çerçevesi alanın renginde.")
         if (Look.colored) {
             section("Özel tasarım")
             action("Özel tasarımı başlat  ›") {

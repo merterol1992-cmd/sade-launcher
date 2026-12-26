@@ -691,7 +691,7 @@ fun Context.themeGrid(onPick: (Int) -> Unit): android.widget.LinearLayout {
             if (i >= 2) for (c in dd) bar.addView(android.view.View(this@themeGrid).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) }
             }, android.widget.LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(5) })
-            bar.addView(android.widget.TextView(this@themeGrid).apply { text = if (genis) "manzara" else if (i == 7) "renkli" else if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "simgeli" else "yazı"; textSize = 11f; setTextColor(t.gray) })
+            bar.addView(android.widget.TextView(this@themeGrid).apply { text = if (genis) "manzara" else if (i == 7) "renkli" else if (i == 6) "çerçeve" else if (i >= 4) "pastel" else if (i >= 2) "renkli" else "sade"; textSize = 11f; setTextColor(t.gray) })
             cell.addView(bar, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             cell.addView(android.widget.TextView(this@themeGrid).apply {
                 text = (if (sel) "● " else "") + Look.THEMES[i]

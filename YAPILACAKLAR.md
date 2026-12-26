@@ -1,8 +1,5 @@
 # Yapılacaklar (Hümam'ın notları)
 
-2. **Pano doğrudan düzenlenebilir sayfalar olsun.** Pano sekmesinde liste değil, her pano ana ekranda sağa doğru ayrı bir sayfa; sayfanın kendisi düzenleme yüzeyi (ayrı ekrana girmeden ekle/çiz).
-3. **Kalem ve şekiller.** Siyah kalem seçeneği (koyu temada "tema rengi" beyaz olduğu için siyah ayrıca lazım); hazır şekiller: kare, daire, düz çizgi.
-
 ## Kapalı test bitince: Ramazan modu (2027'de 8 Şubat – 8 Mart, bayram 9 Mart)
 - 3 gün önce sorulur; üç soru: sahura kalkıyor musun, sonra uyuyor musun, teravihe gidiyor musun? Saatler imsak ve akşam vaktinden her gün kayar.
 - Gündüz ana ekranda iftara kalan süre; iftar öncesi son saat sıkı; iftar–yatsı serbest; teravih sessiz; sahurda uyku kilidi açık; bayramda eski plana dönüş.
@@ -29,3 +26,8 @@
 - Yıl mektubu (bir yıl sonra açılır), helalleşme listesi, dua defterinde "kabul oldu" sayfası.
 - "Dinle" için izinli hazır tilavet ve dua kayıtları.
 - İleride: ayda bir tek cümle ("En çok gece daralmışsın; o saatlere iki rekât koyalım mı?"). Puan ve grafik olmaz.
+
+## PDF okuma (1.3.x): kalan
+- İçindekiler (bölüm listesi): Android'in PDF altyapısı vermiyor, dosyadan ayrıca okunmalı.
+- EPUB'da ve metin mushafında da parmakla sayfa çevirme.
+- Sesli okuma (telefonun kendi ses motoruyla).
