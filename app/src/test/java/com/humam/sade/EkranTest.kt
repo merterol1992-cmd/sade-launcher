@@ -101,10 +101,10 @@ class EkranTest : DbTestBase() {
         el(0, r.right, r.bottom); el(2, r.right + r.width() * .25f, r.bottom + r.height() * .25f); el(2, r.right + r.width() * .5f, r.bottom + r.height() * .5f); el(1, r.right + r.width() * .5f, r.bottom + r.height() * .5f); idle(); assertEquals("köşeden büyür", 1.5f, ink.w / w0, .03f); shot(e.view.context as Activity, "pano_sec2")
         el(0, .9f, .1f); el(1, .9f, .1f); idle(); assertEquals(BoardView.SELECT, cv.mode); assertTrue(cv.durum() != once); repeat(4) { cv.undo() }; idle(); assertEquals("geri al başa döner", once, cv.durum())
         // ⋯ menüsü ve kâğıt sayfası; panoların sırası
-        Boards.list.clear(); Boards.list += listOf(b, Board(701, "Hadis"), Board(702, "Matematik")); e.boardMenu(); idle(300); val mv = e.menuDlg!!.window!!.decorView; val mt = texts(mv)
+        val eskiPano = Boards.list.toList(); Boards.list.clear(); Boards.list += listOf(b, Board(701, "Hadis"), Board(702, "Matematik")); e.boardMenu(); idle(300); val mv = e.menuDlg!!.window!!.decorView; val mt = texts(mv)
         for (x in listOf("Kâğıt", "Panoların sırası", "3 pano", "Resim olarak kaydet", "Bu panoyu sil")) assertTrue(x, mt.contains(x)); shot2(e.menuDlg!!, "pano_menu"); findView(mv) { it.contentDescription == "Kâğıt" }!!.performClick(); idle(300)
         findView(e.menuDlg!!.window!!.decorView) { it.contentDescription == "Krem" }!!.performClick(); findView(e.menuDlg!!.window!!.decorView) { it.contentDescription == "Güzel yazı" }!!.performClick(); idle(200); assertEquals(3 to 3, b.bg to b.desen); shot2(e.menuDlg!!, "pano_kagit"); e.menuDlg!!.dismiss()
-        Boards.sirala(listOf(702, 701)); assertEquals(listOf("Matematik", "Hadis", b.name), Boards.list.map { it.name })
+        Boards.sirala(listOf(702, 701)); assertEquals(listOf("Matematik", "Hadis", b.name), Boards.list.map { it.name }); Boards.list.clear(); Boards.list += eskiPano; Boards.save()
         // desenler ve bant
         val a = e.view.context as Activity; b.bg = 2; cv.refreshBg(); for (d in 1..3) { b.desen = d; cv.invalidate(); idle(); shot(a, "pano_desen$d") }; b.items += Bant.yeni(android.graphics.RectF(.18f, .5f, .5f, .56f)); e.setEditing(false); idle(); shot(a, "pano_bant"); assertTrue(texts(e.view).contains("hepsini kapat"))
         assertTrue(b.toJson().let { Board.from(it) }.let { it.desen == 3 && it.aralik == 1 && it.items.last().type == "bant" })
