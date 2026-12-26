@@ -151,7 +151,7 @@ struct YolumEkrani: View {
     private func ayetGorunumu(_ a: Ayet, _ ar: CGFloat, _ meal: CGFloat) -> some View {
         VStack(spacing: 12) {
             Arapca(metin: a.ar, enBuyuk: ar, ortada: true)
-            Text(a.meal).yazi(meal, serif: true).multilineTextAlignment(.center)
+            Text(a.meal.replacingOccurrences(of: "\n", with: " ")).yazi(meal, serif: true).multilineTextAlignment(.center)
             Text("\(a.kaynak) · meâlen").yazi(13.5)
         }
         .shadow(color: Color(0x07110f, 0.9), radius: 6)
@@ -160,7 +160,7 @@ struct YolumEkrani: View {
     }
 
     private func kapiGorunumu(_ a: Ayet) -> some View {
-        VStack { ayetGorunumu(a, 36, 25).padding(.top, 64); Spacer() }
+        VStack { ayetGorunumu(a, 33, 24).padding(.top, 48); Spacer() }
             .padding(.horizontal, 26)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(.rect)

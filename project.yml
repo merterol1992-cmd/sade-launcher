@@ -42,10 +42,19 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  Gezinti:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Gezinti]
+    dependencies:
+      - target: SadeceTelefonDeneme
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   SadeceTelefonDeneme:
     build:
       targets:
         SadeceTelefonDeneme: all
     test:
-      targets: [Testler]
+      targets: [Testler, Gezinti]

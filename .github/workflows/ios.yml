@@ -12,7 +12,7 @@ jobs:
       matrix:
         makine: [macos-26-intel]
     runs-on: ${{ matrix.makine }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Xcode 26 ve XcodeGen
