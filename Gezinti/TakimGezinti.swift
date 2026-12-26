@@ -13,13 +13,25 @@ final class TakimGezinti: XCTestCase {
         print("EKRAN \(ad)\n" + b.split(whereSeparator: \.isNewline).map { "EKB " + $0 }.joined(separator: "\n") + "\n")
     }
 
+    private func agac() -> String {
+        for l in sb.debugDescription.split(separator: "\n") where l.contains("label:") { print("AGAC " + l.trimmingCharacters(in: .whitespaces).prefix(170)) }
+        goruntu("hata")
+        return "ağaç günlükte"
+    }
+
     private func link(_ s: String) { app.open(URL(string: "sadecetelefon://ac/" + s)!) }
 
     func testSatirUygulamayiAcar() {
         for (k, p) in [("mesajlar", "com.apple.MobileSMS"), ("takvim", "com.apple.mobilecal"), ("harita", "com.apple.Maps"), ("fotograf", "com.apple.mobileslideshow"), ("animsatici", "com.apple.reminders"), ("dosyalar", "com.apple.DocumentsApp")] {
             let o = XCUIApplication(bundleIdentifier: p)
             link(k)
-            let v = o.wait(for: .runningForeground, timeout: 25)
+            // iOS ilk seferde "Sadece Telefon ... açmak istiyor" diye sorar
+            let izin = sb.buttons["Open"].firstMatch
+            let soruldu = izin.waitForExistence(timeout: 8)
+            goruntu("acilis_" + k)
+            if soruldu { izin.tap() }
+            let v = o.wait(for: .runningForeground, timeout: 20)
+            print("SORU \(k): \(soruldu)")
             print("ACILIS \(k): \(v)")
             if k == "mesajlar" || k == "takvim" { XCTAssertTrue(v, "\(k) açılmalı") }
             o.terminate()
@@ -47,29 +59,31 @@ final class TakimGezinti: XCTestCase {
         sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2.5)
         sleep(1)
         goruntu("takim1")
-        if sb.buttons["Edit"].waitForExistence(timeout: 5) { sb.buttons["Edit"].tap() }
-        let ekle = sb.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget'")).firstMatch
-        XCTAssertTrue(ekle.waitForExistence(timeout: 8), sb.debugDescription)
+        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.125, dy: 0.037)).tap()
+        sleep(2)
+        goruntu("takim1b")
+        let ekle = sb.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget'")).firstMatch
+        XCTAssertTrue(ekle.waitForExistence(timeout: 8), agac())
         ekle.tap()
         let ara = sb.searchFields.firstMatch
-        XCTAssertTrue(ara.waitForExistence(timeout: 10), sb.debugDescription)
+        XCTAssertTrue(ara.waitForExistence(timeout: 10), agac())
         ara.tap(); ara.typeText("Sadece")
         sleep(3)
         goruntu("takim2")
         let sonuc = sb.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Sadece Telefon' AND elementType IN {9, 75, 48}")).firstMatch
-        XCTAssertTrue(sonuc.waitForExistence(timeout: 8), sb.debugDescription)
+        XCTAssertTrue(sonuc.waitForExistence(timeout: 8), agac())
         sonuc.tap()
         sleep(4)
         goruntu("takim3")
         let koy = sb.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Add Widget'")).firstMatch
-        XCTAssertTrue(koy.waitForExistence(timeout: 8), sb.debugDescription)
+        XCTAssertTrue(koy.waitForExistence(timeout: 8), agac())
         koy.tap()
         sleep(3)
         XCUIDevice.shared.press(.home)
         sleep(4)
         goruntu("takim4")
         let satir = sb.descendants(matching: .any).matching(NSPredicate(format: "label == 'Takvim'")).firstMatch
-        XCTAssertTrue(satir.waitForExistence(timeout: 10), sb.debugDescription)
+        XCTAssertTrue(satir.waitForExistence(timeout: 10), agac())
         satir.tap()
         XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilecal").wait(for: .runningForeground, timeout: 25), "araç takımındaki satır Takvim'i açmalı")
     }
