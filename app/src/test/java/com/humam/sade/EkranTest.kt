@@ -147,6 +147,19 @@ class EkranTest : DbTestBase() {
         Avlu.iceriden = false; AvluPage::class.java.getDeclaredField("soruDegis").apply { isAccessible = true }.setLong(y, 0L); val n0 = Db.flagInt("yvSoruNo"); y.refresh(); assertEquals("soru her girişte değişir", n0 + 1, Db.flagInt("yvSoruNo")); idle(1500); assertTrue("her girişte karşılar", findText(a.window.decorView, "Kapı") != null); shot(a, "avlu_karsila"); idle(5000); assertTrue("kendiliğinden kapanır", findText(a.window.decorView, "Kapı") == null); idle(1500)
         findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(5000); shot(a, "avlu_ayet"); assertTrue("ayet geçer", texts(y.view).contains("meâlen")); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(800); assertTrue(texts(y.view).contains("Otur"))
     }
+    /** Odak açık, başka izinler eksik: ana ekran söyler; "Böyle kalsın" denince susar */
+    @Test fun izinUyarisi() {
+        prepare(); Db.setFlag("setupDone", true); Db.setFlagStr("izinSus", "")
+        val f = FocusService::class.java.getDeclaredField("instance").apply { isAccessible = true }; val eski = f.get(null)
+        try {
+            f.set(null, Robolectric.buildService(FocusService::class.java).get())
+            val l = Perms.eksik(ctx); assertTrue(l.map { it.id }.toString(), l.map { it.id }.containsAll(listOf("notif", "battery")))
+            val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(600); m.goLogical(MainActivity.P_HOME); idle(900); m.izinYenile(); shot(m, "izin_eksik")
+            assertTrue(texts(m.window.decorView).contains("izin eksik")); Perms.eksikSor(m); idle(300)
+            Db.setFlagStr("izinSus", l.joinToString(",") { it.id }); assertTrue(Perms.eksik(ctx).isEmpty()); m.izinYenile(); assertFalse(texts(m.window.decorView).contains("izin eksik"))
+            Db.setFlagStr("izinSus", "home,usage,battery"); assertEquals(listOf("notif"), Perms.eksik(ctx).map { it.id }); assertTrue(Perms.eksikYazi(Perms.eksik(ctx)).startsWith("Bir izin eksik"))
+        } finally { f.set(null, eski); Db.setFlagStr("izinSus", "") }
+    }
     /** Günün işi: girişte tek hatırlatma, doğrudan açılır; "Bugün" sayfası */
     @Test fun gununIsi() {
         prepare(); Yol.init(ctx); for (k in Isler.AD.keys) Yol.setFlag(k, k in setOf("hadis", "arapca", "zikir", "kuran", "kitap")); Db.setFlag("bahceTanit", true); Yol.setFlag("namaz", false); Avlu.halKipYaz(1); for (v in 0..4) Avlu.halSoruldu(v)

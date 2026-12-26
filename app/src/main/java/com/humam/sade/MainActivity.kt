@@ -854,6 +854,7 @@ class MainActivity : BaseActivity() {
         }
         warnTv = small(status, 13f, android.graphics.Color.rgb(229, 72, 77)) {
             if (FocusService.instance != null && KartTaslak.pending() != null) KartEkleActivity.resume(this)
+            else if (FocusService.instance != null && Perms.eksik(this).isNotEmpty()) Perms.eksikSor(this)
             else if (FocusService.instance != null && Update.available) Update.start(this)
             else if (FocusService.instance == null && Perms.focusEnabledInSettings(this)) stuckHelp()
             else if (FocusService.instance == null) startActivity(Intent(this, SetupActivity::class.java).putExtra(SetupActivity.ONE, "a11y").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
@@ -1088,6 +1089,7 @@ class MainActivity : BaseActivity() {
             .show()
     }
 
+    fun izinYenile() = refreshStatus()
     private fun refreshStatus() {
         refreshDevam()
         refreshGorev()
@@ -1100,13 +1102,17 @@ class MainActivity : BaseActivity() {
         val stuck = a11yOff && Perms.focusEnabledInSettings(this)
         if (stuck && Db.flag("recentLock")) Db.setFlag("recentLock", false)
         val draft = KartTaslak.pending()   // yapay zekâya gidilip dönülmüş: kart hazırlığına tek dokunuş
-        warnTv.visibility = if (a11yOff || Update.available || draft != null) View.VISIBLE else View.GONE
+        val eksik = runCatching { Perms.eksik(this) }.getOrDefault(emptyList())
+        val izin = !a11yOff && draft == null && eksik.isNotEmpty()   // odak açık ama başka izin eksik: turuncu kutu
+        val kutu = a11yOff || izin
+        warnTv.visibility = if (kutu || Update.available || draft != null) View.VISIBLE else View.GONE
         // kurallar durduysa dolu kırmızı kutu: ince yazı gözden kaçıyordu
-        warnTv.setTextColor(if (a11yOff) android.graphics.Color.WHITE else Look.accent)
-        warnTv.maxLines = if (a11yOff) 3 else 1
-        warnTv.background = if (a11yOff) KartPage.round(this, 14, android.graphics.Color.rgb(196, 48, 54)) else null
-        if (a11yOff) warnTv.setPadding(dp(14), dp(10), dp(14), dp(10)) else warnTv.setPadding(0, dp(3), 0, dp(3))
-        warnTv.text = if (!a11yOff && draft != null) "Kart hazırlığına dön: ${KartTaslak.title(draft)}  ›" else if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Kurallar çalışmıyor\nOdak servisi takıldı. Düzelt  ›" else "Kurallar çalışmıyor\nOdak servisi kapalı. Aç  ›"
+        warnTv.setTextColor(if (a11yOff) android.graphics.Color.WHITE else if (izin) Look.fg else Look.accent)
+        warnTv.maxLines = if (a11yOff) 4 else if (izin) 3 else 1
+        warnTv.background = if (a11yOff) KartPage.round(this, 14, android.graphics.Color.rgb(196, 48, 54)) else if (izin) KartPage.round(this, 14, KartPage.soft(Look.amber, 34), Look.amber) else null
+        if (kutu) warnTv.setPadding(dp(14), dp(10), dp(14), dp(10)) else warnTv.setPadding(0, dp(3), 0, dp(3))
+        warnTv.text = if (!a11yOff && draft != null) "Kart hazırlığına dön: ${KartTaslak.title(draft)}  ›" else if (izin) Perms.eksikYazi(eksik) else if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Kurallar çalışmıyor\nOdak servisi takıldı. Düzelt  ›" else "Kurallar çalışmıyor\nOdak servisi kapalı. Aç  ›"
+        if (a11yOff && eksik.isNotEmpty()) warnTv.append("\n${eksik.size} izin daha eksik")
         // namaz vakti
         prayerTv.text = if (!Db.hasLocation) "vakit için konum gir"
         else {
