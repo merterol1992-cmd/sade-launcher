@@ -36,6 +36,8 @@ object Isler {
         "arapca" -> "Bugünkü Arapça ifadeni kullanmaya hazır mısın?"; "hadis" -> "Bugünün hadisini okumaya hazır mısın?"; "zikir" -> "Zikrine hazır mısın?"
         "kuran" -> "Bugünkü Kur'an'ını okumaya hazır mısın?"; "meal" -> "Biraz meal okumaya hazır mısın?"; "ezber" -> "Ezberini tekrar etmeye hazır mısın?"
         else -> "Kitabından birkaç sayfaya hazır mısın?" }
+    /** Tek satıra sığan hâli */
+    fun kisaSoru(k: String) = when (k) { "arapca" -> "Arapça ifadene"; "hadis" -> "Günün hadisine"; "zikir" -> "Zikrine"; "kuran" -> "Kur'an'a"; "meal" -> "Meal okumaya"; "ezber" -> "Ezber tekrarına"; else -> "Kitabına" } + " hazır mısın?"
     /** İşin kendisi: (Arapça, söz, altındaki küçük satır). Gösterilecek bir şey yoksa ya da hadis kısalmadan sığmıyorsa null: soru gelir */
     fun kendisi(k: String): Triple<String, String, String>? = when (k) {
         "arapca" -> Yol.arabicToday().let { Triple(it.ar, it.anlam, "Bugün bunu nerede söyleyeceksin?") }
