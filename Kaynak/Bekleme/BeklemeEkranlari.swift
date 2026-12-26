@@ -1,57 +1,5 @@
 import SwiftUI
 
-enum Renk {
-    static let yazi = Color(red: 246 / 255, green: 239 / 255, blue: 226 / 255)
-    static let soluk = Color(red: 185 / 255, green: 180 / 255, blue: 168 / 255)
-    static let altin = Color(red: 240 / 255, green: 201 / 255, blue: 135 / 255)
-    static let koyu = Color(red: 42 / 255, green: 31 / 255, blue: 12 / 255)
-    static let cizgi = Color(red: 74 / 255, green: 71 / 255, blue: 64 / 255)
-}
-
-@main
-struct SadeceTelefonDeneme: App {
-    @StateObject private var durum = Durum.ortak
-    @Environment(\.scenePhase) private var evre
-
-    var body: some Scene {
-        WindowGroup {
-            ZStack {
-                Color.black.ignoresSafeArea()
-                if let b = durum.bekleyis {
-                    BeklemeEkrani(bekleyis: b).id(b.id)
-                } else {
-                    SonucEkrani()
-                }
-            }
-            .foregroundStyle(Renk.yazi)
-            .environmentObject(durum)
-            .preferredColorScheme(.dark)
-        }
-        .onChange(of: evre) { _, yeni in
-            if yeni == .background { durum.ayrildi() }
-        }
-    }
-}
-
-struct Dugme: View {
-    let yazi: String
-    var dolu = false
-    let is_: () -> Void
-
-    var body: some View {
-        Button(action: is_) {
-            Text(yazi)
-                .font(.body.weight(dolu ? .medium : .regular))
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(dolu ? Renk.koyu : Renk.yazi)
-                .background(dolu ? Renk.altin : .clear, in: .rect(cornerRadius: 14))
-                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(dolu ? .clear : Renk.cizgi) }
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct BeklemeEkrani: View {
     static let sure = 12
     let bekleyis: Durum.Bekleyis
@@ -79,15 +27,15 @@ struct BeklemeEkrani: View {
             }
             .frame(width: 168, height: 168)
             Text("Ne için açıyorsun?")
-                .font(.title2)
+                .yazi(26, serif: true)
                 .padding(.top, 36)
             Spacer()
             VStack(spacing: 12) {
                 if kalan == 0 {
-                    Dugme(yazi: "Mesaj bakacağım, 3 dakika") { Task { await durum.devam(dakika: 3) } }
-                    Dugme(yazi: "10 dakika gir") { Task { await durum.devam(dakika: 10) } }
+                    Dugme(ad: "Mesaj bakacağım, 3 dakika") { Task { await durum.devam(dakika: 3) } }
+                    Dugme(ad: "10 dakika gir") { Task { await durum.devam(dakika: 10) } }
                 }
-                Dugme(yazi: "Vazgeçtim", dolu: true) { durum.vazgec() }
+                Dugme(ad: "Vazgeçtim", dolu: true) { durum.vazgec() }
             }
             .padding(.bottom, 24)
         }
@@ -103,6 +51,7 @@ struct BeklemeEkrani: View {
 }
 
 struct SonucEkrani: View {
+    let kapat: () -> Void
     @EnvironmentObject private var durum: Durum
     @Environment(\.scenePhase) private var evre
     @State private var olaylar: [Olay] = []
@@ -112,8 +61,9 @@ struct SonucEkrani: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                Button(action: kapat) { Text("‹ Geri").yazi(15, Renk.soluk).frame(minWidth: 72, minHeight: 46, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Bekleme denemesi").font(.largeTitle)
+                    Text("Bekleme denemesi").yazi(30, serif: true)
                     Text("Instagram'ı aç, bekle, geri dön. Sonuç burada birikir.").foregroundStyle(Renk.soluk)
                 }
                 if let h = durum.hata { Text(h).foregroundStyle(Renk.altin) }
@@ -156,12 +106,14 @@ struct SonucEkrani: View {
                             .foregroundStyle(Renk.koyu)
                             .background(Renk.altin, in: .rect(cornerRadius: 14))
                     }
-                    Dugme(yazi: "Kayıtları sil") { silinsinMi = true }
+                    Dugme(ad: "Kayıtları sil") { silinsinMi = true }
                 }
-                Dugme(yazi: "Bekleme ekranını göster") { durum.basla(.instagram) }
+                Dugme(ad: "Bekleme ekranını göster") { durum.basla(.instagram) }
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
         }
+        .background(.black)
         .onAppear(perform: yenile)
         .onChange(of: evre) { _, _ in yenile() }
         .confirmationDialog("Bütün deneme kayıtları silinsin mi?", isPresented: $silinsinMi, titleVisibility: .visible) {

@@ -4,3 +4,4 @@ Uretilen/
 *.p12
 *.p8
 *.mobileprovision
+build/

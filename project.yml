@@ -6,14 +6,15 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1"
+    MARKETING_VERSION: "0.2"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
   SadeceTelefonDeneme:
     type: application
     platform: iOS
-    sources: [Kaynak]
+    sources:
+      - path: Kaynak
     info:
       path: Uretilen/Info.plist
       properties:
@@ -25,6 +26,10 @@ targets:
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+        UIAppFonts: [AmiriQuran.ttf]
+        NSFaceIDUsageDescription: Yazdıklarını yalnız sen açabilesin diye.
+        NSLocationWhenInUseUsageDescription: Namaz vakitlerini bulunduğun yere göre hesaplamak için. Konum telefondan çıkmaz.
+        NSLocationDefaultAccuracyReduced: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sadecetelefon.deneme

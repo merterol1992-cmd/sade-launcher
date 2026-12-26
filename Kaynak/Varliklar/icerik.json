@@ -1,0 +1,1985 @@
+{
+ "kapi": [
+  {
+   "sure": 81,
+   "no": 26,
+   "son": 26,
+   "ar": "فَاَيْنَ تَذْهَبُونَ",
+   "meal": "Öyleyse nereye gidiyorsunuz?",
+   "kaynak": "Tekvîr 26",
+   "aciklama": ""
+  },
+  {
+   "sure": 89,
+   "no": 28,
+   "son": 28,
+   "ar": "اِرْجِعٖٓي اِلٰى رَبِّكِ رَاضِيَةً مَرْضِيَّةً",
+   "meal": "Sen O'ndan razı, O senden razı olarak\nRabbine dön.",
+   "kaynak": "Fecr 28",
+   "aciklama": ""
+  },
+  {
+   "sure": 75,
+   "no": 20,
+   "son": 21,
+   "ar": "كَلَّا بَلْ تُحِبُّونَ الْعَاجِلَةَۙ وَتَذَرُونَ الْاٰخِرَةَ",
+   "meal": "Hayır! Siz çabucak geçen dünyayı seviyor,\nahireti bırakıyorsunuz.",
+   "kaynak": "Kıyâme 20-21",
+   "aciklama": ""
+  },
+  {
+   "sure": 57,
+   "no": 16,
+   "son": 16,
+   "ar": "اَلَمْ يَاْنِ لِلَّذٖينَ اٰمَنُٓوا اَنْ تَخْشَعَ قُلُوبُهُمْ لِذِكْرِ اللّٰهِ",
+   "meal": "İman edenlerin kalplerinin Allah'ı anmakla ürpereceği zaman\nhâlâ gelmedi mi?",
+   "kaynak": "Hadîd 16",
+   "aciklama": ""
+  },
+  {
+   "sure": 51,
+   "no": 56,
+   "son": 56,
+   "ar": "وَمَا خَلَقْتُ الْجِنَّ وَالْاِنْسَ اِلَّا لِيَعْبُدُونِ",
+   "meal": "Ben cinleri ve insanları ancak bana kulluk etsinler diye yarattım.",
+   "kaynak": "Zâriyât 56",
+   "aciklama": ""
+  },
+  {
+   "sure": 23,
+   "no": 115,
+   "son": 115,
+   "ar": "اَفَحَسِبْتُمْ اَنَّمَا خَلَقْنَاكُمْ عَبَثًا وَاَنَّكُمْ اِلَيْنَا لَا تُرْجَعُونَ",
+   "meal": "Sizi boş yere yarattığımızı ve bize döndürülmeyeceğinizi mi sandınız?",
+   "kaynak": "Mü'minûn 115",
+   "aciklama": ""
+  },
+  {
+   "sure": 59,
+   "no": 18,
+   "son": 18,
+   "ar": "وَلْتَنْظُرْ نَفْسٌ مَا قَدَّمَتْ لِغَدٍ",
+   "meal": "Herkes, yarına ne hazırladığına baksın.",
+   "kaynak": "Haşr 18",
+   "aciklama": ""
+  },
+  {
+   "sure": 6,
+   "no": 162,
+   "son": 162,
+   "ar": "اِنَّ صَلَاتٖي وَنُسُكٖي وَمَحْيَايَ وَمَمَاتٖي لِلّٰهِ رَبِّ الْعَالَمٖينَ",
+   "meal": "Şüphesiz benim namazım, ibadetim, hayatım ve ölümüm\nâlemlerin Rabbi Allah içindir.",
+   "kaynak": "En'âm 162",
+   "aciklama": ""
+  },
+  {
+   "sure": 87,
+   "no": 17,
+   "son": 17,
+   "ar": "وَالْاٰخِرَةُ خَيْرٌ وَاَبْقٰى",
+   "meal": "Oysa ahiret daha hayırlı ve daha kalıcıdır.",
+   "kaynak": "A'lâ 17",
+   "aciklama": ""
+  },
+  {
+   "sure": 20,
+   "no": 124,
+   "son": 124,
+   "ar": "وَمَنْ اَعْرَضَ عَنْ ذِكْرٖي فَاِنَّ لَهُ مَعٖيشَةً ضَنْكًا",
+   "meal": "Kim beni anmaktan yüz çevirirse, şüphesiz onun sıkıntılı bir hayatı olur.",
+   "kaynak": "Tâhâ 124",
+   "aciklama": ""
+  },
+  {
+   "sure": 29,
+   "no": 69,
+   "son": 69,
+   "ar": "وَالَّذٖينَ جَاهَدُوا فٖينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا",
+   "meal": "Bizim uğrumuzda çabalayanları elbette yollarımıza ulaştırırız.",
+   "kaynak": "Ankebût 69",
+   "aciklama": ""
+  },
+  {
+   "sure": 82,
+   "no": 6,
+   "son": 6,
+   "ar": "يَٓا اَيُّهَا الْاِنْسَانُ مَا غَرَّكَ بِرَبِّكَ الْكَرٖيمِ",
+   "meal": "Ey insan! İhsanı bol Rabbine karşı seni aldatan nedir?",
+   "kaynak": "İnfitâr 6",
+   "aciklama": ""
+  },
+  {
+   "sure": 51,
+   "no": 50,
+   "son": 50,
+   "ar": "فَفِرُّٓوا اِلَى اللّٰهِ",
+   "meal": "O hâlde Allah'a koşun.",
+   "kaynak": "Zâriyât 50",
+   "aciklama": ""
+  },
+  {
+   "sure": 21,
+   "no": 1,
+   "son": 1,
+   "ar": "اِقْتَرَبَ لِلنَّاسِ حِسَابُهُمْ وَهُمْ فٖي غَفْلَةٍ مُعْرِضُونَ",
+   "meal": "İnsanların hesaba çekilecekleri gün yaklaştı.\nOnlar ise gaflet içinde yüz çeviriyorlar.",
+   "kaynak": "Enbiyâ 1",
+   "aciklama": ""
+  },
+  {
+   "sure": 102,
+   "no": 1,
+   "son": 2,
+   "ar": "اَلْهٰيكُمُ التَّكَاثُرُۙ حَتّٰى زُرْتُمُ الْمَقَابِرَ",
+   "meal": "Çokluk yarışı sizi oyaladı,\nta kabirlere varıncaya kadar.",
+   "kaynak": "Tekâsür 1-2",
+   "aciklama": ""
+  },
+  {
+   "sure": 29,
+   "no": 64,
+   "son": 64,
+   "ar": "وَمَا هٰذِهِ الْحَيٰوةُ الدُّنْيَٓا اِلَّا لَهْوٌ وَلَعِبٌۜ وَاِنَّ الدَّارَ الْاٰخِرَةَ لَهِيَ الْحَيَوَانُۢ",
+   "meal": "Bu dünya hayatı ancak bir eğlence ve oyundan ibarettir.\nAhiret yurduna gelince, işte asıl hayat odur.",
+   "kaynak": "Ankebût 64",
+   "aciklama": ""
+  },
+  {
+   "sure": 55,
+   "no": 26,
+   "son": 27,
+   "ar": "كُلُّ مَنْ عَلَيْهَا فَانٍۚ وَيَبْقٰى وَجْهُ رَبِّكَ ذُو الْجَلَالِ وَالْاِكْرَامِ",
+   "meal": "Yeryüzünde bulunan herkes fânidir.\nYalnız azamet ve ikram sahibi Rabbinin zatı bâki kalacaktır.",
+   "kaynak": "Rahmân 26-27",
+   "aciklama": ""
+  },
+  {
+   "sure": 35,
+   "no": 15,
+   "son": 15,
+   "ar": "يَٓا اَيُّهَا النَّاسُ اَنْتُمُ الْفُقَرَٓاءُ اِلَى اللّٰهِ",
+   "meal": "Ey insanlar! Allah'a muhtaç olan sizsiniz.",
+   "kaynak": "Fâtır 15",
+   "aciklama": ""
+  },
+  {
+   "sure": 9,
+   "no": 38,
+   "son": 38,
+   "ar": "اَرَضٖيتُمْ بِالْحَيٰوةِ الدُّنْيَا مِنَ الْاٰخِرَةِ",
+   "meal": "Ahiretten vazgeçip dünya hayatına mı razı oldunuz?",
+   "kaynak": "Tevbe 38",
+   "aciklama": ""
+  },
+  {
+   "sure": 35,
+   "no": 5,
+   "son": 5,
+   "ar": "فَلَا تَغُرَّنَّكُمُ الْحَيٰوةُ الدُّنْيَا",
+   "meal": "Sakın dünya hayatı sizi aldatmasın.",
+   "kaynak": "Fâtır 5",
+   "aciklama": ""
+  },
+  {
+   "sure": 24,
+   "no": 22,
+   "son": 22,
+   "ar": "اَلَا تُحِبُّونَ اَنْ يَغْفِرَ اللّٰهُ لَكُمْ",
+   "meal": "Allah'ın sizi bağışlamasını istemez misiniz?",
+   "kaynak": "Nûr 22",
+   "aciklama": ""
+  },
+  {
+   "sure": 28,
+   "no": 88,
+   "son": 88,
+   "ar": "كُلُّ شَيْءٍ هَالِكٌ اِلَّا وَجْهَهُۜ لَهُ الْحُكْمُ وَاِلَيْهِ تُرْجَعُونَ",
+   "meal": "O'nun zatından başka her şey yok olacaktır.\nHüküm O'nundur ve O'na döndürüleceksiniz.",
+   "kaynak": "Kasas 88",
+   "aciklama": ""
+  }
+ ],
+ "gecen": [
+  {
+   "sure": 94,
+   "no": 1,
+   "son": 1,
+   "ar": "اَلَمْ نَشْرَحْ لَكَ صَدْرَكَ",
+   "meal": "Biz senin göğsünü açıp genişletmedik mi?",
+   "kaynak": "İnşirah 1",
+   "aciklama": ""
+  },
+  {
+   "sure": 94,
+   "no": 2,
+   "son": 3,
+   "ar": "وَوَضَعْنَا عَنْكَ وِزْرَكَۙ اَلَّذٖٓي اَنْقَضَ ظَهْرَكَ",
+   "meal": "Belini büken yükünü üzerinden almadık mı?",
+   "kaynak": "İnşirah 2-3",
+   "aciklama": ""
+  },
+  {
+   "sure": 94,
+   "no": 4,
+   "son": 4,
+   "ar": "وَرَفَعْنَا لَكَ ذِكْرَكَ",
+   "meal": "Senin şanını yüceltmedik mi?",
+   "kaynak": "İnşirah 4",
+   "aciklama": ""
+  },
+  {
+   "sure": 94,
+   "no": 5,
+   "son": 5,
+   "ar": "فَاِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "meal": "Elbette zorlukla beraber bir kolaylık vardır.",
+   "kaynak": "İnşirah 5",
+   "aciklama": ""
+  },
+  {
+   "sure": 94,
+   "no": 6,
+   "son": 6,
+   "ar": "اِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "meal": "Şüphesiz ki zorlukla beraber bir kolaylık vardır.",
+   "kaynak": "İnşirah 6",
+   "aciklama": ""
+  },
+  {
+   "sure": 93,
+   "no": 3,
+   "son": 3,
+   "ar": "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلٰى",
+   "meal": "Rabbin seni bırakmadı, sana darılmadı da.",
+   "kaynak": "Duhâ 3",
+   "aciklama": ""
+  },
+  {
+   "sure": 93,
+   "no": 5,
+   "son": 5,
+   "ar": "وَلَسَوْفَ يُعْطٖيكَ رَبُّكَ فَتَرْضٰى",
+   "meal": "Şüphesiz Rabbin sana verecek, sen de razı olacaksın.",
+   "kaynak": "Duhâ 5",
+   "aciklama": ""
+  },
+  {
+   "sure": 2,
+   "no": 186,
+   "son": 186,
+   "ar": "وَاِذَا سَاَلَكَ عِبَادٖي عَنّٖي فَاِنّٖي قَرٖيبٌۜ اُجٖيبُ دَعْوَةَ الدَّاعِ اِذَا دَعَانِ",
+   "meal": "Kullarım sana beni sorarsa, şüphesiz ben çok yakınım.\nBana dua edenin duasına karşılık veririm.",
+   "kaynak": "Bakara 186",
+   "aciklama": ""
+  },
+  {
+   "sure": 50,
+   "no": 16,
+   "son": 16,
+   "ar": "وَنَحْنُ اَقْرَبُ اِلَيْهِ مِنْ حَبْلِ الْوَرٖيدِ",
+   "meal": "Biz ona şah damarından daha yakınız.",
+   "kaynak": "Kâf 16",
+   "aciklama": ""
+  },
+  {
+   "sure": 57,
+   "no": 4,
+   "son": 4,
+   "ar": "وَهُوَ مَعَكُمْ اَيْنَ مَا كُنْتُمْ",
+   "meal": "Nerede olursanız olun, O sizinle beraberdir.",
+   "kaynak": "Hadîd 4",
+   "aciklama": ""
+  },
+  {
+   "sure": 2,
+   "no": 222,
+   "son": 222,
+   "ar": "اِنَّ اللّٰهَ يُحِبُّ التَّوَّابٖينَ وَيُحِبُّ الْمُتَطَهِّرٖينَ",
+   "meal": "Şüphesiz Allah çok tövbe edenleri sever, temizlenenleri de sever.",
+   "kaynak": "Bakara 222",
+   "aciklama": ""
+  },
+  {
+   "sure": 11,
+   "no": 90,
+   "son": 90,
+   "ar": "اِنَّ رَبّٖي رَحٖيمٌ وَدُودٌ",
+   "meal": "Şüphesiz Rabbim çok merhametlidir, çok sever.",
+   "kaynak": "Hûd 90",
+   "aciklama": ""
+  },
+  {
+   "sure": 53,
+   "no": 39,
+   "son": 39,
+   "ar": "وَاَنْ لَيْسَ لِلْاِنْسَانِ اِلَّا مَا سَعٰى",
+   "meal": "İnsan için ancak çalıştığının karşılığı vardır.",
+   "kaynak": "Necm 39",
+   "aciklama": ""
+  },
+  {
+   "sure": 17,
+   "no": 70,
+   "son": 70,
+   "ar": "وَلَقَدْ كَرَّمْنَا بَنٖٓي اٰدَمَ",
+   "meal": "Andolsun, biz insanoğlunu şerefli kıldık.",
+   "kaynak": "İsrâ 70",
+   "aciklama": ""
+  },
+  {
+   "sure": 2,
+   "no": 115,
+   "son": 115,
+   "ar": "فَاَيْنَمَا تُوَلُّوا فَثَمَّ وَجْهُ اللّٰهِ",
+   "meal": "Nereye dönerseniz Allah'ın yüzü (zatı) oradadır.",
+   "kaynak": "Bakara 115",
+   "aciklama": ""
+  },
+  {
+   "sure": 6,
+   "no": 59,
+   "son": 59,
+   "ar": "وَمَا تَسْقُطُ مِنْ وَرَقَةٍ اِلَّا يَعْلَمُهَا",
+   "meal": "O'nun bilgisi dışında bir yaprak bile düşmez.",
+   "kaynak": "En'âm 59",
+   "aciklama": ""
+  },
+  {
+   "sure": 13,
+   "no": 28,
+   "son": 28,
+   "ar": "اَلَا بِذِكْرِ اللّٰهِ تَطْمَئِنُّ الْقُلُوبُ",
+   "meal": "Bilin ki kalpler ancak Allah'ı anmakla huzur bulur.",
+   "kaynak": "Ra'd 28",
+   "aciklama": ""
+  }
+ ],
+ "hal": [
+  {
+   "k": "daralmis",
+   "ad": "Daralmış",
+   "ayet": [
+    {
+     "sure": 94,
+     "no": 1,
+     "son": 4,
+     "ar": "اَلَمْ نَشْرَحْ لَكَ صَدْرَكَۙ وَوَضَعْنَا عَنْكَ وِزْرَكَۙ اَلَّذٖٓي اَنْقَضَ ظَهْرَكَۙ وَرَفَعْنَا لَكَ ذِكْرَكَ",
+     "meal": "Biz senin göğsünü açıp genişletmedik mi? Belini büken yükünü üzerinden almadık mı? Senin şanını yüceltmedik mi?",
+     "kaynak": "İnşirah 1-4",
+     "aciklama": "Mekke'nin en ağır yıllarında, Peygamberimiz'i ﷺ teselli için indi."
+    },
+    {
+     "sure": 93,
+     "no": 1,
+     "son": 3,
+     "ar": "وَالضُّحٰىۙ وَالَّيْلِ اِذَا سَجٰىۙ مَا وَدَّعَكَ رَبُّكَ وَمَا قَلٰى",
+     "meal": "Andolsun kuşluk vaktine ve sükûna erdiğinde geceye: Rabbin seni bırakmadı, sana darılmadı da.",
+     "kaynak": "Duhâ 1-3",
+     "aciklama": "Vahiy bir süre kesilmiş, müşrikler \"Rabbin seni terk etti\" demişti. (Buhârî, Tefsîr 93; Müslim, Cihâd 114)"
+    },
+    {
+     "sure": 15,
+     "no": 97,
+     "son": 98,
+     "ar": "وَلَقَدْ نَعْلَمُ اَنَّكَ يَضٖيقُ صَدْرُكَ بِمَا يَقُولُونَۙ فَسَبِّحْ بِحَمْدِ رَبِّكَ وَكُنْ مِنَ السَّاجِدٖينَ",
+     "meal": "Andolsun, söyledikleri yüzünden göğsünün daraldığını biliyoruz. Sen Rabbini hamd ile tesbih et ve secde edenlerden ol.",
+     "kaynak": "Hicr 97-98",
+     "aciklama": "Alaya alınan Peygamberimiz'e ﷺ verilen çare: zikir ve secde."
+    },
+    {
+     "sure": 74,
+     "no": 1,
+     "son": 3,
+     "ar": "يَٓا اَيُّهَا الْمُدَّثِّرُۙ قُمْ فَاَنْذِرْۙ وَرَبَّكَ فَكَبِّرْ",
+     "meal": "Ey örtüsüne bürünen! Kalk ve uyar. Rabbini yücelt.",
+     "kaynak": "Müddessir 1-3",
+     "aciklama": "İlk vahyin sarsıntısıyla evine dönüp \"Beni örtün\" dediğinde. (Buhârî, Bed'ü'l-vahy 3; Müslim, Îmân 255)"
+    },
+    {
+     "sure": 73,
+     "no": 1,
+     "son": 2,
+     "ar": "يَٓا اَيُّهَا الْمُزَّمِّلُۙ قُمِ الَّيْلَ اِلَّا قَلٖيلًا",
+     "meal": "Ey örtünüp bürünen! Birazı hariç, geceleyin kalk namaz kıl.",
+     "kaynak": "Müzzemmil 1-2",
+     "aciklama": "Ağır bir yük gelirken ilk hazırlık gece namazıydı."
+    },
+    {
+     "sure": 52,
+     "no": 48,
+     "son": 48,
+     "ar": "وَاصْبِرْ لِحُكْمِ رَبِّكَ فَاِنَّكَ بِاَعْيُنِنَا",
+     "meal": "Rabbinin hükmüne sabret; şüphesiz sen gözümüzün önündesin.",
+     "kaynak": "Tûr 48",
+     "aciklama": ""
+    },
+    {
+     "sure": 2,
+     "no": 214,
+     "son": 214,
+     "ar": "مَتٰى نَصْرُ اللّٰهِۜ اَلَٓا اِنَّ نَصْرَ اللّٰهِ قَرٖيبٌ",
+     "meal": "\"Allah'ın yardımı ne zaman?\" dediler. Bilin ki Allah'ın yardımı şüphesiz yakındır.",
+     "kaynak": "Bakara 214",
+     "aciklama": "Önceki müminler de sarsılmış, peygamberleriyle birlikte bunu sormuşlardı."
+    },
+    {
+     "sure": 3,
+     "no": 139,
+     "son": 139,
+     "ar": "وَلَا تَهِنُوا وَلَا تَحْزَنُوا وَاَنْتُمُ الْاَعْلَوْنَ اِنْ كُنْتُمْ مُؤْمِنٖينَ",
+     "meal": "Gevşemeyin, üzülmeyin. İnanmışsanız, üstün olan sizsiniz.",
+     "kaynak": "Âl-i İmrân 139",
+     "aciklama": "Uhud'da yetmiş şehit verildikten sonra indi."
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "Peygamberimiz ﷺ sıkıntılı bir işle karşılaşınca namaz kılardı.",
+     "kaynak": "Ebû Dâvûd, Tatavvu 22 (1319)"
+    },
+    {
+     "metin": "Bil ki zafer sabırla, ferahlık sıkıntıyla, kolaylık da zorlukla beraberdir.",
+     "kaynak": "Ahmed b. Hanbel, Müsned, I, 307"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "Secde et; söyleyecek söz bulamasan da kal",
+     "iste": ""
+    },
+    {
+     "ad": "Gece kalk, iki rekât kıl",
+     "iste": ""
+    },
+    {
+     "ad": "Rabbini an: beş dakika otur",
+     "iste": "otur"
+    },
+    {
+     "ad": "Derdini O'na aç",
+     "iste": "dua"
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Sıkıntı anında",
+     "okunus": "Lâ ilâhe illallâhü'l-azîmü'l-halîm. Lâ ilâhe illallâhü rabbü'l-arşi'l-azîm. Lâ ilâhe illallâhü rabbü's-semâvâti ve rabbü'l-ardı ve rabbü'l-arşi'l-kerîm.",
+     "anlam": "Azîm ve halîm olan Allah'tan başka ilah yoktur. Büyük arşın Rabbi Allah'tan başka ilah yoktur. Göklerin Rabbi, yerin Rabbi ve kerîm arşın Rabbi Allah'tan başka ilah yoktur.",
+     "kaynak": "Buhârî, Daavât 27; Müslim, Zikir 83",
+     "ar": "لَا إِلٰهَ إِلَّا اللّٰهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلٰهَ إِلَّا اللّٰهُ رَبُّ الْعَرْشِ الْعَظِيمِ، لَا إِلٰهَ إِلَّا اللّٰهُ رَبُّ السَّمَاوَاتِ وَرَبُّ الْأَرْضِ وَرَبُّ الْعَرْشِ الْكَرِيمِ"
+    },
+    {
+     "ad": "Hz. Yûnus'un duası",
+     "okunus": "Lâ ilâhe illâ ente sübhâneke innî küntü mine'z-zâlimîn.",
+     "anlam": "Senden başka ilah yoktur. Seni tenzih ederim. Ben gerçekten zalimlerden oldum. Bununla dua eden Müslümanın duası kabul olunur.",
+     "kaynak": "Enbiyâ 21:87; Tirmizî, Daavât 81",
+     "ar": "لَا إِلٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ"
+    },
+    {
+     "ad": "Beni nefsime bırakma",
+     "okunus": "Allâhümme rahmeteke ercû, fe lâ tekilnî ilâ nefsî tarfete ayn, ve aslih lî şe'nî küllehû, lâ ilâhe illâ ente.",
+     "anlam": "Allah'ım! Rahmetini umarım; beni göz açıp kapayıncaya kadar bile nefsime bırakma, bütün işlerimi düzelt. Senden başka ilah yoktur.",
+     "kaynak": "Ebû Dâvûd, Edeb 110",
+     "ar": "اللّٰهُمَّ رَحْمَتَكَ أَرْجُو، فَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ، وَأَصْلِحْ لِي شَأْنِي كُلَّهُ، لَا إِلٰهَ إِلَّا أَنْتَ"
+    }
+   ],
+   "zikir": "Yâ Hayyu yâ Kayyûm, bi-rahmetike estağîs"
+  },
+  {
+   "k": "huzursuz",
+   "ad": "Huzursuz",
+   "ayet": [
+    {
+     "sure": 13,
+     "no": 28,
+     "son": 28,
+     "ar": "اَلَا بِذِكْرِ اللّٰهِ تَطْمَئِنُّ الْقُلُوبُ",
+     "meal": "Bilin ki kalpler ancak Allah'ı anmakla huzur bulur.",
+     "kaynak": "Ra'd 28",
+     "aciklama": ""
+    },
+    {
+     "sure": 48,
+     "no": 4,
+     "son": 4,
+     "ar": "هُوَ الَّذٖٓي اَنْزَلَ السَّكٖينَةَ فٖي قُلُوبِ الْمُؤْمِنٖينَ لِيَزْدَادُٓوا اٖيمَانًا مَعَ اٖيمَانِهِمْ",
+     "meal": "İmanlarına iman katsınlar diye müminlerin kalplerine huzur ve güven indiren O'dur.",
+     "kaynak": "Fetih 4",
+     "aciklama": ""
+    },
+    {
+     "sure": 94,
+     "no": 6,
+     "son": 6,
+     "ar": "اِنَّ مَعَ الْعُسْرِ يُسْرًا",
+     "meal": "Şüphesiz ki zorlukla beraber bir kolaylık vardır.",
+     "kaynak": "İnşirah 6",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "Peygamberimiz ﷺ sıkıntılı bir işle karşılaşınca namaz kılardı.",
+     "kaynak": "Ebû Dâvûd, Tatavvu 22 (1319)"
+    },
+    {
+     "metin": "Rabbini anan ile anmayanın durumu, diri ile ölünün durumu gibidir.",
+     "kaynak": "Buhârî, Daavât 66 (6407)"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "Abdest al, iki rekât namaz kıl",
+     "iste": ""
+    },
+    {
+     "ad": "Secdede kal; acele etme, içinden geçeni söyle",
+     "iste": ""
+    },
+    {
+     "ad": "Beş dakika otur, yalnız O'nu an",
+     "iste": "otur"
+    },
+    {
+     "ad": "İçini Rabbine yaz",
+     "iste": "yaz"
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Kalp sebatı",
+     "okunus": "Yâ mukallibe'l-kulûb, sebbit kalbî alâ dînik.",
+     "anlam": "Ey kalpleri çeviren Allah'ım! Kalbimi dinin üzere sabit kıl.",
+     "kaynak": "Tirmizî, Kader 7 (2140)",
+     "ar": "يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ"
+    },
+    {
+     "ad": "Tasa ve üzüntüden sığınma",
+     "okunus": "Allâhümme innî e'ûzü bike mine'l-hemmi ve'l-hazen, ve'l-aczi ve'l-kesel, ve'l-buhli ve'l-cübn, ve dale'i'd-deyni ve ğalebeti'r-ricâl.",
+     "anlam": "Allah'ım! Tasadan ve üzüntüden, acizlikten ve tembellikten, cimrilikten ve korkaklıktan, borç yükünden ve insanların baskısından sana sığınırım.",
+     "kaynak": "Buhârî, Daavât 36 (6369)",
+     "ar": "اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ"
+    }
+   ],
+   "zikir": "Lâ ilâhe illallâh"
+  },
+  {
+   "k": "yorgun",
+   "ad": "Yorgun",
+   "ayet": [
+    {
+     "sure": 2,
+     "no": 286,
+     "son": 286,
+     "ar": "لَا يُكَلِّفُ اللّٰهُ نَفْسًا اِلَّا وُسْعَهَا",
+     "meal": "Allah kimseye gücünün yettiğinden fazlasını yüklemez.",
+     "kaynak": "Bakara 286",
+     "aciklama": ""
+    },
+    {
+     "sure": 94,
+     "no": 5,
+     "son": 5,
+     "ar": "فَاِنَّ مَعَ الْعُسْرِ يُسْرًا",
+     "meal": "Elbette zorlukla beraber bir kolaylık vardır.",
+     "kaynak": "İnşirah 5",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "Din kolaylıktır.",
+     "kaynak": "Buhârî, Îmân 29 (39)"
+    },
+    {
+     "metin": "Amellerin Allah'a en sevimlisi, az da olsa devamlı olanıdır.",
+     "kaynak": "Buhârî, Rikâk 18; Müslim, Müsâfirîn 216"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "Bugün bir işi eksilt; yarına kalması günah değil",
+     "iste": ""
+    },
+    {
+     "ad": "Yatarken 33 sübhânallah, 33 elhamdülillah, 34 Allahu ekber",
+     "iste": ""
+    },
+    {
+     "ad": "Gözünü kapat, dinle",
+     "iste": "dinle"
+    },
+    {
+     "ad": "Erken yat; sabah namazı seni dinlendirsin",
+     "iste": ""
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Tasa ve üzüntüden sığınma",
+     "okunus": "Allâhümme innî e'ûzü bike mine'l-hemmi ve'l-hazen, ve'l-aczi ve'l-kesel, ve'l-buhli ve'l-cübn, ve dale'i'd-deyni ve ğalebeti'r-ricâl.",
+     "anlam": "Allah'ım! Tasadan ve üzüntüden, acizlikten ve tembellikten, cimrilikten ve korkaklıktan, borç yükünden ve insanların baskısından sana sığınırım.",
+     "kaynak": "Buhârî, Daavât 36 (6369)",
+     "ar": "اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ"
+    },
+    {
+     "ad": "Hz. Fâtıma tesbihi",
+     "okunus": "33 sübhânallah, 33 elhamdülillah, 34 Allâhu ekber.",
+     "anlam": "Bu, sizin için bir hizmetçiden daha hayırlıdır.",
+     "kaynak": "Buhârî, Nafakât 7; Müslim, Zikir 80",
+     "ar": "سُبْحَانَ اللّٰهِ ٣٣ · الْحَمْدُ لِلّٰهِ ٣٣ · اللّٰهُ أَكْبَرُ ٣٤"
+    }
+   ],
+   "zikir": "Lâ havle ve lâ kuvvete illâ billâh"
+  },
+  {
+   "k": "yalniz",
+   "ad": "Yalnız",
+   "ayet": [
+    {
+     "sure": 2,
+     "no": 186,
+     "son": 186,
+     "ar": "وَاِذَا سَاَلَكَ عِبَادٖي عَنّٖي فَاِنّٖي قَرٖيبٌ",
+     "meal": "Kullarım sana beni sorarsa, şüphesiz ben çok yakınım.",
+     "kaynak": "Bakara 186",
+     "aciklama": ""
+    },
+    {
+     "sure": 50,
+     "no": 16,
+     "son": 16,
+     "ar": "وَنَحْنُ اَقْرَبُ اِلَيْهِ مِنْ حَبْلِ الْوَرٖيدِ",
+     "meal": "Biz ona şah damarından daha yakınız.",
+     "kaynak": "Kâf 16",
+     "aciklama": ""
+    },
+    {
+     "sure": 57,
+     "no": 4,
+     "son": 4,
+     "ar": "وَهُوَ مَعَكُمْ اَيْنَ مَا كُنْتُمْ",
+     "meal": "Nerede olursanız olun, O sizinle beraberdir.",
+     "kaynak": "Hadîd 4",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "Allah buyurur: Kulum beni andığında ben onunla beraberim.",
+     "kaynak": "Buhârî, Tevhîd 15 (7405); Müslim, Zikir 2 (2675)"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "O'nunla konuş; kelimelerin düzgün olması gerekmez",
+     "iste": "dua"
+    },
+    {
+     "ad": "Bir dostunu ara, sesini duy",
+     "iste": "ara"
+    },
+    {
+     "ad": "Bugün bir vakti camide, cemaatle kıl",
+     "iste": ""
+    },
+    {
+     "ad": "Rabbine yaz",
+     "iste": "yaz"
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Senin sevgini isterim",
+     "okunus": "Allâhümme innî es'elüke hubbek, ve hubbe men yuhibbük, ve'l-amele'llezî yübelliğunî hubbek.",
+     "anlam": "Allah'ım! Senden sevgini, seni sevenlerin sevgisini ve beni senin sevgine ulaştıracak ameli isterim.",
+     "kaynak": "Tirmizî, Daavât 73 (3490)",
+     "ar": "اللّٰهُمَّ إِنِّي أَسْأَلُكَ حُبَّكَ، وَحُبَّ مَنْ يُحِبُّكَ، وَالْعَمَلَ الَّذِي يُبَلِّغُنِي حُبَّكَ"
+    },
+    {
+     "ad": "Beni nefsime bırakma",
+     "okunus": "Allâhümme rahmeteke ercû, fe lâ tekilnî ilâ nefsî tarfete ayn, ve aslih lî şe'nî küllehû, lâ ilâhe illâ ente.",
+     "anlam": "Allah'ım! Rahmetini umarım; beni göz açıp kapayıncaya kadar bile nefsime bırakma, bütün işlerimi düzelt. Senden başka ilah yoktur.",
+     "kaynak": "Ebû Dâvûd, Edeb 110",
+     "ar": "اللّٰهُمَّ رَحْمَتَكَ أَرْجُو، فَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ، وَأَصْلِحْ لِي شَأْنِي كُلَّهُ، لَا إِلٰهَ إِلَّا أَنْتَ"
+    }
+   ],
+   "zikir": "Salavat"
+  },
+  {
+   "k": "uzgun",
+   "ad": "Üzgün",
+   "ayet": [
+    {
+     "sure": 93,
+     "no": 3,
+     "son": 3,
+     "ar": "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلٰى",
+     "meal": "Rabbin seni bırakmadı, sana darılmadı da.",
+     "kaynak": "Duhâ 3",
+     "aciklama": ""
+    },
+    {
+     "sure": 93,
+     "no": 5,
+     "son": 5,
+     "ar": "وَلَسَوْفَ يُعْطٖيكَ رَبُّكَ فَتَرْضٰى",
+     "meal": "Şüphesiz Rabbin sana verecek, sen de razı olacaksın.",
+     "kaynak": "Duhâ 5",
+     "aciklama": ""
+    },
+    {
+     "sure": 9,
+     "no": 40,
+     "son": 40,
+     "ar": "لَا تَحْزَنْ اِنَّ اللّٰهَ مَعَنَا",
+     "meal": "Üzülme, şüphesiz Allah bizimle beraberdir.",
+     "kaynak": "Tevbe 40",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "Müminin işine şaşılır: her hâli hayırdır. Sevinirse şükreder, darlığa düşerse sabreder; ikisi de onun için hayırdır.",
+     "kaynak": "Müslim, Zühd 64 (2999)"
+    },
+    {
+     "metin": "Müslümana dokunan yorgunluk, hastalık, keder, hatta ayağına batan diken bile günahlarına kefaret olur.",
+     "kaynak": "Buhârî, Merdâ 1 (5641); Müslim, Birr 52"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "Ağlamak ayıp değil. Secdede ağla",
+     "iste": ""
+    },
+    {
+     "ad": "Derdini Rabbine aç",
+     "iste": "dua"
+    },
+    {
+     "ad": "Güvendiğin birine anlat",
+     "iste": "ara"
+    },
+    {
+     "ad": "Beş dakika otur",
+     "iste": "otur"
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Hüzün ve keder",
+     "okunus": "Allâhümme innî abdük, ibnü abdik, ibnü emetik, nâsıyetî bi-yedik, mâdın fiyye hukmük, adlün fiyye kadâük. Es'elüke bi-külli'smin hüve lek… en tec'ale'l-Kur'âne rabîa kalbî, ve nûra sadrî, ve celâe huznî, ve zehâbe hammî.",
+     "anlam": "Allah'ım! Ben senin kulunum, kulunun ve cariyenin oğluyum; perçemim senin elindedir, hakkımdaki hükmün geçerlidir, kaderin adalettir. Sana ait her isimle istiyorum: Kur'an'ı kalbimin baharı, göğsümün nuru, hüznümün cilası ve kederimin gidericisi kıl.",
+     "kaynak": "Ahmed b. Hanbel, Müsned",
+     "ar": "اللّٰهُمَّ إِنِّي عَبْدُكَ، ابْنُ عَبْدِكَ، ابْنُ أَمَتِكَ، نَاصِيَتِي بِيَدِكَ، مَاضٍ فِيَّ حُكْمُكَ، عَدْلٌ فِيَّ قَضَاؤُكَ، أَسْأَلُكَ بِكُلِّ اسْمٍ هُوَ لَكَ… أَنْ تَجْعَلَ الْقُرْآنَ رَبِيعَ قَلْبِي، وَنُورَ صَدْرِي، وَجَلَاءَ حُزْنِي، وَذَهَابَ هَمِّي"
+    },
+    {
+     "ad": "Musibet anında",
+     "okunus": "İnnâ lillâhi ve innâ ileyhi râciûn. Allâhümme'cürnî fî musîbetî ve ahlif lî hayran minhâ.",
+     "anlam": "Biz Allah'a aidiz ve O'na döneceğiz. Allah'ım! Bu musibetimde bana ecir ver ve bana ondan daha hayırlısını ver.",
+     "kaynak": "Müslim, Cenâiz 4 (918)",
+     "ar": "إِنَّا لِلّٰهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ، اللّٰهُمَّ أْجُرْنِي فِي مُصِيبَتِي وَأَخْلِفْ لِي خَيْرًا مِنْهَا"
+    }
+   ],
+   "zikir": "Lâ ilâhe illâ ente sübhâneke innî küntü mine'z-zâlimîn"
+  },
+  {
+   "k": "kaygili",
+   "ad": "Kaygılı",
+   "ayet": [
+    {
+     "sure": 65,
+     "no": 3,
+     "son": 3,
+     "ar": "وَمَنْ يَتَوَكَّلْ عَلَى اللّٰهِ فَهُوَ حَسْبُهُ",
+     "meal": "Kim Allah'a dayanıp güvenirse, O ona yeter.",
+     "kaynak": "Talâk 3",
+     "aciklama": ""
+    },
+    {
+     "sure": 9,
+     "no": 51,
+     "son": 51,
+     "ar": "لَنْ يُصٖيبَنَٓا اِلَّا مَا كَتَبَ اللّٰهُ لَنَاۚ هُوَ مَوْلٰينَا",
+     "meal": "Allah'ın bizim için yazdığından başkası bize asla erişmez. O bizim mevlâmızdır.",
+     "kaynak": "Tevbe 51",
+     "aciklama": ""
+    },
+    {
+     "sure": 3,
+     "no": 173,
+     "son": 173,
+     "ar": "حَسْبُنَا اللّٰهُ وَنِعْمَ الْوَكٖيلُ",
+     "meal": "Allah bize yeter; O ne güzel vekildir.",
+     "kaynak": "Âl-i İmrân 173",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "Allah'ım! Kederden ve üzüntüden, âcizlikten ve tembellikten sana sığınırım.",
+     "kaynak": "Buhârî, Daavât 36 (6369)"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "\"Hasbünallâhu ve ni'mel vekîl\" de; anlamını düşünerek",
+     "iste": ""
+    },
+    {
+     "ad": "Elinden geleni yaz, gerisini O'na bırak",
+     "iste": "yaz"
+    },
+    {
+     "ad": "Kur'an'ı aç, bir sayfa oku",
+     "iste": "kuran"
+    },
+    {
+     "ad": "İki rekât namaz, sonra dua",
+     "iste": "dua"
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Hasbünallâh",
+     "okunus": "Hasbünallâhü ve ni'me'l-vekîl.",
+     "anlam": "Allah bize yeter, O ne güzel vekildir. (Hz. İbrahim ateşe atılırken ve Peygamberimiz tehdit edildiğinde böyle dedi.)",
+     "kaynak": "Âl-i İmrân 3:173; Buhârî, Tefsîr (Âl-i İmrân) 13",
+     "ar": "حَسْبُنَا اللّٰهُ وَنِعْمَ الْوَكِيلُ"
+    },
+    {
+     "ad": "Tasa ve üzüntüden sığınma",
+     "okunus": "Allâhümme innî e'ûzü bike mine'l-hemmi ve'l-hazen, ve'l-aczi ve'l-kesel, ve'l-buhli ve'l-cübn, ve dale'i'd-deyni ve ğalebeti'r-ricâl.",
+     "anlam": "Allah'ım! Tasadan ve üzüntüden, acizlikten ve tembellikten, cimrilikten ve korkaklıktan, borç yükünden ve insanların baskısından sana sığınırım.",
+     "kaynak": "Buhârî, Daavât 36 (6369)",
+     "ar": "اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ"
+    }
+   ],
+   "zikir": "Hasbünallâhu ve ni'me'l-vekîl"
+  },
+  {
+   "k": "pisman",
+   "ad": "Pişman",
+   "ayet": [
+    {
+     "sure": 39,
+     "no": 53,
+     "son": 53,
+     "ar": "لَا تَقْنَطُوا مِنْ رَحْمَةِ اللّٰهِ",
+     "meal": "Allah'ın rahmetinden ümit kesmeyin.",
+     "kaynak": "Zümer 53",
+     "aciklama": ""
+    },
+    {
+     "sure": 4,
+     "no": 110,
+     "son": 110,
+     "ar": "وَمَنْ يَعْمَلْ سُٓوءًا اَوْ يَظْلِمْ نَفْسَهُ ثُمَّ يَسْتَغْفِرِ اللّٰهَ يَجِدِ اللّٰهَ غَفُورًا رَحٖيمًا",
+     "meal": "Kim bir kötülük yapar ya da kendine yazık eder, sonra Allah'tan bağışlanma dilerse, Allah'ı çok bağışlayan ve merhamet eden bulur.",
+     "kaynak": "Nisâ 110",
+     "aciklama": ""
+    },
+    {
+     "sure": 25,
+     "no": 70,
+     "son": 70,
+     "ar": "فَاُو۬لٰٓئِكَ يُبَدِّلُ اللّٰهُ سَيِّـَٔاتِهِمْ حَسَنَاتٍ",
+     "meal": "Allah onların kötülüklerini iyiliğe çevirir.",
+     "kaynak": "Furkân 70",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "Âdemoğlunun her biri hata eder; hata edenlerin en hayırlısı tövbe edenlerdir.",
+     "kaynak": "Tirmizî, Kıyâmet 49 (2499)"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "Bırak, pişman ol, bir daha dönmemeye niyet et",
+     "iste": ""
+    },
+    {
+     "ad": "Abdest al, iki rekât tövbe namazı kıl",
+     "iste": ""
+    },
+    {
+     "ad": "Bağışlanma dile",
+     "iste": "otur"
+    },
+    {
+     "ad": "Kul hakkı varsa bugün helallik iste",
+     "iste": "ara"
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Seyyidü'l-istiğfâr",
+     "okunus": "Allâhümme ente rabbî, lâ ilâhe illâ ente, halaktenî ve ene abdük, ve ene alâ ahdike ve va'dike me'steta'tü. E'ûzü bike min şerri mâ sana'tü. Ebû'u leke bi-ni'metike aleyye ve ebû'u bi-zenbî, fağfirlî, fe innehû lâ yağfiru'z-zünûbe illâ ente.",
+     "anlam": "Allah'ım! Sen benim Rabbimsin, senden başka ilah yoktur. Beni sen yarattın, ben senin kulunum. Gücüm yettiğince sana verdiğim söz üzerindeyim. Yaptıklarımın şerrinden sana sığınırım. Nimetlerini ikrar eder, günahımı itiraf ederim. Beni bağışla; günahları ancak sen bağışlarsın.",
+     "kaynak": "Buhârî, Daavât 2 (6306): Yakînen inanarak gündüz söyleyip akşamdan önce ölen cennetliktir; gece söyleyen de öyle.",
+     "ar": "اللّٰهُمَّ أَنْتَ رَبِّي لَا إِلٰهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ وَأَبُوءُ بِذَنْبِي، فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ"
+    },
+    {
+     "ad": "Hz. Ebû Bekir'e öğrettiği",
+     "okunus": "Allâhümme innî zalemtü nefsî zulmen kesîrâ, ve lâ yağfiru'z-zünûbe illâ ente, fağfir lî mağfiraten min indik, verhamnî, inneke ente'l-ğafûru'r-rahîm.",
+     "anlam": "Allah'ım! Ben nefsime çok zulmettim; günahları ancak sen bağışlarsın. Katından bir bağışlama ile beni bağışla ve bana merhamet et; sen bağışlayan, merhamet edensin.",
+     "kaynak": "Buhârî, Ezân 149; Müslim, Zikir 48",
+     "ar": "اللّٰهُمَّ إِنِّي ظَلَمْتُ نَفْسِي ظُلْمًا كَثِيرًا، وَلَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ، فَاغْفِرْ لِي مَغْفِرَةً مِنْ عِنْدِكَ، وَارْحَمْنِي، إِنَّكَ أَنْتَ الْغَفُورُ الرَّحِيمُ"
+    },
+    {
+     "ad": "Hz. Âdem'in duası",
+     "okunus": "Rabbenâ zalemnâ enfüsenâ ve in lem tağfir lenâ ve terhamnâ le-nekûnenne mine'l-hâsirîn.",
+     "anlam": "Rabbimiz! Biz kendimize zulmettik. Bizi bağışlamaz ve bize merhamet etmezsen mutlaka kaybedenlerden oluruz.",
+     "kaynak": "A'râf 7:23",
+     "ar": "رَبَّنَا ظَلَمْنَا أَنْفُسَنَا وَإِنْ لَمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ"
+    }
+   ],
+   "zikir": "Rabbi'ğfir lî ve tüb aleyye inneke ente't-tevvâbü'r-rahîm"
+  },
+  {
+   "k": "daginik",
+   "ad": "Dağınık",
+   "ayet": [
+    {
+     "sure": 59,
+     "no": 18,
+     "son": 18,
+     "ar": "وَلْتَنْظُرْ نَفْسٌ مَا قَدَّمَتْ لِغَدٍ",
+     "meal": "Herkes, yarına ne hazırladığına baksın.",
+     "kaynak": "Haşr 18",
+     "aciklama": ""
+    },
+    {
+     "sure": 63,
+     "no": 9,
+     "son": 9,
+     "ar": "لَا تُلْهِكُمْ اَمْوَالُكُمْ وَلَٓا اَوْلَادُكُمْ عَنْ ذِكْرِ اللّٰهِ",
+     "meal": "Mallarınız ve çocuklarınız sizi Allah'ı anmaktan alıkoymasın.",
+     "kaynak": "Münâfikûn 9",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "İki nimet vardır ki insanların çoğu onda aldanır: sağlık ve boş vakit.",
+     "kaynak": "Buhârî, Rikâk 1 (6412)"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "Dur, bir şey düşün",
+     "iste": "dusun"
+    },
+    {
+     "ad": "Bugün için tek iş seç, gerisini yarına yaz",
+     "iste": "hedef"
+    },
+    {
+     "ad": "Telefonu başka odaya koy, yarım saat",
+     "iste": ""
+    },
+    {
+     "ad": "Bir sayfa Kur'an",
+     "iste": "kuran"
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Zikir, şükür, güzel ibadet",
+     "okunus": "Allâhümme e'innî alâ zikrike ve şükrike ve husni ibâdetik.",
+     "anlam": "Allah'ım! Seni anmak, sana şükretmek ve sana güzelce ibadet etmek için bana yardım et.",
+     "kaynak": "Ebû Dâvûd, Vitir 26; Nesâî, Sehv 60",
+     "ar": "اللّٰهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ"
+    },
+    {
+     "ad": "Faydasız ilimden sığınma",
+     "okunus": "Allâhümme innî e'ûzü bike min ilmin lâ yenfa', ve min kalbin lâ yahşa', ve min nefsin lâ teşba', ve min da'vetin lâ yüstecâbü lehâ.",
+     "anlam": "Allah'ım! Fayda vermeyen ilimden, huşû duymayan kalpten, doymayan nefisten ve kabul olunmayan duadan sana sığınırım.",
+     "kaynak": "Müslim, Zikir 73 (2722)",
+     "ar": "اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ عِلْمٍ لَا يَنْفَعُ، وَمِنْ قَلْبٍ لَا يَخْشَعُ، وَمِنْ نَفْسٍ لَا تَشْبَعُ، وَمِنْ دَعْوَةٍ لَا يُسْتَجَابُ لَهَا"
+    }
+   ],
+   "zikir": "Estağfirullah"
+  },
+  {
+   "k": "ofkeli",
+   "ad": "Öfkeli",
+   "ayet": [
+    {
+     "sure": 3,
+     "no": 134,
+     "son": 134,
+     "ar": "وَالْكَاظِمٖينَ الْغَيْظَ وَالْعَافٖينَ عَنِ النَّاسِۜ وَاللّٰهُ يُحِبُّ الْمُحْسِنٖينَ",
+     "meal": "Onlar öfkelerini yutar, insanları affederler. Allah iyilik edenleri sever.",
+     "kaynak": "Âl-i İmrân 134",
+     "aciklama": ""
+    },
+    {
+     "sure": 41,
+     "no": 34,
+     "son": 34,
+     "ar": "اِدْفَعْ بِالَّتٖي هِيَ اَحْسَنُ",
+     "meal": "Kötülüğü en güzel şekilde sav.",
+     "kaynak": "Fussilet 34",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "Biriniz öfkelendiğinde ayaktaysa otursun; geçmezse uzansın.",
+     "kaynak": "Ebû Dâvûd, Edeb 4 (4782)"
+    },
+    {
+     "metin": "Güçlü, güreşte yenen değil; öfkelendiğinde kendine sahip olandır.",
+     "kaynak": "Buhârî, Edeb 76 (6114); Müslim, Birr 107"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "Sus. Otur. Abdest al",
+     "iste": ""
+    },
+    {
+     "ad": "Mesajı şimdi gönderme; yaz, yarın bak",
+     "iste": "yaz"
+    },
+    {
+     "ad": "Onun için bir hayır dua et",
+     "iste": "dua"
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Öfkelenince",
+     "okunus": "E'ûzü billâhi mine'ş-şeytâni'r-racîm.",
+     "anlam": "Kovulmuş şeytandan Allah'a sığınırım. (Ayaktaysan otur.)",
+     "kaynak": "Buhârî, Edeb 76; Ebû Dâvûd, Edeb 4",
+     "ar": "أَعُوذُ بِاللّٰهِ مِنَ الشَّيْطَانِ الرَّجِيمِ"
+    },
+    {
+     "ad": "Hatalarımı bağışla",
+     "okunus": "Allâhümme'ğfir lî hatîetî ve cehlî, ve isrâfî fî emrî, ve mâ ente a'lemu bihî minnî.",
+     "anlam": "Allah'ım! Hatamı, cehaletimi, işimdeki aşırılığımı ve benden daha iyi bildiğin her şeyi bağışla.",
+     "kaynak": "Buhârî, Daavât 60; Müslim, Zikir 70",
+     "ar": "اللّٰهُمَّ اغْفِرْ لِي خَطِيئَتِي وَجَهْلِي، وَإِسْرَافِي فِي أَمْرِي، وَمَا أَنْتَ أَعْلَمُ بِهِ مِنِّي"
+    }
+   ],
+   "zikir": "Estağfirullah"
+  },
+  {
+   "k": "kararsiz",
+   "ad": "Kararsız",
+   "ayet": [
+    {
+     "sure": 3,
+     "no": 159,
+     "son": 159,
+     "ar": "فَاِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللّٰهِ",
+     "meal": "Karar verdiğin zaman da artık Allah'a dayan.",
+     "kaynak": "Âl-i İmrân 159",
+     "aciklama": ""
+    },
+    {
+     "sure": 2,
+     "no": 216,
+     "son": 216,
+     "ar": "وَعَسٰٓى اَنْ تَكْرَهُوا شَيْـًٔا وَهُوَ خَيْرٌ لَكُمْ",
+     "meal": "Hoşlanmadığınız bir şey sizin için hayırlı olabilir.",
+     "kaynak": "Bakara 216",
+     "aciklama": ""
+    },
+    {
+     "sure": 28,
+     "no": 24,
+     "son": 24,
+     "ar": "رَبِّ اِنّٖي لِمَٓا اَنْزَلْتَ اِلَيَّ مِنْ خَيْرٍ فَقٖيرٌ",
+     "meal": "Rabbim! Şüphesiz bana indireceğin her hayra muhtacım.",
+     "kaynak": "Kasas 24",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "Biriniz bir işe niyetlenince farz dışında iki rekât namaz kılsın, sonra istihare duasını okusun.",
+     "kaynak": "Buhârî, Daavât 48 (6382)"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "İstihare: iki rekât ve duası",
+     "iste": "istihare"
+    },
+    {
+     "ad": "Bilen birine danış",
+     "iste": "ara"
+    },
+    {
+     "ad": "İki yolu da yaz, yan yana gör",
+     "iste": "yaz"
+    }
+   ],
+   "dua": [
+    {
+     "ad": "İstihare",
+     "okunus": "Allâhümme innî esteḫîruke bi-ilmik, ve estakdiruke bi-kudretik, ve es'elüke min fadlike'l-azîm. Fe inneke takdiru ve lâ akdir, ve ta'lemu ve lâ a'lem, ve ente allâmü'l-ğuyûb. Allâhümme in künte ta'lemu enne hâze'l-emra (işini söyle) hayrun lî fî dînî ve meâşî ve âkıbeti emrî, fakdurhü lî ve yessirhü lî, sümme bârik lî fîh. Ve in künte ta'lemu enne hâze'l-emra şerrun lî fî dînî ve meâşî ve âkıbeti emrî, fasrifhü annî vasrifnî anh, vakdur liye'l-hayra haysü kâne, sümme erdınî bih.",
+     "anlam": "Bir işe karar verirken iki rekât namaz kılıp bu dua okunur: Allah'ım! İlminle senden hayırlısını, kudretinle güç isterim… Bu iş dinim, geçimim ve işimin sonu için hayırlıysa onu bana takdir et, kolaylaştır ve bereketli kıl; hayırlı değilse onu benden, beni ondan uzaklaştır ve hayır nerede ise onu bana takdir et, sonra beni ondan razı kıl.",
+     "kaynak": "Buhârî, Daavât 48 (6382)",
+     "ar": "اللّٰهُمَّ إِنِّي أَسْتَخِيرُكَ بِعِلْمِكَ، وَأَسْتَقْدِرُكَ بِقُدْرَتِكَ، وَأَسْأَلُكَ مِنْ فَضْلِكَ الْعَظِيمِ، فَإِنَّكَ تَقْدِرُ وَلَا أَقْدِرُ، وَتَعْلَمُ وَلَا أَعْلَمُ، وَأَنْتَ عَلَّامُ الْغُيُوبِ. اللّٰهُمَّ إِنْ كُنْتَ تَعْلَمُ أَنَّ هٰذَا الْأَمْرَ خَيْرٌ لِي فِي دِينِي وَمَعَاشِي وَعَاقِبَةِ أَمْرِي فَاقْدُرْهُ لِي وَيَسِّرْهُ لِي ثُمَّ بَارِكْ لِي فِيهِ، وَإِنْ كُنْتَ تَعْلَمُ أَنَّ هٰذَا الْأَمْرَ شَرٌّ لِي فِي دِينِي وَمَعَاشِي وَعَاقِبَةِ أَمْرِي فَاصْرِفْهُ عَنِّي وَاصْرِفْنِي عَنْهُ، وَاقْدُرْ لِيَ الْخَيْرَ حَيْثُ كَانَ ثُمَّ أَرْضِنِي بِهِ"
+    },
+    {
+     "ad": "Hz. Mûsâ'nın duası",
+     "okunus": "Rabbi'şrah lî sadrî, ve yessir lî emrî, vahlul ukdeten min lisânî, yefkahû kavlî.",
+     "anlam": "Rabbim! Göğsümü genişlet, işimi kolaylaştır, dilimden düğümü çöz ki sözümü anlasınlar.",
+     "kaynak": "Tâhâ 20:25-28",
+     "ar": "رَبِّ اشْرَحْ لِي صَدْرِي، وَيَسِّرْ لِي أَمْرِي، وَاحْلُلْ عُقْدَةً مِنْ لِسَانِي، يَفْقَهُوا قَوْلِي"
+    }
+   ],
+   "zikir": "Yâ mukallibe'l-kulûb, sebbit kalbî alâ dînik"
+  },
+  {
+   "k": "sukur",
+   "ad": "Şükür dolu",
+   "ayet": [
+    {
+     "sure": 14,
+     "no": 7,
+     "son": 7,
+     "ar": "لَئِنْ شَكَرْتُمْ لَاَزٖيدَنَّكُمْ",
+     "meal": "Andolsun, şükrederseniz elbette size nimetimi artırırım.",
+     "kaynak": "İbrahim 7",
+     "aciklama": ""
+    },
+    {
+     "sure": 55,
+     "no": 13,
+     "son": 13,
+     "ar": "فَبِاَيِّ اٰلَٓاءِ رَبِّكُمَا تُكَذِّبَانِ",
+     "meal": "Rabbinizin nimetlerinden hangisini yalanlayabilirsiniz?",
+     "kaynak": "Rahmân 13",
+     "aciklama": ""
+    },
+    {
+     "sure": 16,
+     "no": 18,
+     "son": 18,
+     "ar": "وَاِنْ تَعُدُّوا نِعْمَةَ اللّٰهِ لَا تُحْصُوهَا",
+     "meal": "Allah'ın nimetlerini saymaya kalksanız, sayamazsınız.",
+     "kaynak": "Nahl 18",
+     "aciklama": ""
+    }
+   ],
+   "hadis": [
+    {
+     "metin": "İnsanlara teşekkür etmeyen, Allah'a da şükretmez.",
+     "kaynak": "Ebû Dâvûd, Edeb 11 (4811); Tirmizî, Birr 35"
+    }
+   ],
+   "yap": [
+    {
+     "ad": "Şükür secdesi yap",
+     "iste": ""
+    },
+    {
+     "ad": "Bugünkü nimeti bir cümleyle yaz",
+     "iste": "yaz"
+    },
+    {
+     "ad": "Birine teşekkür et",
+     "iste": "ara"
+    },
+    {
+     "ad": "Küçük de olsa bir sadaka",
+     "iste": ""
+    }
+   ],
+   "dua": [
+    {
+     "ad": "Zikir, şükür, güzel ibadet",
+     "okunus": "Allâhümme e'innî alâ zikrike ve şükrike ve husni ibâdetik.",
+     "anlam": "Allah'ım! Seni anmak, sana şükretmek ve sana güzelce ibadet etmek için bana yardım et.",
+     "kaynak": "Ebû Dâvûd, Vitir 26; Nesâî, Sehv 60",
+     "ar": "اللّٰهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ"
+    },
+    {
+     "ad": "Nimetin gitmesinden sığınma",
+     "okunus": "Allâhümme innî e'ûzü bike min zevâli ni'metik, ve tehavvüli âfiyetik, ve fücâeti nikmetik, ve cemî'i sahatik.",
+     "anlam": "Allah'ım! Nimetinin gitmesinden, âfiyetinin değişmesinden, cezanın ansızın gelmesinden ve bütün gazabından sana sığınırım.",
+     "kaynak": "Müslim, Rikâk 96 (2739)",
+     "ar": "اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ زَوَالِ نِعْمَتِكَ، وَتَحَوُّلِ عَافِيَتِكَ، وَفُجَاءَةِ نِقْمَتِكَ، وَجَمِيعِ سَخَطِكَ"
+    }
+   ],
+   "zikir": "Sübhânallâhi velhamdülillâhi ve lâ ilâhe illallâhu vallâhu ekber"
+  }
+ ],
+ "soru": [
+  [
+   "Herkes uyurken içinden ne geçiyor?",
+   "Günü nasıl bir kalple kapatıyorsun?",
+   "Kalbin nasıl?",
+   "Bu gece Rabbine ne götürüyorsun?",
+   "Uyumadan önce kalbin nerede?"
+  ],
+  [
+   "Güne nasıl bir kalple başlıyorsun?",
+   "Bugün kalbinde ne var?",
+   "Uyandığında ilk ne düşündün?",
+   "Kalbin nasıl?",
+   "Bu sabah içinden ne geçiyor?"
+  ],
+  [
+   "Telaşın arasında kalbin nerede?",
+   "Günün ortasında nasılsın?",
+   "Kalbin nasıl?",
+   "Şu an içinde ne ağır basıyor?"
+  ],
+  [
+   "Gün eksiliyor. Kalbin nasıl?",
+   "Bugünden geriye ne kaldı?",
+   "Kalbin nasıl?",
+   "İkindi oldu; içinden ne geçiyor?"
+  ],
+  [
+   "Bugün seni ne yordu?",
+   "Eve nasıl bir kalple döndün?",
+   "Kalbin nasıl?",
+   "Güneş battı. İçinde ne kaldı?",
+   "Bugün kalbin neye takıldı?"
+  ]
+ ],
+ "once": [
+  [
+   "daralmis",
+   "huzursuz",
+   "pisman",
+   "yalniz",
+   "sukur"
+  ],
+  [
+   "sukur",
+   "yorgun",
+   "kaygili",
+   "daginik",
+   "huzursuz"
+  ],
+  [
+   "daginik",
+   "yorgun",
+   "ofkeli",
+   "daralmis",
+   "sukur"
+  ],
+  [
+   "yorgun",
+   "daginik",
+   "huzursuz",
+   "kararsiz",
+   "sukur"
+  ],
+  [
+   "yorgun",
+   "daralmis",
+   "huzursuz",
+   "sukur",
+   "pisman"
+  ]
+ ],
+ "dusun": [
+  "Bugün hangi nimeti fark etmeden kullandın?",
+  "Kimin gönlünü almadan uyuyorsun?",
+  "Bu telefonu eline aldığında ne arıyordun?",
+  "Yarın sorulsa, bugünden neyi gösterirdin?",
+  "Seni yaratan, seni bugün nerede gördü?",
+  "Bir yıl ömrün kalsa neyi bırakırdın?",
+  "Sabah uyanman sana neden verildi?",
+  "En son ne zaman yalnız Allah için bir şey yaptın?",
+  "Kalbini en çok ne meşgul ediyor?",
+  "Hangi duan kabul oldu da fark etmedin?",
+  "Annen baban için bugün ne yaptın?",
+  "Neyi kaybetmekten korkuyorsun? O sana kimin emaneti?",
+  "Gökyüzüne en son ne zaman baktın?",
+  "Kimse görmese de yapacağın iyilik ne?",
+  "Hangi alışkanlığın seni Rabbinden uzaklaştırıyor?",
+  "Bugün kimin yükünü hafiflettin?",
+  "Namazda aklın en çok nereye gidiyor?",
+  "Bir ağaç tesbih ediyorsa, sen bugün ne kadar andın?",
+  "Dünyadan götürebileceğin ne biriktirdin?",
+  "Seni üzen kişiyi affetsen ne hafifler?",
+  "Şu nefesi kim veriyor?",
+  "Bugün sana gülümseyen kimdi?",
+  "Neyin peşinde koşuyorsun, sonunda ne var?",
+  "Kabre girerken yanında ne olsun isterdin?"
+ ],
+ "tefekkur": [
+  {
+   "k": "nimet",
+   "ad": "Elimdeki nimetler",
+   "soru": [
+    "Bugün hangi nimeti hiç fark etmeden kullandın?",
+    "Gözlerin bir gün açılmasa, en çok kimi görmeyi özlerdin?",
+    "Musluğu açtın, su aktı. Bunu bulamayan biri şu an ne yapıyor?",
+    "Bugün ağrımayan yerlerini say. Kaç tane?",
+    "On yıl önce dua ettiğin hangi şey bugün elinde?",
+    "Yarın yalnız bugün şükrettiklerin kalsa, elinde ne olurdu?",
+    "Bu nimeti veren, senden ne istiyor?"
+   ],
+   "ayet": {
+    "sure": 102,
+    "no": 8,
+    "son": 8,
+    "ar": "ثُمَّ لَتُسْـَٔلُنَّ يَوْمَئِذٍ عَنِ النَّعٖيمِ",
+    "meal": "Sonra o gün, nimetlerden elbette hesaba çekileceksiniz.",
+    "kaynak": "Tekâsür 8",
+    "aciklama": ""
+   },
+   "hadis": null
+  },
+  {
+   "k": "ummet",
+   "ad": "Ümmetim",
+   "soru": [
+    "Bir beden gibiyiz. Şu an o bedenin neresi ağrıyor?",
+    "Bu gece aç yatan bir kardeşinin adını bilmiyorsun. O senin hakkında ne düşünürdü?",
+    "Senin mahallende kimin kapısı uzun zamandır çalınmadı?",
+    "Ümmet için yalnız senin yapabileceğin küçük iş ne?",
+    "Son duanda \"biz\" dedin mi, yoksa hep \"ben\" mi?",
+    "Bir Müslümanla kırgınsan, bu kırgınlık kime yarıyor?",
+    "Çocuklarımıza nasıl bir ümmet bırakıyoruz?"
+   ],
+   "ayet": null,
+   "hadis": {
+    "metin": "Müminler, birbirini sevmede ve birbirine acımada bir beden gibidir.",
+    "kaynak": "Buhârî, Edeb 27 (6011); Müslim, Birr 66 (2586)"
+   }
+  },
+  {
+   "k": "mazlum",
+   "ad": "Mazlumlar",
+   "soru": [
+    "Şu an evi olmayan bir çocuk, senin odana baksa ne görürdü?",
+    "Onların yerinde sen olsaydın, dünyadan ne beklerdin?",
+    "Haberi görüp geçtiğin gün, içinde ne kaldı?",
+    "Dua, para, söz, bilgi: bugün hangisini verebilirsin?",
+    "Senin yüzünden kimse haksızlığa uğradı mı? Hakkını nasıl verirsin?",
+    "Bir haksızlık gördüğünde en son ne zaman konuştun?",
+    "Allah sana \"O ağlarken sen neredeydin?\" dese?"
+   ],
+   "ayet": null,
+   "hadis": {
+    "metin": "Mazlumun bedduasından sakın. Çünkü onun duası ile Allah arasında perde yoktur.",
+    "kaynak": "Buhârî, Mezâlim 9 (2448)"
+   }
+  },
+  {
+   "k": "sahabe",
+   "ad": "Sahabe",
+   "soru": [
+    "Ebû Bekir malının hepsini getirdi. \"Ailene ne bıraktın?\" sorusuna \"Allah'ı ve Resûlünü\" dedi. Sen neyin yarısını verebilirsin?\n(Ebû Dâvûd 1678; Tirmizî 3675)",
+    "Mus'ab Uhud'da şehit olunca kefeni yetmedi: başını örtseler ayakları açıkta kalıyordu. Senin dolabında ne var?\n(Buhârî 1276)",
+    "Bir ev, çocuklarını aç uyutup yemeğini misafire verdi, kandili de söndürdü ki misafir anlamasın. Sen en son kimi kendinden önde tuttun?\n(Buhârî 3798)",
+    "Kâ'b yalan söyleyip kurtulabilirdi; doğruyu söyledi ve günlerce bekledi. Doğru söylemek sana en son neye mal oldu?\n(Buhârî 4418)",
+    "Bilâl işkence altında \"Ehad, Ehad\" diyordu. Seni O'nu anmaktan ne alıkoyuyor?\n(İbn Mâce 150)",
+    "Onlar bir ayet inince hayatlarını değiştirdi. Senin hayatını en son hangi ayet değiştirdi?",
+    "Mahşerde hangisinin yanında durmak isterdin? Bugün ona benzeyen ne yaptın?"
+   ],
+   "ayet": {
+    "sure": 9,
+    "no": 100,
+    "son": 100,
+    "ar": "رَضِيَ اللّٰهُ عَنْهُمْ وَرَضُوا عَنْهُ",
+    "meal": "Allah onlardan razı olmuştur, onlar da Allah'tan razı olmuşlardır.",
+    "kaynak": "Tevbe 100",
+    "aciklama": ""
+   },
+   "hadis": null
+  },
+  {
+   "k": "peygamber",
+   "ad": "Peygamberimiz ﷺ evime gelse",
+   "soru": [
+    "Kapı çaldı, O geldi. İlk ne hissederdin?",
+    "Evinde hemen kaldırmak isteyeceğin bir şey olur muydu?",
+    "Ona evinin en çok neresini göstermek isterdin?",
+    "Sofranda ne konuşulurdu?",
+    "Çocukların onu tanır mıydı? Onlara onu en son ne zaman anlattın?",
+    "Telefonunu alıp baksa, hangi sayfa açık olsun isterdin?",
+    "Giderken sana bir şey tavsiye etse, sence ne derdi?",
+    "O gelmedi ama sünneti geldi. Evinde hangi sünnet yaşıyor?"
+   ],
+   "ayet": {
+    "sure": 9,
+    "no": 128,
+    "son": 128,
+    "ar": "عَزٖيزٌۘ عَلَيْهِ مَا عَنِتُّمْ حَرٖيصٌ عَلَيْكُمْ بِالْمُؤْمِنٖينَ رَؤُ۫فٌ رَحٖيمٌ",
+    "meal": "Sıkıntıya uğramanız ona çok ağır gelir; size çok düşkündür, müminlere şefkatli ve merhametlidir.",
+    "kaynak": "Tevbe 128",
+    "aciklama": ""
+   },
+   "hadis": null
+  },
+  {
+   "k": "huzur",
+   "ad": "Allah'ın huzurunda",
+   "soru": [
+    "Arada kimse yok. İlk cümlen ne olur?",
+    "\"Ömrünü nerede tükettin?\" diye sorulunca hangi yılını anlatırdın?",
+    "\"Gençliğini?\" \"Malını?\" \"Bildiğini?\" Hangisi seni en çok düşündürüyor?",
+    "O gün \"keşke\" diyeceğin şeyi bugün yapabilir misin?",
+    "Yanında götürmek istediğin tek amel hangisi?",
+    "Kimin sana hakkını helal etmesi gerekiyor?",
+    "O seni bağışlasa, ilk ne yapardın? Bugün iste."
+   ],
+   "ayet": null,
+   "hadis": {
+    "metin": "Rabbiniz, arada tercüman olmadan her birinizle konuşacaktır.",
+    "kaynak": "Buhârî, Rikâk 49 (6539); Tevhîd 36 (7512)"
+   }
+  },
+  {
+   "k": "telefon",
+   "ad": "Bu telefon niye elimde?",
+   "soru": [
+    "Az önce telefonu eline aldığında ne arıyordun? Buldun mu?",
+    "Bugün ekrana bakarken kimin sözünü yarım bıraktın?",
+    "Son bir saatte gördüklerinden hangisini yarın hatırlayacaksın?",
+    "Bu telefon seni bugün kime yaklaştırdı, kimden uzaklaştırdı?",
+    "Onu bıraktığın ilk dakikada içine ne geliyor? Ondan mı kaçıyorsun?",
+    "Elindeki bu alet lehine mi şahitlik eder, aleyhine mi?",
+    "Şimdi bıraksan, yanındaki kim sevinir?"
+   ],
+   "ayet": {
+    "sure": 17,
+    "no": 36,
+    "son": 36,
+    "ar": "اِنَّ السَّمْعَ وَالْبَصَرَ وَالْفُؤَادَ كُلُّ اُو۬لٰٓئِكَ كَانَ عَنْهُ مَسْؤُ۫لًا",
+    "meal": "Şüphesiz kulak, göz ve kalp, bunların hepsi ondan sorumludur.",
+    "kaynak": "İsrâ 36",
+    "aciklama": ""
+   },
+   "hadis": null
+  },
+  {
+   "k": "aile",
+   "ad": "Ailem",
+   "soru": [
+    "Annenin sesini en son ne zaman, acele etmeden dinledin?",
+    "Evdekiler seni bir kelimeyle anlatsa, hangi kelime olurdu?",
+    "Çocuğun büyüyünce senden neyi hatırlasın istersin?",
+    "Dışarıya gösterdiğin sabrı eve de getirebiliyor musun?",
+    "Söylemeyi ertelediğin güzel söz ne? Kime?",
+    "Vefat etmiş büyüklerin için bugün ne gönderdin?",
+    "Evinde Allah'ın adı en çok ne zaman anılıyor?"
+   ],
+   "ayet": {
+    "sure": 17,
+    "no": 24,
+    "son": 24,
+    "ar": "رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانٖي صَغٖيرًا",
+    "meal": "Rabbim! Küçükken beni yetiştirdikleri gibi sen de onlara merhamet et.",
+    "kaynak": "İsrâ 24",
+    "aciklama": ""
+   },
+   "hadis": null
+  },
+  {
+   "k": "kalp",
+   "ad": "Kalbim",
+   "soru": [
+    "Kalbini şu an en çok ne meşgul ediyor?",
+    "Kimin iyiliğine sevinemiyorsun? Neden?",
+    "Kimse görmese de yapar mıydın, dediğin son iyilik hangisi?",
+    "Affetsen kalbinden ne kalkar?",
+    "Namazda aklın en çok nereye gidiyor? Orada ne var?",
+    "Neyi kaybetmekten korkuyorsun? O sana kimin emaneti?",
+    "En son ne zaman Allah için ağladın ya da sevindin?"
+   ],
+   "ayet": {
+    "sure": 26,
+    "no": 88,
+    "son": 89,
+    "ar": "يَوْمَ لَا يَنْفَعُ مَالٌ وَلَا بَنُونَۙ اِلَّا مَنْ اَتَى اللّٰهَ بِقَلْبٍ سَلٖيمٍ",
+    "meal": "O gün ne mal fayda verir ne evlat;\nancak Allah'a temiz bir kalple gelenler başka.",
+    "kaynak": "Şuarâ 88-89",
+    "aciklama": ""
+   },
+   "hadis": null
+  },
+  {
+   "k": "vakit",
+   "ad": "Vaktim",
+   "soru": [
+    "Bugünün en değerli yarım saati hangisiydi?",
+    "Ne için \"vaktim yok\" diyorsun, ne için hep buluyorsun?",
+    "Bu haftayı bir daha yaşayacak olsan neyi çıkarırdın?",
+    "Ertelediğin hayırlı iş ne? Seni ne tutuyor?",
+    "Bir yıl sonra bugüne bakınca ne yapmış olmayı isterdin?",
+    "Sabah uyanman sana neden verildi?",
+    "Kimin vaktini boşa harcattın?"
+   ],
+   "ayet": {
+    "sure": 103,
+    "no": 1,
+    "son": 2,
+    "ar": "وَالْعَصْرِۙ اِنَّ الْاِنْسَانَ لَفٖي خُسْرٍ",
+    "meal": "Asra yemin olsun ki insan gerçekten ziyan içindedir.",
+    "kaynak": "Asr 1-2",
+    "aciklama": ""
+   },
+   "hadis": null
+  },
+  {
+   "k": "yaratilis",
+   "ad": "Gökyüzü ve yaratılış",
+   "soru": [
+    "Pencereden bak. Gökyüzünü bu gece kim tutuyor?",
+    "Kalbin sen uyurken de atıyor. Ona kim söylüyor?",
+    "Bir tohum toprağın altında yolunu nasıl buluyor?",
+    "Şu an kaç canlıya rızık veriliyor? Seninki neden gelmesin?",
+    "Yıldızlar bu kadar düzenliyken, hayatın neden başıboş olsun?",
+    "Şu nefesi sen mi aldın, sana mı verildi?",
+    "Bir ağaç O'nu tesbih ediyorsa, sen bugün ne kadar andın?"
+   ],
+   "ayet": {
+    "sure": 3,
+    "no": 191,
+    "son": 191,
+    "ar": "رَبَّنَا مَا خَلَقْتَ هٰذَا بَاطِلًاۚ سُبْحَانَكَ فَقِنَا عَذَابَ النَّارِ",
+    "meal": "Rabbimiz! Sen bunu boşuna yaratmadın. Sen yücesin; bizi ateşin azabından koru.",
+    "kaynak": "Âl-i İmrân 191",
+    "aciklama": ""
+   },
+   "hadis": null
+  },
+  {
+   "k": "cennet",
+   "ad": "Cennet",
+   "soru": [
+    "Orada ilk kimi görmek isterdin?",
+    "Orada yorgunluk yok. En çok hangi yorgunluğun dinerdi?",
+    "Rabbin \"Benden razı mısın?\" dese ne derdin?",
+    "Orada kiminle komşu olmak istersin? Bugün onunla nasılsın?",
+    "Oraya götüren hangi kapı sana en yakın: namaz, oruç, sadaka, sabır?",
+    "Dünyada vazgeçemediğin şey, onun yanında ne kadar?"
+   ],
+   "ayet": {
+    "sure": 32,
+    "no": 17,
+    "son": 17,
+    "ar": "فَلَا تَعْلَمُ نَفْسٌ مَٓا اُخْفِيَ لَهُمْ مِنْ قُرَّةِ اَعْيُنٍ",
+    "meal": "Onlar için ne mutluluklar saklandığını hiç kimse bilemez.",
+    "kaynak": "Secde 17",
+    "aciklama": ""
+   },
+   "hadis": null
+  },
+  {
+   "k": "olum",
+   "ad": "Ölüm ve sonrası",
+   "soru": [
+    "Bugün son gün olsaydı, hangi işi bırakır, kimi arardın?",
+    "Ardından insanlar senin için ne desin isterdin? Bugün öyle misin?",
+    "Ölünce de devam edecek bir iyiliğin var mı?",
+    "Kabre girerken yanında ne olsun isterdin?",
+    "Kimden helallik istemen gerekiyor?",
+    "Vasiyetinde ne yazardı?",
+    "Ölüm yarın gelmezse, bugün verdiğin sözü tutacak mısın?"
+   ],
+   "ayet": {
+    "sure": 3,
+    "no": 185,
+    "son": 185,
+    "ar": "كُلُّ نَفْسٍ ذَٓائِقَةُ الْمَوْتِ",
+    "meal": "Her canlı ölümü tadacaktır.",
+    "kaynak": "Âl-i İmrân 185",
+    "aciklama": ""
+   },
+   "hadis": null
+  }
+ ],
+ "konu": [
+  {
+   "ad": "Ailem",
+   "soz": "Yâ Rabbi, evimize huzur ver. Annemi, babamı, eşimi, çocuklarımı…",
+   "okunus": "Rabbena'ğfir lî ve li-vâlideyye ve li'l-mü'minîne yevme yekûmü'l-hisâb.",
+   "anlam": "Rabbimiz! Hesap günü beni, annemi babamı ve müminleri bağışla.",
+   "kaynak": "İbrahim 41",
+   "dua": [
+    {
+     "ad": "Aile için",
+     "okunus": "Rabbenâ heb lenâ min ezvâcinâ ve zürriyyâtinâ kurrate a'yün, vec'alnâ li'l-müttekîne imâmâ.",
+     "anlam": "Rabbimiz! Eşlerimizi ve çocuklarımızı bize göz aydınlığı kıl ve bizi takva sahiplerine önder eyle.",
+     "kaynak": "Furkân 25:74",
+     "ar": "رَبَّنَا هَبْ لَنَا مِنْ أَزْوَاجِنَا وَذُرِّيَّاتِنَا قُرَّةَ أَعْيُنٍ وَاجْعَلْنَا لِلْمُتَّقِينَ إِمَامًا"
+    }
+   ]
+  },
+  {
+   "ad": "Ahiretim",
+   "soz": "Yâ Rabbi, beni ateşten koru. Ailemle birlikte cennetinde…",
+   "okunus": "Rabbenâ âtinâ fi'd-dünyâ haseneten ve fi'l-âhirati haseneten ve kınâ azâbe'n-nâr.",
+   "anlam": "Rabbimiz! Bize dünyada da iyilik ver, ahirette de iyilik ver, bizi ateşten koru.",
+   "kaynak": "Bakara 201; Buhârî, Daavât 55",
+   "dua": [
+    {
+     "ad": "Azabından koru (üç kez)",
+     "okunus": "Allâhümme kınî azâbeke yevme teb'asü ibâdek.",
+     "anlam": "Allah'ım! Kullarını dirilttiğin gün beni azabından koru.",
+     "kaynak": "Ebû Dâvûd, Edeb 98; Tirmizî, Daavât 18",
+     "ar": "اللّٰهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ"
+    },
+    {
+     "ad": "Dinimi, dünyamı, ahiretimi düzelt",
+     "okunus": "Allâhümme aslih lî dîniye'llezî hüve ismetü emrî, ve aslih lî dünyâye'lletî fîhâ meâşî, ve aslih lî âhıratiye'lletî fîhâ meâdî, ve'c'ali'l-hayâte ziyâdeten lî fî külli hayr, ve'c'ali'l-mevte râhaten lî min külli şerr.",
+     "anlam": "Allah'ım! İşimin koruyucusu olan dinimi, geçimimin olduğu dünyamı, dönüşümün olduğu ahiretimi düzelt. Hayatı benim için her hayırda artış, ölümü her kötülükten kurtuluş kıl.",
+     "kaynak": "Müslim, Zikir 71 (2720)",
+     "ar": "اللّٰهُمَّ أَصْلِحْ لِي دِينِيَ الَّذِي هُوَ عِصْمَةُ أَمْرِي، وَأَصْلِحْ لِي دُنْيَايَ الَّتِي فِيهَا مَعَاشِي، وَأَصْلِحْ لِي آخِرَتِي الَّتِي فِيهَا مَعَادِي، وَاجْعَلِ الْحَيَاةَ زِيَادَةً لِي فِي كُلِّ خَيْرٍ، وَاجْعَلِ الْمَوْتَ رَاحَةً لِي مِنْ كُلِّ شَرٍّ"
+    }
+   ]
+  },
+  {
+   "ad": "Kalbim",
+   "soz": "Yâ Rabbi, kalbimi sana çevir. Beni sensiz bırakma…",
+   "okunus": "Yâ mukallibe'l-kulûb, sebbit kalbî alâ dînik.",
+   "anlam": "Ey kalpleri çeviren! Kalbimi dinin üzere sabit kıl.",
+   "kaynak": "Tirmizî, Kader 7 (2140)",
+   "dua": [
+    {
+     "ad": "Senin sevgini isterim",
+     "okunus": "Allâhümme innî es'elüke hubbek, ve hubbe men yuhibbük, ve'l-amele'llezî yübelliğunî hubbek.",
+     "anlam": "Allah'ım! Senden sevgini, seni sevenlerin sevgisini ve beni senin sevgine ulaştıracak ameli isterim.",
+     "kaynak": "Tirmizî, Daavât 73 (3490)",
+     "ar": "اللّٰهُمَّ إِنِّي أَسْأَلُكَ حُبَّكَ، وَحُبَّ مَنْ يُحِبُّكَ، وَالْعَمَلَ الَّذِي يُبَلِّغُنِي حُبَّكَ"
+    },
+    {
+     "ad": "Zikir, şükür, güzel ibadet",
+     "okunus": "Allâhümme e'innî alâ zikrike ve şükrike ve husni ibâdetik.",
+     "anlam": "Allah'ım! Seni anmak, sana şükretmek ve sana güzelce ibadet etmek için bana yardım et.",
+     "kaynak": "Ebû Dâvûd, Vitir 26; Nesâî, Sehv 60",
+     "ar": "اللّٰهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ"
+    },
+    {
+     "ad": "Beni nefsime bırakma",
+     "okunus": "Allâhümme rahmeteke ercû, fe lâ tekilnî ilâ nefsî tarfete ayn, ve aslih lî şe'nî küllehû, lâ ilâhe illâ ente.",
+     "anlam": "Allah'ım! Rahmetini umarım; beni göz açıp kapayıncaya kadar bile nefsime bırakma, bütün işlerimi düzelt. Senden başka ilah yoktur.",
+     "kaynak": "Ebû Dâvûd, Edeb 110",
+     "ar": "اللّٰهُمَّ رَحْمَتَكَ أَرْجُو، فَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ، وَأَصْلِحْ لِي شَأْنِي كُلَّهُ، لَا إِلٰهَ إِلَّا أَنْتَ"
+    }
+   ]
+  },
+  {
+   "ad": "Günahım",
+   "soz": "Yâ Rabbi, biliyorsun. Affet beni…",
+   "okunus": "Allâhümme inneke afüvvün tühibbü'l-afve fa'fu annî.",
+   "anlam": "Allah'ım! Sen affedicisin, affetmeyi seversin; beni affet.",
+   "kaynak": "Tirmizî, Daavât 84 (3513)",
+   "dua": [
+    {
+     "ad": "Seyyidü'l-istiğfâr",
+     "okunus": "Allâhümme ente rabbî, lâ ilâhe illâ ente, halaktenî ve ene abdük, ve ene alâ ahdike ve va'dike me'steta'tü. E'ûzü bike min şerri mâ sana'tü. Ebû'u leke bi-ni'metike aleyye ve ebû'u bi-zenbî, fağfirlî, fe innehû lâ yağfiru'z-zünûbe illâ ente.",
+     "anlam": "Allah'ım! Sen benim Rabbimsin, senden başka ilah yoktur. Beni sen yarattın, ben senin kulunum. Gücüm yettiğince sana verdiğim söz üzerindeyim. Yaptıklarımın şerrinden sana sığınırım. Nimetlerini ikrar eder, günahımı itiraf ederim. Beni bağışla; günahları ancak sen bağışlarsın.",
+     "kaynak": "Buhârî, Daavât 2 (6306): Yakînen inanarak gündüz söyleyip akşamdan önce ölen cennetliktir; gece söyleyen de öyle.",
+     "ar": "اللّٰهُمَّ أَنْتَ رَبِّي لَا إِلٰهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ وَأَبُوءُ بِذَنْبِي، فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ"
+    },
+    {
+     "ad": "Hz. Ebû Bekir'e öğrettiği",
+     "okunus": "Allâhümme innî zalemtü nefsî zulmen kesîrâ, ve lâ yağfiru'z-zünûbe illâ ente, fağfir lî mağfiraten min indik, verhamnî, inneke ente'l-ğafûru'r-rahîm.",
+     "anlam": "Allah'ım! Ben nefsime çok zulmettim; günahları ancak sen bağışlarsın. Katından bir bağışlama ile beni bağışla ve bana merhamet et; sen bağışlayan, merhamet edensin.",
+     "kaynak": "Buhârî, Ezân 149; Müslim, Zikir 48",
+     "ar": "اللّٰهُمَّ إِنِّي ظَلَمْتُ نَفْسِي ظُلْمًا كَثِيرًا، وَلَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ، فَاغْفِرْ لِي مَغْفِرَةً مِنْ عِنْدِكَ، وَارْحَمْنِي، إِنَّكَ أَنْتَ الْغَفُورُ الرَّحِيمُ"
+    },
+    {
+     "ad": "Hatalarımı bağışla",
+     "okunus": "Allâhümme'ğfir lî hatîetî ve cehlî, ve isrâfî fî emrî, ve mâ ente a'lemu bihî minnî.",
+     "anlam": "Allah'ım! Hatamı, cehaletimi, işimdeki aşırılığımı ve benden daha iyi bildiğin her şeyi bağışla.",
+     "kaynak": "Buhârî, Daavât 60; Müslim, Zikir 70",
+     "ar": "اللّٰهُمَّ اغْفِرْ لِي خَطِيئَتِي وَجَهْلِي، وَإِسْرَافِي فِي أَمْرِي، وَمَا أَنْتَ أَعْلَمُ بِهِ مِنِّي"
+    },
+    {
+     "ad": "Hz. Âdem'in duası",
+     "okunus": "Rabbenâ zalemnâ enfüsenâ ve in lem tağfir lenâ ve terhamnâ le-nekûnenne mine'l-hâsirîn.",
+     "anlam": "Rabbimiz! Biz kendimize zulmettik. Bizi bağışlamaz ve bize merhamet etmezsen mutlaka kaybedenlerden oluruz.",
+     "kaynak": "A'râf 7:23",
+     "ar": "رَبَّنَا ظَلَمْنَا أَنْفُسَنَا وَإِنْ لَمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ"
+    }
+   ]
+  },
+  {
+   "ad": "İlmim, vaktim",
+   "soz": "Yâ Rabbi, zamanıma bereket ver. Öğrendiğimi faydalı kıl…",
+   "okunus": "Rabbi zidnî ilmâ.",
+   "anlam": "Rabbim! İlmimi artır.",
+   "kaynak": "Tâhâ 114",
+   "dua": [
+    {
+     "ad": "Sabah namazından sonra",
+     "okunus": "Allâhümme innî es'elüke ilmen nâfiâ, ve rizkan tayyibâ, ve amelen mütekabbelâ.",
+     "anlam": "Allah'ım! Senden faydalı ilim, temiz rızık ve kabul olunmuş amel isterim.",
+     "kaynak": "İbn Mâce, İkâmetü's-salât 32 (925)",
+     "ar": "اللّٰهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا"
+    },
+    {
+     "ad": "Faydasız ilimden sığınma",
+     "okunus": "Allâhümme innî e'ûzü bike min ilmin lâ yenfa', ve min kalbin lâ yahşa', ve min nefsin lâ teşba', ve min da'vetin lâ yüstecâbü lehâ.",
+     "anlam": "Allah'ım! Fayda vermeyen ilimden, huşû duymayan kalpten, doymayan nefisten ve kabul olunmayan duadan sana sığınırım.",
+     "kaynak": "Müslim, Zikir 73 (2722)",
+     "ar": "اللّٰهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ عِلْمٍ لَا يَنْفَعُ، وَمِنْ قَلْبٍ لَا يَخْشَعُ، وَمِنْ نَفْسٍ لَا تَشْبَعُ، وَمِنْ دَعْوَةٍ لَا يُسْتَجَابُ لَهَا"
+    }
+   ]
+  },
+  {
+   "ad": "Sağlığım, rızkım",
+   "soz": "Yâ Rabbi, beni kimseye muhtaç etme. Helalinden ver…",
+   "okunus": "Allâhümme innî es'elüke'l-hüdâ ve't-tükâ ve'l-afâfe ve'l-ğınâ.",
+   "anlam": "Allah'ım! Senden hidayet, takva, iffet ve gönül zenginliği isterim.",
+   "kaynak": "Müslim, Zikir 72 (2721)",
+   "dua": [
+    {
+     "ad": "Âfiyet (üç kez)",
+     "okunus": "Allâhümme âfinî fî bedenî, Allâhümme âfinî fî sem'î, Allâhümme âfinî fî basarî, lâ ilâhe illâ ente.",
+     "anlam": "Allah'ım! Bedenime, kulağıma, gözüme âfiyet ver. Senden başka ilah yoktur.",
+     "kaynak": "Ebû Dâvûd, Edeb 101",
+     "ar": "اللّٰهُمَّ عَافِنِي فِي بَدَنِي، اللّٰهُمَّ عَافِنِي فِي سَمْعِي، اللّٰهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلٰهَ إِلَّا أَنْتَ"
+    },
+    {
+     "ad": "Borçtan kurtulmak",
+     "okunus": "Allâhümme'kfinî bi-halâlike an harâmik, ve ağninî bi-fadlike ammen sivâk.",
+     "anlam": "Allah'ım! Helalinle beni haramından koru; lütfunla beni senden başkasına muhtaç etme.",
+     "kaynak": "Tirmizî, Daavât 110 (3563)",
+     "ar": "اللّٰهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ"
+    },
+    {
+     "ad": "Ağrı ve hastalıkta",
+     "okunus": "Elini ağrıyan yere koyup üç kez \"Bismillâh\", yedi kez: E'ûzü bi-izzetillâhi ve kudretihî min şerri mâ ecidü ve uhâzir.",
+     "anlam": "Hissettiğim ve korktuğum şeyin şerrinden Allah'ın izzetine ve kudretine sığınırım.",
+     "kaynak": "Müslim, Selâm 67 (2202)",
+     "ar": "بِسْمِ اللّٰهِ ×٣ · أَعُوذُ بِعِزَّةِ اللّٰهِ وَقُدْرَتِهِ مِنْ شَرِّ مَا أَجِدُ وَأُحَاذِرُ ×٧"
+    }
+   ]
+  },
+  {
+   "ad": "Dostlarım",
+   "soz": "Yâ Rabbi, şu kardeşime… (adını söyle)",
+   "okunus": "",
+   "anlam": "Müslümanın, yanında olmayan kardeşi için ettiği dua kabul olur; melek de \"Sana da aynısı\" der.",
+   "kaynak": "Müslim, Zikir 88 (2733)",
+   "dua": []
+  },
+  {
+   "ad": "Ümmet",
+   "soz": "Yâ Rabbi, zulüm altındakilere yetiş. Açlara, yetimlere…",
+   "okunus": "Rabbena'ğfir lenâ ve li-ihvânine'llezîne sebekûnâ bi'l-îmân.",
+   "anlam": "Rabbimiz! Bizi ve bizden önce iman etmiş kardeşlerimizi bağışla.",
+   "kaynak": "Haşr 10",
+   "dua": [
+    {
+     "ad": "Bana yardım et",
+     "okunus": "Rabbi a'innî ve lâ tu'in aleyye, vensurnî ve lâ tensur aleyye, vemkur lî ve lâ temkur aleyye, vehdinî ve yessiri'l-hüdâ lî.",
+     "anlam": "Rabbim! Bana yardım et, aleyhime yardım etme; bana zafer ver, aleyhime verme; benim lehime tedbir al, aleyhime alma; beni hidayete erdir ve hidayeti bana kolaylaştır.",
+     "kaynak": "Tirmizî, Daavât 103 (3551)",
+     "ar": "رَبِّ أَعِنِّي وَلَا تُعِنْ عَلَيَّ، وَانْصُرْنِي وَلَا تَنْصُرْ عَلَيَّ، وَامْكُرْ لِي وَلَا تَمْكُرْ عَلَيَّ، وَاهْدِنِي وَيَسِّرِ الْهُدَى لِي"
+    }
+   ]
+  },
+  {
+   "ad": "Bugünkü derdim",
+   "soz": "Yâ Rabbi, bugün içimde şu var…",
+   "okunus": "Hasbünallâhu ve ni'me'l-vekîl.",
+   "anlam": "Allah bize yeter; O ne güzel vekildir.",
+   "kaynak": "Âl-i İmrân 173",
+   "dua": [
+    {
+     "ad": "Sıkıntı anında",
+     "okunus": "Lâ ilâhe illallâhü'l-azîmü'l-halîm. Lâ ilâhe illallâhü rabbü'l-arşi'l-azîm. Lâ ilâhe illallâhü rabbü's-semâvâti ve rabbü'l-ardı ve rabbü'l-arşi'l-kerîm.",
+     "anlam": "Azîm ve halîm olan Allah'tan başka ilah yoktur. Büyük arşın Rabbi Allah'tan başka ilah yoktur. Göklerin Rabbi, yerin Rabbi ve kerîm arşın Rabbi Allah'tan başka ilah yoktur.",
+     "kaynak": "Buhârî, Daavât 27; Müslim, Zikir 83",
+     "ar": "لَا إِلٰهَ إِلَّا اللّٰهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلٰهَ إِلَّا اللّٰهُ رَبُّ الْعَرْشِ الْعَظِيمِ، لَا إِلٰهَ إِلَّا اللّٰهُ رَبُّ السَّمَاوَاتِ وَرَبُّ الْأَرْضِ وَرَبُّ الْعَرْشِ الْكَرِيمِ"
+    },
+    {
+     "ad": "Hüzün ve keder",
+     "okunus": "Allâhümme innî abdük, ibnü abdik, ibnü emetik, nâsıyetî bi-yedik, mâdın fiyye hukmük, adlün fiyye kadâük. Es'elüke bi-külli'smin hüve lek… en tec'ale'l-Kur'âne rabîa kalbî, ve nûra sadrî, ve celâe huznî, ve zehâbe hammî.",
+     "anlam": "Allah'ım! Ben senin kulunum, kulunun ve cariyenin oğluyum; perçemim senin elindedir, hakkımdaki hükmün geçerlidir, kaderin adalettir. Sana ait her isimle istiyorum: Kur'an'ı kalbimin baharı, göğsümün nuru, hüznümün cilası ve kederimin gidericisi kıl.",
+     "kaynak": "Ahmed b. Hanbel, Müsned",
+     "ar": "اللّٰهُمَّ إِنِّي عَبْدُكَ، ابْنُ عَبْدِكَ، ابْنُ أَمَتِكَ، نَاصِيَتِي بِيَدِكَ، مَاضٍ فِيَّ حُكْمُكَ، عَدْلٌ فِيَّ قَضَاؤُكَ، أَسْأَلُكَ بِكُلِّ اسْمٍ هُوَ لَكَ… أَنْ تَجْعَلَ الْقُرْآنَ رَبِيعَ قَلْبِي، وَنُورَ صَدْرِي، وَجَلَاءَ حُزْنِي، وَذَهَابَ هَمِّي"
+    },
+    {
+     "ad": "Yâ Hayyu yâ Kayyûm",
+     "okunus": "Yâ Hayyu yâ Kayyûm, bi-rahmetike estağîs, aslih lî şe'nî küllehû ve lâ tekilnî ilâ nefsî tarfete ayn.",
+     "anlam": "Ey diri, ey her şeyi ayakta tutan! Rahmetinle yardım dilerim. Bütün işlerimi düzelt; beni göz açıp kapayıncaya kadar bile nefsime bırakma.",
+     "kaynak": "Nesâî, es-Sünenü'l-kübrâ; Hâkim, Müstedrek",
+     "ar": "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ"
+    },
+    {
+     "ad": "Hz. Yûnus'un duası",
+     "okunus": "Lâ ilâhe illâ ente sübhâneke innî küntü mine'z-zâlimîn.",
+     "anlam": "Senden başka ilah yoktur. Seni tenzih ederim. Ben gerçekten zalimlerden oldum. Bununla dua eden Müslümanın duası kabul olunur.",
+     "kaynak": "Enbiyâ 21:87; Tirmizî, Daavât 81",
+     "ar": "لَا إِلٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ"
+    }
+   ]
+  }
+ ],
+ "istihare": {
+  "ad": "İstihare",
+  "okunus": "Allâhümme innî esteḫîruke bi-ilmik, ve estakdiruke bi-kudretik, ve es'elüke min fadlike'l-azîm. Fe inneke takdiru ve lâ akdir, ve ta'lemu ve lâ a'lem, ve ente allâmü'l-ğuyûb. Allâhümme in künte ta'lemu enne hâze'l-emra (işini söyle) hayrun lî fî dînî ve meâşî ve âkıbeti emrî, fakdurhü lî ve yessirhü lî, sümme bârik lî fîh. Ve in künte ta'lemu enne hâze'l-emra şerrun lî fî dînî ve meâşî ve âkıbeti emrî, fasrifhü annî vasrifnî anh, vakdur liye'l-hayra haysü kâne, sümme erdınî bih.",
+  "anlam": "Bir işe karar verirken iki rekât namaz kılıp bu dua okunur: Allah'ım! İlminle senden hayırlısını, kudretinle güç isterim… Bu iş dinim, geçimim ve işimin sonu için hayırlıysa onu bana takdir et, kolaylaştır ve bereketli kıl; hayırlı değilse onu benden, beni ondan uzaklaştır ve hayır nerede ise onu bana takdir et, sonra beni ondan razı kıl.",
+  "kaynak": "Buhârî, Daavât 48 (6382)",
+  "ar": "اللّٰهُمَّ إِنِّي أَسْتَخِيرُكَ بِعِلْمِكَ، وَأَسْتَقْدِرُكَ بِقُدْرَتِكَ، وَأَسْأَلُكَ مِنْ فَضْلِكَ الْعَظِيمِ، فَإِنَّكَ تَقْدِرُ وَلَا أَقْدِرُ، وَتَعْلَمُ وَلَا أَعْلَمُ، وَأَنْتَ عَلَّامُ الْغُيُوبِ. اللّٰهُمَّ إِنْ كُنْتَ تَعْلَمُ أَنَّ هٰذَا الْأَمْرَ خَيْرٌ لِي فِي دِينِي وَمَعَاشِي وَعَاقِبَةِ أَمْرِي فَاقْدُرْهُ لِي وَيَسِّرْهُ لِي ثُمَّ بَارِكْ لِي فِيهِ، وَإِنْ كُنْتَ تَعْلَمُ أَنَّ هٰذَا الْأَمْرَ شَرٌّ لِي فِي دِينِي وَمَعَاشِي وَعَاقِبَةِ أَمْرِي فَاصْرِفْهُ عَنِّي وَاصْرِفْنِي عَنْهُ، وَاقْدُرْ لِيَ الْخَيْرَ حَيْثُ كَانَ ثُمَّ أَرْضِنِي بِهِ"
+ },
+ "zikirler": [
+  {
+   "ad": "Estağfirullah",
+   "ar": "أَسْتَغْفِرُ اللّٰهَ",
+   "anlam": "Allah'tan bağışlanma dilerim.",
+   "kaynak": "Günde yüz kez istiğfar ederdi · Müslim, Zikir 41 (2702)",
+   "hedef": 100,
+   "soyle": "Estağfirullah"
+  },
+  {
+   "ad": "Sübhanallahi ve bihamdihî",
+   "ar": "سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ",
+   "anlam": "Allah'ı hamd ederek tesbih ederim.",
+   "kaynak": "Günde yüz kez · Buhârî, Daavât 65 (6405)",
+   "hedef": 100,
+   "soyle": "Sübhanallahi ve bihamdihî"
+  },
+  {
+   "ad": "Salavat",
+   "ar": "اللّٰهُمَّ صَلِّ عَلَى مُحَمَّدٍ",
+   "anlam": "Allah'ım, Muhammed'e salât eyle.",
+   "kaynak": "Bir salavata on rahmet · Müslim, Salât 70 (408)",
+   "hedef": 100,
+   "soyle": "Allâhümme salli alâ Muhammed"
+  },
+  {
+   "ad": "Lâ ilâhe illallâh",
+   "ar": "لَا إِلٰهَ إِلَّا اللّٰهُ",
+   "anlam": "Allah'tan başka ilah yoktur.",
+   "kaynak": "Zikrin en faziletlisi · Tirmizî, Daavât 9 (3383)",
+   "hedef": 100,
+   "soyle": "Lâ ilâhe illallâh"
+  },
+  {
+   "ad": "Sübhânallâhi velhamdülillâhi ve lâ ilâhe illallâhu vallâhu ekber",
+   "ar": "سُبْحَانَ اللّٰهِ وَالْحَمْدُ لِلّٰهِ وَلَا إِلٰهَ إِلَّا اللّٰهُ وَاللّٰهُ أَكْبَرُ",
+   "anlam": "Allah'ı tesbih ederim, hamd O'nadır, O'ndan başka ilah yoktur, O en büyüktür.",
+   "kaynak": "Güneşin doğduğu her şeyden sevimli · Müslim, Zikir 32 (2695)",
+   "hedef": 33,
+   "soyle": "Sübhânallâhi velhamdülillâhi ve lâ ilâhe illallâhu vallâhu ekber"
+  },
+  {
+   "ad": "Sübhânallâhi ve bihamdihî, sübhânallâhi'l-azîm",
+   "ar": "سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ سُبْحَانَ اللّٰهِ الْعَظِيمِ",
+   "anlam": "Allah'ı hamd ile tesbih ederim; yüce Allah'ı tesbih ederim.",
+   "kaynak": "Dile hafif, mizanda ağır · Buhârî, Daavât 65 (6406)",
+   "hedef": 33,
+   "soyle": "Sübhânallâhi ve bihamdihî, sübhânallâhi'l-azîm"
+  },
+  {
+   "ad": "Lâ havle ve lâ kuvvete illâ billâh",
+   "ar": "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللّٰهِ",
+   "anlam": "Güç ve kuvvet ancak Allah'tandır.",
+   "kaynak": "Cennet hazinelerinden · Buhârî, Daavât 50 (6384)",
+   "hedef": 33,
+   "soyle": "Lâ havle ve lâ kuvvete illâ billâh"
+  },
+  {
+   "ad": "Hasbünallâhu ve ni'me'l-vekîl",
+   "ar": "حَسْبُنَا اللّٰهُ وَنِعْمَ الْوَكِيلُ",
+   "anlam": "Allah bize yeter; O ne güzel vekildir.",
+   "kaynak": "Âl-i İmrân 173; Buhârî, Tefsîr 3/13 (4563)",
+   "hedef": 33,
+   "soyle": "Hasbünallâhu ve ni'me'l-vekîl"
+  },
+  {
+   "ad": "Lâ ilâhe illâ ente sübhâneke innî küntü mine'z-zâlimîn",
+   "ar": "لَا إِلٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ",
+   "anlam": "Senden başka ilah yok. Seni tesbih ederim; ben kendime yazık edenlerden oldum.",
+   "kaynak": "Yûnus aleyhisselamın duası · Enbiyâ 87; Tirmizî, Daavât 81 (3505)",
+   "hedef": 33,
+   "soyle": "Lâ ilâhe illâ ente sübhâneke innî küntü mine'z-zâlimîn"
+  },
+  {
+   "ad": "Yâ Hayyu yâ Kayyûm, bi-rahmetike estağîs",
+   "ar": "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ",
+   "anlam": "Ey diri olan, her şeyi ayakta tutan! Rahmetinle yardım isterim.",
+   "kaynak": "Bir iş onu sıkınca söylerdi · Tirmizî, Daavât 91 (3524)",
+   "hedef": 10,
+   "soyle": "Yâ Hayyu yâ Kayyûm, bi-rahmetike estağîs"
+  },
+  {
+   "ad": "Rabbi'ğfir lî ve tüb aleyye inneke ente't-tevvâbü'r-rahîm",
+   "ar": "رَبِّ اغْفِرْ لِي وَتُبْ عَلَيَّ إِنَّكَ أَنْتَ التَّوَّابُ الرَّحِيمُ",
+   "anlam": "Rabbim! Beni bağışla, tövbemi kabul et; tövbeleri kabul eden, merhamet eden sensin.",
+   "kaynak": "Bir mecliste yüz kez · Ebû Dâvûd, Vitir 26 (1516)",
+   "hedef": 100,
+   "soyle": "Rabbi'ğfir lî ve tüb aleyye inneke ente't-tevvâbü'r-rahîm"
+  },
+  {
+   "ad": "Yâ mukallibe'l-kulûb, sebbit kalbî alâ dînik",
+   "ar": "يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ",
+   "anlam": "Ey kalpleri çeviren! Kalbimi dinin üzere sabit kıl.",
+   "kaynak": "Bunu çok söylerdi · Tirmizî, Kader 7 (2140)",
+   "hedef": 10,
+   "soyle": "Yâ mukallibe'l-kulûb, sebbit kalbî alâ dînik"
+  },
+  {
+   "ad": "Sübhânallâhi ve bihamdihî adede halkıhî ve rızâ nefsihî ve zinete arşihî ve midâde kelimâtih",
+   "ar": "سُبْحَانَ اللّٰهِ وَبِحَمْدِهِ عَدَدَ خَلْقِهِ وَرِضَا نَفْسِهِ وَزِنَةَ عَرْشِهِ وَمِدَادَ كَلِمَاتِهِ",
+   "anlam": "Yarattıkları sayısınca, razı olacağı kadar, arşının ağırlığınca ve kelimeleri çokluğunca Allah'ı hamd ile tesbih ederim.",
+   "kaynak": "Sabah üç kez · Müslim, Zikir 79 (2726)",
+   "hedef": 3,
+   "soyle": "Sübhânallâhi ve bihamdihî adede halkıhî ve rızâ nefsihî ve zinete arşihî ve midâde kelimâtih"
+  },
+  {
+   "ad": "Sübhânallâh",
+   "ar": "سُبْحَانَ اللّٰهِ",
+   "anlam": "Allah her türlü eksiklikten uzaktır.",
+   "kaynak": "Allah'ın en sevdiği dört sözden · Müslim, Âdâb 12 (2137)",
+   "hedef": 33,
+   "soyle": "Sübhânallâh"
+  },
+  {
+   "ad": "Elhamdülillâh",
+   "ar": "الْحَمْدُ لِلّٰهِ",
+   "anlam": "Hamd Allah'a mahsustur.",
+   "kaynak": "Allah'ın en sevdiği dört sözden · Müslim, Âdâb 12 (2137)",
+   "hedef": 33,
+   "soyle": "Elhamdülillâh"
+  },
+  {
+   "ad": "Allâhu ekber",
+   "ar": "اللّٰهُ أَكْبَرُ",
+   "anlam": "Allah en büyüktür.",
+   "kaynak": "Allah'ın en sevdiği dört sözden · Müslim, Âdâb 12 (2137)",
+   "hedef": 33,
+   "soyle": "Allâhu ekber"
+  }
+ ],
+ "sonra": [
+  {
+   "metin": "Kulum bana bir karış yaklaşırsa ben ona bir arşın yaklaşırım; bana yürüyerek gelirse ben ona koşarak gelirim.",
+   "kaynak": "Kudsî hadis · Buhârî, Tevhîd 15 (7405); Müslim, Zikir 2"
+  },
+  {
+   "metin": "Kulum beni kendi içinde anarsa, ben de onu kendi katımda anarım.",
+   "kaynak": "Kudsî hadis · Buhârî, Tevhîd 15 (7405); Müslim, Zikir 2"
+  },
+  {
+   "metin": "Dile hafif, mizanda ağır, Rahmân'a sevgili iki söz: Sübhânallâhi ve bihamdihî, sübhânallâhi'l-azîm.",
+   "kaynak": "Buhârî, Daavât 65 (6406); Müslim, Zikir 31"
+  },
+  {
+   "metin": "Kim \"Sübhânallâhi'l-azîm ve bihamdihî\" derse, onun için cennette bir hurma ağacı dikilir.",
+   "kaynak": "Tirmizî, Daavât 59 (3464)"
+  }
+ ],
+ "kart": [
+  "Ne hâldeyim?",
+  "Nasılsın?",
+  "Kalbin nasıl?",
+  "İçinden ne geçiyor?",
+  "Bugün nasıl geçiyor?"
+ ]
+}
