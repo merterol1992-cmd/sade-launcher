@@ -46,6 +46,10 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     }
 
     val view = FrameLayout(a)
+    /** Çizilmiş sayfa: görüntü, yazının kutusu, kâğıt rengi, PDF genişliği */
+    private class Cizili(val b: Bitmap, val kutu: android.graphics.RectF?, val kagit: Int, val w: Float)
+    /** Açık sayfa ve tam ekranda iki komşusu (yalnız ana iş parçacığında; init'ten önce kurulmalı) */
+    private val cizili = HashMap<Int, Cizili>()
     private val ui = Handler(Looper.getMainLooper())
     private var doc: JSONObject? = null           // açık belge {u, n, p, c, max}
     private var renderer: PdfRenderer? = null
@@ -708,10 +712,6 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
     }
 
     private var renderGen = 0
-    /** Çizilmiş sayfa: görüntü, yazının kutusu, kâğıt rengi, PDF genişliği */
-    private class Cizili(val b: Bitmap, val kutu: android.graphics.RectF?, val kagit: Int, val w: Float)
-    /** Açık sayfa ve tam ekranda iki komşusu (yalnız ana iş parçacığında) */
-    private val cizili = HashMap<Int, Cizili>()
     private fun sayfaCiz(r: PdfRenderer, p: Int): Cizili? = runCatching {
         // yakınlaştırınca net görünsün diye ekran genişliğinin 1,6 katı
         val w = (a.resources.displayMetrics.widthPixels * 1.6f).toInt().coerceAtMost(2600); var pw = 1f
