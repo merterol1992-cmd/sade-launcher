@@ -64,7 +64,7 @@ class BoardEditor(
     /** Kilitliyken alttaki satır; panoda ezber bandı varsa hepsini tek dokunuşla kapatır */
     private fun ipucu() { val t = hintTv ?: return; val b = Bant.varMi(board)
         t.text = if (b) "Banda dokun: açılır, kapanır  ·  hepsini kapat ›" else "Çizmek ve yazmak için panoya iki kez dokun · sağa kaydır: yeni pano"
-        if (b) t.setOnClickListener { a.buzz(); Bant.hepsi(board, false); Boards.save(); canvasView.invalidate() } else { t.setOnClickListener(null); t.isClickable = false } }
+        t.setTextColor(if (b) Look.accent else Look.dim); if (b) t.setOnClickListener { a.buzz(); Bant.hepsi(board, false); Boards.save(); canvasView.invalidate() } else { t.setOnClickListener(null); t.isClickable = false } }
     private val toolBtns = ArrayList<Pair<android.widget.ImageView, () -> Boolean>>()
     private lateinit var toolsBox: LinearLayout
     private lateinit var middle: LinearLayout

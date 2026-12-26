@@ -12,7 +12,7 @@ object Desen {
     val AD = arrayOf("Noktalı", "Çizgili", "Kareli", "Kılavuz çizgili (güzel yazı)", "Düz")
     val ARA = arrayOf("Dar", "Normal", "Geniş")
     fun adim(b: Board): Float { val i = b.aralik.coerceIn(0, 2)
-        return when (b.desen) { CIZGI -> floatArrayOf(.04f, .06f, .09f)[i]; KARE -> floatArrayOf(.035f, .05f, .075f)[i]; KILAVUZ -> floatArrayOf(.1f, .14f, .2f)[i]; else -> .05f } }
+        return when (b.desen) { CIZGI -> floatArrayOf(.04f, .06f, .09f)[i]; KARE -> floatArrayOf(.035f, .05f, .075f)[i]; KILAVUZ -> floatArrayOf(.12f, .17f, .24f)[i]; else -> .05f } }
     fun cizilir(b: Board) = b.desen in CIZGI..KILAVUZ
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -27,7 +27,7 @@ object Desen {
         var i = Math.floor((y0 / s).toDouble()).toInt().coerceAtLeast(if (b.desen == KILAVUZ) 0 else 1)
         while (i * s <= y1) {
             // kılavuz: dört çizgi, harfin oturduğu üçüncü çizgi belirgin; satırlar arasında boşluk
-            if (b.desen == KILAVUZ) { val t = i * s + s * .12f; for (k in 0..3) yatay(t + k * s * .25f, if (k == 2) taban else ince) } else yatay(i * s, ince)
+            if (b.desen == KILAVUZ) { val t = i * s + s * .2f; for (k in 0..3) yatay(t + k * s * .2f, if (k == 2) taban else ince) } else yatay(i * s, ince)
             i++ }
         if (b.desen == KARE) { p.color = ince; var k = Math.floor((x0 / u / s).toDouble()).toInt().coerceAtLeast(1); while (k * s * u <= x1) { c.drawLine(k * s * u, y0 * u, k * s * u, y1 * u, p); k++ } }
     }
