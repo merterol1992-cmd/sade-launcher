@@ -111,6 +111,7 @@ class HuzurTest : DbTestBase() {
         Yol.edit { it.put("arapca", true) }; assertEquals("biten sorulmaz", setOf("zikir", "hadis"), (0..5).map { Isler.hatirla(0, it)!!.first }.toSet()); assertEquals(2, (0..3).filter { Isler.hatirla(0, it)!!.first == "zikir" }.map { Isler.hatirla(0, it)!!.second }.toSet().size)
         Isler.sustur("zikir"); Isler.sustur("hadis"); assertNull(Isler.hatirla(0, 0)); Db.setFlagStr("yvIsSus", "20200101|zikir,hadis"); assertNotNull("ertesi gün yeniden", Isler.hatirla(0, 0)); Db.setFlag("yvIs", false); assertNull(Isler.hatirla(0, 0)); Db.setFlag("yvIs", true)
         Db.setFlagStr("yvSimge", "otur,hedef,gece"); Db.setFlag("yvSimgeB", false); assertEquals(listOf("otur", "bugun", "gece"), Avlu.simgeler()); Db.setFlagStr("yvSimge", ""); assertTrue("bugun" in Avlu.simgeler())
+        for (k in Isler.AD.keys) Yol.setFlag(k, true); Yol.edit { it.remove("arapca") }; Db.setFlagStr("yvIsSus", "")
     }
     @Test fun bahceBuyurSolmaz() {
         Yol.init(ctx); temiz(); Yol.init(ctx); Db.setFlagStr("fidan", "")

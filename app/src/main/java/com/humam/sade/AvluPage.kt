@@ -200,7 +200,8 @@ class AvluPage(private val a: Activity) : YolSayfa {
     }
     /** Çark ekrandayken yer dar: tek satır */
     private fun isSatiri(c: LinearLayout) { val k = Isler.hatirla(vakit)?.first ?: return; lateinit var v: LinearLayout
-        v = satirli(c, Isler.soru(k), { isAc(k) }, "Hazırım" to { isAc(k) }, "Bugün değil" to { Isler.sustur(k); isAcildi = true; gitsin(v) }) }
+        v = satirli(c, Isler.soru(k), { isAc(k) }, "Hazırım" to { isAc(k) }, "Bugün değil" to { Isler.sustur(k); isAcildi = true; gitsin(v) })
+        v.setPadding(a.dp(14), a.dp(4), a.dp(4), a.dp(4)); v.background = GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(android.graphics.Color.argb(150, 10, 22, 30)) } }
 
     private var soruDegis = 0L
     /** Sorulmayan zamanlarda bulutların hizasında küçük bir kart durur; soru her girişte değişir, dokununca çark gelir */

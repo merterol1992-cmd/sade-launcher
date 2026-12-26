@@ -166,6 +166,7 @@ class EkranTest : DbTestBase() {
         (de("Günün Arapçası  ›")!!.parent as View).performClick(); idle(1600); shot(h, "is_arapca"); h.onBack(); idle(1600); (de("Zikir  ›")!!.parent as View).performClick(); idle(1600); val n = Yol.day().optInt("z0")
         findView(h.window.decorView) { it.contentDescription?.endsWith("söyledikçe dokun") == true }!!.performClick(); assertEquals(n + 1, Yol.day().optInt("z0")); idle(300); shot(h, "is_zikir"); h.onBack(); idle(1600)
         (de("Kitap  ›")!!.parent as View).performClick(); idle(1600); shot(h, "is_kitap"); de("+5")!!.performClick(); idle(1600); assertEquals(5, Yol.day().optInt("kitap")); h.onBack(); idle(1600); shot(h, "is_bugun2")
+        for (k in Isler.AD.keys + "namaz") Yol.setFlag(k, true); Db.setFlagStr("yvIsSus", "");
     }
     /** Bahçe teması: ana ekran, öteki sayfalar, bekleme ekranı ve tema seçimi */
     @Test fun bahceTemasi() {
