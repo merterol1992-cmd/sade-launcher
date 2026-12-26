@@ -101,15 +101,16 @@ object Perms {
     /** Ana ekran uyarısı: kurulumda verilmeyen (ya da sonradan kapanan) izinler; değer, eksikken ne çalışmadığı. Odak servisinin kendi kırmızı uyarısı var */
     private val EKSIK = linkedMapOf("usage" to "günlük haklar ve raporlar çalışmıyor", "notif" to "bildirimler bekletilmiyor",
         "battery" to "telefon kuralları arka planda durdurabilir", "home" to "ana ekran tuşu başka yere gidiyor")
+    private val KISA = mapOf("usage" to "Kullanım erişimi", "notif" to "Bildirim okuma", "battery" to "Pil izni", "home" to "Ana ekran")
     fun eksik(ctx: Context): List<Item> {
         if (!Db.flag("setupDone")) return emptyList()
         val sus = Db.flagStr("izinSus").split(',')
         return items(ctx).filter { it.id in EKSIK && it.id !in sus && runCatching { it.state(ctx) }.getOrDefault(State.UNKNOWN) == State.MISSING }.sortedBy { EKSIK.keys.indexOf(it.id) } }
-    fun eksikYazi(l: List<Item>): String = if (l.size == 1) "Bir izin eksik\n${l[0].title}: ${EKSIK[l[0].id]}  ›" else "${l.size} izin eksik\n${l.joinToString(", ") { it.title }}  ›"
+    fun eksikYazi(l: List<Item>): String = if (l.size == 1) "Bir izin eksik\n${KISA[l[0].id]}: ${EKSIK[l[0].id]}  ›" else "${l.size} izin eksik  ›\n${l.joinToString(", ") { KISA[it.id] ?: it.title }}"
     /** Ne çalışmıyor, tamamla ya da bilerek kapalı bırak */
     fun eksikSor(a: Activity) { val l = eksik(a); if (l.isEmpty()) return
         Pencere(a).setTitle(if (l.size == 1) "Bir izin eksik" else "${l.size} izin eksik")
-            .setMessage(l.joinToString("\n") { "• ${it.title}: ${EKSIK[it.id]}" } + "\n\nBilerek vermediysen “Böyle kalsın” de; bunlar bir daha hatırlatılmaz.")
+            .setMessage(l.joinToString("\n") { "• ${KISA[it.id]}: ${EKSIK[it.id]}" } + "\n\nBilerek vermediysen “Böyle kalsın” de; bunlar bir daha hatırlatılmaz.")
             .setPositiveButton("Tamamla") { _, _ -> a.startActivity(Intent(a, SetupActivity::class.java).putExtra(SetupActivity.ONE, l[0].id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }
             .setNeutralButton("Böyle kalsın") { _, _ -> Db.setFlagStr("izinSus", (Db.flagStr("izinSus").split(',').filter { it.isNotEmpty() } + l.map { it.id }).distinct().joinToString(",")); (a as? MainActivity)?.izinYenile() }
             .setNegativeButton("Sonra", null).show() }
