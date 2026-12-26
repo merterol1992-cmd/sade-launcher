@@ -50,17 +50,21 @@ class BoardEditor(
         editing = on
         // başka panoda araç çubuğunun yeri değiştiyse buna da uygula
         if (on && ::toolsBox.isInitialized && toolPos != Db.flagInt("toolPos")) placeTools(Db.flagInt("toolPos"))
-        if (!on) { pad?.close(); canvasView.flushGroup() }
+        if (!on) { pad?.close(); if (canvasView.mode == BoardView.GROUP) setMode(BoardView.MOVE); canvasView.flushGroup() }
         editViews.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
         if (::dock.isInitialized) padBody()
         doneTv?.visibility = if (on) View.VISIBLE else View.GONE
         canvasView.locked = !on
         // düzenlerken ipucu satırı kalkar: yazı alanı büyüsün
         hintTv?.visibility = if (on) View.GONE else View.VISIBLE
-        hintTv?.text = "Çizmek ve yazmak için panoya iki kez dokun · sağa kaydır: yeni pano"
+        ipucu()
         if (on) { a.buzz(); stage.post { positionFloat() }
             if (!Db.flag("toolIconTip")) { Db.setFlag("toolIconTip", true); a.toast("Simgeye basılı tutunca adı çıkar · noktalı tutamaçtan çubuğu taşı") } }
     }
+    /** Kilitliyken alttaki satır; panoda ezber bandı varsa hepsini tek dokunuşla kapatır */
+    private fun ipucu() { val t = hintTv ?: return; val b = Bant.varMi(board)
+        t.text = if (b) "Banda dokun: açılır, kapanır  ·  hepsini kapat ›" else "Çizmek ve yazmak için panoya iki kez dokun · sağa kaydır: yeni pano"
+        if (b) t.setOnClickListener { a.buzz(); Bant.hepsi(board, false); Boards.save(); canvasView.invalidate() } else { t.setOnClickListener(null); t.isClickable = false } }
     private val toolBtns = ArrayList<Pair<android.widget.ImageView, () -> Boolean>>()
     private lateinit var toolsBox: LinearLayout
     private lateinit var middle: LinearLayout
@@ -341,7 +345,12 @@ class BoardEditor(
         icon("text", "Yazı ekle: panoya ya da resmin üstüne", { canvasView.mode == BoardView.TEXT }) {
             setMode(BoardView.TEXT); if (!Db.flag("textTip")) { Db.setFlag("textTip", true); a.toast("Yazının geleceği yere dokun") }
         }
-        icon("select", "Seç: kutu çizerek", { canvasView.mode == BoardView.SELECT }) { setMode(BoardView.SELECT) }
+        icon("bant", "Ezber bandı: üstünü kapat, dokununca aç", { canvasView.mode == BoardView.BANT }) {
+            setMode(BoardView.BANT); if (!Db.flag("bantTip")) { Db.setFlag("bantTip", true); a.toast("Kapatmak istediğin yazının üstünden çek. Banda dokununca açılır, bir daha dokununca kapanır.") }
+        }
+        icon("select", "Seç: çevresini çiz ya da köşeden köşeye çek", { canvasView.mode == BoardView.SELECT || canvasView.mode == BoardView.GROUP }) {
+            setMode(BoardView.SELECT); if (!Db.flag("kementTip")) { Db.setFlag("kementTip", true); a.toast("Çevresini çizerek ya da köşeden köşeye çekerek seç") }
+        }
         icon("move", "Taşı", { canvasView.mode == BoardView.MOVE }) { setMode(BoardView.MOVE) }
         icon("fill", "Boya kovası", { canvasView.mode == BoardView.FILL }) { setMode(BoardView.FILL); fillMenu(it) }
         icon("pad", "Yazma alanı: büyük yaz, küçük yerleşsin", { pad != null }) { togglePad() }
@@ -373,6 +382,7 @@ class BoardEditor(
             onUnlock = { setEditing(true) }
             onFocusBack = { Yazi.onBack(a, board, dims().first, { snapshot() }) { invalidate() } }
             onSelection = { sel -> selectionMenu(sel) }
+            onKalem = { a.toast("Kalem algılandı: artık yalnız kalem yazar, parmağın panoyu kaydırır. ⋯ menüsünden değiştirebilirsin.") }
         }
         // orta: [sol araçlar] [pano + yazma alanı] [sağ araçlar]; üst/alt araçlar bunun üstünde/altında
         val column = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
@@ -403,50 +413,45 @@ class BoardEditor(
         canvasView.invalidate()
     }
 
-    /** "Seç" ile kutuya alınanlar: taşı, kopyala, Lens'e gönder ya da sil */
+    /**
+     * Seçilenler çerçeveye girer: sürükle taşınır, köşesinden büyür; üstteki çubuktan renk, kalınlık, kopya…
+     * Hiçbir şey değişmeden bırakılırsa pano seçimden önceki hâline döner (yazı blokları bölünmüş kalmaz).
+     */
     private fun selectionMenu(sel: BoardView.Sel) {
-        var chosen = false
-        val hasInk = sel.strokes.isNotEmpty()
-        val opts = mutableListOf("Taşı", "Kopyala")
-        if (hasInk) opts += "Yazıya çevir (Google Lens)"
-        if (Boards.list.size > 1) opts += "Başka panoya kopyala"
-        opts += "Sil"
-        val n = sel.strokes.size + sel.items.size
-        val dlg = Pencere(a)
-            .setTitle(if (sel.items.isEmpty()) "Seçilen yazı" else "Seçilenler ($n)")
-            .setItems(opts.toTypedArray()) { _, w ->
-                chosen = true
-                canvasView.clearSelection()
-                when (opts[w]) {
-                    "Taşı" -> { canvasView.snapshot(); val moved = takeOut(sel); startGroup(sel.items + moved) }
-                    "Kopyala" -> {
-                        canvasView.snapshot()
-                        val off = 0.05f
-                        val copies = sel.items.map { it.copy().let { c -> BItem(Goals.newId(), c.type, c.x + off, c.y + off, c.w, c.h, c.text, c.color, c.file, c.tc, c.fs, c.ink) } } +
-                            (if (hasInk) listOf(Ink.make(Goals.newId(), sel.strokes.map { s -> s.mapPts { _, v -> v + off } })) else emptyList())
-                        board.items += copies; Boards.save()
-                        startGroup(copies)
-                        a.toast("Kopya hazır: sürükleyip yerleştir")
-                    }
-                    "Başka panoya kopyala" -> baskaPano(sel.items + if (hasInk) listOf(Ink.make(Goals.newId(), sel.strokes)) else emptyList())
-                    "Yazıya çevir (Google Lens)" -> Yazi.start(a, sel.strokes) {
-                        val kalan = sel.strokes.filterNot { Yazi.kalemMi(it) }
-                        val blk = takeOut(sel); board.items.removeAll { it in blk }
-                        if (kalan.isNotEmpty()) board.items += Ink.make(Goals.newId(), kalan)
-                    }
-                    else -> {
-                        canvasView.snapshot()
-                        takeOut(sel)
-                        board.items.removeAll { it in sel.items }
-                        Boards.save(); canvasView.invalidate()
-                    }
-                }
-            }
-            .setNegativeButton("Vazgeç", null)
-            .create()
-        dlg.setOnDismissListener { if (!chosen) canvasView.clearSelection() }
-        dlg.show()
+        canvasView.clearSelection(); canvasView.snapshot()
+        val l = sel.items + takeOut(sel); if (l.isEmpty()) return
+        val ilk = canvasView.durum(); secTut = false
+        canvasView.onGroupEnd = { secCubuk?.let { stage.removeView(it) }; secCubuk = null; dismissPopups(); if (!secTut && canvasView.durum() == ilk) canvasView.vazgec() }
+        canvasView.onGroupDone = { setMode(BoardView.SELECT) }
+        canvasView.startGroup(l); paintTools(); secCubukAc()
+        if (!Db.flag("secTip")) { Db.setFlag("secTip", true); a.toast("Sürükle: taşı · köşedeki yuvarlak: büyüt · boş yere dokun: bitir") }
     }
+    private var secCubuk: View? = null; private var secTut = false
+    internal val secimCubugu: View? get() = secCubuk
+    private fun secCubukAc() {
+        val row = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(2), dp(6), dp(2)) }
+        fun tus(t: String, c: Int = Look.fg, f: (View) -> Unit) = row.addView(a.label(t, 15f, c).apply { gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(11), 0, dp(11), 0); setOnClickListener { a.buzz(); f(this) } })
+        fun grup() = canvasView.grup ?: emptyList()
+        val g = grup(); val yazi = g.any { it.type == "ink" }
+        if (g.any { it.type == "ink" || it.type == "text" || it.type == Bant.TUR }) tus("Renk") { v -> popup(v, toolPos != 1) { box, close -> colors(box, close, grup().firstNotNullOfOrNull { if (it.type == "ink") it.ink.firstOrNull()?.color else it.tc } ?: 0) { secRenk(it) } } }
+        if (yazi) tus("Kalınlık") { v -> popup(v, toolPos != 1) { box, close -> chips(box, listOf("İnce", "Orta", "Kalın", "Çok kalın"), { -1 }) { secKalin(it); close() } } }
+        tus("Kopyala") { canvasView.snapshot(); val k = grup().map { c -> BItem(Goals.newId(), c.type, c.x + .05f, c.y + .05f, c.w, c.h, c.text, c.color, c.file, c.tc, c.fs, c.ink) }
+            board.items += k; Boards.save(); canvasView.grupDegistir(k); a.toast("Kopya hazır: sürükleyip yerleştir") }
+        if (yazi) tus("Yazıya çevir") { val ink = grup().filter { it.type == "ink" }; val id = ink.map { it.id }.toSet(); val cz = ink.flatMap { Ink.toBoard(it) }; secTut = true; canvasView.endGroup()
+            Yazi.start(a, cz) { val kalan = cz.filterNot { Yazi.kalemMi(it) }; board.items.removeAll { it.id in id }; if (kalan.isNotEmpty()) board.items += Ink.make(Goals.newId(), kalan) } }
+        if (Boards.list.size > 1) tus("Başka panoya") { baskaPano(grup().toList()) }
+        tus("Sil", Look.red) { val k = grup().toList(); board.items.removeAll { x -> k.any { it === x } }; Boards.save(); canvasView.endGroup() }
+        val bar = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; isClickable = true; elevation = dp(6).toFloat(); contentDescription = "Seçim araçları"
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(Look.card); setStroke(dp(1), Look.cardStroke) }
+            addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); addView(row) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(a.label("Bitti", 15f, Look.accent).apply { gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(12), 0, dp(16), 0); setOnClickListener { a.buzz(); canvasView.endGroup() } }) }
+        secCubuk?.let { stage.removeView(it) }; secCubuk = bar
+        stage.addView(bar, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, if (toolPos == 1) Gravity.BOTTOM else Gravity.TOP).apply {
+            setMargins(dp(10) + (if (toolPos == 2) dock.width else 0), dp(8), dp(10) + (if (toolPos == 3) dock.width else 0), dp(8)) })
+    }
+    private fun secRenk(i: Int) { val g = canvasView.grup ?: return; canvasView.snapshot(); for (it in g) if (it.type == "ink") Ink.recolor(it, i) else if (it.type == "text" || it.type == Bant.TUR) it.tc = i; Boards.save(); canvasView.invalidate() }
+    private fun secKalin(k: Int) { val g = canvasView.grup ?: return; canvasView.snapshot()
+        canvasView.grupDegistir(g.map { if (it.type != "ink") it else Ink.kalin(it, k).also { y -> val i = board.items.indexOfFirst { x -> x === it }; if (i >= 0) board.items[i] = y } }); Boards.save() }
 
     /**
      * Seçilen çizgileri yerlerinden alır (yanındaki yazılardan ayrılır) ve yeni bir el yazısı parçası yapar.
@@ -468,19 +473,11 @@ class BoardEditor(
         return listOf(blk)
     }
 
-    private fun startGroup(items: List<BItem>) {
-        if (items.isEmpty()) return
-        canvasView.onGroupDone = { setMode(BoardView.MOVE) }
-        canvasView.startGroup(items)
-        paintTools()
-        a.toast("Sürükle · bitince boş bir yere dokun")
-    }
-
     /** Panodaki tüm kalem yazısı: serbest çizgiler ve el yazısı blokları */
     private fun allInk(): List<Stroke> { canvasView.flushGroup(); return board.strokes + board.items.filter { it.type == "ink" }.flatMap { Ink.toBoard(it) } }
 
     private fun setMode(m: Int) {
-        if (::canvasView.isInitialized && m != BoardView.GROUP && canvasView.mode == BoardView.GROUP) { canvasView.onGroupDone = null; canvasView.endGroup() }
+        if (::canvasView.isInitialized && m != BoardView.GROUP && canvasView.mode == BoardView.GROUP && canvasView.grup != null) { canvasView.onGroupDone = null; canvasView.endGroup() }
         if (::canvasView.isInitialized) { if (m != BoardView.SELECT) canvasView.clearSelection(); if (m != BoardView.PEN) canvasView.flushGroup() }
         canvasView.mode = m
         paintTools()
@@ -512,7 +509,7 @@ class BoardEditor(
     private var curPopup: android.widget.PopupWindow? = null
     fun dismissPopups() { runCatching { curPopup?.dismiss() }; curPopup = null }
 
-    private fun popup(anchor: View, build: (LinearLayout, () -> Unit) -> Unit) {
+    private fun popup(anchor: View, asagi: Boolean? = null, build: (LinearLayout, () -> Unit) -> Unit) {
         val box = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Look.card); setStroke(dp(1), Look.cardStroke) }
@@ -524,13 +521,13 @@ class BoardEditor(
         val loc = IntArray(2); anchor.getLocationInWindow(loc)
         val ww = a.window.decorView.width; val wh = a.window.decorView.height
         // menü araç çubuğunun panoya bakan tarafında açılır
-        val below = toolPos == 1 || (toolPos == 4 && dock.translationY < stage.height / 2f)
+        val below = asagi ?: (toolPos == 1 || (toolPos == 4 && dock.translationY < stage.height / 2f))
         fun spot(): Pair<Int, Int> {
             box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
             val (x, y) = when {
                 below -> loc[0] to loc[1] + anchor.height + dp(6)
-                toolPos == 2 -> loc[0] + anchor.width + dp(6) to loc[1]
-                toolPos == 3 -> loc[0] - box.measuredWidth - dp(6) to loc[1]
+                asagi == null && toolPos == 2 -> loc[0] + anchor.width + dp(6) to loc[1]
+                asagi == null && toolPos == 3 -> loc[0] - box.measuredWidth - dp(6) to loc[1]
                 else -> loc[0] to loc[1] - box.measuredHeight - dp(6)
             }
             return x.coerceAtMost(ww - box.measuredWidth - dp(8)).coerceAtLeast(dp(8)) to y.coerceAtMost(wh - box.measuredHeight - dp(8)).coerceAtLeast(dp(8))
@@ -546,20 +543,19 @@ class BoardEditor(
     private fun title(box: LinearLayout, t: String) = box.addView(a.label(t, 13f, Look.gray).apply { setPadding(dp(2), 0, 0, dp(8)) })
 
     /** Renk: önce tek sıra (en çok kullanılanlar), istenirse bütün tonlar. Dokununca seçilir ve menü kapanır. */
-    private fun colors(box: LinearLayout, close: () -> Unit) {
-        val cur = canvasView.penColor
+    private fun colors(box: LinearLayout, close: () -> Unit, cur: Int = canvasView.penColor, sec: (Int) -> Unit = { pickColor(it) }) {
         // "zemine göre" açık zeminde siyah, koyuda beyazdır: aynısı ikinci kez gösterilmez
         val dup = if (board.paper) 5 else 6
         fun dot(i: Int) = object : View(a) {
             private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
             override fun onDraw(c: Canvas) {
-                val r = width / 2f; val on = i == canvasView.penColor
+                val r = width / 2f; val on = i == cur
                 p.style = android.graphics.Paint.Style.FILL; p.color = Boards.penColor(i, board.paper); c.drawCircle(r, r, if (on) r - dp(5) else r - dp(3), p)
                 p.style = android.graphics.Paint.Style.STROKE
                 if (on) { p.color = Look.accent; p.strokeWidth = dp(2).toFloat(); c.drawCircle(r, r, r - dp(1), p) }
                 else { p.color = Look.cardStroke; p.strokeWidth = dp(1).toFloat(); c.drawCircle(r, r, r - dp(3), p) }
             }
-        }.apply { contentDescription = Boards.PEN_NAMES.getOrElse(i) { "Renk" }; setOnClickListener { pickColor(i); close() } }
+        }.apply { contentDescription = Boards.PEN_NAMES.getOrElse(i) { "Renk" }; setOnClickListener { a.buzz(); sec(i); close() } }
         fun row(l: List<Int?>) = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL
             l.forEach { i -> addView(if (i == null) View(a) else dot(i), LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(4); topMargin = dp(2); bottomMargin = dp(2) }) } }
         // seçili renk ilk sırada yoksa sona eklenir ki hep görünsün
@@ -655,6 +651,8 @@ class BoardEditor(
     private fun boardMenu() {
         val opts = mutableListOf("Boyut: ${Boards.SIZE_LABELS[board.size.coerceIn(0, 5)]}", "Araç çubuğu: ${TOOL_POS[toolPos]}", "Resim olarak kaydet", "Yazdır / PDF",
             "Yazıya çevir (Google Lens)", "Temizle…", "Yeni pano", "Adını değiştir", "Zemin rengi: ${Boards.BG_NAMES[board.bg.coerceIn(0, 3)]}")
+        val ds = "Zemin deseni: ${Desen.AD[board.desen]}"; opts.add(1, ds); val kl = "Yazma: ${if (BoardView.kalemKip == 1) "yalnız kalem, parmak kaydırır" else "parmak ve kalem"}"; opts += kl
+        val ac = "Bütün bantları aç"; val kp = "Bütün bantları kapat"; if (Bant.varMi(board)) { opts += ac; opts += kp }
         if (embedded) opts += "Tam ekran aç"
         opts += "Bu panoyu sil"
         if (embedded) opts += "Pano sayfasını kaldır"
@@ -662,7 +660,11 @@ class BoardEditor(
             when (opts[w]) {
                 "Yazıya çevir (Google Lens)" -> Yazi.start(a, allInk())
                 "Resim olarak kaydet" -> { canvasView.flushGroup(); PanoExport.saveImage(a, board) }
-                opts[1] -> a.choose("Araç çubuğu (noktalı tutamaçtan sürükleyerek de taşınır)", TOOL_POS.toList()) { p ->
+                ds -> a.choose("Zemin deseni", Desen.AD.toList()) { k -> board.desen = k; Boards.save(); canvasView.invalidate()
+                    if (Desen.cizilir(board)) a.choose("Satır aralığı", Desen.ARA.toList()) { n -> board.aralik = n; Boards.save(); canvasView.invalidate() } }
+                kl -> a.choose("Panoya ne yazsın?\nYalnız kalem: avucun iz bırakmaz, parmağın panoyu kaydırır. Telefonun kalemi ayırt edebiliyorsa (S Pen gibi) çalışır; ucu yumuşak ucuz kalemler parmak sayılır.", listOf("Parmak ve kalem", "Yalnız kalem")) { BoardView.kalemKip = if (it == 1) 1 else 2 }
+                ac, kp -> { Bant.hepsi(board, opts[w] == ac); Boards.save(); canvasView.invalidate() }
+                opts[2] -> a.choose("Araç çubuğu (noktalı tutamaçtan sürükleyerek de taşınır)", TOOL_POS.toList()) { p ->
                     Db.setFlagInt("toolPos", p); placeTools(p)
                 }
                 "Yazdır / PDF" -> { canvasView.flushGroup(); PanoExport.print(a, board) }
@@ -869,10 +871,12 @@ class BoardEditor(
         if (it.type == "text") { opts += "Düzenle"; opts += "Görevlere ekle" }
         if (it.type == "img") { opts += "Döndür"; opts += "Kırp"; opts += "Tam ekran aç" }
         if (it.type == "ink") { opts += "Yazıya çevir (Google Lens)"; opts += "Renk" }
+        if (it.type == "ink") opts += "Kalınlık"
+        if (it.type == Bant.TUR) opts += "Bant rengi"
         opts += "Kopyala"
         if (Boards.list.size > 1) opts += "Başka panoya kopyala"
         opts += "Sil"
-        a.choose(when (it.type) { "img" -> "Resim"; "ink" -> "El yazısı"; "text" -> "Yazı"; else -> "Not" }, opts) { w ->
+        a.choose(when (it.type) { Bant.TUR -> "Ezber bandı"; "img" -> "Resim"; "ink" -> "El yazısı"; "text" -> "Yazı"; else -> "Not" }, opts) { w ->
             canvasView.snapshot()
             when (opts[w]) {
                 "Öne getir" -> { board.items.remove(it); board.items += it }
@@ -890,6 +894,8 @@ class BoardEditor(
                     if (i >= 0) { if (kalan.isEmpty()) board.items.removeAt(i) else board.items[i] = Ink.make(it.id, kalan) }
                 }
                 "Renk" -> a.choose("Yazı rengi", Boards.PEN_NAMES.toList()) { c -> Ink.recolor(it, c); Boards.save(); canvasView.invalidate() }
+                "Bant rengi" -> a.choose("Bant rengi", Boards.PEN_NAMES.toList()) { c -> it.tc = c; Boards.save(); canvasView.invalidate() }
+                "Kalınlık" -> a.choose("Kalınlık", listOf("İnce", "Orta", "Kalın", "Çok kalın")) { k -> val i = board.items.indexOfFirst { x -> x === it }; if (i >= 0) { board.items[i] = Ink.kalin(it, k); canvasView.selected = board.items[i] }; Boards.save(); canvasView.invalidate() }
                 "Kopyala" -> board.items += BItem(Goals.newId(), it.type, it.x + 0.04f, it.y + 0.04f, it.w, it.h, it.text, it.color, it.file, it.tc, it.fs, it.ink)
                 "Başka panoya kopyala" -> baskaPano(listOf(it))
                 "Sil" -> { board.items.remove(it); canvasView.selected = null }
@@ -946,6 +952,13 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         const val FILL = 9; const val ARROW = 10; const val TRI = 11; const val STAR = 12
         /** Yazı ekle: dokunulan yere yazılır */
         const val TEXT = 13
+        /** Ezber bandı çekme */
+        const val BANT = 14
+        val KALEM = floatArrayOf(0.004f, 0.008f, 0.014f, 0.024f); val FOSFOR = floatArrayOf(0.02f, 0.035f, 0.05f, 0.07f)
+        /** 0 henüz kalem görülmedi, 1 yalnız kalem yazar (parmak kaydırır), 2 parmak da yazar */
+        var kalemKip: Int
+            get() = Db.flagInt("kalemKip").coerceIn(0, 2)
+            set(v) = Db.setFlagInt("kalemKip", v)
         val SHAPES = intArrayOf(LINE, ARROW, RECT, CIRCLE, TRI, STAR)
 
         /** Kenarları sık noktalarla doldurur ki yumuşatma köşeleri yuvarlamasın. */
@@ -1131,6 +1144,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
 
     /** İki parmak: pano yakınlaşır ve kayar. true = olay burada kaldı */
     private fun zoomTouch(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && !boardZoom && yaziyor(e)) return false     // yazarken değen avuç çizgiyi kesmez
         if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && e.pointerCount == 2 && !boardZoom) {
             // Taşı modunda iki parmak seçili öğenin üstündeyse onu büyütür; başka yerdeyse panoyu
             val sel = selected
@@ -1143,7 +1157,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 resizing = false
             }
             boardZoom = true; endGrab()
-            drawing = null; shapeStart = null; selRect = null; pendingSnap = null
+            drawing = null; shapeStart = null; selRect = null; selYol.clear(); pendingSnap = null
             lastFx = (e.getX(0) + e.getX(1)) / 2; lastFy = (e.getY(0) + e.getY(1)) / 2
             invalidate()
         }
@@ -1171,10 +1185,14 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         board.items.clear(); board.items.addAll(b.items)
         board.strokes.clear(); board.strokes.addAll(b.strokes)
         fresh.clear(); removeCallbacks(groupRun)
-        if (group != null) { group = null; groupDrag = false; post { onGroupDone?.invoke() } }
+        if (group != null) { group = null; groupDrag = false; post { bitir() } }
         selected = null; grab = null; removeCallbacks(holdRun)
         onChange?.invoke(); invalidate()
     }
+
+    fun durum(): String = state()
+    /** Son anlık görüntüye iz bırakmadan döner (seçilip hiçbir şey değiştirilmediyse) */
+    fun vazgec() { undoStack.removeLastOrNull()?.let { restore(it) } }
 
     fun snapshot() {
         undoStack.addLast(state())
@@ -1207,8 +1225,12 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             val rr = RectF(r.left * uu - 6 * d, r.top * uu - 6 * d, r.right * uu + 6 * d, r.bottom * uu + 6 * d)
             selFill.color = Look.accent; selFill.alpha = 22; c.drawRoundRect(rr, 6 * d, 6 * d, selFill)
             selLine.color = Look.accent; selLine.strokeWidth = 2f * d; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
+            if (group != null) { selFill.alpha = 255; c.drawCircle(rr.right, rr.bottom, 9 * d, selFill) }
         }
-        selRect?.let { r ->
+        if (selRect != null && mode == SELECT && !Kement.kutuMu(selYol)) {
+            val yol = android.graphics.Path().apply { moveTo(selYol[0] * uu, selYol[1] * uu); var i = 2; while (i + 1 < selYol.size) { lineTo(selYol[i] * uu, selYol[i + 1] * uu); i += 2 } }
+            selFill.color = Look.accent; selFill.alpha = 28; c.drawPath(yol, selFill); selLine.color = Look.accent; selLine.strokeWidth = 1.8f * d; c.drawPath(yol, selLine)
+        } else selRect?.let { r ->
             val rr = RectF(minOf(r.left, r.right) * uu, minOf(r.top, r.bottom) * uu, maxOf(r.left, r.right) * uu, maxOf(r.top, r.bottom) * uu)
             selFill.color = Look.accent; selFill.alpha = 28; c.drawRoundRect(rr, 6 * d, 6 * d, selFill)
             selLine.color = Look.accent; selLine.strokeWidth = 1.6f * d; c.drawRoundRect(rr, 6 * d, 6 * d, selLine)
@@ -1239,8 +1261,8 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         val pen = mode == PEN || mode == MARKER
         if (pen && board.strokes.none { s -> fresh.none { it === s } && Sekil.near(s, x, y, holdR) }) return@Runnable
         flushGroup()
-        val s = lineAt(x, y, holdR)
-        val item = if (s == null && !pen) hit(x * u, y * u) else null
+        val s = lineAt(x, y, holdR).takeIf { pen || Bant.bul(board, x, y) == null }
+        val item = if ((s == null || Bant.bul(board, x, y) != null) && !pen) hit(x * u, y * u) else null
         val t = s ?: if (item == null && !pen) areaAt(x, y) else null
         if (t != null || item != null) { startGrab(x, y, t, item); performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
     }
@@ -1292,6 +1314,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                     // Taşı aracı: beklemeden sürüklenir. Seçili öğenin tutamacı ve üstteki not/resim önce gelir.
                     val sel = selected
                     if (sel != null && hypot(e.x - (sel.x + sel.w) * u, e.y - (sel.y + sel.h) * u) < 26 * resources.displayMetrics.density / zoom) return false
+                    if (Bant.bul(board, x, y) != null) return false
                     val s = lineAt(x, y, holdR * 0.7f) ?: if (hit(e.x, e.y) == null) areaAt(x, y) else null
                     if (s != null) { startGrab(x, y, s, null); return true }
                 } else postDelayed(holdRun, 420)
@@ -1313,6 +1336,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             ERASE -> eraseTouch(ev)
             SELECT -> selectTouch(ev)
             GROUP -> groupTouch(ev)
+            BANT -> bantTouch(ev)
             FILL -> fillTouch(ev)
             TEXT -> if (ev.actionMasked == MotionEvent.ACTION_UP) { val i = hit(ev.x, ev.y); if (i?.type == "text") onEditNote?.invoke(i) else onText?.invoke(ev.x / u, ev.y / u) }
             else -> moveTouch(ev)
@@ -1377,13 +1401,14 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             edgePaint.color = Boards.dotColor(board); edgePaint.strokeWidth = 1.5f * d / zoom
             c.drawLine(0f, 0f, maxOf(0f, v.right) * u, 0f, edgePaint); c.drawLine(0f, 0f, 0f, maxOf(0f, v.bottom) * u, edgePaint)
         }
-        // ince nokta ızgarası (yalnızca görünen kısım)
         val vis = visible()
+        Desen.ciz(c, board, u, vis, bw, bh, resources.displayMetrics.density / zoom, zoom)
+        // ince nokta ızgarası (yalnızca görünen kısım)
         val step = u / 20f
         val x0 = maxOf(step, (Math.floor((vis.left * u / step).toDouble()).toFloat() + 1) * step)
         var y = maxOf(step, (Math.floor((vis.top * u / step).toDouble()).toFloat() + 1) * step)
         val xEnd = minOf(bw * u, vis.right * u); val yEnd = minOf(bh * u, vis.bottom * u)
-        if ((xEnd - x0) / step * (yEnd - y) / step < 6000) while (y < yEnd) {
+        if (board.desen == Desen.NOKTA && (xEnd - x0) / step * (yEnd - y) / step < 6000) while (y < yEnd) {
             var x = x0
             while (x < xEnd) { c.drawCircle(x, y, 1.2f / zoom.coerceAtMost(1f), dotPaint); x += step }
             y += step
@@ -1432,16 +1457,25 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     private val selLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; pathEffect = android.graphics.DashPathEffect(floatArrayOf(14f, 10f), 0f)
     }
-    fun clearSelection() { if (selRect != null) { selRect = null; invalidate() } }
+    fun clearSelection() { selYol.clear(); if (selRect != null) { selRect = null; invalidate() } }
+    /** Seçerken parmağın çizdiği yol (birim) */
+    private val selYol = ArrayList<Float>()
 
     // ---------------------------------------------------------------- birlikte taşıma
 
     private var group: List<BItem>? = null
     private var groupDrag = false
+    /** Köşeden büyütme: çerçevenin ve parçaların başlangıç hâli */
+    private var buyut: Pair<RectF, List<FloatArray>>? = null
     var onGroupDone: (() -> Unit)? = null
+    /** Seçim hangi yoldan biterse bitsin bir kez çağrılır */
+    var onGroupEnd: (() -> Unit)? = null
+    val grup: List<BItem>? get() = group
+    fun grupDegistir(l: List<BItem>) { if (group != null) { group = l; onChange?.invoke(); invalidate() } }
 
-    fun startGroup(items: List<BItem>) { group = items; selRect = null; selected = null; mode = GROUP; invalidate() }
-    fun endGroup() { if (group == null) return; group = null; groupDrag = false; invalidate(); onGroupDone?.invoke() }
+    fun startGroup(items: List<BItem>) { group = items; selRect = null; selYol.clear(); selected = null; mode = GROUP; invalidate() }
+    private fun bitir() { val f = onGroupEnd; onGroupEnd = null; f?.invoke(); val d = onGroupDone; onGroupDone = null; d?.invoke() }
+    fun endGroup() { if (group == null) return; group = null; groupDrag = false; buyut = null; invalidate(); bitir() }
 
     private fun groupBounds(): RectF? {
         val g = group ?: return null
@@ -1456,11 +1490,18 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             MotionEvent.ACTION_DOWN -> {
                 val b = groupBounds() ?: return
                 val m = 0.04f / zoom
-                if (x in (b.left - m)..(b.right + m) && y in (b.top - m)..(b.bottom + m)) {
+                if (hypot(x - b.right, y - b.bottom) * u * zoom < 28 * resources.displayMetrics.density) { buyut = b to g.map { floatArrayOf(it.x, it.y, it.w, it.h) }; pendingSnap = state() }
+                else if (x in (b.left - m)..(b.right + m) && y in (b.top - m)..(b.bottom + m)) {
                     groupDrag = true; lastX = x; lastY = y; pendingSnap = state()
                 } else endGroup()   // dışarı dokunmak: bitti
             }
             MotionEvent.ACTION_MOVE -> {
+                buyut?.let { (b, l) ->
+                    if (e.pointerCount > 1) return
+                    val k = (((x - b.left) + (y - b.top)) / (b.width() + b.height()).coerceAtLeast(.001f)).coerceIn(.04f / maxOf(b.width(), b.height()), maxOf(1f, minOf(maxW() / b.width(), 3f / b.height())))
+                    g.forEachIndexed { i, it -> val q = l[i]; it.x = b.left + (q[0] - b.left) * k; it.y = b.top + (q[1] - b.top) * k; it.w = q[2] * k; it.h = q[3] * k }
+                    invalidate(); return
+                }
                 if (!groupDrag || e.pointerCount > 1) return
                 val dx = x - lastX; val dy = y - lastY
                 val b = groupBounds() ?: return
@@ -1471,8 +1512,8 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 lastX = x; lastY = y; invalidate()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (groupDrag) {
-                    groupDrag = false
+                if (groupDrag || buyut != null) {
+                    groupDrag = false; buyut = null
                     pendingSnap?.let { snap -> if (snap != state()) { undoStack.addLast(snap); redoStack.clear(); onChange?.invoke() } }
                     pendingSnap = null
                 }
@@ -1513,37 +1554,81 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
 
     private fun selectTouch(e: MotionEvent) {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { selRect = RectF(e.x / u, e.y / u, e.x / u, e.y / u); invalidate() }
-            MotionEvent.ACTION_MOVE -> { selRect?.let { it.right = e.x / u; it.bottom = e.y / u; invalidate() } }
+            MotionEvent.ACTION_DOWN -> { selRect = RectF(e.x / u, e.y / u, e.x / u, e.y / u); selYol.clear(); selYol += e.x / u; selYol += e.y / u; invalidate() }
+            MotionEvent.ACTION_MOVE -> selRect?.let { it.right = e.x / u; it.bottom = e.y / u
+                for (h in 0 until e.historySize) { selYol += e.getHistoricalX(h) / u; selYol += e.getHistoricalY(h) / u }; selYol += e.x / u; selYol += e.y / u; invalidate() }
             MotionEvent.ACTION_UP -> {
-                val r = selRect ?: return
-                val box = RectF(minOf(r.left, r.right), minOf(r.top, r.bottom), maxOf(r.left, r.right), maxOf(r.top, r.bottom))
+                if (selRect == null || selYol.size < 2) return
+                val yol = selYol.toList(); val box = Kement.sinir(yol); val ic = Kement.icinde(yol)
                 flushGroup()
                 val parts = board.items.filter { it.type == "ink" }.mapNotNull { it ->
-                    val all = Ink.toBoard(it); val p = Boards.strokesIn(all, box)
+                    val all = Ink.toBoard(it); val p = Boards.strokesIn(all, ic)
                     if (p.isEmpty()) null else Part(it, all, p)
                 }
-                val sel = Sel(Boards.strokesIn(board.strokes, box), parts,
-                    board.items.filter { it.type != "ink" && box.contains(it.x + it.w / 2, it.y + it.h / 2) })
+                val sel = Sel(Boards.strokesIn(board.strokes, ic), parts,
+                    board.items.filter { it.type != "ink" && ic(it.x + it.w / 2, it.y + it.h / 2) })
                 if (sel.empty) {
-                    selRect = null; invalidate()
+                    clearSelection()
                     if (box.width() > 0.02f || box.height() > 0.02f) context.toast("Seçtiğin alanda bir şey yok")
-                    else context.toast("Seçmek istediğin yerin çevresine parmağınla bir kutu çiz")
+                    else context.toast("Seçmek istediğin yerin çevresini parmağınla çiz")
                 } else onSelection?.invoke(sel)
             }
             MotionEvent.ACTION_CANCEL -> clearSelection()
         }
     }
 
+    // ---------------------------------------------------------------- ezber bandı
+
+    private fun bantAcKapat(it: BItem) { it.fs = if (Bant.acik(it)) 0 else 1; performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); onChange?.invoke(); invalidate() }
+    private fun bantTouch(e: MotionEvent) {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { selRect = RectF(e.x / u, e.y / u, e.x / u, e.y / u); invalidate() }
+            MotionEvent.ACTION_MOVE -> selRect?.let { it.right = e.x / u; it.bottom = e.y / u; invalidate() }
+            MotionEvent.ACTION_UP -> { val r = selRect ?: return; selRect = null; r.sort()
+                if (r.width() > .03f) { snapshot(); board.items += Bant.yeni(r); onChange?.invoke() }
+                else if (r.height() < .03f) Bant.bul(board, e.x / u, e.y / u)?.let { bantAcKapat(it) }
+                invalidate() }
+            MotionEvent.ACTION_CANCEL -> { selRect = null; invalidate() }
+        }
+    }
+
+    // ---------------------------------------------------------------- kalem ve avuç
+
+    var onKalem: (() -> Unit)? = null
+    private var kalemAt = 0L; private var parmakYok = false; private var kaydirma = false; private var geciciMod = -1
+    private var px0 = 0f; private var py0 = 0f; private var ciziBas = 0L
+    private val cizimModu get() = mode == PEN || mode == MARKER || mode == ERASE || mode in SHAPES
+    private fun kalemVar(e: MotionEvent) = (0 until e.pointerCount).any { e.getToolType(it) == MotionEvent.TOOL_TYPE_STYLUS || e.getToolType(it) == MotionEvent.TOOL_TYPE_ERASER }
+    private fun kalemGoruldu(e: MotionEvent) { kalemAt = e.eventTime; if (e.actionMasked == MotionEvent.ACTION_DOWN && kalemKip == 0) { kalemKip = 1; onKalem?.invoke() } }
+    /** Yazma alanı için: yalnız kalem yazarken parmak iz bırakmaz */
+    fun parmakYasak(e: MotionEvent): Boolean { if (kalemVar(e)) { kalemGoruldu(e); return false }; return kalemKip == 1 && cizimModu }
+    override fun onHoverEvent(e: MotionEvent): Boolean { if (kalemVar(e)) kalemAt = e.eventTime; return super.onHoverEvent(e) }
+    /** Çizgi belirgin biçimde ilerledi: ikinci temas yakınlaştırma değil, avuçtur */
+    private fun yaziyor(e: MotionEvent): Boolean { val l = drawing ?: return false; if (mode != PEN && mode != MARKER || l.size < 6) return false; if (kalemVar(e)) return true
+        val b = Kement.sinir(l); return e.eventTime - ciziBas > 250 && maxOf(b.width(), b.height()) * u * zoom > 16 * resources.displayMetrics.density }
+    /** true: dokunuş araca gitmez. Yalnız kalem yazarken parmak panoyu kaydırır; kalem yakındayken değen avuç yok sayılır */
+    private fun avucTouch(e: MotionEvent): Boolean {
+        if (kalemVar(e)) { kalemGoruldu(e)
+            if (e.actionMasked == MotionEvent.ACTION_DOWN && cizimModu && mode != ERASE && (e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER || e.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY) != 0)) { geciciMod = mode; mode = ERASE }
+            return false }
+        if (kalemKip != 1 || !cizimModu || padBox != null) return false
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { parmakYok = e.eventTime - kalemAt < 600; px0 = e.x; py0 = e.y; kaydirma = false; return true }
+        if (parmakYok) return true
+        if (zoomTouch(e)) return true
+        if (e.actionMasked == MotionEvent.ACTION_MOVE) { if (!kaydirma && hypot(e.x - px0, e.y - py0) > 8 * resources.displayMetrics.density) { kaydirma = true; px0 = e.x; py0 = e.y }
+            if (kaydirma) { panX += e.x - px0; panY += e.y - py0; px0 = e.x; py0 = e.y; clampView(); invalidate() } }
+        return true
+    }
+
     /** Kalınlık: 0 ince · 1 orta · 2 kalın · 3 çok kalın */
     var size = 1
-    private fun strokeW() = if (mode == MARKER) floatArrayOf(0.02f, 0.035f, 0.05f, 0.07f)[size.coerceIn(0, 3)]
-        else floatArrayOf(0.004f, 0.008f, 0.014f, 0.024f)[size.coerceIn(0, 3)]
+    private fun strokeW() = (if (mode == MARKER) FOSFOR else KALEM)[size.coerceIn(0, 3)]
     private fun strokeA() = if (mode == MARKER) 90 else 255
 
     // ---------------------------------------------------------------- dokunma
 
     private fun hit(x: Float, y: Float): BItem? {
+        Bant.bul(board, x / u, y / u)?.let { return it }
         for (i in board.items.indices.reversed()) {
             val it = board.items[i]
             val r = RectF(it.x * u, it.y * u, (it.x + it.w) * u, (it.y + it.h) * u)
@@ -1582,13 +1667,14 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
     private val gestures = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
         override fun onSingleTapUp(e: MotionEvent): Boolean {
             val it = hit(e.x, e.y)
+            if (it?.type == Bant.TUR && !moved) { bantAcKapat(it); return true }
             if ((it?.type == "note" || it?.type == "text") && it === selected && wasSelected && !moved) { onEditNote?.invoke(it); return true }
             return false
         }
 
         override fun onDoubleTap(e: MotionEvent): Boolean {
             val it = hit(e.x, e.y) ?: return false
-            if (it.type == "img") onOpenImage?.invoke(it) else if (it.type == "note" || it.type == "text") onEditNote?.invoke(it)
+            if (it.type == Bant.TUR) bantAcKapat(it) else if (it.type == "img") onOpenImage?.invoke(it) else if (it.type == "note" || it.type == "text") onEditNote?.invoke(it)
             return true
         }
 
@@ -1616,7 +1702,9 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 MotionEvent.ACTION_UP -> {
                     // çift dokunma: düzenleme açılır
                     val tap = e.eventTime - lockDown < 250 && Math.abs(e.x - lockX) < 30 && Math.abs(e.y - lockY) < 30
-                    if (tap) {
+                    val q = floatArrayOf(e.x, e.y); invM.mapPoints(q); val bant = if (tap) Bant.bul(board, q[0] / u, q[1] / u) else null
+                    if (bant != null) { lastTap = 0; bantAcKapat(bant) }
+                    else if (tap) {
                         if (e.eventTime - lastTap < 320) { lastTap = 0; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); onUnlock?.invoke() }
                         else lastTap = e.eventTime
                     }
@@ -1631,6 +1719,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
             if (e.actionMasked == MotionEvent.ACTION_CANCEL) chipDown = false; return true }
         if (e.actionMasked == MotionEvent.ACTION_DOWN) touchDims = dims()
         if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) post { touchDims = null; invalidate() }
+        if (avucTouch(e)) return true
         if (zoomTouch(e)) return true
         // olaylar pano koordinatına çevrilir (yakınlık ve kayma çıkarılır)
         val ev = MotionEvent.obtain(e); ev.transform(invM)
@@ -1641,20 +1730,21 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
                 return true
             }
             dispatchTool(ev)
-        } finally { ev.recycle() }
+        } finally { ev.recycle(); if (geciciMod >= 0 && (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL)) { mode = geciciMod; geciciMod = -1 } }
         return true
     }
 
     private fun drawTouch(e: MotionEvent) {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> drawing = mutableListOf(maxOf(0f, e.x / u), maxOf(0f, e.y / u))
+            MotionEvent.ACTION_DOWN -> { ciziBas = e.eventTime; drawing = mutableListOf(maxOf(0f, e.x / u), maxOf(0f, e.y / u)) }
             MotionEvent.ACTION_MOVE -> {
                 val d = drawing ?: return
                 for (h in 0 until e.historySize) { d += maxOf(0f, e.getHistoricalX(h) / u); d += maxOf(0f, e.getHistoricalY(h) / u) }
                 d += maxOf(0f, e.x / u); d += maxOf(0f, e.y / u)
                 invalidate()
             }
-            MotionEvent.ACTION_UP -> {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (e.actionMasked == MotionEvent.ACTION_POINTER_UP && e.actionIndex != 0) return      // avuç kalktı, çizgi sürüyor
                 val d = drawing ?: return
                 drawing = null
                 addStroke(Stroke(penColor, strokeW(), strokeA(), d.toFloatArray()), mode == PEN)

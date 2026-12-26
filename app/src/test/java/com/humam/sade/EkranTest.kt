@@ -82,6 +82,29 @@ class EkranTest : DbTestBase() {
             val hf = findText(m.window.decorView, "W") as android.widget.TextView; if (h > 0) assertEquals(if (h == 1) -1 else android.graphics.Color.BLACK, hf.currentTextColor); shot(m, "harf_$h") }
         alan.set(Apps, old); Db.favorites = fav; Db.setFlagInt("harfKutu", 0); Db.theme = 0; val s = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "look")).setup().get(); idle(400); val t = texts(s.window.decorView); for (x in listOf("Uygulamaların görünüşü", "Diziliş: Simge ızgarası", "Uygulama simgeleri: gizli", "Baş harf kutusu: Temaya göre")) assertTrue(x, t.contains(x, true)); shot(s, "gorunus"); (findView(s.window.decorView) { it is android.widget.ScrollView } as android.widget.ScrollView).scrollTo(0, 1500); idle(100); shot(s, "gorunus2"); Db.favStyleRaw = -1; Db.setFlagInt("iconMode", 0)
     }
+    /** Seçim çubuğu: renk, kalınlık, köşeden büyütme, vazgeçme; hepsi gerçek düzenleyicide */
+    @Test fun panoSecimDuzenle() {
+        val e = board(0, "pano_sec0"); val cv = e.canvasView; val b = e.board; b.items.clear(); b.strokes.clear()
+        fun blok(x: Float, y: Float) = Ink.make(Goals.newId(), (0..3).map { i -> Stroke(1, 0.008f, 255, floatArrayOf(x + i * .05f, y, x + i * .05f + .03f, y + .08f)) })
+        b.items += blok(.2f, .3f); b.items += blok(.6f, .8f); b.items += BItem(Goals.newId(), "text", .2f, .5f, .3f, .06f, "Elif", tc = 0); cv.invalidate(); idle()
+        fun el(t: Int, x: Float, y: Float) { val n = android.os.SystemClock.uptimeMillis(); val m = android.view.MotionEvent.obtain(n, n, t, x * cv.width, y * cv.width, 0); cv.onTouchEvent(m); m.recycle() }
+        val sec = findView(e.view) { it.contentDescription?.startsWith("Seç:") == true }!!; sec.performClick(); idle(); assertEquals(BoardView.SELECT, cv.mode); val once = cv.durum()
+        // çevresini çiz: ilk yazı ve "Elif" içeride, sağ alttaki dışarıda
+        val yol = listOf(.12f to .25f, .5f to .22f, .56f to .4f, .54f to .6f, .3f to .64f, .13f to .58f, .11f to .4f, .13f to .27f)
+        val cevir = { el(0, yol[0].first, yol[0].second); yol.drop(1).forEach { (x, y) -> el(2, x, y) }; el(1, yol.last().first, yol.last().second); idle() }
+        cevir(); assertEquals(BoardView.GROUP, cv.mode); assertEquals(2, cv.grup!!.size); assertTrue(e.secimCubugu != null); tasma(e.secimCubugu!!); shot(e.view.context as Activity, "pano_sec")
+        findText(e.secimCubugu!!, "Bitti")!!.performClick(); idle(); assertEquals("dokunulmadan bırakılırsa eskisi gibi", once, cv.durum()); assertEquals(BoardView.SELECT, cv.mode); assertTrue(e.secimCubugu == null)
+        cevir(); findText(e.secimCubugu!!, "Renk")!!.performClick(); idle(); findView(e.popupView!!) { it.contentDescription == "Mavi" }!!.performClick(); idle()
+        assertTrue(cv.grup!!.filter { it.type == "ink" }.all { i -> i.ink.all { it.color == 2 } } && cv.grup!!.first { it.type == "text" }.tc == 2)
+        findText(e.secimCubugu!!, "Kalınlık")!!.performClick(); idle(); findText(e.popupView!!, "Çok kalın")!!.performClick(); idle(); val ink = cv.grup!!.first { it.type == "ink" }; assertEquals(.024f, Ink.toBoard(ink)[0].width, .0005f); assertTrue(b.items.any { it === ink })
+        val r = cv.grup!!.let { g -> android.graphics.RectF(g.minOf { it.x }, g.minOf { it.y }, g.maxOf { it.x + it.w }, g.maxOf { it.y + it.h }) }; val w0 = ink.w
+        el(0, r.right, r.bottom); el(2, r.right + r.width() * .25f, r.bottom + r.height() * .25f); el(2, r.right + r.width() * .5f, r.bottom + r.height() * .5f); el(1, r.right + r.width() * .5f, r.bottom + r.height() * .5f); idle(); assertEquals("köşeden büyür", 1.5f, ink.w / w0, .03f); shot(e.view.context as Activity, "pano_sec2")
+        el(0, .9f, .1f); el(1, .9f, .1f); idle(); assertEquals(BoardView.SELECT, cv.mode); assertTrue(cv.durum() != once); repeat(4) { cv.undo() }; idle(); assertEquals("geri al başa döner", once, cv.durum())
+        // desenler ve bant
+        val a = e.view.context as Activity; b.bg = 2; cv.refreshBg(); for (d in 1..3) { b.desen = d; cv.invalidate(); idle(); shot(a, "pano_desen$d") }; b.items += Bant.yeni(android.graphics.RectF(.18f, .5f, .5f, .56f)); e.setEditing(false); idle(); shot(a, "pano_bant"); assertTrue(texts(e.view).contains("hepsini kapat"))
+        assertTrue(b.toJson().let { Board.from(it) }.let { it.desen == 3 && it.aralik == 1 && it.items.last().type == "bant" })
+        val res = Boards.render(ctx, b, android.graphics.RectF(0f, 0f, 1f, 1f), 800); assertTrue("desen resme çıkar", (0 until 800).map { res.getPixel(790, it) }.distinct().size > 1)
+    }
     /** Hiçbir parça kendi kutusundan taşmıyor */
     private fun tasma(v: View) { if (v !is ViewGroup) return; for (i in 0 until v.childCount) { val k = v.getChildAt(i); if (k.visibility != View.VISIBLE || v is android.widget.ScrollView) continue
         assertTrue("${k.javaClass.simpleName} ${k.contentDescription ?: (k as? android.widget.TextView)?.text} taşıyor: ${k.right}>${v.width} ${k.bottom}>${v.height}", k.right <= v.width + 1 && k.bottom <= v.height + 1); tasma(k) } }
@@ -319,7 +342,7 @@ class EkranTest : DbTestBase() {
     @Test fun anlatim() {
         prepare()
         for (k in Anlatim.KONULAR) {
-            assertTrue(k.kareler.size in 3..6)
+            assertTrue(k.kareler.size in 3..8)
             val s = Bitmap.createBitmap(300 * k.kareler.size, 600, Bitmap.Config.ARGB_8888); val c = Canvas(s); c.drawColor(Look.bg)
             k.kareler.forEachIndexed { i, kr -> for (n in 0..20) { val b = Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)); b.scale(3f, 3f); kr.ciz(Sahne(ctx, b, n / 20f)) }
                 for ((r, t) in listOf(0.45f, 1f).withIndex()) { c.save(); c.translate(i * 300f, r * 300f); c.scale(3f, 3f); c.clipRect(0f, 0f, 100f, 100f); kr.ciz(Sahne(ctx, c, t)); c.restore() } }

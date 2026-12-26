@@ -53,6 +53,36 @@ class SekilTest : DbTestBase() {
         File("build/ekran").apply { mkdirs() }.resolve("$name.jpg").outputStream().use { k.compress(Bitmap.CompressFormat.JPEG, 78, it) }
     }
 
+    @Test fun ezberBandi() {
+        val b = Board(1, "t"); b.strokes += line(0.2f, 0.4f, 0.6f, 0.4f); val v = view(b); v.mode = BoardView.BANT
+        drag(v, 0.15f, 0.4f, 0.65f, 0.41f); val it = b.items.single(); assertEquals("bant", it.type); assertTrue("yazıyı örter", it.y < 0.39f && it.y + it.h > 0.42f)
+        fun renk() = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).let { x -> v.draw(Canvas(x)); x.getPixel((v.width * .5f).toInt(), (v.width * .4f).toInt()) }
+        val kapali = renk(); assertTrue("çizgi bandın altında", kapali != Boards.penColor(1)); tap(v, 0.4f, 0.4f); assertTrue(Bant.acik(it)); assertTrue(renk() != kapali); tap(v, 0.4f, 0.4f); assertFalse(Bant.acik(it))
+        v.mode = BoardView.MOVE; drag(v, 0.4f, 0.4f, 0.4f, 0.6f); assertTrue("bant taşınır, altındaki kalır", it.y > 0.5f && b.strokes.single().pts[1] < 0.41f); assertFalse(Bant.acik(it)); bekle(600)
+        v.locked = true; val y = it.y + it.h / 2; tap(v, 0.4f, y); assertTrue("kilitliyken de açılır", Bant.acik(it)); tap(v, 0.4f, y); assertFalse(Bant.acik(it))
+        Bant.hepsi(b, true); assertTrue(Bant.acik(it))
+    }
+    private fun cok(v: BoardView, act: Int, t0: Long, t: Long, tur: Int, vararg p: Float) {
+        val n = p.size / 2; val pr = Array(n) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = tur } }; val pc = Array(n) { i -> MotionEvent.PointerCoords().apply { x = p[2 * i] * v.width; y = p[2 * i + 1] * v.width; pressure = 1f; size = 1f } }
+        val e = MotionEvent.obtain(t0, t, act, n, pr, pc, 0, 0, 1f, 1f, 0, 0, 0, 0); v.onTouchEvent(e); e.recycle()
+    }
+    @Test fun avucVeKalem() {
+        val b = Board(1, "t"); val v = view(b); v.mode = BoardView.PEN; Db.setFlagInt("kalemKip", 0); val P = MotionEvent.TOOL_TYPE_FINGER; val K = MotionEvent.TOOL_TYPE_STYLUS; val down2 = MotionEvent.ACTION_POINTER_DOWN or (1 shl 8); val up2 = MotionEvent.ACTION_POINTER_UP or (1 shl 8)
+        // parmakla yazarken avuç değer: çizgi kesilmez, avuç iz bırakmaz
+        cok(v, 0, 1000, 1000, P, .1f, .3f); for (i in 1..6) cok(v, 2, 1000, 1000L + i * 60, P, .1f + i * .04f, .3f); cok(v, down2, 1000, 1400, P, .36f, .3f, .8f, .9f); cok(v, 2, 1000, 1450, P, .45f, .3f, .8f, .9f); cok(v, up2, 1000, 1500, P, .45f, .3f, .8f, .9f); cok(v, 2, 1000, 1550, P, .5f, .3f); cok(v, 1, 1000, 1600, P, .5f, .3f); bekle(10)
+        val s = b.strokes.single(); assertTrue("${s.box}", s.box.right > .48f && s.box.bottom < .4f); assertEquals(1f, v.zoomNow)
+        // kısa sürede iki parmak: eskisi gibi yakınlaştırma
+        cok(v, 0, 3000, 3000, P, .4f, .4f); cok(v, down2, 3000, 3030, P, .4f, .4f, .6f, .6f); cok(v, up2, 3000, 3060, P, .4f, .4f, .6f, .6f); cok(v, 1, 3000, 3080, P, .4f, .4f); assertEquals(1, b.strokes.size)
+        // kalem görülünce: kalem yazar, parmak yazmaz
+        var haber = 0; v.onKalem = { haber++ }; cok(v, 0, 5000, 5000, K, .1f, .6f); cok(v, 2, 5000, 5040, K, .3f, .6f); cok(v, 1, 5000, 5080, K, .3f, .6f); assertEquals(1, haber); assertEquals(1, BoardView.kalemKip); assertEquals(2, b.strokes.size + b.items.size)
+        for (t in listOf(5200L, 9000L)) { cok(v, 0, t, t, P, .2f, .7f); cok(v, 2, t, t + 50, P, .5f, .7f); cok(v, 1, t, t + 90, P, .5f, .7f) }; assertEquals(2, b.strokes.size + b.items.size)
+        BoardView.kalemKip = 2; cok(v, 0, 12000, 12000, P, .2f, .8f); cok(v, 2, 12000, 12050, P, .5f, .8f); cok(v, 1, 12000, 12090, P, .5f, .8f); assertEquals(3, b.strokes.size + b.items.size); BoardView.kalemKip = 0
+    }
+    @Test fun kutuVeKement() {
+        assertTrue(Kement.kutuMu(listOf(0f, 0f, .3f, .28f, .6f, .6f))); val c = (0..20).flatMap { listOf(.5f + .3f * Math.cos(it * Math.PI / 10.5).toFloat(), .5f + .3f * Math.sin(it * Math.PI / 10.5).toFloat()) }; assertFalse(Kement.kutuMu(c))
+        val ic = Kement.icinde(c); assertTrue(ic(.5f, .5f)); assertFalse("köşe dairenin dışında", ic(.22f, .22f)); assertTrue(Kement.icinde(listOf(.2f, .2f, .5f, .5f, .8f, .8f))(.22f, .75f))
+    }
+
     @Test fun duzCizgiOrtasindanSilinir() {
         val b = Board(1, "t"); b.strokes += line(0.1f, 0.3f, 0.9f, 0.3f); b.strokes += line(0.1f, 0.6f, 0.9f, 0.6f)
         val v = view(b); v.mode = BoardView.ERASE

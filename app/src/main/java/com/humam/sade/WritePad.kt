@@ -167,11 +167,12 @@ class WritePad(
         override fun onDraw(c: Canvas) {
             c.drawColor(Boards.bgColor(board))
             guide.color = Look.cardStroke
-            c.drawLine(0f, height * 0.78f, width.toFloat(), height * 0.78f, guide)
+            if (!Desen.cizilir(board)) c.drawLine(0f, height * 0.78f, width.toFloat(), height * 0.78f, guide)
             // pano, kutu bu alana denk gelecek şekilde: alan pikseli = birim / k
             val ppu = 1f / k()
             c.save()
             c.translate(-bx * ppu, -by * ppu)
+            Desen.ciz(c, board, ppu, RectF(bx, by, bx + boxW, by + boxH), canvas.dims().first, by + boxH, 1.2f * resources.displayMetrics.density)
             Boards.draw(context, c, board, ppu.toInt().coerceAtLeast(1),
                 vis = RectF(bx - 0.05f, by - 0.05f, bx + boxW + 0.05f, by + boxH + 0.05f), textU = canvas.width.toFloat())
             // silgi, şekil, seçim gibi araçların o anki izi
@@ -189,6 +190,7 @@ class WritePad(
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
             parent?.requestDisallowInterceptTouchEvent(true)
+            if (canvas.parmakYasak(e)) return true
             // kalem dışındaki araçlar (silgi, fosforlu, şekil, seç, kova, taşı) alanın içinde de çalışır
             if (canvas.mode != BoardView.PEN) {
                 val u = canvas.width.toFloat()

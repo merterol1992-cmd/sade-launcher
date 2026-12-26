@@ -235,7 +235,14 @@ object Anlatim {
             Kare("Araç çubuğunu taşı", "Noktalı tutamaçtan sürükle. Kenara yaklaşıp kısa beklersen oraya yaslanır, ortada bırakırsan yüzer. Tutamaca dokununca küçülür.") {
                 kutu(8f, 8f, 84f, 84f, 6f); val k = ara(0.2f, 0.6f); val d = t > 0.68f
                 if (!d) { val x = mix(14f, 10f, k); val y = mix(78f, 34f, k); kutu(x, y, 64f, 11f, 5f, cizgi = mavi); (listOf("grip") + ARACLAR.take(5)).forEachIndexed { i, s -> simge(s, x + 6f + i * 10.4f, y + 5.5f, 6.4f, fg) }; parmak(x + 6, y + 6); if (k > 0.9f) kutu(8f, 8f, 3f, 84f, 1f, mavi, 0, 0.6f) }
-                else { kutu(11f, 14f, 12f, 72f, 5f, cizgi = mavi); (listOf("grip") + ARACLAR.take(5)).forEachIndexed { i, s -> simge(s, 17f, 22f + i * 11.4f, 6.4f, fg) } } })),
+                else { kutu(11f, 14f, 12f, 72f, 5f, cizgi = mavi); (listOf("grip") + ARACLAR.take(5)).forEachIndexed { i, s -> simge(s, 17f, 22f + i * 11.4f, 6.4f, fg) } } },
+            Kare("Seç, sonra değiştir", "Çevresini çiz ya da köşeden köşeye çek. Seçilen taşınır, köşesinden büyür; üstteki çubuktan rengini ve kalınlığını değiştirirsin.") {
+                kutu(8f, 8f, 84f, 84f, 6f); val s = ara(0.08f, 0.4f); val sec = t > 0.44f; val b = mix(1f, 1.45f, ara(0.7f, 0.9f)); val o = Path().apply { addOval(RectF(24f, 32f, 60f, 62f), Path.Direction.CW) }
+                yazi("Elif", 32f, 50f, 9f * b, if (t > 0.6f) mavi else fg, kalin = true); if (!sec) { val e = ciz(o, mavi, 0.8f, s); parmak(e[0], e[1], 0f) }
+                else { kesik(28f, 38f, 26f * b, 17f * b, mavi); daire(28f + 26f * b, 38f + 17f * b, 2.4f, mavi); dugme("Renk", 14f, 13f, 20f, secili = t in 0.52f..0.62f); dugme("Kalınlık", 36f, 13f, 26f); dugme("Bitti", 66f, 13f, 20f); parmak(mix(24f, 28f + 26f * b, ara(0.62f, 0.7f)), mix(18f, 38f + 17f * b, ara(0.62f, 0.7f)), dokun(0.54f, 0.1f)) } },
+            Kare("Ezber bandı", "Bant aracıyla yazının üstünden çek: kapanır. Söyle, sonra banda dokun: açılır. Pano kilitliyken de çalışır.") {
+                kutu(8f, 8f, 84f, 84f, 6f); val k = ara(0.1f, 0.38f); val ac = t in 0.6f..0.86f; yazi("kitap", 20f, 40f, 8f, fg); yazi("كِتَابٌ", 58f, 40f, 9f, fg); yazi("kalem", 20f, 64f, 8f, fg); yazi("قَلَمٌ", 58f, 64f, 9f, fg)
+                kutu(54f, 30f, 28f * k, 14f, 2f, if (ac) KartPage.soft(Look.SWATCH[3].second, 50) else Look.SWATCH[3].second, 0); parmak(mix(54f, 82f, k), 37f, dokun(0.56f, 0.1f) + dokun(0.84f, 0.1f)) })),
 
         Konu("kart", "Kartlar", "Tekrar, ekleme, desteler", listOf(
             Kare("Önce kendin hatırla", "Soruya bak, cevabı içinden söyle, sonra “Cevabı göster”e dokun.") {

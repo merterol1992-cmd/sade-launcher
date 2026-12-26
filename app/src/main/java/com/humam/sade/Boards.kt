@@ -55,6 +55,8 @@ class Board(val id: Long, var name: String) {
     var bg = 0
     /** Boyut: 0 ekran, 1 A4 dikey, 2 A4 yatay, 3 A3 dikey, 4 A3 yatay, 5 sonsuz */
     var size = 0
+    /** Zemin deseni (Desen) ve sıklığı: 0 dar, 1 normal, 2 geniş */
+    var desen = 0; var aralik = 1
     /** Zemin açık renk mi (otomatik kalem/yazı rengi için) */
     val paper: Boolean get() = when (bg) { 1 -> false; 2, 3 -> true; else -> Look.light }
     val items = mutableListOf<BItem>()
@@ -68,14 +70,14 @@ class Board(val id: Long, var name: String) {
                 .put("tc", it.tc).put("fs", it.fs).apply { if (it.ink.isNotEmpty()) put("k", strokesJson(it.ink, 100000.0)) })
         }
         val sa = strokesJson(strokes, 10000.0)
-        return JSONObject().put("id", id).put("n", name).put("i", ia).put("s", sa).put("bg", bg).put("sz", size)
+        return JSONObject().put("id", id).put("n", name).put("i", ia).put("s", sa).put("bg", bg).put("sz", size).apply { if (desen != 0) put("ds", desen).put("da", aralik) }
     }
 
     companion object {
         fun from(o: JSONObject): Board {
             val b = Board(o.getLong("id"), o.optString("n", "Pano"))
             b.bg = if (o.has("bg")) o.optInt("bg") else if (o.optBoolean("pp")) 2 else 0
-            b.size = o.optInt("sz")
+            b.size = o.optInt("sz"); b.desen = o.optInt("ds").coerceIn(0, 4); b.aralik = o.optInt("da", 1).coerceIn(0, 2)
             val ia = o.optJSONArray("i") ?: JSONArray()
             for (k in 0 until ia.length()) {
                 val i = ia.getJSONObject(k)
@@ -282,7 +284,16 @@ object Boards {
         // boya, üstüne elle yazılanı örtmez: kesiştiği ilk el yazısı bloğundan önce çizilir
         val under = b.strokes.filter { it.fill }.toMutableList()
         val early = HashSet<Stroke>()
+        fun secili(r: RectF) {
+            val sel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 2 * d; color = Look.accent
+            }
+            c.drawRoundRect(RectF(r.left - 3 * d, r.top - 3 * d, r.right + 3 * d, r.bottom + 3 * d), 10 * d, 10 * d, sel)
+            sel.style = Paint.Style.FILL
+            c.drawCircle(r.right, r.bottom, 7 * d, sel)
+        }
         for (it in b.items) {
+            if (it.type == Bant.TUR) continue                                    // en üstte, çizgilerden sonra
             if (it.type == "ink" && under.isNotEmpty()) {
                 val ir = RectF(it.x, it.y, it.x + it.w, it.y + it.h)
                 // boyaların kendi sırası korunur: kesişenden öncekiler de birlikte çizilir
@@ -331,14 +342,7 @@ object Boards {
                     c.drawRect(r, dash)
                 }
             }
-            if (it === selected) {
-                val sel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE; strokeWidth = 2 * d; color = Look.accent
-                }
-                c.drawRoundRect(RectF(r.left - 3 * d, r.top - 3 * d, r.right + 3 * d, r.bottom + 3 * d), 10 * d, 10 * d, sel)
-                sel.style = Paint.Style.FILL
-                c.drawCircle(r.right, r.bottom, 7 * d, sel)
-            }
+            if (it === selected) secili(r)
         }
         val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
@@ -347,6 +351,8 @@ object Boards {
             if (s in early || vis != null && !RectF.intersects(s.box, vis)) continue
             drawStroke(c, s, u, sp, b.paper)
         }
+        for (it in b.items) if (it.type == Bant.TUR && (vis == null || RectF.intersects(vis, RectF(it.x, it.y, it.x + it.w, it.y + it.h)))) {
+            val r = RectF(it.x * u, it.y * u, (it.x + it.w) * u, (it.y + it.h) * u); Bant.ciz(c, it, r, d, b.paper); if (it === selected) secili(r) }
     }
 
     // ---------------------------------------------------------------- boyut
@@ -379,6 +385,7 @@ object Boards {
         val c = Canvas(bmp)
         c.drawColor(if (b.bg == 0) (if (Look.light) PAPER else Color.rgb(24, 24, 24)) else bgColor(b))
         c.translate(-area.left * ppu, -area.top * ppu)
+        Desen.ciz(c, b, ppu, area, area.right, area.bottom, ppu * .0016f)
         draw(ctx, c, b, ppu.toInt(), textU = ctx.resources.displayMetrics.widthPixels.toFloat())
         return bmp
     }
@@ -415,7 +422,7 @@ object Boards {
     /** Nokta, çizginin oluşturduğu çokgenin içinde mi (ışın yöntemi) */
     fun inside(s: Stroke, x: Float, y: Float): Boolean = inPoly(s.pts, x, y) && s.holes.none { inPoly(it, x, y) }
 
-    private fun inPoly(p: FloatArray, x: Float, y: Float): Boolean {
+    internal fun inPoly(p: FloatArray, x: Float, y: Float): Boolean {
         val n = p.size / 2; if (n < 3) return false
         var c = false; var j = n - 1
         for (i in 0 until n) {
@@ -435,10 +442,11 @@ object Boards {
     }
 
     /** Kutunun içinde kalan çizgiler (noktalarının en az %60'ı içeride) */
-    fun strokesIn(all: List<Stroke>, box: RectF): List<Stroke> = all.filter { s ->
+    fun strokesIn(all: List<Stroke>, box: RectF): List<Stroke> = strokesIn(all) { x, y -> box.contains(x, y) }
+    fun strokesIn(all: List<Stroke>, ic: (Float, Float) -> Boolean): List<Stroke> = all.filter { s ->
         val n = s.pts.size / 2; if (n == 0) return@filter false
         var inside = 0; var i = 0
-        while (i + 1 < s.pts.size) { if (box.contains(s.pts[i], s.pts[i + 1])) inside++; i += 2 }
+        while (i + 1 < s.pts.size) { if (ic(s.pts[i], s.pts[i + 1])) inside++; i += 2 }
         inside * 10 >= n * 6
     }
 
@@ -570,6 +578,9 @@ object Ink {
         }
         return false
     }
+
+    /** Kalınlık 0..3; fosforlu kendi ölçüsünü, boyalı alan kendisini korur. Kutusu değiştiği için yeni blok döner */
+    fun kalin(it: BItem, k: Int): BItem = make(it.id, toBoard(it).map { s -> if (s.fill) s else Stroke(s.color, (if (s.alpha < 255) BoardView.FOSFOR else BoardView.KALEM)[k.coerceIn(0, 3)], s.alpha, s.pts) })
 
     fun recolor(it: BItem, color: Int) { it.ink = it.ink.map { s -> Stroke(color, s.width, s.alpha, s.pts, s.fill, s.holes) } }
 }
