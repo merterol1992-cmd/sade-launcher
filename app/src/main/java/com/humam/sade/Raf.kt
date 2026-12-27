@@ -27,7 +27,7 @@ object Raf {
         "video" to "spotify,music,muzik,podcast,vlc,tod,exxen,gain,tabii,blutv,puhu,mxtech,player,radyo,radio,deezer,shazam,soundcloud,hbo,mubi,tv",
         "haber" to "haber,news,hurriyet,sozcu,anadolu ajansi,milliyet,sabah,ntv,trthaber",
         "saglik" to "health,saglik,fitness,strava,adim,diyet,yazio,kalori,eczane,hastane,sleep,uyku,spor,mackolik,sahadan,workout",
-        "is" to "word,excel,powerpoint,office,docs,sheets,slides,drive,dropbox,notion,keep,takvim,calendar,trello,slack,acrobat,pdf,wps,canva,notlar,notes,outlook,mail,evernote,tarayici belge,camscanner,scanner,linkedin,teams,zoom,meet,chatwork,authenticator,arduino,github",
+        "is" to "word,excel,powerpoint,office,docs,sheets,slides,drive,dropbox,notion,keep,takvim,calendar,trello,slack,acrobat,pdf,wps,canva,notlar,notes,outlook,gmail,mail,email,evernote,camscanner,scanner,linkedin,teams,zoom,meet,chatwork,authenticator,arduino,github",
         "araclar" to "ayarlar,settings,saat,clock,hesap makinesi,calculator,dosya,files,vending,hava,weather,pusula,compass,fener,recorder,kaydedici,com.android.,com.samsung.,com.sec.,com.miui,com.xiaomi,com.huawei,com.oppo,com.coloros,com.google.android.,wifi,modem,kumanda,remote").map { (k, v) -> k to v.split(',') }
 
     private val bilinen = HashMap<String, String>()
@@ -37,7 +37,7 @@ object Raf {
     fun tur(e: AppEntry): String {
         when (Auto.reportKind(e.pkg)) { Auto.SOCIAL -> return "sosyal"; Auto.GAME -> return "oyun"; Auto.AI -> return "yz"; Auto.BROWSER -> return "tarayici"; Auto.VIDEO -> return "video"
             Auto.COMM -> if (!Regex("linkedin|teams|zoom|\\.gm$").containsMatchIn(e.pkg)) return "iletisim" }
-        val ad = normalize(e.sysLabel); val pkg = e.pkg.lowercase(); val kelime = ad.split(Regex("[^a-z0-9]+"))
+        val ad = normalize(e.sysLabel).replace("'", "").replace("’", ""); val pkg = e.pkg.lowercase(); val kelime = ad.split(Regex("[^a-z0-9]+"))
         for ((k, l) in SOZ) if (k != "araclar" && l.any { var_(it, ad, pkg, kelime) }) return k
         when (e.category) { ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO -> return "video"; ApplicationInfo.CATEGORY_IMAGE -> return "foto"; ApplicationInfo.CATEGORY_NEWS -> return "haber"
             ApplicationInfo.CATEGORY_MAPS -> return "ulasim"; ApplicationInfo.CATEGORY_PRODUCTIVITY -> return "is" }
