@@ -185,7 +185,7 @@ object Huzur {
             Ayet(28, 24, "رَبِّ اِنّٖي لِمَٓا اَنْزَلْتَ اِلَيَّ مِنْ خَيْرٍ فَقٖيرٌ", "Rabbim! Şüphesiz bana indireceğin her hayra muhtacım.", "Kasas 24"),
             Ayet(18, 10, "رَبَّنَٓا اٰتِنَا مِنْ لَدُنْكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ اَمْرِنَا رَشَدًا", "\"Rabbimiz! Bize katından bir rahmet ver ve şu işimizde bize doğruyu göster.\"", "Kehf 10", 0, "Her şeyi geride bırakıp mağaraya sığınan gençlerin duası."),
             Ayet(11, 88, "وَمَا تَوْفٖيقٖٓي اِلَّا بِاللّٰهِۜ عَلَيْهِ تَوَكَّلْتُ وَاِلَيْهِ اُنٖيبُ", "\"Başarım ancak Allah'ın yardımıyladır. Yalnız O'na dayandım, yalnız O'na yönelirim.\"", "Hûd 88", 0, "Hz. Şuayb'ın kavmine sözü."),
-            Ayet(42, 38, "شُورٰى بَيْنَهُمْۖ وَمِمَّا", "Onların işleri, aralarında danışma iledir.", "Şûrâ 38")),
+            Ayet(42, 38, "وَاَمْرُهُمْ شُورٰى بَيْنَهُمْ", "Onların işleri, aralarında danışma iledir.", "Şûrâ 38")),
             listOf("Biriniz bir işe niyetlenince farz dışında iki rekât namaz kılsın, sonra istihare duasını okusun." to "Buhârî, Daavât 48 (6382)", "Sana fayda verenin peşinde ol, Allah'tan yardım dile, gevşeme. Başına bir şey gelirse \"Keşke şöyle yapsaydım\" deme; \"Allah'ın takdiri, O dilediğini yapar\" de." to "Müslim, Kader 34 (2664)", "Sana şüphe vereni bırak, şüphe vermeyene bak. Çünkü doğruluk gönül rahatlığı, yalan ise kuşkudur." to "Tirmizî, Kıyâmet 60 (2518)"),
             listOf(Yap("İstihare: iki rekât ve duası", "istihare"), Yap("Bilen birine danış", "ara"), Yap("İki yolu da yaz, yan yana gör", "yaz"))),
         Hal("sukur", "Şükür dolu", listOf(
