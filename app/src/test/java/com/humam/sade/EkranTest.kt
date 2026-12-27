@@ -843,7 +843,7 @@ class EkranTest : DbTestBase() {
         try {
             Dil.secim = "en"; Dil.izle = true; Dil.eksik.clear(); Db.featYol = true; Yol.setText("duaDefter", "")
             val m = ac(MainActivity::class.java, "ana", true)
-            for ((k, ad) in listOf("yol", "gorev", "ana2", "bugun", "pano", "kuran", "oku", "kart").withIndex()) ac(MainActivity::class.java, "s_$ad", ad != "ana2", Intent().putExtra(MainActivity.EXTRA_PAGE, k))
+            for ((k, ad) in listOf("yol", "gorev", "ana2", "bugun", "pano", "kuran", "oku", "kart").withIndex()) { m!!.goLogical(k); idle(if (k == 0) 9000 else 1200); gez(m.window.decorView, "s_$ad"); if (ad != "ana2") shot(m, "en_s_$ad") }
             for (p in listOf("", "sorun", "setup", "gate", "bildirim", "limits", "cats", "prayer", "yol", "look", "content", "genc", "security", "backup", "privacy", "ogren", "tarayici", "medyaci", "mola", "ev")) ac(SettingsActivity::class.java, "ayar_" + p.ifEmpty { "ana" }, p in listOf("", "sorun", "gate", "prayer", "look", "backup", "yol"), Intent().putExtra(SettingsActivity.PAGE, p))
             ac(SettingsActivity::class.java, "ayar_bul")?.let { a -> fun et(v: View): android.widget.EditText? = v as? android.widget.EditText ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { et(g.getChildAt(it)) } }
                 et(a.window.decorView)?.setText("short video"); idle(300); gez(a.window.decorView, "ayar_bul"); shot(a, "en_ayar_bul"); assertTrue(texts(a.window.decorView).contains("hort video")) }
@@ -867,6 +867,7 @@ class EkranTest : DbTestBase() {
             for ((k, _) in Kart.READY) { val d = Kart.buildReady(ctx, k); for (c in d.cards) for (t in listOf(c.f, c.b, c.src, c.okunus) + c.words.map { it.second }) Dil.t(t).let { x -> x.lines().forEach { r -> if (r.none { it in '\u0600'..'\u06FF' } && trHarf.containsMatchIn(r)) kalan += "deste $k: $r" } } }
             val komut = listOf(Kart.prompt(Kart.GENEL, "photosynthesis", 20, 3), Kart.prompt(Kart.HADIS, "patience", 10), Kart.prompt(Kart.ARAPCA, "greetings", 10, 0, listOf("a", "b"))) + Liste.ALL.map { Liste.prompt(it, "patience", 12) } + Dua.prompt("my exam", setOf(0, 2), 1) + Hedef.komut()
             File("build/ekran").mkdirs(); File("build/ekran/en_komut.txt").writeText(komut.joinToString("\n====\n").lines().joinToString("\n") { "EN-KOMUT $it" })
+            assertTrue(hata.joinToString("\n"), hata.isEmpty())
             File("build/ekran/en_kalan.txt").writeText((hata.map { "EN-HATA $it" } + kalan.map { "EN-KALAN $it" }).joinToString("\n") + "\n" + Dil.eksik.joinToString("\n") { "EN-EKSIK " + it.replace("\n", "\\n").take(200) })
         } finally { alan.set(Apps, old); Dil.secim = "tr"; Dil.izle = false; Dil.eksik.clear() }
     }
