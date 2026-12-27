@@ -283,6 +283,9 @@ class SmartActivity : BaseActivity() {
             note("Yatışın (${Smart.hh(prof.sleep)}) yeni günün başlangıcından (${Smart.hh(ds)}) sonra: haklar sen daha yatmadan yenilenir. Gün başlangıcını yatışından sonraya al.", Look.amber)
     }
 
+    /** İlk kurulumda kısa video payı: plan başlatılınca yazılır (yarıda bırakılırsa hiçbir şey değişmez) */
+    private var kvSec: Int? = null
+
     private fun pSocial() {
         step("Soru 4 · Senin saatin")
         h1("Sosyal medyayı ne zaman kullanmak istersin?")
@@ -320,12 +323,16 @@ class SmartActivity : BaseActivity() {
         // kısa video: isteğe bağlı günlük sayı
         if (Apps.cache.any { it.pkg in Reels.PKGS }) {
             space(18)
-            label2("Bunun kaçı kısa video olsun? (Reels, Shorts)")
-            val o = KisaHak.olcum(); val sec = (listOf(0) + KisaHak.oneri(o.adet).sorted() + KisaHak.hak).distinct().sorted()
+            label2("Bunun ne kadarı kısa video olsun? (Reels, Shorts)")
+            // ilk kurulumda yarısı seçili gelir; kişi değiştirebilir, plan başlayınca uygulanır
+            if (kvSec == null && !KisaHak.on && Smart.current == null && !Db.pinOn) kvSec = KisaHak.YARISI
+            val h = kvSec ?: KisaHak.hak
+            val sec = listOf(KisaHak.YARISI to "Yarısı", KisaHak.UCTEBIR to "Üçte biri", 0 to "Sınırsız")
             val kr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            sec.forEach { v -> kr.addView(chip(if (v == 0) "Sınırsız" else "$v", KisaHak.hak == v) { KisaHak.kur(this, v) { render() } }, LinearLayout.LayoutParams(0, dp(44), if (v == 0) 1.6f else 1f).apply { rightMargin = dp(4) }) }
+            for ((v, ad) in sec) kr.addView(chip(ad, h == v) { if (kvSec != null) { kvSec = v; render() } else KisaHak.kur(this, v) { render() } }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
             body.addView(kr)
-            note(if (o.gun >= 3) KisaHak.olcumYazi(o) else "Günde kaç video. Şimdi bilmiyorsan geç: birkaç gün sayar, sonra sana göre bir sınır öneririm.", Look.gray)
+            val o = KisaHak.olcum()
+            note((if (h > 0) "Kısa video ${KisaHak.yazi(h, prof.socialMin)}. " + (if (h >= KisaHak.ORAN) "Sosyal medya süren azaldıkça bu da azalır. " else "") else "") + if (o.gun >= 3) KisaHak.olcumYazi(o) else "", Look.gray)
         }
         // medyacı: sosyal medya hakkından ayrı Reels hakkı
         if (Apps.cache.any { it.pkg in Reels.PKGS }) {
@@ -728,7 +735,7 @@ class SmartActivity : BaseActivity() {
                 val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
                 val hadEdit = BugunPlan.edited()
                 if (reanswer && !hadEdit) BugunPlan.saveRaw(BugunPlan.base(cal), cal)       // eski numaralarla; apply çevirir
-                Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first); Smart.applyDays(prof)
+                Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first); Smart.applyDays(prof); kvSec?.let { KisaHak.hak = it }; kvSec = null
                 var msg = if (weekly || first) "Plan başladı" else "Plan güncellendi"
                 if (reanswer) {
                     val old = BugunPlan.current(cal); val nb = BugunPlan.base(cal)

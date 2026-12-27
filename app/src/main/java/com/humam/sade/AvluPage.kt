@@ -186,6 +186,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         val nz = namazBekler(); val no = Db.flagInt("yvIsNo"); val i = if (isAcildi) null else Isler.hatirla(vakit)
         if (Hedef.bekleyen() != null && (nz || i == null || no % 2 == 1)) return "plan"
         if (nz) return ""
+        if (GunSonu.bekler()) return "gunsonu"
         return if (i != null && !(no % 4 == 3 && oneri() != null)) "is" else if (isAcildi) "" else "oneri"
     }
     private fun isAc(k: String) { isAcildi = true; Isler.ac(a, k) }
@@ -277,6 +278,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
                 addView(a.hz(if (eski) "Bu sayfa yenilendi. Kısaca göstereyim mi?" else "Burası Ahiret Yolum. Kısaca göstereyim mi?", 16f))
                 satirli(this, "", null, "Göster" to { Db.setFlag("bahceTanit", true); gitsin(k); Avlu.iceriden = true; AnlatimActivity.open(a, "bahce") }, "Gerek yok" to { Db.setFlag("bahceTanit", true); gitsin(k) }) }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = a.dp(6) }); return }
         if (ne == "plan") { satirli(c, "Planın yarım kaldı", null, "Devam et" to { Avlu.iceriden = true; PlanYazActivity.open(a) }); return }
+        if (ne == "gunsonu") { satirli(c, "Bugün bahçende neler açtı?", { Avlu.ac(a, "gunsonu") }, "Bakayım" to { Avlu.ac(a, "gunsonu") }); return }
         if (ne != "oneri") return
         val s = oneri() ?: return
         lateinit var v: LinearLayout

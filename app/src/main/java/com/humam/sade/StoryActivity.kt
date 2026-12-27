@@ -61,17 +61,19 @@ class StoryActivity : BaseActivity() {
             FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         // sağa dokun: ileri, sola dokun: geri
         root.setOnTouchListener { v, e ->
-            if (e.action == android.view.MotionEvent.ACTION_UP) { if (e.x < v.width * 0.3f) show(i - 1) else show(i + 1) }
+            if (e.action == android.view.MotionEvent.ACTION_UP && !(ozetli && i == 0)) { if (e.x < v.width * 0.3f) show(i - 1) else show(i + 1) }
             true
         }
         setContentView(root)
         show(0)
     }
 
+    /** İlk ekran gün özeti mi: orada dokunmak sayfa çevirmez, ayrıntılar isteyene */
+    private var ozetli = false
     private fun show(n: Int) {
         if (n >= slides.size) { finish(); return }
         i = n.coerceAtLeast(0)
-        bars.removeAllViews()
+        bars.removeAllViews(); bars.visibility = if (ozetli && i == 0) View.INVISIBLE else View.VISIBLE
         slides.indices.forEach { k ->
             bars.addView(View(this).apply { setBackgroundColor(if (k <= i) Look.fg else Look.dim) },
                 LinearLayout.LayoutParams(0, dp(3), 1f).apply { if (k < slides.size - 1) rightMargin = dp(4) })
@@ -130,7 +132,8 @@ class StoryActivity : BaseActivity() {
         val bugun = if (off == 0) "Bugün" else "Dün"
 
         // 1 · açılış
-        slides += Slide(c(1), if (off == 0) "BUGÜNÜN HİKÂYESİ" else "DÜNÜN HİKÂYESİ", "",
+        val oz = GunSonu.ozet(this, off)
+        if (oz != null) { ozetli = true; ozetSayfasi(oz) } else slides += Slide(c(1), if (off == 0) "BUGÜNÜN HİKÂYESİ" else "DÜNÜN HİKÂYESİ", "",
             if (off == 0) Hitap.fmt("Gün bitmeden bakalım{,h}: bugün nasıl geçti?") else Hitap.fmt("Günaydın{,h}. Dün nasıl geçti, birlikte bakalım; eksik kalan varsa burada tamamlarız."))
 
         // 2 · ekran
@@ -182,17 +185,6 @@ class StoryActivity : BaseActivity() {
             if (lastH >= 0 && (lastH <= 5 || lastH >= 23)) slides += Slide(c(7), "DÜN GECE", "%02d:00".format(lastH),
                 "Dün gece bu saatte hâlâ dikkat dağıtıcılardaydın. Geç yatmak sabah namazını ve günü zorlaştırıyor. Bu gece biraz daha erken?")
         }
-        // gece yatışını sakla (tavsiye için)
-        var lateNight = -1
-        if (granted) runCatching {
-            val end = Gun.startMs(); val start = end - 6 * 3_600_000L
-            val r = Usage.range(this, start, end)
-            for ((pkg, arr) in r.appHours) if (Auto.kindOf(pkg) != Auto.NONE) for (hh in arr.indices) if (arr[hh] > 60_000L && (hh <= 5 || hh >= 23)) {
-                val ord = if (hh >= 23) hh - 24 else hh
-                if (lateNight == -1 || ord > (if (lateNight >= 23) lateNight - 24 else lateNight)) lateNight = hh
-            }
-        }
-
         // 7 · namaz: her vakit için açıkça "Kıldım" / "Kılamadım"
         if (Db.featYol && Yol.on("namaz") && Mazeret.count(o) < 5) {
             val farz = (0..4).count { o.optBoolean("f$it") }
@@ -280,19 +272,6 @@ class StoryActivity : BaseActivity() {
             }
         }
 
-        // 9 · sana özel tavsiye (verilerden)
-        run {
-            val tips = ArrayList<String>()
-            if (lateNight >= 0) tips += "Gece ${"%02d".format(lateNight)}:00'te hâlâ telefondaydın. Geç yatınca sabah namazı zorlaşır, gün yorgun başlar. Bu gece telefonu yatak odası dışında şarj etmeyi dene."
-            if (granted && social > 215) tips += "Sosyal medyada ${fmt(social)} geçirdin. Bu, haftada ${fmt(social * 7)} eder; bir kitabı bitirecek kadar vakit. Yarın yarısına indirelim mi?"
-            if (reels > 60) tips += "$reels kısa video, dikkatini küçük parçalara böler; uzun bir işe odaklanmak zorlaşır. Kısa videoları serbest saatine bırak."
-            if (Db.featYol && Yol.on("namaz") && !o.optBoolean("f0") && lateNight >= 0) tips += "Sabah namazı kaçtıysa sebebi çoğu zaman gece. Yatışı yarım saat öne almak, sabahı kurtarır."
-            if (Db.featYol && Yol.on("kuran") && o.optInt("kuran") == 0) tips += "Kur'an'a günün başında, telefonu açmadan önce bir sayfayla başlamak en kolay yol. Ahiret Yolu kilidi bunu senin için tutabilir."
-            if (cancels >= 3) tips += "$cancels kez vazgeçmen gösteriyor ki irade orada; sadece biraz destek gerekiyor. Bekleme ekranı bu yüzden var."
-            if (tips.isEmpty()) tips += "Dengeli bir gün. Az ama devamlı olan amel Allah'a en sevimlisidir; yarın da böyle."
-            slides += Slide(c(3), "TAVSİYE", "", tips.take(2).joinToString("\n\n"))
-        }
-
         // 10 · seri
         if (granted) {
             // geçmiş günün hikâyesinde bugün sayılmaz
@@ -332,6 +311,25 @@ class StoryActivity : BaseActivity() {
             col.addView(ownChip)
         }
         if (off == 0) Db.setFlagStr("storySeen", Db.today()) else Db.setFlagStr("storySeenPrev", Gun.key(1))
+    }
+
+    /** Gün özeti: bir sayı, en çok üç cümle, yarın için en çok bir öneri; gerisi "Ayrıntılar"da */
+    private fun ozetSayfasi(o: GunSonu.Ozet) {
+        slides += Slide(c(1), if (off == 0) "BUGÜN TELEFONDA" else "DÜN TELEFONDA", GunSonu.dur(o.dk), GunSonu.cumleler(o, off).joinToString("\n")) { col ->
+            runCatching { GunSonu.oneri(this, o, off) }.getOrNull()?.let { x -> col.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; background = KartPage.round(this@StoryActivity, 18, Look.card, Look.accent); setPadding(dp(18), dp(14), dp(18), dp(14))
+                addView(label(x.soru, 18f, Look.fg).apply { setLineSpacing(0f, 1.25f); setPadding(0, 0, 0, dp(12)) }); val kart = this
+                fun bitti(t: String) { kart.removeAllViews(); kart.addView(label(t, 17f, Look.gray)) }
+                addView(LinearLayout(this@StoryActivity).apply { addView(chip(x.evet) { x.yap(this@StoryActivity); GunSonu.sustur(x.k, 5); buzz(); bitti("Tamam. Hayırlı olsun.") }); addView(chip("Şimdi değil") { GunSonu.sustur(x.k); buzz(); bitti("Peki, böyle kalsın.") }) })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) }) }
+            fun bag(t: String, f: () -> Unit) = col.addView(label(t, 16f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48); setOnClickListener { buzz(); f() } }, LinearLayout.LayoutParams(-1, -2))
+            col.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
+            val g = Yol.day(Yol.dayKey(off)); val eksik = if (Db.featYol && Yol.on("namaz")) (0..4).count { Ahiret.vakitOn(it) && !g.optBoolean("m$it") && !g.optBoolean("f$it") && !g.optBoolean("q$it") } else 0
+            if (eksik > 0 && off == 1) slides.indexOfFirst { it.kicker == "NAMAZ" }.takeIf { it > 0 }?.let { n -> bag("$eksik vakit namaz işaretlenmedi  ›") { show(n) } }
+            if (Db.featYol && off == 0) bag("Bahçem bugün  ›") { Avlu.ac(this, "gunsonu") }
+            if (slides.size > 1) bag("Ayrıntılar  ›") { show(1) }
+            bag("Kapat") { finish() }
+        }
     }
 
     private val VAKIT = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı")

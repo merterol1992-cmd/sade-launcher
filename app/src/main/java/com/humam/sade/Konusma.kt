@@ -372,7 +372,7 @@ object Bekleyen {
     /** Günlük kısa video sınırı: aynı kural */
     fun kisaHak(v: Int, veli: Boolean = false): Boolean { val cur = KisaHak.hak
         if (cur == 0 && v > 0) yeniKondu("kvHak", "")
-        if (!veli && cur > 0 && (v == 0 || v > cur) && !yeni("kvHak", "")) { Db.logInc("loosen"); add(Item("kvHak", "", v, Db.today(), if (v == 0) "Kısa video sınırı kalkar" else "Kısa video günde $v")); return true }
+        if (!veli && KisaHak.gevsek(v, cur) && !yeni("kvHak", "")) { Db.logInc("loosen"); add(Item("kvHak", "", v, Db.today(), if (v == 0) "Kısa video sınırı kalkar" else "Kısa video ${KisaHak.yazi(v)}")); return true }
         sil("kvHak", ""); if (v != cur) KisaHak.hak = v; return false }
     /** İş ve ders süresi: aynı kural */
     fun isSure(v: Int, veli: Boolean = false): Boolean {

@@ -690,12 +690,16 @@ class FocusService : AccessibilityService() {
             }
             return
         }
-        Db.logInc("reels"); Db.logInc("rl:$pkg")
-        if (KisaHak.on && !Vicdan.tam) balonGoster(KisaHak.bugun(), "${KisaHak.bugun()} / ${KisaHak.tavan()}") else balonGoster(Reels.toplam())
+        Db.logInc("reels"); Db.logInc("rl:$pkg"); gap.coerceIn(0L, Medya.TEK).toInt().let { if (it > 0) Db.logAdd("kvMs", it) }
+        if (KisaHak.on && !Vicdan.tam) balonGoster(KisaHak.bugun(), KisaHak.balon()) else balonGoster(Reels.toplam())
         if (Vicdan.tam) return
         // günlük kısa video sınırı: dolunca mesajdan açılan tek video serbest, kaydırma kapatır
         var soylendi = false
-        if (KisaHak.on) { val kalan = KisaHak.tavan() - KisaHak.bugun()
+        if (KisaHak.on) { val sure = KisaHak.sure; val kalanMs = if (sure) KisaHak.kalanMs() else 0L
+            // süreyle: dolduğu ilk kaydırmada söylenir, sonrakinde kapanır
+            val ilk = sure && kalanMs <= 0 && Db.flagStr("kvBitti") != Db.today()
+            if (ilk) Db.setFlagStr("kvBitti", Db.today())
+            val kalan = if (!sure) KisaHak.tavan() - KisaHak.bugun() else if (kalanMs > 0 || ilk) 99 else -1
             if (kalan < 0) {
                 if (reelN <= 1) { showNudge(KisaHak.bittiYazi()); return }
                 Db.logInc("kvDoldu"); Db.closeWorkSession(pkg, now); Db.setSession(pkg, now - 1, now - 1); Db.setGrant(pkg, 0L); Db.setOverPass(pkg, 0L); if (work) Db.setWork(pkg, false)
@@ -703,7 +707,8 @@ class FocusService : AccessibilityService() {
                 reelWarnAt = 0L; reelN = 0; reelLast = 0L
                 kick(GateActivity.reelsInfo(this, pkg, work).putExtra("kickHak", true)); return
             }
-            if (kalan == 0) { soylendi = true; showNudge("Bu, bugünkü son kısa videon.") } else if (kalan == 5 && KisaHak.tavan() >= 15) { soylendi = true; showNudge("5 kısa video hakkın kaldı.") }
+            if (sure) { if (ilk) { soylendi = true; showNudge(KisaHak.bittiYazi()) } else if (kalanMs <= 5 * 60_000L && KisaHak.tavan() >= 15 && Db.flagStr("kvAz") != Db.today()) { Db.setFlagStr("kvAz", Db.today()); soylendi = true; showNudge("5 dakikalık kısa video süren kaldı.") } }
+            else if (kalan == 0) { soylendi = true; showNudge("Bu, bugünkü son kısa videon.") } else if (kalan == 5 && KisaHak.tavan() >= 15) { soylendi = true; showNudge("5 kısa video hakkın kaldı.") }
         }
         // akıllı oturum (bağlantıdan ya da niyetle açılan gerekli uygulama): bağlantıdaki tek video serbest, kaydırma yok.
         // Mod ne olursa olsun geçerli; ikinci kısa videoda kapanır ve oturum biter.

@@ -52,7 +52,7 @@ class HuzurActivity : BaseActivity() {
         setContentView(FrameLayout(this).apply { addView(bahce, FrameLayout.LayoutParams(-1, -1)); addView(govde, FrameLayout.LayoutParams(-1, -1)) })
         val m = intent.getStringExtra(M) ?: "otur"
         if (m == "yaz" || m == "defter") window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)     // son uygulamalar resminde görünmesin
-        when (m) { "hal" -> hal(Huzur.hal(intent.getStringExtra(K) ?: "") ?: Huzur.HAL[0]); "dua" -> dua(); "dinle" -> dinle(); "dusun" -> dusun(); "yaz" -> yaz(intent.getStringExtra(K) ?: ""); "defter" -> defter(); "niyet" -> niyet(); "diger" -> diger(); "duzen" -> duzen(); "gece" -> gece(); "zikirler" -> zikirler(); "bugun" -> bugun(); "is" -> isAc(intent.getStringExtra(K) ?: "") { finish() }; else -> otur() }
+        when (m) { "hal" -> hal(Huzur.hal(intent.getStringExtra(K) ?: "") ?: Huzur.HAL[0]); "dua" -> dua(); "dinle" -> dinle(); "dusun" -> dusun(); "yaz" -> yaz(intent.getStringExtra(K) ?: ""); "defter" -> defter(); "niyet" -> niyet(); "diger" -> diger(); "duzen" -> duzen(); "gece" -> gece(); "zikirler" -> zikirler(); "bugun" -> bugun(); "gunsonu" -> gunSonu(); "is" -> isAc(intent.getStringExtra(K) ?: "") { finish() }; else -> otur() }
     }
     override fun onBack() { geri?.let { geri = null; it(); return }; finish() }
     override fun finish() { super.finish(); @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }
@@ -188,12 +188,32 @@ class HuzurActivity : BaseActivity() {
             if (l.size > 1) c.sessiz("Sıradaki: ${l[(i + 1) % l.size].first}") { zikirIs((i + 1) % l.size, don) } }
         geri = don }
 
+    // ---------------------------------------------------------------- gün sonu: bugün açan çiçekler
+
+    /** Eksik söylenmez, puan yoktur; en çok bir nazik öneri */
+    private fun gunSonu() { GunSonu.goruldu(); Avlu.donat(bahce, true); bahce.yuru(); val n = Avlu.cicek()
+        ekran(.34f, true) { c ->
+            geri = null; c.orta(GunSonu.bahceYazi(n), 29f, ust = 30)
+            if (n > 0) c.orta(GunSonu.acanlar().joinToString("\n"), 18f, ust = 16) else c.orta("Kapı açık. Yatmadan bir “estağfirullah” da bir çiçektir.", 17f, Hz.SOFT, false, 14)
+            c.bos()
+            GunSonu.yolOneri()?.let { x -> c.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(14), dp(10), dp(4))
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(android.graphics.Color.argb(150, 10, 22, 30)); setStroke(dp(1), Hz.KENAR) }
+                addView(hz(x.soru, 18f, Hz.INK, true).apply { setPadding(0, 0, dp(10), 0) }); val kart = this
+                fun bitti(t: String) { kart.removeAllViews(); kart.addView(hz(t, 16f, Hz.SOFT).apply { setPadding(0, 0, 0, dp(12)) }) }
+                addView(LinearLayout(context).apply { gravity = Gravity.RIGHT
+                    addView(hz("Şimdi değil", 15f, Hz.SOFT).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); setOnClickListener { buzz(); GunSonu.sustur(x.k); bitti("Peki.") } })
+                    addView(hz(x.evet, 15.5f, Hz.ALTIN).apply { gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); typeface = Typeface.create(Look.font, Typeface.BOLD); setOnClickListener { buzz(); x.yap(this@HuzurActivity); GunSonu.sustur(x.k, 5); bitti("Allah kolaylaştırsın.") } }) }, LinearLayout.LayoutParams(-1, -2))
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) }) }
+            c.orta("Kabul Allah'tandır; bu yalnız sana bir hatırlatma.", 13.5f, Hz.SOFT, false)
+            c.addView(View(this), LinearLayout.LayoutParams(1, dp(14))); c.tus("Elhamdülillah") { finish() }; c.sessiz("Bugünün işleri") { git("bugun") } } }
+
     // ---------------------------------------------------------------- diğer kapılar ve sayfayı düzenle
 
     private fun diger(): Unit = ekran(.7f, true) { c ->
         geri = null; c.addView(hz("Nereye?", 30f, Hz.INK, true).apply { setPadding(0, 0, 0, dp(8)) })
         val alt = Avlu.simgeler()
         if ("bugun" !in alt) c.satir("Bugün", "Günün işleri: zikir, hadis, Arapça, Kur'an") { git("bugun") }
+        if (Avlu.vakitNo() == 4) c.satir("Bahçem bugün", "Bugün açan çiçekler") { git("gunsonu") }
         c.satir("Bu yılki hedefim", Hedef.cumle) { Avlu.yap(this, "hedef"); finish() }
         for ((k, ad) in listOf("otur" to "Otur, zikret", "dua" to "Dua et", "kuran" to "Kur'an oku", "gece" to "Gece namazı", "dinle" to "Dinle", "dusun" to "Düşün", "yaz" to "Rabbine yaz", "kitap" to "Kitap oku")) if (k !in alt) c.satir(ad, "") { if (k == "kuran" || k == "kitap") { Avlu.yap(this, k); finish() } else git(k) }
         if (Avlu.halKip == 4) c.satir("Hâlime göre bir ayet", "") { val hl = Huzur.haller(Vakit.simdi()); choose("Kalbin nasıl?", hl.map { it.ad }) { Avlu.halYaz(hl[it].k); git("hal", hl[it].k) } }
@@ -227,6 +247,7 @@ class HuzurActivity : BaseActivity() {
         bayrak("Geçen ayetler", "Yazılar çekilince bahçenin üstünden", "yvAyet")
         bayrak("Günün işini hatırlat", "Girişte tek iş: hadisin, Arapça ifaden, zikrin… Vaktin namazı bekliyorsa önce o sorulur", "yvIs")
         bayrak("Haftalık öneri", "Planına sırası gelince tek adım", "yvOneri")
+        bayrak("Gün sonu", "Yatsıdan sonra bahçende bugün açanlar", "gsBahce")
         bayrak("Günün çiçekleri", "Yaptıkça açan çiçekler, kuşlar, dere", "yvCicek")
         c.cizgi(); c.addView(hz("Alttaki simgeler (en çok yedi)", 15.5f, Hz.ALTIN).apply { setPadding(0, dp(24), 0, dp(6)) })
         val sec = Avlu.simgeler()

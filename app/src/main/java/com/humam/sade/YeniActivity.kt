@@ -15,6 +15,10 @@ class YeniActivity : PageActivity() {
             !Db.flag("anketGitti") && !Db.flag("anketKapat") && Db.flagStr("anketSonra") != Db.today() && !Policy.isSleep(Policy.current().mode)
 
         val NOTLAR = listOf(
+            "Reels artık süreyle sınırlanır" to "Sosyal medya süren 1 saatse yarısı, 30 dakika. Kaç video ettiği yanında yazar. Ayarlar › Kurallar › Bekleme ekranı.",
+            "Gün sonu sade" to "Bir sayı, birkaç cümle, yarın için tek öneri. Ahiret Yolum'da ise o gün bahçende açan çiçekler.",
+            "Düzgün çalışmıyor mu?" to "Ayarların en üstünde: eksik izinleri bulur, telefonunun kendi ayarlarını sorar, hata raporu gönderir.",
+            "İngilizce" to "Ayarlar › Görünüm › Dil.",
             "Ana ekran senin düzeninde" to "Boş yere basılı tut: sürükleyerek yerleştir, çıkar, ekle. Kitap, Kur'an, pano ve kartlar simge ya da canlı kart olarak durur. Sıradaki görev ve hicri tarih de burada.",
             "Saatleri akıllı plan belirler" to "Elle kurulan takvim ve uyku saatleri kalktı. Birkaç soruyla planını kur; plan yoksa sosyal medya, video ve oyun hep beklemeyle açılır.",
             "Mola" to "1 ya da 7 gün: haklar iki katına çıkar. \"Silesim geliyor\" dersen 7 gün tamamen kapanır.",

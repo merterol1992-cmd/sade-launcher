@@ -1,5 +1,6 @@
 package com.humam.sade
 
+import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -88,10 +89,31 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
     }
 
     @Test fun kisaVideoSiniri() {
-        KisaHak.hak = 0; Db.setFlagStr("bekleyen", ""); assertFalse(KisaHak.on); assertEquals(listOf(40, 30, 15), KisaHak.oneri(60)); assertEquals(listOf(30, 20, 10), KisaHak.oneri(0))
+        KisaHak.hak = 0; Db.setFlagStr("bekleyen", ""); assertFalse(KisaHak.on);
         assertFalse(Bekleyen.kisaHak(20)); assertEquals(20, KisaHak.hak); assertTrue("sınır varken sayım kapanmaz", Db.featReels); assertFalse("az önce konduysa hemen düzelir", Bekleyen.kisaHak(30)); assertEquals(30, KisaHak.hak)
         Db.setFlagStr("yk_kvHak", "1"); assertFalse("azaltmak hemen", Bekleyen.kisaHak(15)); assertEquals(15, KisaHak.hak); assertTrue("artırmak yarın", Bekleyen.kisaHak(50)); assertEquals(15, KisaHak.hak); assertEquals(50, Bekleyen.deger("kvHak", "")); assertTrue(KisaHak.durum().contains("yarından itibaren 50"))
         assertTrue(Bekleyen.kisaHak(0)); assertEquals(15, KisaHak.hak); KisaHak.hak = 0; Db.setFlagStr("bekleyen", "")
+    }
+    /** Süreyle sınır: sosyal medya süresinin yarısı; süre azalınca o da azalır, gevşetmek yarına kalır */
+    @Test fun kisaVideoSuresi() {
+        KisaHak.hak = 0; Db.setFlagStr("bekleyen", ""); Db.setFlagStr("smartPlan", ""); Db.setCatLimit(Auto.SOCIAL, 90)
+        assertEquals(45, KisaHak.dkOf(KisaHak.YARISI)); assertEquals(30, KisaHak.dkOf(KisaHak.UCTEBIR)); assertEquals("13 sn", 210, KisaHak.video(45))
+        Bekleyen.kisaHak(KisaHak.YARISI); assertTrue(KisaHak.on && KisaHak.sure); assertEquals(45, KisaHak.tavan()); assertTrue(KisaHak.yazi(KisaHak.hak).contains("45 dk"))
+        Db.setCatLimit(Auto.SOCIAL, 60); assertEquals("sosyal medya azalınca", 30, KisaHak.tavan())
+        Db.logAdd("kvMs", 29 * 60_000); assertTrue(KisaHak.kalanMs() > 0); assertEquals("29 / 30 dk", KisaHak.balon()); Db.logAdd("kvMs", 60_000); assertEquals(0L, KisaHak.kalanMs())
+        Db.setFlagStr("yk_kvHak", "1"); assertTrue("yarın", Bekleyen.kisaHak(KisaHak.DK + 40)); assertEquals(KisaHak.YARISI, KisaHak.hak); assertFalse("hemen", Bekleyen.kisaHak(KisaHak.DK + 20)); assertEquals(20, KisaHak.tavan())
+        assertTrue("video sayısından süreye geçiş de karşılaştırılır", KisaHak.gevsek(KisaHak.DK + 30, 20) && !KisaHak.gevsek(KisaHak.DK + 5, 100))
+        KisaHak.hak = 0; Db.setFlagStr("bekleyen", ""); Db.setFlagStr("yk_kvHak", "")
+    }
+    /** Uyku dilimi kişinin düzeninden: gündüz uyuyan gece çalışanın gecesi "uyku" sayılmaz */
+    @Test fun sonUykuVardiyali() {
+        fun an(g: Int, s: Int) = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, g, s, 0, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        val eski = Db.flagStr("smartProfile")
+        try {
+            Db.setFlagStr("smartProfile", ""); assertEquals(null, GunSonu.sonUyku(an(16, 21)))
+            Smart.profile = Smart.Profile().apply { sleep = 23 * 60; wake = 7 * 60 }; assertEquals(an(15, 23) to an(16, 7), GunSonu.sonUyku(an(16, 21)))
+            Smart.profile = Smart.Profile().apply { role = 1; shift = 1; sleep = 8 * 60; wake = 15 * 60 }; assertEquals(an(16, 8) to an(16, 15), GunSonu.sonUyku(an(16, 21))); assertEquals("uykusu bitmeden önceki", an(15, 8) to an(15, 15), GunSonu.sonUyku(an(16, 7)))
+        } finally { Db.setFlagStr("smartProfile", eski) }
     }
     @Test fun rafTurleri() {
         fun t(ad: String, pkg: String) = Raf.tur(AppEntry(ad, pkg, android.content.ComponentName(pkg, "a"), android.os.Process.myUserHandle(), false, 0L))

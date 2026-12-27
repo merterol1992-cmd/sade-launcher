@@ -217,14 +217,7 @@ object Koc {
         val st = storyMin()
         val inWin = if (st + 90 < 24 * 60) min in st until st + 90 else (min >= st || min < (st + 90) % (24 * 60))
         if (inWin && typeOn("hikaye") && !fired("hikaye") && Db.flagStr("storySeen") != Db.today()) {
-            val today = runCatching { Stats.distractToday(ctx) / 60_000 }.getOrDefault(0L)
-            val body = buildString {
-                if (Db.featYol && Yol.on("namaz") && Mazeret.count(Yol.day()) == 0) { val f = (0..4).count { Yol.day().optBoolean("f$it") }; append("Namaz $f/5. ") }
-                append("Dikkat dağıtıcılar $today dk. ")
-                Reels.today().takeIf { it > 0 }?.let { append("$it kısa video. ") }
-                append("Dokun, günü birlikte kapatalım.")
-            }
-            if (send(ctx, "hikaye", true, "Hikâyem hazır", body, Intent(ctx, StoryActivity::class.java).putExtra(StoryActivity.OFF, 0))) { markFired("hikaye"); return }
+            if (send(ctx, "hikaye", true, "Günün nasıl geçti?", GunSonu.bildirim(ctx), Intent(ctx, StoryActivity::class.java).putExtra(StoryActivity.OFF, 0))) { markFired("hikaye"); return }
         }
 
         if (!enabled) return

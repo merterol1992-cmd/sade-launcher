@@ -984,7 +984,7 @@ class GateActivity : BaseActivity() {
         val medya = intent.getBooleanExtra("kickMedya", false)
         val hakBitti = intent.getBooleanExtra("kickHak", false)
         val why = when {
-            hakBitti -> "Günde ${KisaHak.tavan()} kısa video demiştin. Yarın yenilenir. Mesaj ve paylaşım için uygulamayı yeniden açabilirsin; kaydırırsan yine kapanır."
+            hakBitti -> (if (KisaHak.sure) "Günde ${KisaHak.tavan()} dakika kısa video demiştin." else "Günde ${KisaHak.tavan()} kısa video demiştin.") + " Yarın yenilenir. Mesaj ve paylaşım için uygulamayı yeniden açabilirsin; kaydırırsan yine kapanır."
             medya && m != null && Policy.isSleep(m) -> "Bu geceki Reels süren doldu (en çok ${Gece.reelsDk} dk). Paylaşım ve mesaj için kalan süren: ${Gece.medyaKalan()} dk. İşlerini gündüz bitir."
             medya -> "Bugün iş için Reels'te ${Medya.usedMin()} dk geçirdin; hakkın ${Medya.hak()} dk idi. Yarın yenilenir. Paylaşım ve mesaj için uygulamayı yeniden açabilirsin."
             work -> "Bu uygulamayı iş ya da ders için açmıştın. İşin bitince kısa videolara serbest zamanında bakarsın."

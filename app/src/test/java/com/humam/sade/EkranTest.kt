@@ -148,6 +148,25 @@ class EkranTest : DbTestBase() {
         findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(5000); shot(a, "avlu_ayet"); assertTrue("ayet geçer", texts(y.view).contains("meâlen")); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(800); assertTrue(texts(y.view).contains("Otur"))
     }
     /** Odak açık, başka izinler eksik: ana ekran söyler; "Böyle kalsın" denince susar */
+    /** Gün sonu: telefon özeti (bir sayı, en çok üç cümle, tek öneri) ve bahçe */
+    @Test fun gunSonu() {
+        prepare(); Yol.init(ctx); Db.featYol = true; Db.setFlagStr("smartPlan", ""); Db.setCatLimit(Auto.SOCIAL, 60); KisaHak.hak = 0; for (k in listOf("uyku", "reels", "sosyal")) Db.setFlagStr("gs_$k", "")
+        val o = GunSonu.Ozet(130, -25, "Instagram", 48, 32, 150, 55, 4); assertEquals(3, GunSonu.cumleler(o, 0).size); assertTrue(GunSonu.cumleler(o, 0)[0].contains("25 dk az"))
+        val on = GunSonu.oneri(ctx, o, 0)!!; assertEquals("reels", on.k); assertTrue(on.soru, on.soru.contains("25 dk"))
+        val a = Robolectric.buildActivity(StoryActivity::class.java, Intent().putExtra(StoryActivity.OFF, 0)).setup().get()
+        (StoryActivity::class.java.getDeclaredField("slides").apply { isAccessible = true }.get(a) as ArrayList<*>).clear()
+        StoryActivity::class.java.getDeclaredField("ozetli").apply { isAccessible = true }.setBoolean(a, true)
+        StoryActivity::class.java.getDeclaredMethod("ozetSayfasi", GunSonu.Ozet::class.java).apply { isAccessible = true }.invoke(a, o); StoryActivity::class.java.getDeclaredMethod("show", Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(a, 0); idle(500); shot(a, "gunsonu_telefon")
+        findText(a.window.decorView, "Olsun")!!.performClick(); assertEquals(25, KisaHak.dkOf(KisaHak.hak)); assertEquals("susar", null, GunSonu.oneri(ctx, o, 0)?.takeIf { it.k == "reels" }); KisaHak.hak = 0
+        // bahçe
+        for (k in listOf("namaz", "kuran", "zikir", "hadis")) { Yol.setFlag(k, true); Db.setFlagStr("gs_yol_$k", "") }
+        for (g in 0..6) Yol.edit(Yol.dayKey(g)) { d -> for (v in 0..4) d.put("f$v", g > 2 || v in 1..3); d.put("kuran", if (g > 2) 1 else 0); d.put("z0", 5); d.put("hadis", true) }; Yol.edit(Yol.dayKey(-1)) { it.remove("niyet") }
+        assertEquals("Üç vakit namaz", GunSonu.acanlar()[0]); val y = GunSonu.yolOneri()!!; assertEquals("yol_namaz", y.k)
+        val h = Robolectric.buildActivity(HuzurActivity::class.java, Intent().putExtra(HuzurActivity.M, "gunsonu")).setup().get(); idle(3500); shot(h, "gunsonu_bahce"); assertFalse(GunSonu.bekler())
+        findText(h.window.decorView, "Niyet ettim")!!.performClick(); assertEquals("Sabah namazına kalkmak", Yol.niyet(Yol.day(Yol.dayKey(-1)))); assertEquals("niyeti olana sorulmaz", null, GunSonu.yolOneri())
+        Yol.edit(Yol.dayKey(-1)) { it.remove("niyet") }; GunSonu.sustur("yol_namaz"); assertEquals("yol_kuran", GunSonu.yolOneri()!!.k)
+        for (g in 0..6) Yol.edit(Yol.dayKey(g)) { d -> for (k in listOf("f0", "f1", "f2", "f3", "f4", "kuran", "z0", "hadis")) d.remove(k) }
+    }
     /** Düzgün çalışmıyor mu?: markaya göre göremediğimiz ayarlar sorulur, "Yaptım" kalır, rapor kişisel şey taşımaz */
     @Test fun sorunSayfasi() {
         prepare(); val eski = android.os.Build.MANUFACTURER
@@ -194,7 +213,7 @@ class EkranTest : DbTestBase() {
     }
     /** Günün işi: girişte tek hatırlatma, doğrudan açılır; "Bugün" sayfası */
     @Test fun gununIsi() {
-        prepare(); Yol.init(ctx); for (k in Isler.AD.keys) Yol.setFlag(k, k in setOf("hadis", "arapca", "zikir", "kuran", "kitap")); Db.setFlag("bahceTanit", true); Yol.setFlag("namaz", false); Avlu.halKipYaz(1); for (v in 0..4) Avlu.halSoruldu(v)
+        prepare(); Yol.init(ctx); for (k in Isler.AD.keys) Yol.setFlag(k, k in setOf("hadis", "arapca", "zikir", "kuran", "kitap")); Db.setFlag("bahceTanit", true); GunSonu.goruldu(); Yol.setFlag("namaz", false); Avlu.halKipYaz(1); for (v in 0..4) Avlu.halSoruldu(v)
         val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val y = AvluPage(a); a.setContentView(y.view); Db.setFlagInt("yvKapi", 2); y.refresh(); idle(600)
         fun ciz() { AvluPage::class.java.getDeclaredMethod("ciz").apply { isAccessible = true }.invoke(y); idle(300) }
         val vf = AvluPage::class.java.getDeclaredField("vakit").apply { isAccessible = true }; val ac = AvluPage::class.java.getDeclaredField("isAcildi").apply { isAccessible = true }
@@ -847,7 +866,7 @@ class EkranTest : DbTestBase() {
             for (p in listOf("", "sorun", "setup", "gate", "bildirim", "limits", "cats", "prayer", "yol", "look", "content", "genc", "security", "backup", "privacy", "ogren", "tarayici", "medyaci", "mola", "ev")) ac(SettingsActivity::class.java, "ayar_" + p.ifEmpty { "ana" }, p in listOf("", "sorun", "gate", "prayer", "look", "backup", "yol"), Intent().putExtra(SettingsActivity.PAGE, p))
             ac(SettingsActivity::class.java, "ayar_bul")?.let { a -> fun et(v: View): android.widget.EditText? = v as? android.widget.EditText ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { et(g.getChildAt(it)) } }
                 et(a.window.decorView)?.setText("short video"); idle(300); gez(a.window.decorView, "ayar_bul"); shot(a, "en_ayar_bul"); assertTrue(texts(a.window.decorView).contains("hort video")) }
-            for (p in listOf("otur", "dua", "dinle", "dusun", "yaz", "defter", "niyet", "diger", "bugun")) ac(HuzurActivity::class.java, "avlu_$p", p in listOf("otur", "dua", "diger", "bugun"), Intent().putExtra(HuzurActivity.M, p))
+            for (p in listOf("otur", "dua", "dinle", "dusun", "yaz", "defter", "niyet", "diger", "bugun", "gunsonu")) ac(HuzurActivity::class.java, "avlu_$p", p in listOf("otur", "dua", "diger", "bugun", "gunsonu"), Intent().putExtra(HuzurActivity.M, p))
             for (h in Huzur.HAL.indices) ac(HuzurActivity::class.java, "hal_$h", h == 0, Intent().putExtra(HuzurActivity.M, "hal").putExtra(HuzurActivity.K, Huzur.HAL[h].k))
             for (t in listOf("sunnet", "defter", "zaman", "benna")) ac(IcerikActivity::class.java, "icerik_$t", t == "benna", Intent().putExtra(IcerikActivity.TOPIC, t))
             for (t in 0..5) { Db.setFlagInt("ic_dua2", t); ac(IcerikActivity::class.java, "dua_$t", t == 0, Intent().putExtra(IcerikActivity.TOPIC, "dua")) }; Db.setFlagInt("ic_dua2", 0)
