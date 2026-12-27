@@ -90,6 +90,9 @@ object Avlu {
     /** Son yedi günün en az dördü ağır geçtiyse yalnız ayet göstermek yetmez: birine açılması da önerilir */
     fun agirGecti(): Boolean = (0..6).count { Yol.day(Yol.dayKey(it)).optString("hal") in AGIR } >= 4
 
+    /** Bugün ağır bir hâl seçilmiş ya da son günler ağır geçmiş: uyaran değil, yatıştıran ayetler */
+    fun agirGun(): Boolean = Yol.day(Yol.dayKey()).optString("hal") in AGIR || agirGecti()
+
     /** Bugünün niyeti için öneriler: önce kişinin kendi haftalık adımları */
     fun niyetSor(a: Activity, done: () -> Unit) {
         val l = Hedef.adimlar("hafta").map { it.second } + Yol.niyetSuggestions(a).take(4)
@@ -233,7 +236,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         bahce.uyan(); kok.removeCallbacks(cekil); icerik.animate().cancel()
         icerik.animate().alpha(0f).setDuration(900).withEndAction { if (ort != null) icerik.visibility = View.INVISIBLE }.start()
         ort = View(a).apply { contentDescription = "Yazıları geri getir"; setOnClickListener { a.buzz(); yaziGel(true) } }.also { kok.addView(it, FrameLayout.LayoutParams(-1, -1)) }
-        gecenNo = (System.currentTimeMillis() / 60_000L % Huzur.GECEN.size).toInt(); gecenBas = System.currentTimeMillis()
+        gecenNo = (System.currentTimeMillis() / 60_000L % 100_000L).toInt(); gecenBas = System.currentTimeMillis()
         if (Avlu.ayetGecer) kok.postDelayed(sonraki, 1_200L)
     }
     private fun yaziGel(yavas: Boolean) {
@@ -249,11 +252,11 @@ class AvluPage(private val a: Activity) : YolSayfa {
             if (gecen.alpha > .5f && System.currentTimeMillis() - gecenBas > 180_000L) return
             gecen.animate().cancel(); gecen.animate().alpha(0f).setDuration(if (gecen.alpha > 0f) 1_500 else 0).withEndAction {
                 if (ort == null) return@withEndAction
-                val x = Huzur.GECEN[gecenNo++ % Huzur.GECEN.size]; gecen.removeAllViews()
+                val x = Huzur.gecen(gecenNo++, Avlu.agirGun()); gecen.removeAllViews()
                 gecen.addView(golge(a.hzAr(x.ar, boyAr(x.ar, 29f))).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
                 gecen.addView(golge(a.hz(x.meal, 21f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(8), 0, a.dp(5)) }, LinearLayout.LayoutParams(-1, -2))
                 gecen.addView(golge(a.hz("${x.kaynak} · meâlen", 13f, Hz.INK)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
-                gecen.animate().alpha(1f).setDuration(1_900).start(); kok.postDelayed(this, 10_500L) }.start()
+                gecen.animate().alpha(1f).setDuration(1_900).start(); kok.postDelayed(this, if (x.meal.length > 90) 13_500L else 10_500L) }.start()
         }
     }
     private fun golge(t: TextView) = t.apply { setShadowLayer(a.dp(6).toFloat(), 0f, 0f, 0xCC07110F.toInt()) }
@@ -311,7 +314,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
     private fun kapiAc(ilk: Boolean) {
         val no = Db.flagInt("kapiNo"); Db.setFlagInt("kapiNo", (no + 1) % 100_000)
         // ağır geçen günlerde uyaran değil, yatıştıran ayet karşılar
-        val l = if (Avlu.agirGecti()) Huzur.GECEN else Huzur.KAPI
+        val l = if (Avlu.agirGun()) Huzur.GECEN else Huzur.KAPI
         val ay = l[no % l.size]; var i = 0; val adim = 1
         val ic = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(24), a.dp(64), a.dp(24), a.dp(30)) }
         fun ciz(n: Int) {

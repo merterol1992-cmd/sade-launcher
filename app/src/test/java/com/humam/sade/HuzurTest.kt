@@ -10,10 +10,18 @@ class HuzurTest : DbTestBase() {
     /** Ayetlerin Arapçası uygulamanın mushafıyla harfi harfine aynı olmalı */
     @Test fun ayetlerMushaftan() {
         Quran.load(ctx)
-        val l = Huzur.KAPI + Huzur.GECEN + Huzur.GECE + Huzur.HAL.flatMap { it.ayet } + Huzur.TEFEKKUR.mapNotNull { it.ayet }
+        val l = Huzur.KAPI + Huzur.DUNYA + Huzur.GECEN + Huzur.GECE + Huzur.HAL.flatMap { it.ayet } + Huzur.TEFEKKUR.mapNotNull { it.ayet }
         for (a in l) { val b = Quran.sures[a.sure - 1].start; val tam = (a.no..maxOf(a.no, a.son)).joinToString(" ") { Quran.ar[b + it - 1] }; assertTrue("${a.kaynak}: ${a.ar}", tam.contains(a.ar)); assertTrue(a.meal.isNotBlank()) }
         assertTrue(l.size >= 35); for (h in Huzur.HAL) { assertTrue(h.hadis.all { it.second.isNotBlank() }); assertTrue("${h.ad}: en az üç çözüm", h.yap.size >= 3) }
         for (v in 0..4) assertEquals(Huzur.HAL.size, Huzur.haller(v).distinct().size)
+    }
+    /** Hiçbir hâl zayıf kalmaz; geçen ayetler ağır günde yalnız yatıştırır, öteki günlerde dönüşümlüdür */
+    @Test fun hallerDoluVeGecis() {
+        for (h in Huzur.HAL) { assertTrue("${h.ad} ayet ${h.ayet.size}", h.ayet.size >= 5); assertTrue("${h.ad} hadis ${h.hadis.size}", h.hadis.size >= 3); assertTrue("${h.ad} dua", Huzur.HAL_DUA[h.k]!!.size >= 3)
+            assertEquals(h.ad, h.ayet.size, h.ayet.map { it.meal }.distinct().size); assertEquals(h.ad, h.hadis.size, h.hadis.map { it.first }.distinct().size); for (d in Huzur.HAL_DUA[h.k]!!) assertNotNull(d, DuaAr.of(d)) }
+        assertEquals(20, Huzur.DUNYA.size); for (n in 0..60) { assertTrue(Huzur.gecen(n, true) in Huzur.GECEN); assertTrue(Huzur.gecen(n, false) in if (n % 2 == 0) Huzur.GECEN else Huzur.DUNYA) }
+        assertEquals(Huzur.DUNYA.size, (0 until 40).map { Huzur.gecen(it, false) }.filter { it in Huzur.DUNYA }.distinct().size)
+        Yol.init(ctx); temiz(); assertFalse(Avlu.agirGun()); Avlu.halYaz("daralmis"); assertTrue(Avlu.agirGun()); Avlu.halYaz("sukur"); assertFalse(Avlu.agirGun()); temiz()
     }
     /** Hâllere ve konulara bağlanan her dua ile zikir gerçekten var, kaynaklı */
     @Test fun dualarVeZikirler() {
