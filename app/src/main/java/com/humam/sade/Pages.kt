@@ -158,7 +158,7 @@ class TasksPage(private val a: Activity) {
                     for (t in up) {
                         val g = Goals.groupOf(t)?.name ?: ""
                         card.addView(pairRow(t.text, fmtTime.format(Date(t.remindAt)), Look.fg) { taskMenu(t) }.apply {
-                            contentDescription = g
+                            contentDescription = Dil.c(g)
                         })
                     }
                 }

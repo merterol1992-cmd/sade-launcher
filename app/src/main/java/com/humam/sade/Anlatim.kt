@@ -33,8 +33,8 @@ class Sahne(private val ctx: android.content.Context, private val c: Canvas, val
         if (dolu != 0) { p.style = Paint.Style.FILL; p.color = al(dolu, a); c.drawRoundRect(q, r, r, p) }
         if (cizgi != 0) { p.style = Paint.Style.STROKE; p.strokeWidth = 0.5f; p.color = al(cizgi, a); c.drawRoundRect(q, r, r, p) }
     }
-    fun yazi(s: String, x: Float, y: Float, boy: Float = 4.6f, renk: Int = Look.fg, orta: Boolean = false, kalin: Boolean = false, a: Float = 1f, en: Float = 0f) {
-        p.style = Paint.Style.FILL; p.color = al(renk, a); p.textSize = boy; p.typeface = if (kalin) Typeface.create(Look.font, Typeface.BOLD) else Look.font
+    fun yazi(s0: String, x: Float, y: Float, boy: Float = 4.6f, renk: Int = Look.fg, orta: Boolean = false, kalin: Boolean = false, a: Float = 1f, en: Float = 0f) {
+        val s = Dil.t(s0); p.style = Paint.Style.FILL; p.color = al(renk, a); p.textSize = boy; p.typeface = if (kalin) Typeface.create(Look.font, Typeface.BOLD) else Look.font
         p.textAlign = if (orta) Paint.Align.CENTER else Paint.Align.LEFT
         // sığmayan yazı taşmaz, küçülür
         // çok küçük puntoda harf aralığı bozulur: büyük ölçüp küçülterek çiz

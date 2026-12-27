@@ -34,16 +34,16 @@ class PdfCubuk(private val a: Activity, ad: String, private val sayfaSayisi: Int
     var git: (Int) -> Unit = {}; var sor: () -> Unit = {}; var ayrac: () -> Unit = {}; var don: () -> Unit = {}
     private val Z = Color.argb(244, 24, 25, 29); private val ink = Color.rgb(240, 240, 242)
     private fun tus(cizim: String?, yazi: String, ad: String, f: () -> Unit): View = (if (cizim != null) ImageView(a).apply { setImageDrawable(ToolIcon(a, cizim).apply { color = ink }); scaleType = ImageView.ScaleType.CENTER }
-        else a.label(yazi, 20f, ink).apply { gravity = Gravity.CENTER }).apply { contentDescription = ad; minimumWidth = a.dp(46); minimumHeight = a.dp(48); setOnClickListener { a.buzz(); f() } }
+        else a.label(yazi, 20f, ink).apply { gravity = Gravity.CENTER }).apply { contentDescription = Dil.c(ad); minimumWidth = a.dp(46); minimumHeight = a.dp(48); setOnClickListener { a.buzz(); f() } }
     val ust = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; isClickable = true; setBackgroundColor(Z); setPadding(a.dp(4), a.dp(30), a.dp(4), a.dp(4))
         addView(tus(null, "‹", "Tam ekrandan çık") { cik() }); addView(a.label(ad, 15f, ink).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
         if (!sagdanSola) addView(tus("ara", "", "Kitapta ara") { ara() })
         if (epub) { addView(tus(null, "☰", "İçindekiler") { icindekiler() }); addView(tus(null, "Aa", "Yazı ve zemin") { yazi() }) } else { addView(tus(null, "☾", "Gece") { gece() }); addView(tus("pen", "", "Kalem") { kalem() }) }
         addView(tus(null, "⋯", "Menü") { menu() }) }
-    private val yer: TextView = a.label("", 15f, ink).apply { gravity = Gravity.CENTER; minHeight = a.dp(44); contentDescription = "Sayfaya git"; setOnClickListener { a.buzz(); sor() } }
+    private val yer: TextView = a.label("", 15f, ink).apply { gravity = Gravity.CENTER; minHeight = a.dp(44); contentDescription = Dil.c("Sayfaya git"); setOnClickListener { a.buzz(); sor() } }
     private val donT: TextView = a.label("", 14f, Look.SWATCH[1].second).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(44); setOnClickListener { a.buzz(); don() } }
     private val ayracT: TextView = a.label("", 14f, ink).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT; minHeight = a.dp(44); setOnClickListener { a.buzz(); ayrac() } }
-    val cubuk = SeekBar(a).apply { max = (sayfaSayisi - 1).coerceAtLeast(1); if (sagdanSola) layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(a.dp(18), a.dp(12), a.dp(18), a.dp(14)); contentDescription = "Sayfa kaydırıcısı"
+    val cubuk = SeekBar(a).apply { max = (sayfaSayisi - 1).coerceAtLeast(1); if (sagdanSola) layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(a.dp(18), a.dp(12), a.dp(18), a.dp(14)); contentDescription = Dil.c("Sayfa kaydırıcısı")
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, v: Int, u: Boolean) { if (u) yerYaz(v) }
             override fun onStartTrackingTouch(s: SeekBar?) { s?.parent?.requestDisallowInterceptTouchEvent(true) }
@@ -63,7 +63,7 @@ object AraPencere {
     fun ac(a: Activity, ilk: String, n: Int, havuz: java.util.concurrent.Executor, parca: String, bosUyari: String, kac: Int, metin: (Int) -> String, kapandi: () -> Unit, secildi: (String, List<PdfAra.Sonuc>, Int) -> Unit) {
         val ui = android.os.Handler(android.os.Looper.getMainLooper()); var soz = ilk
         val dlg = android.app.Dialog(a, android.R.style.Theme_Black_NoTitleBar); val sonuc = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; val durum = a.label("", 13f, Look.gray).apply { setPadding(0, a.dp(8), 0, a.dp(4)) }
-        val et = a.styleField(android.widget.EditText(a)).apply { hint = "Kitapta ara"; setSingleLine(); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH; setText(ilk); setSelection(text.length) }
+        val et = a.styleField(android.widget.EditText(a)).apply { hint = Dil.c("Kitapta ara"); setSingleLine(); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH; setText(ilk); setSelection(text.length) }
         val bulunan = ArrayList<PdfAra.Sonuc>()
         fun satir(s: PdfAra.Sonuc) { val i = bulunan.size; bulunan += s; if (i < 200) sonuc.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(0, a.dp(10), 0, a.dp(10))
             addView(a.label("$parca ${s.sayfa + 1}", 13f, Look.accent)); addView(a.label("", 15f).apply { text = android.text.SpannableStringBuilder(s.once + s.soz + s.sonra).apply { setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s.once.length, s.once.length + s.soz.length, 0); setSpan(android.text.style.ForegroundColorSpan(Look.amber), s.once.length, s.once.length + s.soz.length, 0) }; setLineSpacing(0f, 1.2f) })
@@ -79,16 +79,16 @@ object AraPencere {
             bak(0) }
         et.setOnEditorActionListener { _, _, _ -> basla(); true }
         dlg.setContentView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(if (Look.light) Color.WHITE else Color.rgb(14, 15, 18)); setPadding(a.dp(20), a.dp(30), a.dp(20), 0)
-            addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; addView(a.label("‹", 24f).apply { contentDescription = "Kapat"; gravity = Gravity.CENTER; minWidth = a.dp(40); minHeight = a.dp(48); setOnClickListener { dlg.dismiss() } }); addView(et, LinearLayout.LayoutParams(0, -2, 1f)); addView(a.label("Ara", 16f, Look.accent).apply { gravity = Gravity.CENTER; minWidth = a.dp(56); minHeight = a.dp(48); setOnClickListener { a.buzz(); basla() } }) })
+            addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; addView(a.label("‹", 24f).apply { contentDescription = Dil.c("Kapat"); gravity = Gravity.CENTER; minWidth = a.dp(40); minHeight = a.dp(48); setOnClickListener { dlg.dismiss() } }); addView(et, LinearLayout.LayoutParams(0, -2, 1f)); addView(a.label("Ara", 16f, Look.accent).apply { gravity = Gravity.CENTER; minWidth = a.dp(56); minHeight = a.dp(48); setOnClickListener { a.buzz(); basla() } }) })
             addView(durum); addView(android.widget.ScrollView(a).apply { addView(sonuc) }, LinearLayout.LayoutParams(-1, 0, 1f)) })
         dlg.setOnDismissListener { gen++; kapandi() }
         dlg.window?.setSoftInputMode(if (ilk.isEmpty()) android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE else android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         dlg.show(); et.requestFocus(); if (ilk.isNotEmpty()) basla()
     }
     /** Sonuçlar arasında gezinme çubuğu */
-    fun cubuk(a: Activity, soz: String, i: Int, n: Int, git: (Int) -> Unit, liste: () -> Unit, kapat: () -> Unit): View = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; isClickable = true; contentDescription = "Arama sonuçları"; setPadding(a.dp(16), a.dp(4), a.dp(6), a.dp(4)); setBackgroundColor(Color.argb(244, 24, 25, 29))
+    fun cubuk(a: Activity, soz: String, i: Int, n: Int, git: (Int) -> Unit, liste: () -> Unit, kapat: () -> Unit): View = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; isClickable = true; contentDescription = Dil.c("Arama sonuçları"); setPadding(a.dp(16), a.dp(4), a.dp(6), a.dp(4)); setBackgroundColor(Color.argb(244, 24, 25, 29))
         addView(a.label("“$soz” · ${i + 1} / $n", 14f, Color.WHITE).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
-        fun tus(t: String, ad: String, c: Int, f: () -> Unit) = addView(a.label(t, 16f, c).apply { gravity = Gravity.CENTER; contentDescription = ad; minWidth = a.dp(42); minHeight = a.dp(46); setOnClickListener { a.buzz(); f() } })
+        fun tus(t: String, ad: String, c: Int, f: () -> Unit) = addView(a.label(t, 16f, c).apply { gravity = Gravity.CENTER; contentDescription = Dil.c(ad); minWidth = a.dp(42); minHeight = a.dp(46); setOnClickListener { a.buzz(); f() } })
         tus("‹", "Önceki sonuç", if (i > 0) Color.WHITE else Color.DKGRAY) { if (i > 0) git(i - 1) }; tus("›", "Sonraki sonuç", if (i < n - 1) Color.WHITE else Color.DKGRAY) { if (i < n - 1) git(i + 1) }
         tus("Liste", "Sonuç listesi", Look.SWATCH[1].second) { liste() }; tus("✕", "Aramayı kapat", Color.LTGRAY) { kapat() } }
 }

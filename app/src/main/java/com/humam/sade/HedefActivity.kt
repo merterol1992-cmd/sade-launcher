@@ -23,7 +23,7 @@ class HedefActivity : BaseActivity() {
     override fun onResume() { super.onResume(); ciz() }
 
     private fun yazdir(t: String, cur: String, ornek: String, f: (String) -> Unit) {
-        val et = styleField(EditText(this)).apply { setText(cur); setSelection(cur.length); hint = ornek; minLines = 2; gravity = Gravity.TOP or Gravity.START; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
+        val et = styleField(EditText(this)).apply { setText(cur); setSelection(cur.length); hint = Dil.c(ornek); minLines = 2; gravity = Gravity.TOP or Gravity.START; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
         Pencere(this).setTitle(t).setView(fieldBox(et)).setNegativeButton("Vazgeç", null).setPositiveButton("Kaydet") { _, _ -> f(et.text.toString().trim()); ciz() }.show()
     }
 
@@ -87,7 +87,7 @@ class HedefActivity : BaseActivity() {
     }
     private fun serit(c: LinearLayout, t: String, tus: String, f: () -> Unit) = c.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = KartPage.round(context, 16, 0x550C1A22, Hz.KENAR); setPadding(dp(16), dp(4), dp(8), dp(4)); addView(hz(t, 16f), LinearLayout.LayoutParams(0, -2, 1f)); addView(hz(tus, 16f, Hz.ALTIN).apply { gravity = Gravity.CENTER; minHeight = dp(46); setPadding(dp(10), 0, dp(10), 0) }); setOnClickListener { buzz(); f() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
     private fun sayac(c: LinearLayout, t: String, v: Int, mn: Int, mx: Int, k: String, ad: Int) = c.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(5), 0, dp(5)); addView(hz(t, 16.5f), LinearLayout.LayoutParams(0, -2, 1f))
-        fun b(s: String, d: Int) = addView(hz(s, 22f).apply { gravity = Gravity.CENTER; contentDescription = "$t ${if (d < 0) "azalt" else "artır"}"; background = KartPage.round(context, 22, 0, Hz.KENAR); setOnClickListener { buzz(); Hedef.sayiKoy(k, (v + d).coerceIn(mn, mx)); ciz() } }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        fun b(s: String, d: Int) = addView(hz(s, 22f).apply { gravity = Gravity.CENTER; contentDescription = Dil.c("$t ${if (d < 0) "azalt" else "artır"}"); background = KartPage.round(context, 22, 0, Hz.KENAR); setOnClickListener { buzz(); Hedef.sayiKoy(k, (v + d).coerceIn(mn, mx)); ciz() } }, LinearLayout.LayoutParams(dp(44), dp(44)))
         b("−", -ad); addView(hz("$v", 21f, Hz.INK, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(64), -2)); b("+", ad) })
     private fun sonuc(c: LinearLayout, t: String, tus: String, f: () -> Unit) { c.addView(hz(t, 19f, Hz.INK, true).apply { setPadding(0, dp(8), 0, 0) }); c.addView(hz(tus, 15.5f, Hz.ALTIN).apply { minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; setOnClickListener { buzz(); f(); toast("Ayarlandı") } }); cizgi(c) }
 }

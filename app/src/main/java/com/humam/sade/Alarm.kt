@@ -74,7 +74,7 @@ object TaskAlarm {
     /** Alarmı başlatır: tam ekran (izin varsa) + titreşim. */
     fun ring(ctx: Context, id: Long, text: String) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CH, "Görev alarmları", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel(CH, Dil.t("Görev alarmları"), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(null, null); enableVibration(false) // titreşimi uygulama kendisi alarm kanalından verir
             setBypassDnd(true)
         })

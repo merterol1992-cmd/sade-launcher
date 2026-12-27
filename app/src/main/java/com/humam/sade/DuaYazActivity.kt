@@ -60,7 +60,7 @@ class DuaYazActivity : BaseActivity() {
     private fun btn(s: String, primary: Boolean, click: () -> Unit) = label(s, 17f, if (primary) Look.bg else Look.fg).apply {
         gravity = Gravity.CENTER; setPadding(dp(12), dp(15), dp(12), dp(15)); setOnClickListener { buzz(); click() }
         background = KartPage.round(this@DuaYazActivity, 16, if (primary) Look.accent else Look.card, if (primary) 0 else Look.cardStroke) }
-    private fun field(h: String, lines: Int) = styleField(EditText(this)).apply { hint = h; minLines = lines; gravity = Gravity.TOP or Gravity.START
+    private fun field(h: String, lines: Int) = styleField(EditText(this)).apply { hint = Dil.c(h); minLines = lines; gravity = Gravity.TOP or Gravity.START
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or (if (lines > 1) InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0) }
     private fun chips(c: LinearLayout, names: List<String>, on: (Int) -> Boolean, pick: (Int) -> Unit) {
         val row = FlowLayout(this, false, dp(8), start = true); val vs = ArrayList<TextView>()

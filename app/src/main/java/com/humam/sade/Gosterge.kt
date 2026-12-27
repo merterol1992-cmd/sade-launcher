@@ -390,7 +390,7 @@ object Gosterge {
     /** nav: Muhasebe'de gün/dönem seçmek için (diğer sayfalarda null) */
     fun full(a: Activity, c: LinearLayout, id: String, d: Data, nav: ((Int, Int) -> Unit)?, reload: () -> Unit) {
         val cur = d.cur; val prev = d.prev; val len = d.len; val off = d.off
-        val dayFmt = SimpleDateFormat(if (len > 7) "d" else "EEE", tr)
+        val dayFmt = SimpleDateFormat(if (len > 7) "d" else "EEE", Dil.yerel)
         fun pair(l: String, r: String, dot: Int? = null, click: (() -> Unit)? = null) = c.addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, a.dp(6), 0, a.dp(6))
             if (dot != null) addView(View(a).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(dot) } }, LinearLayout.LayoutParams(a.dp(9), a.dp(9)).apply { rightMargin = a.dp(10) })
@@ -438,7 +438,7 @@ object Gosterge {
                     val ds = cur.days.reversed()
                     c.addView(DaysView(a, ds.map { it.total }, ds.map { dayFmt.format(it.start) }, cur.avg, nav?.let { n -> { i: Int -> n(0, ds[i].back) } }), LinearLayout.LayoutParams(-1, a.dp(140)))
                     hint("Kesikli çizgi: günlük ortalama." + if (nav != null) " Bir güne dokununca o gün açılır." else "")
-                    cur.data.maxByOrNull { it.total }?.let { pair("En yoğun gün", "${SimpleDateFormat("d MMM EEEE", tr).format(it.start)} · ${Usage.fmt(it.total)}") }
+                    cur.data.maxByOrNull { it.total }?.let { pair("En yoğun gün", "${SimpleDateFormat("d MMM EEEE", Dil.yerel).format(it.start)} · ${Usage.fmt(it.total)}") }
                 }
             }
             "reels" -> {
@@ -556,7 +556,7 @@ object Gosterge {
                 var any = false
                 rows.forEachIndexed { i, (n, v) -> if (v > 0 || pr[i] > 0) { pair(n, "$v kez${arrow(v.toLong(), pr[i].toLong())}"); any = true } }
                 if (off == 0 && len > 1) Plan.loosens(len).sortedByDescending { it.start }.take(5).takeIf { it.isNotEmpty() }?.let { ls ->
-                    val fmt = SimpleDateFormat("EEE HH:mm", tr); hint("Son gevşetmeler:")
+                    val fmt = SimpleDateFormat("EEE HH:mm", Dil.yerel); hint("Son gevşetmeler:")
                     for (l in ls) pair("${fmt.format(java.util.Date(l.start))} · ${Plan.REASONS.getOrElse(l.reason) { "?" }}", "→ ${l.to}", if (Plan.counts(l.reason)) Look.accent else null)
                 }
                 Bekleyen.list().takeIf { it.isNotEmpty() }?.let { l -> hint("Yarın başlayacak: " + l.joinToString(" · ") { it.text }) }
@@ -613,7 +613,7 @@ object Gosterge {
                 val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(20), a.dp(6), a.dp(20), a.dp(6)) }
                 val vals = ds.map { it.perApp[pkg] ?: 0L }; val data = ds.filter { !it.empty }
                 val avg = if (data.isEmpty()) 0L else data.sumOf { it.perApp[pkg] ?: 0L } / data.size
-                box.addView(DaysView(a, vals, ds.map { SimpleDateFormat("d", tr).format(it.start) }, avg, null), LinearLayout.LayoutParams(-1, a.dp(110)))
+                box.addView(DaysView(a, vals, ds.map { SimpleDateFormat("d", Dil.yerel).format(it.start) }, avg, null), LinearLayout.LayoutParams(-1, a.dp(110)))
                 box.addView(a.label("14 gün: ${Usage.fmt(vals.sum())} · günde ortalama ${Usage.fmt(avg)}", 14f, Look.gray).apply { setPadding(0, a.dp(10), 0, 0) })
                 val op = ds.sumOf { it.opens[pkg] ?: 0 }
                 if (op > 0) box.addView(a.label("$op kez açıldı · oturum başına ${Usage.fmt(vals.sum() / op)}", 14f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0) })

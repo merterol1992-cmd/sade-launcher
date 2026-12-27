@@ -164,7 +164,7 @@ class KartEkleActivity : BaseActivity() {
     private fun stepAsk() {
         val (c, foot) = page("Ne çalışacaksın?", "Bir konu yaz ya da ders notunu olduğu gibi yapıştır.")
         val e = styleField(EditText(this)).apply {
-            hint = when { t.liste == Liste.SOZ -> "ör. zaman, tevekkül, gençlik"; kind == Kart.ARAPCA -> "ör. sabır ve şükür, okul eşyaları"; kind == Kart.HADIS -> "ör. komşuluk, kalp temizliği"; else -> "ör. kalbin yapısı, Osmanlı'nın kuruluşu" }
+            hint = Dil.c(when { t.liste == Liste.SOZ -> "ör. zaman, tevekkül, gençlik"; kind == Kart.ARAPCA -> "ör. sabır ve şükür, okul eşyaları"; kind == Kart.HADIS -> "ör. komşuluk, kalp temizliği"; else -> "ör. kalbin yapısı, Osmanlı'nın kuruluşu" })
             minLines = 3; maxLines = 9; gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             setText(t.topic); setSelection(text.length)

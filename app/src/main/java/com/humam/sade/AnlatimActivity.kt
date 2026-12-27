@@ -17,7 +17,7 @@ import android.widget.TextView
 class SahneView(ctx: Context, private val k: Anlatim.Kare) : View(ctx) {
     internal var t = 1f; set(v) { field = v; invalidate() }
     private var an: ValueAnimator? = null
-    init { contentDescription = k.metin }
+    init { contentDescription = Dil.c(k.metin) }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (ValueAnimator.areAnimatorsEnabled()) oynat() }
     override fun onDetachedFromWindow() { an?.cancel(); an = null; super.onDetachedFromWindow() }

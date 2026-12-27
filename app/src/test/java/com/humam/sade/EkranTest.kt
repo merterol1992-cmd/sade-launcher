@@ -148,6 +148,20 @@ class EkranTest : DbTestBase() {
         findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(5000); shot(a, "avlu_ayet"); assertTrue("ayet geçer", texts(y.view).contains("meâlen")); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(800); assertTrue(texts(y.view).contains("Otur"))
     }
     /** Odak açık, başka izinler eksik: ana ekran söyler; "Böyle kalsın" denince susar */
+    /** Düzgün çalışmıyor mu?: markaya göre göremediğimiz ayarlar sorulur, "Yaptım" kalır, rapor kişisel şey taşımaz */
+    @Test fun sorunSayfasi() {
+        prepare(); val eski = android.os.Build.MANUFACTURER
+        try {
+            for ((m, id) in listOf("Xiaomi" to "mi_auto", "samsung" to "sam_uyku", "HUAWEI" to "hua_auto", "OPPO" to "opp_auto", "vivo" to "viv_auto", "Google" to "pil_sinirsiz")) {
+                org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", m)
+                assertTrue(m, Sorun.elle().any { it.id == id }); assertTrue(Sorun.elle().any { it.id == "recents" })
+                if (m == "Xiaomi" || m == "samsung") { val a = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "sorun")).setup().get(); idle(300); shot(a, "sorun_$m")
+                    val once = Sorun.elle().count { Sorun.durum(ctx, it) != true }; findText(a.window.decorView, "Yaptım")!!.performClick(); idle(100); assertEquals(once - 1, Sorun.elle().count { Sorun.durum(ctx, it) != true })
+                    val r = Sorun.rapor(a, Sorun.BELIRTI[0]); assertTrue(r, r.contains(m, true) && r.contains("İzinler:") && r.contains(id)); Sorun.bildir(a) }
+            }
+            val h = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); assertTrue(texts(h.window.decorView).contains("Düzgün çalışmıyor mu?")); shot(h, "ayarlar_ust")
+        } finally { org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "MANUFACTURER", eski) }
+    }
     @Test fun izinUyarisi() {
         prepare(); Db.setFlag("setupDone", true); Db.setFlagStr("izinSus", "")
         val f = FocusService::class.java.getDeclaredField("instance").apply { isAccessible = true }; val eski = f.get(null)
@@ -815,6 +829,47 @@ class EkranTest : DbTestBase() {
     }
 
     /** İngilizce: çevirisi biten ekranlarda Türkçe metin kalmaz; Arapça durur */
+    /** İngilizcede bütün ekranlar açılır; ekranda kalan Türkçe metin listelenir (en_kalan.txt) */
+    @Test fun ingilizceTumEkranlar() {
+        prepare(); val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }
+        fun e(ad: String, p: String) = AppEntry(ad, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L)
+        val l = listOf(e("WhatsApp", "com.whatsapp"), e("Instagram", "com.instagram.android"), e("Chrome", "com.android.chrome"), e("YouTube", "com.google.android.youtube"), e("ChatGPT", "com.openai.chatgpt")); alan.set(Apps, l)
+        val kalan = LinkedHashSet<String>(); val hata = ArrayList<String>()
+        val trHarf = Regex("[çğışÇĞİŞ]"); val trSoz = Regex("\\b(bir|ve|ile|için|bu|gün|yok|var|dk|sa|kez|namaz|hadis|ayet|olsun|saat)\\b", RegexOption.IGNORE_CASE)
+        fun gez(v: View, ad: String) { fun bak(t: CharSequence?) { val x = t?.toString() ?: return; for (r in x.lines()) if (r.none { it in '\u0600'..'\u06FF' } && (trHarf.containsMatchIn(r) || trSoz.containsMatchIn(r))) kalan += "$ad: ${r.take(160)}" }
+            if (v is android.widget.TextView) { bak(v.text); bak(v.hint) }; bak(v.contentDescription); if (v is ViewGroup) for (i in 0 until v.childCount) gez(v.getChildAt(i), ad) }
+        fun <T : Activity> ac(c: Class<T>, ad: String, cek: Boolean = false, i: Intent = Intent()): T? = try { val a = Robolectric.buildActivity(c, i).setup().get(); idle(400); gez(a.window.decorView, ad); if (cek) shot(a, "en_$ad"); a } catch (x: Throwable) { hata += "$ad: $x"; null }
+        try {
+            Dil.secim = "en"; Dil.izle = true; Dil.eksik.clear(); Db.featYol = true; Yol.setText("duaDefter", "")
+            val m = ac(MainActivity::class.java, "ana", true)
+            for ((k, ad) in listOf("yol", "gorev", "ana2", "bugun", "pano", "kuran", "oku", "kart").withIndex()) ac(MainActivity::class.java, "s_$ad", ad != "ana2", Intent().putExtra(MainActivity.EXTRA_PAGE, k))
+            for (p in listOf("", "sorun", "setup", "gate", "bildirim", "limits", "cats", "prayer", "yol", "look", "content", "genc", "security", "backup", "privacy", "ogren", "tarayici", "medyaci", "mola", "ev")) ac(SettingsActivity::class.java, "ayar_" + p.ifEmpty { "ana" }, p in listOf("", "sorun", "gate", "prayer", "look", "backup", "yol"), Intent().putExtra(SettingsActivity.PAGE, p))
+            ac(SettingsActivity::class.java, "ayar_bul")?.let { a -> fun et(v: View): android.widget.EditText? = v as? android.widget.EditText ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { et(g.getChildAt(it)) } }
+                et(a.window.decorView)?.setText("short video"); idle(300); gez(a.window.decorView, "ayar_bul"); shot(a, "en_ayar_bul"); assertTrue(texts(a.window.decorView).contains("hort video")) }
+            for (p in listOf("otur", "dua", "dinle", "dusun", "yaz", "defter", "niyet", "diger", "bugun")) ac(HuzurActivity::class.java, "avlu_$p", p in listOf("otur", "dua", "diger", "bugun"), Intent().putExtra(HuzurActivity.M, p))
+            for (h in Huzur.HAL.indices) ac(HuzurActivity::class.java, "hal_$h", h == 0, Intent().putExtra(HuzurActivity.M, "hal").putExtra(HuzurActivity.K, Huzur.HAL[h].k))
+            for (t in listOf("sunnet", "defter", "zaman", "benna")) ac(IcerikActivity::class.java, "icerik_$t", t == "benna", Intent().putExtra(IcerikActivity.TOPIC, t))
+            for (t in 0..5) { Db.setFlagInt("ic_dua2", t); ac(IcerikActivity::class.java, "dua_$t", t == 0, Intent().putExtra(IcerikActivity.TOPIC, "dua")) }; Db.setFlagInt("ic_dua2", 0)
+            for ((c, ad) in listOf(KartActivity::class.java to "kart", KartEkleActivity::class.java to "kartekle", DuaYazActivity::class.java to "duayaz", PlanYazActivity::class.java to "planyaz", HedefActivity::class.java to "hedef", ListeActivity::class.java to "liste",
+                MuhasebeActivity::class.java to "muhasebe", ModesActivity::class.java to "modlar", ScheduleActivity::class.java to "program", SmartActivity::class.java to "akilli", SetupActivity::class.java to "kurulum", OnbActivity::class.java to "onb", EzberActivity::class.java to "ezber",
+                TourActivity::class.java to "tur", AnlatimActivity::class.java to "anlatim", FavActivity::class.java to "favori", RaporActivity::class.java to "rapor", StoryActivity::class.java to "hikaye", AhiretActivity::class.java to "ahiret", UsageActivity::class.java to "kullanim",
+                NotificationsActivity::class.java to "bildirimler", WeekActivity::class.java to "hafta", YeniActivity::class.java to "yeni", VeliActivity::class.java to "veli", KayitActivity::class.java to "kayit", FikirActivity::class.java to "fikir", SohbetActivity::class.java to "sohbet",
+                NotifRulesActivity::class.java to "bildirimkural", LockActivity::class.java to "kilit")) ac(c, ad, true)
+            for (k in Liste.ALL) ac(ListeActivity::class.java, "liste_$k", false, Intent().putExtra(ListeActivity.EXTRA_KIND, k))
+            for (k in Anlatim.KONULAR) { val a = ac(AnlatimActivity::class.java, "anlat_${k.id}", k.id == "pano", Intent().putExtra(AnlatimActivity.KONU, k.id)) ?: continue
+                repeat(k.kareler.size - 1) { findText(a.window.decorView, "Next")?.performClick(); idle(40); gez(a.window.decorView, "anlat_${k.id}") } }
+            // kurulum ve akıllı planlama adımları
+            for ((c, ad, alanAd) in listOf(Triple(SetupActivity::class.java, "kurulum", "steps"), Triple(SmartActivity::class.java, "akilli", "pages"))) { val a = ac(c as Class<out Activity>, ad + "_a") ?: continue
+                val n = runCatching { ((c.getDeclaredField(alanAd).apply { isAccessible = true }.get(a)) as Collection<*>).size }.getOrDefault(0); val ix = c.getDeclaredField("idx").apply { isAccessible = true }; val r = c.getDeclaredMethod("render").apply { isAccessible = true }
+                for (i in 0 until n) runCatching { ix.setInt(a, i); r.invoke(a); idle(300); gez(a.window.decorView, "$ad$i"); if (i % 4 == 1) shot(a, "en_$ad$i") } }
+            // hazır desteler, komutlar
+            for ((k, _) in Kart.READY) { val d = Kart.buildReady(ctx, k); for (c in d.cards) for (t in listOf(c.f, c.b, c.src, c.okunus) + c.words.map { it.second }) Dil.t(t).let { x -> x.lines().forEach { r -> if (r.none { it in '\u0600'..'\u06FF' } && trHarf.containsMatchIn(r)) kalan += "deste $k: $r" } } }
+            val komut = listOf(Kart.prompt(Kart.GENEL, "photosynthesis", 20, 3), Kart.prompt(Kart.HADIS, "patience", 10), Kart.prompt(Kart.ARAPCA, "greetings", 10, 0, listOf("a", "b"))) + Liste.ALL.map { Liste.prompt(it, "patience", 12) } + Dua.prompt("my exam", setOf(0, 2), 1) + Hedef.komut()
+            File("build/ekran").mkdirs(); File("build/ekran/en_komut.txt").writeText(komut.joinToString("\n====\n").lines().joinToString("\n") { "EN-KOMUT $it" })
+            File("build/ekran/en_kalan.txt").writeText((hata.map { "EN-HATA $it" } + kalan.map { "EN-KALAN $it" }).joinToString("\n") + "\n" + Dil.eksik.joinToString("\n") { "EN-EKSIK " + it.replace("\n", "\\n").take(200) })
+        } finally { alan.set(Apps, old); Dil.secim = "tr"; Dil.izle = false; Dil.eksik.clear() }
+    }
+
     @Test fun ingilizceEkranlar() {
         prepare(); val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }
         fun e(ad: String, p: String) = AppEntry(ad, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L)

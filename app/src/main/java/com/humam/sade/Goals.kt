@@ -173,7 +173,7 @@ object Reminders {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Görev hatırlatıcıları", NotificationManager.IMPORTANCE_HIGH).apply {
+                NotificationChannel(CHANNEL, Dil.t("Görev hatırlatıcıları"), NotificationManager.IMPORTANCE_HIGH).apply {
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 400, 200, 400)
                 }

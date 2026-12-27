@@ -27,8 +27,8 @@ class PlanYazActivity : BaseActivity() {
         /** Yapay zekâdayken dönüş yolu: dokununca cevap sayfası */
         private fun donusYolu(c: Context) { if (!Reminders.canNotify(c)) return
             val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(NotificationChannel(CH, "Yarım kalan plan", NotificationManager.IMPORTANCE_LOW))
-            runCatching { nm.notify(NID, Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_bell).setContentTitle("Planın seni bekliyor").setContentText("Cevabı kopyaladıysan buraya dokun; kendiliğinden gelir.")
+            nm.createNotificationChannel(NotificationChannel(CH, Dil.t("Yarım kalan plan"), NotificationManager.IMPORTANCE_LOW))
+            runCatching { nm.notify(NID, Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_bell).setContentTitle(Dil.t("Planın seni bekliyor")).setContentText(Dil.t("Cevabı kopyaladıysan buraya dokun; kendiliğinden gelir."))
                 .setContentIntent(PendingIntent.getActivity(c, 7741, Intent(c, PlanYazActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).setAutoCancel(true).build()) }
         }
         private fun donusSil(c: Context) = runCatching { (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NID) }
@@ -80,7 +80,7 @@ class PlanYazActivity : BaseActivity() {
         bas(c, "Hangi vakitler uygun?"); cipler(c, Hedef.ZAMAN, { it in t.zaman }) { t.zaman = if (it in t.zaman) t.zaman - it else t.zaman + it }
         bas(c, "Şu an nasılsın?"); cipler(c, Hedef.TEMPO, { it == t.tempo }) { t.tempo = it }
         bas(c, "Bilmesi gereken bir şey (istersen)")
-        notEt = EditText(this).apply { background = KartPage.round(context, 14, 0x550C1A22, Hz.KENAR); hint = "ör. vardiyalı çalışıyorum, iki küçük çocuğum var"; setHintTextColor(Hz.SOFT); setTextColor(Hz.INK); textSize = 16f * Look.scale; setPadding(dp(14), dp(12), dp(14), dp(12)); minLines = 2; gravity = Gravity.TOP or Gravity.START
+        notEt = EditText(this).apply { background = KartPage.round(context, 14, 0x550C1A22, Hz.KENAR); hint = Dil.c("ör. vardiyalı çalışıyorum, iki küçük çocuğum var"); setHintTextColor(Hz.SOFT); setTextColor(Hz.INK); textSize = 16f * Look.scale; setPadding(dp(14), dp(12), dp(14), dp(12)); minLines = 2; gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; setText(t.not) }; c.addView(notEt, LinearLayout.LayoutParams(-1, -2))
         c.addView(hz("Hedeflerin, okuma ve zikir durumun komuta yazılır. \"Nefsim\", namaz kayıtların ve hâllerin yazılmaz.", 13.5f, Hz.SOFT).apply { setPadding(0, dp(12), 0, 0) })
         if (d.isEmpty()) return
@@ -96,7 +96,7 @@ class PlanYazActivity : BaseActivity() {
         for ((n, s, x) in listOf(Triple("1", "Yapıştır", "Komut kopyalandı. Yapay zekâda yazı alanına basılı tut, yapıştır ve gönder. Yazı zaten oradaysa yalnız gönder."), Triple("2", "Cevabı kopyala", "Cevabın altındaki kopyala simgesine dokun."), Triple("3", "Buraya dön", "Bildirimden, son uygulamalardan ya da Ahiret Yolum'dan. Plan kendiliğinden gelir.")))
             c.addView(LinearLayout(this).apply { setPadding(0, dp(12), 0, dp(12)); addView(hz(n, 24f, Hz.ALTIN, true), LinearLayout.LayoutParams(dp(38), -2)); addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(hz(s, 20f, Hz.INK, true)); addView(hz(x, 15f, Hz.SOFT).apply { setPadding(0, dp(3), 0, 0) }) }, LinearLayout.LayoutParams(0, -2, 1f)) })
         tus(alt, "Kopyaladığım cevabı yapıştır") { val s = YapayZeka.clip(this)
-            when { Hedef.cevapMi(s) -> al(s); s.isBlank() -> toast("Kopyalanmış bir şey yok"); s.contains("BENİ TANI") -> toast("Panoda hâlâ komut var: önce yapay zekânın cevabını kopyala"); else -> toast("Bu metin bir plan değil. Cevabın tamamını kopyaladığından emin ol") } }
+            when { Hedef.cevapMi(s) -> al(s); s.isBlank() -> toast("Kopyalanmış bir şey yok"); Hedef.komutMu(s) -> toast("Panoda hâlâ komut var: önce yapay zekânın cevabını kopyala"); else -> toast("Bu metin bir plan değil. Cevabın tamamını kopyaladığından emin ol") } }
         baglar(alt, "Yapay zekâyı aç" to { YapayZeka.with(this) { p -> donusYolu(this); YapayZeka.open(this, p, Hedef.komut(t)) } }, "Komutu yeniden kopyala" to { YapayZeka.copy(this, Hedef.komut(t)); toast("Komut kopyalandı") })
     }
 
@@ -105,7 +105,7 @@ class PlanYazActivity : BaseActivity() {
         val p = Hedef.plan(t.cevap)
         c.addView(hz("Böyle olsun mu?", 30f, Hz.INK, true)); c.addView(hz("İstemediğine dokun.", 15f, Hz.SOFT))
         fun satir(k: String, ust: String, s: String) = c.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(9), 0, dp(9)); minimumHeight = dp(46); val tv = hz(s, 18f, Hz.INK, true)
-            fun boya() { alpha = if (k in cikan) .4f else 1f; tv.paintFlags = if (k in cikan) tv.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG else tv.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv(); contentDescription = "$ust: $s" + if (k in cikan) ", çıkarıldı" else "" }
+            fun boya() { alpha = if (k in cikan) .4f else 1f; tv.paintFlags = if (k in cikan) tv.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG else tv.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv(); contentDescription = Dil.c("$ust: $s" + if (k in cikan) ", çıkarıldı" else "") }
             addView(hz(ust, 13.5f, Hz.SOFT)); addView(tv); boya(); setOnClickListener { buzz(); if (!cikan.add(k)) cikan.remove(k); boya() } })
         bas(c, "Bu ay ve bu hafta")
         for ((k, v) in p.adim) { val ad = Hedef.DALLAR.first { it.k == k }.ad; satir("ay:$k", "$ad · bu ay", v.first); if (v.second.isNotEmpty()) satir("hafta:$k", "$ad · bu hafta", v.second) }

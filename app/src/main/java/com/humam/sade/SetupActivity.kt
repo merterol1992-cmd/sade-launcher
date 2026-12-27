@@ -253,6 +253,10 @@ class SetupActivity : BaseActivity() {
                 "Diğer izinler: yalnız \"Arka planda çalışırken yeni pencereler açın\" ve \"Kilit ekranında görüntüle\" › \"Her zaman izin ver\". \"Ana ekran kısayolları\" gerekmez."),
             "Hepsini yaptım", { null }, { },
             extra = { s -> s.xiaomiButtons() })
+        // öteki üreticiler de kendi pil ayarıyla kapatır: aynı liste Ayarlar › Düzgün çalışmıyor mu?'da durur
+        if (!xi) for (e in Sorun.elle().filter { it.id != "recents" }) list += Step("elle_" + e.id, e.ad,
+            "Telefonunun kendi ayarı; açık olup olmadığını uygulama göremiyor. Yanlışsa kurallar arka planda durur.",
+            listOf("Aşağıdaki düğmeye bas.", e.nasil, "Buraya dön, \"Yaptım\"a bas."), "Ayarı aç", { if (Sorun.yapti(e)) true else null }, { a -> e.ac(a) })
         list += Step("recents", "Son uygulamalarda kilitle",
             "Son uygulamalar ekranında \"Tümünü temizle\"ye basınca telefon Sadece Telefon'u da kapatıyor; ana ekran kapanıp yeniden açılıyor ve kurallar bir süre duruyor. Kartı kilitlersen temizlemede kapanmaz.",
             if (xi) listOf("Aşağıdaki düğmeye bas: \"Sadece Telefon · kilit\" kartı açılır.", "Son uygulamalar tuşuna bas (kare tuş ya da alttan yukarı kaydırıp bekle).",
@@ -370,10 +374,12 @@ class SetupActivity : BaseActivity() {
             ok == true -> ""
             ok == null && s.id == "restrict" -> "Yaptım, devam"
             s.id == "theme" || s.id == "favs" || s.id == "amac" -> ""
+            s.id.startsWith("elle_") && Db.flag("disclosed_${s.id}") -> "Yaptım"
             one != null -> if (ok == null) "Yaptım" else "Sonra"
             else -> "Bu adımı şimdilik atla"
         }
         skipBtn.setOnClickListener {
+            if (s.id.startsWith("elle_") && Db.flag("disclosed_${s.id}")) Db.setFlag(s.id, true)
             if (s.id == "yol") { Db.featYol = false; Pages.setHidden(MainActivity.P_YOL, true); Db.setFlag("yolAsked", true) }
             next()
         }

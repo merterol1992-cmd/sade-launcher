@@ -99,7 +99,7 @@ class FavActivity : BaseActivity() {
                 }
                 opts[w] == "Kopyala" -> {
                     (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                        .setPrimaryClip(android.content.ClipData.newPlainText("favori", fullText(f))); toast("Kopyalandı")
+                        .setPrimaryClip(android.content.ClipData.newPlainText("favori", Dil.t(fullText(f)))); toast("Kopyalandı")
                 }
                 opts[w] == "Sil" -> { Favs.remove(this, f.id); render() }
             }
@@ -142,9 +142,9 @@ class FavActivity : BaseActivity() {
         if (f.img.isNotEmpty()) {
             val uri = androidx_uri(File(Favs.dir(this), f.img))
             i.setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            fullText(f).takeIf { it.isNotEmpty() }?.let { i.putExtra(Intent.EXTRA_TEXT, it) }
-        } else i.setType("text/plain").putExtra(Intent.EXTRA_TEXT, fullText(f))
-        safeStart(Intent.createChooser(i, "Paylaş"))
+            fullText(f).takeIf { it.isNotEmpty() }?.let { i.putExtra(Intent.EXTRA_TEXT, Dil.t(it)) }
+        } else i.setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(fullText(f)))
+        safeStart(Intent.createChooser(i, Dil.t("Paylaş")))
     }
 
     private fun androidx_uri(file: File) = FavProvider.uriFor(this, file)

@@ -179,7 +179,7 @@ class RaporActivity : Activity() {
         if (Yol.on("oruc")) d.count { it.optBoolean("oruc") }.takeIf { it > 0 }?.let { sb.append("Oruç: $it gün\n") }
         if (Yol.on("infak", false)) sb.append("İnfak: ${d.count { it.optBoolean("infak") }} gün\n")
         Rehber.goal()?.let { sb.append("Haftanın hedefi: ${it.title} ${Rehber.progress(it)}/${it.target}\n") }
-        safeStart(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, sb.toString().trim()), "Karneyi paylaş"))
+        safeStart(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, Dil.t(sb.toString().trim())), Dil.t("Karneyi paylaş")))
     }
 
     private fun rehberBlock() {

@@ -21,7 +21,7 @@ object Zikirler {
         Z("Sübhânallâh", "سُبْحَانَ اللّٰهِ", "Allah her türlü eksiklikten uzaktır.", "Allah'ın en sevdiği dört sözden · Müslim, Âdâb 12 (2137)", 33),
         Z("Elhamdülillâh", "الْحَمْدُ لِلّٰهِ", "Hamd Allah'a mahsustur.", "Allah'ın en sevdiği dört sözden · Müslim, Âdâb 12 (2137)", 33),
         Z("Allâhu ekber", "اللّٰهُ أَكْبَرُ", "Allah en büyüktür.", "Allah'ın en sevdiği dört sözden · Müslim, Âdâb 12 (2137)", 33))
-    fun bul(ad: String): Z? { val n = DuaAr.sade(ad.substringBefore('(')); return LIST.firstOrNull { DuaAr.sade(it.ad) == n } }
+    fun bul(ad: String): Z? { val n = DuaAr.sade(ad.substringBefore('(')); return LIST.firstOrNull { DuaAr.sade(it.ad) == n } ?: if (Dil.ceviri) LIST.firstOrNull { DuaAr.sade(Dil.t(it.ad)) == n } else null }
     /** Listedeki yeri; yoksa -1. Yazılış farkı (şapka, ek) sayılmaz: "Sübhânallâh" ile "Subhanallah" aynıdır */
     fun yeri(ad: String): Int { val z = DuaAr.zikirOf(ad); val n = DuaAr.sade(ad); return Yol.zikirItems().indexOfFirst { DuaAr.sade(it.first) == n || (z != null && DuaAr.zikirOf(it.first)?.ar == z.ar) } }
 

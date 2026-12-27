@@ -120,7 +120,7 @@ object Yazi {
         pendingAt = System.currentTimeMillis(); hinted = false
         try {
             if (lens != null) a.startActivity(Intent(base).setClassName(lens.activityInfo.packageName, lens.activityInfo.name))
-            else { a.toast("Google Lens bulunamadı; metin okuyan bir uygulama seç"); a.startActivity(Intent.createChooser(base, "Yazıyı okut")) }
+            else { a.toast("Google Lens bulunamadı; metin okuyan bir uygulama seç"); a.startActivity(Intent.createChooser(base, Dil.t("Yazıyı okut"))) }
         } catch (_: Exception) {
             pendingAt = 0L; a.toast("Açılamadı")
         }

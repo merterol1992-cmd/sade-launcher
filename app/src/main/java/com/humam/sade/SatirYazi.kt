@@ -120,7 +120,7 @@ class SatirKat(private val a: Activity, private val b: Board, private val cv: Bo
         background = null; setPadding(0, 0, 0, 0); includeFontPadding = false; gravity = Gravity.TOP or Gravity.START; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Satir.punto(b)); typeface = Typeface.SANS_SERIF; setTextColor(p.color)
         paint.flags = paint.flags or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG; setLineSpacing(Satir.ek(p), 1f); breakStrategy = Layout.BREAK_STRATEGY_SIMPLE; hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT; setHorizontallyScrolling(false); minHeight = 0; minimumHeight = 0
-        imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN; contentDescription = "Satır yazısı"; highlightColor = Color.argb(90, 77, 141, 255); pivotX = 0f; pivotY = 0f
+        imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN; contentDescription = Dil.c("Satır yazısı"); highlightColor = Color.argb(90, 77, 141, 255); pivotX = 0f; pivotY = 0f
         if (android.os.Build.VERSION.SDK_INT >= 28) isFallbackLineSpacing = false
     }
     init {
@@ -188,17 +188,17 @@ class SatirKat(private val a: Activity, private val b: Board, private val cv: Bo
 
     /** Klavyenin üstündeki biçim çubuğu */
     fun cubuk(renkSec: (View, (Int) -> Unit) -> Unit, bitti: () -> Unit): View { val row = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(6), a.dp(3), a.dp(6), a.dp(3)) }; val boyanan = ArrayList<() -> Unit>()
-        fun tus(t: CharSequence, ad: String, on: () -> Boolean = { false }, f: (View) -> Unit) { val v = a.label("", 17f).apply { text = t; contentDescription = ad; gravity = Gravity.CENTER; minWidth = a.dp(42); minHeight = a.dp(42); setPadding(a.dp(8), 0, a.dp(8), 0); setOnClickListener { a.buzz(); f(this); secim() } }; row.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, a.dp(42)).apply { marginEnd = a.dp(2) })
+        fun tus(t: CharSequence, ad: String, on: () -> Boolean = { false }, f: (View) -> Unit) { val v = a.label("", 17f).apply { text = t; contentDescription = Dil.c(ad); gravity = Gravity.CENTER; minWidth = a.dp(42); minHeight = a.dp(42); setPadding(a.dp(8), 0, a.dp(8), 0); setOnClickListener { a.buzz(); f(this); secim() } }; row.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, a.dp(42)).apply { marginEnd = a.dp(2) })
             boyanan += { val o = on(); v.background = if (o) KartPage.round(a, 12, Look.accent, 0) else null; v.setTextColor(if (o) Look.bg else Look.fg) } }
         fun st(t: String, vararg sp: Any) = SpannableStringBuilder(t).apply { for (x in sp) setSpan(x, 0, length, 0) }
         tus("↶", "Geri al") { geri(false) }; tus("↷", "İleri al") { geri(true) }
         tus(st("K", StyleSpan(Typeface.BOLD)), "Kalın", { acik("k") != null }) { bicim("k") }; tus(st("E", StyleSpan(Typeface.ITALIC)), "Eğik", { acik("i") != null }) { bicim("i") }; tus(st("A", UnderlineSpan()), "Altı çizili", { acik("u") != null }) { bicim("u") }
         tus("Başlık", "Başlık", { acik("b") != null }) { bicim("b") }
-        val renk = object : View(a) { private val q = Paint(Paint.ANTI_ALIAS_FLAG); override fun onDraw(c: Canvas) { q.style = Paint.Style.FILL; q.color = Boards.penColor(acik("r") ?: 0, b.paper); c.drawCircle(width / 2f, height / 2f, a.dp(11).toFloat(), q); q.style = Paint.Style.STROKE; q.strokeWidth = a.dp(2).toFloat(); q.color = Look.dim; c.drawCircle(width / 2f, height / 2f, a.dp(11).toFloat(), q) } }.apply { contentDescription = "Yazı rengi"; setOnClickListener { v -> a.buzz(); renkSec(v) { bicim("r", it) } } }
+        val renk = object : View(a) { private val q = Paint(Paint.ANTI_ALIAS_FLAG); override fun onDraw(c: Canvas) { q.style = Paint.Style.FILL; q.color = Boards.penColor(acik("r") ?: 0, b.paper); c.drawCircle(width / 2f, height / 2f, a.dp(11).toFloat(), q); q.style = Paint.Style.STROKE; q.strokeWidth = a.dp(2).toFloat(); q.color = Look.dim; c.drawCircle(width / 2f, height / 2f, a.dp(11).toFloat(), q) } }.apply { contentDescription = Dil.c("Yazı rengi"); setOnClickListener { v -> a.buzz(); renkSec(v) { bicim("r", it) } } }
         row.addView(renk, LinearLayout.LayoutParams(a.dp(42), a.dp(42))); boyanan += { renk.invalidate() }
         tus("•", "Madde işareti") { madde() }; tus("Ortala", "Ortala", { acik("h") == 1 }) { bicim("h", if (acik("h") == 1) 0 else 1) }
         secim = { boyanan.forEach { it() } }; secim()
-        return LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; isClickable = true; contentDescription = "Yazı biçimi"; background = KartPage.round(a, 18, Look.card, Look.cardStroke)
+        return LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; isClickable = true; contentDescription = Dil.c("Yazı biçimi"); background = KartPage.round(a, 18, Look.card, Look.cardStroke)
             addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(a.dp(24)); addView(row) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(a.label("Bitti", 16f, Look.accent).apply { contentDescription = "Yazmayı bitir"; gravity = Gravity.CENTER; minHeight = a.dp(44); setPadding(a.dp(12), 0, a.dp(16), 0); setOnClickListener { a.buzz(); bitti() } }) } }
+            addView(a.label("Bitti", 16f, Look.accent).apply { contentDescription = Dil.c("Yazmayı bitir"); gravity = Gravity.CENTER; minHeight = a.dp(44); setPadding(a.dp(12), 0, a.dp(16), 0); setOnClickListener { a.buzz(); bitti() } }) } }
 }

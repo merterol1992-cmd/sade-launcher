@@ -51,19 +51,20 @@ object Liste {
         for (a in (if (withBuiltin) builtin(k) else emptyList()) + items(k)) append(line(k, a)).append('\n')
     }
 
-    fun prompt(k: String, topic: String, count: Int = 30): String = when (k) {
-        ARAPCA -> "$topic konusunda, günlük hayatta söylenebilecek $count kısa Arapça ifade seç (Kur'an ayetleri ve sahih hadislerden). Her ifade tek satır olsun ve tam şu biçimde yaz:\n" +
-            "Arapça (harekeli) | Türkçe anlamı | okunuşu (Türkçe harflerle) | kaynak (sure adı sure no/ayet no ya da hadis kitabı) | kelime kelime anlam\n" +
-            "Kelime kelime anlam: Arapçadaki boşlukla ayrılmış her kelimenin Türkçe karşılığı, aynı sırayla, aralarına / koyarak. Karşılık sayısı kelime sayısına eşit olsun.\n" +
-            "Örnek: رَبِّ زِدْنِي عِلْمًا | Rabbim, ilmimi artır. | Rabbi zidnî ilmâ | Tâhâ 20/114 | Rabbim / bana artır / ilim\n" +
-            "Harekeleri dikkatle yaz, kaynağı uydurma. Başlık, numara ya da açıklama yazma; satırların hepsini tek bir kod bloğu içinde ver."
-        HADIS -> "$topic konusunda $count hadis seç. Her hadis tek satır olsun ve tam şu biçimde yaz:\n" +
-            "Hadisin Türkçe metni (kısa ve akılda kalıcı) | Kaynak (kitap, bölüm, hadis no)\n" +
-            "Sadece sahih ve kaynağı belli hadisleri yaz; emin olmadığın kaynağı uydurma. Başlık, numara ya da açıklama yazma.\n" +
-            "Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın)."
-        else -> "$topic konusunda, telefonun ana ekranında her gün bir tanesini göreceğim $count kısa söz hazırla: ayet mealleri, sahih hadisler ve İslam âlimlerinin sözleri karışık. " +
-            "Her söz en çok iki cümle, akılda kalıcı olsun. Her satır tam şu biçimde:\n" +
-            "söz | kaynak (ayetse sure adı sure no/ayet no, hadisse kitap ve no, sözse söyleyen kişi)\n" +
-            "Kaynağını bilmediğin sözü yazma, kaynak uydurma. Başlık, numara ya da açıklama yazma; satırların hepsini tek bir kod bloğu içinde ver."
+    fun prompt(k: String, topic: String, count: Int = 30): String = komut(k, topic, count).joinToString("") { Dil.t(it) }
+    private fun komut(k: String, topic: String, count: Int): List<String> = when (k) {
+        ARAPCA -> listOf("$topic konusunda, günlük hayatta söylenebilecek $count kısa Arapça ifade seç (Kur'an ayetleri ve sahih hadislerden). Her ifade tek satır olsun ve tam şu biçimde yaz:\n",
+            "Arapça (harekeli) | Türkçe anlamı | okunuşu (Türkçe harflerle) | kaynak (sure adı sure no/ayet no ya da hadis kitabı) | kelime kelime anlam\n",
+            "Kelime kelime anlam: Arapçadaki boşlukla ayrılmış her kelimenin Türkçe karşılığı, aynı sırayla, aralarına / koyarak. Karşılık sayısı kelime sayısına eşit olsun.\n",
+            "Örnek: رَبِّ زِدْنِي عِلْمًا | Rabbim, ilmimi artır. | Rabbi zidnî ilmâ | Tâhâ 20/114 | Rabbim / bana artır / ilim\n",
+            "Harekeleri dikkatle yaz, kaynağı uydurma. Başlık, numara ya da açıklama yazma; satırların hepsini tek bir kod bloğu içinde ver.")
+        HADIS -> listOf("$topic konusunda $count hadis seç. Her hadis tek satır olsun ve tam şu biçimde yaz:\n",
+            "Hadisin Türkçe metni (kısa ve akılda kalıcı) | Kaynak (kitap, bölüm, hadis no)\n",
+            "Sadece sahih ve kaynağı belli hadisleri yaz; emin olmadığın kaynağı uydurma. Başlık, numara ya da açıklama yazma.\n",
+            "Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın).")
+        else -> listOf("$topic konusunda, telefonun ana ekranında her gün bir tanesini göreceğim $count kısa söz hazırla: ayet mealleri, sahih hadisler ve İslam âlimlerinin sözleri karışık. ",
+            "Her söz en çok iki cümle, akılda kalıcı olsun. Her satır tam şu biçimde:\n",
+            "söz | kaynak (ayetse sure adı sure no/ayet no, hadisse kitap ve no, sözse söyleyen kişi)\n",
+            "Kaynağını bilmediğin sözü yazma, kaynak uydurma. Başlık, numara ya da açıklama yazma; satırların hepsini tek bir kod bloğu içinde ver.")
     }
 }

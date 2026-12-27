@@ -24,7 +24,26 @@ import java.util.Locale
  * Veri uygulamanın içinde (assets/quran): ar.txt / tr.txt her satır bir ayet, sırayla 6236 satır.
  */
 object Quran {
-    class Sure(val no: Int, val name: String, val arName: String, val count: Int, val start: Int)
+    class Sure(val no: Int, val name: String, val arName: String, val count: Int, val start: Int) {
+        /** Seçili dildeki adı (kayıtlarda hep Türkçe [name] durur) */
+        val ad: String get() = adlar?.getOrNull(no - 1) ?: name
+    }
+    /** Başka dildeki sûre adları ve mealin kaynağı; Türkçede null */
+    @Volatile private var adlar: List<String>? = null; @Volatile private var adDil = "tr"
+    var mealAd: String = ""; private set
+    private fun adYukle(c: Context) { if (adDil != Dil.kod) { adlar = Dil.satirlar(c, "sure.txt")?.map { it.split("\t")[1] }; adDil = Dil.kod } }
+    private fun mealYukle(c: Context) {
+        val m = Dil.satirlar(c, "meal.txt")?.takeIf { it.size == ar.size }
+        mealAd = if (m == null) "" else Dil.dosya(c, "meal.txt")!!.bufferedReader().use { it.readLine() }.removePrefix("#").trim()
+        tr = (m ?: c.assets.open("quran/tr.txt").bufferedReader(Charsets.UTF_8).use { r -> r.readLines().filter { it.isNotEmpty() } }).toTypedArray()
+        trPlain = Array(tr.size) { plainTr(tr[it]) }
+    }
+    /** Dil değişince: yüklüyse meal ve sûre adları da değişir */
+    fun dilDegisti(c: Context) { synchronized(lock) { if (suresOrNull != null) adYukle(c); if (ready) mealYukle(c) } }
+    private fun sadeAd(s: String) = plainTr(s).filter { it in 'a'..'z' }
+    /** Adından sûre: Türkçe ya da seçili dildeki adı ("bakara", "al-baqarah", "baqarah") */
+    fun sureBul(q: String): Sure? { val k = sadeAd(q); if (k.isEmpty()) return null
+        return sures.firstOrNull { sadeAd(it.name) == k } ?: if (adlar == null) null else sures.firstOrNull { sadeAd(it.ad) == k || sadeAd(it.ad.substringAfter('-')) == k } }
 
     @Volatile var ready = false; private set
     /**
@@ -37,7 +56,7 @@ object Quran {
         return lines.map { l -> val p = l.split("\t"); Sure(p[0].toInt(), p[1], p[2], p[3].toInt(), st).also { st += it.count } } }
     private fun loadIndex(): List<Sure> = synchronized(lock) {
         suresOrNull ?: parseSures(Db.appCtx.assets.open("quran/sure.txt").bufferedReader(Charsets.UTF_8).readLines().filter { it.isNotEmpty() })
-            .also { suresOrNull = it }
+            .also { suresOrNull = it; adYukle(Db.appCtx) }
     }
     /** Test için: soğuk açılışı taklit eder */
     internal fun resetForTest() = synchronized(lock) { ready = false; suresOrNull = null }
@@ -63,11 +82,10 @@ object Quran {
             if (ready) return
             val am = ctx.assets
             fun lines(f: String) = am.open("quran/$f").bufferedReader(Charsets.UTF_8).readLines().filter { it.isNotEmpty() }
-            if (suresOrNull == null) suresOrNull = parseSures(lines("sure.txt"))
+            if (suresOrNull == null) suresOrNull = parseSures(lines("sure.txt")); adYukle(ctx)
             ar = lines("ar.txt").toTypedArray()
-            tr = lines("tr.txt").toTypedArray()
             arPlain = Array(ar.size) { plainAr(ar[it]) }
-            trPlain = Array(tr.size) { plainTr(tr[it]) }
+            mealYukle(ctx)
             pageStart = lines("page.txt").map { it.trim().toInt() }.toIntArray()
             juzStart = IntArray(JUZ.size) { g(JUZ[it].first, JUZ[it].second) }
             font = runCatching { Typeface.createFromAsset(am, "quran/AmiriQuran.ttf") }.getOrNull()
@@ -112,8 +130,7 @@ object Quran {
             if (s in 1..114 && a in 1..sures[s - 1].count) return g(s, a)
         }
         val m = Regex("^([a-z' -]+?)\\s*(\\d{1,3})?$").find(t) ?: return null
-        val nm = m.groupValues[1].replace("'", "").replace(" ", "").replace("-", "")
-        val su = sures.firstOrNull { plainTr(it.name).replace("'", "").replace(" ", "").replace("-", "") == nm } ?: return null
+        val su = sureBul(m.groupValues[1]) ?: return null
         val a = m.groupValues[2].toIntOrNull() ?: 1
         return g(su.no, a.coerceIn(1, su.count))
     }
@@ -469,9 +486,9 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         Db.setFlagInt(POS, p)
         val g0 = Quran.pageFirst(p); val g1 = Quran.pageLast(p)
         val s0 = Quran.sureOf(g0); val s1 = Quran.sureOf(g1)
-        titleTv?.text = s0.name + (if (s1.no != s0.no) " – ${s1.name}" else "") + "  ▾"
+        titleTv?.text = s0.ad + (if (s1.no != s0.no) " – ${s1.ad}" else "") + "  ▾"
         val rb = ribbons(p)
-        val ft = android.text.SpannableStringBuilder("s.$p · cüz ${Quran.juz(g0)}")
+        val ft = android.text.SpannableStringBuilder(Dil.t("s.$p · cüz ${Quran.juz(g0)}"))
         for (col in rb) { val i0 = ft.length; ft.append("  ●"); ft.setSpan(android.text.style.ForegroundColorSpan(col), i0, ft.length, 0) }
         footTv?.text = ft
         if (mode == 0) showMushaf(p, mark) else showList(p, mark)
@@ -488,7 +505,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         content.addView(LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(MetinView(a).apply { text = "cüz ${Quran.juz(g0)}"; setTextSize(unit, px * 0.42f); setTextColor(cSub) }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(MetinView(a).apply { text = Quran.sureOf(g0).name; setTextSize(unit, px * 0.42f); setTextColor(cSub) })
+            addView(MetinView(a).apply { text = Quran.sureOf(g0).ad; setTextSize(unit, px * 0.42f); setTextColor(cSub) })
             setPadding(0, 0, 0, 16)
         })
         var g = g0
@@ -658,7 +675,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
                 setPadding(a.dp(12), a.dp(4), a.dp(12), a.dp(8))
                 background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(10).toFloat(); setStroke(a.dp(1), cAcc); setColor(cHl) }
             }, LinearLayout.LayoutParams(-1, -2))
-            addView(a.label("${s.no}. ${s.name} · ${s.count} ayet", 12f, cSub).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(6), 0, 0) })
+            addView(a.label("${s.no}. ${s.ad} · ${s.count} ayet", 12f, cSub).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(6), 0, 0) })
             if (s.no != 1 && s.no != 9) {
                 if (mode == 2) addView(a.label("Rahmân ve Rahîm olan Allah'ın adıyla", 15f, cSub).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, 0) })
                 else addView(MetinView(a).apply { text = BESMELE; textSize = arSize.toFloat(); setTextColor(cFg); gravity = Gravity.CENTER; Quran.font?.let { typeface = it }; setPadding(0, a.dp(10), 0, 0) })
@@ -691,7 +708,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         val loc = row.getChildAt(0) as TextView
         val arT = row.getChildAt(1) as TextView
         val trT = row.getChildAt(2) as TextView
-        if (results != null) { loc.visibility = View.VISIBLE; loc.text = "${s.name} $n · sayfa ${Quran.page(g)} · cüz ${Quran.juz(g)}" } else loc.visibility = View.GONE
+        if (results != null) { loc.visibility = View.VISIBLE; loc.text = "${s.ad} $n · sayfa ${Quran.page(g)} · cüz ${Quran.juz(g)}" } else loc.visibility = View.GONE
         arT.textSize = arSize.toFloat()
         val sb = android.text.SpannableStringBuilder(Quran.ar[g]).append(" ")
         val m0 = sb.length
@@ -791,7 +808,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         if (ar) { sb.append((g0..g1).joinToString(" ") { Quran.ar[it] + " ﴿" + Quran.arDigits(it - s.start + 1) + "﴾" }) }
         if (ar && tr) sb.append("\n\n")
         if (tr) sb.append((g0..g1).joinToString(if (multi) "\n" else "") { (if (multi) "${it - s.start + 1}. " else "") + Quran.tr[it] })
-        sb.append("\n— ${rangeRef(g0, g1)}" + if (tr) " (Elmalılı meali)" else "")
+        sb.append("\n— ${Dil.t(rangeRef(g0, g1))}" + if (tr) " (" + Quran.mealAd.ifEmpty { "Elmalılı meali" } + ")" else "")
         return sb.toString()
     }
 
@@ -826,7 +843,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     private fun rangeMenu(g: Int) {
         val s = Quran.sureOf(g); val n = g - s.start + 1
         if (n >= s.count) { a.toast("Surenin son ayeti"); return }
-        a.stepper("${s.name} $n'den itibaren", "Kaçıncı ayete kadar?", (n + 4).coerceAtMost(s.count), n + 1, s.count, "Seç") { e ->
+        a.stepper("${s.ad} $n'den itibaren", "Kaçıncı ayete kadar?", (n + 4).coerceAtMost(s.count), n + 1, s.count, "Seç") { e ->
             val g1 = s.start + e - 1
             a.choose(rangeRef(g, g1), listOf("Paylaş", "Kopyala", "Favorilere ekle", "Ezbere ekle")) { w ->
                 when (w) {
@@ -859,7 +876,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
             addView(View(a).apply { setBackgroundColor(acc) }, LinearLayout.LayoutParams(160, 3).apply { topMargin = 40; bottomMargin = 40; gravity = Gravity.CENTER_HORIZONTAL })
             addView(MetinView(a).apply { text = textOf(g0, g1, false, true).substringBefore("\n—"); setTextSize(unit, if (g1 - g0 > 3) 34f else 40f); setTextColor(fg); setLineSpacing(0f, 1.3f); gravity = Gravity.CENTER })
             addView(MetinView(a).apply { text = rangeRef(g0, g1); setTextSize(unit, 36f); setTextColor(acc); setPadding(0, 36, 0, 0); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
-            addView(MetinView(a).apply { text = "Elmalılı Hamdi Yazır meali"; setTextSize(unit, 26f); setTextColor(Color.rgb(140, 125, 100)); setPadding(0, 8, 0, 0); gravity = Gravity.CENTER })
+            addView(MetinView(a).apply { text = Quran.mealAd.ifEmpty { "Elmalılı Hamdi Yazır meali" }; setTextSize(unit, 26f); setTextColor(Color.rgb(140, 125, 100)); setPadding(0, 8, 0, 0); gravity = Gravity.CENTER })
         }
         v.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         v.layout(0, 0, W, v.measuredHeight)
@@ -870,12 +887,12 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         }.getOrNull() ?: run { a.toast("Resim oluşturulamadı"); return }
         val i = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, FavProvider.uriFor(a, f))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        a.safeStart(Intent.createChooser(i, "Paylaş"))
+        a.safeStart(Intent.createChooser(i, Dil.t("Paylaş")))
     }
 
     private fun addEzber(g: Int) {
         val s = Quran.sureOf(g); val n = g - s.start + 1
-        a.ask("Ezber: ${s.name} $n'den itibaren · kaça kadar? (boş: tek ayet)", "") { t ->
+        a.ask("Ezber: ${s.ad} $n'den itibaren · kaça kadar? (boş: tek ayet)", "") { t ->
             val end = (t.trim().toIntOrNull() ?: n).coerceIn(n, s.count)
             val r = g..(s.start + end - 1)
             EzberUi.askLearned(a, EzberUi.rangeName(r)) { learned ->
@@ -896,7 +913,7 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     }
 
     private fun sureList() {
-        a.choose("Sureler", Quran.sures.map { "${it.no}. ${it.name}   ·  s.${Quran.page(it.start)}" }) { i -> go(Quran.sures[i].start) }
+        a.choose("Sureler", Quran.sures.map { "${it.no}. ${it.ad}   ·  s.${Quran.page(it.start)}" }) { i -> go(Quran.sures[i].start) }
     }
 
     /** Sayfaya git: sayaçla; ayraçlara, sure/cüze ve aramaya kısayol */

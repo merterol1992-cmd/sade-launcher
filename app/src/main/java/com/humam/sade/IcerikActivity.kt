@@ -198,7 +198,7 @@ class IcerikActivity : BaseActivity() {
                 2 -> { l.removeAt(i); saveDuas(l); draw() }
                 else -> {
                     val full = listOf(d.optString("t"), d.optString("m"), d.optString("o"), d.optString("a"), d.optString("k").let { if (it.isNotEmpty()) "— $it" else "" }).filter { it.isNotEmpty() }.joinToString("\n\n")
-                    safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
+                    safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(full)), Dil.t("Paylaş")))
                 }
             }
         }
@@ -270,11 +270,11 @@ class IcerikActivity : BaseActivity() {
             val full = listOf(i.title, ar, i.okunus, anlam, if (i.kaynak.isNotEmpty()) "— ${i.kaynak}" else "").filter { it.isNotEmpty() }.joinToString("\n\n")
             val isDua = intent.getStringExtra(TOPIC) == "dua" && i.okunus.isNotEmpty()
             val opts = listOf("Paylaş", "Kopyala") + (if (ar.isNotEmpty()) listOf("Yalnız Arapçasını kopyala") else emptyList()) + "Favorilere ekle" + (if (isDua) listOf("Dua defterime ekle") else emptyList())
-            fun clip(t: String) { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("dua", t)); toast("Kopyalandı") }
+            fun clip(t: String) { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("dua", Dil.t(t))); toast("Kopyalandı") }
             choose(i.title, opts) { w ->
                 when (opts[w]) {
                     "Dua defterime ekle" -> addToDefter(i)
-                    "Paylaş" -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
+                    "Paylaş" -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(full)), Dil.t("Paylaş")))
                     "Kopyala" -> clip(full)
                     "Yalnız Arapçasını kopyala" -> clip(ar)
                     else -> { Favs.addText(if (i.kaynak.contains(":") && !i.kaynak.contains(",")) "ayet" else "hadis", listOf(i.okunus, anlam).filter { it.isNotEmpty() }.joinToString("\n\n"), i.kaynak.ifEmpty { i.title }); toast("Favorilere eklendi") }
@@ -416,10 +416,10 @@ class IcerikActivity : BaseActivity() {
                     setOnClickListener { buzz(); act() }
                 }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
                 chip(if (done) "Uyguladım ✓" else "Bu hafta uyguladım", done) { Db.setFlagInt(wk, marks xor (1 shl i)); draw() }
-                if (i != focus) chip("Bu hafta bunu yaşa", false) { Yol.setFocus(i); android.widget.Toast.makeText(this, "Bu haftanın tavsiyesi: ${i + 1}", android.widget.Toast.LENGTH_SHORT).show(); draw() }
+                if (i != focus) chip("Bu hafta bunu yaşa", false) { Yol.setFocus(i); android.widget.Toast.makeText(this, Dil.t("Bu haftanın tavsiyesi: ${i + 1}"), android.widget.Toast.LENGTH_SHORT).show(); draw() }
                 chip("Paylaş", false) {
                     val txt = "${i + 1}. $t\n\n— ${Yol.BENNA_SRC}"
-                    runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Paylaş")) }
+                    runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(txt)), Dil.t("Paylaş"))) }
                 }
                 col.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
             }
@@ -429,7 +429,7 @@ class IcerikActivity : BaseActivity() {
             setPadding(0, dp(18), 0, 0)
             setOnClickListener {
                 val txt = "On Tavsiye — Hasan el-Bennâ\n\n" + Yol.BENNA.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n\n") + "\n\n(Anlam olarak aktarılmıştır.)"
-                runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Paylaş")) }
+                runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(txt)), Dil.t("Paylaş"))) }
             }
         })
     }

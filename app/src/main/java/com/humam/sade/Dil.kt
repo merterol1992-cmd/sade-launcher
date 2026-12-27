@@ -8,7 +8,10 @@ import android.widget.TextView
 /**
  * Dil: kaynak metin Türkçedir ve koddaki yerinde durur; karşılıkları assets/dil/<kod>/ klasöründedir:
  *   metin/<bölüm>.tsv  ekrandaki bütün metinler ("$n dk" → "{0} dk")
- *   meal.txt           Kur'an meali (satır satır, 6236 ayet; yoksa Türkçe meal)
+ *   sure.txt           sûre adları (quran/sure.txt ile aynı sütunlar)
+ *   meal.txt           Kur'an meali: ilk satır "# kaynak", sonra ayet ayet 6236 satır (yoksa Türkçe meal)
+ *   arapca.txt         günün Arapçası: okunuş|anlam|ne zaman|tür|kelime kelime (ArapcaGunluk ile aynı sıra)
+ *   plan.txt           yapay zekâya verilen hedef planı komutu
  *   kartlar/<ad>.txt   hazır kart desteleri (yoksa o deste gösterilmez)
  * Yeni dil eklemek: [DILLER]'e bir satır, assets/dil/<kod>/ klasörü, res/values-<kod>/strings.xml. Eksikleri tools/dil.py söyler.
  *
@@ -39,20 +42,27 @@ object Dil {
         set(v) { Db.setFlagStr("dilKod", v); oku() }
     fun oku() {
         val y = DILLER.firstOrNull { it.kod == secim } ?: DILLER[0]
-        if (y !== dil) { dil = y; synchronized(son) { son.clear() } }
+        if (y !== dil) { dil = y; synchronized(son) { son.clear() }; ctx?.let { Quran.dilDegisti(it) } }
     }
     fun ad(k: String = kod): String = DILLER.firstOrNull { it.kod == k }?.ad ?: "Türkçe"
     /** Dilin kendi dosyası (assets/dil/<kod>/…); Türkçede ya da dosya yoksa null */
     fun dosya(c: Context, yol: String): java.io.InputStream? = if (!ceviri) null else runCatching { c.assets.open("dil/$kod/$yol") }.getOrNull()
+    /** Dosyanın satırları (boş ve # ile başlayanlar atlanır); yoksa null */
+    fun satirlar(c: Context, yol: String): List<String>? = dosya(c, yol)?.bufferedReader(Charsets.UTF_8)?.use { r -> r.readLines().filter { it.isNotBlank() && it[0] != '#' } }
+    /** Kullanıcının ya da yapay zekânın yazdığı [s], Türkçe [tr] sözünün kendisi ya da seçili dildeki karşılığı mı */
+    fun ayni(s: String, tr: String): Boolean {
+        fun d(x: String) = x.trim().lowercase(TR).replace('’', '\'').replace('ı', 'i')
+        return d(s) == d(tr) || (ceviri && d(s) == d(t(tr)))
+    }
     /** Türkçe ya da başka dildeki metin: dile göre içeriği tümden değişen yerler için */
     fun <T> sec(tr: T, diger: T): T = if (ceviri) diger else tr
 
     // ---- sözlük
     private class Kalip(re: String, val en: String, val sira: List<Int>, val cekirdek: String, val harf: Int, val tekCumle: Boolean) { val re: Regex by lazy { Regex(re, RegexOption.DOT_MATCHES_ALL) } }
-    private class Sozluk(val tam: Map<String, String>, val oz: Map<String, String>, val kalip: List<Kalip>)
+    private class Sozluk(val tam: Map<String, String>, val oz: Map<String, String>, val kalip: List<Kalip>, val kenarli: List<Kalip>, val sure: Map<String, String>)
     private val YER = Regex("\\{(\\d)\\}")
     /** Cümle ve parça sınırları: birleştirilerek kurulan metinler parça parça çevrilir */
-    private val AYRAC = Regex("(?<=[.!?:])\\s+|\\s*\\n+\\s*| · | \\+ |  +")
+    private val AYRAC = Regex("(?<=[.!?:])\\s+|\\s*\\n+\\s*| · | \\+ |\\s*\\|\\s*|  +")
     private val BIRIM = Regex("^ (dk|sn|sa|saat|gün|kez|gece|dakika)\\b")
     private fun oz(s: String) = s.trim { it in SUS }
 
@@ -60,20 +70,23 @@ object Dil {
     private fun sozluk(): Sozluk { yuklu?.let { if (it.first == kod) return it.second }; return synchronized(this) { yuklu?.takeIf { it.first == kod }?.second ?: yukle(kod).also { yuklu = kod to it } } }
     private fun yukle(kod: String): Sozluk {
         val hedef = DILLER.first { it.kod == kod }.yerel
-        val tam = HashMap<String, String>(); val oz = HashMap<String, String>(); val k = ArrayList<Kalip>()
+        val tam = HashMap<String, String>(); val oz = HashMap<String, String>(); val k = ArrayList<Kalip>(); val kenarli = ArrayList<Kalip>()
         fun ekle(a: String, b: String, parca: Boolean) {
             if (!parca) tam[a.trim()] = b.trim()
-            val o = oz(a); if (o.length < 2) return
-            if (YER.containsMatchIn(o)) {
+            val o0 = oz(a); if (o0.length < 2) return
+            if (YER.containsMatchIn(o0)) {
+                // baştaki ve sondaki işaretler çeviride değişiyorsa ("%{0} az" → "{0}% less") kırpılmadan karşılaştırılır
+                val at = a.trim(); val farkli = b.split('|').any { x -> val y = x.trim(); at.takeWhile { it in SUS } != y.takeWhile { it in SUS } || at.takeLastWhile { it in SUS } != y.takeLastWhile { it in SUS } }
+                val o = if (farkli) at else o0; val bz = if (farkli) b.split('|').joinToString("|") { it.trim() } else oz2(b); val liste = if (farkli) kenarli else k
                 val sira = YER.findAll(o).map { it.groupValues[1].toInt() }.toList(); val par = o.split(YER)
-                val harf = par.sumOf { p -> p.count { it.isLetter() } }; if (harf < 2) return
+                val harf = par.sumOf { p -> p.count { it.isLetter() } }; if (harf < 2) return; val sirala = harf * 20 + par.sumOf { it.length }
                 // "{1} dk" gibi birimden önce sayı beklenir: yan yana iki değişken karışmasın. Sayı değilse ("1 sa 5 dk") gevşek biçim denenir
                 fun re(sayi: Boolean) = par.mapIndexed { i, p -> Regex.escape(p) + if (i == par.size - 1) "" else if (sayi && BIRIM.containsMatchIn(par[i + 1])) "(\\d+)" else "(.+?)" }.joinToString("")
                 val cek = par.maxByOrNull { it.length }!!; val tek = !AYRAC.containsMatchIn(o)
-                if (re(true) != re(false)) k += Kalip(re(true), oz2(b), sira, cek, harf, tek)
-                k += Kalip(re(false), oz2(b), sira, cek, harf, tek)
+                if (re(true) != re(false)) liste += Kalip(re(true), bz, sira, cek, sirala, tek)
+                liste += Kalip(re(false), bz, sira, cek, sirala, tek)
             } else {
-                val e = oz(b)
+                val o = o0; val e = oz(b)
                 if (o !in oz || !parca) oz[o] = e
                 oz.putIfAbsent(o.uppercase(TR), e.uppercase(hedef)); oz.putIfAbsent(o.lowercase(TR), e.lowercase(hedef))
             }
@@ -85,7 +98,11 @@ object Dil {
                 if (pa.size > 1 && pa.size == pb.size && '|' !in b) pa.indices.forEach { i -> if (YER.findAll(pa[i]).map { it.value }.toSet() == YER.findAll(pb[i]).map { it.value }.toSet()) ekle(pa[i], pb[i], true) }
             } }
         }
-        return Sozluk(tam, oz, k.sortedByDescending { it.harf })
+        // sûre adları: "Bakara 5", "Mülk suresi", "Bakara 2/255"
+        val sure = HashMap<String, String>()
+        runCatching { fun ad(y: String) = ctx!!.assets.open(y).bufferedReader().use { r -> r.readLines().filter { it.isNotEmpty() }.map { it.split('\t')[1] } }
+            ad("quran/sure.txt").zip(ad("dil/$kod/sure.txt")).forEach { (a, b) -> sure[a] = b; oz.putIfAbsent(a, b) } }
+        return Sozluk(tam, oz, k.sortedByDescending { it.harf }, kenarli.sortedByDescending { it.harf }, sure)
     }
     /** Tekil|çoğul biçimlerin her ikisi de kırpılır */
     private fun oz2(b: String) = b.split('|').joinToString("|") { oz(it) }
@@ -97,10 +114,20 @@ object Dil {
     private fun harfli(s: String) = s.any { it.isLetter() }
     private fun arapca(s: String) = s.any { it in '\u0600'..'\u06ff' }
 
+    private val SURE_YER = Regex("^([^\\d]+?) (\\d[\\d/:–\\-, ]*)$")
+    private fun sureYeri(s: String): String? { val z = sozluk().sure; if (z.isEmpty()) return null
+        SURE_YER.matchEntire(s)?.let { m -> z[m.groupValues[1]]?.let { return it + " " + m.groupValues[2].replace('/', ':') } }
+        for (son in arrayOf(" suresi", " sûresi")) if (s.endsWith(son)) z[s.dropLast(son.length)]?.let { return "Surah $it" }
+        return null }
+
+    private val SURE_BICIM = Regex("\\b\\d+ sa \\d+ dk\\b")
     fun t(s: String): String {
-        if (!ceviri || s.length < 2 || !harfli(s) || arapca(s)) return s
+        if (!ceviri || s.length < 2 || !harfli(s)) return s
         synchronized(son) { son[s] }?.let { return it }
-        val r = cevir(s, 0) ?: s.also { if (izle) synchronized(eksik) { eksik += s } }
+        // süre önce kendi biçimine çevrilir: "1 sa 5 dk kaldı" → "1 h 5 min kaldı" → "1 h 5 min left"
+        val g = if (" sa " in s && s.trim() !in sozluk().tam) SURE_BICIM.replace(s) { m -> cevir(m.value, 0) ?: m.value } else s
+        fun dene(x: String) = if (arapca(x)) parcala(x, 0) else cevir(x, 0)
+        val r = dene(g) ?: (if (g != s) dene(s) else null) ?: s.also { if (izle) synchronized(eksik) { eksik += s } }
         synchronized(son) { son[s] = r }
         return r
     }
@@ -112,8 +139,8 @@ object Dil {
         return f(s.substring(a, b))?.let { s.substring(0, a) + it + s.substring(b) }
     }
 
-    private fun kalip(o: String, derin: Int, gevsek: Boolean): String? {
-        for (k in sozluk().kalip) {
+    private fun kalip(o: String, derin: Int, gevsek: Boolean, liste: List<Kalip> = sozluk().kalip): String? {
+        for (k in liste) {
             if (k.cekirdek !in o) continue
             val m = k.re.matchEntire(o) ?: continue
             val v = m.groupValues.drop(1)
@@ -129,8 +156,17 @@ object Dil {
     private fun cevir(s: String, derin: Int): String? {
         val z = sozluk()
         z.tam[s.trim()]?.let { b -> if (!YER.containsMatchIn(b)) return s.takeWhile { it.isWhitespace() } + b + s.takeLastWhile { it.isWhitespace() } }
-        sar(s) { o -> z.oz[o] ?: kalip(o, derin, false) }?.let { if (it != s) return it }
-        // parça parça
+        kalip(s.trim(), derin, false, z.kenarli)?.let { return s.takeWhile { it.isWhitespace() } + it + s.takeLastWhile { it.isWhitespace() } }
+        sar(s) { o -> z.oz[o] ?: sureYeri(o) ?: kalip(o, derin, false) }?.let { if (it != s) return it }
+        parcala(s, derin)?.let { return it }
+        sar(s) { o -> kalip(o, derin, true) }?.takeIf { it != s }?.let { return it }
+        // BÜYÜK HARFLE yazılmış başlık: aslı bulunup yeniden büyütülür
+        if (derin < 3 && s.count { it.isLetter() } > 3 && s == s.uppercase(TR)) { val k = s.lowercase(TR)
+            (cevir(k.replaceFirstChar { it.titlecase(TR) }, 3) ?: cevir(k, 3))?.let { return it.uppercase(yerel) } }
+        return null
+    }
+    /** Birleştirilerek kurulmuş metin: her parça ayrı çevrilir; Arapça parçalara dokunulmaz */
+    private fun parcala(s: String, derin: Int): String? {
         val ay = AYRAC.findAll(s).toList()
         if (ay.isNotEmpty()) {
             val sb = StringBuilder(); var i = 0; var oldu = false
@@ -138,7 +174,7 @@ object Dil {
             for (m in ay) { parca(s.substring(i, m.range.first)); sb.append(m.value); i = m.range.last + 1 }
             parca(s.substring(i)); if (oldu) return sb.toString()
         }
-        return sar(s) { o -> kalip(o, derin, true) }?.takeIf { it != s }
+        return null
     }
 }
 

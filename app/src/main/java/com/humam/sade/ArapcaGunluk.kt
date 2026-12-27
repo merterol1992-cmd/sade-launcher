@@ -70,9 +70,13 @@ object ArapcaGunluk {
 الْبِرُّ حُسْنُ الْخُلُقِ|El-birru husnu'l-huluk|İyilik, güzel ahlaktır. — Müslim, Birr 14|Ahlaktan söz ederken|Hadis|iyilik / güzelliği / ahlakın
 """
 
-    val LIST: List<Yol.Arapca> by lazy {
-        DATA.trim().lines().filter { it.isNotBlank() }.map { l ->
-            val p = l.split("|")
+    private var liste: Pair<String, List<Yol.Arapca>>? = null
+    val LIST: List<Yol.Arapca> get() = liste?.takeIf { it.first == Dil.kod }?.second ?: oku().also { liste = Dil.kod to it }
+    private fun oku(): List<Yol.Arapca> {
+        val satir = DATA.trim().lines().filter { it.isNotBlank() }
+        val diger = if (Dil.ceviri) Dil.satirlar(Db.appCtx, "arapca.txt")?.takeIf { it.size == satir.size } else null
+        return satir.mapIndexed { i, l ->
+            val p = if (diger == null) l.split("|") else listOf(l.substringBefore("|")) + diger[i].split("|")
             Yol.Arapca(p[0], p[1], p[2], p[4], p[3], Kelime.split(p[0]).zip(p[5].split("/").map { it.trim() }))
         }
     }

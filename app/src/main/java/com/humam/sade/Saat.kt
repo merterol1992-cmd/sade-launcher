@@ -68,7 +68,7 @@ object Saat {
         private fun digit(d: String, max: Int, on: (Int) -> Unit): EditText = EditText(a).apply {
             inputType = InputType.TYPE_CLASS_NUMBER; filters = arrayOf(InputFilter.LengthFilter(2)); setSelectAllOnFocus(true)
             textSize = 48f * Look.scale; typeface = Typeface.create(Look.font, Typeface.BOLD); setTextColor(Look.accent); gravity = Gravity.CENTER
-            background = null; setPadding(0, 0, 0, 0); minWidth = a.dp(88); contentDescription = d
+            background = null; setPadding(0, 0, 0, 0); minWidth = a.dp(88); contentDescription = Dil.c(d)
             imeOptions = if (max == 23) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
             setOnEditorActionListener { _, act, _ -> if (act == EditorInfo.IME_ACTION_DONE) { drop(); true } else false }
             setOnFocusChangeListener { _, f -> if (!f) set(v) }
@@ -90,7 +90,7 @@ object Saat {
         }
 
         private fun arrow(t: String, d: String, step: () -> Unit): TextView = a.label(t, 20f, Look.gray).apply {
-            gravity = Gravity.CENTER; contentDescription = d; minWidth = a.dp(96); minHeight = a.dp(48)
+            gravity = Gravity.CENTER; contentDescription = Dil.c(d); minWidth = a.dp(96); minHeight = a.dp(48)
             setOnClickListener { a.buzz(); drop(); step() }
             // basılı tutunca akar
             val run = object : Runnable { override fun run() { if (!isPressed || !isAttachedToWindow) return; step(); postDelayed(this, 110) } }

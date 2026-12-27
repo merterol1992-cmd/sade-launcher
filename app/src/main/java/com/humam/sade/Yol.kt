@@ -781,7 +781,7 @@ object Yol {
         val name = PrayerTimes.NAMES.getOrElse(idx) { "Namaz" }.let { if (it == "İmsak") "Sabah" else it }
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CH) == null) {
-            nm.createNotificationChannel(NotificationChannel(CH, "Ezan vakti", NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
+            nm.createNotificationChannel(NotificationChannel(CH, Dil.t("Ezan vakti"), NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
             runCatching { nm.deleteNotificationChannel("ezan") }
         }
         val open = PendingIntent.getActivity(

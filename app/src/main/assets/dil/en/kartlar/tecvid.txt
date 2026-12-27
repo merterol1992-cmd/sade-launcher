@@ -1,0 +1,16 @@
+# Tajwid
+What does tajwid mean? | Reciting the Qur'an correctly and beautifully, giving each letter its place of articulation and its qualities.
+What is izhar? | Pronouncing the nun clearly when a throat letter comes after tanwin or a silent nun.
+What are the letters of izhar (the throat letters)? | ء ه ع ح غ خ
+What is idgham? | Merging a silent nun or tanwin into the letter that follows.
+What are the letters of idgham with ghunnah? | ي ن م و; recited through the nose.
+What are the letters of idgham without ghunnah? | ل ر; recited without the nasal sound.
+What is iqlab? | When ب comes after a silent nun or tanwin, turning the nun into a mim and reciting it through the nose.
+What is ikhfa? | Hiding a silent nun or tanwin through the nose when one of the remaining 15 letters follows.
+What are the letters of qalqalah? | ق ط ب ج د; when silent, they are recited with an echoing sound.
+What is ghunnah? | Bringing the sound through the nose; it is made on a doubled nun and mim.
+What is ikhfa shafawi? | When ب comes after a silent mim, hiding the mim at the lips and reciting it through the nose.
+How long is madd tabi'i (the natural madd)? | One alif (two counts).
+What is madd muttasil? | When a hamzah follows a letter of madd in the same word; it is a required madd, lengthened by at least two alifs. | Recitation of Hafs
+What is madd munfasil? | When a hamzah follows a letter of madd in the next word; it is a permitted madd. | Recitation of Hafs
+What is madd lazim? | When an original sukun or shaddah follows a letter of madd in the same word; it is lengthened by three alifs. | Recitation of Hafs

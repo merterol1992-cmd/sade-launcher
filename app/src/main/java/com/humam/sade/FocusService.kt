@@ -1198,7 +1198,7 @@ class FocusService : AccessibilityService() {
         lastReminder = now
         val session = Usage.fmt(now - fgSince)
         val today = if (Usage.granted(this)) " · bugün ${Usage.fmt(Usage.todayMs(this, pkg))}" else ""
-        Toast.makeText(this, "${Apps.labelOf(this, pkg)}: bu oturum $session$today", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, Dil.t("${Apps.labelOf(this, pkg)}: bu oturum $session$today"), Toast.LENGTH_LONG).show()
     }
 
     override fun onInterrupt() {}

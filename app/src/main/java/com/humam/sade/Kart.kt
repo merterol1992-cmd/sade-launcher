@@ -270,8 +270,10 @@ object Kart {
         Triple("fikih", "Namaz ve abdest · Hanefî (17)", GENEL), Triple("tecvid", "Tecvid (15)", GENEL),
         Triple("matematik", "Matematik formülleri (25)", GENEL), Triple("ingilizce", "Akademik İngilizce (30)", GENEL))
 
-    val READY = listOf("ezber" to "Ezber ayetlerim", "gunluk" to "Günlük Arapça (61)", "arapca" to "Kur'an'dan Arapça (50 ifade)", "hadis" to "Hadisler (77)", "sozler" to "Ana ekrandaki sözler") +
-        LIBRARY.map { "a:${it.first}" to it.second }
+    val READY: List<Pair<String, String>> get() = listOf("ezber" to "Ezber ayetlerim", "gunluk" to "Günlük Arapça (61)", "arapca" to "Kur'an'dan Arapça (50 ifade)", "hadis" to "Hadisler (77)", "sozler" to "Ana ekrandaki sözler") +
+        LIBRARY.filter { !Dil.ceviri || dosya(Db.appCtx, it.first) != null }.map { "a:${it.first}" to it.second }
+    /** Destenin metni seçili dilde; o dilde yoksa null (deste gösterilmez) */
+    private fun dosya(c: Context, ad: String): String? = runCatching { (if (Dil.ceviri) Dil.dosya(c, "kartlar/$ad.txt") else c.assets.open("kartlar/$ad.txt"))?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } }.getOrNull()
 
     fun hasReady(key: String) = decks.any { it.src == key }
 
@@ -283,7 +285,7 @@ object Kart {
             val lib = LIBRARY.firstOrNull { "a:${it.first}" == key } ?: return d
             d.kind = lib.third
             d.shuffle = lib.first != "siyer"   // siyer kronolojik kalsın
-            val text = runCatching { ctx.assets.open("kartlar/${lib.first}.txt").bufferedReader(Charsets.UTF_8).readText() }.getOrDefault("")
+            val text = dosya(ctx, lib.first) ?: ""
             var n = 0L
             for (a in parse(text, d.kind)) d.cards += Card(d.id + (n++), a[0], a[1]).also { it.okunus = a[2]; it.src = a[3]; if (d.kind == ARAPCA) it.words = wordsOf(a[0], a[4]) }
             return d
@@ -293,7 +295,7 @@ object Kart {
         when (key) {
             // Ahiret Yolum'daki listeler: hazır olanlar ve kullanıcının eklediği
             // günlük Arapça (Ahiret Yolum'daki liste ve eklenenler): arka yüzde ne zaman söyleneceği de var
-            "gunluk" -> { d.kind = ARAPCA; Yol.arabicAll().forEach { (it, w) -> add(it.ar, it.anlam + if (it.ne.isNotEmpty()) "\n\nNe zaman: ${it.ne}" else "", it.yer).apply { okunus = it.okunus; words = w } } }
+            "gunluk" -> { d.kind = ARAPCA; Yol.arabicAll().forEach { (it, w) -> add(it.ar, it.anlam + if (it.ne.isNotEmpty()) "\n\n" + Dil.t("Ne zaman: ${it.ne}") else "", it.yer).apply { okunus = it.okunus; words = w } } }
             "arapca" -> { d.kind = ARAPCA; Yol.ARABIC_KURAN.forEachIndexed { i, it -> add(it.ar, it.anlam, it.yer).apply { okunus = it.okunus; words = Kelime.ready(i) } } }
             "hadis" -> { d.kind = HADIS; Yol.hadisAll().forEach { (t, s) -> add(hint(t), t, s) } }
             "ezber" -> {
@@ -377,7 +379,7 @@ object Kart {
             var s = l.replace("**", "")
             if (s.startsWith("|")) s = s.removePrefix("|").trim().removeSuffix("|").trim()
             s
-        }.filterNot { l -> HEADS.any { h -> l.lowercase(java.util.Locale("tr")).startsWith(h) } }
+        }.filterNot { l -> val k = l.lowercase(java.util.Locale("tr")); HEADS.any { h -> k.startsWith(h) } || (Dil.ceviri && l.lowercase(Dil.yerel).let { e -> HEADS.any { h -> e.startsWith(Dil.t(h).lowercase(Dil.yerel)) } }) }
         // "1. … 2. … 3. …": yalnız satırların hepsi sırayla numaralıysa silinir ("1. Dünya Savaşı" gibi sorular bozulmasın)
         val num = Regex("^(\\d{1,3})[.)]\\s+"); val rows = out.filter { it.contains('|') }
         val seq = rows.size >= 3 && rows.withIndex().all { (i, s) -> num.find(s)?.groupValues?.get(1)?.toInt() == i + 1 }
@@ -425,7 +427,7 @@ object Kart {
     val LEVELS = listOf("Genel", "İlkokul", "Ortaokul", "Lise", "Üniversite")
     private const val MARK = "KART SATIRLARI:"
     /** Panodaki metin bizim komutumuz mu (cevap sanılmasın) */
-    fun isPrompt(s: String) = s.contains(MARK) || s.contains("hepsini tek bir kod bloğu içinde ver")
+    fun isPrompt(s: String) = listOf(MARK, "hepsini tek bir kod bloğu içinde ver").any { it in s || Dil.t(it).trim('.') in s }
     /** Kısa konu değil, uzun not yapıştırılmış */
     fun isNote(s: String) = s.trim().length > 160
 
@@ -433,22 +435,24 @@ object Kart {
      * Yapay zekâya verilecek komut; cevabı doğrudan okunur. have: destedeki kartlar (aynısı gelmesin).
      * İlkeler: her kart tek bilgi sorar, cevap kısa ve tek anlamlıdır, konu kolaydan zora baştan sona kapsanır.
      */
-    fun prompt(kind: Int, topic: String = "[KONU]", count: Int = 30, level: Int = 0, have: List<String> = emptyList()): String = buildString {
+    fun prompt(kind: Int, topic: String = "[KONU]", count: Int = 30, level: Int = 0, have: List<String> = emptyList()): String = govde(kind, topic, count, level, have)
+    private fun govde(kind: Int, topic: String, count: Int, level: Int, have: List<String>): String = buildString {
+        fun yaz(s: String) { append(Dil.t(s)) }
         val what = when (kind) { ARAPCA -> "Arapça kelime ve ifade kartı"; HADIS -> "hadis"; else -> "tekrar kartı" }
-        if (isNote(topic)) append("Aşağıdaki nottan $count $what hazırla. Yalnız nottaki bilgiyi kullan, dışarıdan ekleme yapma; not yetmiyorsa daha az yaz.\n\nNOT:\n$topic\n")
-        else append("Konu: $topic\nBu konuda $count $what hazırla.\n")
-        if (level in 1 until LEVELS.size) append("Seviye: ${LEVELS[level].lowercase(java.util.Locale("tr"))} öğrencisi. Dili ve zorluğu buna göre ayarla.\n")
-        append("\nKurallar:\n")
+        if (isNote(topic)) yaz("Aşağıdaki nottan $count $what hazırla. Yalnız nottaki bilgiyi kullan, dışarıdan ekleme yapma; not yetmiyorsa daha az yaz.\n\nNOT:\n$topic\n")
+        else yaz("Konu: $topic\nBu konuda $count $what hazırla.\n")
+        if (level in 1 until LEVELS.size) yaz("Seviye: ${LEVELS[level].lowercase(java.util.Locale("tr"))} öğrencisi. Dili ve zorluğu buna göre ayarla.\n")
+        yaz("\nKurallar:\n")
         when (kind) {
-            ARAPCA -> append("- Arapçayı tam harekeli yaz.\n- En çok işe yarayanlardan başla.\n- Kaynak yalnız ayet ya da hadisse yazılır (sure adı ve numarası); değilse boş bırak, uydurma.\n" +
+            ARAPCA -> yaz("- Arapçayı tam harekeli yaz.\n- En çok işe yarayanlardan başla.\n- Kaynak yalnız ayet ya da hadisse yazılır (sure adı ve numarası); değilse boş bırak, uydurma.\n" +
                 "- Son alanda Arapçadaki her kelimenin karşılığını aynı sırayla, / ile ayırarak yaz; sayısı kelime sayısına eşit olsun.\n")
-            HADIS -> append("- Yalnız sahih ya da hasen, kaynağını bildiğin hadisleri yaz; emin değilsen o hadisi atla.\n- Kaynakta kitap, bölüm ve numara olsun.\n- Metin kısa ve akılda kalıcı olsun, hadisin anlamını değiştirme.\n")
-            else -> append("- Her kart tek bir bilgi sorsun; \"nelerdir\" diye uzun liste isteme, onu ayrı kartlara böl.\n- Soru tek başına anlaşılsın ve tek doğru cevabı olsun.\n- Cevap en çok bir iki kısa cümle.\n" +
+            HADIS -> yaz("- Yalnız sahih ya da hasen, kaynağını bildiğin hadisleri yaz; emin değilsen o hadisi atla.\n- Kaynakta kitap, bölüm ve numara olsun.\n- Metin kısa ve akılda kalıcı olsun, hadisin anlamını değiştirme.\n")
+            else -> yaz("- Her kart tek bir bilgi sorsun; \"nelerdir\" diye uzun liste isteme, onu ayrı kartlara böl.\n- Soru tek başına anlaşılsın ve tek doğru cevabı olsun.\n- Cevap en çok bir iki kısa cümle.\n" +
                 "- Tanım, neden, karşılaştırma ve örnek sorularını karıştır; konuyu kolaydan zora kapsa.\n- Emin olmadığın bilgiyi yazma.\n")
         }
-        if (have.isNotEmpty()) append("- Şunlar zaten var, tekrar yazma: ${have.takeLast(40).joinToString("; ") { it.replace('\n', ' ').replace('|', '/').take(60) }}\n")
-        append("\nBiçim: her kart tek satır, alanlar | ile ayrılır. Metnin içinde | kullanma. Numara, başlık, tablo ve açıklama yazma. Satırların hepsini tek bir kod bloğu içinde ver.\n\n$MARK\n")
-        append(when (kind) {
+        if (have.isNotEmpty()) yaz("- Şunlar zaten var, tekrar yazma: ${have.takeLast(40).joinToString("; ") { it.replace('\n', ' ').replace('|', '/').take(60) }}\n")
+        yaz("\nBiçim: her kart tek satır, alanlar | ile ayrılır. Metnin içinde | kullanma. Numara, başlık, tablo ve açıklama yazma. Satırların hepsini tek bir kod bloğu içinde ver.\n\n$MARK\n")
+        yaz(when (kind) {
             ARAPCA -> "Arapça | Türkçe anlamı | okunuşu | kaynak | kelime kelime anlam\nÖrnek: رَبِّ زِدْنِي عِلْمًا | Rabbim, ilmimi artır. | Rabbi zidnî ilmâ | Tâhâ 20/114 | Rabbim / bana artır / ilim"
             HADIS -> "Hadisin Türkçe metni | Kaynak\nÖrnek: Ameller niyetlere göredir. | Buhârî, Bed'ü'l-vahy 1"
             else -> "Ön yüz | Arka yüz\nÖrnek: Kalbin kanı akciğere gönderen bölümü hangisidir? | Sağ karıncık."

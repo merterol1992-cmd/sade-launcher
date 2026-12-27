@@ -125,7 +125,7 @@ class HuzurActivity : BaseActivity() {
     /** Tek zikir: listede varsa sayısı da işler */
     private fun zikirTek(z: Zikirler.Z, don: () -> Unit): Unit { ekran(.8f) { c ->
         val nefes = NefesView(this)
-        c.addView(FrameLayout(this).apply { addView(nefes, FrameLayout.LayoutParams(-1, -1)); contentDescription = "${z.ad}, söyledikçe dokun"
+        c.addView(FrameLayout(this).apply { addView(nefes, FrameLayout.LayoutParams(-1, -1)); contentDescription = Dil.c("${z.ad}, söyledikçe dokun")
             addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; addView(hzAr(z.ar, boyAr(z.ar, 33f)).apply { gravity = Gravity.CENTER }); orta(DuaAr.soyle(z.ad), 21f, ust = 8); orta(z.anlam, 15.5f, Hz.SOFT, false, 6); orta(z.kaynak, 13f, Hz.SOFT, false, 10); orta("söyledikçe dokun", 14f, Hz.SOFT, false, 18) }, FrameLayout.LayoutParams(-1, -1))
             setOnClickListener { buzz(); nefes.parla(); Zikirler.yeri(z.ad).let { if (it >= 0) Yol.addZikir(it, 1) } } }, LinearLayout.LayoutParams(-1, 0, 1f))
         if (Zikirler.yeri(z.ad) < 0 || !Yol.on("zikir")) c.tus("Günlük zikrime ekle (${z.hedef})") { Zikirler.ekle(z.ad, z.hedef); if (!Yol.on("zikir")) Ahiret.ekle("zikir"); toast("Eklendi: Otur dediğinde sırası gelir"); zikirTek(z, don) } else c.sessiz("Günlük zikrinde · zikirlerimi düzenle") { git("zikirler") } }
@@ -164,7 +164,7 @@ class HuzurActivity : BaseActivity() {
 
     private fun hadisIs(don: () -> Unit): Unit = ekran(.74f, true) { c -> val h = Yol.hadisToday() ?: return@ekran
         c.addView(hz("Günün hadisi", 15f, Hz.ALTIN)); c.bos(); c.addView(hz(h.first, if (h.first.length > 260) 20f else 24f, Hz.INK, true).apply { setPadding(0, dp(14), 0, dp(10)) }); c.addView(hz(h.second, 14f, Hz.SOFT)); c.bos()
-        c.baglar("Panoya koy" to { Avlu.panoyaKoy(this, "${h.first}\n(${h.second})") }, "Paylaş" to { safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${h.first}\n— ${h.second}"), "Paylaş")) })
+        c.baglar("Panoya koy" to { Avlu.panoyaKoy(this, "${h.first}\n(${h.second})") }, "Paylaş" to { safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t("${h.first}\n— ${h.second}")), Dil.t("Paylaş"))) })
         isaret(c, "hadis", "Okudum", don) }
     private fun arapcaIs(don: () -> Unit): Unit = ekran(.74f, true) { c -> val (x, w) = Yol.arabicTodayFull()
         c.addView(hz("Günün Arapçası", 15f, Hz.ALTIN)); c.bos()
@@ -182,7 +182,7 @@ class HuzurActivity : BaseActivity() {
     /** Günlük zikir: dokundukça sayar, hedef dolunca titrer; kaldığı yerden sürer */
     private fun zikirIs(i: Int, don: () -> Unit) { val l = Yol.zikirItems(); val (ad, hedef) = l.getOrNull(i) ?: return don(); val z = DuaAr.zikirOf(ad)
         ekran(.8f) { c -> val nefes = NefesView(this); val say = hz("${Yol.day().optInt("z$i")} / $hedef", 17f, Hz.ALTIN).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) }
-            c.addView(FrameLayout(this).apply { addView(nefes, FrameLayout.LayoutParams(-1, -1)); contentDescription = "$ad, söyledikçe dokun"
+            c.addView(FrameLayout(this).apply { addView(nefes, FrameLayout.LayoutParams(-1, -1)); contentDescription = Dil.c("$ad, söyledikçe dokun")
                 addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; if (z != null) addView(hzAr(z.ar, boyAr(z.ar, 35f)).apply { gravity = Gravity.CENTER }); orta(DuaAr.soyle(ad), 23f, ust = 8); if (z != null) orta(z.anlam, 15.5f, Hz.SOFT, false, 4); addView(say); orta("söyledikçe dokun", 14f, Hz.SOFT, false, 6) }, FrameLayout.LayoutParams(-1, -1))
                 setOnClickListener { buzz(); nefes.parla(); Yol.addZikir(i, 1); val n = Yol.day().optInt("z$i"); say.text = "$n / $hedef"; if (n == hedef) { handler.postDelayed({ buzz() }, 160); handler.postDelayed({ buzz() }, 340) } } }, LinearLayout.LayoutParams(-1, 0, 1f))
             if (l.size > 1) c.sessiz("Sıradaki: ${l[(i + 1) % l.size].first}") { zikirIs((i + 1) % l.size, don) } }
@@ -211,7 +211,7 @@ class HuzurActivity : BaseActivity() {
 
     private fun duzen(): Unit = ekran(.76f, true) { c ->
         geri = null; c.addView(hz("Sayfayı düzenle", 30f, Hz.INK, true).apply { setPadding(0, 0, 0, dp(8)) })
-        fun anahtar(t: String, s: String, on: Boolean, f: () -> Unit) { c.cizgi(); c.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); contentDescription = "$t, ${if (on) "açık" else "kapalı"}"
+        fun anahtar(t: String, s: String, on: Boolean, f: () -> Unit) { c.cizgi(); c.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); contentDescription = Dil.c("$t, ${if (on) "açık" else "kapalı"}")
             addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(hz(t, 18.5f, Hz.INK, true)); if (s.isNotEmpty()) addView(hz(s, 14f, Hz.SOFT).apply { setPadding(0, dp(2), dp(8), 0) }) }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(hz(if (on) "Açık" else "Kapalı", 15.5f, if (on) Hz.ALTIN else Hz.SOFT)); setOnClickListener { buzz(); f() } }) }
         fun bayrak(t: String, s: String, k: String) = anahtar(t, s, Db.flag(k, true)) { Db.setFlag(k, !Db.flag(k, true)); duzen() }
@@ -255,7 +255,7 @@ class HuzurActivity : BaseActivity() {
     private fun otur(): Unit = ekran(.78f) { c ->
         geri = null; c.bos(); c.orta("Ne kadar kalabilirsin?", 28f)
         c.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(26), 0, dp(22))
-            for (d in listOf(5, 10, 20)) addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = KartPage.round(context, 44, 0, Hz.KENAR); contentDescription = "$d dakika"
+            for (d in listOf(5, 10, 20)) addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = KartPage.round(context, 44, 0, Hz.KENAR); contentDescription = Dil.c("$d dakika")
                 addView(hz("$d", 25f, Hz.INK, true).apply { gravity = Gravity.CENTER }); addView(hz("dakika", 13f, Hz.SOFT).apply { gravity = Gravity.CENTER }); setOnClickListener { buzz(); basla(d) } }, LinearLayout.LayoutParams(dp(88), dp(88)).apply { setMargins(dp(8), 0, dp(8), 0) }) })
         c.orta("Hedefine varınca ve vaktin dolunca telefon hafifçe titrer.", 15f, Hz.SOFT, false)
         if (Vakit.simdi() == 0) c.sessiz("Gece namazı kılacağım") { gece() }; c.sessiz("Zikirlerimi düzenle") { git("zikirler") }
@@ -275,7 +275,7 @@ class HuzurActivity : BaseActivity() {
         ekran(.8f, geriAd = "‹ Bitir") { c ->
             c.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; for (k in 0..l.size) addView(View(context).apply { background = KartPage.round(context, 2, if (k <= i) Hz.ALTIN else Hz.CIZGI) }, LinearLayout.LayoutParams(0, dp(3), 1f).apply { setMargins(dp(3), 0, dp(3), 0) }) })
             val nefes = NefesView(this); val ip = hz("söyledikçe dokun", 14f, Hz.SOFT).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) }
-            c.addView(FrameLayout(this).apply { addView(nefes, FrameLayout.LayoutParams(-1, -1)); isClickable = true; contentDescription = "$ad, söyledikçe dokun"
+            c.addView(FrameLayout(this).apply { addView(nefes, FrameLayout.LayoutParams(-1, -1)); isClickable = true; contentDescription = Dil.c("$ad, söyledikçe dokun")
                 if (i == 0 && rahat.isNotEmpty()) addView(hz(rahat, 14.5f, Hz.SOFT).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, 0); animate().alpha(0f).setStartDelay(9_000L).setDuration(1500).start() }, FrameLayout.LayoutParams(-1, -2))
                 addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                     if (z != null) addView(hzAr(z.ar, boyAr(z.ar, 35f)).apply { gravity = Gravity.CENTER })
@@ -396,7 +396,7 @@ class HuzurActivity : BaseActivity() {
     private fun oku(): JSONArray = runCatching { JSONArray(Yol.text("avluDefter", "[]")) }.getOrDefault(JSONArray())
     private fun yaz(soru: String): Unit = ekran(.72f) { c ->
         c.addView(hz(soru.ifEmpty { "Rabbine yaz" }, if (soru.isEmpty()) 30f else 23f, Hz.INK, true)); val alt = hz("Yalnız bu telefonda ve kendi yedeğinde durur. Yazıp silmek de olur.", 15f, Hz.SOFT).apply { setPadding(0, dp(6), 0, dp(12)) }; c.addView(alt); c.cizgi()
-        val et = EditText(this).apply { background = null; hint = "Yâ Rabbi…"; setHintTextColor(Hz.KENAR); setTextColor(Hz.INK); typeface = Typeface.SERIF; textSize = 20f * Look.scale; gravity = Gravity.TOP or Gravity.START; setLineSpacing(0f, 1.25f); setPadding(0, dp(14), 0, dp(14))
+        val et = EditText(this).apply { background = null; hint = Dil.c("Yâ Rabbi…"); setHintTextColor(Hz.KENAR); setTextColor(Hz.INK); typeface = Typeface.SERIF; textSize = 20f * Look.scale; gravity = Gravity.TOP or Gravity.START; setLineSpacing(0f, 1.25f); setPadding(0, dp(14), 0, dp(14))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; setText(Db.flagStr("avluTaslak")) }
         yazEt = et; c.addView(et, LinearLayout.LayoutParams(-1, 0, 1f))
         c.tus("Sakla") { val t = et.text.toString().trim(); if (t.isEmpty()) { toast("Önce bir cümle yaz"); return@tus }
@@ -410,7 +410,7 @@ class HuzurActivity : BaseActivity() {
         if (Ozel.kilitli(this)) { c.addView(hz("Yazdıklarım", 30f, Hz.INK, true)); c.bos(); c.orta("Kilitli.", 22f, Hz.SOFT); c.bos(); c.tus("Kilidi aç") { Ozel.kilitAc(this) }; return@ekran }
         val l = oku(); c.addView(hz("Yazdıklarım", 30f, Hz.INK, true).apply { setPadding(0, 0, 0, dp(10)) })
         if (l.length() == 0) c.addView(hz("Henüz bir şey saklamadın.", 16f, Hz.SOFT)) else for (i in l.length() - 1 downTo 0) { val o = l.getJSONObject(i)
-            val g = runCatching { java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale("tr")).format(java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).parse(o.optString("d"))!!) }.getOrDefault("")
+            val g = runCatching { java.text.SimpleDateFormat("d MMMM yyyy", Dil.yerel).format(java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).parse(o.optString("d"))!!) }.getOrDefault("")
             c.cizgi(); c.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(14), 0, dp(14)); addView(hz(g, 13.5f, Hz.ALTIN)); o.optString("s").takeIf { it.isNotEmpty() }?.let { addView(hz(it, 14.5f, Hz.SOFT)) }; addView(hz(o.optString("t"), 18f, Hz.INK, true).apply { setPadding(0, dp(4), 0, 0) })
                 setOnLongClickListener { buzz(); Pencere(context).setTitle("Bu yazı silinsin mi?").setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> val y = oku(); y.remove(i); Yol.setText("avluDefter", y.toString()); defter() }.show(); true } }) }
         c.addView(hz("Silmek için basılı tut.", 13f, Hz.SOFT).apply { setPadding(0, dp(8), 0, 0); if (l.length() == 0) visibility = View.GONE }); c.sessiz("Yeni yaz") { git("yaz") }

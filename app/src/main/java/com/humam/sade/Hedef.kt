@@ -85,7 +85,7 @@ object Hedef {
     /** Aralık ayında gelecek yıl, yoksa bu yıl */
     fun yil(c: Calendar = Calendar.getInstance()): Int = c.get(Calendar.YEAR) + if (c.get(Calendar.MONTH) == Calendar.DECEMBER) 1 else 0
     fun ayKey(c: Calendar = Calendar.getInstance()): String = String.format(Locale.US, "%d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1)
-    fun ayAd(c: Calendar = Calendar.getInstance()): String = java.text.SimpleDateFormat("LLLL", Locale("tr")).format(c.time)
+    fun ayAd(c: Calendar = Calendar.getInstance()): String = java.text.SimpleDateFormat("LLLL", Dil.yerel).format(c.time)
     /** Haftanın pazartesisi */
     fun haftaKey(c0: Calendar = Calendar.getInstance()): String { val c = c0.clone() as Calendar; c.add(Calendar.DAY_OF_MONTH, -((c.get(Calendar.DAY_OF_WEEK) + 5) % 7)); return String.format(Locale.US, "%d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)) }
 
@@ -147,6 +147,7 @@ object Hedef {
         val d = komutDallari(); val dk = SURE[t.sure.coerceIn(0, 3)]
         val simdi = GUNLUK.filter { Yol.on(it.value) }.map { (ad, k) -> "- $ad: günde ${simdiki(k)} sayfa; son 14 günde ${(1..14).count { Yol.met(k, Yol.day(Yol.dayKey(it))) == true }} gün tuttu" } +
             (if (Yol.on("zikir")) listOf("- Zikir: " + Yol.zikirItems().joinToString(", ") { "${it.first} ${it.second}" }) else emptyList())
+        if (Dil.ceviri) komutDil(d, dk, t, simdi)?.let { return it }
         return """Sen, insanı tanıyan, sabırlı bir planlama danışmanısın. Benim için ${yil()} hedeflerimi güne indiren, gerçekten tutabileceğim bir plan kur.
 
 BENİ TANI
@@ -182,31 +183,48 @@ HATIRLAT | [Sabah, Öğle, İkindi, Akşam ya da Yatsı]
 BUGÜN | [bugün yapacağım tek küçük iş, en çok 8 kelime]"""
     }
 
+    /** Komutun seçili dildeki hâli (assets/dil/<kod>/plan.txt): {ad} yerlerine değerler konur. Cevapta aranan sözler sözlükten geldiği için cevap da okunur */
+    private fun komutDil(d: List<Dal>, dk: Int, t: Taslak, simdi: List<String>): String? {
+        var s = Dil.dosya(Db.appCtx, "plan.txt")?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: return null
+        fun e(x: String) = Dil.t(x)
+        for ((k, v) in listOf("yil" to yil().toString(), "cumle" to cumle.ifEmpty { "–" }, "dk" to "$dk", "zaman" to t.zaman.sorted().mapNotNull { ZAMAN.getOrNull(it) }.joinToString(", ") { e(it) }.ifEmpty { "–" },
+            "tempo" to e(TEMPO[t.tempo.coerceIn(0, 2)]), "not" to t.not.trim().ifEmpty { "–" },
+            "hedefler" to d.joinToString("\n") { x -> "- ${e(x.ad)}: ${al(x.k, "yil")}" + (al(x.k, "ay").takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "") },
+            "simdi" to simdi.joinToString("\n") { e(it) }.ifEmpty { "–" }, "tani" to e(TANI), "isaret" to e(ISARET),
+            "adimlar" to d.joinToString("\n") { "${e("ADIM")} | ${e(it.ad)} | [1] | [2]" }, "gunluk" to e("GÜNLÜK"), "kuran" to e("Kur'an"), "meal" to e("Meal"), "kitap" to e("Kitap"),
+            "zikir" to e("ZİKİR"), "zikirler" to listOf("Estağfirullah", "Sübhanallahi ve bihamdihî", "Salavat", "Lâ ilâhe illallâh").joinToString(", ") { e(it) },
+            "ekle" to e("EKLE"), "eklenir" to EKLENIR.keys.joinToString(", ") { e(it) }, "hatirlat" to e("HATIRLAT"), "vakitler" to VAKIT.joinToString(", ") { e(it) }, "bugun" to e("BUGÜN"))) s = s.replace("{$k}", v)
+        return s.trim() }
+    private const val TANI = "BENİ TANI"
+    /** Panodaki metin bizim komutumuz mu */
+    fun komutMu(s: String) = TANI in s || Dil.t(TANI) in s
+
     /** Cevaptaki plan. kur: günlük takip satırları ("kuran=2") */
     class Plan(val adim: Map<String, Pair<String, String>>, val kur: List<String>, val vakit: Int, val bugun: String)
+    private val ETIKET = listOf("adım", "günlük", "zikir", "ekle", "hatırlat", "bugün")
     private fun duz(s: String) = s.lowercase(Locale("tr")).replace('’', '\'').replace('‘', '\'').trim()
     private fun parca(l: String) = l.trim().trim('|', '`', '*', '-', '•', ' ').split('|').map { it.trim().trim('*', '`', '-', '•', '[', ']', ' ') }
     /** Doldurulmadan bırakılmış kalıp satırı */
-    private fun bos(l: String) = l.contains('[') && (l.contains("en çok") || l.contains("ya da") || l.contains("şunlardan") || l.contains("günlük sayı"))
+    private fun bos(l: String) = l.contains('[') && (l.contains("en çok") || l.contains("ya da") || l.contains("şunlardan") || l.contains("günlük sayı") || (Dil.ceviri && Regex("\\[[^\\]]{12,}\\]|\\[[12]\\]").containsMatchIn(l)))
     fun plan(s: String): Plan {
         val adim = coz(s); val kur = ArrayList<String>(); var v = -1; var bugun = ""
         for (l in s.lines()) { val p = parca(l); if (p.size < 2 || bos(l)) continue; val n = Regex("\\d+").find(p.getOrElse(2) { "" })?.value?.toIntOrNull() ?: 0
-            when (duz(p[0])) {
-                "günlük" -> GUNLUK.entries.firstOrNull { duz(it.key) == duz(p[1]) }?.let { e -> if (n > 0) kur += "${e.value}=${n.coerceAtMost(if (e.value == "kitap") 60 else 20)}" }
+            when (ETIKET.firstOrNull { Dil.ayni(p[0], it) }) {
+                "günlük" -> GUNLUK.entries.firstOrNull { Dil.ayni(p[1], it.key) }?.let { e -> if (n > 0) kur += "${e.value}=${n.coerceAtMost(if (e.value == "kitap") 60 else 20)}" }
                 "zikir" -> Zikirler.bul(p[1])?.let { z -> kur += "zikir:${z.ad}=${(if (n > 0) n else z.hedef).coerceAtMost(1000)}" }
-                "ekle" -> p[1].split(',').forEach { x -> EKLENIR.entries.firstOrNull { duz(it.key) == duz(x) }?.let { kur += it.value } }
-                "hatırlat" -> v = VAKIT.indexOfFirst { duz(p[1]).startsWith(duz(it)) }
+                "ekle" -> p[1].split(',').forEach { x -> EKLENIR.entries.firstOrNull { Dil.ayni(x, it.key) }?.let { kur += it.value } }
+                "hatırlat" -> v = VAKIT.indexOfFirst { duz(p[1]).startsWith(duz(it)) || (Dil.ceviri && p[1].trim().startsWith(Dil.t(it), true)) }
                 "bugün" -> bugun = p[1].take(90)
             } }
         // en çok iki yeni amel, üç zikir: ağır ağır
         val yeni = kur.filter { '=' !in it }.distinct().take(2); val z = kur.filter { it.startsWith("zikir:") }.distinctBy { it.substringBefore('=') }.take(3)
         return Plan(adim, kur.filter { '=' in it && !it.startsWith("zikir:") }.distinctBy { it.substringBefore('=') } + z + yeni, v, bugun)
     }
-    fun cevapMi(s: String) = !s.contains("BENİ TANI") && !s.contains("Hedeflerim:") && (s.contains(ISARET) || s.lines().count { val p = parca(it); p.size >= 3 && duz(p[0]) in setOf("adım", "günlük", "zikir") } >= 2) && coz(s).isNotEmpty()
+    fun cevapMi(s: String) = !komutMu(s) && !s.contains("Hedeflerim:") && (s.contains(ISARET) || Dil.t(ISARET) in s || s.lines().count { val p = parca(it); p.size >= 3 && ETIKET.take(3).any { e -> Dil.ayni(p[0], e) } } >= 2) && coz(s).isNotEmpty()
     /** dal → (ay, hafta) */
     fun coz(s: String): Map<String, Pair<String, String>> = s.lines().mapNotNull { l ->
-        val p = parca(l).let { if (duz(it[0]) == "adım") it.drop(1) else it }
-        val d = p.firstOrNull()?.let { a -> DALLAR.firstOrNull { duz(it.ad) == duz(a) } }
+        val p = parca(l).let { if (Dil.ayni(it[0], "adım")) it.drop(1) else it }
+        val d = p.firstOrNull()?.let { a -> DALLAR.firstOrNull { Dil.ayni(a, it.ad) } }
         if (d == null || d.k == "nefs" || p.size < 3 || p[1].isEmpty() || bos(l)) null else d.k to (p[1].take(110) to p[2].take(110))
     }.toMap()
 }

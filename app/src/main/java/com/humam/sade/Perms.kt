@@ -86,9 +86,9 @@ object Perms {
             { if (Db.flag("recentLock")) State.OK else State.UNKNOWN }, { a -> LockActivity.open(a) })
         if (isXiaomi()) {
             list += Item("mi_auto", "Xiaomi: Otomatik başlatma", "Kapalıysa Xiaomi servisleri arka planda durdurur.", true,
-                { State.UNKNOWN }, { openAutostart(it) })
+                { if (Sorun.miIzin(it, 10008) == true) State.OK else State.UNKNOWN }, { openAutostart(it) })
             list += Item("mi_popup", "Xiaomi: Arka planda açılır pencereler", "Diğer izinler içinde. Bekleme ekranının açılabilmesi için gerekli.", true,
-                { State.UNKNOWN }, { openMiuiPerms(it) })
+                { if (Sorun.miIzin(it, 10021) == true) State.OK else State.UNKNOWN }, { openMiuiPerms(it) })
             list += Item("mi_gesture", "Xiaomi: hareketle gezinme", "Xiaomi, başka ana ekranlarla hareketleri kapatır. Bir kerelik izinle açılabilir.", false,
                 { c -> if (Settings.Global.getInt(c.contentResolver, "force_fsg_nav_bar", 0) == 1) State.OK else State.MISSING },
                 { a -> xiaomiGestures(a) })

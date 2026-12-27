@@ -638,7 +638,7 @@ class YolPage(private val a: Activity) : YolSayfa {
             }
             val t = (times?.let { " " + PrayerTimes.hhmm(it[VAKIT_IDX[i]]) } ?: "") + if (o.optBoolean("q$i") && !o.optBoolean("f$i")) "  · maalesef kaza" else ""
             row.addView(a.label(VAKIT[i], 16f).apply {
-                append(android.text.SpannableString(t).apply {
+                append(android.text.SpannableString(Dil.t(t)).apply {
                     setSpan(android.text.style.ForegroundColorSpan(Look.gray), 0, length, 0)
                     setSpan(android.text.style.RelativeSizeSpan(0.8f), 0, length, 0)
                 })
@@ -839,7 +839,7 @@ class YolPage(private val a: Activity) : YolSayfa {
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(chip(if (o.optBoolean("hadis")) "Okudum ✓" else "Okudum", o.optBoolean("hadis")) { Yol.toggle("hadis"); refresh() }, chipLp())
             row.addView(chip("Paylaş", false) {
-                a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${h.first}\n— ${h.second}"), "Paylaş"))
+                a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t("${h.first}\n— ${h.second}")), Dil.t("Paylaş")))
             }, chipLp())
             row.addView(chip("Favori", false) {
                 Favs.addText(Favs.guessKind(h.second), h.first, h.second); a.toast("Favorilere eklendi"); a.offerFavOnHome()
@@ -852,8 +852,8 @@ class YolPage(private val a: Activity) : YolSayfa {
                     val full = "${h.first}\n— ${h.second}"
                     if (w == 3) { addHadisEzber(h.first, h.second); return@choose }
                     when (w) {
-                        0 -> a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
-                        1 -> { (a.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("hadis", full)); a.toast("Kopyalandı") }
+                        0 -> a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(full)), Dil.t("Paylaş")))
+                        1 -> { (a.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("hadis", Dil.t(full))); a.toast("Kopyalandı") }
                         else -> { Favs.addText(Favs.guessKind(h.second), h.first, h.second); a.toast("Favorilere eklendi") }
                     }
                 }
@@ -1214,7 +1214,7 @@ class YolPage(private val a: Activity) : YolSayfa {
             setOnClickListener { a.buzz(); plus() }
         })
         if (gear != null) th.addView(a.label("⚙", 17f, Look.gray).apply {
-            contentDescription = "$title ayarları"; setPadding(a.dp(16), a.dp(4), a.dp(6), a.dp(4))
+            contentDescription = Dil.c("$title ayarları"); setPadding(a.dp(16), a.dp(4), a.dp(6), a.dp(4))
             setOnClickListener { a.buzz(); gear() }
         })
         list.addView(th)

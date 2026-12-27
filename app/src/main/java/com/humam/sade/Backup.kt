@@ -333,7 +333,7 @@ object Backup {
         return l }
     /** Telefondaki bütün yedekler, yeniden eskiye; aynı dosya iki yoldan görünüyorsa bir kez */
     fun hepsi(ctx: Context): List<Eski> = (benimkiler(ctx) + (if (Db.flagStr("yedekKlasor").isEmpty()) emptyList() else runCatching { klasordekiler(ctx) }.getOrDefault(emptyList()))).filter { AD.matches(it.ad) }.distinctBy { it.ad }.sortedByDescending { it.at }
-    fun satir(e: Eski): String = SimpleDateFormat("d MMMM · HH:mm", Locale("tr")).format(Date(e.at)) + (if (e.gun >= 0) " · ${e.gun} gün kayıt" else "") + (if (e.kur.isEmpty()) "" else if (e.kur == Db.flagStr("kurId")) " · bu kurulum" else " · önceki kurulum")
+    fun satir(e: Eski): String = SimpleDateFormat("d MMMM · HH:mm", Dil.yerel).format(Date(e.at)) + (if (e.gun >= 0) " · ${e.gun} gün kayıt" else "") + (if (e.kur.isEmpty()) "" else if (e.kur == Db.flagStr("kurId")) " · bu kurulum" else " · önceki kurulum")
     fun fazlalar(ctx: Context): List<Eski> = fazla(klasordekiler(ctx), kac)
     fun sil(ctx: Context, l: List<Eski>): Int = l.count { runCatching { if (android.provider.DocumentsContract.isDocumentUri(ctx, it.uri)) android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, it.uri) else ctx.contentResolver.delete(it.uri, null, null) > 0 }.getOrDefault(false) }
     fun temizle(ctx: Context) { runCatching { sil(ctx, fazla(benimkiler(ctx), kac)) }; if (Db.flagStr("yedekKlasor").isNotEmpty()) runCatching { sil(ctx, fazlalar(ctx)) } }
@@ -453,7 +453,7 @@ fun android.app.Activity.restoreBackup(uri: Uri, wait: Int = 5) {
 
 /** Yedekteki kilitli yazılar için parola; "Sonra" denirse parça silinmez, Yedekleme sayfasından açılır */
 fun android.app.Activity.ozelParolaSor(sonra: () -> Unit) {
-    val et = styleField(android.widget.EditText(this)).apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = "Parola" }
+    val et = styleField(android.widget.EditText(this)).apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD; hint = Dil.c("Parola") }
     Pencere(this).setTitle("Özel yazıların kilitli").setMessage("Bu yedekteki yazdıkların, dua defterin ve hedeflerin parolanla kilitlenmiş. Geri kalan her şey yüklendi.").setView(fieldBox(et)).setCancelable(false)
         .setNegativeButton("Sonra") { _, _ -> sonra() }.setPositiveButton("Aç") { _, _ -> val p = et.text.toString()
             Thread { val ok = Ozel.bekleyeniAc(applicationContext, p); runOnUiThread { if (isFinishing) return@runOnUiThread; if (ok) { toast("Yazıların açıldı"); sonra() } else { toast("Parola yanlış"); ozelParolaSor(sonra) } } }.start() }.show()

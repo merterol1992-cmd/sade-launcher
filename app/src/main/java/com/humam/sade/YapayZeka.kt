@@ -36,7 +36,7 @@ object YapayZeka {
     fun open(a: Activity, pkg: String, p: String) {
         copy(a, p)
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, p)
-        if (pkg == DIGER) { a.safeStart(Intent.createChooser(send, "Yapay zekâ uygulamanı seç")); return }
+        if (pkg == DIGER) { a.safeStart(Intent.createChooser(send, Dil.t("Yapay zekâ uygulamanı seç"))); return }
         send.setPackage(pkg)
         val i = if (send.resolveActivity(a.packageManager) != null) send else { a.toast("Komut kopyalandı: yazı alanına yapıştır"); a.packageManager.getLaunchIntentForPackage(pkg) }
         if (i != null) a.safeStart(i) else a.toast("Uygulama açılamadı; komut kopyalandı")

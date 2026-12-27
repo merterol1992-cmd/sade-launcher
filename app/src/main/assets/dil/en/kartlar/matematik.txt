@@ -1,0 +1,26 @@
+# Maths formulas
+How do you find the area of a rectangle? | Length × width.
+How do you find the area of a triangle? | (Base × height) ÷ 2.
+What is the area of a circle? | π × r².
+What is the circumference of a circle? | 2 × π × r.
+What is the Pythagorean theorem? | In a right triangle, a² + b² = c² (c is the hypotenuse).
+What do the angles of a triangle add up to? | 180°.
+What do the interior angles of an n-sided polygon add up to? | (n − 2) × 180°.
+What is the volume of a cube? | a³.
+What is the volume of a cylinder? | π × r² × h.
+What is the volume of a cone? | (1/3) × π × r² × h.
+What is the volume of a sphere? | (4/3) × π × r³.
+What does (a + b)² equal? | a² + 2ab + b².
+What does (a − b)² equal? | a² − 2ab + b².
+What does a² − b² equal? | (a − b)(a + b).
+How do you find the roots of a quadratic equation? | x = (−b ± √(b² − 4ac)) ÷ 2a.
+How do you find the slope of a line? | m = (y₂ − y₁) ÷ (x₂ − x₁).
+What is a⁰ (a ≠ 0)? | 1.
+What does aᵐ × aⁿ equal? | aᵐ⁺ⁿ.
+What does (aᵐ)ⁿ equal? | aᵐ·ⁿ.
+What is the nth term of an arithmetic sequence? | aₙ = a₁ + (n − 1) × d.
+How do you find p percent of a number A? | A × p ÷ 100.
+How do you find the mean? | Sum of the numbers ÷ how many there are.
+What is a prime number? | A natural number greater than 1 with no divisors other than 1 and itself.
+What does sin²x + cos²x equal? | 1.
+What is 5!? | 120 (5 × 4 × 3 × 2 × 1).

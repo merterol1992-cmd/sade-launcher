@@ -58,7 +58,7 @@ class SettingsActivity : PageActivity() {
     // ================================================================ arama
 
     private val PAGE_TITLES = listOf(
-        "setup" to "Kurulum ve izinler", "gate" to "Bekleme ekranı", "bildirim" to "Bildirimler", "limits" to "Modlar ve yeni gün",
+        "sorun" to "Düzgün çalışmıyor mu?", "setup" to "Kurulum ve izinler", "gate" to "Bekleme ekranı", "bildirim" to "Bildirimler", "limits" to "Modlar ve yeni gün",
         "cats" to "Kategoriler", "prayer" to "Namaz", "yol" to "Ahiret Yolum",
         "look" to "Tema ve ana ekran", "content" to "Ayet, hadis ve sözler", "genc" to "Gençler için kurulum",
         "security" to "PIN ve kilit", "backup" to "Yedekleme", "privacy" to "Gizlilik", "ogren" to "Okuma ve öğrenme")
@@ -123,7 +123,7 @@ class SettingsActivity : PageActivity() {
                 results.removeAllViews()
                 if (q.length < 2) return
                 val words = q.split(' ').filter { it.isNotEmpty() }
-                val hits = buildIndex().filter { h -> val n = norm(h.text + " " + h.pageTitle); words.all { n.contains(it) } }
+                val hits = buildIndex().filter { h -> val n = norm(Dil.t(h.text) + " " + Dil.t(h.pageTitle)); words.all { n.contains(it) } }
                     .sortedBy { if (norm(it.text).startsWith(words[0])) 0 else 1 }.take(40)
                 if (hits.isEmpty()) { results.addView(label("Bulunamadı.", 15f, Look.gray).apply { setPadding(0, dp(14), 0, 0) }); return }
                 for (h in hits) results.addView(LinearLayout(this@SettingsActivity).apply {
@@ -201,6 +201,7 @@ class SettingsActivity : PageActivity() {
     private fun buildPageFor(p: String) {
         when (p) {
             "setup" -> setupPage()
+            "sorun" -> sorunPage()
             "features", "gate" -> gatePage()
             "security" -> securityPage()
             "cats" -> catsPage()
@@ -227,7 +228,9 @@ class SettingsActivity : PageActivity() {
                 val (ok, total) = Perms.summary(this)
                 setupSub?.text = if (ok == total) "Hepsi tamam" else "$ok / $total tamam — eksikleri tamamla"
                 setupSub?.setTextColor(if (ok == total) Look.accent else Look.fg)
+                sorunSub?.text = Sorun.ozet(this)
             }
+            "sorun" -> { NotifService.ensureBound(this); sorunCiz() }
             "setup" -> {
                 NotifService.ensureBound(this)
                 renderSetup()
@@ -291,10 +294,14 @@ class SettingsActivity : PageActivity() {
                 else { Hitap.set(k); recreate() }
             }
         }
+        // hep en üstte: çalışmayan bir şey varsa ilk bakılacak yer
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; val e = Sorun.eksik(this@SettingsActivity).any { it.required }
+            background = KartPage.round(this@SettingsActivity, 14, if (e) KartPage.soft(Look.amber, 34) else Look.card, if (e) Look.amber else Look.cardStroke); setPadding(dp(18), dp(12), dp(18), dp(12))
+            addView(label("Düzgün çalışmıyor mu?  ›", 17f)); addView(label(Sorun.ozet(this@SettingsActivity), 13.5f, Look.gray).apply { setPadding(0, dp(3), 0, 0) }.also { sorunSub = it })
+            setOnClickListener { buzz(); go("sorun") }
+        }, LinearLayout.LayoutParams(-1, WRAP).apply { topMargin = dp(12) })
         searchBox()
-        // izin eksikse en üstte uyarı; tamamsa Yardım'da durur
-        val (pOk, pTotal) = Perms.summary(this)
-        if (pOk < pTotal) setupSub = navRow("Kurulum ve izinler", "", "setup")
 
         val planned = Smart.current != null
         col.addView(LinearLayout(this).apply {
@@ -360,7 +367,7 @@ class SettingsActivity : PageActivity() {
             navRowAction("Yenilikler ve kısa anket", if (Db.flag("anketGitti")) "Cevabın gitti, teşekkürler" else "Son güncellemede ne değişti, beş kısa soru") { startActivity(Intent(this, YeniActivity::class.java)) }
             navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
             navRow("Yedekleme", Backup.lastText(), "backup")
-            if (pOk >= pTotal) setupSub = navRow("Kurulum ve izinler", "", "setup")
+            setupSub = navRow("Kurulum ve izinler", "", "setup")
             navRow("Gizlilik", "Hangi veri ne için", "privacy")
         }
         val ver = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
@@ -489,6 +496,40 @@ class SettingsActivity : PageActivity() {
     }
 
     // ================================================================ kurulum
+
+    private var sorunSub: android.widget.TextView? = null
+    private var sorunKutu: LinearLayout? = null
+
+    /** Düzgün çalışmıyor mu?: gördüğüm eksikler, göremediğim üretici ayarları, hata raporu */
+    private fun sorunPage() { title("Düzgün çalışmıyor mu?"); sorunKutu = box(); sorunCiz() }
+    private fun sorunCiz() {
+        val b = sorunKutu ?: return; b.removeAllViews()
+        fun bas(t: String) = b.addView(label(t.uppercase(java.util.Locale("tr")), 12f, Look.accent).apply { letterSpacing = 0.15f; setPadding(0, dp(24), 0, dp(4)) })
+        fun not(t: String) = b.addView(label(t, 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(4), 0, dp(4)) })
+        fun kart(ad: String, alt: String, renk: Int, vararg dugme: Pair<String, () -> Unit>) = b.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = KartPage.round(this@SettingsActivity, 14, Look.card, renk); setPadding(dp(16), dp(12), dp(16), dp(6))
+            addView(label(ad, 17f)); addView(label(alt, 14f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(4), 0, 0) })
+            addView(LinearLayout(this@SettingsActivity).apply { for ((t, f) in dugme) addView(label(t, 15f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(46); setPadding(0, 0, dp(26), 0); setOnClickListener { buzz(); f() } }) })
+        }, LinearLayout.LayoutParams(-1, WRAP).apply { topMargin = dp(10) })
+
+        bas("Benim baktıklarım")
+        val eksik = Sorun.eksik(this); val bilinen = Perms.items(this).count { it.state(this) == Perms.State.OK }
+        if (bilinen > 0) not("✓ $bilinen ayar açık")
+        for (i in eksik) kart((if (i.required) "✕  " else "○  ") + i.title, i.why, if (i.required) Look.amber else Look.cardStroke, "Ayarı aç  ›" to { i.open(this) })
+        val (tel, hata) = Sorun.kapanma(this)
+        if (tel > 2) not("Son üç günde uygulama $tel kez kapandı. Bunu çoğu zaman telefonun pil ya da bellek temizliği yapar; aşağıdaki ayarlar bunun içindir.")
+        if (hata > 0) not("Son üç günde uygulama $hata kez hata verdi. Raporu gönderirsen sebebini bulabilirim.")
+
+        bas("Benim göremediklerim · sen bak")
+        not("Telefonun bu ayarları bana bildirmiyor. Tek tek aç, doğruysa “Yaptım” de. Adları telefonuna göre biraz değişebilir.")
+        for (e in Sorun.elle()) { val d = Sorun.durum(this, e)
+            kart((if (d == true) "✓  " else if (d == false) "✕  " else "?  ") + e.ad, (if (d == false) "Kapalı görünüyor. " else "") + e.nasil, if (d == true) Look.cardStroke else Look.amber,
+                "Ayarı aç  ›" to { e.ac(this) }, if (Sorun.yapti(e)) "Yeniden sor" to { Sorun.yaptiYaz(e, false); sorunCiz() } else if (d == true) "" to { } else "Yaptım" to { Sorun.yaptiYaz(e, true); sorunCiz() }) }
+
+        bas("Hâlâ sorun mu var?")
+        not("Ayarları değiştirdiysen telefonu bir kez yeniden başlat. Düzelmezse raporu gönder; ne olduğunu oradan görürüm.")
+        kart("Hata raporu gönder", "E-posta ya da WhatsApp. Göndermeden önce içini görebilirsin.", Look.accent, "Başla  ›" to { Sorun.bildir(this) })
+    }
 
     private fun setupPage() {
         title("Kurulum")
@@ -1512,7 +1553,7 @@ class SettingsActivity : PageActivity() {
                         .putExtra(Intent.EXTRA_STREAM, ShareProvider.uriFor(f))
                         .putExtra(Intent.EXTRA_SUBJECT, "Sadece Telefon yedeği")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    safeStart(Intent.createChooser(send, "Yedeği gönder").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    safeStart(Intent.createChooser(send, Dil.t("Yedeği gönder")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                 }
             }.start()
         }

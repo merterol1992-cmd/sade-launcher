@@ -737,7 +737,8 @@ fun roundWall(d: android.graphics.drawable.Drawable, r: Float): android.graphics
  * Uzun açıklama: ilk cümle görünür, gerisi "Devamı ›" ile açılır (hiçbir bilgi atılmaz).
  * Kısa metinler olduğu gibi kalır.
  */
-fun TextView.collapsible(full: String, limit: Int = 110) {
+fun TextView.collapsible(tam: String, limit: Int = 110) {
+    val full = Dil.t(tam)
     val cut = run {
         val nl = full.indexOf('\n').let { if (it < 0) Int.MAX_VALUE else it }
         val dot = Regex("[.!?:](\\s|$)").find(full)?.let { it.range.first + 1 } ?: Int.MAX_VALUE
@@ -745,7 +746,7 @@ fun TextView.collapsible(full: String, limit: Int = 110) {
     }
     if (full.length <= limit || cut >= full.length - 3) { text = full; return }
     val head = full.substring(0, cut).trim()
-    val more = android.text.SpannableString("$head  Devamı ›").apply {
+    val more = android.text.SpannableString("$head  " + Dil.t("Devamı ›")).apply {
         setSpan(android.text.style.ForegroundColorSpan(Look.accent), head.length + 2, length, 0)
     }
     text = more

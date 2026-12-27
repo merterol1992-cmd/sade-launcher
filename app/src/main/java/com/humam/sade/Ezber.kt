@@ -39,7 +39,7 @@ object EzberUi {
     /** "Mülk", "Mülk suresi", "Mülk 1-10", "67", "67:1-5" → ayet aralığı (sure tek başına: bütün sure) */
     fun parse(q0: String): IntRange? {
         if (!Quran.ready) return null
-        val q = q0.trim().replace(Regex("(?i)\\s*(suresi|sûresi|süresi)"), "").replace('–', '-')
+        val q = q0.trim().replace(Regex("(?i)^surah\\s+|\\s*(suresi|sûresi|süresi)"), "").replace('–', '-')
         // 67 · 67:1 · 67:1-5
         Regex("^(\\d{1,3})(?:\\s*[:/.]\\s*(\\d{1,3})(?:\\s*-\\s*(\\d{1,3}))?)?$").find(q)?.let { m ->
             val s = m.groupValues[1].toInt(); if (s !in 1..114) return null
@@ -50,8 +50,7 @@ object EzberUi {
         }
         // Mülk · Mülk 1 · Mülk 1-10
         val m = Regex("^(.+?)\\s*(\\d{1,3})?(?:\\s*-\\s*(\\d{1,3}))?$").find(q) ?: return null
-        val nm = Quran.plainTr(m.groupValues[1]).replace("'", "").replace(" ", "").replace("-", "")
-        val su = Quran.sures.firstOrNull { Quran.plainTr(it.name).replace("'", "").replace(" ", "").replace("-", "") == nm } ?: return null
+        val su = Quran.sureBul(m.groupValues[1]) ?: return null
         val a = m.groupValues[2].toIntOrNull() ?: return Quran.g(su.no, 1)..Quran.g(su.no, su.count)
         val b = m.groupValues[3].toIntOrNull() ?: a
         val aa = a.coerceIn(1, su.count)

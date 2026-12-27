@@ -550,9 +550,9 @@ object Koc {
     private fun channel(ctx: Context): NotificationManager {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         // aynı kimlikle yeniden oluşturmak yalnızca adı günceller (eski "Koç" adı düzelir)
-        nm.createNotificationChannel(NotificationChannel(CH, "Akıllı bildirimler", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CH, Dil.t("Akıllı bildirimler"), NotificationManager.IMPORTANCE_DEFAULT))
         // namaz soruları: Uyku/Namaz modunun açtığı Rahatsız Etmeyin'e takılmasın
-        nm.createNotificationChannel(NotificationChannel(CH_NAMAZ, "Namaz hatırlatmaları", NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
+        nm.createNotificationChannel(NotificationChannel(CH_NAMAZ, Dil.t("Namaz hatırlatmaları"), NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
         return nm
     }
 

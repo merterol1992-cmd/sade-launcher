@@ -95,7 +95,7 @@ class ListeActivity : BaseActivity() {
     private fun field(box: LinearLayout, name: String, hint: String, lines: Int = 1, ar: Boolean = false): EditText {
         box.addView(label(name, 13f, Look.gray).apply { setPadding(dp(2), dp(12), 0, dp(4)) })
         return styleField(EditText(this)).apply {
-            this.hint = hint; minLines = lines; maxLines = 8
+            this.hint = Dil.c(hint); minLines = lines; maxLines = 8
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or (if (ar) InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS else InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
             if (ar) { textSize = 22f; textDirection = View.TEXT_DIRECTION_RTL; Kelime.font(this@ListeActivity)?.let { typeface = it } }
             box.addView(this, LinearLayout.LayoutParams(-1, -2))

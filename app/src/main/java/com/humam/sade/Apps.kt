@@ -65,7 +65,7 @@ object Apps {
                 out += AppEntry(info.label.toString().trim(), pkg, info.componentName, user, user != me, serial, cat)
             }
         }
-        val coll = Collator.getInstance(Locale("tr"))
+        val coll = Collator.getInstance(Dil.yerel)
         val sorted = out.sortedWith { a, b -> coll.compare(a.label, b.label) }
         cache = sorted
         return sorted

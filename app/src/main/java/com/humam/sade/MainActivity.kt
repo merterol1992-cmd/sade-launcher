@@ -452,7 +452,7 @@ class MainActivity : BaseActivity() {
                 addView(View(this@MainActivity).apply { background = KartPage.round(this@MainActivity, 2, renk) }, LinearLayout.LayoutParams(0, MATCH, o)); addView(View(this@MainActivity), LinearLayout.LayoutParams(0, MATCH, 1f - o)) },
                 LinearLayout.LayoutParams(MATCH, dp(3)).apply { topMargin = dp(8) })
         }
-        v.tag = k; v.contentDescription = listOf(kisa, i.alt).filter { it.isNotEmpty() }.joinToString(", ")
+        v.tag = k; v.contentDescription = Dil.c(listOf(kisa, i.alt).filter { it.isNotEmpty() }.joinToString(", "))
         v.setOnClickListener { aracAc(k) }; v.setOnLongClickListener { aracMenu(k, kisa); true }
         return v
     }
@@ -904,11 +904,11 @@ class MainActivity : BaseActivity() {
                 choose(s.ifEmpty { "Söz" }, listOf("Paylaş", "Favorilere ekle", "Kopyala", "Kartta ne çıksın? · " + Content.SRC_NAMES[Db.flagInt("quoteSrc").coerceIn(0, 2)].substringBefore(" ("))) { w ->
                     val full = if (s.isEmpty()) t else "$t\n— $s"
                     when (w) {
-                        0 -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, full), "Paylaş"))
+                        0 -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(full)), Dil.t("Paylaş")))
                         1 -> { Favs.addText(Favs.guessKind(s), t, s); toast("Favorilere eklendi"); offerFavOnHome() }
                         3 -> choose("Ana ekrandaki kartta", Content.SRC_NAMES) { k -> Db.setFlagInt("quoteSrc", k); showContent() }
                         else -> {
-                            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("söz", full))
+                            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("söz", Dil.t(full)))
                             toast("Kopyalandı")
                         }
                     }
@@ -1440,7 +1440,7 @@ class MainActivity : BaseActivity() {
         if (f != null) {
             val keys = Db.folders[f] ?: emptyList<String>()
             rows.addAll(apps.filter { it.key in keys && (n.isEmpty() || it.norm.contains(n)) })
-            search.hint = "$f ›"
+            search.hint = Dil.c("$f ›")
         } else {
             search.hint = Dil.t("ara")
             val last = Recent.lastUsed(this)

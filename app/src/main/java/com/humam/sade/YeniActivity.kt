@@ -93,7 +93,7 @@ class YeniActivity : PageActivity() {
         col.addView(label(s.soru, 16f).apply { setPadding(0, dp(20), 0, dp(4)) })
         val l = ArrayList<TextView>()
         fun yaz() = l.forEachIndexed { i, tv -> val on = cevap(s.k) == i
-            tv.text = (if (on) "●  " else "○  ") + s.sik[i]; tv.setTextColor(if (on) Look.accent else Look.fg); tv.contentDescription = s.sik[i] + if (on) ", seçili" else "" }
+            tv.text = (if (on) "●  " else "○  ") + s.sik[i]; tv.setTextColor(if (on) Look.accent else Look.fg); tv.contentDescription = Dil.c(s.sik[i] + if (on) ", seçili" else "") }
         s.sik.forEachIndexed { i, _ ->
             val tv = label("", 15.5f).apply { setPadding(dp(4), dp(9), 0, dp(9)); setOnClickListener { buzz(); Db.setFlagInt("anket_${s.k}", if (cevap(s.k) == i) 0 else i + 1); yaz() } }
             l += tv; col.addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

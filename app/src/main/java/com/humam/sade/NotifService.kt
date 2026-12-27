@@ -205,7 +205,7 @@ class NotifService : NotificationListenerService() {
         if (!alerted.add(sig)) return
         if (alerted.size > 100) alerted.clear()
         runCatching {
-            nm.createNotificationChannel(android.app.NotificationChannel(CH_PRIO, "Öncelikli kişiler", android.app.NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
+            nm.createNotificationChannel(android.app.NotificationChannel(CH_PRIO, Dil.t("Öncelikli kişiler"), android.app.NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
             val b = Notification.Builder(this, CH_PRIO)
                 .setSmallIcon(R.drawable.ic_bell)
                 .setContentTitle(Dil.t(title)).setContentText(Dil.t(text))

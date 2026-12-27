@@ -34,7 +34,7 @@ class MuhasebeActivity : PageActivity() {
     private var data: Gosterge.Data? = null
     /** Konuşma açık mı: şartlar oluşunca kendiliğinden, ya da "Bir sorun mu var?" ile */
     private var talk = false
-    private val tr = Locale("tr")
+    private val tr get() = Dil.yerel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

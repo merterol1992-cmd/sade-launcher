@@ -1,0 +1,34 @@
+You are a patient planning adviser who understands people. Turn my goals for {yil} into a daily plan I can really keep.
+
+{tani}
+- The person I want to be this year: {cumle}
+- Time I can give to this: at most {dk} minutes a day
+- When I'm free: {zaman}
+- Where I am now: {tempo}
+- What you should know: {not}
+
+MY GOALS
+{hedefler}
+
+WHAT I TRACK NOW
+{simdi}
+
+HOW TO THINK
+1. Work out the time first: 1 page of Qur'an 3 min, 1 page of its translation 2 min, 1 page of a book 2 min, 100 dhikr 5 min. The daily total must not pass {dk} minutes; if it doesn't fit, reduce it.
+2. Little but steady. Don't increase something that is slipping, make it smaller. Let the first month feel easy.
+3. Make every step concrete: what, when, how much. Not "read more", but "2 pages of the translation after Maghrib".
+4. Tie steps to a habit that already exists (after a prayer, after a meal, before bed).
+5. This week's step should be the first small piece of this month's step, small enough for my busiest day.
+6. Add at most 2 new deeds. Don't write verses, hadith or fatwas; don't ask me questions.
+
+YOUR ANSWER
+Write in English. Write only the lines below, with nothing before or after; no tables, asterisks or numbers. Keep the words in capitals and the names exactly as they are. Replace [1] with this month's step and [2] with this week's step (at most 9 words each), and fill in the other brackets.
+{isaret}
+{adimlar}
+{gunluk} | {kuran} | [number of pages or 0]
+{gunluk} | {meal} | [number of pages or 0]
+{gunluk} | {kitap} | [number of pages or 0]
+{zikir} | [one of these: {zikirler}] | [number per day]
+{ekle} | [if needed, one of these: {eklenir}]
+{hatirlat} | [one of these: {vakitler}]
+{bugun} | [the one small thing I'll do today, at most 8 words]

@@ -58,7 +58,7 @@ class WritePad(
         val bar = LinearLayout(a).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), dp(8)) }
         fun pill() = GradientDrawable().apply { cornerRadius = dp(19).toFloat(); setColor(if (Look.light) 0x0F000000 else 0x1AFFFFFF) }
         fun btn(t: String, name: String, w: Int = 40, sz: Float = 19f, click: () -> Unit) = a.label(t, sz).apply {
-            gravity = Gravity.CENTER; contentDescription = name; layoutParams = LayoutParams(dp(w), dp(38)); setOnClickListener { a.buzz(); click() }
+            gravity = Gravity.CENTER; contentDescription = Dil.c(name); layoutParams = LayoutParams(dp(w), dp(38)); setOnClickListener { a.buzz(); click() }
         }
         // kutuyu gezdir: dört yön tek grupta
         bar.addView(LinearLayout(a).apply {

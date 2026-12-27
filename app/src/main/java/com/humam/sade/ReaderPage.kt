@@ -246,7 +246,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val pdf = Db.flag("kuranPdf") && quranDoc() != null
         val m = Db.flagInt("qtMode").coerceIn(0, 2)
         val p = Db.flagInt("qtPage").coerceAtLeast(1)
-        val sure = if (Quran.ready) runCatching { " · " + Quran.sureOf(Quran.pageStart[(p - 1).coerceIn(0, Quran.pages - 1)]).name }.getOrDefault("") else ""
+        val sure = if (Quran.ready) runCatching { " · " + Quran.sureOf(Quran.pageStart[(p - 1).coerceIn(0, Quran.pages - 1)]).ad }.getOrDefault("") else ""
         val sub = if (pdf) "PDF mushaf · s. ${(quranDoc()?.optInt("p") ?: 0) + 1}" else "${QuranText.MODE_SHORT[m]} · s. $p$sure"
         col.addView(LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL

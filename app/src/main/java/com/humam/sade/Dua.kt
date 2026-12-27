@@ -31,14 +31,15 @@ object Dua {
     val BOY = listOf("Kısa" to "60-90 kelime", "Orta" to "120-180 kelime", "Uzun" to "250-350 kelime")
 
     private const val MARK = "DUA METNİ İSTEĞİ"
-    fun isPrompt(s: String) = s.contains(MARK)
+    fun isPrompt(s: String) = MARK in s || Dil.t(MARK) in s
 
     fun prompt(konu: String, sec: Set<Int>, boy: Int): String = buildString {
-        append(MARK).append("\nBenim için Türkçe bir dua metni yaz. Bunu kendim okuyacağım.\n\n")
-        append("Ne için dua ediyorum: ").append(konu.trim()).append('\n')
-        if (sec.isNotEmpty()) append("İçinde şunlar da olsun: ").append(sec.sorted().joinToString("; ") { ICERIK[it].second }).append('\n')
-        append("Uzunluk: ").append(BOY[boy.coerceIn(0, 2)].second).append("\n\n")
-        append("""Usul (bu sırayla):
+        fun yaz(s: String) { append(Dil.t(s)) }
+        yaz(MARK); yaz("\nBenim için Türkçe bir dua metni yaz. Bunu kendim okuyacağım.\n\n")
+        yaz("Ne için dua ediyorum: "); append(konu.trim()).append('\n')
+        if (sec.isNotEmpty()) { yaz("İçinde şunlar da olsun: "); append(sec.sorted().joinToString("; ") { Dil.t(ICERIK[it].second) }).append('\n') }
+        yaz("Uzunluk: "); yaz(BOY[boy.coerceIn(0, 2)].second); append("\n\n")
+        yaz("""Usul (bu sırayla):
 1. Besmele, ardından Allah'a hamd ve O'nu güzel isimleriyle övme (konuya uygun bir iki isim).
 2. Peygamberimize salavat.
 3. Kusurunu itiraf ve kısa bir istiğfar.
@@ -58,7 +59,7 @@ Cevapta açıklama, madde işareti ve kalın yazı olmasın. İlk satır "BAŞLI
     /** Cevap: (başlık, metin). Başlık satırı yoksa boş gelir. Kod bloğu, kalın yazı ve # işaretleri atılır. */
     fun parse(s: String): Pair<String, String> {
         val lines = s.replace("**", "").lines().map { it.trim().trimStart('#', '>').trim() }.filterNot { it.startsWith("```") }
-        val i = lines.indexOfFirst { it.uppercase(java.util.Locale("tr")).startsWith("BAŞLIK") && it.contains(':') }
+        val i = lines.indexOfFirst { ':' in it && (it.uppercase(java.util.Locale("tr")).startsWith("BAŞLIK") || Dil.ayni(it.substringBefore(':'), "BAŞLIK")) }
         val t = if (i >= 0) lines[i].substringAfter(':').trim().trim('"', '“', '”') else ""
         // başlıktan önceki "Elbette, işte duan:" gibi giriş cümleleri de atılır
         return t to (if (i >= 0) lines.drop(i + 1) else lines).joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()

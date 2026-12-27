@@ -44,12 +44,14 @@ object Feedback {
     }
 
     /** Kısa anketin cevabı: mesaj ya da e-posta uygulaması hazır metinle açılır, gönder tuşuna kişi basar */
-    fun gonder(a: Activity, metin: String, eposta: Boolean): Boolean {
-        val paylas = Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_EMAIL, arrayOf(MAIL)).putExtra(Intent.EXTRA_SUBJECT, "Sadece Telefon · anket").putExtra(Intent.EXTRA_TEXT, metin), "Gönder")
-        val i = if (eposta) Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).putExtra(Intent.EXTRA_EMAIL, arrayOf(MAIL)).putExtra(Intent.EXTRA_SUBJECT, "Sadece Telefon · anket").putExtra(Intent.EXTRA_TEXT, metin)
+    fun gonder(a: Activity, metin: String, eposta: Boolean, konu: String = "anket"): Boolean {
+        val paylas = Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_EMAIL, arrayOf(MAIL)).putExtra(Intent.EXTRA_SUBJECT, "Sadece Telefon · $konu").putExtra(Intent.EXTRA_TEXT, metin), Dil.t("Gönder"))
+        val i = if (eposta) Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).putExtra(Intent.EXTRA_EMAIL, arrayOf(MAIL)).putExtra(Intent.EXTRA_SUBJECT, "Sadece Telefon · $konu").putExtra(Intent.EXTRA_TEXT, metin)
             else Intent(Intent.ACTION_VIEW, Uri.parse(WA + Uri.encode(metin)))
         return runCatching { a.startActivity(i) }.recoverCatching { a.startActivity(paylas) }.onFailure { a.toast("Gönderecek uygulama bulunamadı: $MAIL") }.isSuccess
     }
+    /** "Düzgün çalışmıyor mu?" raporu: kişi başına kendi cümlesini ekleyip gönderir */
+    fun rapor(a: Activity, r: String, eposta: Boolean) = gonder(a, "Kısaca anlat (ne yaparken oldu):\n\n\n— Rapor (değiştirme) —\n" + r.take(if (eposta) 6000 else 2500), eposta, "hata raporu")
     fun kisaBilgi(a: Activity): String = "Sürüm ${runCatching { a.packageManager.getPackageInfo(a.packageName, 0).versionName }.getOrNull() ?: ""} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
 
     private fun whatsapp(a: Activity) {

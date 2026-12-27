@@ -1,0 +1,53 @@
+Otomatik başlatma	Autostart
+Açılan listede "Sadece Telefon"u bul, anahtarını aç. Kapalıysa telefon yeniden başlayınca ve arka planda kurallar durur.	Find "Sadece Telefon" in the list that opens and turn its switch on. If it's off, your rules stop in the background and after the phone restarts.
+Xiaomi pil tasarrufu	Xiaomi battery saver
+"Kısıtlama yok"u seç. Android'in pil izninden ayrı bir ayardır.	Choose "No restrictions". This is separate from Android's own battery permission.
+Arka planda pencere açma	Opening windows in the background
+Açılan sayfada "Arka planda çalışırken yeni pencereler açın" ve "Kilit ekranında görüntüle" için "Her zaman izin ver"i seç. Kapalıysa bekleme ekranı çıkmaz.	On the page that opens, choose "Always allow" for "Open new windows while running in the background" and "Show on Lock screen". If it's off, the pause screen won't appear.
+Hiç uyumayan uygulamalar	Never sleeping apps
+Samsung, uygulamaları uykuya alıp durdurabilir. Ayarlar › Pil › Arka plan kullanım sınırları › "Hiç uyumayan uygulamalar" listesine "Sadece Telefon"u ekle.	Samsung can put apps to sleep and stop them. Add "Sadece Telefon" to the list in Settings › Battery › Background usage limits › "Never sleeping apps".
+Uygulama başlatma	App launch
+Listede "Sadece Telefon"u bul, otomatik yönetimi kapat; açılan pencerede üç anahtarı da açık bırak.	Find "Sadece Telefon" in the list and turn off automatic management; leave all three switches on in the window that opens.
+Arka plan etkinliği	Background activity
+Uygulama bilgisi › Pil kullanımı › "Arka plan etkinliğine izin ver"i aç.	App info › Battery usage › turn on "Allow background activity".
+Pil: kısıtlanmamış	Battery: unrestricted
+Uygulama bilgisi › Pil › "Kısıtlanmamış"ı seç. Telefonunda "Otomatik başlatma" diye bir ayar varsa onu da aç.	App info › Battery › choose "Unrestricted". If your phone has a setting called "Autostart", turn that on too.
+"Tümünü temizle"ye basınca Sadece Telefon da kapanmasın: kilit kartını aç, son uygulamalarda kilitle.	So that "Clear all" doesn't close Sadece Telefon too: open the lock card and lock it in recent apps.
+{0} ayar eksik · birlikte düzeltelim	{0} setting missing · let's fix it together|{0} settings missing · let's fix them together
+Telefonunun {0} ayarını göremiyorum · doğru mu, birlikte bakalım	There is {0} phone setting I can't see · let's check it together|There are {0} phone settings I can't see · let's check them together
+Her şey yerinde görünüyor · yine de sorun varsa bildir	Everything looks in place · if something is still wrong, report it
+Bekleme ekranı çıkmıyor, engellemiyor	The pause screen doesn't appear, nothing is blocked
+Süreyi yanlış sayıyor ya da saymıyor	Time is counted wrongly or not at all
+Bildirimler gelmiyor ya da bekletilmiyor	Notifications don't arrive or aren't held back
+Ezan ya da alarm zamanında çalmıyor	The adhan or an alarm doesn't sound on time
+Ana ekran kapanıyor ya da değişiyor	The home screen closes or changes
+Telefon yavaşladı, donuyor	The phone is slow or freezes
+Uygulama kendiliğinden kapanıyor	The app closes by itself
+Başka bir şey	Something else
+Sorun: {0}\n\n	Problem: {0}\n\n
+\n\nİzinler:\n	\n\nPermissions:\n
+Elle bakılanlar:\n	Checked by hand:\n
+{0}: okunan={1} yaptım={2}\n	{0}: read={1} done={2}\n
+Kapanmalar:\n	Closures:\n
+Ne oluyor?	What's happening?
+Raporu nasıl göndereyim?\nSürüm, telefon modeli, izin durumları ve kapanma kayıtları gider. Mesajların, yazdıkların ve uygulama listen gitmez.	How should I send the report?\nIt includes the version, phone model, permission states and closure records. Your messages, what you write and your list of apps are not sent.
+Raporu gör	See the report
+Gidecek rapor	Report to be sent
+Kısaca anlat (ne yaparken oldu):\n\n\n— Rapor (değiştirme) —\n	Describe it briefly (what you were doing):\n\n\n— Report (don't change) —\n
+hata raporu	error report
+Düzgün çalışmıyor mu?	Not working properly?
+Benim baktıklarım	What I checked
+✓ {0} ayar açık	✓ {0} setting is on|✓ {0} settings are on
+Son üç günde uygulama {0} kez kapandı. Bunu çoğu zaman telefonun pil ya da bellek temizliği yapar; aşağıdaki ayarlar bunun içindir.	The app was closed {0} times in the last three days. This is usually the phone cleaning up battery or memory; the settings below are for that.
+Son üç günde uygulama {0} kez hata verdi. Raporu gönderirsen sebebini bulabilirim.	The app hit an error {0} time in the last three days. If you send the report I can find out why.|The app hit an error {0} times in the last three days. If you send the report I can find out why.
+Benim göremediklerim · sen bak	What I can't see · please check
+Telefonun bu ayarları bana bildirmiyor. Tek tek aç, doğruysa “Yaptım” de. Adları telefonuna göre biraz değişebilir.	Your phone doesn't tell me about these settings. Open them one by one and press “Done” if they're right. Names may differ a little on your phone.
+Kapalı görünüyor.	Looks turned off.
+Yeniden sor	Ask again
+Hâlâ sorun mu var?	Still having trouble?
+Ayarları değiştirdiysen telefonu bir kez yeniden başlat. Düzelmezse raporu gönder; ne olduğunu oradan görürüm.	If you changed the settings, restart the phone once. If that doesn't help, send the report; I'll see what happened there.
+Hata raporu gönder	Send an error report
+E-posta ya da WhatsApp. Göndermeden önce içini görebilirsin.	By email or WhatsApp. You can look inside before sending.
+Telefonunun kendi ayarı; açık olup olmadığını uygulama göremiyor. Yanlışsa kurallar arka planda durur.	A setting of your phone's own; the app can't see whether it's on. If it's wrong, your rules stop in the background.
+Devamı ›	More ›
+Sadece Telefon · {0}	Sadece Telefon · {0}

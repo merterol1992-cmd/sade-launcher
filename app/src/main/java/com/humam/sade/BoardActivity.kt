@@ -328,7 +328,7 @@ class BoardEditor(
         // her araç bir simge; adı basılı tutunca çıkar
         fun icon(kind: String, name: String, on: () -> Boolean = { false }, long: ((View) -> Unit)? = null, kisa: String = "", click: (View) -> Unit) {
             val v = android.widget.ImageView(a).apply {
-                scaleType = android.widget.ImageView.ScaleType.CENTER; setImageDrawable(ToolIcon(a, kind)); contentDescription = name; tooltipText = name
+                scaleType = android.widget.ImageView.ScaleType.CENTER; setImageDrawable(ToolIcon(a, kind)); contentDescription = Dil.c(name); tooltipText = Dil.c(name)
                 setOnClickListener { a.buzz(); click(this) }
                 if (long != null) setOnLongClickListener { a.buzz(); long(this); true }
             }
@@ -450,7 +450,7 @@ class BoardEditor(
             Yazi.start(a, cz) { val kalan = cz.filterNot { Yazi.kalemMi(it) }; board.items.removeAll { it.id in id }; if (kalan.isNotEmpty()) board.items += Ink.make(Goals.newId(), kalan) } }
         if (Boards.list.size > 1) tus("Başka panoya") { baskaPano(grup().toList()) }
         tus("Sil", Look.red) { val k = grup().toList(); board.items.removeAll { x -> k.any { it === x } }; Boards.save(); canvasView.endGroup() }
-        val bar = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; isClickable = true; elevation = dp(6).toFloat(); contentDescription = "Seçim araçları"
+        val bar = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; isClickable = true; elevation = dp(6).toFloat(); contentDescription = Dil.c("Seçim araçları")
             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(Look.card); setStroke(dp(1), Look.cardStroke) }
             addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); addView(row) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(a.label("Bitti", 15f, Look.accent).apply { gravity = Gravity.CENTER; minHeight = dp(44); setPadding(dp(12), 0, dp(16), 0); setOnClickListener { a.buzz(); canvasView.endGroup() } }) }
@@ -565,7 +565,7 @@ class BoardEditor(
                 if (on) { p.color = Look.accent; p.strokeWidth = dp(2).toFloat(); c.drawCircle(r, r, r - dp(1), p) }
                 else { p.color = Look.cardStroke; p.strokeWidth = dp(1).toFloat(); c.drawCircle(r, r, r - dp(3), p) }
             }
-        }.apply { contentDescription = Boards.PEN_NAMES.getOrElse(i) { "Renk" }; setOnClickListener { a.buzz(); sec(i); close() } }
+        }.apply { contentDescription = Dil.c(Boards.PEN_NAMES.getOrElse(i) { "Renk" }); setOnClickListener { a.buzz(); sec(i); close() } }
         fun row(l: List<Int?>) = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL
             l.forEach { i -> addView(if (i == null) View(a) else dot(i), LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(4); topMargin = dp(2); bottomMargin = dp(2) }) } }
         // seçili renk ilk sırada yoksa sona eklenir ki hep görünsün
@@ -615,7 +615,7 @@ class BoardEditor(
                     val path = android.graphics.Path().apply { moveTo(w * 0.25f, h * 0.6f); cubicTo(w * 0.42f, h * 0.2f, w * 0.58f, h * 0.85f, w * 0.75f, h * 0.42f) }
                     c.drawPath(path, p)
                 }
-            }.apply { contentDescription = n; setOnClickListener { a.buzz(); canvasView.size = i; Db.setFlagInt("penSize", i + 1); paintTools(); vs.forEach { it.invalidate() } } }
+            }.apply { contentDescription = Dil.c(n); setOnClickListener { a.buzz(); canvasView.size = i; Db.setFlagInt("penSize", i + 1); paintTools(); vs.forEach { it.invalidate() } } }
             vs += v
             row.addView(v, LinearLayout.LayoutParams(dp(46), dp(34)).apply { marginEnd = dp(6) })
         }
@@ -698,11 +698,11 @@ class BoardEditor(
         menuDlg = a.altSayfa(board.name) { l, d ->
             val W = ViewGroup.LayoutParams.WRAP_CONTENT
             val ust = LinearLayout(a).apply { setPadding(0, dp(4), 0, dp(4)) }; l.addView(ust, LinearLayout.LayoutParams(-1, W))
-            fun kutu(tur: String, ad: String, f: () -> Unit) = ust.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; contentDescription = ad; minimumHeight = dp(76); background = KartPage.round(a, 14, Look.card, Look.cardStroke)
+            fun kutu(tur: String, ad: String, f: () -> Unit) = ust.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; contentDescription = Dil.c(ad); minimumHeight = dp(76); background = KartPage.round(a, 14, Look.card, Look.cardStroke)
                 addView(android.widget.ImageView(a).apply { setImageDrawable(ToolIcon(a, tur)) }, LinearLayout.LayoutParams(dp(24), dp(24))); addView(a.label(ad, 12f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(dp(2), dp(6), dp(2), 0) })
                 setOnClickListener { a.buzz(); d.dismiss(); f() } }, LinearLayout.LayoutParams(0, W, 1f).apply { if (ust.childCount > 0) marginStart = dp(8) })
             fun baslik(t: String) = l.addView(a.label(t.uppercase(java.util.Locale("tr")), 12f, Look.gray).apply { letterSpacing = .08f; setPadding(0, dp(18), 0, dp(2)) })
-            fun satir(tur: String, ad: String, deger: String = "", renk: Int = Look.fg, f: () -> Unit) = l.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(50); contentDescription = ad
+            fun satir(tur: String, ad: String, deger: String = "", renk: Int = Look.fg, f: () -> Unit) = l.addView(LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(50); contentDescription = Dil.c(ad)
                 addView(android.widget.ImageView(a).apply { setImageDrawable(ToolIcon(a, tur).apply { color = renk }) }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(14) })
                 addView(a.label(ad, 16.5f, renk)); addView(a.label(deger, 14f, Look.gray).apply { gravity = Gravity.END; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, W, 1f))
                 setOnClickListener { a.buzz(); d.dismiss(); f() } }, LinearLayout.LayoutParams(-1, W))
@@ -760,7 +760,7 @@ class BoardEditor(
                 fun kutular(n: Int, sutun: Int, ad: (Int) -> String, secili: (Int) -> Boolean, ayar: (Board, Int) -> Unit, sec: (Int) -> Unit) { for (r in (0 until n).chunked(sutun)) { val row = LinearLayout(a); l.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
                     for (k in 0 until sutun) { val i = r.getOrNull(k); if (i == null) { row.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(8) }); continue }
                         val orn = Board(0, "").apply { bg = board.bg; desen = board.desen; aralik = board.aralik; ayar(this, i) }
-                        row.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; contentDescription = ad(i); setOnClickListener { a.buzz(); sec(i); Boards.save(); paintTools(); Satir.olc(board); canvasView.refreshBg(); ciz() }
+                        row.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; contentDescription = Dil.c(ad(i)); setOnClickListener { a.buzz(); sec(i); Boards.save(); paintTools(); Satir.olc(board); canvasView.refreshBg(); ciz() }
                             addView(object : View(a) { private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
                                 override fun onDraw(c: Canvas) { val g = dp(12).toFloat(); val q = RectF(1f, 1f, width - 1f, height - 1f); val on = secili(i)
                                     c.save(); c.clipPath(android.graphics.Path().apply { addRoundRect(q, g, g, android.graphics.Path.Direction.CW) }); c.drawColor(Boards.bgColor(orn)); val u = width * 2.4f; val v = RectF(0f, 0f, width / u, height / u); Desen.ciz(c, orn, u, v, 9f, 9f, dp(1).toFloat())
@@ -830,7 +830,7 @@ class BoardEditor(
             et.textSize = floatArrayOf(13f, 17f, 23f, 30f)[boy.coerceIn(0, 3)] * Look.scale
             sira.removeAllViews()
             Boards.SIZE_NAMES.forEachIndexed { i, ad -> sira.addView(a.label("A", floatArrayOf(13f, 17f, 21f, 26f)[i], if (i == boy) Look.bg else Look.fg).apply {
-                contentDescription = "Yazı boyu: $ad"; gravity = Gravity.CENTER; background = KartPage.round(a, 14, if (i == boy) Look.accent else 0, if (i == boy) 0 else Look.cardStroke)
+                contentDescription = Dil.c("Yazı boyu: $ad"); gravity = Gravity.CENTER; background = KartPage.round(a, 14, if (i == boy) Look.accent else 0, if (i == boy) 0 else Look.cardStroke)
                 setOnClickListener { a.buzz(); boy = i; ciz() }
             }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (i < 3) marginEnd = dp(8) }) }
         }
@@ -884,7 +884,7 @@ class BoardEditor(
             chip(listOf("Zeminsiz", "Gölgeli", "Zeminli")[Boards.textBg(t)], Boards.textBg(t) != 0) { t.color = (t.color + 1) % 3; Db.setFlagInt("textBg", t.color) }
         }
         val pal = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
-        fun dots() { pal.removeAllViews(); for (i in Boards.PEN_ORDER) pal.addView(View(a).apply { contentDescription = Boards.PEN_NAMES[i]
+        fun dots() { pal.removeAllViews(); for (i in Boards.PEN_ORDER) pal.addView(View(a).apply { contentDescription = Dil.c(Boards.PEN_NAMES[i])
             background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Boards.penColor(i, board.paper)); setStroke(dp(if (i == t.tc) 3 else 1), if (i == t.tc) Look.accent else Look.gray) }
             setOnClickListener { a.buzz(); t.tc = i; fit(); dots() } }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(8) }) }
         paint(); dots()
@@ -1516,7 +1516,7 @@ class BoardView(ctx: Context, private val board: Board) : View(ctx) {
         // yakınlaştırılmışken: köşede yüzde ve "Sığdır"
         if (zoom > minZoom() + 0.01f || (board.size == 0 && panY < -1f)) {
             val d = resources.displayMetrics.density
-            val t = "%${Math.round(zoom * 100)} · Sığdır"
+            val t = Dil.t("%${Math.round(zoom * 100)} · Sığdır")
             chipText.textSize = 12 * d; chipText.color = Look.bg
             val tw = chipText.measureText(t)
             chip.set(width - tw - 30 * d, 8 * d, width - 8 * d, 36 * d)

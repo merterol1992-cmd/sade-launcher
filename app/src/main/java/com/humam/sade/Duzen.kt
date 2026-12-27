@@ -178,18 +178,18 @@ class Duzen(private val a: Activity, private val k: Kaynak) : ScrollView(a) {
 
     /** Taşınabilir öğe: köşesinde "−" */
     private fun kutu(ic: View, id: String, ad: String, cerceve: Boolean, sil: () -> Unit): FrameLayout = FrameLayout(a).apply {
-        tag = id; contentDescription = ad
+        tag = id; contentDescription = Dil.c(ad)
         val b = a.dp(if (cerceve) 12 else 0)
         if (cerceve) background = GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(0); setStroke(a.dp(1), Look.dim, a.dp(5).toFloat(), a.dp(4).toFloat()) }
         addView(ic, FrameLayout.LayoutParams(MP, W).apply { setMargins(b, b, if (cerceve && id != "uygulama" && id != "arac") a.dp(40) else b, b) })
         addView(FrameLayout(a).apply {
-            contentDescription = "$ad: kaldır"
+            contentDescription = Dil.c("$ad: kaldır")
             addView(a.label("−", 17f, Look.bg).apply { gravity = Gravity.CENTER; includeFontPadding = false; background = KartPage.round(a, 11, Look.fg) }, FrameLayout.LayoutParams(a.dp(22), a.dp(22), Gravity.TOP or Gravity.END).apply { setMargins(0, a.dp(if (cerceve) 9 else 1), a.dp(if (cerceve) 9 else 1), 0) })
             setOnClickListener { a.buzz(); sil() }
         }, FrameLayout.LayoutParams(a.dp(40), a.dp(40), Gravity.TOP or Gravity.END))
         accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(h: View, n: AccessibilityNodeInfo) { super.onInitializeAccessibilityNodeInfo(h, n)
-                n.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.duzen_once, "Öne taşı")); n.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.duzen_sonra, "Sona taşı")) }
+                n.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.duzen_once, Dil.t("Öne taşı"))); n.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.duzen_sonra, Dil.t("Sona taşı"))) }
             override fun performAccessibilityAction(h: View, x: Int, b: android.os.Bundle?): Boolean { val d = when (x) { R.id.duzen_once -> -1; R.id.duzen_sonra -> 1; else -> return super.performAccessibilityAction(h, x, b) }
                 (h.parent as? Izgara)?.kaydirBir(h, d); return true }
         }
@@ -207,7 +207,7 @@ class Duzen(private val a: Activity, private val k: Kaynak) : ScrollView(a) {
                         addView(kutu(v, key, n, false) { if (uyg) Ev.uygulamaYaz(Ev.uygulamalar() - key) else Ev.aracYaz(Ev.secili() - key); ciz() }) }
                     onSira = { s -> if (uyg) Ev.uygulamaYaz(s + (Ev.uygulamalar() - s.toSet())) else Ev.aracYaz(s) }
                 }, LinearLayout.LayoutParams(MP, W))
-                addView(if (uyg) satir(hap("+ Uygulama") { uygulamaSec() }, hap("Görünüm: " + listOf("Kart", "Izgara", "Liste")[Look.favStyle.coerceIn(0, 2)]) { Db.favStyleRaw = (Look.favStyle + 1) % Look.FAV_STYLES.size; Look.load(); ciz() }.apply { contentDescription = "Görünümü değiştir: $text" })
+                addView(if (uyg) satir(hap("+ Uygulama") { uygulamaSec() }, hap("Görünüm: " + listOf("Kart", "Izgara", "Liste")[Look.favStyle.coerceIn(0, 2)]) { Db.favStyleRaw = (Look.favStyle + 1) % Look.FAV_STYLES.size; Look.load(); ciz() }.apply { contentDescription = Dil.c("Görünümü değiştir: $text") })
                     else satir(hap("+ Araç") { aracSec() }, hap("Görünüm: " + Ev.STIL[Ev.stil]) { Ev.stil = 1 - Ev.stil; ciz() }))
             }
             "vakit" -> a.label(k.yazi(id), 14f)
@@ -224,7 +224,7 @@ class Duzen(private val a: Activity, private val k: Kaynak) : ScrollView(a) {
             addView(a.label("Sürükleyerek yerleştir", 15f, Look.gray), LinearLayout.LayoutParams(0, W, 1f)); addView(hap("Bitti", true) { k.bitti() }) })
         col.addView(TextClock(a).apply { format24Hour = "HH:mm"; format12Hour = "HH:mm"; textSize = 52f * Look.scale; setTextColor(Look.fg); typeface = Look.thin; includeFontPadding = false; setPadding(0, a.dp(10), 0, 0) }, LinearLayout.LayoutParams(W, W))
         val gun = java.text.SimpleDateFormat("d MMMM EEEE", Dil.yerel).format(java.util.Date())
-        col.addView(hap(when (Ev.tarih) { 0 -> "$gun  ·  ${Ev.hicri()}"; 1 -> gun; else -> Ev.hicri() } + "   ⇄") { Ev.tarih = (Ev.tarih + 1) % 3; ciz() }.apply { contentDescription = "Tarih: ${Ev.TARIH[Ev.tarih]}. Değiştirmek için dokun" },
+        col.addView(hap(when (Ev.tarih) { 0 -> "$gun  ·  ${Ev.hicri()}"; 1 -> gun; else -> Ev.hicri() } + "   ⇄") { Ev.tarih = (Ev.tarih + 1) % 3; ciz() }.apply { contentDescription = Dil.c("Tarih: ${Ev.TARIH[Ev.tarih]}. Değiştirmek için dokun") },
             LinearLayout.LayoutParams(W, W).apply { topMargin = a.dp(8); bottomMargin = a.dp(14) })
         col.addView(Izgara(a, 1, a.dp(10)).apply {
             Ev.sira().filter { Ev.acik(it) }.forEach { addView(parca(it)) }
@@ -239,7 +239,7 @@ class Duzen(private val a: Activity, private val k: Kaynak) : ScrollView(a) {
     }
 
     private fun uygulamaSec() {
-        val l = k.liste().distinctBy { it.key }.sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("tr"))) { it.label }); if (l.isEmpty()) return
+        val l = k.liste().distinctBy { it.key }.sortedWith(compareBy(java.text.Collator.getInstance(Dil.yerel)) { it.label }); if (l.isEmpty()) return
         val var_ = Ev.uygulamalar(); val s = BooleanArray(l.size) { l[it].key in var_ }
         Pencere(a).setTitle("Ana ekrandaki uygulamalar").setMultiChoiceItems(l.map { it.label }.toTypedArray(), s) { _, i, c -> s[i] = c }
             .setNegativeButton("Vazgeç", null).setPositiveButton("Tamam") { _, _ ->

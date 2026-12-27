@@ -178,7 +178,7 @@ class VeliActivity : PageActivity() {
         val app: Context = applicationContext
         if (plan) Thread {
             val ok = runCatching { Smart.rebuild(app) }.isSuccess
-            android.os.Handler(android.os.Looper.getMainLooper()).post { FocusService.poke(); if (!ok) android.widget.Toast.makeText(app, "Uyku saati plana işlenemedi, yeniden dene", android.widget.Toast.LENGTH_LONG).show() }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { FocusService.poke(); if (!ok) android.widget.Toast.makeText(app, Dil.t("Uyku saati plana işlenemedi, yeniden dene"), android.widget.Toast.LENGTH_LONG).show() }
         }.start()
         toast("Kaydedildi"); finish()
     }

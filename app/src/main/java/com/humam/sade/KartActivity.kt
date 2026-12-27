@@ -229,7 +229,7 @@ class KartActivity : BaseActivity() {
             .putExtra(android.content.Intent.EXTRA_STREAM, uri).putExtra(android.content.Intent.EXTRA_TEXT, t.take(60000))
             .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .apply { clipData = android.content.ClipData.newRawUri("kartlar", uri) }
-        runCatching { startActivity(android.content.Intent.createChooser(i, "${d.name} · ${d.cards.size} kart")) }
+        runCatching { startActivity(android.content.Intent.createChooser(i, Dil.t("${d.name} · ${d.cards.size} kart"))) }
     }
 
     // ---------------------------------------------------------------- serbest tekrar ve önizleme
@@ -343,7 +343,7 @@ class KartActivity : BaseActivity() {
         fun field(name: String, v: String, hint: String = "", lines: Int = 1, arabic: Boolean = false): EditText {
             box.addView(label(name, 13f, Look.gray).apply { setPadding(dp(2), dp(12), 0, dp(4)) })
             return styleField(EditText(this)).apply {
-                this.hint = hint; setText(v); minLines = lines; maxLines = 12
+                this.hint = Dil.c(hint); setText(v); minLines = lines; maxLines = 12
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or (if (arabic) InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS else InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
                 if (arabic) { textSize = 22f; textDirection = View.TEXT_DIRECTION_RTL; Kelime.font(this@KartActivity)?.let { typeface = it } }
                 box.addView(this, LinearLayout.LayoutParams(-1, -2))
