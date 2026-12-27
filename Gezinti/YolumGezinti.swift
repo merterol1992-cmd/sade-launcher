@@ -5,6 +5,7 @@ final class YolumGezinti: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUp() { continueAfterFailure = false }
+    override func tearDown() { if (testRun?.failureCount ?? 0) > 0 { goruntu("hata_" + name.filter(\.isLetter)) } }
 
     private func ac(_ a: String...) {
         app = XCUIApplication()
