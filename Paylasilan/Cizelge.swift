@@ -19,10 +19,10 @@ struct TakimAni: Equatable {
     }
 }
 
-/// iOS araç takımını istediğimiz an yenilemez. Bu yüzden üç saatlik dakikalar önceden hazırlanır;
+/// iOS araç takımını istediğimiz an yenilemez. Bu yüzden iki saatlik dakikalar önceden hazırlanır;
 /// yenileme gecikirse saat ve kalan süre yanlış durmak yerine kalkar, yalnız vaktin saati kalır.
 enum Cizelge {
-    static let dakika = 180
+    static let dakika = 120
 
     static func siradaki(_ d: Date, _ yer: (enlem: Double, boylam: Double)?, _ t: Calendar) -> TakimAni.Siradaki? {
         guard let y = yer else { return nil }

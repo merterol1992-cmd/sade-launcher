@@ -77,10 +77,12 @@ final class TakimGezinti: XCTestCase {
         koy.tap()
         sleep(3)
         XCUIDevice.shared.press(.home)
-        sleep(4)
-        goruntu("takim4")
+        sleep(6)
         let satir = sb.descendants(matching: .any).matching(NSPredicate(format: "label == 'Takvim'")).firstMatch
-        XCTAssertTrue(satir.waitForExistence(timeout: 10), agac())
+        // araç takımı, eklemenin başladığı sayfada durur
+        for _ in 0..<4 where !(satir.waitForExistence(timeout: 8) && satir.isHittable) { sb.swipeLeft(); sleep(2) }
+        goruntu("takim4")
+        XCTAssertTrue(satir.exists && satir.isHittable, agac())
         satir.tap()
         XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilecal").wait(for: .runningForeground, timeout: 25), "araç takımındaki satır Takvim'i açmalı")
     }

@@ -42,6 +42,22 @@ jobs:
           YALNIZ=$(printf '%s' "$ILETI" | sed -n 's/.*\[test:\([^]]*\)\].*/\1/p' | tr ',' '\n' | sed 's/^/-only-testing:/' | tr '\n' ' ')
           xcodebuild test $YALNIZ -project SadeceTelefonDeneme.xcodeproj -scheme SadeceTelefonDeneme \
             -destination "id=$ID" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO
+      - name: Çökme raporları
+        if: failure()
+        run: |
+          find ~/Library/Logs/DiagnosticReports ~/Library/Logs/CoreSimulator -name '*.ips' -mmin -60 2>/dev/null | while read -r F; do
+            echo "RAPOR $F"
+            python3 - "$F" <<'P'
+          import json, sys
+          t = open(sys.argv[1]).read().split("\n", 1)
+          d = json.loads(t[1])
+          print("RAPOR", d.get("procName"), d.get("termination"), d.get("exception"), str(d.get("asi"))[:600])
+          i = d.get("usedImages", [])
+          for h in d.get("threads", []):
+              if h.get("triggered"):
+                  for k in h["frames"][:14]: print("RAPOR  ", i[k["imageIndex"]].get("name"), k.get("symbol"))
+          P
+          done
       - name: Ekran görüntüleri
         if: always() && env.ID && contains(github.event.head_commit.message, '[ekran]')
         run: |
