@@ -186,8 +186,8 @@ object Reminders {
     fun focusOff(ctx: Context) {
         val open = PendingIntent.getActivity(ctx, 84, Intent(ctx, SetupActivity::class.java).putExtra(SetupActivity.ONE, "a11y").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_bell).setContentTitle("Kurallar çalışmıyor")
-            .setContentText("Odak servisi kapalı. Açmak için dokun.").setContentIntent(open).setAutoCancel(true).build()
+        val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_bell).setContentTitle(Dil.t("Kurallar çalışmıyor"))
+            .setContentText(Dil.t("Odak servisi kapalı. Açmak için dokun.")).setContentIntent(open).setAutoCancel(true).build()
         try { channel(ctx).notify(7820, n) } catch (_: SecurityException) { }
     }
 
@@ -198,7 +198,7 @@ object Reminders {
         val group = task?.let { Goals.groupOf(it)?.name } ?: "Sadece Telefon"
         // saatli işte: "20:00 · Toplantı" ve "30 dk sonra"
         val title = if (task != null && task.at > 0)
-            java.text.SimpleDateFormat("HH:mm", java.util.Locale("tr")).format(java.util.Date(task.at)) + " · " + text else text
+            java.text.SimpleDateFormat("HH:mm", Dil.yerel).format(java.util.Date(task.at)) + " · " + text else text
         val sub = if (task != null && task.at > 0) {
             val m = ((task.at - System.currentTimeMillis() + 30_000) / 60_000).toInt()
             (if (m <= 0) "Şimdi" else if (m < 60) "$m dk sonra" else "${m / 60} sa ${if (m % 60 > 0) "${m % 60} dk " else ""}sonra") + " · " + group
@@ -211,8 +211,8 @@ object Reminders {
         )
         val n = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_bell)
-            .setContentTitle(title)
-            .setContentText(sub)
+            .setContentTitle(Dil.t(title))
+            .setContentText(Dil.t(sub))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER)

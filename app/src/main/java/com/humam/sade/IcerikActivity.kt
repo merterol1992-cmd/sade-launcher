@@ -239,7 +239,7 @@ class IcerikActivity : BaseActivity() {
             i.ayet.isNotEmpty() -> ayetler(i.ayet)
             else -> emptyList()
         }
-        if (gs.isNotEmpty()) addView(TextView(this@IcerikActivity).apply {
+        if (gs.isNotEmpty()) addView(MetinView(this@IcerikActivity).apply {
             text = gs.joinToString(" ") { g -> Quran.ar[g] + " ﴿" + Quran.arDigits(g - Quran.sureOf(g).start + 1) + "﴾" }
             textSize = 24f; setTextColor(Look.fg); gravity = Gravity.RIGHT; textDirection = View.TEXT_DIRECTION_RTL
             Quran.font?.let { typeface = it }; setLineSpacing(0f, 1.2f); setPadding(0, dp(10), 0, 0)
@@ -248,7 +248,7 @@ class IcerikActivity : BaseActivity() {
         val ar = if (gs.isEmpty()) DuaAr.of(i.title) else ""
         val showAr = ar.isNotEmpty() && DuaAr.mode != 2
         val showOk = i.okunus.isNotEmpty() && (DuaAr.mode != 1 || ar.isEmpty())
-        if (showAr) addView(TextView(this@IcerikActivity).apply {
+        if (showAr) addView(MetinView(this@IcerikActivity).apply {
             text = ar; textSize = 23f; setTextColor(Look.fg); gravity = Gravity.RIGHT; textDirection = View.TEXT_DIRECTION_RTL
             Quran.font?.let { typeface = it }; setLineSpacing(0f, 1.25f); setPadding(0, dp(10), 0, 0)
         })

@@ -24,6 +24,10 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      # çeviri dosyası bozuk ya da tamamlanan ekranda çevrilmemiş metin varsa dur
+      - name: Dil denetimi
+        run: python3 tools/dil.py kontrol && python3 tools/dil.py | tail -1
+
       # Robolectric'in indirdiği Android kütüphanesi (testler için): her derlemede yeniden indirilmesin
       - uses: actions/cache@v4
         with:

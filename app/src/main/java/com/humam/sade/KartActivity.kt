@@ -151,7 +151,7 @@ class KartActivity : BaseActivity() {
             if (shown.isEmpty()) list.addView(label(if (d.cards.isEmpty()) "Yapay zekâ hazırlasın, kendin yaz ya da bir metinden al." else "Bulunamadı.", 15f, Look.gray).apply { setPadding(0, dp(20), 0, 0) })
         }
         if (d.cards.size > 8) col.addView(styleField(EditText(this)).apply {
-            hint = "Destede ara"; isSingleLine = true; setText(keepQuery)
+            hint = Dil.t("Destede ara"); isSingleLine = true; setText(keepQuery)
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun afterTextChanged(s: android.text.Editable?) = fill(s?.toString() ?: "")
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -367,7 +367,7 @@ class KartActivity : BaseActivity() {
                     wb.removeAllViews(); words.clear()
                     for ((ar, tr) in l) {
                         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                        val e = styleField(EditText(this)).apply { setText(tr); hint = "anlamı"; isSingleLine = true; textSize = 15f; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+                        val e = styleField(EditText(this)).apply { setText(tr); hint = Dil.t("anlamı"); isSingleLine = true; textSize = 15f; setPadding(dp(12), dp(8), dp(12), dp(8)) }
                         r.addView(e, LinearLayout.LayoutParams(0, -2, 1f))
                         r.addView(label(ar, 20f).apply { gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL; Kelime.font(this@KartActivity)?.let { typeface = it } }, LinearLayout.LayoutParams(dp(112), -2))
                         wb.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })

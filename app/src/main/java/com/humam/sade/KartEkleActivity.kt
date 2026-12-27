@@ -125,7 +125,7 @@ class KartEkleActivity : BaseActivity() {
     private fun page(title: String, sub: String): Pair<LinearLayout, LinearLayout> {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(10), dp(20), 0) }
-        head.addView(label("‹", 28f, Look.gray).apply { contentDescription = "Geri"; setPadding(0, dp(2), dp(18), dp(6)); setOnClickListener { onBack() } })
+        head.addView(label("‹", 28f, Look.gray).apply { contentDescription = Dil.t("Geri"); setPadding(0, dp(2), dp(18), dp(6)); setOnClickListener { onBack() } })
         head.addView(label(target, 14f, Look.gray).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
         if (!pasteOnly) for (i in 0..1) head.addView(View(this).apply { background = KartPage.round(this@KartEkleActivity, 3, if (i <= t.step) Look.accent else Look.dim) },
             LinearLayout.LayoutParams(dp(22), dp(5)).apply { marginStart = dp(5) })
@@ -206,7 +206,7 @@ class KartEkleActivity : BaseActivity() {
         val add = btn("", true) { addAll() }
         val state = label("", 14f).apply { setPadding(dp(2), dp(14), 0, dp(2)); setLineSpacing(0f, 1.2f) }
         val e = styleField(EditText(this)).apply {
-            hint = "Cevap burada görünecek"; minLines = 3; maxLines = 6; gravity = Gravity.TOP or Gravity.START; textSize = 14f
+            hint = Dil.t("Cevap burada görünecek"); minLines = 3; maxLines = 6; gravity = Gravity.TOP or Gravity.START; textSize = 14f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setText(t.text)
         }

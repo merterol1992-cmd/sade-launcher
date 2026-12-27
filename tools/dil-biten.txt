@@ -1,0 +1,14 @@
+# çevirisi tamamlanan dosyalar (yeni Türkçe metin eklenip İngilizcesi yazılmazsa derleme durur)
+Gece
+Kacan
+Duzen
+Ev
+GateActivity
+Policy
+MainActivity
+Ui
+PageActivity
+Auto
+Apps
+Usage
+Db

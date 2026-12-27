@@ -396,12 +396,12 @@ object Backup {
         } catch (e: Exception) { runCatching { cr.delete(uri, null, null) }; false }
     }
 
-    fun booksText(): String? = Db.flagStr("booksAt").toLongOrNull()?.let { "Kitaplar en son: " + SimpleDateFormat("d MMM HH:mm", Locale("tr")).format(Date(it)) }
+    fun booksText(): String? = Db.flagStr("booksAt").toLongOrNull()?.let { "Kitaplar en son: " + SimpleDateFormat("d MMM HH:mm", Dil.yerel).format(Date(it)) }
 
     fun lastText(): String {
         val t = Db.lastBackup
         if (t == 0L) return "Henüz yedek yok"
-        return "Son yedek: " + SimpleDateFormat("d MMM HH:mm", Locale("tr")).format(Date(t))
+        return "Son yedek: " + SimpleDateFormat("d MMM HH:mm", Dil.yerel).format(Date(t))
     }
 }
 
@@ -419,7 +419,7 @@ fun android.app.Activity.restoreBackup(uri: Uri, wait: Int = 5) {
                     .setPositiveButton("Tamam", null).show()
                 return@runOnUiThread
             }
-            val date = if (at > 0) SimpleDateFormat("d MMMM yyyy · HH:mm", Locale("tr")).format(Date(at)) else "tarihi bilinmeyen"
+            val date = if (at > 0) SimpleDateFormat("d MMMM yyyy · HH:mm", Dil.yerel).format(Date(at)) else "tarihi bilinmeyen"
             Pencere(this)
                 .setTitle("Yedek bulundu")
                 .setMessage("$date yedeği yüklensin mi?" + (if (kn.gun >= 0) "\nİçinde ${kn.gun} günlük Ahiret Yolum kaydı var." else "") + "\n\nAyarlar, tema, görevler, Ahiret Yolum kayıtları ve ezberler geri gelir; şimdikilerin yerine geçer. Önce şu anki hâlinin de yedeği alınır. Uygulama yeniden başlar.")

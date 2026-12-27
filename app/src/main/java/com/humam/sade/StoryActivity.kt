@@ -49,7 +49,7 @@ class StoryActivity : BaseActivity() {
         root.addView(bars, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         // hangi günün hikâyesi: her zaman görünür
         val cal = java.util.Calendar.getInstance().apply { time = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).parse(Gun.key(off)) ?: time }
-        val dateTxt = java.text.SimpleDateFormat("d MMMM EEEE", java.util.Locale("tr")).format(cal.time)
+        val dateTxt = java.text.SimpleDateFormat("d MMMM EEEE", Dil.yerel).format(cal.time)
         root.addView(label((if (off == 0) "Bugün · " else "Dün · ") + dateTxt, 13f, Look.gray).apply { setPadding(dp(18), dp(30), 0, 0) },
             FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         // gün değiştir

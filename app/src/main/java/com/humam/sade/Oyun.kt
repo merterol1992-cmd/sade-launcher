@@ -96,7 +96,7 @@ class OyunActivity : BaseActivity() {
     private fun shell(title: String, sub: String, frac: Float): Pair<LinearLayout, LinearLayout> {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; rootBg(); setPadding(dp(18), dp(12), dp(18), dp(16)) }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(label("✕", 20f, Look.gray).apply { contentDescription = "Kapat"; setPadding(dp(4), dp(6), dp(16), dp(6)); setOnClickListener { finish() } })
+        top.addView(label("✕", 20f, Look.gray).apply { contentDescription = Dil.t("Kapat"); setPadding(dp(4), dp(6), dp(16), dp(6)); setOnClickListener { finish() } })
         for (k in 0..2) top.addView(Bar(this, if (k < stage) 1f else if (k == stage) frac else 0f, Look.accent), LinearLayout.LayoutParams(0, dp(6), 1f).apply { if (k > 0) marginStart = dp(6) })
         root.addView(top)
         root.addView(label(title, 24f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD); setPadding(dp(4), dp(16), 0, 0) })

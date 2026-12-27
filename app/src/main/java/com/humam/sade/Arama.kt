@@ -281,7 +281,7 @@ object Arama {
         if (Kisiler.list.isEmpty() || Kisiler.stale()) Kisiler.load(a)
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(20), a.dp(18), a.dp(20), 0) }
         box.addView(a.label("Rehberden seç", 17f).apply { setPadding(a.dp(2), 0, 0, a.dp(10)) })
-        val q = a.styleField(EditText(a)).apply { hint = "Ara"; textSize = 15f; isSingleLine = true; inputType = InputType.TYPE_CLASS_TEXT; setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8)) }
+        val q = a.styleField(EditText(a)).apply { hint = Dil.t("Ara"); textSize = 15f; isSingleLine = true; inputType = InputType.TYPE_CLASS_TEXT; setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8)) }
         box.addView(q)
         val res = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(2), a.dp(4), 0, 0) }
         box.addView(ScrollView(a).apply { isVerticalScrollBarEnabled = false; addView(res) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(240)))

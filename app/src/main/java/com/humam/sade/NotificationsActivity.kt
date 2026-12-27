@@ -13,7 +13,7 @@ import java.util.Locale
 /** Bekletilen bildirimler. Dokun: aç. Uzun bas: sil. */
 class NotificationsActivity : PageActivity() {
     private lateinit var body: LinearLayout
-    private val fmt = SimpleDateFormat("HH:mm", Locale("tr"))
+    private val fmt = SimpleDateFormat("HH:mm", Dil.yerel)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

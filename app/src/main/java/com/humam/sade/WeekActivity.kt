@@ -94,7 +94,7 @@ class WeekActivity : PageActivity() {
 
             // ---- günler
             sectionIn("Günler")
-            val fmt = SimpleDateFormat("EEE", Locale("tr"))
+            val fmt = SimpleDateFormat("EEE", Dil.yerel)
             val max = (thisWeek.maxOfOrNull { it.total } ?: 1L).coerceAtLeast(1L).toFloat()
             for (i in 6 downTo 0) {
                 val t = thisWeek[i].total
@@ -168,7 +168,7 @@ class WeekActivity : PageActivity() {
                 body.addView(hint("Gece kullanımı uykuyu ve sabah namazını zorlar. Uyku modunu 23:00'te başlatmayı düşünebilirsin."))
             }
             val busiest = (0 until 7).maxByOrNull { thisWeek[it].total } ?: 0
-            body.addView(pair("En yoğun gün", "${SimpleDateFormat("EEEE", Locale("tr")).format(days[busiest].first)}  ·  ${Usage.fmt(thisWeek[busiest].total)}"))
+            body.addView(pair("En yoğun gün", "${SimpleDateFormat("EEEE", Dil.yerel).format(days[busiest].first)}  ·  ${Usage.fmt(thisWeek[busiest].total)}"))
         }
 
         loosenSection()
@@ -261,7 +261,7 @@ class WeekActivity : PageActivity() {
         val ls = Plan.loosens(7)
         if (ls.isEmpty()) return
         sectionIn("Gevşetmeler")
-        val fmt = java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale("tr"))
+        val fmt = java.text.SimpleDateFormat("EEE HH:mm", Dil.yerel)
         for (l in ls.sortedByDescending { it.start }.take(10)) {
             val end = minOf(l.end, System.currentTimeMillis())
             val top = if (Usage.granted(this) && end > l.start)

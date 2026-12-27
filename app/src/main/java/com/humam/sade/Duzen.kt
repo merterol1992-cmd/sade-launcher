@@ -223,7 +223,7 @@ class Duzen(private val a: Activity, private val k: Kaynak) : ScrollView(a) {
         col.addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(a.label("Sürükleyerek yerleştir", 15f, Look.gray), LinearLayout.LayoutParams(0, W, 1f)); addView(hap("Bitti", true) { k.bitti() }) })
         col.addView(TextClock(a).apply { format24Hour = "HH:mm"; format12Hour = "HH:mm"; textSize = 52f * Look.scale; setTextColor(Look.fg); typeface = Look.thin; includeFontPadding = false; setPadding(0, a.dp(10), 0, 0) }, LinearLayout.LayoutParams(W, W))
-        val gun = java.text.SimpleDateFormat("d MMMM EEEE", java.util.Locale("tr")).format(java.util.Date())
+        val gun = java.text.SimpleDateFormat("d MMMM EEEE", Dil.yerel).format(java.util.Date())
         col.addView(hap(when (Ev.tarih) { 0 -> "$gun  ·  ${Ev.hicri()}"; 1 -> gun; else -> Ev.hicri() } + "   ⇄") { Ev.tarih = (Ev.tarih + 1) % 3; ciz() }.apply { contentDescription = "Tarih: ${Ev.TARIH[Ev.tarih]}. Değiştirmek için dokun" },
             LinearLayout.LayoutParams(W, W).apply { topMargin = a.dp(8); bottomMargin = a.dp(14) })
         col.addView(Izgara(a, 1, a.dp(10)).apply {

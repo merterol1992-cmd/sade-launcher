@@ -208,8 +208,8 @@ class NotifService : NotificationListenerService() {
             nm.createNotificationChannel(android.app.NotificationChannel(CH_PRIO, "Öncelikli kişiler", android.app.NotificationManager.IMPORTANCE_HIGH).apply { setBypassDnd(true) })
             val b = Notification.Builder(this, CH_PRIO)
                 .setSmallIcon(R.drawable.ic_bell)
-                .setContentTitle(title).setContentText(text)
-                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setContentTitle(Dil.t(title)).setContentText(Dil.t(text))
+                .setStyle(Notification.BigTextStyle().bigText(Dil.t(text)))
                 .setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE)
             s.notification.contentIntent?.let { b.setContentIntent(it) }
             nm.notify(s.key.hashCode(), b.build())
