@@ -171,6 +171,13 @@ class EkranTest : DbTestBase() {
         val w = kutu.width.toFloat(); el(0, w * .8f, 0); for (i in 1..6) el(2, w * (.8f - i * .08f), i * 20L); el(1, w * .3f, 140); idle(500); val t2 = texts(d); assertTrue("yana çekince sıradaki klasör", t2.contains("Trendyol") && !t2.contains("Papara")); shot(m, "raf_sonraki")
         val s = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "gate")).setup().get(); idle(400); assertTrue(texts(s.window.decorView).contains("Günlük kısa video sınırı")); m.finish()
     }
+    /** Bugün'e eklenen iş, geldiği grubun rengini ve adını taşır */
+    @Test fun bugunGrupRengi() {
+        for (tema in listOf(0, 1)) { prepare(); Db.theme = tema; val once = Goals.groups.toList(); Goals.groups.clear()
+            for ((i, g) in listOf("Dernek" to "Yardım kolilerini say", "Okul" to "Yazılı kâğıtlarını oku", "Ev" to "Kombi bakımını ara").withIndex()) Goals.groups += Goal(9000L + i, g.first, if (i == 1) 3 else -1).also { x -> x.tasks += GoalTask(9100L + i, g.second, day = Db.today(), done = i == 2); x.tasks += GoalTask(9200L + i, "${g.first} için başka iş") }
+            val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val t = TasksPage(a); a.setContentView(t.view); Goals.save(); t.refresh(); idle(300); shot(a, "gorev_renk$tema"); val s = texts(t.view); assertTrue(s, s.contains("Yardım kolilerini say")); assertTrue("grup adı işin altında", findText(t.view, "Dernek") != null && findText(t.view, "Okul") != null)
+            Goals.groups.clear(); Goals.groups += once; Goals.save() }
+    }
     /** Günün işi: girişte tek hatırlatma, doğrudan açılır; "Bugün" sayfası */
     @Test fun gununIsi() {
         prepare(); Yol.init(ctx); for (k in Isler.AD.keys) Yol.setFlag(k, k in setOf("hadis", "arapca", "zikir", "kuran", "kitap")); Db.setFlag("bahceTanit", true); Yol.setFlag("namaz", false); Avlu.halKipYaz(1); for (v in 0..4) Avlu.halSoruldu(v)

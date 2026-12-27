@@ -132,7 +132,7 @@ class TasksPage(private val a: Activity) {
                             setOnClickListener { addTodayMenu() }
                         })
                     } else {
-                        for (t in todays.filter { !it.done } + todays.filter { it.done }) tcard.addView(taskRow(t))
+                        for (t in todays.filter { !it.done } + todays.filter { it.done }) tcard.addView(taskRow(t, Goals.groupOf(t)))
                     }
                     tcard.addView(a.label("+  Ekle" + if (Db.featYol) "  ·  Ahiret Yolu'ndan seç" else "", 14f, Look.accent).apply {
                         setPadding(0, a.dp(10), 0, a.dp(8))
@@ -264,8 +264,14 @@ class TasksPage(private val a: Activity) {
         else -> null
     }
 
+    /** Grubun işareti: başlıktaki nokta ve "Bugün"deki şerit. Renk seçilmediyse kuruluş sırasına göre, grupların yeri değişse de aynı kalır */
+    private fun isaret(g: Goal): Int = groupTone(g, Goals.groups.indexOf(g)) ?: Look.SWATCH[Goals.groups.sortedBy { it.id }.indexOf(g).coerceAtLeast(0) % minOf(10, Look.SWATCH.size)].second
+    /** "Bugün"deki işin solundaki renk şeridi */
+    private fun serit(row: LinearLayout, renk: Int, silik: Boolean) = row.addView(View(a).apply { alpha = if (silik) .35f else 1f
+        background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = a.dp(2).toFloat(); setColor(renk) } }, LinearLayout.LayoutParams(a.dp(4), a.dp(30)).apply { rightMargin = a.dp(12) })
+
     private fun pickColor(g: Goal) =
-        a.choose("${g.name} rengi", listOf("Renksiz") + Look.SWATCH.map { it.first }) { c -> g.color = c - 1; Goals.save(); refresh() }
+        a.choose("${g.name} rengi", listOf("Kendiliğinden") + Look.SWATCH.map { it.first }) { c -> g.color = c - 1; Goals.save(); refresh() }
 
     private fun groupBlock(g: Goal, idx: Int) {
         val tone = groupTone(g, idx)
@@ -273,7 +279,7 @@ class TasksPage(private val a: Activity) {
         val open = g.tasks.count { !it.done && !it.archived }
         val isCollapsed = g.id in collapsed
         // renk noktası: dokununca grubun rengi seçilir (her temada)
-        head(g.name, color, tone, open, isCollapsed, { if (!collapsed.add(g.id)) collapsed.remove(g.id); refresh() },
+        head(g.name, color, isaret(g), open, isCollapsed, { if (!collapsed.add(g.id)) collapsed.remove(g.id); refresh() },
             { addTask(g) }, dotClick = { pickColor(g) }, menu = { groupMenu(g) })
         if (isCollapsed) return
 
@@ -288,7 +294,8 @@ class TasksPage(private val a: Activity) {
         for (t in ordered) card.addView(taskRow(t))
     }
 
-    private fun taskRow(t: GoalTask): View {
+    /** grup verilirse (Bugün listesi) işin hangi gruptan geldiği rengi ve adıyla görünür */
+    private fun taskRow(t: GoalTask, grup: Goal? = null): View {
         val row = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -302,11 +309,15 @@ class TasksPage(private val a: Activity) {
             }
             setOnLongClickListener { taskMenu(t); true }
         }
-        row.addView(a.label(if (t.done) "●" else "○", 14f, if (t.done) Look.dim else Look.gray), LinearLayout.LayoutParams(a.dp(22), WRAP))
-        row.addView(a.label(t.text, 16f, if (t.done) Look.dim else Look.fg).apply {
+        val renk = grup?.let { isaret(it) }
+        if (renk != null) { serit(row, renk, t.done); row.setPadding(0, a.dp(5), 0, a.dp(5)) }
+        row.addView(a.label(if (t.done) "●" else "○", 14f, if (t.done) Look.dim else renk?.let { Look.textFor(it) } ?: Look.gray), LinearLayout.LayoutParams(a.dp(22), WRAP))
+        val yazi = a.label(t.text, 16f, if (t.done) Look.dim else Look.fg).apply {
             maxLines = 3
             if (t.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
-        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        row.addView(if (grup == null || renk == null) yazi else LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(yazi)
+            addView(a.label(grup.name, 12.5f, if (t.done) Look.dim else Look.textFor(renk)).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }) }, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (t.at > 0 && !t.done) {
             val today = Db.today() == SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(t.at))
             val f = if (today) SimpleDateFormat("HH:mm", Locale("tr")) else fmtTime
@@ -488,7 +499,8 @@ class TasksPage(private val a: Activity) {
             minimumHeight = a.dp(48)
             setOnClickListener { if (!done) open() }
             setOnLongClickListener { YolBugun.menu(a, p, open) { refresh() }; true }
-            addView(a.label(if (done) "●" else "○", 14f, if (done) Look.dim else Look.areaColor("ibadet")), LinearLayout.LayoutParams(a.dp(26), WRAP))
+            serit(this, Look.areaColor("ibadet"), done)
+            addView(a.label(if (done) "●" else "○", 14f, if (done) Look.dim else Look.areaColor("ibadet")), LinearLayout.LayoutParams(a.dp(22), WRAP))
             addView(LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(a.label(YolBugun.name(p.k), 17f, if (done) Look.dim else Look.fg).apply {
