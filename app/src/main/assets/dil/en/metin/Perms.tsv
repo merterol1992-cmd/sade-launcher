@@ -33,9 +33,9 @@ telefon kuralları arka planda durdurabilir	the phone may stop the rules in the 
 ana ekran tuşu başka yere gidiyor	the home button goes elsewhere
 Pil izni	Battery permission
 Bir izin eksik\n{0}: {1}  ›	One permission missing\n{0}: {1}  ›
-{0} izin eksik  ›\n{1}	{0} permissions missing  ›\n{1}
+{0} izin eksik  ›\n{1}	{0} permission missing  ›\n{1}|{0} permissions missing  ›\n{1}
 Bir izin eksik	One permission missing
-{0} izin eksik	{0} permissions missing
+{0} izin eksik	{0} permission missing|{0} permissions missing
 \n\nBilerek vermediysen “Böyle kalsın” de; bunlar bir daha hatırlatılmaz.	\n\nIf you left them out on purpose, say “Leave it like this”; you won't be reminded of them again.
 Tamamla	Complete
 Sadece Telefon, Android'in Erişilebilirlik hizmetini yalnızca şunlar için kullanır:\n\n	Sadece Telefon uses Android's Accessibility service only to:\n\n

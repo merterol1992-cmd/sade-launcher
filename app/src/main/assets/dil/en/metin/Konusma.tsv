@@ -84,8 +84,8 @@ Son 7 gecenin {0} gecesinde uyku saatinde girdin. İşlerini gündüz bitir: ak�
 Saatlerimi düzenle	Edit my hours
 Son {0} günde bu saatte günde ortalama {1} sosyal medya, video ya da oyun. Akıllı plan bu saati hedeflerse genel bir sınırdan daha az zorlar ve daha çok işe yarar.	Over the last {0} days, {1} a day on average of social media, video or games at this hour. If smart planning targets this hour, it's easier than a general limit and works better.
 Akıllı planı aç	Open smart planning
-{0} bildirimleri	{0} notifications
-{0} bildirim geldi, hiçbirini açmadın. Gereksizse kapatmak dikkatini korur.	{0} notifications came and you opened none of them. If they aren't needed, turning them off protects your attention.
+{0} bildirimleri	{0} notification|{0} notifications
+{0} bildirim geldi, hiçbirini açmadın. Gereksizse kapatmak dikkatini korur.	{0} notification came and you opened none of them. If they aren't needed, turning them off protects your attention.|{0} notifications came and you opened none of them. If they aren't needed, turning them off protects your attention.
 Bak	Look
 Şimdilik öneri yok. Veri biriktikçe (en az bir hafta) burada belirir.	No suggestions for now. They appear here as data builds up (at least a week).
 {0} süresiz	{0} without a limit

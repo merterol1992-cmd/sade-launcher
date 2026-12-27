@@ -17,15 +17,15 @@ Kendini bağla: sabah ve iş saatleri baştan kapalı, haklar hızlı iner. Serb
 Okul / iş	School / work
 düşük	low
 yüksek	high
-Son 7 günde {0} kısa video (günde ~{1})	{0} short videos in the last 7 days (~{1} a day)
+Son 7 günde {0} kısa video (günde ~{1})	{0} short video in the last 7 days (~{1} a day)|{0} short videos in the last 7 days (~{1} a day)
 . En çok: {0}	. Most: {0}
 . Kısa videolar dikkat süresini kısaltır; her kaydırma küçük bir ödül, bırakmayı zorlaştırır.	. Short videos shorten the attention span; every scroll is a small reward that makes it harder to stop.
 Odakta kısa videoya kayma	Slipping into short videos during focus
-İş/ders oturumunda ya da odak saatinde {0} kısa video	{0} short videos in work/study sessions or focus hours
+İş/ders oturumunda ya da odak saatinde {0} kısa video	{0} short video in work/study sessions or focus hours|{0} short videos in work/study sessions or focus hours
 , {0} kez uygulama kapatıldı	, the app was closed {0} times
 . Uyarı eşiği sıkılaşıyor.	. The alert threshold is getting tighter.
 Gerekli ama kısa videoya kayıyor: {0}	Essential, but slipping into short videos: {0}
-İş için gerekli dedin; bu hafta içinde {0} kısa video izlendi. İş için açtığında bekleme ekranında "iş/ders" seç ki kısa videoya geçince uyarı gelsin.	You said it's essential for work; {0} short videos were watched in it this week. When you open it for work, choose "work/study" at the pause screen so you're warned when you move to short videos.
+İş için gerekli dedin; bu hafta içinde {0} kısa video izlendi. İş için açtığında bekleme ekranında "iş/ders" seç ki kısa videoya geçince uyarı gelsin.	You said it's essential for work; {0} short video was watched in it this week. When you open it for work, choose "work/study" at the pause screen so you're warned when you move to short videos.|You said it's essential for work; {0} short videos were watched in it this week. When you open it for work, choose "work/study" at the pause screen so you're warned when you move to short videos.
 İş/ders bahanesi	The work/study excuse
 Bu hafta iş/ders oturumlarında {0}; bunların içinde {1} kısa video. "İş/ders" seçeneği bir kaçış kapısına dönüşüyor olabilir.	This week in work/study sessions: {0}, including {1} short videos. The "work/study" option may be turning into an escape route.
 Ahiret Yolu kilidi tutmuyor	The My Akhirah Path lock isn't holding
@@ -46,7 +46,7 @@ Güne ekranla başlamak bütün günün dikkatini dağıtır. Sabah namazından 
 Engele çarpma	Running into the block
 Bu hafta engel ekranına {0} kez geldin. Kapalı saatlerde el alışkanlıkla uzanıyor; o saatlerde telefonu uzağa koymak işe yarar.	You reached the block screen {0} times this week. Your hand reaches out of habit in closed hours; putting the phone out of reach helps.
 Acil izin sık	Urgent passes are frequent
-Bu hafta {0} kez "acil işim var" dedin. Gerçekten acilse plan saatlerini birlikte gözden geçirelim.	You said "it's urgent" {0} times this week. If it truly is, let's look at the plan's hours together.
+Bu hafta {0} kez "acil işim var" dedin. Gerçekten acilse plan saatlerini birlikte gözden geçirelim.	You said "it's urgent" {0} time this week. If it truly is, let's look at the plan's hours together.|You said "it's urgent" {0} times this week. If it truly is, let's look at the plan's hours together.
 Hakkını hayırla kazandın	You earned your time with good
 Bu hafta {0} kez zikir ya da Kur'an karşılığında izin aldın. Allah kabul etsin.	You got time {0} times this week in return for dhikr or Qur'an. May Allah accept it.
 Sık dönem	Frequent special periods
@@ -54,11 +54,11 @@ Son 30 günde {0} dönem açıldı ({1}). Dönem istisnadır; sık açılınca p
 Bu hafta dönem açıldı	A special period was opened this week
 {0}. Bitince plan normal saatlerine döner.	{0}. When it ends, the plan returns to its normal hours.
 Gerekli uygulamada sürükleniyorsun	You're drifting in an essential app
-Bu hafta yoklamada {0} kez "devam", {1} kez "bitir" dedin	At the check-ins this week you said "continue" {0} times and "finish" {1} times
+Bu hafta yoklamada {0} kez "devam", {1} kez "bitir" dedin	At the check-ins this week you said "continue" {0} time and "finish" {1} times|At the check-ins this week you said "continue" {0} times and "finish" {1} times
 , {0} kez cevap vermedin	, and didn't answer {0} times
 . İş genelde sandığından kısa sürüyor; ilk yoklama kendiliğinden öne alındı.	. Work usually takes less time than you think; the first check-in now comes earlier.
 Gerekli uygulamayı işin kadar kullandın	You used the essential app only for your work
-Bu hafta yoklamada {0} kez "bitir" dedin. Akıllı oturum tutuyor.	You said "finish" {0} times at the check-ins this week. The smart session is holding.
+Bu hafta yoklamada {0} kez "bitir" dedin. Akıllı oturum tutuyor.	You said "finish" {0} time at the check-ins this week. The smart session is holding.|You said "finish" {0} times at the check-ins this week. The smart session is holding.
 Gerekli uygulamada kısa videoya	Short videos in an essential app
 Bu hafta {0} kez niyetle açtığın gerekli uygulamada kısa videoya kaydın ve kapatıldın. Açtığın videoyu izleyip çıkmak alışkanlık olunca bu sayı düşer.	This week you slipped into short videos {0} times in an essential app you opened with an intention, and it was closed. The number drops once watching just the one video and leaving becomes a habit.
 Tarayıcıdan kaçış	Escaping through the browser
@@ -68,7 +68,7 @@ Son haftalarda {0} günleri "{1}" dilimini {2}. Hep böyleyse Soruları yeniden 
 Bugünlük gevşetme sık	Loosening for the day is frequent
 Bu hafta {0} kez günün planını gevşettin. Gerçekten günlerin değiştiyse saatleri kalıcı güncelleyelim; değilse plan anlamını yitirir.	You loosened the day's plan {0} times this week. If your days have really changed, let's update the hours for good; if not, the plan loses its meaning.
 Elle tamamlama sık	Completing by hand is frequent
-Bu hafta {0} kez "başka yerde yaptım" dedin. Doğruysa sorun yok; değilse kilit anlamını yitirir.	You said "I did it elsewhere" {0} times this week. If that's true, no problem; if not, the lock loses its meaning.
+Bu hafta {0} kez "başka yerde yaptım" dedin. Doğruysa sorun yok; değilse kilit anlamını yitirir.	You said "I did it elsewhere" {0} time this week. If that's true, no problem; if not, the lock loses its meaning.|You said "I did it elsewhere" {0} times this week. If that's true, no problem; if not, the lock loses its meaning.
 Yeterli veri yok	Not enough data
 Telefonda yalnızca {0} günlük kayıt bulundu. Bu plan senin cevaplarına göre kuruldu; kullandıkça analiz edilip her hafta isabetlenecek.	Only {0} days of records were found on the phone. This plan is based on your answers; as you use it, it's analysed and gets sharper every week.
 Yüksek kullanım	High use
@@ -77,7 +77,7 @@ Kontrollü kullanım	Controlled use
 Sosyal medya, video, oyun ve yapay zekâda günde ortalama {0}. Hedefin {1}.	{0} a day on average in social media, video, games and AI. Your goal: {1}.
 Zaten iyi durumdasın; plan bunu korumaya yönelik.	You're already doing well; the plan aims to keep it that way.
 Kontrol dürtüsü	The urge to check
-Bu uygulamaları günde ~{0} kez açıyorsun	You open these apps ~{0} times a day
+Bu uygulamaları günde ~{0} kez açıyorsun	You open these apps ~{0} time a day|You open these apps ~{0} times a day
 , oturumlar kısa (ort. {0} dk). Boşlukta ya da sıkılınca telefona uzanma alışkanlığı: bekleme ekranı en çok burada işe yarar.	, in short sessions ({0} min on average). A habit of reaching for the phone in empty or boring moments: this is where the pause screen works best.
 Takılma: {0}	Getting stuck: {0}
 Her açışta ortalama {0} dk kalıyorsun (günde {1}). Burada süre hakkı ve oturum sonu hatırlatması önemli.	You stay {0} min on average each time you open it ({1} a day). A time limit and an end-of-session reminder matter here.
@@ -105,8 +105,8 @@ gerekli olarak işaretledin	you marked it essential
 kendi seçtiğin kullanım saati	the hour of use you chose
 kullanmıyorsun; başka uygulama kapanınca buraya kaçılmasın	you don't use it; so you don't escape here when another app is closed
 engeli {0} kez kaçışla aştın; önce bekleme	you got past the block {0} times; a pause first
-{0} saati: her açılışta bekleme	{0} hours: a pause at every opening
-{0} saati	{0} hours
+{0} saati: her açılışta bekleme	{0} hour: a pause at every opening|{0} hours: a pause at every opening
+{0} saati	{0} hour|{0} hours
 güne telefonla başlamamak	so the day doesn't start with the phone
 güne başlarken bekleme	a pause as the day starts
 uykuya hazırlık	preparing for sleep
@@ -125,7 +125,7 @@ Kademe {0} → {1}: geçen hafta iyi gitti, kısıtlar bir adım ilerledi.	Stage
 Kademe {0} → {1}: geçen hafta zorlandın, bir adım geri çekildik. Bu başarısızlık değil, ayar.	Stage {0} → {1}: last week was hard, so we moved one step back. This isn't failure, it's adjustment.
 {0} hakkı {1} → {2} dk ({3}/7 gün tuttu)	{0} limit {1} → {2} min (kept {3}/7 days)
 Kısa video: odakta uyarıdan sonra {0} → {1} videoda uygulama kapanır.	Short videos: during focus, after the warning the app closes at {1} videos instead of {0}.
-Bu hafta {0} kısa video	{0} short videos this week
+Bu hafta {0} kısa video	{0} short video this week|{0} short videos this week
 , {0} tanesi odakta/iş sırasında	, {0} of them during focus/work
 Ahiret Yolu kilidi: {0} tuttu, {1} kaçtı.	My Akhirah Path lock: held {0}, missed {1}.
 Bu hafta {0} kez ek süre aldın (en çok {1}, {2} kez)	You took extra time {0} times this week (most: {1}, {2} times)

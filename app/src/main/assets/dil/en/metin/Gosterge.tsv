@@ -50,10 +50,10 @@ aynı	the same
 video · yaklaşık {0}	videos · about {0}
 gece · {0} giriş	night · {0} opening|night · {0} openings
 kilit açma	unlocks
-vazgeçme · {0} giriş	walked away · {0} openings
+vazgeçme · {0} giriş	walked away · {0} opening|walked away · {0} openings
 · önceki {0}	· previously {0}
 hedefler tutuldu	goals kept
-kart tekrarı · {0} sayfa	cards reviewed · {0} pages
+kart tekrarı · {0} sayfa	cards reviewed · {0} page|cards reviewed · {0} pages
 {0} sayfa	{0} page|{0} pages
 oyalanmanın karşılığı (yaklaşık)	what the distraction cost (approx.)
 Bugün tekrar	Review today
@@ -78,7 +78,7 @@ En yoğun gün	Busiest day
 {0} video	{0} video|{0} videos
 Bu dönemde kısa video yok.	No short videos in this period.
 yaklaşık {0}	about {0}
-· günde {0} video	· {0} videos a day
+· günde {0} video	· {0} video a day|· {0} videos a day
 Günde kaç video	Videos per day
 Video başına	Per video
 İş için	For work
@@ -86,7 +86,7 @@ Boş vakitte	In free time
 Önceki döneme göre	Compared with the previous period
 Süre ölçümü yeni başladı; önceki günlerde video başına 20 saniye varsayıldı.	Timing has only just started; for earlier days 20 seconds per video was assumed.
 Girmedin	You didn't go in
-{0} gece · {1} giriş	{0} nights · {1} openings
+{0} gece · {1} giriş	{0} night · {1} openings|{0} nights · {1} openings
 son {0} gecede, iş ya da gerekli uygulama için	over the last {0} nights, for work or an essential app
 {0} kez	{0} time|{0} times
 İşlerini gündüz bitir: paylaşım ve cevapları yatmadan bir saat önce tamamla.	Finish your work by day: wrap up posts and replies an hour before bed.
@@ -134,7 +134,7 @@ Okunan sayfa	Pages read
 Bu dönemde oyalanmaya giden süre çok az.	Very little time went to distraction in this period.
 Oyalanmaya giden	Spent on distraction
 Bu süre yaklaşık	That time is roughly
-{0} sayfa kitap	{0} pages of a book
+{0} sayfa kitap	{0} page of a book|{0} pages of a book
 {0} kart tekrarı	{0} card reviews
 Yaklaşık hesap: sayfa 2 dakika, kart 20 saniye. Suçlama değil, sadece bilgi.	A rough estimate: 2 minutes a page, 20 seconds a card. Not blame, just information.
 14 gün: {0} · günde ortalama {1}	14 days: {0} · {1} a day on average

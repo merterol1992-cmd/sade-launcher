@@ -41,9 +41,9 @@ sayfa	pages
 Planın	Your plan
 İlk günden:	From day one:
 Beş vakit namaz	The five daily prayers
-Kur'an: günde {0} sayfa	Qur'an: {0} pages a day
-Meal: günde {0} sayfa	Translation: {0} pages a day
-Kitap: günde {0} sayfa	Book: {0} pages a day
+Kur'an: günde {0} sayfa	Qur'an: {0} page a day|Qur'an: {0} pages a day
+Meal: günde {0} sayfa	Translation: {0} page a day|Translation: {0} pages a day
+Kitap: günde {0} sayfa	Book: {0} page a day|Book: {0} pages a day
 Sırayla eklenecek:	To be added in turn:
 İlk: {0}	First: {0}
 Şimdilik dışarıda (haftada bir hatırlatırım):	Left out for now (I'll remind you once a week):

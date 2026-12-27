@@ -7,9 +7,9 @@ Reels, Shorts ve benzerleri birlikte sayılır.	Reels, Shorts and the like are c
 Sınırı kaldır	Remove the limit
 Günde kaç kısa video?	How many short videos a day?
 Yarın başlayacak. Vazgeçmek için: Muhasebe	It starts tomorrow. To change your mind: Daily review
-Günde {0} kısa video. Sayısı izlerken üstte görünür	{0} short videos a day. The count shows at the top while you watch
+Günde {0} kısa video. Sayısı izlerken üstte görünür	{0} short video a day. The count shows at the top while you watch|{0} short videos a day. The count shows at the top while you watch
 Kısa video sınırı gevşesin mi?	Loosen the short-video limit?
-Günde {0} video · bugün {1}	{0} videos a day · today {1}
+Günde {0} video · bugün {1}	{0} video a day · today {1}|{0} videos a day · today {1}
 Yok · bugün {0} video	None · {0} video today|None · {0} videos today
 · yarın kalkar	· lifted tomorrow
 · yarından itibaren {0}	· {0} from tomorrow

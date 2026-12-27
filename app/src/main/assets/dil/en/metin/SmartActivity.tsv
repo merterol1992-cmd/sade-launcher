@@ -44,7 +44,7 @@ Günlük haklar, Bugün'ün işleri, Ahiret Yolu kayıtları ve kilitler bu saat
 Yatışın ({0}) yeni günün başlangıcından ({1}) sonra: haklar sen daha yatmadan yenilenir. Gün başlangıcını yatışından sonraya al.	You go to bed ({0}) after the new day begins ({1}): limits renew before you're asleep. Move the start of the day to after your bedtime.
 Soru 4 · Senin saatin	Question 4 · Your hour
 Sosyal medyayı ne zaman kullanmak istersin?	When do you want to use social media?
-Seçtiğin saatler serbest kalır (günlük hak yine geçerli). Hiç seçmezsen plan veriye göre karar verir. {0} saatini, yatmadan önceki 1 saati ve uyanınca ilk 15 dk'yı serbest yapamazsın; oraya taşan kısım kırpılır.	The hours you choose stay free (the daily limit still applies). If you choose none, the plan decides from the data. {0} hours, the hour before bed and the first 15 min after waking can't be free; anything that overlaps them is trimmed.
+Seçtiğin saatler serbest kalır (günlük hak yine geçerli). Hiç seçmezsen plan veriye göre karar verir. {0} saatini, yatmadan önceki 1 saati ve uyanınca ilk 15 dk'yı serbest yapamazsın; oraya taşan kısım kırpılır.	The hours you choose stay free (the daily limit still applies). If you choose none, the plan decides from the data. {0} hour, the hour before bed and the first 15 min after waking can't be free; anything that overlaps them is trimmed.|The hours you choose stay free (the daily limit still applies). If you choose none, the plan decides from the data. {0} hours, the hour before bed and the first 15 min after waking can't be free; anything that overlaps them is trimmed.
 Molaların:	Your breaks:
 ({0} sayfasından)	(from the {0} page)
 {0} günlerinde molan yok dedin; yalnız tatil günleri {1}–{2}	You said you have no breaks on {0} days; days off only, {1}–{2}
@@ -112,10 +112,10 @@ Gerekli ama kısa videosu olanlar: işaretlersen serbest zaman dışında Reels/
 {0} · kısa videoya karşı koru	{0} · protect from short videos
 İnceleniyor	Looking into it
 Analiz yapılamadı.	The analysis couldn't be done.
-Kayıtlar okundu · {0} gün	Records read · {0} days
+Kayıtlar okundu · {0} gün	Records read · {0} day|Records read · {0} days
 (yetersiz)	(not enough)
 {0} dikkat dağıtıcı uygulama · günde {1}	{0} distracting apps · {1} a day
-Günde ~{0} açılış · {1} kilit açma	~{0} openings a day · {1} unlocks
+Günde ~{0} açılış · {1} kilit açma	~{0} opening a day · {1} unlocks|~{0} openings a day · {1} unlocks
 En yoğun saat {0}	Busiest hour {0}
 Engelden kaçış · {0}	Getting past blocks · {0}
 serbest gün	day off
@@ -123,7 +123,7 @@ Cevapların işlendi · {0}, uyku {1}–{2}	Your answers are in · {0}, sleep {1
 {0} mod, {1} takvim dilimi oluşturuldu	{0} modes and {1} schedule blocks created
 Değerlendirmeyi gör	See the assessment
 Alışkanlığın nerede?	Where is your habit?
-{0} günlük veri · güven {1}	{0} days of data · confidence {1}
+{0} günlük veri · güven {1}	{0} day of data · confidence {1}|{0} days of data · confidence {1}
 en yoğun	busiest
 Uygulama uygulama	App by app
 · {0} kaçış	· {0} escapes
@@ -174,8 +174,8 @@ haftada {0} saat daha serbest	{0} more free hours a week
 vardiyalarda uyku saati kısalıyor ya da kayıyor	sleep hours on shifts get shorter or move
 uyku {0}–{1} → {2}–{3}	sleep {0}–{1} → {2}–{3}
 gerekli uygulama iş/ders saati dışında da gerekli oldu	an essential app became essential outside work/study hours too
-{0} uygulama gerekli olarak eklendi	{0} apps added as essential
-{0} {1} açılıyor	{0} opens on: {1}
+{0} uygulama gerekli olarak eklendi	{0} app added as essential|{0} apps added as essential
+{0} {1} açılıyor	{0} opens on: {1}|{0} opens on: {1}
 {0}. hafta · kademe {1} / 3 · şu an: {2}	Week {0} · stage {1} / 3 · now: {2}
 Bugün plan ne yapıyor?	What is the plan doing today?
 Açık günler:	Open days:
@@ -264,4 +264,4 @@ Başlangıç	Start
 Bitiş	End
 bildirimler bekletilir	notifications are held
 gri ekran	grey screen
-serbest: {0} uygulama	free: {0} apps
+serbest: {0} uygulama	free: {0} app|free: {0} apps

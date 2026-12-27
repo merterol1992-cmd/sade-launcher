@@ -125,7 +125,7 @@ Hatırlatmalar	Reminders
 Ne kadar gelsin: {0}  ›	How many: {0}  ›
 Ne kadar hatırlatma gelsin?\nNamaz hatırlatmaları her düzeyde gelir. Seçim, türleri de buna göre ayarlar.	How many reminders should come?\nPrayer reminders come at every level. Your choice also sets the kinds.
 Kapalı: yalnız namaz	Off: prayer only
-Son 7 günde {0} bildirim geldi, günde yaklaşık {1}.	{0} notifications came in the last 7 days, about {1} a day.
+Son 7 günde {0} bildirim geldi, günde yaklaşık {1}.	{0} notification came in the last 7 days, about {1} a day.|{0} notifications came in the last 7 days, about {1} a day.
 Son 7 günde bildirim gelmedi.	No notifications came in the last 7 days.
 {0} / {1} tür açık	{0} / {1} kinds on
 · bu hafta {0}	· {0} this week
@@ -187,7 +187,7 @@ PIN'ler eşleşmedi	The PINs didn't match
 PIN ve ayar kilidi açık	PIN and settings lock are on
 Uyarı: Android, uygulamanın kaldırılmasını ya da erişilebilirlik servisinin kapatılmasını tam olarak engellemeye izin vermez. Bu ayarlar kararlı bir genci destekler; kandırmaya kararlı birini durduramaz. Asıl koruma güven ve konuşmadır.	Note: Android doesn't allow an app to fully prevent its own removal or its accessibility service being turned off. These settings support a young person who is willing; they can't stop someone determined to get around them. The real protection is trust and conversation.
 Kategori kuralları, uyku ve okul saatleri, görev kilidi ve Ahiret Yolum ayarları bu profile göre değişecek. Mevcut takvim silinip yerine bu profilin takvimi konacak.	Category rules, sleep and school hours, the task lock and My Akhirah Path settings will change to this profile. The current schedule is deleted and replaced with this profile's.
-{0} ayarları uygulandı	{0} settings applied
+{0} ayarları uygulandı	{0} setting applied|{0} settings applied
 Şimdi sorumlu PIN'ini belirle	Now set the guardian's PIN
 Yeni PIN (en az 4 hane)	New PIN (at least 4 digits)
 Kilit yetkisi açık	Lock permission is on
@@ -409,8 +409,8 @@ Klasörde {0} dosya var ve hepsi gerekli: son {1} günün yedeği, önceki kurul
 {0} eski yedek silinsin mi?	Delete {0} old backups?
 Toplam {0} MB yer açılır. Kalacaklar: son {1} günün yedeği, önceki kurulumların her birinden sonuncusu ve en dolu olanı.	Frees {0} MB in total. What stays: backups of the last {1} days, and from each earlier installation the last and the fullest one.
 {0} yedek silindi	{0} backup deleted|{0} backups deleted
-{0} dosya silinemedi. Telefonunun Dosyalar uygulamasından silebilirsin.	{0} files couldn't be deleted. You can delete them in your phone's Files app.
-{0} dosya kaldı.	{0} files remain.
+{0} dosya silinemedi. Telefonunun Dosyalar uygulamasından silebilirsin.	{0} file couldn't be deleted. You can delete them in your phone's Files app.|{0} files couldn't be deleted. You can delete them in your phone's Files app.
+{0} dosya kaldı.	{0} file remains.|{0} files remain.
 Önceki kurulumların yedeklerini de göster…	Show backups from earlier installations too…
 Telefonda yedek bulunamadı	No backup was found on the phone
 Telefondaki yedekler	Backups on the phone

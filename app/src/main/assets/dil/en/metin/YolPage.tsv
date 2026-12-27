@@ -36,7 +36,7 @@ Bugün tamam, elhamdülillah	All done today, alhamdulillah
 Bugün	Today
 {0} serisi {1} gün · Rapor ›	{0} streak {1} day · Report ›|{0} streak {1} days · Report ›
 BU HAFTA	THIS WEEK
-{0} kart · kaydır	{0} cards · swipe
+{0} kart · kaydır	{0} card · swipe|{0} cards · swipe
 {0} GÜN SONRA	IN {0} DAY|IN {0} DAYS
 BU HAFTA · rapor ›	THIS WEEK · report ›
 Bu ameli artık hatırlatma olmadan, düşünmeden yapıyor musun?	Do you now do this deed without a reminder, without having to think?
@@ -117,7 +117,7 @@ Doğru	That's right
 HAFTANIN HEDEFİ · rapor ›	GOAL OF THE WEEK · report ›
 EKSİĞİNE GÖRE · rapor ›	WHERE YOU'RE BEHIND · report ›
 {0}: bugün okunan	{0}: read today
-Hedef günde {0} sayfa	Goal: {0} pages a day
+Hedef günde {0} sayfa	Goal: {0} page a day|Goal: {0} pages a day
 Günlük hedefi değiştir	Change the daily goal
 {0}: günlük hedef	{0}: daily goal
 Az ama devamlı	A little, but steady
@@ -127,12 +127,12 @@ konmadı	not set
 · {0} hatim tamam	· {0} khatm completed|· {0} khatms completed
 {0} hatmi: kaldığın sayfa	{0} khatm: the page you're on
 Ayracı elle düzelt (sayım yapılmaz)	Correct the bookmark by hand (nothing is counted)
-Hatim planı: {0} gün kaldı · günde {1} sayfa  ›	Khatm plan: {0} days left · {1} pages a day  ›
+Hatim planı: {0} gün kaldı · günde {1} sayfa  ›	Khatm plan: {0} day left · {1} pages a day  ›|Khatm plan: {0} days left · {1} pages a day  ›
 Hatim planı yap  ›	Make a khatm plan  ›
 Hatmi kaç günde bitirmek istersin?	In how many days do you want to finish the khatm?
-{0} günde · günde {1} sayfa	{0} days · {1} pages a day
+{0} günde · günde {1} sayfa	{0} day · {1} pages a day|{0} days · {1} pages a day
 Planı kaldır	Remove the plan
-Plan kuruldu · günde {0} sayfa	Plan set · {0} pages a day
+Plan kuruldu · günde {0} sayfa	Plan set · {0} page a day|Plan set · {0} pages a day
 Sabah ve akşam zikirleri, dualar	Morning and evening adhkar, duas
 Sayıyı yaz	Enter the number
 Sıfırla	Reset
@@ -189,7 +189,7 @@ Seriler	Streaks
 On Tavsiye — Hasan el-Bennâ	Ten Counsels — Hasan al-Banna
 \n\n(Anlam olarak aktarılmıştır.)	\n\n(Conveyed in meaning.)
 İptal	Cancel
-{0} ayarları	{0} settings
+{0} ayarları	{0} setting|{0} settings
 Bugüne ekle (Görevler › Bugün)	Add to today (Tasks › Today)
 Beş vakti bugüne ekle	Add the five prayers to today
 Bugüne eklendi	Added to today

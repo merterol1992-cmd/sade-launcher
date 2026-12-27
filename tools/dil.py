@@ -54,7 +54,7 @@ SUS = ' \n\t.:›…·,;!?()“”"✓✕●○◐→←+−–—-/%'
 def oz(t): return t.strip(SUS)
 def gorunur(t):
     """Ekranda görünebilecek Türkçe metin mi (anahtar, paket adı, biçim değil)"""
-    k = re.sub(r'\{\d\}', '', t); o = oz(k)
+    k = re.sub(r'\{\d\}|\{,?h\}', '', t); o = oz(k)          # {h}, {,h}: hitap
     if AR.search(t) or len(HARF.findall(o)) < 2: return False
     if re.search(r'^(https?:|content:|android|com\.|org\.|[\w.]+/[\w*]+$)', o) or '://' in o or '{' in k or '\\' in k: return False
     if re.fullmatch(r'[dMyEHhms:. ·/\'-]+', o): return False

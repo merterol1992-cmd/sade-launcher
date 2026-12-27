@@ -1,7 +1,6 @@
 package com.humam.sade
 
 import android.content.Context
-import java.util.Locale
 
 /**
  * Uygulamanın kullanıcıya hitabı (kurulumda sorulur; Ayarlar › Görünüm'den değişir).
@@ -10,7 +9,6 @@ import java.util.Locale
 object Hitap {
     val OPTIONS = listOf("kardeşim" to "Kardeşim", "canım" to "Canım", "kanka" to "Kanka", "hocam" to "Hocam",
         "ad" to "Adımla", "" to "Hitapsız")
-    private val tr = Locale("tr")
 
     /** Ham kelime ("canım", "Hümam"); yoksa boş */
     fun word(): String {
@@ -25,12 +23,11 @@ object Hitap {
     fun label(): String = OPTIONS.firstOrNull { it.first == Db.flagStr("hitap") }?.second?.let { if (it == "Adımla") word().ifEmpty { it } else it } ?: "Hitapsız"
 
     fun fmt(s: String): String {
-        val w = word()
-        val isName = Db.flagStr("hitap") == "ad"
-        val head = if (w.isEmpty()) "" else w.replaceFirstChar { it.titlecase(tr) } + ", "
-        val tail = if (w.isEmpty()) "" else ", " + (if (isName) w else w.lowercase(tr))
-        val out = s.replace("{h}", head).replace("{,h}", tail)
-        return out.replaceFirstChar { it.titlecase(tr) }
+        val isName = Db.flagStr("hitap") == "ad"; val w = if (isName) word() else Dil.t(word())
+        val head = if (w.isEmpty()) "" else w.replaceFirstChar { it.titlecase(Dil.yerel) } + ", "
+        val tail = if (w.isEmpty()) "" else ", " + (if (isName) w else w.lowercase(Dil.yerel))
+        val out = Dil.t(s).replace("{h}", head).replace("{,h}", tail)
+        return out.replaceFirstChar { it.titlecase(Dil.yerel) }
     }
 }
 

@@ -25,7 +25,7 @@ Kartlar eklendiği sırayla gelecek	Cards will come in the order they were added
 Günlük tekrara ve karışık çalışmaya girmez. Tekrar günleri donar; arşivden çıkarınca kaldığı yerden devam eder.	It won't be in the daily review or mixed study. Review days freeze; take it out of the archive and it carries on where it left off.
 Arşivlendi	Archived
 Kart türü\nKart eklerken çıkan alanları belirler; mevcut kartlar değişmez.	Card type\nDecides which fields appear when you add cards; existing cards don't change.
-{0} kart ve tekrar geçmişi birlikte silinir.	{0} cards and their review history will be deleted together.
+{0} kart ve tekrar geçmişi birlikte silinir.	{0} card and their review history will be deleted together.|{0} cards and their review history will be deleted together.
 Yapay zekâ hazırlasın	Let AI prepare them
 Metinden ya da dosyadan al	Take from a text or file
 {0} · {1} kart	{0} · {1} cards
@@ -37,7 +37,7 @@ Arşivdeki {0} deste burada yok.	The {0} archived decks aren't here.
 En az bir deste seç	Choose at least one deck
 Kaç kart?\nSeçtiğin desteler büyüklükleri oranında karışık gelir; tekrar günleri değişmez.	How many cards?\nThe decks you chose are mixed in proportion to their size; review days don't change.
 Karışık çalışma	Mixed study
-Hepsi · {0} kart	All · {0} cards
+Hepsi · {0} kart	All · {0} card|All · {0} cards
 Oyun: eşleştir, seç, hatırla	Games: match, choose, recall
 Bilemediğin kart yok	There's no card you didn't know
 Bilemediklerim · {0}	The ones I didn't know · {0}
@@ -87,7 +87,7 @@ Zor bildim	It was hard
 Çok kolay	Very easy
 Önizleme bitti	Preview over
 Destede {0} kart var. Eklersen her gün birkaçı tekrar için gelir.	The deck has {0} cards. If you add it, a few come up for review every day.
-{0} kart · {1} bildin	{0} cards · you knew {1}
+{0} kart · {1} bildin	{0} card · you knew {1}|{0} cards · you knew {1}
 · {0} bilemedin	· {0} you didn't
 \nBugün bilemediğin kart, bugün bilsen de listede kalır; başka bir gün bilince çıkar.	\nA card you didn't know today stays in the list even if you get it later today; it leaves when you know it on another day.
 Bir tur daha · {0}	One more round · {0}

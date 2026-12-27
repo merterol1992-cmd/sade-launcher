@@ -10,8 +10,8 @@ Lens'te metni kopyalayınca buraya dön	Come back here once you've copied the te
 Yazıya çevrildi · geri almak için ↶	Converted to text · ↶ to undo
 Çizim kalsın, altına yaz	Keep the drawing, write below it
 Not kâğıdı olarak ekle	Add as a sticky note
-{0} görev eklendi · {1}	{0} tasks added · {1}
-{0} görev · hangi gruba?	{0} tasks · to which group?
+{0} görev eklendi · {1}	{0} task added · {1}|{0} tasks added · {1}
+{0} görev · hangi gruba?	{0} task · to which group?|{0} tasks · to which group?
 El yazısıyla yaz	Write by hand
 Gboard klavyesi parmakla yazdığını internetsiz yazıya çevirir.\n\n1. Klavyede ⚙ (Ayarlar) › Diller › Türkçe\n2. Düzenlerden “El yazısı”u işaretle, Bitti\n3. Yazarken klavyedeki 🌐 tuşuyla el yazısına geç\n\nKlavyen Gboard değilse önce Gboard'u seç.	The Gboard keyboard turns what you write with your finger into text, offline.\n\n1. On the keyboard: ⚙ (Settings) › Languages › English\n2. Tick “Handwriting” among the layouts, Done\n3. While typing, switch to handwriting with the 🌐 key\n\nIf your keyboard isn't Gboard, choose Gboard first.
 Klavye seç	Choose keyboard

@@ -550,7 +550,7 @@ class EkranTest : DbTestBase() {
         val c = Robolectric.buildActivity(SetupActivity::class.java).setup(); idle(300)
         assertTrue(Db.flag("onb4")); assertEquals(1, Koc.level())
         val n = Regex("ADIM 1 / (\\d+)").find(texts(c.get().window.decorView))!!.groupValues[1].toInt()
-        assertTrue("adım sayısı $n", n in 6..7)                       // 7: mağaza dışı kurulumda "Önce kilidi aç"
+        assertTrue("adım sayısı $n", n in 6..8)                       // mağaza dışı kurulumda "Önce kilidi aç", telefon üreticisinin kendi pil ayarı
         shot(c.get(), "kurulum_1")
         c.pause().stop().destroy()
         Db.setFlagStr("setupStep", "finish")
@@ -836,7 +836,7 @@ class EkranTest : DbTestBase() {
         val l = listOf(e("WhatsApp", "com.whatsapp"), e("Instagram", "com.instagram.android"), e("Chrome", "com.android.chrome"), e("YouTube", "com.google.android.youtube"), e("ChatGPT", "com.openai.chatgpt")); alan.set(Apps, l)
         val kalan = LinkedHashSet<String>(); val hata = ArrayList<String>()
         val trHarf = Regex("[çğışÇĞİŞ]"); val trSoz = Regex("\\b(bir|ve|ile|için|bu|gün|yok|var|dk|sa|kez|namaz|hadis|ayet|olsun|saat)\\b", RegexOption.IGNORE_CASE)
-        fun gez(v: View, ad: String) { fun bak(t: CharSequence?) { val x = t?.toString() ?: return; for (r in x.lines()) if (r.none { it in '\u0600'..'\u06FF' } && (trHarf.containsMatchIn(r) || trSoz.containsMatchIn(r))) kalan += "$ad: ${r.take(160)}" }
+        fun gez(v: View, ad: String) { fun bak(t: CharSequence?) { val x = t?.toString() ?: return; for (r in x.replace("'ve", "").lines()) if (r.none { it in '\u0600'..'\u06FF' } && (trHarf.containsMatchIn(r) || trSoz.containsMatchIn(r))) kalan += "$ad: ${r.take(160)}" }
             if (v is android.widget.TextView) { bak(v.text); bak(v.hint) }; bak(v.contentDescription); if (v is ViewGroup) for (i in 0 until v.childCount) gez(v.getChildAt(i), ad) }
         fun <T : Activity> ac(c: Class<T>, ad: String, cek: Boolean = false, i: Intent = Intent()): T? = try { val a = Robolectric.buildActivity(c, i).setup().get(); idle(400); gez(a.window.decorView, ad); if (cek) shot(a, "en_$ad"); a } catch (x: Throwable) { hata += "$ad: $x"; null }
         try {

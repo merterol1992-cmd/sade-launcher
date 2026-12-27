@@ -17,7 +17,7 @@ Niyetler	Intentions
 Açılışların %{0}'i boş vakit içindi. Bu uygulamalar için günlük limit düşünebilirsin.	{0}% of openings were for free time. You could consider a daily limit for these apps.
 {0} / 7 gün{1}	{0} / 7 days{1}
 {0} / {1} gün	{0} / {1} days
-{0} kişi · {1} bekliyor	{0} people · {1} waiting
+{0} kişi · {1} bekliyor	{0} person · {1} waiting|{0} people · {1} waiting
 {0} fikir ayıklanmayı bekliyor	{0} ideas waiting to be sorted
 Niyet tutuldu	Intention kept
 · {0} kısmen	· {0} partly

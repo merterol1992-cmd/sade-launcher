@@ -22,7 +22,7 @@ Bekleme ekranında {0} kez vazgeçtin	You walked away {0} time at the pause scre
 , ~{0} dk kazandın	, and saved ~{0} min
 Engel ekranına {0} kez geldin; el alışkanlıkla uzanıyor.	You reached the block screen {0} times; your hand reaches out of habit.
 {0} kez hakkını zikir ya da Kur'anla kazandın.	You earned time {0} times with dhikr or Qur'an.
-{0} kez "acil" dedin; gerçekten acil miydi, bir düşün.	You said "urgent" {0} times; think about whether it really was.
+{0} kez "acil" dedin; gerçekten acil miydi, bir düşün.	You said "urgent" {0} time; think about whether it really was.|You said "urgent" {0} times; think about whether it really was.
 DÜN GECE	LAST NIGHT
 Dün gece bu saatte hâlâ dikkat dağıtıcılardaydın. Geç yatmak sabah namazını ve günü zorlaştırıyor. Bu gece biraz daha erken?	Last night you were still on distractions at this hour. Going to bed late makes Fajr and the day harder. A little earlier tonight?
 Beş vakit tam. Allah kabul etsin.	All five prayers complete. May Allah accept them.
@@ -42,7 +42,7 @@ yapılmadı	not done
 Yapmadım	I didn't
 Gece {0}:00'te hâlâ telefondaydın. Geç yatınca sabah namazı zorlaşır, gün yorgun başlar. Bu gece telefonu yatak odası dışında şarj etmeyi dene.	You were still on the phone at {0}:00 at night. Going to bed late makes Fajr harder and the day starts tired. Try charging the phone outside the bedroom tonight.
 Sosyal medyada {0} geçirdin. Bu, haftada {1} eder; bir kitabı bitirecek kadar vakit. Yarın yarısına indirelim mi?	You spent {0} on social media. That makes {1} a week, enough to finish a book. Shall we halve it tomorrow?
-{0} kısa video, dikkatini küçük parçalara böler; uzun bir işe odaklanmak zorlaşır. Kısa videoları serbest saatine bırak.	{0} short videos split your attention into small pieces; focusing on a long task gets harder. Leave short videos for your free hour.
+{0} kısa video, dikkatini küçük parçalara böler; uzun bir işe odaklanmak zorlaşır. Kısa videoları serbest saatine bırak.	{0} short video splits your attention into small pieces; focusing on a long task gets harder. Leave short videos for your free hour.|{0} short videos split your attention into small pieces; focusing on a long task gets harder. Leave short videos for your free hour.
 Sabah namazı kaçtıysa sebebi çoğu zaman gece. Yatışı yarım saat öne almak, sabahı kurtarır.	If you missed Fajr, the reason is usually the night. Moving bedtime half an hour earlier saves the morning.
 Kur'an'a günün başında, telefonu açmadan önce bir sayfayla başlamak en kolay yol. Ahiret Yolu kilidi bunu senin için tutabilir.	The easiest way with the Qur'an is one page at the start of the day, before you open the phone. The My Akhirah Path lock can hold this for you.
 {0} kez vazgeçmen gösteriyor ki irade orada; sadece biraz destek gerekiyor. Bekleme ekranı bu yüzden var.	Walking away {0} times shows the willpower is there; it only needs a little support. That's what the pause screen is for.

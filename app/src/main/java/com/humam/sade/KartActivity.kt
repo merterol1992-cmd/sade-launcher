@@ -256,7 +256,7 @@ class KartActivity : BaseActivity() {
         q("Hepsi", true); q("Hiçbiri", false)
         box.addView(quick); box.addView(sum)
         for (x in act) box.addView(android.widget.CheckBox(this).apply {
-            text = "${x.name}  ·  ${x.cards.size}"; textSize = 16f; setTextColor(Look.fg); isChecked = x in sel
+            text = Dil.t("${x.name}  ·  ${x.cards.size}"); textSize = 16f; setTextColor(Look.fg); isChecked = x in sel
             buttonTintList = android.content.res.ColorStateList.valueOf(KartPage.tone(x)); setPadding(dp(6), dp(10), 0, dp(10))
             setOnCheckedChangeListener { _, v -> if (v) sel += x else sel -= x; upd() }
             checks += this

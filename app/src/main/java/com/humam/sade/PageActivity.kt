@@ -91,7 +91,7 @@ abstract class PageActivity : BaseActivity() {
 
     protected fun toggle(text: String, value: Boolean, onChange: (Boolean) -> Unit): Switch {
         val s = Switch(this).apply {
-            this.text = text
+            this.text = Dil.c(text)
             textSize = 16f * Look.scale
             setTextColor(Look.fg)
             typeface = Look.font

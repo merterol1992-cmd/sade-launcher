@@ -1,7 +1,7 @@
 Dosyada Sadece Telefon imzası yok (başka bir .zip ya da yarım kalmış yedek olabilir).	The file has no Sadece Telefon signature (it may be another .zip or an unfinished backup).
 Dosyada ne ayar ne kitap var.	The file has neither settings nor books.
 yedek okunamadı	the backup couldn't be read
-· {0} gün kayıt	· {0} days of records
+· {0} gün kayıt	· {0} day of records|· {0} days of records
 · bu kurulum	· this installation
 · önceki kurulum	· earlier installation
 Kitaplar en son:	Books last:

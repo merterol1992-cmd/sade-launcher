@@ -146,7 +146,7 @@ object Hedef {
     fun komut(t: Taslak = Taslak()): String {
         val d = komutDallari(); val dk = SURE[t.sure.coerceIn(0, 3)]
         val simdi = GUNLUK.filter { Yol.on(it.value) }.map { (ad, k) -> "- $ad: günde ${simdiki(k)} sayfa; son 14 günde ${(1..14).count { Yol.met(k, Yol.day(Yol.dayKey(it))) == true }} gün tuttu" } +
-            (if (Yol.on("zikir")) listOf("- Zikir: " + Yol.zikirItems().joinToString(", ") { "${it.first} ${it.second}" }) else emptyList())
+            (if (Yol.on("zikir")) listOf("- Zikir: " + Yol.zikirItems().joinToString(", ") { "${Dil.t(it.first)} ${it.second}" }) else emptyList())
         if (Dil.ceviri) komutDil(d, dk, t, simdi)?.let { return it }
         return """Sen, insanı tanıyan, sabırlı bir planlama danışmanısın. Benim için ${yil()} hedeflerimi güne indiren, gerçekten tutabileceğim bir plan kur.
 

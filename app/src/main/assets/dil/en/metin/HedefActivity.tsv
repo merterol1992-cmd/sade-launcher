@@ -13,12 +13,12 @@ Hatırlatma olmasın	No reminder
 Güne indir	Break it down to days
 Bu yıl kitap	Books this year
 Bir kitap, sayfa	Pages in one book
-Hafta içi {0}, hafta sonu {1} sayfa.	{0} pages on weekdays, {1} at weekends.
-{0} hafta pay kalır.	{0} weeks to spare.
-Günlük kitap hedefim olsun: {0} sayfa	Make this my daily book goal: {0} pages
+Hafta içi {0}, hafta sonu {1} sayfa.	{0} page on weekdays, {1} at weekends.|{0} pages on weekdays, {1} at weekends.
+{0} hafta pay kalır.	{0} week to spare.|{0} weeks to spare.
+Günlük kitap hedefim olsun: {0} sayfa	Make this my daily book goal: {0} page|Make this my daily book goal: {0} pages
 Bu yıl hatim	Khatms this year
-Hafta içi {0}, hafta sonu {1} sayfa Kur'an.	{0} pages of Qur'an on weekdays, {1} at weekends.
-Günlük Kur'an hedefim olsun: {0} sayfa	Make this my daily Qur'an goal: {0} pages
+Hafta içi {0}, hafta sonu {1} sayfa Kur'an.	{0} page of Qur'an on weekdays, {1} at weekends.|{0} pages of Qur'an on weekdays, {1} at weekends.
+Günlük Kur'an hedefim olsun: {0} sayfa	Make this my daily Qur'an goal: {0} page|Make this my daily Qur'an goal: {0} pages
 Yıl	Year
 Bu ay	This month
 ör. {0}	e.g. {0}
