@@ -27,3 +27,12 @@
 - İçindekiler (bölüm listesi): Android'in PDF altyapısı vermiyor, dosyadan ayrıca okunmalı.
 - Metin mushafında da parmakla sayfa çevirme.
 - Sesli okuma (telefonun kendi ses motoruyla).
+
+## Dil sistemi (1.3.x)
+- Yeni dil: `assets/dil/<kod>/` klasörü (metin/*.tsv, sure.txt, meal.txt, arapca.txt, plan.txt, kartlar/), `Dil.DILLER`'e bir satır, `res/values-<kod>/strings.xml`. Eksikler: `DIL=de python3 tools/dil.py eksik <Dosya>`.
+- Yeni Türkçe metin eklenince İngilizcesi de yazılır; yoksa derleme durur ("Dil denetimi").
+- [ ] İngilizce meal: QuranEnc.com'daki resmî Rowwad dosyasıyla değiştir (şimdiki kopyada cümle sonu noktaları eksik, sürümü belirsiz). Mağazada İngilizce açılmadan önce.
+- [ ] İngilizce ayet anlamları, hadis ve duaları bilen birine okut.
+- [ ] Namaz vakitleri Diyanet hesabıyla; yurt dışı için hesap yöntemi seçimi yok.
+## Konuşulacak
+- Akıllı planlamanın sadeleşmesi, kısa video hakkının süreden hesaplanması, gün sonu özeti, Ahiret Yolum gün sonu (bahçe).

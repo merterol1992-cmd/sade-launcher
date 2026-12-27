@@ -53,3 +53,11 @@ suresi
 Surah {0}
  suresi
  sûresi
+kuran,quran,prayer,athan,adhan,namaz,ezan,diyanet,hadis,zikir,islam,mushaf,tesbih,hasenat,kible,dua,muslim,hafiz,cevsen,ilahi
+amazon,ebay,etsy,walmart,trendyol,hepsiburada,n11,shopping,mshop,getir,yemeksepeti,migros,a101,bim,sok,letgo,sahibinden,dolap,gratis,temu,shein,aliexpress,ciceksepeti,ikea,lcw,defacto,watsons,market,pazarama,koton,boyner,arabam,emlak,hepsiemlak
+lyft,transit,citymapper,harita,.maps,waze,navigasyon,yandex,uber,bitaksi,marti,airlines,pegasus,obilet,enuygun,istanbulkart,trafi,moovit,tcdd,iett,mobiett,otobus,ucak,booking,airbnb,ispark,opet,shell,scooter,binbin
+school,learn,duolingo,eba,kitap,kindle,sozluk,dictionary,translate,ceviri,classroom,udemy,khan,okul,ders,sinav,quizlet,anki,storytel,audible,books,reader,matematik,photomath,ogren,universite,obs
+kamera,camera,gallery,galeri,photos,fotograf,snapseed,lightroom,capcut,inshot,picsart,remini,vsco,collage
+spotify,music,muzik,podcast,vlc,tod,exxen,gain,tabii,blutv,puhu,mxtech,player,radyo,radio,deezer,shazam,soundcloud,hbo,mubi,tv
+health,saglik,fitness,strava,adim,diyet,yazio,kalori,eczane,hastane,sleep,uyku,spor,mackolik,sahadan,workout
+word,excel,powerpoint,office,docs,sheets,slides,drive,dropbox,notion,keep,takvim,calendar,trello,slack,acrobat,pdf,wps,canva,notlar,notes,outlook,gmail,mail,email,evernote,camscanner,scanner,linkedin,teams,zoom,meet,chatwork,authenticator,arduino,github
