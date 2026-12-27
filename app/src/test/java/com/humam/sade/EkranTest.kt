@@ -36,6 +36,13 @@ class EkranTest : DbTestBase() {
         File("build/ekran").apply { mkdirs() }.resolve("$name.jpg").outputStream().use { k.compress(Bitmap.CompressFormat.JPEG, 78, it) }
     }
 
+    /** Bahçe: beş vakit ve evreler, yazısız */
+    @Test fun bahceManzara() {
+        prepare(); Yol.init(ctx); val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val b = BahceView(a); a.setContentView(b); idle(300); val g = BahceView::class.java.getDeclaredField("gecisAt").apply { isAccessible = true }
+        fun ciz(ad: String, v: Int, h: BahceHal, n: Int, ara: Int = 0) { b.hal = h; b.goster(v); b.bitkiler(if (n == 0) emptyList() else List(14) { Bitki(n + it % 3, if (ara == 0) it % 5 / 4 else ara, ara == 0) }); idle(60); g.setLong(b, 0L); shot(a, "manzara_$ad") }
+        val tam = BahceHal(120, 30); for (v in 0..4) ciz("$v", v, tam, 46); assertTrue("çiçeğe dokunulur", b.bul(b.width * 236f / 400, b.height - (860 - 716f) * b.height / 860) != null)
+        var h = BahceHal(); ciz("g0", 2, h, 0); repeat(3) { h = h.gec(true) }; ciz("g3", 1, h, 3); repeat(12) { h = h.gec(true) }; ciz("g15", 3, h, 15); h = tam; repeat(6) { h = h.gec(false) }; ciz("b6", 2, h, 46, 6); repeat(5) { h = h.gec(false) }; ciz("b11", 0, h, 46, 11)
+    }
     /** Yol ve bahçe: beş vakit, kapı, avlu, yolum ve bütün kapılar çizilir */
     @Test fun yolVeBahce() {
         prepare(); Yol.init(ctx); Db.setFlagStr("fidan", "${Db.today()}|46"); Db.setFlagStr("bitki", "${Db.today()}|46,0;46,0;30,2;12,5;40,0;44,0;25,0;10,0;3,9;22,1;0,0;8,4;5,0;15,0"); Yol.edit { it.put("f0", true); it.put("f1", true); it.put("dua", true); it.put("z0", 9); it.put("kuran", 1) }
@@ -60,6 +67,8 @@ class EkranTest : DbTestBase() {
                 val sat = de("Bu hâlin duası  ›"); de("Başka ayet")!!.performClick(); idle(900); assertTrue("yalnız ayet değişir, sayfa yeniden kurulmaz", de("Bu hâlin duası  ›") === sat); de("Hadis")!!.performClick(); idle(900); assertTrue(de("Bu hâlin duası  ›") === sat); shot(h.get(), "huzur_hal_hadis") }
             h.pause().stop().destroy()
         }
+        val ay = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "yol")).setup().get(); idle(300); shot(ay, "ayar_yol"); assertTrue(findText(ay.window.decorView, "Baştan başla") != null); Bahce.bastan()
+        val ay2 = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "yol")).setup().get(); idle(300); assertTrue(findText(ay2.window.decorView, "Bahçemi geri getir") != null && findText(ay2.window.decorView, "Baştan başla") == null); assertTrue(Bahce.geriAl()); assertTrue(Bahce.hal().a >= 46)
         val hd = Robolectric.buildActivity(HedefActivity::class.java).setup().get(); idle(600); shot(hd, "hedef"); findText(hd.window.decorView, "Ailem")!!.let { (it.parent as View).performClick() }; idle(300); val sv = findView(hd.window.decorView) { it is android.widget.ScrollView } as android.widget.ScrollView; sv.scrollTo(0, 900); idle(100); shot(hd, "hedef2")
         val ky = Robolectric.buildActivity(KayitActivity::class.java).setup().get(); idle(300); assertTrue(findText(ky.window.decorView, "Ahiret Yolum") != null)
         // klasik sayfaya dönüş

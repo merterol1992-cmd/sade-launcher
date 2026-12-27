@@ -248,7 +248,7 @@ class HuzurActivity : BaseActivity() {
         bayrak("Günün işini hatırlat", "Girişte tek iş: hadisin, Arapça ifaden, zikrin… Vaktin namazı bekliyorsa önce o sorulur", "yvIs")
         bayrak("Haftalık öneri", "Planına sırası gelince tek adım", "yvOneri")
         bayrak("Gün sonu", "Yatsıdan sonra bahçende bugün açanlar", "gsBahce")
-        bayrak("Günün çiçekleri", "Yaptıkça açan çiçekler, kuşlar, dere", "yvCicek")
+        bayrak("Günün çiçekleri", "Yaptıkça büyüyen bahçe; kapalıysa sakin bir manzara durur", "yvCicek")
         c.cizgi(); c.addView(hz("Alttaki simgeler (en çok yedi)", 15.5f, Hz.ALTIN).apply { setPadding(0, dp(24), 0, dp(6)) })
         val sec = Avlu.simgeler()
         for ((k, ad) in Avlu.SIMGE) if (k != "diger") anahtar(ad, "", k in sec) { if (k in sec) Avlu.simgeYaz(sec - k) else if (sec.size >= 7) { toast("En çok yedi. Önce birini kapat"); return@anahtar } else Avlu.simgeYaz(Avlu.SIMGE.keys.filter { it in sec || it == k }); duzen() }

@@ -108,7 +108,7 @@ class TourActivity : BaseActivity() {
             listOf("Kilitli görev" to "Ahiret Yolum'dan bir maddeyi seç: o bitmeden sosyal medya açılmaz.",
                 "Hatırlatma" to "Saatli görev, istersen alarm.",
                 "Fikir kutusu" to "Aklına geleni tek dokunuşla yakala; sonra ayıkla.")),
-        Sec("☾", "Ahiret Yolum", "Günün ekseni namaz.", "Girişte bir ayet karşılar, sonra bahçen açılır. Yaptıkça çiçek açar; kaçırınca hiçbir şey solmaz.",
+        Sec("☾", "Ahiret Yolum", "Günün ekseni namaz.", "Girişte bir ayet karşılar, sonra bahçen açılır. Yaptıkça büyür; ara verince dinlenir, dönünce toparlanır.",
             listOf(M.Title("Ne hâldeyim?"), M.Chips(listOf("Şükür dolu", "Yorgun", "Daralmış"), setOf(1)), M.Row("Yatsıyı kıldın mı?", "Kıldım", true), M.Chips(listOf("Düşün", "Yaz", "Dinle", "Hedefim")), M.Chips(listOf("Otur", "Dua", "Kur'an", "Diğer"))),
             listOf("Hâlin" to "Çarktan hâlini seç: ona uygun ayet, dua, zikir ve küçük bir iş gelir.",
                 "Boş yere dokun" to "Yazılar çekilir, bahçe kalır; ayetler yavaş yavaş geçer.",

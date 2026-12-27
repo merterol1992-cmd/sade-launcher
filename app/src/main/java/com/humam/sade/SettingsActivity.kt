@@ -1412,6 +1412,13 @@ class SettingsActivity : PageActivity() {
         navRowAction("Sayfa görünümü: " + if (Avlu.acik) "Yol ve bahçe" else "Klasik", "Kayıtların ikisinde de aynı; istediğin zaman değiştir") { choose("Sayfa görünümü", listOf("Yol ve bahçe", "Klasik (liste)")) { w -> Db.setFlag("yolKlasik", w == 1); recreate() } }
         navRowAction("Planı yeniden kur", if (Ahiret.done) "Birkaç soruyla sana göre plan" else "Henüz kurulmadı: birkaç soruyla başla") { startActivity(Intent(this, AhiretActivity::class.java)) }
 
+        section("Bahçe")
+        note("Ahiret Yolum'da yaptığın her amel bahçeyi büyütür. Bir iki gün ara verince yalnız çiçekler kapanır; ara uzarsa bahçe yavaşça geri çekilir, dönünce toparlanır.")
+        if (Bahce.geriAlinir) navRowAction("Bahçemi geri getir", "Baştan başlamadan önceki hâli; bir gün içinde") { if (Bahce.geriAl()) toast("Bahçen geri geldi"); recreate() }
+        else navRowAction("Baştan başla", "Yalnız bahçe sıfırlanır; kayıtların kalır") {
+            Pencere(this).setTitle("Bahçe baştan başlasın mı?").setMessage("Bahçen boş çayıra döner, çiçeklerin de ilk günden büyür.\n\nNamaz, kaza, Kur'an ve yazı kayıtlarına dokunulmaz.\n\nBir gün içinde buradan geri alabilirsin.")
+                .setNegativeButton("Vazgeç", null).setPositiveButton("Baştan başla") { _, _ -> Bahce.bastan(); toast("Bahçe baştan başladı"); recreate() }.show() }
+
         section("Parçalar")
         for ((k, t, sub) in Yol.PILLARS) {
             toggle(t, Yol.on(k)) { Yol.setFlag(k, it) }

@@ -493,7 +493,10 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
         footTv?.text = ft
         if (mode == 0) showMushaf(p, mark) else showList(p, mark)
         ribbonView(p)?.let { body?.addView(it) }
+        view.removeCallbacks(okudu); view.postDelayed(okudu, 20_000L)
     }
+    /** Sayfada yirmi saniye duran ayet okumuş sayılır: o gün bahçe için dolu gündür (sayfa hedefine eklenmez) */
+    private val okudu = Runnable { val r = android.graphics.Rect(); if (view.isShown && view.hasWindowFocus() && view.getGlobalVisibleRect(r) && r.width() > view.width / 2 && !Yol.day().optBoolean("ayet")) Yol.edit { it.put("ayet", true) } }
 
     // ================================================================ mushaf: sabit sayfa resmi
 

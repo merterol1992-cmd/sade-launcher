@@ -131,15 +131,36 @@ class HuzurTest : DbTestBase() {
         bosalt(); Db.setFlagStr("bitki", Yol.dayKey(3).let { "${it.take(4)}-${it.substring(4, 6)}-${it.drop(6)}" }.let { if (Db.today().contains("-")) it else it.replace("-", "") } + "|" + List(14) { if (it == 7) "30,0" else "0,0" }.joinToString(";"))
         val y = Bitki.liste()[7]!!; assertEquals(30, y.n); assertEquals(3, y.ara); Yol.setFlag("zikir", false); assertNull(Bitki.liste()[6]); Yol.setFlag("zikir", true); Db.setFlagStr("bitki", "")
     }
-    @Test fun bahceBuyurSolmaz() {
-        Yol.init(ctx); temiz(); Yol.init(ctx); Db.setFlagStr("fidan", "")
-        fun bosalt() { for (i in 0..59) Yol.edit(Yol.dayKey(i)) { o -> o.keys().asSequence().toList().forEach { o.remove(it) } } }
-        bosalt(); for (i in 1..10) Yol.edit(Yol.dayKey(i)) { it.put("dua", true) }
-        assertEquals(10, Avlu.bahceGun()); assertEquals("aynı gün değişmez", 10, Avlu.bahceGun())
-        bosalt(); Db.setFlagStr("fidan", Yol.dayKey(3).let { "${it.take(4)}-${it.substring(4, 6)}-${it.drop(6)}" } + "|10")
-        assertEquals("kaçan gün eksiltmez", 10, Avlu.bahceGun())
-        assertEquals(0, Avlu.cicek()); Yol.edit { it.put("dua", true); it.put("z0", 5); it.put("f0", true) }; assertEquals(3, Avlu.cicek())
-        assertFalse(Avlu.agirGecti()); for (i in 0..3) Yol.edit(Yol.dayKey(i)) { it.put("hal", "uzgun") }; assertTrue(Avlu.agirGecti())
+    /** Bahçenin kuralları: tasarımın gunGec tablosuyla aynı */
+    @Test fun bahceKurallari() {
+        var h = BahceHal(); repeat(30) { h = h.gec(true) }; assertEquals(BahceHal(30, 30, 0), h); assertEquals("ay sonunda dere tam", 1f, h.pot, .001f); assertEquals("başta dere yok", 0f, BahceHal(2).pot, .001f); assertTrue("üçüncü gün belirir", BahceHal(3).pot > .15f)
+        val iki = h.gec(false).gec(false); assertEquals("bir iki boş gün yalnız çiçekler", h.copy(bos = 2), iki)
+        val uc = iki.gec(false); assertEquals(29, uc.k); assertEquals(.8f, uc.su); assertEquals(1f, uc.yp); assertEquals(.5f, uc.my); assertEquals(2 / 3f, uc.fn, .001f); val bes = uc.gec(false).gec(false); assertEquals("beşinci gün fenerler sönük", 0f, bes.fn); assertEquals(.8f, bes.yp)
+        var on = bes; repeat(5) { on = on.gec(false) }; assertEquals(10, on.bos); assertEquals("onuncu gün dere kurur", 0f, on.su); assertEquals(0f, on.yp); assertEquals("dolu gün sayısı hiç azalmaz", 30, on.a); assertEquals("dalların boyu kalır", 1f, on.boy); var cok = on; repeat(80) { cok = cok.gec(false) }; assertEquals("temel kalır", 2, cok.k)
+        val d1 = on.gec(true); assertEquals(on.k + 1, d1.k); assertTrue("su sızar", d1.su >= .25f); assertEquals("ilk fener", 1 / 3f, d1.fn, .001f); val d3 = d1.gec(true).gec(true); assertEquals("yapraklar üç günde", 1f, d3.yp); assertEquals(1f, d3.fn, .001f); var d7 = d3; repeat(4) { d7 = d7.gec(true) }; assertEquals("su bir haftada", 1f, d7.su, .02f); assertEquals(1f, d7.my, .001f)
+        repeat(200) { d7 = d7.gec(true) }; assertEquals(120, d7.a); assertEquals(30, d7.k); assertEquals(on, BahceHal.oku(on.yaz())); assertNull(BahceHal.oku("bozuk"))
+    }
+    /** Kayıtlardan bahçeye: eski sayaç geçer, boş gün bitmeden sayılmaz, dün sonradan işaretlenirse görür, baştan başlama yalnız bahçeyi siler */
+    @Test fun bahceKaydi() {
+        Yol.init(ctx); temiz(); Yol.init(ctx); fun sil() { for (k in listOf("fidan", "bahce", "bahceEski", "bitki")) Db.setFlagStr(k, "") }
+        fun bosalt() { for (i in -1..70) Yol.edit(Yol.dayKey(i)) { o -> o.keys().asSequence().toList().forEach { o.remove(it) } } }
+        sil(); bosalt(); assertEquals(BahceHal(), Bahce.hal())
+        sil(); Db.setFlagStr("fidan", "${Db.today()}|46"); assertEquals("eski dolu günler geçer", BahceHal(46, 30), Bahce.hal())
+        sil(); for (i in 1..10) Yol.edit(Yol.dayKey(i)) { it.put("dua", true) }; assertEquals(BahceHal(10, 10), Bahce.hal()); assertEquals("aynı gün değişmez", Bahce.hal(), Bahce.hal())
+        Yol.edit { it.put("hal", "yorgun") }; assertEquals("hâl seçmek de sayılır", 11, Bahce.hal().a); Yol.edit { it.remove("hal"); it.put("q0", true); it.put("m1", true); it.put("niyet", "x") }; assertEquals("kendiliğinden yazılan sayılmaz", 10, Bahce.hal().a)
+        // dört gün önce kaydedildi, sonra hiç girilmedi: üç tam boş gün geçti
+        bosalt(); Db.setFlagStr("bahce", "${Yol.dayKey(3)}|${BahceHal(30, 30).yaz()}"); assertEquals(3, Bahce.hal().bos); assertEquals(29, Bahce.hal().k)
+        Yol.edit(Yol.dayKey(1)) { it.put("f0", true) }; assertEquals("dün sonradan işaretlendi", 0, Bahce.hal().bos); assertEquals(31, Bahce.hal().a)
+        Db.setFlagStr("bahce", "${Yol.dayKey(-2)}|${BahceHal(12, 12).yaz()}"); assertEquals("saat geri alınınca bozulmaz", BahceHal(12, 12), Bahce.hal())
+        // baştan başla ve geri al
+        bosalt(); for (i in 1..5) Yol.edit(Yol.dayKey(i)) { it.put("f1", true); it.put("dua", true) }; sil(); val once = Bahce.hal(); val cicek = Bitki.liste().map { it?.n }; assertEquals(5, once.a); assertEquals(5, cicek[1])
+        Bahce.bastan(); assertEquals(BahceHal(), Bahce.hal()); assertTrue(Bitki.liste().all { it == null }); assertTrue("ana kayıt durur", Yol.day(Yol.dayKey(2)).optBoolean("f1")); assertTrue(Bahce.geriAlinir)
+        Yol.edit { it.put("dua", true) }; assertEquals(1, Bahce.hal().a); assertEquals(1, Bitki.liste()[7]!!.n); assertTrue(Bahce.geriAl()); assertEquals("aradaki gün de sayılır", 6, Bahce.hal().a); assertEquals(6, Bitki.liste()[7]!!.n); assertFalse(Bahce.geriAlinir); assertFalse(Bahce.geriAl())
+        // yarım mazeretli gün: her vakit kendi işaretiyle korunur
+        sil(); bosalt(); Yol.setFlag("namaz", true); Yol.setFlag("kuran", true); for (g in 2..6) Yol.edit(Yol.dayKey(g)) { for (i in 0..4) it.put("f$i", true); it.put("kuran", 1) }; Yol.edit(Yol.dayKey(1)) { it.put("f0", true); it.put("m2", true); it.put("m3", true); it.put("m4", true) }
+        val l = Bitki.liste(); assertEquals("mazeretli vakit açık kalır", listOf(0, 1, 0, 0, 0), (0..4).map { l[it]!!.ara }); assertEquals("Kur'an yarım günde bugünkü gibi", 1, l[5]!!.ara); Yol.edit(Yol.dayKey(1)) { it.put("m0", true); it.put("m1", true); it.remove("f0") }; Db.setFlagStr("bitki", ""); assertTrue((0..5).all { Bitki.liste()[it]!!.ara == 0 })
+        bosalt(); sil(); assertEquals(0, Avlu.cicek()); Yol.edit { it.put("dua", true); it.put("z0", 5); it.put("f0", true) }; assertEquals(3, Avlu.cicek())
+        assertFalse(Avlu.agirGecti()); for (i in 0..3) Yol.edit(Yol.dayKey(i)) { it.put("hal", "uzgun") }; assertTrue(Avlu.agirGecti()); sil(); bosalt()
     }
     @Test fun eskiYedekler() {
         fun e(a: String, t: Long) = Backup.Eski(android.net.Uri.EMPTY, a, 1, t)

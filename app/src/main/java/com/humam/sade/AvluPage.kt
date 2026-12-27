@@ -73,18 +73,9 @@ object Avlu {
         val c = Calendar.getInstance(); return vakitNo(c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE), t) }
     fun vakitNo(m: Int, t: IntArray): Int? = when { m < t[0] || m >= t[5] -> 4; m < t[1] -> 0; m < t[2] -> null; m < t[3] -> 1; m < t[4] -> 2; else -> 3 }
 
-    /** Bahçeyi besleyen günler: O'nu andığın her gün. Günde bir hesaplanır, hiç azalmaz; beş günde bir fidan */
-    fun bahceGun(): Int {
-        val v = Db.flagStr("fidan").split('|'); if (v.size == 2 && v[0] == Db.today()) return v[1].toIntOrNull() ?: 0
-        val eski = v.getOrNull(1)?.toIntOrNull()
-        // ilk kez: son iki ay sayılır; sonra her yeni güne girişte, en son sayılandan beri dolu geçen günler eklenir
-        val m = if (eski == null) (1..59).count { cicek(Yol.day(Yol.dayKey(it))) > 0 }
-            else { var n = eski; for (i in 1..59) { if (Yol.dayKey(i) < v[0].replace("-", "")) break; if (cicek(Yol.day(Yol.dayKey(i))) > 0) n++ }; n }
-        Db.setFlagStr("fidan", "${Db.today()}|$m"); return m
-    }
     /** O gün yapılanlar; sayı olarak hiçbir yerde yazmaz */
     fun cicek(o: org.json.JSONObject = Yol.day()): Int = Bitki.AD.indices.count { Bitki.yapti(it, o) }
-    fun donat(b: BahceView, canlandir: Boolean = false) { val g = bahceGun(); val c = Db.flag("yvCicek", true); b.gun = if (c) g else 0; b.fidan = g / 5; b.bitkiler(if (c) Bitki.liste() else emptyList(), canlandir) }
+    fun donat(b: BahceView, canlandir: Boolean = false) { val c = Db.flag("yvCicek", true); b.hal = if (c) Bahce.hal() else BahceHal.SAKIN; b.bitkiler(if (c) Bitki.liste() else emptyList(), canlandir) }
     private val AGIR = setOf("daralmis", "huzursuz", "uzgun", "kaygili", "yalniz", "pisman")
     fun halYaz(k: String) { Yol.edit { it.put("hal", k) } }
     /** Son yedi günün en az dördü ağır geçtiyse yalnız ayet göstermek yetmez: birine açılması da önerilir */
@@ -120,7 +111,7 @@ object Avlu {
 class AvluPage(private val a: Activity) : YolSayfa {
     private val bahce = BahceView(a)
     private val icerik = FrameLayout(a)
-    private val gecen = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(a.dp(30), a.dp(40), a.dp(30), a.dp(290)); alpha = 0f }
+    private val gecen = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(26), a.dp(58), a.dp(26), a.dp(20)); alpha = 0f }
     private val kok = object : FrameLayout(a) {
         // her dokunuş bekleme süresini baştan başlatır
         override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked != MotionEvent.ACTION_MOVE) { bahce.uyan(); zamanla() }; return super.dispatchTouchEvent(e) }
@@ -137,7 +128,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
     private var soruV = -1; private var soruAt = 0L; private var elleSor = false
 
     override fun holdsTouch(rawX: Float, rawY: Float) = false
-    init { cicekDokun() }
+    init { cicekDokun(); bahce.yazi(true, 0) }
     /** Çiçeğe dokununca hangi amelin olduğu söylenir */
     @android.annotation.SuppressLint("ClickableViewAccessibility") private fun cicekDokun() { bahce.setOnTouchListener { _, e -> val i = bahce.bul(e.x, e.y)
         if (e.actionMasked == MotionEvent.ACTION_UP && i != null && e.eventTime - e.downTime < 400) { a.buzz(); Bitki.liste().getOrNull(i)?.let { a.toast(Bitki.soz(i, it)) } }; i != null } }
@@ -238,9 +229,11 @@ class AvluPage(private val a: Activity) : YolSayfa {
         icerik.animate().alpha(0f).setDuration(900).withEndAction { if (ort != null) icerik.visibility = View.INVISIBLE }.start()
         ort = View(a).apply { contentDescription = Dil.c("Yazıları geri getir"); setOnClickListener { a.buzz(); yaziGel(true) } }.also { kok.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         gecenNo = (System.currentTimeMillis() / 60_000L % 100_000L).toInt(); gecenBas = System.currentTimeMillis()
-        if (Avlu.ayetGecer) kok.postDelayed(sonraki, 1_200L)
+        // önce bahçe kendi aydınlığında görünür; ayet gelirken gök yeniden koyulaşır
+        bahce.yazi(false, 1_400); if (Avlu.ayetGecer) kok.postDelayed(sonraki, 5_000L)
     }
     private fun yaziGel(yavas: Boolean) {
+        bahce.yazi(true, if (yavas) 700 else 0)
         ort?.let { kok.removeView(it) }; ort = null; kok.removeCallbacks(sonraki); gecen.animate().cancel(); gecen.animate().alpha(0f).setDuration(300).start()
         icerik.animate().cancel(); icerik.visibility = View.VISIBLE; if (yavas) belir(icerik, 500) else icerik.alpha = 1f; zamanla()
     }
@@ -253,7 +246,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
             if (gecen.alpha > .5f && System.currentTimeMillis() - gecenBas > 180_000L) return
             gecen.animate().cancel(); gecen.animate().alpha(0f).setDuration(if (gecen.alpha > 0f) 1_500 else 0).withEndAction {
                 if (ort == null) return@withEndAction
-                val x = Huzur.gecen(gecenNo++, Avlu.agirGun()); gecen.removeAllViews()
+                val x = Huzur.gecen(gecenNo++, Avlu.agirGun()); gecen.removeAllViews(); bahce.yazi(true, 1_600)
                 gecen.addView(golge(a.hzAr(x.ar, boyAr(x.ar, 29f))).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
                 gecen.addView(golge(a.hz(x.meal, 21f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(8), 0, a.dp(5)) }, LinearLayout.LayoutParams(-1, -2))
                 gecen.addView(golge(a.hz("${x.kaynak} · meâlen", 13f, Hz.INK)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
@@ -296,7 +289,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         if (!Yol.on("namaz")) return
         val i = Avlu.vakitNo() ?: return; val o = Yol.day()
         if (!Ahiret.vakitOn(i) || o.optBoolean("m$i") || o.optBoolean("f$i")) return
-        val yer = FrameLayout(a); c.addView(yer, LinearLayout.LayoutParams(-1, -2))
+        val yer = FrameLayout(a).apply { setPadding(a.dp(16), 0, a.dp(5), 0); background = GradientDrawable().apply { cornerRadius = a.dp(20).toFloat(); setColor(0xA60A161E.toInt()); setStroke(a.dp(1), Hz.KENAR) } }; c.addView(yer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(6); bottomMargin = a.dp(6) })
         fun soru() { yer.removeAllViews(); val k = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; yer.addView(k)
             satirli(k, "${listOf("Sabahı", "Öğleyi", "İkindiyi", "Akşamı", "Yatsıyı")[i]} kıldın mı?", null, "Kıldım" to {
                 val d = Yol.day(); if (d.optBoolean("q$i")) Yol.unKaza(Yol.dayKey(), i) else if (!d.optBoolean("f$i")) Yol.toggle("f$i"); Koc.markPrayed()
@@ -318,11 +311,11 @@ class AvluPage(private val a: Activity) : YolSayfa {
         // ağır geçen günlerde uyaran değil, yatıştıran ayet karşılar
         val l = if (Avlu.agirGun()) Huzur.GECEN else Huzur.KAPI
         val ay = l[no % l.size]; var i = 0; val adim = 1
-        val ic = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(24), a.dp(64), a.dp(24), a.dp(30)) }
+        val ic = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(a.dp(26), a.dp(58), a.dp(26), a.dp(20)) }
         fun ciz(n: Int) {
             ic.removeAllViews(); val x = ay
             if (n < 2) ic.addView(golge(a.hzAr(x.ar, boyAr(x.ar, 36f))).apply { gravity = Gravity.CENTER })
-            ic.addView(golge(a.hz(if (n < 2) x.meal else Hedef.cumle.ifEmpty { "${Hedef.yil()} senesinde nasıl bir kul olmak istiyorsun?" }, 26f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(14), 0, a.dp(12)) })
+            ic.addView(golge(a.hz(if (n < 2) x.meal else Hedef.cumle.ifEmpty { "${Hedef.yil()} senesinde nasıl bir kul olmak istiyorsun?" }, 26f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(8), 0, a.dp(8)) })
             ic.addView(golge(a.hz(if (n < 2) x.kaynak + " · meâlen" else if (Hedef.cumle.isEmpty()) "\"Bu yılki hedefim\" sayfasında yazabilirsin" else "Kendi sözün", 14f, Hz.INK)).apply { gravity = Gravity.CENTER })
         }
         val o = FrameLayout(a).apply { isClickable = true; addView(ic, FrameLayout.LayoutParams(-1, -1)); contentDescription = Dil.c("Kapı") }
