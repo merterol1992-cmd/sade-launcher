@@ -35,4 +35,4 @@
 - [ ] İngilizce ayet anlamları, hadis ve duaları bilen birine okut.
 - [ ] Namaz vakitleri Diyanet hesabıyla; yurt dışı için hesap yöntemi seçimi yok.
 ## Konuşulacak
-- Akıllı planlamanın sadeleşmesi, kısa video hakkının süreden hesaplanması, gün sonu özeti, Ahiret Yolum gün sonu (bahçe).
+- Akıllı planlamanın sadeleşmesi (üç soru), uykuya kademeli geçiş, vardiyalıda gün başlangıcı. Reels süresi, gün sonu ve bahçe 1.3.6x'te geldi.

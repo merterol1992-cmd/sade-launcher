@@ -881,7 +881,7 @@ class EkranTest : DbTestBase() {
             // kurulum ve akıllı planlama adımları
             for ((c, ad, alanAd) in listOf(Triple(SetupActivity::class.java, "kurulum", "steps"), Triple(SmartActivity::class.java, "akilli", "pages"))) { val a = ac(c as Class<out Activity>, ad + "_a") ?: continue
                 val n = runCatching { ((c.getDeclaredField(alanAd).apply { isAccessible = true }.get(a)) as Collection<*>).size }.getOrDefault(0); val ix = c.getDeclaredField("idx").apply { isAccessible = true }; val r = c.getDeclaredMethod("render").apply { isAccessible = true }
-                for (i in 0 until n) runCatching { ix.setInt(a, i); r.invoke(a); idle(300); gez(a.window.decorView, "$ad$i"); if (i % 4 == 1) shot(a, "en_$ad$i") } }
+                for (i in 0 until n) runCatching { ix.setInt(a, i); r.invoke(a); idle(300); gez(a.window.decorView, "$ad$i"); if (i % 4 == 1 || i == 4) shot(a, "en_$ad$i") } }
             // hazır desteler, komutlar
             for ((k, _) in Kart.READY) { val d = Kart.buildReady(ctx, k); for (c in d.cards) for (t in listOf(c.f, c.b, c.src, c.okunus) + c.words.map { it.second }) Dil.t(t).let { x -> x.lines().forEach { r -> if (r.none { it in '\u0600'..'\u06FF' } && trHarf.containsMatchIn(r)) kalan += "deste $k: $r" } } }
             val komut = listOf(Kart.prompt(Kart.GENEL, "photosynthesis", 20, 3), Kart.prompt(Kart.HADIS, "patience", 10), Kart.prompt(Kart.ARAPCA, "greetings", 10, 0, listOf("a", "b"))) + Liste.ALL.map { Liste.prompt(it, "patience", 12) } + Dua.prompt("my exam", setOf(0, 2), 1) + Hedef.komut()
