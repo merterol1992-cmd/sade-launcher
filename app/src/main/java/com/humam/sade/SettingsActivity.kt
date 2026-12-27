@@ -571,7 +571,7 @@ class SettingsActivity : PageActivity() {
         section("Açıkken")
         guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
         note("Bugün ${Reels.toplam()} kısa video izledin. İzlerken üstte kaçıncı videoda olduğun kısa süre görünür.")
-        body.addView(label("Günlük kısa video sınırı  ›\n${KisaHak.durum()}", 17f).apply { setPadding(0, dp(12), 0, dp(12)); setLineSpacing(0f, 1.15f); setOnClickListener { buzz(); KisaHak.ayar(this@SettingsActivity) { recreate() } } })
+        action("Günlük kısa video sınırı  ›\n${KisaHak.durum()}", 18f, Look.accent) { KisaHak.ayar(this) { recreate() } }
         if (Medya.on) note("Medyacı olduğun için sayım hep açık.") else if (KisaHak.on) note("Günlük sınırın olduğu için sayım hep açık.") else guardedToggle("Kısa video uyarısı (Reels, Shorts)", Db.featReels) { Db.featReels = it; FocusService.poke() }
         note("Her zaman sayar; sayı sayaçta görünür. Odak saatinde ya da iş/ders oturumunda kısa videoya geçince uyarır, sürerse uygulamayı kapatıp bekleme ekranı açar. Ekranda yalnızca kaydırılan bölümün adı okunur; hiçbir şey kaydedilmez, cihazdan çıkmaz.")
         guardedToggle("Çıkıp dönünce yeniden beklet", Db.endOnLeave) { Db.endOnLeave = it }
