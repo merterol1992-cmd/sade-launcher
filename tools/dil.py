@@ -75,7 +75,7 @@ def oku_tsv():
         f = lambda x: sorted(set(re.findall(r'\{\d\}', x)))
         for alt in b.split('|'):
             if f(a) != f(alt): hata.append(f'{i}: yer tutucular uyuşmuyor: {a[:60]}')
-        if re.search(r'[çğıışÇĞİŞ]', re.sub(r"Kur'an|Âl-i|“.*?”", '', b)): hata.append(f'{i}: çeviride Türkçe harf: {b[:60]}')
+        if re.search(r'[çğıışÇĞİŞ]', re.sub(r"Kur'an|Âl-i|İDADER|Alibeyköy|“.*?”", '', b)): hata.append(f'{i}: çeviride Türkçe harf: {b[:60]}')
         d[oz(a)] = b
     return d, hata
 
@@ -84,7 +84,8 @@ if __name__ == '__main__':
     d, hata = oku_tsv(); kip = sys.argv[1] if len(sys.argv) > 1 else ''
     atla = {oz(l.rstrip('\n').replace('\\n', '\n')) for l in open(K + '/tools/dil-atla.txt', encoding='utf-8')}
     kucuk = lambda x: x.replace('I', 'ı').replace('İ', 'i').lower(); dk = {kucuk(x) for x in d}      # büyük/küçük harf farkını uygulama kendisi çözer
-    var = lambda t: kucuk(oz(t)) in dk or oz(t) in atla
+    var1 = lambda t: kucuk(oz(t)) in dk or oz(t) in atla or not gorunur(t)
+    var = lambda t: var1(t) or '|' in t and all(var1(x) for x in t.split('|'))
     fs = {os.path.basename(f)[:-3]: dosya(f) for f in sorted(glob.glob(SRC + '*.kt'))}
     if kip == 'eksik':
         for a in sys.argv[2:]:

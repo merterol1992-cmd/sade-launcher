@@ -1,0 +1,144 @@
+Toplam süre	Total time
+Telefon	Phone
+Günler grafiği	Chart of days
+Nereye gitti	Where it went
+Reels, Shorts	Reels, Shorts
+Uyku saatinde	During sleep hours
+Uygulamalara göre	By app
+En çok kullanılanlar	Most used
+Günün saatleri	Hours of the day
+Kilit açma ve açılışlar	Unlocks and openings
+Dikkat isteyenler	Worth a look
+Takas	Trade-off
+Bekleme ve plan	Pause and plan
+Esnetmeler	Extensions
+Niyetler ve iş uygulamaları	Intentions and work apps
+Ahiret Yolum istikrarı	My Akhirah Path consistency
+Öğrenme	Learning
+Bugünkü kartlar	Today's cards
+7 gün	7 days
+30 gün	30 days
+İşaret: göster ya da gizle. ≡ satırına basılı tutup kaydır: sırala.	Tick: show or hide. Press and hold a ≡ row and slide it to reorder.
+⚙: göstergenin dönemi, boyutu, türü.	⚙: period, size and type of the tile.
++  Gösterge ekle	+  Add a tile
+Varsayılana dön	Reset to default
+Varsayılana dönülsün mü?	Reset to default?
+Sıra ve görünürlük ilk hâline döner; eklediğin göstergeler kaldırılır.	Order and visibility return to how they began; tiles you added are removed.
+Dön	Reset
+· yarım	· half
+Boyut	Size
+Tam genişlik	Full width
+Yarım (yan yana iki tane)	Half (two side by side)
+{0} · hangi dönem?	{0} · which period?
+Dönem: {0}	Period: {0}
+Dönem	Period
+Boyut: yarım › tam yap	Size: half › make full
+Boyut: tam › yarım yap	Size: full › make half
+Başka bir göstergeyle değiştir	Replace with another tile
+Hangi gösterge?	Which tile?
+Yukarı al	Move up
+Aşağı al	Move down
+Ayarla (dönem, boyut, tür)	Settings (period, size, type)
+Gizlendi · Düzenle'den geri açılır	Hidden · bring it back from Edit
+kart bekliyor	cards due
+{0} bilemediklerim	{0} I didn't know
+%{0} az ↓	{0}% less ↓
+%{0} fazla ↑	{0}% more ↑
+aynı	the same
+önceki günlere göre	compared with earlier days
+%{0} oyalanma	{0}% distraction
+video · yaklaşık {0}	videos · about {0}
+gece · {0} giriş	night · {0} opening|night · {0} openings
+kilit açma	unlocks
+vazgeçme · {0} giriş	walked away · {0} openings
+· önceki {0}	· previously {0}
+hedefler tutuldu	goals kept
+kart tekrarı · {0} sayfa	cards reviewed · {0} pages
+{0} sayfa	{0} page|{0} pages
+oyalanmanın karşılığı (yaklaşık)	what the distraction cost (approx.)
+Bugün tekrar	Review today
+{0} kart	{0} card|{0} cards
+Bilemediklerim	The ones I didn't know
+Karışık çalış	Mixed study
+günde ortalama {0} · {1} günün verisi	{0} a day on average · data from {1} days
+Kıyas için en az bir günün daha verisi lazım.	At least one more day of data is needed to compare.
+Önceki {0} günün bu saatine göre	Compared with this hour over the previous {0} days
+Önceki {0} günün ortalamasına göre	Compared with the average of the previous {0} days
+Önceki haftaya	Previous week
+Önceki aya	Previous month
+{0} göre günlük ortalama	Daily average compared with: {0}
+Önceki {0} için yeterli veri yok. Bugün, önceki {1} günün bu saatine göre	Not enough data for the previous {0}. Today, compared with this hour over the previous {1} days
+Kıyas için yeterli veri yok.	Not enough data to compare.
+veri: {0} gün	data: {0} day|data: {0} days
+Son 8 gün	Last 8 days
+· bir güne dokun:	· tap a day:
+Kesikli çizgi: günlük ortalama.	Dashed line: daily average.
+Bir güne dokununca o gün açılır.	Tap a day to open it.
+En yoğun gün	Busiest day
+{0} video	{0} video|{0} videos
+Bu dönemde kısa video yok.	No short videos in this period.
+yaklaşık {0}	about {0}
+· günde {0} video	· {0} videos a day
+Günde kaç video	Videos per day
+Video başına	Per video
+İş için	For work
+Boş vakitte	In free time
+Önceki döneme göre	Compared with the previous period
+Süre ölçümü yeni başladı; önceki günlerde video başına 20 saniye varsayıldı.	Timing has only just started; for earlier days 20 seconds per video was assumed.
+Girmedin	You didn't go in
+{0} gece · {1} giriş	{0} nights · {1} openings
+son {0} gecede, iş ya da gerekli uygulama için	over the last {0} nights, for work or an essential app
+{0} kez	{0} time|{0} times
+İşlerini gündüz bitir: paylaşım ve cevapları yatmadan bir saat önce tamamla.	Finish your work by day: wrap up posts and replies an hour before bed.
+Tek gece; sorun değil. İşler gündüz biterse gece telefon durur.	Just one night; no problem. When work ends by day, the phone rests at night.
+Uyku saatin korunmuş. Kayıt bu sürümle başladı.	Your sleep hours were protected. Recording began with this version.
+Oyalanma: sosyal medya, video ve oyun. Bir uygulamanın türü yanlışsa "En çok kullanılanlar"da ona dokun, "Türü" ile değiştir.	Distraction: social media, video and games. If an app has the wrong type, tap it under "Most used" and change it with "Type".
+ilk 5	top 5
+Bu dönemde 1 dakikayı geçen kullanım yok.	No app was used for more than 1 minute in this period.
+Dokun: o uygulamanın son 14 günü.	Tap: the last 14 days of that app.
+En yoğun saat	Busiest hour
+Gece (23:00–05:00)	Night (23:00–05:00)
+Oyalanmanın en yoğun saati	Busiest hour for distraction
+Gece kullanımı uykuyu ve sabah namazını zorlar. Uyku modunu 23:00'te başlatmayı düşünebilirsin.	Night use strains your sleep and Fajr. You could start Sleep mode at 23:00.
+Uygulama başına ortalama oturum: {0}. Kısa ve sık açılış refleks, uzun oturum dalma işaretidir.	Average session per app: {0}. Short, frequent openings are a reflex; long sessions are a sign of getting absorbed.
+{0} gün sınırı aştı	over the limit on {0} day|over the limit on {0} days
+günde {0} → {1}	{0} → {1} a day
+Sınırı aşan ya da hızla artan uygulama yok.	No app is over its limit or growing quickly.
+Vazgeçtin	You walked away
+Devam ettin	You continued
+"Yerine" önerisini seçtin	You chose the "Instead" suggestion
+İş / ders için ayrılan	Set aside for work / study
+Bekleme ekranına gelen {0} girişin {1} tanesinde vazgeçtin (%{2}).	Of {0} openings that reached the pause screen, you walked away from {1} ({2}%).
+Önceki dönem: %{0}.	Previous period: {0}%.
+Acil dedin	You said it was urgent
+Planı gevşettin	You loosened the plan
+Süre bitince devam ettin	You continued after time ran out
+Gece devam ettin	You continued at night
+Kısa video sınırında atıldın	You were taken out at the short-video limit
+Son gevşetmeler:	Latest loosenings:
+Yarın başlayacak:	Starts tomorrow:
+Bu dönemde esnetme yok.	No extensions in this period.
+Bir kuralı sık esnetiyorsan kural yanlış olabilir: ya çok sıkı ya yanlış saatte. Hiç zorlanmıyorsan bir adım ileri gidebilirsin.	If you often stretch a rule, the rule may be wrong: too strict, or at the wrong hour. If you never struggle, you can go a step further.
+"İşim var"	"I have work to do"
+"İşim var" dediğin {0} girişin {1} tanesi 3 dakikadan kısa sürdü.	Of {0} openings where you said "I have work to do", {1} lasted less than 3 minutes.
+Gece mesajlaşma girişi	Night messaging openings
+Bu dönemde niyet kaydı yok.	No intentions recorded in this period.
+Ahiret Yolum kapalı.	My Akhirah Path is off.
+{0} / {1} gün{2}	{0} / {1} days{2}
+Kur'an okunan	Qur'an read
+Kitap okunan	Books read
+En çok atlanan: {0} ({1} / {2} gün). Hedefi küçültmek bırakmaktan iyidir.	Most often missed: {0} ({1} / {2} days). A smaller goal is better than giving up.
+Tekrar edilen kart	Cards reviewed
+Yeni öğrenilen kart	New cards learned
+Okunan sayfa	Pages read
+Bu dönemde oyalanmaya giden süre çok az.	Very little time went to distraction in this period.
+Oyalanmaya giden	Spent on distraction
+Bu süre yaklaşık	That time is roughly
+{0} sayfa kitap	{0} pages of a book
+{0} kart tekrarı	{0} card reviews
+Yaklaşık hesap: sayfa 2 dakika, kart 20 saniye. Suçlama değil, sadece bilgi.	A rough estimate: 2 minutes a page, 20 seconds a card. Not blame, just information.
+14 gün: {0} · günde ortalama {1}	14 days: {0} · {1} a day on average
+{0} kez açıldı · oturum başına {1}	opened {0} times · {1} per session
+Günlük sınır: {0} dk · {1} gün aşıldı	Daily limit: {0} min · exceeded on {1} days
+Türü: {0}	Type: {0}
+{0} hangi türde sayılsın?\nHalka ve raporlar buna göre hesaplanır.	Which type should {0} count as?\nThe ring and the reports are based on this.

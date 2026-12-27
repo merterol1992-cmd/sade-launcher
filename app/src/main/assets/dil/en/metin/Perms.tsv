@@ -1,0 +1,80 @@
+Varsayılan ana ekran	Default home screen
+Sadece Telefon'u ana ekranın yapar.	Makes Sadece Telefon your home screen.
+Odak servisi	Focus service
+Engelleme, bekleme ekranı, sayaç, oturum süresi, kısa video sayımı, çift dokunla kilit.	Blocking, the pause screen, timer, session length, short-video count, double-tap to lock.
+Kullanım erişimi	Usage access
+Ekran süresi, günlük limitler, raporlar, son kullanılanlar.	Screen time, daily limits, reports, recently used.
+Bildirim okuma	Notification reading
+Bildirim bekletme, öncelikli uygulamalar, Bugün sayfasındaki bildirimler.	Holding notifications, priority apps, notifications on the Today page.
+Yeniden bağlanıyor…	Reconnecting…
+Pil kısıtlaması yok	No battery restriction
+Android ve üretici, servisleri arka planda durdurmasın.	So Android and the manufacturer don't stop the services in the background.
+Bildirim gönderme	Sending notifications
+Görev hatırlatıcılarının bildirim olarak gelmesi.	So task reminders arrive as notifications.
+Tam zamanlı hatırlatıcılar	Exact reminders
+Hatırlatıcılar dakikası dakikasına çalsın (yoksa birkaç dk sapabilir).	So reminders ring to the minute (otherwise they may be a few min off).
+Tam ekran bildirim	Full-screen notification
+Kapalıysa görev alarmları kilit ekranında açılmaz, yalnızca bildirim olarak gelir; alarm düzgün çalışmaz. Play Store bu izni kendiliğinden vermez, buradan açman gerekir.	If it's off, task alarms don't open on the lock screen; they come only as notifications and the alarm doesn't work properly. The Play Store doesn't give this permission by itself, so you need to turn it on here.
+Rahatsız Etmeyin erişimi	Do Not Disturb access
+Uyku ve Namaz modunda telefonu sessize alma.	Silencing the phone in Sleep and Prayer modes.
+Son uygulamalarda kilitle	Lock in recent apps
+"Tümünü temizle" ana ekranı kapatmasın: kilit kartını aç, son uygulamalarda kilitle.	So "Clear all" doesn't close the home screen: open the lock card and lock it in recent apps.
+Xiaomi: Otomatik başlatma	Xiaomi: Autostart
+Kapalıysa Xiaomi servisleri arka planda durdurur.	If it's off, Xiaomi stops the services in the background.
+Xiaomi: Arka planda açılır pencereler	Xiaomi: Pop-up windows in the background
+Diğer izinler içinde. Bekleme ekranının açılabilmesi için gerekli.	Under Other permissions. Needed for the pause screen to open.
+Xiaomi: hareketle gezinme	Xiaomi: gesture navigation
+Xiaomi, başka ana ekranlarla hareketleri kapatır. Bir kerelik izinle açılabilir.	Xiaomi turns gestures off with other home screens. A one-time permission can turn them on.
+Xiaomi: Pil tasarrufu "Kısıtlama yok"	Xiaomi: Battery saver "No restrictions"
+Xiaomi'nin kendi pil ayarı (Android'inkinden ayrı).	Xiaomi's own battery setting (separate from Android's).
+günlük haklar ve raporlar çalışmıyor	daily limits and reports aren't working
+bildirimler bekletilmiyor	notifications aren't being held
+telefon kuralları arka planda durdurabilir	the phone may stop the rules in the background
+ana ekran tuşu başka yere gidiyor	the home button goes elsewhere
+Pil izni	Battery permission
+Bir izin eksik\n{0}: {1}  ›	One permission missing\n{0}: {1}  ›
+{0} izin eksik  ›\n{1}	{0} permissions missing  ›\n{1}
+Bir izin eksik	One permission missing
+{0} izin eksik	{0} permissions missing
+\n\nBilerek vermediysen “Böyle kalsın” de; bunlar bir daha hatırlatılmaz.	\n\nIf you left them out on purpose, say “Leave it like this”; you won't be reminded of them again.
+Tamamla	Complete
+Sadece Telefon, Android'in Erişilebilirlik hizmetini yalnızca şunlar için kullanır:\n\n	Sadece Telefon uses Android's Accessibility service only to:\n\n
+• O an hangi uygulamanın önde olduğunu öğrenmek\n	• Know which app is in front at that moment\n
+• Sınır koyduğun uygulamada bekleme ekranını göstermek ya da seni ana ekrana döndürmek\n	• Show the pause screen in an app you've limited, or take you back to the home screen\n
+• Sayaç ve ilerleme çubuğunu ekranın üstünde göstermek\n	• Show the timer and progress bar at the top of the screen\n
+• Ana ekrana çift dokununca telefonu kilitlemek\n	• Lock the phone when you double-tap the home screen\n
+• Kısa video bölümlerinde (Reels, Shorts gibi) izlediğin videoları saymak\n	• Count the videos you watch in short-video sections (such as Reels and Shorts)\n
+• Tarayıcıda odak saatinde dikkat dağıtıcı bir siteye (youtube.com, instagram.com gibi) girildiğini anlamak\n	• Know when a distracting site (such as youtube.com or instagram.com) is opened in the browser during focus hours\n
+• Gerekli uygulamalarda süre dolunca "hâlâ işin için mi?" diye sormak\n	• Ask "still for work?" when time runs out in essential apps\n
+• Kendi belirlediğin uyku saatinde mesajlaşma uygulamalarını bekletmek\n\n	• Make messaging apps wait during the sleep hours you set yourself\n\n
+Bunun için yalnızca öndeki uygulamanın adını, sınır koyduğun uygulamalarda ekrandaki bölümlerin teknik iç adlarını ve tarayıcıda adres çubuğundaki site adını okur.	For this it reads only the name of the app in front, the technical internal names of screen sections in apps you've limited, and the site name in the browser's address bar.
+Yazdıklarını, mesajlarını, şifrelerini ve ekrandaki yazıları okumaz, kaydetmez.\n\n	It does not read or record what you type, your messages, your passwords or the text on the screen.\n\n
+Telefonda yalnızca günlük sayaçlar tutulur. Hiçbir veri telefondan çıkmaz; uygulamanın internet izni yoktur.\n\n	Only daily counters are kept on the phone. No data leaves it; the app has no internet permission.\n\n
+Kabul edersen Android ayarları açılır; "Sadece Telefon · Odak" hizmetini açman gerekir.	If you accept, Android settings open; you need to turn on the "Sadece Telefon · Focus" service.
+Sadece Telefon, Android'in kullanım kayıtlarını (hangi uygulamada ne kadar süre geçtiği) yalnızca ekran süreni, günlük limitlerini ve haftalık raporunu göstermek için okur.\n\n	Sadece Telefon reads Android's usage records (how long is spent in which app) only to show your screen time, daily limits and weekly report.\n\n
+Bu bilgiler yalnızca telefonunda işlenir; hiçbir yere gönderilmez, uygulamanın internet izni yoktur.\n\n	This information is processed only on your phone; it isn't sent anywhere, and the app has no internet permission.\n\n
+Devam edersen Android ayarları açılır; listeden Sadece Telefon'u bulup izni aç.	If you continue, Android settings open; find Sadece Telefon in the list and turn on the permission.
+Sadece Telefon, bildirimlerini yalnızca şunlar için okur:\n\n	Sadece Telefon reads your notifications only to:\n\n
+• Seçtiğin modlarda (Odak, Namaz, Uyku) bildirimleri bekletmek\n	• Hold notifications in the modes you choose (Focus, Prayer, Sleep)\n
+• Öncelikli uygulamaların bildirimlerini her zaman geçirmek\n	• Always let notifications of priority apps through\n
+• Bildirimleri Bugün sayfasında toplu göstermek\n\n	• Show notifications together on the Today page\n\n
+Bildirim içerikleri yalnızca telefonun belleğinde tutulur, kaydedilmez ve hiçbir yere gönderilmez; uygulamanın internet izni yoktur.\n\n	The content of notifications is kept only in the phone's memory; it isn't saved or sent anywhere, and the app has no internet permission.\n\n
+Devam edersen Android ayarları açılır; anahtarı aç.	If you continue, Android settings open; turn on the switch.
+Bu izin ne için?	What is this permission for?
+Kabul ediyorum	I accept
+Erişilebilirlik izni	Accessibility permission
+Sadece Telefon, erişilebilirlik iznini (AccessibilityService API) şunlar için kullanır:\n\n	Sadece Telefon uses the accessibility permission (AccessibilityService API) to:\n\n
+• Hangi uygulamanın açıldığını görüp senin kurduğun engel, bekleme ekranı ve sürelerini uygulamak\n	• See which app is opened and apply the blocks, pause screen and time limits you set up\n
+• Açık uygulamanın üstünde süre sayacını ve uyarıları göstermek\n	• Show the timer and alerts over the open app\n
+• Instagram, YouTube gibi uygulamalarda kısa video (Reels, Shorts) bölümüne geçildiğini, kaydırılan bölümün adından anlamak\n	• Know from the name of the scrolled section that you've moved to short videos (Reels, Shorts) in apps such as Instagram and YouTube\n
+• Engellenen uygulamadan ana ekrana dönmek ve ekranı kilitlemek\n\n	• Return to the home screen from a blocked app and lock the screen\n\n
+Ekrandaki yazılar, mesajlar ya da şifreler okunmaz ve kaydedilmez. Uygulamanın internet izni yoktur; hiçbir bilgi cihazdan çıkmaz.\n\n	Text on the screen, messages and passwords are not read or recorded. The app has no internet permission; no information leaves the device.\n\n
+İzni vermezsen engelleme ve sayaç çalışmaz; uygulamanın geri kalanı kullanılabilir.	If you don't give the permission, blocking and the timer won't work; the rest of the app can still be used.
+Kabul etmiyorum	I don't accept
+Listede "Sadece Telefon"u bul, anahtarını aç	Find "Sadece Telefon" in the list and turn on its switch
+Hareketler açıldı	Gestures turned on
+Çalışmazsa: Ayarlar › Ek ayarlar › Tam ekran › Sistem navigasyonu › Hareketler'i seç. "Başlatıcıyı değiştir" uyarısı çıkarsa İptal de.\n\nGeri almak için bu satıra tekrar dokunabilirsin.	If it doesn't work: Settings › Additional settings › Full screen › System navigation › choose Gestures. If a "Change launcher" warning appears, press Cancel.\n\nYou can tap this row again to undo it.
+Xiaomi'de hareketler	Gestures on Xiaomi
+Xiaomi bu ayarı yalnızca bilgisayardan açmaya izin veriyor. USB hata ayıklama açıkken bir kez şu satırı çalıştır:\n\n	Xiaomi allows this setting to be turned on only from a computer. With USB debugging on, run this line once:\n\n
+Sonra Sistem navigasyonu › Hareketler. "Başlatıcıyı değiştir" uyarısında İptal de.	Then System navigation › Gestures. Press Cancel at the "Change launcher" warning.
+HyperOS'un bazı sürümlerinde çalışmayabilir; çalışmazsa tuşlarla devam.	It may not work on some versions of HyperOS; if not, carry on with the buttons.

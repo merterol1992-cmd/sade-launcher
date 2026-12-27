@@ -1,0 +1,267 @@
+AKILLI PLANLAMA	SMART PLANNING
+Başlayalım	Let's begin
+Önce seni tanıyalım.	Let's get to know you first.
+Akıllı plan ne işe yarar?  ›	What is a smart plan for?  ›
+Telefon alışkanlığı bir anda değil, anlaşılarak değişir. Bu yüzden önce birkaç soru, sonra kullanım verine bakış, sonra sana özel bir plan.	Phone habits don't change in a moment, they change by being understood. So first a few questions, then a look at your usage, then a plan made for you.
+Sorular	Questions
+Günün nasıl geçiyor, telefonu ne zaman kullanmak istiyorsun.	How your day goes and when you want to use the phone.
+Analiz	Analysis
+Son 60 güne kadar hangi uygulama, hangi saatte, kaç kez, ne kadar.	Which app, at what hour, how often and how long, over up to 60 days.
+Değerlendirme	Assessment
+Alışkanlığın nerede: kontrol dürtüsü mü, takılma mı, gece mi.	Where the habit is: the urge to check, getting stuck, or the night.
+Tedavi planı	Plan of care
+Sana özel modlar, haftalık takvim ve kademeli haklar. Her hafta yeniden ayarlanır.	Modes made for you, a weekly schedule and limits in stages. Adjusted every week.
+Kullanım erişimi izni kapalı: analiz yapılamaz, plan yalnızca cevaplarına göre kurulur. İzin: Ayarlar › Kurulum ve izinler.	The Usage access permission is off: there can be no analysis, and the plan is based only on your answers. Permission: Settings › Setup and permissions.
+Veriler telefonundan çıkmaz.	Your data never leaves your phone.
+Soru 1 · Günün	Question 1 · Your day
+Günlerin nasıl geçiyor?	How do your days go?
+Soru 2 · {0}	Question 2 · {0}
+{0} hangi günler, hangi saatler?	{0}: which days, which hours?
+Bu saatlerde dikkat dağıtıcılar ilk hafta bekletmeli, sonra kapalı olur.	During these hours distractions have a pause in the first week, then they're closed.
+Çalışma düzenin	Your working pattern
+Gündüz	Daytime
+Vardiyalı	Shifts
+Gece çalışıyorsun: iş saati gece yarısını geçebilir, uykun gündüz olabilir. Uyku kuralları (Serbest yok, mesajlar sabaha) senin uyku saatine uygulanır.	You work at night: your work hours may pass midnight and you may sleep by day. The sleep rules (no Free, messages wait until you wake) follow your own sleep hours.
+Saatler	Hours
+Arada molan var mı?	Do you have breaks?
+Öğle arası, çay molası, teneffüs… Mola saatleri {0} saatinden sayılmaz; istersen sosyal medya da o saatlerde serbest olur.	Lunch, tea break, recess… Breaks don't count as {0} hours; if you like, social media can be free then too.
+{0}. mola	Break {0}
++ Mola ekle	+ Add break
+Molam yok / belli değil	No breaks / not fixed
+Molalarımda sosyal medya serbest olsun	Let social media be free during my breaks
+Günlük hak yine geçerli	The daily limit still applies
+Bir mola {0}–{1} arasında değil ya da bitişi başlangıcından önce. Kontrol et.	One of the breaks isn't between {0} and {1}, or it ends before it starts. Please check.
+Soru 3 · Uyku	Question 3 · Sleep
+Ne zaman kalkıp ne zaman yatıyorsun?	When do you get up and when do you go to bed?
+Yatma saatinden kalkışa kadar telefon kapalı; yatmadan önceki bir saat ve uyandıktan sonraki ilk saat ayrı ele alınır.	The phone is closed from bedtime until you get up; the hour before bed and the first hour after waking are handled separately.
+Vardiyalısın: buradaki saatler izin günlerin için. Çalıştığın günlerde her vardiyanın kendi uyku saati geçerli.	You work shifts: these hours are for your days off. On working days, each shift has its own sleep hours.
+Uyku {0} görünüyor. Kalkış ve yatışı karıştırmış olabilirsin: kalkış sabah uyandığın, yatış gece yattığın saat. Bu düzenle plan kurulmaz.	Sleep looks like {0}. You may have mixed up getting up and going to bed: the first is when you wake in the morning, the second when you go to bed at night. A plan can't be made this way.
+Uyku {0}. Yetişkine 7–9 saat önerilir; düzenli kısa uyku dikkati ve iradeyi zayıflatır, telefona uzanmayı artırır. Teheccüd için erken kalkıyorsan öğle uykusuyla (kaylûle) tamamla. Plan bu saatlerle kurulur.	Sleep {0}. 7–9 hours are recommended for adults; regular short sleep weakens attention and willpower and makes you reach for the phone more. If you get up early for tahajjud, make up for it with a midday nap (qaylulah). The plan will use these hours.
+Uyku {0} görünüyor; saatleri kontrol et.	Sleep looks like {0}; check the hours.
+Uyku {0}. Yatmadan önceki 1 saat ve uyandıktan sonraki ilk 15 dk hiçbir zaman serbest saat olmaz.	Sleep {0}. The hour before bed and the first 15 min after waking are never free time.
+Yeni gün ne zaman başlasın?	When should a new day begin?
+Günlük haklar, Bugün'ün işleri, Ahiret Yolu kayıtları ve kilitler bu saatte yenilenir. Geç yatıyorsan gece yarısında her şeyin sıfırlanıp yeni günün kilitlerinin başlaması gerekmez.	Daily limits, today's tasks, My Akhirah Path records and locks renew at this hour. If you go to bed late, everything needn't reset and the new day's locks begin at midnight.
+Yatışın ({0}) yeni günün başlangıcından ({1}) sonra: haklar sen daha yatmadan yenilenir. Gün başlangıcını yatışından sonraya al.	You go to bed ({0}) after the new day begins ({1}): limits renew before you're asleep. Move the start of the day to after your bedtime.
+Soru 4 · Senin saatin	Question 4 · Your hour
+Sosyal medyayı ne zaman kullanmak istersin?	When do you want to use social media?
+Seçtiğin saatler serbest kalır (günlük hak yine geçerli). Hiç seçmezsen plan veriye göre karar verir. {0} saatini, yatmadan önceki 1 saati ve uyanınca ilk 15 dk'yı serbest yapamazsın; oraya taşan kısım kırpılır.	The hours you choose stay free (the daily limit still applies). If you choose none, the plan decides from the data. {0} hours, the hour before bed and the first 15 min after waking can't be free; anything that overlaps them is trimmed.
+Molaların:	Your breaks:
+({0} sayfasından)	(from the {0} page)
+{0} günlerinde molan yok dedin; yalnız tatil günleri {1}–{2}	You said you have no breaks on {0} days; days off only, {1}–{2}
+{0} bitince, {1}–{2}	When {0} ends, {1}–{2}
+Bu saatin {0} dk'sı {1} saatine, yatmadan önceki 1 saate ya da uykuya denk geliyor; o kısım serbest olmaz.	{0} min of this hour overlap with {1} hours, the hour before bed or sleep; that part won't be free.
+Saat	Time
+Günde en fazla ne kadar?	How long a day at most?
+Bu son hedefin. Plan buraya birden değil, haftalık adımlarla gider.	This is your final goal. The plan doesn't jump there; it moves in weekly steps.
+Bunun kaçı kısa video olsun? (Reels, Shorts)	How much of it can be short videos? (Reels, Shorts)
+Günde kaç video. Şimdi bilmiyorsan geç: birkaç gün sayar, sonra sana göre bir sınır öneririm.	Videos per day. If you don't know yet, skip it: I'll count for a few days, then suggest a limit that suits you.
+İşim için Reels, Shorts izlemem gerekiyor	I need to watch Reels or Shorts for my work
+Değiştir	Change
+İş için Reels'te günde ne kadar?	How long a day in Reels for work?
+Seçtiklerin gerekli sayılır: beklemeden "İş / Boş vakit" sorar. İşte geçen süre yukarıdaki haktan düşmez; boş vakitte olağan hakkın geçerlidir. Uyku saatinde yalnız iş için: gecede en çok {0} dk, Reels bunun en çok {1} dakikası.	The ones you choose count as essential: you're asked "Work / Free time" without a pause. Time spent on work doesn't count against the limit above; in free time your usual limit applies. During sleep hours, for work only: {0} min a night at most, of which Reels {1} min at most.
+Oyuna günde en fazla ne kadar?	How long a day for games at most?
+Hangi günler açık?	Which days are open?
+Seçmediğin günde o tür hiç açılmaz; açık günlerde saatlerini plan, süresini yukarıdaki hedef belirler. Ör. oyun yalnız Cumartesi ve Pazar. Gün eklemek bir gevşetmedir: plan kuruluysa 24 saat sonra geçerli olur.	On days you don't choose, that type never opens; on open days the plan sets the hours and the goal above sets the time. E.g. games only on Saturday and Sunday. Adding a day is a loosening: if the plan is set up, it applies after 24 hours.
+Soru 5 · Neden	Question 5 · Why
+Bu planla neyi geri kazanmak istiyorsun?	What do you want to win back with this plan?
+Birden fazla seçebilirsin. Haftalık kontrollerde sana bunu hatırlatırım.	You can choose more than one. I'll remind you of this at the weekly checks.
+Kendi cümlenle: bunu neden istiyorsun?	In your own words: why do you want this?
+Zorlandığın anlarda bildirimlerde ve engel ekranında sana kendi sözünü hatırlatırım. Başkasının nasihatinden çok kendi sözün tutar.	In hard moments I'll show you your own words, in notifications and on the block screen. Your own words hold better than someone else's advice.
+ör. Çocuklarıma daha çok vakit ayırmak istiyorum	e.g. I want more time for my children
+Soru · Seni ne çekiyor	Question · What draws you in
+Telefonu çoğu zaman neden açıyorsun?	Why do you usually open the phone?
+Dürüst cevap, doğru çözümü getirir. Birden fazla seçebilirsin.	An honest answer brings the right solution. You can choose more than one.
+Soru · Gece ve sabah	Question · Night and morning
+Gece telefon nerede duruyor?	Where is the phone at night?
+Yatağın yanında, elimin altında	Next to the bed, within reach
+Odada ama uzakta	In the room but out of reach
+Başka odada	In another room
+Sabah uyanınca ilk iş telefona mı bakıyorsun?	Is the phone the first thing you look at when you wake up?
+Evet, çoğu zaman	Yes, most of the time
+Bazen	Sometimes
+Soru · Telegram	Question · Telegram
+Telegram'ı ne için kullanıyorsun?	What do you use Telegram for?
+Kimi için mesajlaşma, kimi için kanallar, gruplar ve videolarla geçen saatler. Ona göre davranırım.	For some it's messaging, for others it's hours of channels, groups and videos. I'll act accordingly.
+Soru 6 · Tempo	Question 6 · Pace
+Ne kadar hızlı ilerleyelim?	How quickly shall we move?
+Kararlı tempodan çıkmak planı gevşetir: 24 saat sonra, yeniden onaylarsan geçerli olur.	Leaving the determined pace loosens the plan: it takes effect after 24 hours if you approve it again.
+Zorlandığın hafta plan bir adım geri çekilir; tutturduğun hafta bir adım ilerler.	In a hard week the plan moves one step back; in a week you keep to it, one step forward.
+Soru 7 · Yapay zekâ	Question 7 · AI
+Yapay zekâyı ne için kullanıyorsun?	What do you use AI for?
+İş / ders aracım	It's my work / study tool
+Kısıt yok; uykuda yalnızca bekleme. Kullanım ölçülür.	No limits; only a pause during sleep. Use is measured.
+Hem iş hem sohbet	Both work and chatting
+Yoğun saatte bekleme, günlük hak kademeli. Hak dolunca bekleyip ek süre alabilirsin.	A pause at busy hours, a daily limit in stages. When it's used up, you can wait and get extra time.
+Pek kullanmıyorum	I hardly use it
+Diğer dikkat dağıtıcılar gibi.	Like the other distractions.
+Soru 8 · Gerekli olanlar	Question 8 · Essentials
+Hangileri senin için gerekli?	Which ones are essential for you?
+Ders, iş ya da iletişim için gerçekten kullandıklarını işaretle: bunlar engellenmez. İletişim uygulamaları serbest kalır. Sosyal medya ve video gibi dikkat dağıtanlar ise serbest saat dışında bekleme ekranıyla açılır; orada "iş/ders" seçersen süre günlük haktan düşmez.	Tick what you really use for study, work or communication: these aren't blocked. Communication apps stay free. Distracting ones such as social media and video open with a pause screen outside free hours; if you choose "work/study" there, the time doesn't count against the daily limit.
+Kullanım verilerin okunuyor…	Reading your usage data…
+Dikkat dağıtıcı uygulama bulunamadı.	No distracting apps were found.
+Genelde iş ve ders için kullanılanlar	Usually used for work and study
+iş / ders	work / study
+Senin eklediklerin	Added by you
+Tüm uygulamalardan seç  ›	Choose from all apps  ›
+Gerekli uygulamalar	Essential apps
+Gerekli seçtiklerin ve yapay zekâ uygulamaları kısıtlı saatte beklemeden açılır: "İşim var" (15 dk / 30 dk / 1 saat) ya da "Bir bakıp çıkacağım" (5 dk). Süre bitince bir kart sorar; karar senin.	The ones you mark essential and AI apps open without a pause during restricted hours: "I have work to do" (15 min / 30 min / 1 hour) or "Just a quick look" (5 min). When time runs out a card asks; the decision is yours.
+Bunlarda ({0}{1}) işin genelde ne kadar sürer? Açarken geri sayım yerine tek dokunuşla niyet sorarım; bu süre dolunca "hâlâ işin için mi?" diye yoklarım. Cevaplarına göre süre kendini ayarlar.	How long does your work usually take in these ({0}{1})? When you open them I ask your intention with one tap instead of a countdown; when this time is up I check: "still for work?" It adjusts itself from your answers.
+Bunlar ne zaman gerekli? İşaretlersen yalnız {0} saatinde gerekli sayılır; akşam ve hafta sonu olağan kurala uyar.	When are these essential? If you tick this, they count as essential only during {0} hours; in the evening and at weekends they follow the usual rule.
+{0} · yalnız {1} saatinde	{0} · only during {1} hours
+Gerekli ama kısa videosu olanlar: işaretlersen serbest zaman dışında Reels/Shorts'a geçince uyarılır, sürerse kapanır.	Essential but with short videos: if you tick it, you're warned when you move to Reels/Shorts outside free time, and it closes if you carry on.
+{0} · kısa videoya karşı koru	{0} · protect from short videos
+İnceleniyor	Looking into it
+Analiz yapılamadı.	The analysis couldn't be done.
+Kayıtlar okundu · {0} gün	Records read · {0} days
+(yetersiz)	(not enough)
+{0} dikkat dağıtıcı uygulama · günde {1}	{0} distracting apps · {1} a day
+Günde ~{0} açılış · {1} kilit açma	~{0} openings a day · {1} unlocks
+En yoğun saat {0}	Busiest hour {0}
+Engelden kaçış · {0}	Getting past blocks · {0}
+serbest gün	day off
+Cevapların işlendi · {0}, uyku {1}–{2}	Your answers are in · {0}, sleep {1}–{2}
+{0} mod, {1} takvim dilimi oluşturuldu	{0} modes and {1} schedule blocks created
+Değerlendirmeyi gör	See the assessment
+Alışkanlığın nerede?	Where is your habit?
+{0} günlük veri · güven {1}	{0} days of data · confidence {1}
+en yoğun	busiest
+Uygulama uygulama	App by app
+· {0} kaçış	· {0} escapes
+günde {0} · {1} açılış · {2}–{3} %{4}{5}	{0} a day · {1} openings · {2}–{3} {4}%{5}
+Bu bir tıbbi teşhis değil; kullanım verine dayalı bir değerlendirme.	This isn't a medical diagnosis; it's an assessment based on your usage.
+Sana özel hafta	A week made for you
+Kademe {0} / 3. Her hafta sonucuna göre bir adım ilerler ya da geri çekilir.	Stage {0} / 3. Every week it moves one step forward or back depending on the result.
+Günlük haklar	Daily limits
+Her uygulama kendi ortalamasından kademeli iner; birden sıfıra inmez.	Each app comes down in stages from its own average; it doesn't drop to zero at once.
+ortalama {0} · {1}	average {0} · {1}
+İlk haftan	Your first week
+Plan nasıl geldi?	How did the plan feel?
+Cevabın yeni haftaya yansır.	Your answer shapes the new week.
+Sıkı geldi	Too tight
+Bir adım yumuşatırım	I'll soften it one step
+Tam geldi	Just right
+Kullanımına göre devam ederim	I'll carry on based on your use
+Gevşek geldi	Too loose
+Bir adım ilerletirim	I'll move it one step forward
+Hazırlanıyor…	Preparing…
+Haftalık kontrol	Weekly check
+Bu hafta ne değişti?	What changed this week?
+Hatırla: {0}.	Remember: {0}.
+Gevşetmeler	Loosenings
+✓ {0} tempoya geçilecek	✓ switching to the {0} pace
+{0} tempoya geç	Switch to the {0} pace
+Yeni haftayla birlikte geçerli	Takes effect with the new week
+Yeni haftayı başlatalım mı?	Shall we start the new week?
+Planı başlatalım mı?	Shall we start the plan?
+Takvimin tamamen bu planla değişir.	Your schedule is fully replaced by this plan.
+Saatlerini ve günlük haklarını artık plan belirler.	The plan now sets your hours and daily limits.
+Namaz ve Sessizlik değişmez.	Prayer and Silence don't change.
+Yarın şöyle geçecek	Tomorrow will go like this
+Planım sayfası: Bugün › Akıllı plan kartı ya da Ayarlar › Planım	My plan page: the Smart plan card on Today, or Settings › My plan
+7 gün sonra haftalık kontrol hazırlanır; değişiklikler gerekçesiyle gösterilir.	A weekly check is prepared after 7 days; changes are shown with their reasons.
+Bekleme ekranında "iş/ders" seçtiğin oturumlar sayılmaz.	Sessions where you choose "work/study" at the pause screen don't count.
+Planı başlat	Start the plan
+Plan başladı	The plan has started
+Plan güncellendi	Plan updated
+Plan güncellendi; yeni saatler hemen geçerli	Plan updated; the new hours apply now
+Plan güncellendi. Yeni saatler bugün serbest süreyi artırdığı için yarından geçerli	Plan updated. The new hours apply from tomorrow because they add free time today
+Bazı kısıtlar gevşiyor	Some limits are loosening
+Geçen haftaya göre bir adım geri çekiliyor.	One step back compared with last week.
+Yeni cevaplarla plan	Plan with the new answers
+Yeni cevapların planı gevşetiyor: {0}.	Your new answers loosen the plan: {0}.
+tempo {0} → {1}	pace {0} → {1}
+haftada {0} saat daha serbest	{0} more free hours a week
+vardiyalarda uyku saati kısalıyor ya da kayıyor	sleep hours on shifts get shorter or move
+uyku {0}–{1} → {2}–{3}	sleep {0}–{1} → {2}–{3}
+gerekli uygulama iş/ders saati dışında da gerekli oldu	an essential app became essential outside work/study hours too
+{0} uygulama gerekli olarak eklendi	{0} apps added as essential
+{0} {1} açılıyor	{0} opens on: {1}
+{0}. hafta · kademe {1} / 3 · şu an: {2}	Week {0} · stage {1} / 3 · now: {2}
+Bugün plan ne yapıyor?	What is the plan doing today?
+Açık günler:	Open days:
+Tempo: {0} · bugün Serbest için {1}/{2} dk	Pace: {0} · {1}/{2} min of Free today
+· {0}/{1} gevşetme · bu ay {2} acil durum hakkı	· {0}/{1} loosened · {2} emergency passes this month
+Bekleyen istek: {0}	Pending request: {0}
+24 saat doldu. Hâlâ istiyorsan onayla; istemiyorsan vazgeç.	24 hours are up. If you still want it, approve; if not, withdraw it.
+{0} saat içinde onayına sunulacak. Vazgeçmek için dokun.	It comes up for your approval within {0} hours. Tap to withdraw it.
+İstekten vazgeç?	Withdraw the request?
+Beklesin	Let it wait
+Bu ay {0} hakkın var. Planı değiştirmez; seçtiğin süre için askıya alır	You have {0} this month. It doesn't change the plan; it pauses it for the time you choose
+Bugün kullanmadın. Dokun, şimdi başlasın; yarına kalmaz	You haven't used it today. Tap to start it now; it doesn't carry over
+Bugün eski saatlerle; yeni cevapların yarından geçerli (bugün serbest süreyi artırıyordu).	The old hours apply today; your new answers apply from tomorrow (they added free time today).
+Bugün planım farklı · düzenlendi	Today is different · edited
+Bugün planım farklı	Today is different
+Yalnızca bugün: saatleri kaydır; serbest süre artmaz, yarın normale döner	Only today: shift the hours; free time doesn't grow, and tomorrow goes back to normal
+Geçen haftanın sonucu ve yeni plan	Last week's result and the new plan
+Haftalık kontrol {0} gün sonra.	The weekly check is in {0} day.|The weekly check is in {0} days.
+Alışkanlığın, bulgular, uygulama uygulama	Your habit, findings, app by app
+Takvim ve modlar	Schedule and modes
+Hangi saatte ne kapalı, neden	What's closed at which hour, and why
+Vardiyam	My shifts
+Önümüzdeki günler: hangi gün hangi vardiya	Coming days: which shift on which day
+Soruları yeniden yanıtla	Answer the questions again
+Okul/iş, uyku, saatlerin değiştiyse	If your school/work, sleep or hours have changed
+Dönem: {0} · {1} gün	Period: {0} · {1} days
+Uyku {0}–{1}. Bitirmek için dokun	Sleep {0}–{1}. Tap to end it
+{0} dönemi bitsin mi?	End the {0} period?
+Normal planına dönülür.	You'll go back to your normal plan.
+Normal plana dönüldü	Back to the normal plan
+Dönem başlat	Start a special period
+Ramazan, tatil ya da sınav: geçici saatler, sonra eski plana dönüş	Ramadan, holiday or exams: temporary hours, then back to the old plan
+Planı durdur	Stop the plan
+Plan kalkınca sosyal medya, video, oyun ve tarayıcı hep bekletmeli olur; serbest saat kalmaz. Ara vermek istiyorsan "Mola ver" yeter.	Without the plan, social media, video, games and the browser always have a pause; there are no free hours. If you want a rest, "Take a break" is enough.
+Bu ay {0}. dönem	Period no. {0} this month
+Son 30 günde "{0}" dönemi açtın. Sık açılan dönem planı boşa çıkarır; gerçekten gerekiyorsa devam et.	You've opened the "{0}" period in the last 30 days. Opened often, it empties the plan; continue if you really need it.
+Hangi dönem?	Which period?
+{0}: uyku saatin	{0}: your sleep hours
+Yatış	Bedtime
+Kalkış (sahur)	Getting up (suhoor)
+Kalkış	Getting up
+Kaç gün?	How many days?
+{0} dönemi ({1} gün)	{0} period ({1} days)
+Uyku {0}–{1}. Dönem bitince normal plana dönülür.	Sleep {0}–{1}. When the period ends you go back to the normal plan.
+Plan {0} saatlerine göre kuruluyor…	Setting up the plan for {0} hours…
+{0} dönemi başladı	The {0} period has started
+Yalnızca bugün için. Serbest saat artmaz, başka saate kayar; yatış en çok 1 saat ileri alınır; geçmiş saatler değişmez. Gevşeten değişiklik 30 sn bekletir. Yarın plan kendiliğinden normale döner.	Only for today. Free time doesn't grow, it moves to another hour; bedtime can move at most 1 hour later; past hours don't change. A loosening change makes you wait 30 s. Tomorrow the plan returns to normal by itself.
+Bugün için değiştirilecek saat kalmadı.	There are no hours left to change today.
+(bugün değişti)	(changed today)
+Bugünü plana döndür	Return today to the plan
+Bugün yine plandaki gibi	Today follows the plan again
+Plana dönülsün mü?	Return to the plan?
+Plandaki saatlere dönmek bugün bazı saatleri gevşetiyor.	Going back to the planned hours loosens some hours today.
+Tekrar edenler:	Repeating:
+. Kalıcı olsun istersen Soruları yeniden yanıtla; yeni saatler yarından geçerli olur.	. To make it permanent, answer the questions again; the new hours apply from tomorrow.
+30 dk erkene al	Move 30 min earlier
+erkene aldın	moved earlier
+1 saat erkene al	Move 1 hour earlier
+30 dk geç saate al	Move 30 min later
+geç saate aldın	moved later
+1 saat geç saate al	Move 1 hour later
+30 dk erken bitsin	End 30 min earlier
+erken bitirdin	ended early
+1 saat erken bitsin	End 1 hour earlier
+30 dk geç bitsin	End 30 min later
+uzattın	extended
+1 saat geç bitsin	End 1 hour later
+Bu değişiklik olmuyor	This change isn't possible
+Bugünkü plan güncellendi	Today's plan updated
+Bugünkü plan gevşesin mi?	Loosen today's plan?
+Bazı saatler bugün daha serbest olacak. Toplam serbest süre aynı kalır; haftalık kontrolde görünür.	Some hours will be freer today. Total free time stays the same; it shows in the weekly check.
+Vardiyalarını tanımla. Hangi gün hangi vardiyada olduğunu sonra Planım › Vardiyam'dan girersin; yalnız ileriki günleri değiştirebilirsin, bugünü değil.	Define your shifts. You enter which day has which shift later under My plan › My shifts; you can change only coming days, not today.
+{0}. vardiya	Shift {0}
+Bu vardiyada uyku {0} sa {1} dk görünüyor; yatış ve kalkışı kontrol et.	Sleep on this shift looks like {0} h {1} min; check bedtime and getting up.
+Uyku {0} sa {1} dk: kısa. Mümkünse bir öğle uykusuyla tamamla.	Sleep {0} h {1} min: short. Make up for it with a midday nap if you can.
++ Vardiya ekle	+ Add shift
+İzin günlerinde uyku, bir sonraki sorudaki saatlerle olur.	On days off, sleep follows the hours in the next question.
+Hangi gün hangi vardiyadasın? Bugün değişmez; ileriki günleri değiştirebilirsin. Girmediğin günler geçen haftanın aynı günü gibi sayılır.	Which shift are you on, and when? Today doesn't change; you can change coming days. Days you leave out count like the same day last week.
+İzin	Off
+{0}. vardiya · {1}–{2}	Shift {0} · {1}–{2}
+bugün değişmez	today doesn't change
+geçen haftadan	from last week
+Bugünün vardiyası değişmez; yarından itibaren seç	Today's shift doesn't change; choose from tomorrow on
+Plan güncelleniyor…	Updating the plan…
+Başlangıç	Start
+Bitiş	End
+bildirimler bekletilir	notifications are held
+gri ekran	grey screen
+serbest: {0} uygulama	free: {0} apps

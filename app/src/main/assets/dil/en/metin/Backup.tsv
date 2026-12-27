@@ -1,0 +1,27 @@
+Dosyada Sadece Telefon imzası yok (başka bir .zip ya da yarım kalmış yedek olabilir).	The file has no Sadece Telefon signature (it may be another .zip or an unfinished backup).
+Dosyada ne ayar ne kitap var.	The file has neither settings nor books.
+yedek okunamadı	the backup couldn't be read
+· {0} gün kayıt	· {0} days of records
+· bu kurulum	· this installation
+· önceki kurulum	· earlier installation
+Kitaplar en son:	Books last:
+Henüz yedek yok	No backup yet
+Son yedek:	Last backup:
+Bu dosya yüklenemez	This file can't be loaded
+Bu bir Sadece Telefon yedeği değil. Yedek dosyalarının adı "SadeceTelefon-yedek-tarih.zip" diye başlar; İndirilenler › SadeceTelefon klasöründe durur.	This isn't a Sadece Telefon backup. Backup files have names starting with "SadeceTelefon-yedek-date.zip" and are in Downloads › SadeceTelefon.
+tarihi bilinmeyen	of unknown date
+Yedek bulundu	Backup found
+{0} yedeği yüklensin mi?	Load the backup {0}?
+\nİçinde {0} günlük Ahiret Yolum kaydı var.	\nIt has {0} days of My Akhirah Path records.
+\n\nAyarlar, tema, görevler, Ahiret Yolum kayıtları ve ezberler geri gelir; şimdikilerin yerine geçer. Önce şu anki hâlinin de yedeği alınır. Uygulama yeniden başlar.	\n\nSettings, theme, tasks, My Akhirah Path records and memorisation come back and replace the current ones. A backup of how things are now is made first. The app restarts.
+Yükle	Load
+Yükleniyor…	Loading…
+Geri yüklenemedi	Couldn't be restored
+Yedek okunurken hata oldu:\n{0}: {1}	There was an error reading the backup:\n{0}: {1}
+Dosya açılamadı.	The file couldn't be opened.
+Geri yüklendi, yeniden başlıyor…	Restored, restarting…
+Parola	Password
+Özel yazıların kilitli	Your private writing is locked
+Bu yedekteki yazdıkların, dua defterin ve hedeflerin parolanla kilitlenmiş. Geri kalan her şey yüklendi.	What you wrote, your dua notebook and your goals in this backup are locked with your password. Everything else has been loaded.
+Yazıların açıldı	Your writing is open
+Parola yanlış	Wrong password

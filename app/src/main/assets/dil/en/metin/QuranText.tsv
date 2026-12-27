@@ -1,0 +1,74 @@
+Mushaf · Arapça sayfa	Mushaf · Arabic page
+Mealli · Arapça ve altında Türkçe	With translation · Arabic with English below
+Meal · sadece Türkçe	Translation · English only
+Mushaf	Mushaf
+Mealli	With translation
+Uygulamanın teması	The app's theme
+Kur'an yükleniyor…	Loading the Qur'an…
+● Kur'an ayracını buraya koy	● Put the Qur'an bookmark here
+(şu an s.{0})	(now p. {0})
+● Meal ayracını buraya koy	● Put the translation bookmark here
+Serbest ayracı kaldır: {0}	Remove the free bookmark: {0}
+Serbest ayraç ekle (ezber, tefsir…)	Add a free bookmark (memorisation, tafsir…)
+Ayraç adı (boş bırakabilirsin)	Bookmark name (you can leave it empty)
+Serbest ayraçlar dolu (3) · birini kaldır	All 3 free bookmarks are used · remove one
+Ayraçlara git	Go to bookmarks
+Ayraç · sayfa {0}	Bookmark · page {0}
+{0} ayracı s.{1} · geri alındığı için sayılmadı	{0} bookmark p. {1} · not counted because it moved back
+{0} ayracı:	{0} bookmark:
+Bugün kaç sayfa okudun? Hatim ve Ahiret Yolum'a eklenir.	How many pages did you read today? They're added to the khatm and My Akhirah Path.
+{0} hatmi tamamlandı. Allah kabul etsin.	{0} khatm completed. May Allah accept it.
+{0}: bugün {1} sayfa	{0}: {1} page today|{0}: {1} pages today
+● Kur'an ayracı · s.{0}	● Qur'an bookmark · p. {0}
+● Meal ayracı · s.{0}	● Translation bookmark · p. {0}
+Ayraç {0}	Bookmark {0}
+◆ Ezber: {0} · s.{1}	◆ Memorising: {0} · p. {1}
+Henüz ayraç yok	No bookmarks yet
+Zemin: {0}	Background: {0}
+Tam ekran: sol kenara dokun sonraki, sağ kenara önceki sayfa; çıkmak için köşedeki ✕	Full screen: tap the left edge for the next page, the right edge for the previous; ✕ in the corner to leave
+s.{0} · cüz {1}	p. {0} · juz {1}
+cüz {0}	juz {0}
+‹ “{0}” · {1}{2} sonuç	‹ “{0}” · {1}{2} results
+Sonuca dokun: o sayfaya git	Tap a result to go to its page
+— {0} · sayfa {1} —	— {0} · page {1} —
+{0}. {1} · {2} ayet	{0}. {1} · {2} verses
+Rahmân ve Rahîm olan Allah'ın adıyla	In the name of Allah, the Most Compassionate, the Most Merciful
+{0} {1} · sayfa {2} · cüz {3}	{0} {1} · page {2} · juz {3}
+{0}  ·  sayfa {1} · cüz {2}	{0}  ·  page {1} · juz {2}
+Ayet aralığı	Verse range
+Arapçası	Its Arabic
+Mushafta	In the mushaf
+(Elmalılı meali)	(Rowwad translation, QuranEnc.com)
+Arapçası ve Türkçesi	Arabic and English
+Sadece Arapçası	Arabic only
+Resim kartı olarak	As a picture card
+Paylaş · {0}	Share · {0}
+Kopyala · {0}	Copy · {0}
+Surenin son ayeti	The last verse of the surah
+{0} {1}'den itibaren	From {0} {1}
+Kaçıncı ayete kadar?	Up to which verse?
+Ezbere eklendi · ayet numaraları yeşil	Added to memorisation · verse numbers are green
+Elmalılı Hamdi Yazır meali	Rowwad Translation Center · QuranEnc.com
+Resim oluşturulamadı	The picture couldn't be made
+Ezber: {0} {1}'den itibaren · kaça kadar? (boş: tek ayet)	Memorise: from {0} {1} · up to? (empty: one verse)
+Zemin	Background
+Sureler	Surahs
+Diğer ayraçlar	Other bookmarks
+Sure seç	Choose a surah
+Cüz seç	Choose a juz
+Cüz	Juz
+{0}. cüz	Juz {0}
+Ayet ara (2:255, Bakara 255)	Find a verse (2:255, Al-Baqarah 255)
+1–{0} · basılı tut: 5 kat	1–{0} · press and hold: ×5
+Git	Go
+Ara: kelime (Türkçe/Arapça) ya da yer (2:255, Bakara 255, s.300)	Search: a word (English/Arabic) or a place (2:255, Al-Baqarah 255, p.300)
+Ayraç (Kur'an / meal hatmi)	Bookmark (Qur'an / translation khatm)
+Cüze git	Go to a juz
+Görünüm ve zemin	View and background
+Yazı büyüklüğü	Text size
+PDF mushaf görünümü	PDF mushaf view
+Bilgi	About
+Mushaf yazısı (sayfa uzar, iki parmakla da yakınlaşır)	Mushaf text (the page gets longer; you can also zoom with two fingers)
+Arapça yazı	Arabic text
+Kullanım ve kaynak	Use and sources
+Mushaf: sayfa sabit bir resim gibidir. İki parmakla yakınlaş, sürükleyerek gez, çift dokun: yakınlaş/geri.\nSayfa alttaki oklarla çevrilir (‹ sonraki, › önceki; basılı tut: 10 sayfa). Sayfa numarasına dokun: sayaçla git.\n\nAyraç: Kur'an (yeşil) ve meal (turuncu) hatmi ayrı; ayracı ileri taşıyınca okuduğun sayfa sayısı sorulur ve Ahiret Yolum'a eklenir. Kur'an açılınca ayracın olduğu sayfa gelir. 3 serbest ayraç da koyabilirsin.\n\nAyete uzun bas: meali, favori, paylaş, kopyala, ezber.\n\nArapça metin ve sayfa düzeni: Türkiye mushafı (Muhammet Abay hazırlığı).\nMeal: Elmalılı Hamdi Yazır, sadeleştirilmiş.\nYazı tipi: Amiri Quran (SIL Open Font License).	Mushaf: the page is like a fixed picture. Zoom with two fingers, drag to move, double-tap to zoom in or out.\nTurn the page with the arrows below (‹ next, › previous; press and hold: 10 pages). Tap the page number to jump.\n\nBookmarks: the Qur'an (green) and translation (orange) khatms are separate; when you move a bookmark forward you're asked how many pages you read, and they're added to My Akhirah Path. The Qur'an opens at your bookmark. You can also set 3 free bookmarks.\n\nPress and hold a verse: translation, favourite, share, copy, memorise.\n\nArabic text and page layout: the Türkiye mushaf (prepared by Muhammet Abay).\nTranslation: Rowwad Translation Center, from QuranEnc.com.\nFont: Amiri Quran (SIL Open Font License).

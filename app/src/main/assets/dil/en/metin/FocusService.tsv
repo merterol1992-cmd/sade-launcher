@@ -1,0 +1,50 @@
+Odak servisi çalışmıyor (Android servisi bağlamamış).	The Focus service isn't running (Android hasn't connected it).
+sayaç	timer
+uyarı	alert
+koç	coach
+Odak servisi kapalıydı · {0} dk	The Focus service was off · {0} min
+geçiş	switch
+içerik	content
+kaydırma	scroll
+son uygulamalar	recent apps
+atlandı	skipped
+öndeki pencereden	from the front window
+Kart gösterilemedi: {0}	The card couldn't be shown: {0}
+Bırakıyorum	I'm putting it down
+Devam · {0} dk	Continue · {0} min
+Telegram'ı ne için kullanıyorsun? Gece ve odak saatlerinde buna göre davranacağım.	What do you use Telegram for? I'll act on this at night and during focus hours.
+Mesajlaşma	Messaging
+Kanal, video	Channels, video
+Uyku saatin. Bu gece {0} {1} dk oldu. Yarına kalsa olur mu?	It's your sleep time. Tonight: {1} min {0}. Can it wait until tomorrow?
+{0}: bakış süren doldu. Bırakıyor musun?	{0}: your look is over. Are you putting it down?
+Sitedeki süren doldu	Your time on this site is used up
+Reels'i uygulamasından izle, süren orada sayılıyor	Watch Reels in the app; your time is counted there
+Kısa videoya şu an yer yok	There's no room for short videos right now
+Şu an buna ayrılan zaman değil	This isn't the time set aside for that
+5 dk	5 min
+İş/ders · {0} dk	Work/study · {0} min
+{0} · Ne için açıyorsun?	{0} · What are you opening it for?
+Cevap gelmedi	No answer
+Tarayıcıda {0}. {1}; 20 sn sonra kapanacak.	{0} in the browser. {1}; it closes in 20 s.
+Reels geri sayımın başladı: {0} dk	Your Reels countdown has started: {0} min
+İş için Reels süren bitiyor: 2 dk. Bulduğunu kaydet.	Your Reels time for work is ending: 2 min. Save what you found.
+Reels sayacı gösterilemedi: {0}	The Reels timer couldn't be shown: {0}
+Yavaşla: videoları görmeden geçiyorsun.	Slow down: you're passing videos without seeing them.
+Buldum, çık	Found it, leave
+Çık	Leave
+Bu, bugünkü son kısa videon.	This is your last short video for today.
+5 kısa video hakkın kaldı.	You have 5 short videos left.
+Kısa videoda kaydırma yok. Bir daha kaydırırsan kapanır.	No scrolling through short videos. If you scroll again, it closes.
+Kısa videoya geçtin. Bu uygulamayı iş/ders için açmıştın.	You've moved to short videos. You opened this app for work/study.
+Kısa videoya geçtin. Şu an odak zamanı.	You've moved to short videos. It's focus time right now.
+çubuk	bar
+hatırlatma	reminder
+Reels süren bitti	Your Reels time is over
+{0} sn sonra kapanacak	closes in {0} s
+Sayaç gösterilemedi: {0}	The timer couldn't be shown: {0}
+Sayaç testi · çalışıyor	Timer test · working
+Uyarı gösterilemedi: {0}	The alert couldn't be shown: {0}
+{0}: bu oturum {1}{2}	{0}: this session {1}{2}
+{0}  {1} olay + {2} döngü · {3} ms (%{4}) · en uzun {5} ms{6}	{0}  {1} events + {2} loops · {3} ms ({4}%) · longest {5} ms{6}
+Kayıt yok (Odak servisi kapalı ya da yeni açıldı).	No log (the Focus service is off or has just started).
+← şu an	← now

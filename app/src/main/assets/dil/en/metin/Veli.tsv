@@ -1,0 +1,10 @@
+{0} bugün kapalı	{0} is closed today
+· {0} açılıyor.	· opens on {0}.
+hiçbir gün	no day
+Yeni uygulama · türünü velin seçsin.	New app · your parent should choose its type.
+Kurtarma kodu	Recovery code
+{0}\n\nPIN'i unutursan bu kodla sıfırlayabilirsin. Bir kâğıda yaz ve korunan kişinin göremeyeceği bir yerde sakla.\n\nBu kod bir daha gösterilmez.	{0}\n\nIf you forget the PIN you can reset it with this code. Write it on paper and keep it where the person being protected can't see it.\n\nThis code won't be shown again.
+Yazdım	I've written it down
+PIN konurken gösterilen 8 haneli kodu yaz. Kod yoksa tek yol uygulamayı silip yeniden kurmak (ayarlar silinir).	Enter the 8-digit code shown when the PIN was set. Without the code, the only way is to delete and reinstall the app (settings are lost).
+PIN kaldırıldı. Yenisini Ayarlar › PIN ve kilit'ten koyabilirsin.	The PIN has been removed. You can set a new one in Settings › PIN and lock.
+Kod yanlış	Wrong code

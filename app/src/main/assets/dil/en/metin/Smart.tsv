@@ -1,0 +1,156 @@
+Öğrenciyim	I'm a student
+Çalışıyorum	I work
+Hem okuyorum hem çalışıyorum	I study and work
+İkisi de değil	Neither
+Öğle arasında / molada	At lunch / on breaks
+Okul / iş dönüşü	On the way back from school / work
+Akşamleyin	In the evening
+Derslerime / işime odaklanmak	Focusing on my studies / work
+Daha iyi uyumak	Sleeping better
+İbadetlerime vakit	Time for my worship
+Aileme ve arkadaşlarıma vakit	Time for family and friends
+Kendime vakit (okuma, spor…)	Time for myself (reading, exercise…)
+Kafamın dağınıklığından kurtulmak	Clearing a scattered mind
+Yavaş ama emin: önce bekleme ekranları, engeller sonra. Serbest moda geçiş 30 sn, günde 90 dk. Uykuda gecede bir kez 15 dk. WhatsApp gece de serbest: her açışta bir uyarı, süre yok.	Slow but sure: pause screens first, blocks later. Switching to Free takes 30 s, 90 min a day. During sleep, 15 min once a night. WhatsApp stays free at night: a note at each opening, no time limit.
+Önerilen: bekleme + kademeli haklar. Serbest moda geçiş 45 sn (tekrarında 90), günde 60 dk; kendi sözün hatırlatılır. Uykuda Serbest yok. WhatsApp gece de serbest: her açışta bir uyarı ve 10 sn, süre yok.	Recommended: pauses + limits in stages. Switching to Free takes 45 s (90 on repeats), 60 min a day; your own words are shown. No Free during sleep. WhatsApp stays free at night: a note and 10 s at each opening, no time limit.
+Kendini bağla: sabah ve iş saatleri baştan kapalı, haklar hızlı iner. Serbest moda geçiş 60 → 120 → 240 sn, sebebini yazarsın, günde 30 dk. Uykuda Serbest ve Telegram gibi kanallı uygulamalar yok (yalnız 5 dk acil); WhatsApp 5 dk'da bir sorar (gecede 20 dk, 2 saatten sonra 5 dk). Planı gevşetmek 24 saat sonra, yeniden onayla. Ayda 2 acil durum hakkı.	Bind yourself: mornings and work hours are closed from the start and limits drop fast. Switching to Free takes 60 → 120 → 240 s, you write your reason, 30 min a day. No Free during sleep and no channel apps like Telegram (only 5 min urgent); WhatsApp asks every 5 min (20 min a night, 5 min after 2 hours). Loosening the plan takes effect after 24 hours, with a second approval. 2 emergency passes a month.
+Okul / iş	School / work
+düşük	low
+yüksek	high
+Son 7 günde {0} kısa video (günde ~{1})	{0} short videos in the last 7 days (~{1} a day)
+. En çok: {0}	. Most: {0}
+. Kısa videolar dikkat süresini kısaltır; her kaydırma küçük bir ödül, bırakmayı zorlaştırır.	. Short videos shorten the attention span; every scroll is a small reward that makes it harder to stop.
+Odakta kısa videoya kayma	Slipping into short videos during focus
+İş/ders oturumunda ya da odak saatinde {0} kısa video	{0} short videos in work/study sessions or focus hours
+, {0} kez uygulama kapatıldı	, the app was closed {0} times
+. Uyarı eşiği sıkılaşıyor.	. The alert threshold is getting tighter.
+Gerekli ama kısa videoya kayıyor: {0}	Essential, but slipping into short videos: {0}
+İş için gerekli dedin; bu hafta içinde {0} kısa video izlendi. İş için açtığında bekleme ekranında "iş/ders" seç ki kısa videoya geçince uyarı gelsin.	You said it's essential for work; {0} short videos were watched in it this week. When you open it for work, choose "work/study" at the pause screen so you're warned when you move to short videos.
+İş/ders bahanesi	The work/study excuse
+Bu hafta iş/ders oturumlarında {0}; bunların içinde {1} kısa video. "İş/ders" seçeneği bir kaçış kapısına dönüşüyor olabilir.	This week in work/study sessions: {0}, including {1} short videos. The "work/study" option may be turning into an escape route.
+Ahiret Yolu kilidi tutmuyor	The My Akhirah Path lock isn't holding
+Son 7 günde {0} kez kilitli iş gün bitmeden yapılmadı. Daha az iş ya da "saate kadar" kilit daha gerçekçi olabilir.	In the last 7 days a locked task wasn't done by the end of the day {0} times. Fewer tasks, or a lock "until a certain hour", may be more realistic.
+Ahiret Yolu kilidi tuttu	The My Akhirah Path lock held
+Bu hafta {0} kilitli işin tamamı sosyal medyadan önce yapıldı.	All {0} locked tasks this week were done before social media.
+Bekleme burada durdurmuyor: {0}	The pause doesn't stop you here: {0}
+Son iki haftada {0} kez bekleme ekranı geldi, yalnız {1} kez vazgeçtin. Beklemeyi uzatmıyorum; günlük süre koymak daha çok işe yarar.	In the last two weeks the pause screen came {0} times and you walked away only {1} times. I'm not making the pause longer; a daily limit works better.
+Bekleme işe yarıyor: {0}	The pause works: {0}
+Son iki haftada %{0} oranında vazgeçtin. Kısa bekleme yetiyor, süreyi uzatmıyorum.	You walked away {0}% of the time in the last two weeks. The short pause is enough, so I'm not making it longer.
+Seni en çok durduran söz	The words that stop you most
+“{0}” · gösterildiğinde %{1} oranında bıraktın. Bildirimler bu sözü daha sık seçiyor.	“{0}” · when it was shown you stopped {1}% of the time. Notifications choose these words more often.
+Seni çeken: {0}	What pulls you in: {0}
+Telefon yatağın yanında	The phone is next to the bed
+Gece kaydırmasının en kolay çaresi telefonu yatak odası dışında şarj etmek. Alarm için ucuz bir çalar saat yeter.	The easiest cure for night scrolling is charging the phone outside the bedroom. A cheap alarm clock is enough for the alarm.
+Sabah ilk iş telefon	The phone comes first in the morning
+Güne ekranla başlamak bütün günün dikkatini dağıtır. Sabah namazından sonraki ilk yarım saati telefonsuz geçirmeyi dene.	Starting the day with a screen scatters your attention all day. Try spending the first half hour after Fajr without the phone.
+Engele çarpma	Running into the block
+Bu hafta engel ekranına {0} kez geldin. Kapalı saatlerde el alışkanlıkla uzanıyor; o saatlerde telefonu uzağa koymak işe yarar.	You reached the block screen {0} times this week. Your hand reaches out of habit in closed hours; putting the phone out of reach helps.
+Acil izin sık	Urgent passes are frequent
+Bu hafta {0} kez "acil işim var" dedin. Gerçekten acilse plan saatlerini birlikte gözden geçirelim.	You said "it's urgent" {0} times this week. If it truly is, let's look at the plan's hours together.
+Hakkını hayırla kazandın	You earned your time with good
+Bu hafta {0} kez zikir ya da Kur'an karşılığında izin aldın. Allah kabul etsin.	You got time {0} times this week in return for dhikr or Qur'an. May Allah accept it.
+Sık dönem	Frequent special periods
+Son 30 günde {0} dönem açıldı ({1}). Dönem istisnadır; sık açılınca plan kendi kurallarını kaybeder.	{0} special periods were opened in the last 30 days ({1}). They're an exception; opened often, the plan loses its own rules.
+Bu hafta dönem açıldı	A special period was opened this week
+{0}. Bitince plan normal saatlerine döner.	{0}. When it ends, the plan returns to its normal hours.
+Gerekli uygulamada sürükleniyorsun	You're drifting in an essential app
+Bu hafta yoklamada {0} kez "devam", {1} kez "bitir" dedin	At the check-ins this week you said "continue" {0} times and "finish" {1} times
+, {0} kez cevap vermedin	, and didn't answer {0} times
+. İş genelde sandığından kısa sürüyor; ilk yoklama kendiliğinden öne alındı.	. Work usually takes less time than you think; the first check-in now comes earlier.
+Gerekli uygulamayı işin kadar kullandın	You used the essential app only for your work
+Bu hafta yoklamada {0} kez "bitir" dedin. Akıllı oturum tutuyor.	You said "finish" {0} times at the check-ins this week. The smart session is holding.
+Gerekli uygulamada kısa videoya	Short videos in an essential app
+Bu hafta {0} kez niyetle açtığın gerekli uygulamada kısa videoya kaydın ve kapatıldın. Açtığın videoyu izleyip çıkmak alışkanlık olunca bu sayı düşer.	This week you slipped into short videos {0} times in an essential app you opened with an intention, and it was closed. The number drops once watching just the one video and leaving becomes a habit.
+Tarayıcıdan kaçış	Escaping through the browser
+Bu hafta {0} kez tarayıcıdan dikkat dağıtıcı bir siteye girip kapatıldın. Uygulama kapalıyken site de kapalı sayılır.	This week you were taken out of a distracting site in the browser {0} times. When the app is closed, its website counts as closed too.
+Tekrar eden değişiklik: {0}	Repeated change: {0}
+Son haftalarda {0} günleri "{1}" dilimini {2}. Hep böyleyse Soruları yeniden yanıtla; plan bu saatlerle kurulsun (yarından geçerli).	In recent weeks you {2} the "{1}" block {0}. If it's always like this, answer the questions again so the plan uses these hours (from tomorrow).
+Bugünlük gevşetme sık	Loosening for the day is frequent
+Bu hafta {0} kez günün planını gevşettin. Gerçekten günlerin değiştiyse saatleri kalıcı güncelleyelim; değilse plan anlamını yitirir.	You loosened the day's plan {0} times this week. If your days have really changed, let's update the hours for good; if not, the plan loses its meaning.
+Elle tamamlama sık	Completing by hand is frequent
+Bu hafta {0} kez "başka yerde yaptım" dedin. Doğruysa sorun yok; değilse kilit anlamını yitirir.	You said "I did it elsewhere" {0} times this week. If that's true, no problem; if not, the lock loses its meaning.
+Yeterli veri yok	Not enough data
+Telefonda yalnızca {0} günlük kayıt bulundu. Bu plan senin cevaplarına göre kuruldu; kullandıkça analiz edilip her hafta isabetlenecek.	Only {0} days of records were found on the phone. This plan is based on your answers; as you use it, it's analysed and gets sharper every week.
+Yüksek kullanım	High use
+Orta düzey kullanım	Moderate use
+Kontrollü kullanım	Controlled use
+Sosyal medya, video, oyun ve yapay zekâda günde ortalama {0}. Hedefin {1}.	{0} a day on average in social media, video, games and AI. Your goal: {1}.
+Zaten iyi durumdasın; plan bunu korumaya yönelik.	You're already doing well; the plan aims to keep it that way.
+Kontrol dürtüsü	The urge to check
+Bu uygulamaları günde ~{0} kez açıyorsun	You open these apps ~{0} times a day
+, oturumlar kısa (ort. {0} dk). Boşlukta ya da sıkılınca telefona uzanma alışkanlığı: bekleme ekranı en çok burada işe yarar.	, in short sessions ({0} min on average). A habit of reaching for the phone in empty or boring moments: this is where the pause screen works best.
+Takılma: {0}	Getting stuck: {0}
+Her açışta ortalama {0} dk kalıyorsun (günde {1}). Burada süre hakkı ve oturum sonu hatırlatması önemli.	You stay {0} min on average each time you open it ({1} a day). A time limit and an end-of-session reminder matter here.
+Yoğun saat: {0}	Busy hour: {0}
+Kullanımının %{0}'i {1}–{2} arasında. Alışkanlık bu saate bağlı.	{0}% of your use is between {1} and {2}. The habit is tied to this hour.
+Güne telefonla başlamak	Starting the day with the phone
+Uyandıktan sonraki ilk saatte ortalama {0} dk. Günün ilk saati dikkatin en taze olduğu zaman.	{0} min on average in the first hour after waking. That first hour is when your attention is freshest.
+Yatma saatinden ({0}) sonra ortalama {1} dk. Uykuyu doğrudan etkiler.	{1} min on average after bedtime ({0}). It affects your sleep directly.
+{0} saatinde	During {0} hours
+{0} saatlerinde günde ortalama {1} dk.	{1} min a day on average during {0} hours.
+Kaçış	Escape
+Son 30 günde {0} kez bir engelden sonra daha serbest moda geçip aynı uygulamayı açtın (toplam {1}). En çok: {2}. Engel burada tutmuyor; önce bekleme ile başlanacak.	In the last 30 days you switched to a looser mode after a block and opened the same app {0} times ({1} in total). Most often: {2}. The block isn't holding here; we'll start with a pause first.
+Gerekli ama çok: {0}	Essential, but a lot: {0}
+Gerekli olarak işaretledin ve kısıt konmadı; yine de günde {0}. İş/ders dışı kullanımı bekleme ekranında "iş/ders" seçmeden aç ki ayrışsın.	You marked it essential and no limit was set; still, {0} a day. For use outside work/study, open it without choosing "work/study" at the pause screen so the two are kept apart.
+Güçlü yanın	Your strong side
+Belirgin bir sorun örüntüsü yok. Plan düzenini korumaya odaklanacak.	There's no clear problem pattern. The plan will focus on keeping your routine.
+Güne başlangıç	Morning start
+Senin saatin	Your hour
+Gün içi	Daytime
+Gün içi · serbest	Daytime · free
+gerekli; serbest saatte günlük hak geçerli	essential; the daily limit applies in free hours
+gerekli ama dikkat dağıtıcı: bekleme; iş/ders seçersen haktan düşmez	essential but distracting: a pause; choose work/study and it doesn't count against the limit
+gerekli; uykuda yalnızca bekleme	essential; only a pause during sleep
+gerekli olarak işaretledin	you marked it essential
+kendi seçtiğin kullanım saati	the hour of use you chose
+kullanmıyorsun; başka uygulama kapanınca buraya kaçılmasın	you don't use it; so you don't escape here when another app is closed
+engeli {0} kez kaçışla aştın; önce bekleme	you got past the block {0} times; a pause first
+{0} saati: her açılışta bekleme	{0} hours: a pause at every opening
+{0} saati	{0} hours
+güne telefonla başlamamak	so the day doesn't start with the phone
+güne başlarken bekleme	a pause as the day starts
+uykuya hazırlık	preparing for sleep
+yatmadan önce bekleme	a pause before bed
+kendi seçtiğin kullanım saati (günlük hak geçerli)	the hour of use you chose (the daily limit applies)
+veri yok: ölçülüyor	no data: being measured
+bu saatlerde günde {0} dk: bekleme	{0} min a day at these hours: a pause
+bu saatlerde zaten kullanmıyorsun; kullanım buraya kaymasın	you already don't use it at these hours; so use doesn't shift here
+kademe ilerledi	the stage moved forward
+az kullanılıyor: serbest	little used: free
+ilk adım	first step
+bir adım ileri	one step forward
+aynı hakla tekrar	again with the same limit
+bir adım geri	one step back
+Kademe {0} → {1}: geçen hafta iyi gitti, kısıtlar bir adım ilerledi.	Stage {0} → {1}: last week went well, the limits moved one step forward.
+Kademe {0} → {1}: geçen hafta zorlandın, bir adım geri çekildik. Bu başarısızlık değil, ayar.	Stage {0} → {1}: last week was hard, so we moved one step back. This isn't failure, it's adjustment.
+{0} hakkı {1} → {2} dk ({3}/7 gün tuttu)	{0} limit {1} → {2} min (kept {3}/7 days)
+Kısa video: odakta uyarıdan sonra {0} → {1} videoda uygulama kapanır.	Short videos: during focus, after the warning the app closes at {1} videos instead of {0}.
+Bu hafta {0} kısa video	{0} short videos this week
+, {0} tanesi odakta/iş sırasında	, {0} of them during focus/work
+Ahiret Yolu kilidi: {0} tuttu, {1} kaçtı.	My Akhirah Path lock: held {0}, missed {1}.
+Bu hafta {0} kez ek süre aldın (en çok {1}, {2} kez)	You took extra time {0} times this week (most: {1}, {2} times)
+; {0} tanesi boş vakit için.	; {0} of them for free time.
+; hepsi iş, ders ya da iletişim için.	; all for work, study or communication.
+Değişiklik yok: aynı planla bir hafta daha.	No change: one more week with the same plan.
+Tatil	Holiday
+Sınav dönemi	Exam period
+kapalı (acil ek süre var)	closed (urgent extra time available)
+bildirimler susar	notifications go silent
+Can sıkıntısı	Boredom
+boş kalınca elim gidiyor	my hand reaches for it when I'm idle
+Yorgunluk, kaçış	Tiredness, escape
+dinlenmek ya da bir şeyden kaçmak için	to rest or to get away from something
+Yalnızlık	Loneliness
+biriyle bağ kurmak için	to connect with someone
+Bildirim gelince	When a notification comes
+bir bildirim beni içeri çekiyor	a notification draws me in
+Alışkanlık	Habit
+farkında olmadan açıyorum	I open it without noticing
+İş ve ders	Work and study
+gerçekten iş için, sonra takılıyorum	really for work, then I get stuck
+Can sıkıntısı için hazır bir yedek belirle: bir sayfa Kur'an, kısa bir yürüyüş, bir kitap. Bekleme ekranında "Boş vakit" seçince önce bunlar önerilir.	Have something ready for boredom: a page of Qur'an, a short walk, a book. When you choose "Free time" at the pause screen, these are suggested first.
+Yorgunken açılan ekran dinlendirmez; 10 dakika göz kapamak ya da abdest tazelemek daha çok dinlendirir.	A screen opened when you're tired doesn't rest you; closing your eyes for 10 minutes or renewing your wudu rests you more.
+Yalnız hissettiğinde ekran yerine bir kardeşini ara. Ahiret Yolu'ndaki hal hatır listesi tam bunun için.	When you feel lonely, call a friend instead of turning to the screen. The keeping-in-touch list in My Akhirah Path is exactly for this.
+Seni bildirimler çekiyorsa, öncelikli olmayanları bekletmek yeterli: Ayarlar › Bildirimler.	If notifications pull you in, holding back the ones that aren't priority is enough: Settings › Notifications.
+Farkında olmadan açıyorsan bekleme ekranı tam sana göre: her açılışta bir an durdurur. Dikkat dağıtıcıları ana ekrandan kaldırmak da işe yarar.	If you open it without noticing, the pause screen is made for you: it stops you for a moment each time. Taking distractions off the home screen helps too.
+İş için açıp takılıyorsan bekleme ekranında "iş/ders" seç: kısa videoya geçince uyarır, sürerse kapatır.	If you open it for work and get stuck, choose "work/study" at the pause screen: it warns you when you move to short videos and closes if you carry on.

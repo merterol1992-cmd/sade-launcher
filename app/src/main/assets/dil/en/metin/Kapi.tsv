@@ -1,0 +1,68 @@
+Yumuşak	Gentle
+Dengeli	Balanced
+Kararlı	Determined
+Kararlı tempoda bugünlük plan günde bir kez gevşetilebilir.	At the determined pace, today's plan can be loosened once a day.
+Kararlı tempoda bugün {0} kez gevşettin.	At the determined pace you've loosened it {0} time today.|At the determined pace you've loosened it {0} times today.
+{0} Bu ayın acil durum hakları da bitti. Yarın yeniden açılır.\n\nKendi sözün: “{1}”	{0} This month's emergency passes are used up too. It opens again tomorrow.\n\nYour own words: “{1}”
+{0} Gerçekten acilse acil durum hakkını kullanabilirsin (bu ay {1} hakkın var). Planı değiştirmez; seçtiğin süre için askıya alır.	{0} If it's truly urgent you can use an emergency pass (you have {1} this month). It doesn't change the plan; it pauses it for the time you choose.
+Acil durum	Emergency
+Veli	Parent
+Neden? Kısa bir cümleyle yaz; haftalık kontrolde görünür.	Why? Write one short sentence; it shows in the weekly check.
+ör. yarınki toplantı için dosyaya bakmam lazım	e.g. I need to look at a file for tomorrow's meeting
+{0}\n\nPIN gerekiyor.	{0}\n\nThe PIN is needed.
+Bekleyen bir istek var	You have a pending request
+“{0}” isteğin bekliyor. Aynı anda tek istek olabilir; önce onu onayla ya da vazgeç (Planım).	Your request “{0}” is pending. There can be only one at a time; approve it or withdraw it first (My plan).
+{0}\n\nKararlı tempodasın: bu değişiklik 24 saat sonra, yeniden onaylarsan geçerli olur. O zamana kadar plan aynen sürer. Gerçekten acil bir durum varsa Planım'dan acil durum hakkını kullan.	{0}\n\nYou're at the determined pace: this change takes effect 24 hours from now if you approve it again. Until then the plan stays as it is. In a real emergency, use an emergency pass from My plan.
+İstek kaydedildi: 24 saat sonra Planım'da onaylarsın	Request saved: approve it in My plan after 24 hours
+Dün bunu istedin	You asked for this yesterday
+.\n\nŞimdi sakin kafayla: hâlâ istiyor musun?	.\n\nNow, with a clear head: do you still want it?
+Vazgeçtim	I've changed my mind
+İstek iptal edildi	Request cancelled
+Evet, uygula	Yes, apply it
+Uygulandı	Applied
+Uygulanamadı	Couldn't be applied
+Sağlık	Health
+Aile	Family
+İş zorunluluğu	Work requires it
+Yolculuk	Travel
+Bu ayın acil durum hakları bitti	This month's emergency passes are used up
+Uyku saatindesin	You're in your sleep hours
+Acil durum hakkı uykuda kullanılamaz. Gerekiyorsa uygulamanın bekleme ekranında "Acil işim var · 5 dk" var; arama ve rehber her zaman açık.	An emergency pass can't be used during sleep. If you need to, the app's pause screen has "It's urgent · 5 min"; calls and contacts are always open.
+Acil durum hakkı kullanılsın mı?	Use an emergency pass?
+Acil durum · ne oldu?	Emergency · what happened?
+2 saat	2 hours
+4 saat	4 hours
+Gün sonuna kadar	Until the end of the day
+Ne kadar sürsün?	How long should it last?
+Acil durum: {0}	Emergency: {0}
+Plan {0} askıya alınır, sonra kendiliğinden döner. Günlük haklar sürer. Bu ay {1} hakkın kalacak; haftalık kontrolde görünür.	The plan is paused for {0}, then returns by itself. Daily limits continue. You'll have {1} passes left this month; it shows in the weekly check.
+Plan {0} askıda	Plan paused for {0}
+Uyku daha önemli. Yarın daha güzel yazarsın.	Sleep matters more. You'll write it better tomorrow.
+Bu mesaj sabahı bekleyebilir mi?	Can this message wait until morning?
+Gece uzadıkça sabah namazı zorlaşır.	The longer the night, the harder Fajr becomes.
+Konuşacağını yarın konuşursun; şimdi bırakmak da bir cevap.	What you have to say can be said tomorrow; leaving it now is an answer too.
+Bedenin emanet; uykusu da hakkı.	Your body is a trust, and sleep is its right.
+Az sonra uyuyacaktın; hâlâ öyle mi?	You were about to sleep; is that still so?
+Gece · {0} dk oldu.	Night · {0} min so far.
+Uyku saatindesin. Yazmak zorunda olduğun bir şey mi var? Kısaca yaz, sonra bırak.	You're in your sleep hours. Is there something you must write? Write it briefly, then put it down.
+Bu gecenin mesajlaşma süresi doldu ({0} dk). Gerçekten gerekiyorsa 60 sn bekle ya da acil hakkını kullan.	Tonight's messaging time is used up ({0} min). If you really need to, wait 60 s or use your urgent pass.
+{0} tempoda uyku saatinde Serbest moda geçilmez. Gerçekten gerekiyorsa uygulamanın bekleme ekranında "Acil işim var · 5 dk" var. Arama ve rehber her zaman açık.\n\nKendi sözün: “{1}”	At the {0} pace, Free mode isn't available during sleep hours. If you really need to, the app's pause screen has "It's urgent · 5 min". Calls and contacts are always open.\n\nYour own words: “{1}”
+Bu gecenin hakkı kullanıldı	Tonight's pass has been used
+Uyku saatinde gecede bir kez, en çok 15 dk Serbest. Gerekirse uygulamada 5 dk acil var.	During sleep hours: Free once a night, 15 min at most. If needed, there's a 5 min urgent pass in the app.
+Gece 15 dk Serbest	15 min of Free at night
+Uyku saatindesin. Gecede bir kez, en çok 15 dk; sonra kendiliğinden uykuya döner. Sabah sana ne kadar kullandığını söyleyeceğim.	You're in your sleep hours. Once a night, 15 min at most; then it returns to Sleep by itself. In the morning I'll tell you how much you used.
+Dün gece uyku saatinde mesajlaşmada {0} dk	Messaging during sleep hours last night: {0} min
+· uyku {0}–{1}.	· sleep {0}–{1}.
+Dün akşam/gece {0} kez Serbest moda geçtin (son {1}), {2} dk	Last evening/night you switched to Free {0} times (last one {1}), {2} min
+; en çok {0} {1} dk	; most of it {0} {1} min
+Bu hafta {0} kez gevşettin	You loosened it {0} time this week|You loosened it {0} times this week
+, {0} tanesi gece 22:00 sonrası	, {0} of them after 22:00
+Yazdığın: “{0}”	What you wrote: “{0}”
+Elle Serbest: {0} kez, toplam {1} dk (günlük bütçe {2} dk).	Free chosen by you: {0} times, {1} min in total (daily budget {2} min).
+Gece Serbest: {0} kez	Free at night: {0} time|Free at night: {0} times
+{0} isteğinden 24 saat sonra vazgeçtin: sakin kafa farklı karar verdi.	You gave up {0} request after 24 hours: a clear head decided differently.|You gave up {0} requests after 24 hours: a clear head decided differently.
+Kararlı tempo şu an ağır geliyor	The determined pace feels heavy right now
+: bu ayın acil hakları bitti	: this month's emergency passes are used up
+: kademe geri çekildi	: the stage was moved back
+. Dengeli ile devam edip oturunca yeniden deneyebilirsin. Bu bir yenilgi değil, ayar.	. You can carry on with Balanced and try again once it settles. This isn't a defeat, it's an adjustment.
+Bu hafta neredeyse hiç gevşetmedin ve plan son kademede. Kararlı tempoyu denemek ister misin? Kaçış kapıları zorlaşır; vazgeçmek 24 saat sürer.	You hardly loosened anything this week and the plan is at its last stage. Would you like to try the determined pace? The way out gets harder; going back takes 24 hours.

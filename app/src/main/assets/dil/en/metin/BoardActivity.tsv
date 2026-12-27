@@ -1,0 +1,125 @@
+Simgeye basılı tutunca adı çıkar · noktalı tutamaçtan çubuğu taşı	Press and hold an icon to see its name · move the bar by the dotted handle
+Banda dokun: açılır, kapanır  ·  hepsini kapat ›	Tap a tape to open or close it  ·  close all ›
+Çizmek ve yazmak için panoya iki kez dokun · sağa kaydır: yeni pano	Double-tap the board to draw and write · swipe right: new board
+Altta	Bottom
+Üstte	Top
+Solda	Left
+Sağda	Right
+Araç çubuğunu taşı	Move the toolbar
+Siyah, koyu zeminde görünmez. İlk renk zemine göre kendisi değişir.	Black can't be seen on a dark background. The first colour changes with the background by itself.
+Kalem	Pen
+Fosforlu kalem	Highlighter pen
+Fosforlu	Highlighter
+Silgi (basılı tut: silgi türü)	Eraser (press and hold: eraser type)
+Silgi	Eraser
+İleri al	Redo
+Şekil	Shape
+Yazı ekle: panoya ya da resmin üstüne	Add text: on the board or over a picture
+Ezber bandı: üstünü kapat, dokununca aç	Study tape: cover it, tap to reveal
+Bant	Tape
+Kapatmak istediğin yazının üstünden çek. Banda dokununca açılır, bir daha dokununca kapanır.	Drag over the text you want to cover. Tap the tape to reveal it, tap again to cover it.
+Seç: çevresini çiz ya da köşeden köşeye çek	Select: draw around it or drag corner to corner
+Çevresini çizerek ya da köşeden köşeye çekerek seç	Select by drawing around it or dragging corner to corner
+Boya kovası	Paint bucket
+Boya	Paint
+Yazma alanı: büyük yaz, küçük yerleşsin	Writing area: write large, it lands small
+Büyük yaz	Write large
+Ekle: not, resim, el yazısını çevir	Add: note, picture, convert handwriting
+Panoya ekle	Add to board
+Yazı (resmin üstüne de)	Text (over pictures too)
+Not kâğıdı	Sticky note
+Resim	Picture
+El yazısını metne çevir (Google Lens)	Convert handwriting to text (Google Lens)
+Yazının geleceği yere dokun	Tap where the text should go
+Kalem algılandı: artık yalnız kalem yazar, parmağın panoyu kaydırır. ⋯ menüsünden değiştirebilirsin.	Pen detected: from now on only the pen writes and your finger scrolls the board. You can change this in the ⋯ menu.
+Sürükle: taşı · köşedeki yuvarlak: büyüt · boş yere dokun: bitir	Drag to move · round corner handle to resize · tap an empty spot to finish
+Kalınlık	Thickness
+Kalın	Thick
+Çok kalın	Very thick
+Kopya hazır: sürükleyip yerleştir	Copy ready: drag it into place
+Yazıya çevir	Convert to text
+Başka panoya	To another board
+Seçim araçları	Selection tools
+Çizdiğin şekli taşımak için üstüne basılı tut, sonra sürükle	To move a shape you drew, press and hold it, then drag
+Tüm renkler	All colours
+Sürükleyerek çiz	Drag to draw
+Normal silgi	Normal eraser
+Çizgiyi sil	Erase line
+Normal silgi değdiği yeri siler. Çizgiyi sil, dokunduğun çizginin tamamını siler.	The normal eraser erases where it touches. Erase line removes the whole line you touch.
+Boyu	Its size
+Satıra yaz	Type on lines
+Serbest yazı	Free text
+Satıra yaz: defter gibi, dokunduğun satırdan başlar.\nSerbest yazı: taşınır, büyür, resmin üstüne konur.\nSonra panoya dokun.	Type on lines: like a notebook, starts on the line you tap.\nFree text: can be moved, resized and placed over a picture.\nThen tap the board.
+Sayfa doldu. Yeni pano aç ya da Boyut'u "Ekran" yap.	The page is full. Start a new board or set Size to "Screen".
+Yazı rengi	Text colour
+İstediğin satıra dokun ve yaz · sürükle: sayfa kayar	Tap any line and type · drag to scroll the page
+Kapalı bir alanın içine dokun	Tap inside a closed area
+Resim olarak kaydet	Save as picture
+Yazdır ya da PDF	Print or PDF
+Tam ekran aç	Open full screen
+Kâğıt	Paper
+Pano boyutu	Board size
+Ekran · telefon genişliği, aşağı uzar	Screen · phone width, grows downwards
+A4 dikey	A4 portrait
+A4 yatay	A4 landscape
+A3 dikey	A3 portrait
+A3 yatay	A3 landscape
+Sonsuz · yazdıkça sağa ve aşağı büyür	Infinite · grows right and down as you write
+İki parmakla uzaklaşınca panonun tamamı görünür	Zoom out with two fingers to see the whole board
+Araç çubuğu	Toolbar
+· adsız	· without names
+Araç çubuğu\nNoktalı tutamaçtan sürükleyerek de taşınır.	Toolbar\nYou can also drag it by the dotted handle.
+Simgelerin adını gizle	Hide icon names
+Simgelerin adını göster	Show icon names
+Yazma	Writing
+Ne yazsın	What writes
+Yalnız kalem	Pen only
+Parmak ve kalem	Finger and pen
+Panoya ne yazsın?\nYalnız kalem: avucun iz bırakmaz, parmağın panoyu kaydırır. Telefonun kalemi ayırt edebiliyorsa (S Pen gibi) çalışır; kalemin yoksa öbüründe kalsın.	What should write on the board?\nPen only: your palm leaves no marks and your finger scrolls the board. It works if your phone can tell a pen apart (such as the S Pen); if you have no pen, keep the other one.
+Ezber bantları	Study tapes
+{0} kapalı · {1} açık	{0} closed · {1} open
+Hepsini kapat	Close all
+Hepsini aç	Open all
+Panoların sırası	Order of the boards
+{0} pano	{0} board|{0} boards
+Silme	Erasing
+Temizle	Clear
+çizim, not, resim	drawings, notes, pictures
+Ne temizlensin?	What should be cleared?
+Çizimler	Drawings
+Resimler	Pictures
+Hepsi	All
+Temizlendi · geri almak için ↶	Cleared · ↶ to undo
+Bu panoyu sil	Delete this board
+Pano sayfasını gizle	Hide the Board page
+Pano sayfası gizlensin mi?	Hide the Board page?
+Panoların silinmez. Geri açmak için: Ayarlar › Görünüm › Sayfalar.	Your boards aren't deleted. To bring it back: Settings › Appearance › Pages.
+Panodaki resimler, notlar ve çizimler silinir.	Pictures, notes and drawings on the board will be deleted.
+Son pano: Pano sayfası da kalkar; Ayarlar › Görünüm › Sayfalar'dan geri açabilirsin.	This is the last board, so the Board page goes too; you can bring it back in Settings › Appearance › Pages.
+Desen	Pattern
+Satır aralığı	Line spacing
+Döndürülemedi	Couldn't be rotated
+Yazı boyu: {0}	Text size: {0}
+Yeni not	New note
+El yazısı	Handwriting
+Yazını yaz	Write your text
+Zeminsiz	No background
+Gölgeli	With shadow
+Zeminli	With background
+Hangi panoya?	To which board?
+{0} panosuna kopyalandı	Copied to the {0} board
+Öne getir	Bring to front
+Arkaya gönder	Send to back
+Görevlere ekle	Add to tasks
+Not rengi	Note colour
+Yazı boyu	Text size
+Döndür	Rotate
+Kırp	Crop
+Yazıya çevir (Google Lens)	Convert to text (Google Lens)
+Bant rengi	Tape colour
+Başka panoya kopyala	Copy to another board
+Ezber bandı	Study tape
+Burası kapalı değil: çizgilerin uçlarını birleştir	This isn't closed: join the ends of the lines
+%{0} · Sığdır	{0}% · Fit
+Seçtiğin alanda bir şey yok	There's nothing in the area you selected
+Seçmek istediğin yerin çevresini parmağınla çiz	Draw around what you want to select with your finger

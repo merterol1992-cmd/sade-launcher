@@ -1,0 +1,22 @@
+çalışıyor	running
+açık ama takılmış	on but stuck
+Sürüm: {0}	Version: {0}
+Telefon: {0} {1}	Phone: {0} {1}
+Android {0} (API {1})	Android {0} (API {1})
+Odak servisi: {0}	Focus service: {0}
+Bildirim servisi:	Notification service:
+bağlı	connected
+bağlı değil	not connected
+Tempo: {0} · Veli PIN: {1}	Pace: {0} · Parent PIN: {1}
+Son hata: {0}	Last error: {0}
+Çökme kaydı:\n	Crash log:\n
+E-posta: cihaz bilgisi ve hata kaydıyla	Email: with device information and error log
+WhatsApp: kısa mesaj	WhatsApp: short message
+Sadece Telefon · anket	Sadece Telefon · survey
+Gönderecek uygulama bulunamadı: {0}	No app was found to send with: {0}
+Sürüm {0} · {1} {2} · Android {3}	Version {0} · {1} {2} · Android {3}
+Sadece Telefon {0} · {1} {2} · Android {3}\n\nGeri bildirim:	Sadece Telefon {0} · {1} {2} · Android {3}\n\nFeedback:
+Ne oldu? (ne yaparken, hangi ekranda):\n\n\n	What happened? (what you were doing, on which screen):\n\n\n
+Ekran görüntüsü eklersen çok yardımcı olur.\n\n— Bilgi (değiştirme) —\n	A screenshot helps a lot.\n\n— Information (don't change) —\n
+Sadece Telefon {0} · hata / öneri	Sadece Telefon {0} · bug / suggestion
+E-posta uygulaması bulunamadı: {0}	No email app was found: {0}

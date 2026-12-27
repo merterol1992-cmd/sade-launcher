@@ -1,0 +1,62 @@
+Tek parmak: seç, köşe ve kenarlardan boyutlandır, içinden taşı · İki parmak: yakınlaş ve kaydır	One finger: select, resize from corners and edges, move from inside · Two fingers: zoom and scroll
+Geri alındı	Undone
+★ Favorilere ekle	★ Add to favourites
+· son işaret s.{0}	· last mark p. {0}
+\nAhiret Yolum › Kitap'a eklenir	\nAdded to My Akhirah Path › Book
+Bugün {0} sayfa	{0} page today|{0} pages today
+Önce bir bölge çerçevele	First frame an area
+Kur'an s.{0}	Qur'an p. {0}
+Sayfayı parmağınla çevir · arama ve çıkış için ortaya dokun	Turn the page with your finger · tap the middle to search or leave
+Kur'an-ı Kerim	The Noble Qur'an
+PDF mushaf · s. {0}	PDF mushaf · p. {0}
+PDF mushaf	PDF mushaf
+kendi yüklediğin mushaf	the mushaf you loaded yourself
+kendi mushaf PDF'ini seç	choose your own mushaf PDF
+Ayraçlar	Bookmarks
+Bu sayfaya ayraç koy	Bookmark this page
+Ayraç kondu	Bookmark set
+Bu sayfadakini kaldır	Remove the one on this page
+Bu telefonda PDF içinde aranamıyor	This phone can't search inside PDFs
+Arama Android'in kendi PDF altyapısını kullanır: Android 12 ve üstü, güncel sistem bileşenleri gerekir (Ayarlar › Google Play sistem güncellemesi).	Search uses Android's own PDF support: it needs Android 12 or later and up-to-date system components (Settings › Google Play system update).
+Bu PDF taranmış resimlerden oluşuyor; içinde yazı aranamaz.	This PDF is made of scanned pictures; its text can't be searched.
+Meal bağlandı: sayfaya uzun bas › Türkçesi	Translation linked: press and hold a page › In English
+EPUB açılamadı (kilitli/DRM'li kitaplar açılmaz)	The EPUB couldn't be opened (locked/DRM books don't open)
+Belge	Document
+Elindeki mushaf PDF'ini bir kez seç: kaldığın sayfa, günlük okuman ve hatmin takip edilir; okuduğun her sayfa Ahiret Yolum'a sayılır.\n\nMushaf PDF'in yoksa Diyanet'in Kur'an-ı Kerim sitesinden indirebilirsin.	Choose your mushaf PDF once: your page, daily reading and khatm are tracked, and every page you read counts towards My Akhirah Path.\n\nIf you don't have one, you can download a mushaf PDF from the King Fahd Complex website (qurancomplex.gov.sa).
+Mushaf PDF'ini seç	Choose the mushaf PDF
+Metin görünümüne dön  ›	Back to the text view  ›
+Kitaplarını PDF ya da EPUB olarak ekle. Telefonu elinde boş boş çevirmek istediğinde Reels yerine buraya geç: kaldığın yerden devam edersin, okuduğun sayfalar Ahiret Yolum'a sayılır. PDF'in üstüne kalemle not alabilirsin; EPUB'da yazı büyür, küçülür. Beğendiğin yere uzun basıp favorilere ekle: her kitabın kendi bölümü açılır.	Add your books as PDF or EPUB. When you feel like turning the phone over idly, come here instead of Reels: you carry on where you left off and the pages count towards My Akhirah Path. You can write on a PDF with a pen; in an EPUB the text grows and shrinks. Press and hold what you like and add it to favourites: each book gets its own section.
+EPUB · bölüm {0} / {1}	EPUB · chapter {0} / {1}
+EPUB · başlanmadı	EPUB · not started
+Sayfa {0} / {1} · %{2}	Page {0} / {1} · {2}%
+Listeden kaldır	Remove from the list
+PDF açılamadı; dosya taşınmış ya da silinmiş olabilir	The PDF couldn't be opened; the file may have been moved or deleted
+‹ Kitaplar	‹ Books
+Tam ekran	Full screen
+Bölgeyi çerçevele	Frame the area
+★ Kaydet	★ Save
+‹ önceki	‹ previous
+‹ sonraki	‹ next
+önceki ›	previous ›
+Sayfa (1–{0})	Page (1–{0})
+Sayfa geçişi:	Page turning:
+Sayfaya git	Go to page
+Kitapta ara	Search the book
+Bu sayfayı ezbere ekle	Add this page to memorisation
+Meal PDF'i bağla	Link a translation PDF
+Türkçesi (meal)	In English (translation)
+Meal sayfa farkı	Translation page offset
+Başka mushaf PDF'i seç	Choose another mushaf PDF
+Metin görünümü (mealli)	Text view (with translation)
+Okudum (Ahiret Yolum'a say)	I've read it (count towards My Akhirah Path)
+Bölge kes: favori ya da Google Lens	Cut out an area: favourite or Google Lens
+Kitaplara dön	Back to books
+Türkçesi: meal PDF'i bağla	In English: link a translation PDF
+Mealli Kur'an PDF'ini seç (sayfa düzeni mushafınla aynı olan en iyisi)	Choose a Qur'an PDF with translation (best if its pages match your mushaf)
+Meal PDF'inde aynı sayfa kaç sayfa ileride? (geride ise eksi)	How many pages ahead is the same page in the translation PDF? (minus if behind)
+Meal PDF'i açılamadı; yeniden bağla	The translation PDF couldn't be opened; link it again
+Meal PDF'i açılamadı	The translation PDF couldn't be opened
+Meal · sayfa {0}	Translation · page {0}
+Ne ezberliyorsun? (ör. Bakara 255 / Âyetü'l-Kürsî)	What are you memorising? (e.g. Al-Baqarah 255 / Ayat al-Kursi)
+{0} / {1} · cüz {2} · bugün {3}	{0} / {1} · juz {2} · today {3}
+Tek parmak yazar, iki parmak yakınlaştırır · Bitti: sayfa çevirmeye dön	One finger writes, two fingers zoom · Done: back to turning pages

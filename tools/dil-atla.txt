@@ -6,3 +6,48 @@ bugün kapalı
 Dil · Language
 Türkçe
 English
+Allâhu ekber, lâ ilâhe illallâh, elhamdülillâh = 100
+Allâhu ekber, lâ ilâhe
+Estağfirullah = 100\nSübhanallahi ve bihamdihî = 100\nSalavat = 100
+zikir:Estağfirullah=100
+BAŞLIK
+Sadece Telefon
+02d:00–%02d:00 · %s
+Instagram
+Facebook
+Snapchat
+turkiye.gov,edevlet,e-devlet,enabiz,e-nabiz,mhrs,hgs,ptt,uyap,gib,sgk,interaktif vergi,belediye,afad,112,kades
+bank,papara,enpara,ininal,katilim,kuveyt turk,ziraat,garanti,iscep,paycell,tosla,cuzdan,wallet,midas,vakif,teb,binance,btcturk,paribu,param,hepsipay,maximum,bonus,world,juzdan,sigorta,findeks
+haber,news,hurriyet,sozcu,anadolu ajansi,milliyet,sabah,ntv,trthaber
+ayarlar,settings,saat,clock,hesap makinesi,calculator,dosya,files,vending,hava,weather,pusula,compass,fener,recorder,kaydedici,com.android.,com.samsung.,com.sec.,com.miui,com.xiaomi,com.huawei,com.oppo,com.coloros,com.google.android.,wifi,modem,kumanda,remote
+Chrome
+Firefox
+Edge
+Brave
+Opera
+d:%02d kaldı
+Reels  ·  %d:%02d kaldı
+Estağfirullah = 33\nSübhanallah = 33\nSalavat = 33
+adb shell settings put global force_fsg_nav_bar 1
+{0} LIKE ? AND {1} LIKE
+{0} LIKE ? AND {1} =
+müslim
+ebû dâvûd
+ibn mâce
+Google Lens
+Aurora
+Pictures/Sadece Telefon
+KART SATIRLARI
+çğıİiöşüâîûÂÎÛÇĞÖŞÜ’‘
+window.getSelection().removeAllRanges
+window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*{0}
+<style id="st-css">{0}</style><script>window.__g={1};{2}</script>
+column-width:{0}px !important;column-gap:44px !important;column-count:auto !important;column-fill:auto !important;overflow:visible !important;position:static !important;float:none !important;display:block !important
+font-size:{0}% !important;line-height:1.6 !important;word-wrap:break-word;-webkit-text-size-adjust:none}
+Ouml
+Uuml
+Ccedil
+En çok %02d:00–%02d:00 arası zorlanıyorsun
+En zor saatin %02d:00–%02d:00
+Sadece Telefon {0} · {1} {2} · Android {3}
+www

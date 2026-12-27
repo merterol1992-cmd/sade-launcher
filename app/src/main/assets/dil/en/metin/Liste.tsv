@@ -1,0 +1,19 @@
+Ana ekran sözleri	Home screen quotes
+kelime kelime anlam (/ ile, kelime sırasıyla)	word-by-word meaning (separated by /, in word order)
+{0} konusunda, günlük hayatta söylenebilecek {1} kısa Arapça ifade seç (Kur'an ayetleri ve sahih hadislerden). Her ifade tek satır olsun ve tam şu biçimde yaz:\n	Choose {1} short Arabic phrases about {0} that can be said in daily life (from verses of the Qur'an and sahih hadith). Each phrase should be on one line, written exactly like this:\n
+Arapça (harekeli)	Arabic (with vowel marks)
+Türkçe anlamı	English meaning
+okunuşu (Türkçe harflerle)	its pronunciation (in English letters)
+kaynak (sure adı sure no/ayet no ya da hadis kitabı)	source (surah name surah no/verse no, or hadith collection)
+kelime kelime anlam	word-by-word meaning\n
+Kelime kelime anlam: Arapçadaki boşlukla ayrılmış her kelimenin Türkçe karşılığı, aynı sırayla, aralarına / koyarak. Karşılık sayısı kelime sayısına eşit olsun.\n	Word-by-word meaning: the English for each Arabic word separated by spaces, in the same order, with / between them. Their number should equal the number of words.\n
+Harekeleri dikkatle yaz, kaynağı uydurma. Başlık, numara ya da açıklama yazma; satırların hepsini tek bir kod bloğu içinde ver.	Write the vowel marks carefully and don't make up sources. No headings, numbers or explanations; give all the lines in a single code block.
+{0} konusunda {1} hadis seç. Her hadis tek satır olsun ve tam şu biçimde yaz:\n	Choose {1} hadith about {0}. Each hadith should be on one line, written exactly like this:\n
+Hadisin Türkçe metni (kısa ve akılda kalıcı)	English text of the hadith (short and memorable)
+Kaynak (kitap, bölüm, hadis no)	Source (collection, book, hadith no)\n
+Sadece sahih ve kaynağı belli hadisleri yaz; emin olmadığın kaynağı uydurma. Başlık, numara ya da açıklama yazma.\n	Write only sahih hadith with a known source; don't make up a source you aren't sure of. No headings, numbers or explanations.\n
+Satırların hepsini tek bir kod bloğu içinde ver (kopyalayınca satırlar bozulmasın).	Give all the lines in a single code block (so they don't break when copied).
+{0} konusunda, telefonun ana ekranında her gün bir tanesini göreceğim {1} kısa söz hazırla: ayet mealleri, sahih hadisler ve İslam âlimlerinin sözleri karışık.	Prepare {1} short quotes about {0}, one of which I'll see each day on my phone's home screen: a mix of verses in translation, sahih hadith and words of Muslim scholars. Write in English.
+Her söz en çok iki cümle, akılda kalıcı olsun. Her satır tam şu biçimde:\n	Each quote should be two sentences at most and memorable. Each line exactly like this:\n
+kaynak (ayetse sure adı sure no/ayet no, hadisse kitap ve no, sözse söyleyen kişi)	source (for a verse: surah name surah no/verse no; for a hadith: collection and no; for a saying: who said it)\n
+Kaynağını bilmediğin sözü yazma, kaynak uydurma. Başlık, numara ya da açıklama yazma; satırların hepsini tek bir kod bloğu içinde ver.	Don't write a quote whose source you don't know, and don't make up sources. No headings, numbers or explanations; give all the lines in a single code block.

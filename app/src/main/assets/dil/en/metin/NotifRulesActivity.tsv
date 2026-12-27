@@ -1,0 +1,3 @@
+Bildirim kuralları	Notification rules
+Öncelikli: hiçbir modda bekletilmez (ör. WhatsApp, aile, okul). Her zaman beklet: panele hiç düşmez, Bugün sayfasında toplanır. Normal: aktif modun ayarına göre. Varsayılan telefon ve SMS uygulaması zaten hiç bekletilmez.	Priority: never held in any mode (e.g. WhatsApp, family, school). Always hold: never reaches the panel, collected on the Today page. Normal: follows the active mode. The default phone and SMS apps are never held.
+Bildirimler yeniden panele düşecek.	Notifications will reach the panel again.

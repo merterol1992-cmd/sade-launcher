@@ -1,0 +1,119 @@
+Bölümleri sırala	Reorder sections
+Bugün yapacağın işleri ekle. Bir işe uzun basıp "Bugüne ekle" de diyebilirsin.	Add what you'll do today. You can also press and hold a task and choose "Add to today".
+·  Ahiret Yolu'ndan seç	·  Choose from My Akhirah Path
+: bitmeden sosyal medya, video ve oyun kapalı.	: social media, video and games stay closed until it's done.
+Bunlar bitmeden sosyal medya, video ve oyun kapalı.	Social media, video and games stay closed until these are done.
+Bugünün işleri bitti. Sosyal medya serbest (modun izin verdiği kadar).	Today's tasks are done. Social media is free (as far as your mode allows).
+Hatırlatıcılar	Reminders
+Görevler'den kaldır (ampulden görünür)	Remove from Tasks (still under the bulb)
+Daha az göster	Show less
+Tümünü göster ({0})	Show all ({0})
+Dokun: göreve, bugüne, panoya ya da sohbet konularına taşı	Tap to move it to tasks, today, a board or lecture topics
+· gri olanlar bir haftadan eski	· grey ones are more than a week old
+İşlerini gruplara ayırabilirsin: okul, ev, dernek…	You can sort your tasks into groups: school, home, charity…
++  Yeni grup	+  New group
+ARŞİV  {0}	ARCHIVE  {0}
+Kalıcı olarak sil	Delete permanently
+Arşivi boşalt	Empty the archive
+Arşiv boşaltılsın mı?	Empty the archive?
+{0} iş kalıcı olarak silinir.	{0} task will be deleted permanently.|{0} tasks will be deleted permanently.
+Dokun: tamamlandı · uzun bas: düzenle, hatırlatıcı, taşı, arşivle	Tap: done · press and hold: edit, reminder, move, archive
+{0} rengi	Colour of {0}
+Kendiliğinden	Automatic
+Görev grubu	Task group
+Arayacaklarım (bir kez aranacaklar)	People to call (once)
+Hal hatır (düzenli aranacaklar)	Keeping in touch (regular calls)
+Gelen kutusu (fikirler)	Inbox (ideas)
+Arayacaklarım	People to call
+Kişi ekle	Add person
+Grubu Görevler'den kaldır	Remove the group from Tasks
+Bu liste Ahiret Yolum'daki hal hatır listesiyle aynıdır.	This is the same list as Keeping in touch in My Akhirah Path.
+Grup adı (ör. Dernek hedefleri)	Group name (e.g. Charity goals)
+{0} · renk	{0} · colour
+Renksiz	No colour
+Bugüne ekle	Add to today
+Yeni iş yaz	Write a new task
+Ahiret Yolu ·	My Akhirah Path ·
+Bugünün işi	Task for today
+Kişisel	Personal
+{0} · yeni iş	{0} · new task
+Tamamlananları arşive taşı	Move completed ones to the archive
+Grubu sil	Delete group
+Renk	Colour
+Grup adı	Group name
+İçindeki {0} iş de silinir.	The {0} task in it will be deleted too.|The {0} tasks in it will be deleted too.
+Saati / hatırlatmayı değiştir	Change the time / reminder
+Saat ve hatırlatma	Time and reminder
+Saati kaldır	Remove the time
+Başka gruba taşı	Move to another group
+Arşive taşı	Move to archive
+Arşive taşınsın mı?	Move to archive?
+Bu iş görev kilidini tutuyor.	This task holds the task lock.
+Başka grup yok	There's no other group
+Taşı	Move
+Silinsin mi?	Delete it?
+İşin saati	Time of the task
+Geçmiş bir saat seçtin	You chose a time that has passed
+Yarın	Tomorrow
+Başka gün…	Another day…
+İşin günü	Day of the task
+Tam vaktinde	Right on time
+15 dk önce	15 min before
+30 dk önce	30 min before
+45 dk önce	45 min before
+1 saat önce	1 hour before
+2 saat önce	2 hours before
+Haber verme	Don't notify
+{0} · ne zaman haber verilsin?	{0} · when should I notify you?
+Saat: {0}	Time: {0}
+Nasıl haber verilsin?	How should I notify you?
+Bildirim	Notification
+Alarm (titreşerek çalar, Tamam diyene kadar)	Alarm (vibrates until you say OK)
+Tam ekran bildirim kapalı	Full-screen notifications are off
+Bu izin kapalıyken alarm kilit ekranında açılmaz, yalnızca bildirim olarak gelir; düzgün çalışmaz. Açmak ister misin?	While this permission is off the alarm doesn't open on the lock screen; it only comes as a notification and won't work properly. Do you want to turn it on?
+Böyle kalsın	Leave it like this
+Yine de alarm çalsın	Let the alarm ring anyway
+Sessiz bildirim olsun	Make it a silent notification
+{0} bitince çalsın ({1})	Ring when {0} ends ({1})
+{0} · {1} zamanına denk geliyor	{0} · falls during {1}
+Hatırlatıcı: {0}	Reminder: {0}
+Gelişmiş görünüm: seri, hafta, öneriler  ›	Advanced view: streak, week, suggestions  ›
+Hatırlatmalar kapalı	Reminders are off
+Ezan, namaz ve diğer hatırlatmalar gelemiyor; bildirim izni verilmedi.	Adhan, prayer and other reminders can't reach you; the notification permission wasn't given.
+İstemiyorum	I don't want it
+Seri	Streak
+Öneriler	Suggestions
+Ekran süresi	Screen time
+Bölüm	Section
+Bildirimler temizlendi	Notifications cleared
+İzin verilmiş ama sistem bağlantıyı kurmadı	Permission is given, but the system hasn't connected
+Güncellemeden sonra olabilir; birkaç dakikada kendiliğinden bağlanır. Bağlanmazsa telefonu yeniden başlat.	This can happen after an update; it reconnects by itself within a few minutes. If it doesn't, restart the phone.
+Yeniden bağlan  ›	Reconnect  ›
+Bağlanıyor…	Connecting…
+Olmazsa: Ayarlar › Uygulamalar › Sadece Telefon › Otomatik başlatma'yı aç, Pil tasarrufu'nu "Kısıtlama yok" yap. Son çare: bildirim erişimi anahtarını kapatıp tekrar aç.	If that fails: Settings › Apps › Sadece Telefon › turn on Autostart and set Battery saver to "No restrictions". As a last resort, turn notification access off and on again.
+Bildirim okuma erişimi kapalı	Notification reading access is off
+Aç  ›  (Android 13+: önce Uygulama bilgisi › ⋮ › Kısıtlanmış ayarlara izin ver)	Turn on  ›  (Android 13+: first App info › ⋮ › Allow restricted settings)
+Bildirim yok.	No notifications.
+Bekletilenler (modun gereği panele düşmedi)	Held back (kept out of the panel by your mode)
+Bildirim panelinde	In the notification panel
+{0}: {1} bildirim, hiç açmadın	{0}: {1} notifications, you never opened them
+Kapatayım mı?  ›	Shall I turn them off?  ›
+Bildirim kuralları (öncelikli uygulamalar)  ›	Notification rules (priority apps)  ›
+Plan	Plan
+Akıllı planlama: birkaç soru + kullanım analizi → sana özel takvim.  ›	Smart planning: a few questions + usage analysis → a schedule made for you.  ›
+Muhasebe · bir sorum var ?	Daily review · I have a question ?
+Haftanın muhasebesi hazır  ›	Your review of the week is ready  ›
+Gün, hafta, ay · kıyas, halka, saatler, esnetmeler	Day, week, month · comparison, ring, hours, extensions
+{0} gün	{0} day|{0} days
+Bugün yeniden başla	Start again today
+Bugün aşılan:	Exceeded today:
+Seri: bütün sınırların içinde kaldığın günler	Streak: days when you stayed within every limit
+Bugün {0} kez vazgeçtin · ~{1} dk kazandın (7 günde ~{2} dk)	You walked away {0} time today · saved ~{1} min (~{2} min in 7 days)|You walked away {0} times today · saved ~{1} min (~{2} min in 7 days)
+Bekleme ekranında vazgeçtiğin her giriş burada vakit olarak birikir.	Every time you walk away at the pause screen, it adds up here as time.
+Kullanım erişimi izni yok (Ayarlar › Kurulum).	No Usage access permission (Settings › Setup).
+{0} kez açıldı	opened {0} time|opened {0} times
+Muhasebe: günler, haftalar, halka  ›	Review: days, weeks, ring  ›
+. Bir sınır koymak ister misin?	. Would you like to set a limit?
+{0}: günde {1} dk	{0}: {1} min a day
+Yoksay	Ignore
+en çok {0}	{0} at most

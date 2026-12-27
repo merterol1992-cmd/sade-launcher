@@ -1,0 +1,66 @@
+Genel: ön yüz ve arka yüz	General: front and back
+Arapça: ifade, anlam, kelime kelime meal	Arabic: phrase, meaning, word-by-word meaning
+Hadis: metin ve kaynak	Hadith: text and source
+Zor	Hard
+İyi	Good
+Kolay	Easy
+1 yıl	1 year
+Kitaplardan	From books
+Siyer-i Nebî (27)	Life of the Prophet (27)
+Sahabe (21)	Companions (21)
+İslam tarihinden ibretler (20)	Lessons from Islamic history (20)
+Peygamberler (20)	Prophets (20)
+Peygamber kıssaları (36)	Stories of the prophets (36)
+Erkek sahabiler (32)	Men among the companions (32)
+Hanım sahabiler (28)	Women among the companions (28)
+Esmâ-ül Hüsnâ (29)	The Beautiful Names (29)
+Kur'an kavramları (20)	Concepts of the Qur'an (20)
+Namaz ve abdest · Hanefî (17)	Prayer and wudu · Hanafi (17)
+Tecvid (15)	Tajwid (15)
+Matematik formülleri (25)	Maths formulas (25)
+Akademik İngilizce (30)	Academic English (30)
+Ezber ayetlerim	My memorised verses
+Günlük Arapça (61)	Everyday Arabic (61)
+Kur'an'dan Arapça (50 ifade)	Arabic from the Qur'an (50 phrases)
+Hadisler (77)	Hadith (77)
+Ana ekrandaki sözler	Quotes on the home screen
+On Tavsiye {0}	Ten Counsels {0}
+anlam	meaning
+okunuş	pronunciation
+kaynak	source
+kelime kelime anlam (isteğe bağlı, / ile)	word-by-word meaning (optional, separated by /)
+hadis metni	hadith text
+ön yüz	front
+arka yüz	back
+kaynak (isteğe bağlı)	source (optional)
+soru	question
+cevap	answer
+arapça	arabic
+türkçe	english
+söz	quote
+örnek:	example:
+Genel	General
+İlkokul	Primary school
+Ortaokul	Secondary school
+Lise	High school
+Üniversite	University
+hepsini tek bir kod bloğu içinde ver	give them all in a single code block
+Arapça kelime ve ifade kartı	Arabic word and phrase cards
+tekrar kartı	review cards
+Aşağıdaki nottan {0} {1} hazırla. Yalnız nottaki bilgiyi kullan, dışarıdan ekleme yapma; not yetmiyorsa daha az yaz.\n\nNOT:\n{2}\n	Prepare {0} {1} from the notes below. Use only the information in the notes and add nothing from outside; if the notes aren't enough, write fewer.\n\nNOTES:\n{2}\n
+Konu: {0}\nBu konuda {1} {2} hazırla.\n	Topic: {0}\nPrepare {1} {2} on this topic. Write in English.\n
+Seviye: {0} öğrencisi. Dili ve zorluğu buna göre ayarla.\n	Level: {0} student. Match the language and difficulty to this.\n
+- Arapçayı tam harekeli yaz.\n- En çok işe yarayanlardan başla.\n- Kaynak yalnız ayet ya da hadisse yazılır (sure adı ve numarası); değilse boş bırak, uydurma.\n	- Write the Arabic with full vowel marks.\n- Start with the most useful ones.\n- Give a source only if it's a verse or a hadith (surah name and number); otherwise leave it empty, don't make one up.\n
+- Son alanda Arapçadaki her kelimenin karşılığını aynı sırayla, / ile ayırarak yaz; sayısı kelime sayısına eşit olsun.\n	- In the last field, write the meaning of each Arabic word in the same order, separated by /; their number should equal the number of words.\n
+- Yalnız sahih ya da hasen, kaynağını bildiğin hadisleri yaz; emin değilsen o hadisi atla.\n- Kaynakta kitap, bölüm ve numara olsun.\n- Metin kısa ve akılda kalıcı olsun, hadisin anlamını değiştirme.\n	- Write only sahih or hasan hadith whose source you know; if you aren't sure, skip it.\n- The source should have the collection, book and number.\n- Keep the text short and memorable, and don't change the meaning of the hadith.\n
+- Her kart tek bir bilgi sorsun; "nelerdir" diye uzun liste isteme, onu ayrı kartlara böl.\n- Soru tek başına anlaşılsın ve tek doğru cevabı olsun.\n- Cevap en çok bir iki kısa cümle.\n	- Each card should ask for one piece of information; don't ask for long lists, split them into separate cards.\n- The question should be clear on its own and have one correct answer.\n- The answer should be one or two short sentences at most.\n
+- Tanım, neden, karşılaştırma ve örnek sorularını karıştır; konuyu kolaydan zora kapsa.\n- Emin olmadığın bilgiyi yazma.\n	- Mix questions on definitions, reasons, comparisons and examples; cover the topic from easy to hard.\n- Don't write anything you aren't sure of.\n
+- Şunlar zaten var, tekrar yazma: {0}\n	- These already exist, don't repeat them: {0}\n
+Biçim: her kart tek satır, alanlar	\nFormat: each card on one line, fields separated by
+ile ayrılır. Metnin içinde	. Don't use
+kullanma. Numara, başlık, tablo ve açıklama yazma. Satırların hepsini tek bir kod bloğu içinde ver.\n\n{0}	inside the text. Don't write numbers, headings, tables or explanations. Give all the lines in a single code block.\n\n{0}\n
+Hadisin Türkçe metni	English text of the hadith
+Kaynak\nÖrnek: Ameller niyetlere göredir.	Source\nExample: Actions are by intentions.
+Buhârî, Bed'ü'l-vahy 1	Bukhari, Bad' al-Wahy 1
+Arka yüz\nÖrnek: Kalbin kanı akciğere gönderen bölümü hangisidir?	Back\nExample: Which part of the heart pumps blood to the lungs?
+Sağ karıncık.	The right ventricle.

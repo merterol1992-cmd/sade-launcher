@@ -1,0 +1,19 @@
+Plan dışı	Outside the plan
+Geçmiş saatler değişmez.	Hours that have passed don't change.
+Serbest süre bugün artamaz; yalnızca başka saate kaydırılabilir.	Free time can't grow today; it can only move to another hour.
+Yatış en çok 1 saat ileri alınabilir.	Bedtime can move at most 1 hour later.
+Pazartesi	Monday
+Salı	Tuesday
+Çarşamba	Wednesday
+Perşembe	Thursday
+Cuma	Friday
+Cumartesi	Saturday
+Pazar	Sunday
+Pazartesileri	On Mondays
+Salıları	On Tuesdays
+Çarşambaları	On Wednesdays
+Perşembeleri	On Thursdays
+Cumaları	On Fridays
+Cumartesileri	On Saturdays
+Pazarları	On Sundays
+{0} genelde "{1}" dilimini {2}. Bugün de öyleyse Planım › Bugün planım farklı.	{0} you usually {2} the "{1}" block. If it's the same today: My plan › Today is different.

@@ -1,0 +1,101 @@
+Serbest tekrar	Free review
+bütün desteler	all decks
+Kartlar · {0}	Cards · {0}
+· karışık	· shuffled
+· sırayla	· in order
+öğreniliyor	learning
+yerleşti	learned
+Arşivde · tekrar günleri donuk  ·  Arşivden çıkar	Archived · review days are frozen  ·  Take out of the archive
+Yapay zekâ hazırlasın, kendin yaz ya da bir metinden al.	Let AI prepare them, write your own, or take them from a text.
+Destede ara	Search the deck
+Başka desteye taşı	Move to another deck
+Başka deste yok	There's no other deck
+Hangi desteye?	To which deck?
+Kart silinsin mi?	Delete the card?
+Serbest çalış (tekrar günleri değişmez)	Study freely (review days don't change)
+Paylaş / dışa aktar	Share / export
+Kart türü: {0}	Card type: {0}
+Sıra: karışık  ›  sıraya koy	Order: shuffled  ›  put in order
+Sıra: sırayla  ›  karıştır	Order: in order  ›  shuffle
+Desteyi sil	Delete the deck
+Deste boş	The deck is empty
+Kartlar karışık gelecek	Cards will come shuffled
+Kartlar eklendiği sırayla gelecek	Cards will come in the order they were added
+{0} arşivlensin mi?	Archive {0}?
+Günlük tekrara ve karışık çalışmaya girmez. Tekrar günleri donar; arşivden çıkarınca kaldığı yerden devam eder.	It won't be in the daily review or mixed study. Review days freeze; take it out of the archive and it carries on where it left off.
+Arşivlendi	Archived
+Kart türü\nKart eklerken çıkan alanları belirler; mevcut kartlar değişmez.	Card type\nDecides which fields appear when you add cards; existing cards don't change.
+{0} kart ve tekrar geçmişi birlikte silinir.	{0} cards and their review history will be deleted together.
+Yapay zekâ hazırlasın	Let AI prepare them
+Metinden ya da dosyadan al	Take from a text or file
+{0} · {1} kart	{0} · {1} cards
+{0} · karışık çalış	{0} · mixed study
+{0} · karışık	{0} · mixed
+Henüz kart yok	No cards yet
+Deste seç	Choose decks
+Arşivdeki {0} deste burada yok.	The {0} archived decks aren't here.
+En az bir deste seç	Choose at least one deck
+Kaç kart?\nSeçtiğin desteler büyüklükleri oranında karışık gelir; tekrar günleri değişmez.	How many cards?\nThe decks you chose are mixed in proportion to their size; review days don't change.
+Karışık çalışma	Mixed study
+Hepsi · {0} kart	All · {0} cards
+Oyun: eşleştir, seç, hatırla	Games: match, choose, recall
+Bilemediğin kart yok	There's no card you didn't know
+Bilemediklerim · {0}	The ones I didn't know · {0}
+Oyunla çalış: eşleştir, seç, hatırla	Study with games: match, choose, recall
+Kart kart tekrar et	Review card by card
+Kartlar karıştırılıyor…	Shuffling the cards…
+Kart yok	No cards
+Önce Ahiret Yolum › Ezber'e Kur'an'dan ayet ekle	First add verses from the Qur'an to My Akhirah Path › Memorisation
+Deste hazırlanamadı	The deck couldn't be prepared
+{0} kart eklendi	{0} card added|{0} cards added
+Hadisin metni	Text of the hadith
+Kaynak	Source
+ör. Buhârî, Îmân 4	e.g. Bukhari, Iman 4
+Ön yüzde görünen hatırlatıcı	Reminder shown on the front
+Boş bırakırsan hadisin başı yazılır	If you leave it empty, the beginning of the hadith is used
+Ön yüz	Front
+Soru, kelime, terim	Question, word, term
+Okunuş	Pronunciation
+İstersen	If you like
+Anlam	Meaning
+Arka yüz	Back
+Türkçesi	In English
+Cevap, anlam	Answer, meaning
+anlamı	meaning
+Arapçayı kelimelere ayır	Split the Arabic into words
+Önce Arapçayı yaz	Write the Arabic first
+ör. Bakara 2/152	e.g. Al-Baqarah 2:152
+Yeni kart	New card
+Kartı düzenle	Edit card
+Ekle, yenisi	Add, then another
+Hadisi yaz	Write the hadith
+Arapçayı ve anlamını yaz	Write the Arabic and its meaning
+İki yüzü de yaz	Write both sides
+Eklendi	Added
+Bugünlük tekrar yok	Nothing more to review today
+Desteyi ekle	Add the deck
+Önizleme · {0} karttan {1}	Preview · {1} of {0} cards
+{0} · tekrar günleri değişmez	{0} · review days don't change
+Cevabı göster	Show the answer
+Önce kendin hatırlamaya çalış	Try to remember it yourself first
+listede kalır	stays in the list
+sıradaki	next
+yarın yine	again tomorrow
+Bilemedim	I didn't know
+Bildim	I knew it
+Zor bildim	It was hard
+Çok kolay	Very easy
+Önizleme bitti	Preview over
+Destede {0} kart var. Eklersen her gün birkaçı tekrar için gelir.	The deck has {0} cards. If you add it, a few come up for review every day.
+{0} kart · {1} bildin	{0} cards · you knew {1}
+· {0} bilemedin	· {0} you didn't
+\nBugün bilemediğin kart, bugün bilsen de listede kalır; başka bir gün bilince çıkar.	\nA card you didn't know today stays in the list even if you get it later today; it leaves when you know it on another day.
+Bir tur daha · {0}	One more round · {0}
+Bugünlük bu kadar	That's all for today
+{0} kart tekrar edildi.	You reviewed {0} card.|You reviewed {0} cards.
+{0} kartı bilemedin; yarın yine sorulacak. Şimdi üstünden geçersen aklında kalması kolaylaşır.	You didn't know {0} card; it will be asked again tomorrow. Going over it now makes it easier to remember.|You didn't know {0} cards; they'll be asked again tomorrow. Going over them now makes them easier to remember.
+{0} kart zor geldi; istersen üstünden geç.	{0} card felt hard; go over it if you like.|{0} cards felt hard; go over them if you like.
+Az ama her gün: kalıcı olan böyle olur.	A little, but every day: that's how it lasts.
+Şimdi çalış · {0}	Study now · {0}
+Yarına bırak	Leave it until tomorrow
+Bütün bilemediklerim · {0}	Everything I didn't know · {0}

@@ -1,0 +1,142 @@
+Kurulum kapansın mı?	Close the setup?
+Kaldığın yer saklanır. Devam etmek için: Ayarlar › Kurulum ve izinler.	Your place is saved. To continue: Settings › Setup and permissions.
+Hoş geldin	Welcome
+İnşallah birlikte başaracağız. Telefon amaç değil, araç: onu biz kullanacağız, o bizi değil.\n\n	We'll do this together, inshallah. The phone is a tool, not the goal: we will use it, it won't use us.\n\n
+Türkiye'de kısa videoya (Reels, Shorts, TikTok) haftada ortalama 8 saat 13 dakika gidiyor; dünya ortalaması 6 saat 39 dakika.	Short videos (Reels, Shorts, TikTok) take 6 hours 39 minutes a week on average worldwide; in Türkiye it's 8 hours 13 minutes.
+Medya kullanırken zamanın geçtiğini fark etmediğini söyleyenler dört kişiden birinden fazla (%28).\n\n	More than one in four people (28%) say they don't notice time passing while using media.\n\n
+Sadece Telefon bu saatleri geri almak için. Önce görünümünü seç; sonra birkaç izinle kurulumu bitirelim.	Sadece Telefon is here to win those hours back. Choose how it looks first; then let's finish the setup with a few permissions.
+Bu temayla devam	Continue with this theme
+Ana ekranın olsun	Make it your home screen
+Telefonu açınca ilk Sadece Telefon karşılasın. İstediğin zaman eski ana ekranına dönebilirsin.	Let Sadece Telefon greet you first when you turn on the phone. You can go back to your old home screen whenever you like.
+Aşağıdaki düğmeye bas.	Press the button below.
+Çıkan listede "Sadece Telefon"u seç.	Choose "Sadece Telefon" in the list that appears.
+"Varsayılan olarak ayarla" ya da "Her zaman"a bas.	Press "Set as default" or "Always".
+"Varsayılan olarak ayarla"ya bas.	Press "Set as default".
+Ana ekran yap	Make it the home screen
+Önce kilidi aç	Unlock first
+Android, Play Store dışından kurulan uygulamalarda bazı izinleri kilitli getirir. Bu kilit bir kez açılır; sonraki adımlar normal çalışır.	Android keeps some permissions locked in apps installed from outside the Play Store. You open this lock once; the next steps then work normally.
+"1. Dene"ye bas; açılan sayfada "Sadece Telefon · Odak" anahtarına dokun.	Press "1. Try"; on the page that opens, tap the "Sadece Telefon · Focus" switch.
+"Kısıtlanmış ayar" uyarısı çıkacak: "Tamam" de ve buraya dön.	A "Restricted setting" warning appears: press "OK" and come back here.
+"2. Kilidi aç"a bas; açılan uygulama bilgisinde sağ üstteki ⋮ (üç nokta) › "Kısıtlanmış ayarlara izin ver".	Press "2. Unlock"; in the app info that opens, ⋮ (three dots) at the top right › "Allow restricted settings".
+Xiaomi'de ⋮ yoksa: aynı sayfada aşağı kaydır, "Kısıtlanmış ayarlara izin ver" satırını ara.	If there's no ⋮ on Xiaomi: scroll down on the same page and look for "Allow restricted settings".
+Telefon şifreni gir, buraya dön.	Enter your phone's passcode and come back here.
+2. Kilidi aç	2. Unlock
+Odak servisini aç	Turn on the Focus service
+Erişilebilirlik iznini (AccessibilityService) şunlar için kullanır: hangi uygulamanın açık olduğunu görüp bekleme ekranını, sayacı ve engelleri çalıştırmak; Instagram, YouTube gibi uygulamalarda kısa video (Reels, Shorts) bölümüne geçildiğini o bölümün ekrandaki iç adından anlayıp saymak. Bu olmadan kurallar işlemez.\n\n	It uses the accessibility permission (AccessibilityService) to see which app is open so it can run the pause screen, the timer and the blocks; and to know from the internal name of the section on the screen that you've moved to short videos (Reels, Shorts) in apps such as Instagram and YouTube, and count them. Without this the rules don't work.\n\n
+Yazdıklarını, mesajlarını, şifrelerini okumaz, kaydetmez. Uygulamanın internet izni yoktur; hiçbir veri telefondan çıkmaz.	It doesn't read or record what you type, your messages or your passwords. The app has no internet permission; no data leaves the phone.
+Açılan sayfada "Sadece Telefon · Odak" anahtarını aç.	On the page that opens, turn on the "Sadece Telefon · Focus" switch.
+"Yüklü uygulamalar"a gir, "Sadece Telefon · Odak"ı seç, anahtarı aç.	Go to "Installed apps", choose "Sadece Telefon · Focus" and turn on the switch.
+Listede "Sadece Telefon · Odak"ı bul, gir, anahtarı aç.	Find "Sadece Telefon · Focus" in the list, open it and turn on the switch.
+Xiaomi 10 saniyelik bir uyarı gösterir: süre bitince "Tamam"a bas.	Xiaomi shows a 10-second warning: when the time is up, press "OK".
+"İzin ver"e bas. Bu ekran kendiliğinden geri gelir.	Press "Allow". This screen comes back by itself.
+Kabul ediyorum, aç	I accept, turn it on
+Kullanım süresini görsün	Let it see your usage time
+Hangi uygulamada ne kadar kaldığını sayar: günlük haklar, raporlar ve Akıllı planlama bununla çalışır. Bilgiler telefonda kalır.	It counts how long you stay in which app: daily limits, reports and smart planning work with this. The information stays on the phone.
+Listeden "Sadece Telefon"u bul ve dokun.	Find "Sadece Telefon" in the list and tap it.
+"Kullanım erişimine izin ver" anahtarını aç.	Turn on the "Permit usage access" switch.
+Bu ekran kendiliğinden geri gelir; gelmezse geri tuşuna bas.	This screen comes back by itself; if not, press the back button.
+Bildirimleri bekletebilsin	Let it hold notifications
+Odak, namaz ve uyku saatlerinde bildirimleri sessizce bekletir; sonra Bugün sayfasında toplu gösterir. Öncelikli kişiler her zaman geçer.\n\nBildirim içerikleri kaydedilmez, hiçbir yere gönderilmez.	It quietly holds notifications in focus, prayer and sleep hours, then shows them together on the Today page. Priority people always get through.\n\nThe content of notifications isn't saved or sent anywhere.
+"Sadece Telefon" anahtarını aç.	Turn on the "Sadece Telefon" switch.
+Arka planda kapanmasın	Keep it from closing in the background
+Telefon pil için uygulamaları kapatabilir; kapanırsa kurallar durur. Sadece Telefon çok az pil kullanır.	The phone may close apps to save battery; if it does, the rules stop. Sadece Telefon uses very little battery.
+Çıkan pencerede "İzin ver"e bas.	Press "Allow" in the window that appears.
+Kısıtlamayı kaldır	Remove the restriction
+Xiaomi ayarları	Xiaomi settings
+Xiaomi, Android'in ayarlarından ayrı olarak uygulamaları kendisi kapatır. Üç kısa ayar; her birine dokun, açılan sayfada söyleneni yap, geri dön.	Apart from Android's settings, Xiaomi closes apps on its own. Three short settings: tap each, do what it says on the page that opens, and come back.
+Otomatik başlatma: açılan listede aşağı kaydır, "Sadece Telefon"u bul, anahtarını aç.	Autostart: scroll down the list that opens, find "Sadece Telefon" and turn on its switch.
+Pil tasarrufu: "Kısıtlama yok"u seç.	Battery saver: choose "No restrictions".
+Diğer izinler: yalnız "Arka planda çalışırken yeni pencereler açın" ve "Kilit ekranında görüntüle" › "Her zaman izin ver". "Ana ekran kısayolları" gerekmez.	Other permissions: only "Open new windows while running in the background" and "Show on lock screen" › "Always allow". "Home screen shortcuts" isn't needed.
+Hepsini yaptım	I've done them all
+Son uygulamalar ekranında "Tümünü temizle"ye basınca telefon Sadece Telefon'u da kapatıyor; ana ekran kapanıp yeniden açılıyor ve kurallar bir süre duruyor. Kartı kilitlersen temizlemede kapanmaz.	Pressing "Clear all" in recent apps also closes Sadece Telefon; the home screen closes and opens again and the rules stop for a while. If you lock the card, clearing doesn't close it.
+Aşağıdaki düğmeye bas: "Sadece Telefon · kilit" kartı açılır.	Press the button below: the "Sadece Telefon · lock" card opens.
+Son uygulamalar tuşuna bas (kare tuş ya da alttan yukarı kaydırıp bekle).	Press the recent apps button (the square button, or swipe up and hold).
+"Sadece Telefon" kartını basılı tut (ya da aşağı çek) ve kilit simgesine dokun.	Press and hold the "Sadece Telefon" card (or pull it down) and tap the lock icon.
+Buraya dön, "Yaptım"a bas.	Come back here and press "Done".
+Son uygulamalar tuşuna bas.	Press the recent apps button.
+"Sadece Telefon" kartının simgesine ya da kartın kendisine basılı tut; "Kilitle" ya da "Açık tut" seçeneğini seç (telefonunda varsa).	Press and hold the icon of the "Sadece Telefon" card or the card itself; choose "Lock" or "Keep open" (if your phone has it).
+Kilit kartını aç	Open the lock card
+Namaz vakitleri	Prayer times
+Vakitler bulunduğun yere göre hesaplanır. Yaklaşık konumun bir kez alınır; başka hiçbir şey için kullanılmaz.	Times are calculated for where you are. Your approximate location is read once and used for nothing else.
+Konum izninde "Uygulamayı kullanırken" ya da "Yalnız bu sefer"i seç.	In the location permission, choose "While using the app" or "Only this time".
+Ana ekranda neler olsun?	What should be on the home screen?
+En çok lazım olanlar ana ekranda dursun; gerisi yukarı kaydırınca. Sonra da değiştirebilirsin (uygulamaya basılı tut).	Keep what you need most on the home screen; the rest comes when you swipe up. You can change it later (press and hold an app).
+Birkaç soruyla günün planlanır: uyku, iş ve serbest saatler. Plan olmadan uygulama sana göre çalışmaz.	A few questions plan your day: sleep, work and free hours. Without a plan the app can't work the way that suits you.
+"Gerekli uygulamalar" adımında işin için lazım olanları seç (WhatsApp, banka, harita…). Seçtiklerin beklemeye takılmaz.	In the "Essential apps" step, choose what you need for your work (WhatsApp, bank, maps…). The ones you choose aren't held by a pause.
+Ahiret Yolum açılsın mı?	Turn on My Akhirah Path?
+Namaz takibi, Kur'an, zikir, dua ve ezber; telefonu bıraktığın vakit yerine konacak şeyler. Açarsan kendi sayfasında birkaç soruyla sana göre kurulur, acele yok.	Prayer tracking, Qur'an, dhikr, dua and memorisation: things to fill the time you win back from the phone. If you turn it on, a few questions on its own page set it up for you; there's no rush.
+Açılsın	Turn it on
+Telefonun sana ne kazandırsın?	What should your phone give you?
+Boş kalan vakitler nereye gitsin: seçtiklerin açılır, bekleme ekranında “Yerine” olarak önerilir. Sonra Ayarlar › Okuma ve öğrenme'den değişir.	Where should the freed time go? What you choose is turned on and suggested as “Instead” on the pause screen. You can change it later in Settings › Reading and learning.
+Ne kadar hatırlatma gelsin, iş mesajların nasıl gelsin: tek sayfada.	How many reminders should come and how work messages should arrive: all on one page.
+Ayarla	Set it
+Yedek alınsın mı?	Make backups?
+Ayarların, kayıtların ve notların her gün telefonundaki İndirilenler klasörüne yedeklenir. Uygulama silinse de kalır. Eskiler birikmesin diye yenisi yazılınca en eskisi silinir.	Your settings, records and notes are backed up every day to the Downloads folder on your phone. They stay even if the app is deleted. So old ones don't pile up, the oldest is deleted when a new one is written.
+Hatırlatmalar gelebilsin	Let reminders reach you
+Ezan, görev ve akıllı hatırlatmalar bildirim olarak gelsin.	Adhan, task and smart reminders arrive as notifications.
+"İzin ver"e bas.	Press "Allow".
+İzin ver	Allow
+Her gün, son 3 yedek kalsın	Every day, keep the last 3 backups
+Her gün, yalnız sonuncusu kalsın	Every day, keep only the latest
+Her gün, son 7 yedek kalsın	Every day, keep the last 7 backups
+Yedek alma	Don't make backups
+BUGÜNÜN ADIMI	TODAY'S STEP
+Ne yapacaksın	What to do
+Nasıl yapılır  ›	How to do it  ›
+Şimdilik kapalı kalsın	Leave it off for now
+Yaptım, devam	Done, continue
+Yaptım	Done
+Bu adımı şimdilik atla	Skip this step for now
+Kurulum tamam.	Setup is complete.
+Neredeyse tamam.	Almost done.
+Atlanan adımlar:	Skipped steps:
+. Ana ekranda kırmızı satıra dokunarak ya da Ayarlar › Kurulum ve izinler'den tamamlayabilirsin.	. You can complete them by tapping the red line on the home screen, or in Settings › Setup and permissions.
+\n\nGerisi acele değil: ilk hafta ana ekranda her gün bir küçük adım göreceksin.	\n\nThere's no rush for the rest: in the first week you'll see one small step a day on the home screen.
+Telefonun artık seninle çalışıyor. Allah hayırlı ve kolay eylesin.\n\nGerisi acele değil: ilk hafta ana ekranda her gün bir küçük adım göreceksin.	Your phone now works with you. May Allah make it good and easy.\n\nThere's no rush for the rest: in the first week you'll see one small step a day on the home screen.
+Telefonun artık seninle çalışıyor. Allah hayırlı ve kolay eylesin.	Your phone now works with you. May Allah make it good and easy.
+Telefonun artık seninle çalışıyor. Şimdi birkaç soruyla sana özel planı kuralım: hangi saatte neyin kapalı olacağına birlikte karar verelim.	Your phone now works with you. Now let's make a plan for you with a few questions and decide together what's closed at which hour.
+Bir şey daha	One more thing
+Hangi sayfalar olsun?	Which pages do you want?
+Ana ekranın yanındaki sayfa. İstemiyorsan dokun, kapansın.	A page next to the home screen. If you don't want it, tap to turn it off.
+Ana ekranın yanında kaydırarak açılır. Sonra da değiştirebilirsin.	Opens by swiping from the home screen. You can change it later.
+Ahiret Yolum: namaz, Kur'an, günlük amel	My Akhirah Path: prayer, Qur'an, daily deeds
+Kur'an: mushaf ve meal	Qur'an: mushaf and translation
+Okuma: PDF ve EPUB kitapların	Reading: your PDF and EPUB books
+Kartlar: ezber ve kelime tekrarı	Cards: memorisation and vocabulary review
+Pano: not ve çizim	Board: notes and drawing
+Bismillah, başlayalım	Bismillah, let's begin
+Akıllı planlamaya geç	Go to smart planning
+Ana ekrana dön	Back to the home screen
+Vaktim var, planımı da kurayım	I have time, let me make my plan too
+Konum bulunuyor…	Finding your location…
+Konum kapalı: telefonun konumunu aç ya da Ayarlar › Namaz'dan şehrini elle gir	Location is off: turn on the phone's location, or enter your city by hand in Settings › Prayer
+Konum bulunamadı; Ayarlar › Namaz'dan elle girebilirsin	Location not found; you can enter it by hand in Settings › Prayer
+Konum alınamadı	Couldn't get the location
+Kitap ve makale okumak	Reading books and articles
+PDF ve EPUB kitaplığı; PDF'e kalemle not	A PDF and EPUB library; pen notes on PDFs
+Ezber ve kelime tekrarı	Memorisation and vocabulary review
+Tekrar kartları: ayet, hadis, Arapça, kendi kartların	Review cards: verses, hadith, Arabic, your own cards
+Kur'an hatmi	Qur'an khatm
+Kur'an sayfası ve hatim planı	Qur'an page and khatm plan
+Not ve çizim	Notes and drawing
+Pano: yazma alanı, şekil, PDF olarak kaydet	Board: a writing area, shapes, save as PDF
+Tüm uygulamalar  ›	All apps  ›
+Sana nasıl seslenelim?	What should we call you?
+Bekleme ekranında ve hatırlatmalarda böyle seslenirim.	This is how I'll address you on the pause screen and in reminders.
+Görünümünü seç	Choose how it looks
+Sonra Ayarlar › Görünüm'den istediğin zaman değiştirebilirsin.	You can change it whenever you like in Settings › Appearance.
+Daha önce kullandın mı?	Have you used it before?
+Yedeğin varsa yükle: ayarların, temanın, Ahiret Yolum kayıtların ve ezberlerin geri gelir. Yedekler İndirilenler › SadeceTelefon klasöründe durur.	If you have a backup, load it: your settings, theme, My Akhirah Path records and memorisation come back. Backups are in Downloads › SadeceTelefon.
+Yedeğimi yükle  ›	Load my backup  ›
+Kaynak: Digital 2026 Global Overview Report (GWI, We Are Social, Meltwater); RTÜK Medyametre 2025.	Source: Digital 2026 Global Overview Report (GWI, We Are Social, Meltwater); RTÜK Medyametre 2025.
+Önce bir kilit açılmalı	A lock needs opening first
+Anahtar gri mi, "Kısıtlanmış ayar" mı diyor?	Is the switch grey, or does it say "Restricted setting"?
+Mağaza dışından kurulan uygulamalarda Android bu izni kilitler. Bir kere açman yeter:\n\n	Android locks this permission in apps installed from outside the store. You only need to open it once:\n\n
+1. Yukarıdaki düğmeyle anahtara dokun; uyarı çıkarsa "Tamam" de.\n	1. Tap the switch with the button above; if a warning appears, say "OK".\n
+2. Aşağıdaki "Uygulama bilgisi"ne bas.\n	2. Press "App info" below.\n
+3. Sağ üstteki ⋮ (üç nokta) › "Kısıtlanmış ayarlara izin ver" › telefon şifren.\n	3. ⋮ (three dots) at the top right › "Allow restricted settings" › your phone passcode.\n
+4. Buraya dön ve yukarıdaki düğmeye tekrar bas.	4. Come back here and press the button above again.
+1. Dene	1. Try
+1. Otomatik başlatma	1. Autostart
+2. Pil tasarrufu	2. Battery saver
+3. Diğer izinler	3. Other permissions
