@@ -126,7 +126,7 @@ object Hedef {
 
     const val ISARET = "HEDEF PLANI"
     val SURE = listOf(10, 20, 40, 60)
-    val ZAMAN = listOf("Sabah erken", "Öğle arası", "Akşam", "Yatmadan önce", "Hafta sonu")
+    val ZAMAN = listOf("Sabah erken", "Öğle arası", "Akşam saatleri", "Yatmadan önce", "Hafta sonu")
     val TEMPO = listOf("Yeni başlıyorum", "Bazen yapıyorum, aksıyor", "Düzenliyim, artırmak istiyorum")
     /** Yapay zekânın plana ekleyebileceği ameller: cevaptaki adı → anahtar */
     private val EKLENIR = linkedMapOf("Sünnet namazlar" to "sunnet", "Tesbihat" to "tesbihat", "Gece namazı" to "nafile", "Günün hadisi" to "hadis", "Ezber" to "ezber", "Günün Arapçası" to "arapca",

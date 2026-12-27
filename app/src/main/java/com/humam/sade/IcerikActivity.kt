@@ -42,7 +42,7 @@ class IcerikActivity : BaseActivity() {
                 val tabs = listOf("Sabah" to listOf("Sabah ve akşam"), "Gün içi" to listOf("Gün içinde"), "Gece" to listOf("Akşam ve gece"),
                     "Hâller" to listOf("Sıkıntı ve hâller"), "Nebevî" to listOf("Peygamberimizin duaları"), "Usul" to listOf("Dua etmenin usulü", "Duanın kabul vakitleri"))
                 val sel = Db.flagInt("ic_dua2").coerceIn(0, tabs.size - 1)
-                segmented(tabs.map { it.first }, sel) { Db.setFlagInt("ic_dua2", it); draw() }
+                segmented(tabs.map { if (it.first == "Sabah") Dil.b("Sabah", "gün") else it.first }, sel) { Db.setFlagInt("ic_dua2", it); draw() }
                 showModeRow()
                 for (t in tabs[sel].second) {
                     val sec = Icerik.DUA.firstOrNull { it.title == t } ?: continue

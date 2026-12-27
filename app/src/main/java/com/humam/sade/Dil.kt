@@ -63,6 +63,7 @@ object Dil {
     private val YER = Regex("\\{(\\d)\\}")
     /** Cümle ve parça sınırları: birleştirilerek kurulan metinler parça parça çevrilir */
     private val AYRAC = Regex("(?<=[.!?:])\\s+|\\s*\\n+\\s*| · | — | \\+ |\\s*\\|\\s*|  +")
+    private val KAYNAK = Regex("\\s+— ")
     private val BIRIM = Regex("^ (dk|sn|sa|saat|gün|kez|gece|dakika)\\b")
     private fun oz(s: String) = s.trim { it in SUS }
 
@@ -96,7 +97,7 @@ object Dil {
             val am = ctx!!.assets; for (ds in am.list("dil/$kod/metin").orEmpty().sorted()) am.open("dil/$kod/metin/$ds").bufferedReader().useLines { l -> l.filter { it.isNotEmpty() && it[0] != '#' && '\t' in it }.forEach { s ->
                 val a = s.substringBefore('\t').replace("\\n", "\n"); val b = s.substringAfter('\t').replace("\\n", "\n"); ekle(a, b, false)
                 // "söz — kaynak" ve "ad (27)": parçaları tek başına da gösterilir
-                if (" — " in a) { val x = a.split(" — "); val y = b.split(" — "); if (x.size == y.size) x.indices.forEach { i -> if ('{' !in x[i]) ekle(x[i], y[i], true) } }
+                if ("— " in a) { val x = a.split(KAYNAK); val y = b.split(KAYNAK); if (x.size == y.size) x.indices.forEach { i -> if ('{' !in x[i]) ekle(x[i], y[i], true) } }
                 if (a.endsWith(")") && b.endsWith(")") && " (" in a && " (" in b && '{' !in a) ekle(a.substringBefore(" ("), b.substringBefore(" ("), true)
                 val pa = a.trim().split(AYRAC); val pb = b.trim().split(AYRAC)
                 if (pa.size > 1 && pa.size == pb.size && '|' !in b) pa.indices.forEach { i -> if (YER.findAll(pa[i]).map { it.value }.toSet() == YER.findAll(pb[i]).map { it.value }.toSet()) ekle(pa[i], pb[i], true) }
@@ -118,20 +119,26 @@ object Dil {
     private fun harfli(s: String) = s.any { it.isLetter() }
     private fun arapca(s: String) = s.any { it in '\u0600'..'\u06ff' }
 
-    private val SURE_YER = Regex("^([^\\d]+?) (\\d[\\d/:–\\-, ]*)$")
+    private val SURE_YER = Regex("^([^\\d,]+?),? (\\d[\\d/:–\\-, ]*)$")
     private fun sureYeri(s: String): String? { val z = sozluk().sure; if (z.isEmpty()) return null
         SURE_YER.matchEntire(s)?.let { m -> z[m.groupValues[1]]?.let { return it + " " + m.groupValues[2].replace('/', ':') } }
         for (son in arrayOf(" suresi", " sûresi")) if (s.endsWith(son)) z[s.dropLast(son.length)]?.let { return "Surah $it" }
         return null }
 
+    /** "%80" → "80%" */
+    private val YUZDE = Regex("(?<![\\d%])%(\\d{1,3})(?![\\d%])")
+    private fun yuzde(s: String) = if ('%' in s) YUZDE.replace(s, "$1%") else s
+    /** Bağlama göre karşılığı değişen kısa söz: "Sabah" namazda Fajr, gün içinde Morning. Sözlükte "Sabah [gün]" */
+    fun b(s: String, baglam: String): String = if (ceviri) t("$s [$baglam]") else s
     private val SURE_BICIM = Regex("\\b\\d+ sa \\d+ dk\\b")
     fun t(s: String): String {
-        if (!ceviri || s.length < 2 || !harfli(s)) return s
+        if (!ceviri || s.length < 2) return s
+        if (!harfli(s)) return yuzde(s)
         synchronized(son) { son[s] }?.let { return it }
         // süre önce kendi biçimine çevrilir: "1 sa 5 dk kaldı" → "1 h 5 min kaldı" → "1 h 5 min left"
         val g = if (" sa " in s && s.trim() !in sozluk().tam) SURE_BICIM.replace(s) { m -> cevir(m.value, 0) ?: m.value } else s
         fun dene(x: String) = if (arapca(x)) parcala(x, 0) else cevir(x, 0)
-        val r = dene(g) ?: (if (g != s) dene(s) else null) ?: s.also { if (izle) synchronized(eksik) { eksik += s } }
+        val r = yuzde(dene(g) ?: (if (g != s) dene(s) else null) ?: s.also { if (izle) synchronized(eksik) { eksik += s } })
         synchronized(son) { son[s] = r; if (r != s && r !in son) son[r] = r }     // çevrilmiş metin yeniden gelirse dokunulmaz
         return r
     }

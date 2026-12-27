@@ -838,7 +838,7 @@ class EkranTest : DbTestBase() {
         val trHarf = Regex("[çğışÇĞİŞ]"); val trSoz = Regex("\\b(bir|ve|ile|için|bu|gün|yok|var|dk|sa|kez|namaz|hadis|ayet|olsun|saat)\\b", RegexOption.IGNORE_CASE)
         fun gez(v: View, ad: String) { fun bak(t: CharSequence?) { val x = t?.toString() ?: return; for (r in x.replace("'ve", "").lines()) if (r.none { it in '\u0600'..'\u06FF' } && (trHarf.containsMatchIn(r) || trSoz.containsMatchIn(r))) kalan += "$ad: ${r.take(160)}" }
             if (v is android.widget.TextView) { bak(v.text); bak(v.hint) }; bak(v.contentDescription); if (v is ViewGroup) for (i in 0 until v.childCount) gez(v.getChildAt(i), ad) }
-        fun <T : Activity> ac(c: Class<T>, ad: String, cek: Boolean = false, i: Intent = Intent()): T? = try { val a = Robolectric.buildActivity(c, i).setup().get(); idle(400); gez(a.window.decorView, ad); if (cek) shot(a, "en_$ad"); a } catch (x: Throwable) { hata += "$ad: $x"; null }
+        fun <T : Activity> ac(c: Class<T>, ad: String, cek: Boolean = false, i: Intent = Intent()): T? = try { val a = Robolectric.buildActivity(c, i).setup().get(); idle(400); if (a is MainActivity && i.hasExtra(MainActivity.EXTRA_PAGE)) { a.goLogical(i.getIntExtra(MainActivity.EXTRA_PAGE, 0)); idle(900) } else if (cek) idle(1500); gez(a.window.decorView, ad); if (cek) shot(a, "en_$ad"); a } catch (x: Throwable) { hata += "$ad: $x"; null }
         try {
             Dil.secim = "en"; Dil.izle = true; Dil.eksik.clear(); Db.featYol = true; Yol.setText("duaDefter", "")
             val m = ac(MainActivity::class.java, "ana", true)
