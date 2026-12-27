@@ -47,7 +47,7 @@ class HuzurTest : DbTestBase() {
     @Test fun planKomutuVeCevabi() {
         Yol.init(ctx); temiz(); Hedef.koy("rab", "yil", "Her gün Kur'an okumak"); Hedef.koy("nefs", "yil", "gizli-konu")
         val t = Hedef.Taslak(sure = 1, zaman = setOf(2, 3), not = "vardiyalı çalışıyorum"); val k = Hedef.komut(t)
-        for (s in listOf("20 dakika", "Akşam, Yatmadan önce", "vardiyalı çalışıyorum", "ADIM | Rabbimle |", "GÜNLÜK | Kur'an", "HATIRLAT")) assertTrue(s, k.contains(s))
+        for (s in listOf("20 dakika", "Akşam saatleri, Yatmadan önce", "vardiyalı çalışıyorum", "ADIM | Rabbimle |", "GÜNLÜK | Kur'an", "HATIRLAT")) assertTrue(s, k.contains(s))
         assertFalse(k.contains("gizli-konu") || k.contains("Nefsim")); assertFalse("ham kod kalmaz", k.contains("\${")); assertFalse("komut cevap sanılmaz", Hedef.cevapMi(k)); assertFalse(Hedef.cevapMi("Merhaba, nasılsın?"))
         val c = "Tabii!\n```\nHEDEF PLANI\n**ADIM** | Rabbimle | [Akşamdan sonra 2 sayfa] | Beş akşam 1 sayfa\nADIM | Nefsim | x | y\nGÜNLÜK | Kur’an | 2 sayfa\nGÜNLÜK | Kitap | 0\nGÜNLÜK | Meal | 500\nZİKİR | Estağfirullah | 100\nEKLE | Gece namazı, Günün hadisi, Ezber\nHATIRLAT | Akşam\nBUGÜN | Akşam 1 sayfa oku\n```"
         assertTrue(Hedef.cevapMi(c)); val p = Hedef.plan(c)
