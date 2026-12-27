@@ -87,6 +87,21 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
         Medya.acArg("d30|a.b,c.d"); assertEquals(setOf("a.b", "c.d"), Medya.apps); assertEquals(30, Medya.dk); Medya.acArg("40"); assertEquals("eski istek video sayısıydı", 20, Medya.dk)
     }
 
+    @Test fun kisaVideoSiniri() {
+        KisaHak.hak = 0; Db.setFlagStr("bekleyen", ""); assertFalse(KisaHak.on); assertEquals(listOf(40, 30, 15), KisaHak.oneri(60)); assertEquals(listOf(30, 20, 10), KisaHak.oneri(0))
+        assertFalse(Bekleyen.kisaHak(20)); assertEquals(20, KisaHak.hak); assertTrue("sınır varken sayım kapanmaz", Db.featReels); assertFalse("az önce konduysa hemen düzelir", Bekleyen.kisaHak(30)); assertEquals(30, KisaHak.hak)
+        Db.setFlagStr("yk_kvHak", "1"); assertFalse("azaltmak hemen", Bekleyen.kisaHak(15)); assertEquals(15, KisaHak.hak); assertTrue("artırmak yarın", Bekleyen.kisaHak(50)); assertEquals(15, KisaHak.hak); assertEquals(50, Bekleyen.deger("kvHak", "")); assertTrue(KisaHak.durum().contains("yarından itibaren 50"))
+        assertTrue(Bekleyen.kisaHak(0)); assertEquals(15, KisaHak.hak); KisaHak.hak = 0; Db.setFlagStr("bekleyen", "")
+    }
+    @Test fun rafTurleri() {
+        fun t(ad: String, pkg: String) = Raf.tur(AppEntry(ad, pkg, android.content.ComponentName(pkg, "a"), android.os.Process.myUserHandle(), false, 0L))
+        for ((ad, pkg, k) in listOf(Triple("Ziraat Mobil", "com.ziraat.ziraatmobil", "banka"), Triple("İşCep", "com.pozitron.iscep", "banka"), Triple("e-Devlet Kapısı", "tr.gov.turkiye.edevlet.kapisi", "resmi"), Triple("Yemeksepeti", "com.inovel.app.yemeksepeti", "alisveris"), Triple("Instagram", "com.instagram.android", "sosyal"),
+            Triple("WhatsApp", "com.whatsapp", "iletisim"), Triple("Gmail", "com.google.android.gm", "is"), Triple("Kur'an-ı Kerim", "com.x.kuran", "din"), Triple("Duolingo", "com.duolingo", "egitim"), Triple("Ayarlar", "com.android.settings", "araclar"), Triple("Spotify", "com.spotify.music", "video"), Triple("Bilinmez", "q.w.e", "diger"))) assertEquals(ad, k, t(ad, pkg))
+        val e = AppEntry("Papara", "com.papara.app", android.content.ComponentName("com.papara.app", "a"), android.os.Process.myUserHandle(), false, 0L); val f = AppEntry("Bilinmez", "q.w.e", android.content.ComponentName("q.w.e", "a"), android.os.Process.myUserHandle(), false, 0L)
+        Db.setFlagStr("raf", ""); Db.setFlagStr("rafSira", ""); Db.folders.clear(); assertEquals(listOf("banka", "diger"), Raf.sekmeler(listOf(e, f)).map { it.id }); Raf.kaydir("banka", 1, listOf("banka", "diger")); assertEquals(listOf("diger", "banka"), Raf.sekmeler(listOf(e, f)).map { it.id })
+        Raf.tasi(f, "f:Dernek"); assertEquals(setOf("f:Dernek", "banka"), Raf.sekmeler(listOf(e, f)).map { it.id }.toSet()); Raf.tasi(f, "banka"); assertEquals(listOf("banka"), Raf.sekmeler(listOf(e, f)).map { it.id }); Raf.gizle("banka"); assertTrue(Raf.sekmeler(listOf(e, f)).isEmpty())
+        Db.setFlagStr("raf", ""); Db.setFlagStr("rafSira", ""); Db.folders.clear(); Db.saveFolders()
+    }
     @Test fun reelsAraUyari() {
         assertTrue(Reels.hizli(List(10) { 1500L })); assertFalse(Reels.hizli(List(10) { 9000L })); assertFalse(Reels.hizli(List(9) { 500L }))
         assertEquals(null, Reels.soru(19, true)); assertTrue(Reels.soru(20, true)!!.contains("Aradığını buldun mu")); assertTrue(Reels.soru(40, false) != null)

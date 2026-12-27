@@ -85,10 +85,16 @@ class BahceView(ctx: Context) : View(ctx) {
     /** Yolun kenarındaki fidanlar: devam edilen günler çoğaldıkça artar, hiç azalmaz gibi görünsün diye solmaz */
     var fidan = 0; set(v) { val n = v.coerceIn(0, 12); if (n != field) { field = n; bmp = null; invalidate() } }
 
-    /** Bugün yapılanlar: her biri yol kenarında bir çiçek, ufuktaki ışık da onunla güçlenir. Yeni açılan yavaşça belirir */
+    /** Bugün yapılanların sayısı: ufuktaki ışık onunla güçlenir */
     var cicek = 0; private set
-    private var acan = -1; private var acanAt = 0L
-    fun cicekler(n0: Int, canlandir: Boolean = false) { val n = n0.coerceIn(0, 12); if (canlandir && n > 0) { acan = n - 1; acanAt = System.currentTimeMillis() }; cicek = n; invalidate() }
+    private var bitki: List<Bitki?> = emptyList(); private val acan = HashSet<Int>(); private var acanAt = 0L
+    /** Her amelin kendi çiçeği, kendi yerinde. Bugün ilk kez yapılan yavaşça açılır */
+    fun bitkiler(l: List<Bitki?>, canlandir: Boolean = false) {
+        acan.clear(); if (canlandir) for (i in l.indices) if (l[i]?.bugun == true && bitki.getOrNull(i)?.bugun != true) acan += i
+        if (acan.isNotEmpty()) acanAt = System.currentTimeMillis(); bitki = l; cicek = l.count { it?.bugun == true }.coerceAtMost(12); invalidate() }
+    /** Ekrandaki noktaya yakın çiçek */
+    fun bul(px: Float, py: Float): Int? { if (k <= 0f) return null; val x = (px - ox) / k; val y = (py - oy) / k
+        return bitki.indices.filter { bitki[it] != null }.map { it to kotlin.math.hypot(CY[it * 2] - x, CY[it * 2 + 1] - y) }.minByOrNull { it.second }?.takeIf { it.second < 24f }?.first }
     /** Devam edilen gün sayısı: 15'te kuşlar gelir, 40'ta dere akar */
     var gun = 0; set(v) { if (v >= 40 != field >= 40) bmp = null; field = v; invalidate() }
     /** Işık yolda ufka doğru yürür (oturma, dua, Kur'an bitince) */
@@ -169,15 +175,30 @@ class BahceView(ctx: Context) : View(ctx) {
     private val dere = Path().apply { moveTo(112f, 478f); cubicTo(92f, 500f, 122f, 520f, 96f, 544f); cubicTo(66f, 572f, 96f, 610f, 62f, 646f); cubicTo(36f, 676f, 48f, 720f, -20f, 760f) }
     private val dereOlc = android.graphics.PathMeasure(dere, false); private val yolOrta = android.graphics.PathMeasure(Path().apply { moveTo(200f, 860f); cubicTo(210f, 780f, 292f, 760f, 309f, 700f); cubicTo(326f, 630f, 190f, 621f, 175f, 583f); cubicTo(161f, 545f, 238f, 522f, 230f, 506f); cubicTo(226f, 488f, 212f, 479f, 200f, 464f) }, false)
     private val nokta = FloatArray(2)
-    /** Çiçeklerin yeri: yakından uzağa, yolun iki yanı */
-    private val CY = floatArrayOf(236f, 700f, 372f, 712f, 196f, 668f, 344f, 640f, 170f, 632f, 300f, 612f, 134f, 616f, 246f, 588f, 122f, 584f, 224f, 560f, 150f, 552f, 262f, 520f)
+    /** Çiçeklerin yeri ([Bitki.AD] sırasıyla): yolun iki yanı */
+    private val CY = floatArrayOf(236f, 700f, 372f, 712f, 196f, 668f, 344f, 640f, 170f, 632f, 300f, 612f, 134f, 616f, 246f, 588f, 122f, 584f, 224f, 560f, 150f, 552f, 262f, 520f, 288f, 566f, 104f, 652f)
     private val CR = intArrayOf(Color.rgb(255, 244, 222), Color.rgb(244, 190, 160), Color.rgb(240, 201, 135), Color.rgb(222, 205, 240))
-    private fun cicekCiz(c: Canvas, i: Int, b: Float, t: Float, q: Paint) {
-        if (b <= 0f) return; val x = CY[i * 2]; val y = CY[i * 2 + 1]; val s = (y - 440f) / 270f * 5.2f * b; val e = dalga(t, 8f, i * .19f) * 1.2f
-        q.shader = null; q.color = Color.rgb(46, 92, 70); q.strokeWidth = s * .28f; c.drawLine(x, y + s * 3.2f, x + e, y, q)
-        q.color = alfa(CR[i % 4], 22); c.drawCircle(x + e, y, s * 3.2f, q); c.drawCircle(x + e, y, s * 2f, q); q.color = CR[i % 4]
-        for (k in 0 until 5) { val a = k * 72.0 * PI / 180 - PI / 2; c.drawCircle(x + e + (kotlin.math.cos(a) * s * .8f).toFloat(), y + (sin(a) * s * .8f).toFloat(), s * .62f, q) }
-        q.color = Color.rgb(196, 120, 60); c.drawCircle(x + e, y, s * .42f, q)
+    private val KAPALI = Color.rgb(116, 134, 112); private val SAP = Color.rgb(46, 92, 70); private val yaprak = Path()
+    private fun kar(a: Int, b: Int, t: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt())
+    /** b: bugün yeni açılıyorsa 0..1 */
+    private fun cicekCiz(c: Canvas, i: Int, bt: Bitki, b: Float, t: Float, q: Paint) {
+        val x = CY[i * 2]; val y = CY[i * 2 + 1]; val s = (y - 440f) / 270f * 5.4f * bt.boy * (.8f + .2f * b); val ac = bt.acik * b; val e = dalga(t, 8f, i * .19f) * 1.2f
+        val kok = y + s * 3.4f; q.shader = null; q.style = Paint.Style.FILL
+        // yedi günden sonra yaprak
+        if (bt.n >= 7) { q.color = SAP; for (yon in intArrayOf(-1, 1)) { yaprak.rewind(); yaprak.moveTo(x, kok - s * .5f); yaprak.quadTo(x + yon * s * 1.1f, kok - s * 2f, x + yon * s * 1.9f, kok - s * 1.5f); yaprak.quadTo(x + yon * s * 1.2f, kok - s * .7f, x, kok - s * .5f); c.drawPath(yaprak, q) } }
+        if (bt.kac >= 3) bas(c, i + 2, x, kok, x + s * 1.9f, y + s * 1.5f, s * .66f, ac, e, bt.bugun, q)
+        if (bt.kac >= 2) bas(c, i + 1, x, kok, x - s * 1.9f, y + s * .9f, s * .74f, ac, e, bt.bugun, q)
+        bas(c, i, x, kok, x, y, s, ac, e, bt.bugun, q)
+    }
+    /** Bir çiçek başı: ac 1 tam açık, 0 kapalı tomurcuk; kapanan başını eğer */
+    private fun bas(c: Canvas, renk: Int, x0: Float, y0: Float, x1: Float, y1: Float, s: Float, ac: Float, e: Float, bugun: Boolean, q: Paint) {
+        val x = x1 + e + (1f - ac) * s * .7f; val y = y1 + (1f - ac) * s * .9f; q.color = SAP; q.strokeWidth = s * .28f; c.drawLine(x0, y0, x, y, q)
+        val r = kar(KAPALI, CR[renk % 4], .25f + .75f * ac)
+        if (ac < .2f) { q.color = r; c.drawOval(x - s * .52f, y - s * .95f, x + s * .52f, y + s * .55f, q); q.color = SAP; c.drawOval(x - s * .5f, y - s * .05f, x + s * .5f, y + s * .62f, q); return }
+        q.color = alfa(r, ((if (bugun) 34 else 15) * ac).toInt()); c.drawCircle(x, y, s * 3.2f, q); c.drawCircle(x, y, s * 2f, q); q.color = r
+        val uz = s * (.36f + .44f * ac); val yr = s * (.46f + .16f * ac)
+        for (k in 0 until 5) { val a = k * 72.0 * PI / 180 - PI / 2; c.drawCircle(x + (kotlin.math.cos(a) * uz).toFloat(), y + (sin(a) * uz).toFloat(), yr, q) }
+        q.color = Color.rgb(196, 120, 60); c.drawCircle(x, y, s * .42f * ac, q)
     }
     private val SU = Color.rgb(150, 200, 214)
     private val KOYU2 = Color.rgb(10, 26, 22)
@@ -221,11 +242,11 @@ class BahceView(ctx: Context) : View(ctx) {
         agac(c, 66f, 560f, dalga(t, 9f) * .7f) { hurma(c, 66f, 560f, 120f, KOYU2) }
         agac(c, 28f, 566f, dalga(t, 10f, .2f) * .45f) { selvi(c, 28f, 566f, 112f, KOYU2) }; agac(c, 6f, 572f, dalga(t, 10f, .3f) * .45f) { selvi(c, 6f, 572f, 90f, KOYU2) }
         agac(c, 330f, 590f, dalga(t, 11f, .5f) * .4f) { nar(c, 330f, 590f, 96f, KOYU2, true) }; agac(c, 378f, 582f, dalga(t, 9.5f, .7f) * .45f) { selvi(c, 378f, 582f, 130f, KOYU2) }
-        // dere ışıldar, kuşlar süzülür, günün çiçekleri
+        // dere ışıldar, kuşlar süzülür, amellerin çiçekleri
         if (gun >= 40) for (i in 0 until 9) { val s = (t / 26f + i / 9f) % 1f; dereOlc.getPosTan(s * dereOlc.length, nokta, null); ip.color = Color.argb((120 * sin(s * PI)).toInt().coerceIn(0, 120), 255, 255, 255); c.drawCircle(nokta[0], nokta[1], 1.2f, ip) }
         if (gun >= 15 && vakit != 0) { ip.style = Paint.Style.STROKE; ip.strokeWidth = 1.5f; ip.strokeCap = Paint.Cap.ROUND; ip.color = alfa(KOYU2, 190)
             for (i in 0..2) { val x = ((t * 7f + i * 17f) % 620f) - 100f; val y = 330f + (i % 2) * 11f + dalga(t, 9f, i * .3f) * 6; val kn = 3.4f + 2.2f * dalga(t, 1.5f, i * .3f); c.drawLine(x - 6.5f, y - kn, x, y, ip); c.drawLine(x, y, x + 6.5f, y - kn, ip) }; ip.style = Paint.Style.FILL }
-        for (i in 0 until cicek) cicekCiz(c, i, if (i == acan) ((now - acanAt - 1600) / 2400f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) } else 1f, t, ip)
+        for (i in bitki.indices) bitki[i]?.let { b -> cicekCiz(c, i, b, if (i in acan) ((now - acanAt - 1600) / 2400f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) } else 1f, t, ip) }
         val yr = (now - yuruAt) / 5200f
         if (yr in 0f..1f) for (i in 0 until 26) { val s = (yr * 1.25f - i * .009f); if (s !in 0f..1f) continue; yolOrta.getPosTan(s * yolOrta.length, nokta, null); val b = (1f - i / 26f); val br = 1f + (nokta[1] - 464f) / 400f * 7f
             ip.color = alfa(r.isik, (60 * b).toInt()); c.drawCircle(nokta[0], nokta[1], br * 3.2f, ip); ip.color = alfa(r.isik, (210 * b).toInt()); c.drawCircle(nokta[0], nokta[1], br * .8f, ip) }

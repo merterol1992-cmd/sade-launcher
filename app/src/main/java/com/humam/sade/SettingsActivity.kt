@@ -95,6 +95,7 @@ class SettingsActivity : PageActivity() {
         out += Hit("Akıllı planlama: sorular, kullanım analizi, haftalık kontrol, gerekli uygulamalar", "plan", "Akıllı planlama")
         // ana sayfadaki eylem satırları; ikinci satır yalnız aramada eşleşir
         out += Hit("Ben Medyacıyım\nişim sosyal medya medyacı reels hakkı içerik üretici reels shorts kısa video iş akış", "medya", "Modlar ve yeni gün")
+        out += Hit("Günlük kısa video sınırı\nreels shorts tiktok kaç video hak kaydırma sayı limit", "gate", "Bekleme ekranı")
         out += Hit("Tarayıcım\ntarayıcı chrome firefox opera brave edge internet bilinmeyen", "tarayici", "Kurallar")
         out += Hit("Ana ekranı düzenle\nana ekran kısayol araç pano kitap kart tarih hicri miladi görev kartı parça sıra", "ev", "Tema ve ana ekran")
         out += Hit("Yenilikler ve kısa anket\ngüncelleme notu sürüm soru test deneme görüş", "yeni", "Yardım")
@@ -570,7 +571,8 @@ class SettingsActivity : PageActivity() {
         section("Açıkken")
         guardedToggle("Canlı sayaç", Db.featCounter) { Db.featCounter = it; FocusService.poke() }
         note("Bugün ${Reels.toplam()} kısa video izledin. İzlerken üstte kaçıncı videoda olduğun kısa süre görünür.")
-        if (Medya.on) note("Medyacı olduğun için sayım hep açık.") else guardedToggle("Kısa video uyarısı (Reels, Shorts)", Db.featReels) { Db.featReels = it; FocusService.poke() }
+        body.addView(label("Günlük kısa video sınırı  ›\n${KisaHak.durum()}", 17f).apply { setPadding(0, dp(12), 0, dp(12)); setLineSpacing(0f, 1.15f); setOnClickListener { buzz(); KisaHak.ayar(this@SettingsActivity) { recreate() } } })
+        if (Medya.on) note("Medyacı olduğun için sayım hep açık.") else if (KisaHak.on) note("Günlük sınırın olduğu için sayım hep açık.") else guardedToggle("Kısa video uyarısı (Reels, Shorts)", Db.featReels) { Db.featReels = it; FocusService.poke() }
         note("Her zaman sayar; sayı sayaçta görünür. Odak saatinde ya da iş/ders oturumunda kısa videoya geçince uyarır, sürerse uygulamayı kapatıp bekleme ekranı açar. Ekranda yalnızca kaydırılan bölümün adı okunur; hiçbir şey kaydedilmez, cihazdan çıkmaz.")
         guardedToggle("Çıkıp dönünce yeniden beklet", Db.endOnLeave) { Db.endOnLeave = it }
         note("Uygulamadan çıkıp 30 saniyeden sonra dönersen bekleme ekranı yeniden gelir.")

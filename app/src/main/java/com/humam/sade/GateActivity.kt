@@ -980,9 +980,11 @@ class GateActivity : BaseActivity() {
             setPadding(dp(32), dp(40), dp(32), dp(40)); rootBg(opaque = true)
         }
         box.addView(label("$name kapandı", 30f).apply { typeface = Look.thin })
-        box.addView(label(if (site != null) "Tarayıcıda $site açtın; bu yüzden kapattım. Gerekiyorsa uygulamasından aç, orada bekleme ekranı ve iş/ders seçeneği var." else "Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.", 18f, Look.gray).apply { setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.2f) })
+        box.addView(label(if (site != null) "Tarayıcıda $site açtın; bu yüzden kapattım. Gerekiyorsa uygulamasından aç, orada bekleme ekranı ve iş/ders seçeneği var." else if (intent.getBooleanExtra("kickHak", false)) "Bugünkü kısa video hakkın doldu." else "Kısa videoya kaydın; bu yüzden kapattım. Bilgin olsun.", 18f, Look.gray).apply { setPadding(0, dp(12), 0, 0); setLineSpacing(0f, 1.2f) })
         val medya = intent.getBooleanExtra("kickMedya", false)
+        val hakBitti = intent.getBooleanExtra("kickHak", false)
         val why = when {
+            hakBitti -> "Günde ${KisaHak.tavan()} kısa video demiştin. Yarın yenilenir. Mesaj ve paylaşım için uygulamayı yeniden açabilirsin; kaydırırsan yine kapanır."
             medya && m != null && Policy.isSleep(m) -> "Bu geceki Reels süren doldu (en çok ${Gece.reelsDk} dk). Paylaşım ve mesaj için kalan süren: ${Gece.medyaKalan()} dk. İşlerini gündüz bitir."
             medya -> "Bugün iş için Reels'te ${Medya.usedMin()} dk geçirdin; hakkın ${Medya.hak()} dk idi. Yarın yenilenir. Paylaşım ve mesaj için uygulamayı yeniden açabilirsin."
             work -> "Bu uygulamayı iş ya da ders için açmıştın. İşin bitince kısa videolara serbest zamanında bakarsın."

@@ -317,6 +317,16 @@ class SmartActivity : BaseActivity() {
         }
         body.addView(row)
         note("Bu son hedefin. Plan buraya birden değil, haftalık adımlarla gider.", Look.gray)
+        // kısa video: isteğe bağlı günlük sayı
+        if (Apps.cache.any { it.pkg in Reels.PKGS }) {
+            space(18)
+            label2("Bunun kaçı kısa video olsun? (Reels, Shorts)")
+            val o = KisaHak.olcum(); val sec = (listOf(0) + KisaHak.oneri(o.adet).sorted() + KisaHak.hak).distinct().sorted()
+            val kr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            sec.forEach { v -> kr.addView(chip(if (v == 0) "Sınırsız" else "$v", KisaHak.hak == v) { KisaHak.kur(this, v) { render() } }, LinearLayout.LayoutParams(0, dp(44), if (v == 0) 1.6f else 1f).apply { rightMargin = dp(4) }) }
+            body.addView(kr)
+            note(if (o.gun >= 3) KisaHak.olcumYazi(o) else "Günde kaç video. Şimdi bilmiyorsan geç: birkaç gün sayar, sonra sana göre bir sınır öneririm.", Look.gray)
+        }
         // medyacı: sosyal medya hakkından ayrı Reels hakkı
         if (Apps.cache.any { it.pkg in Reels.PKGS }) {
             space(18)

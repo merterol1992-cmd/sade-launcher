@@ -369,6 +369,11 @@ object Bekleyen {
         }
     }
 
+    /** Günlük kısa video sınırı: aynı kural */
+    fun kisaHak(v: Int, veli: Boolean = false): Boolean { val cur = KisaHak.hak
+        if (cur == 0 && v > 0) yeniKondu("kvHak", "")
+        if (!veli && cur > 0 && (v == 0 || v > cur) && !yeni("kvHak", "")) { Db.logInc("loosen"); add(Item("kvHak", "", v, Db.today(), if (v == 0) "Kısa video sınırı kalkar" else "Kısa video günde $v")); return true }
+        sil("kvHak", ""); if (v != cur) KisaHak.hak = v; return false }
     /** İş ve ders süresi: aynı kural */
     fun isSure(v: Int, veli: Boolean = false): Boolean {
         val n = v.coerceIn(0, 600)
@@ -393,6 +398,7 @@ object Bekleyen {
                 "catLim" -> Db.setCatLimit(i.k.toInt(), i.v)
                 "appLim" -> Db.edit(i.k) { it.limit = i.v }
                 "workCap" -> Db.workCap = i.v
+                "kvHak" -> KisaHak.hak = i.v
                 "appFr" -> Db.edit(i.k) { it.friction = false }
                 "appBl" -> Db.edit(i.k) { it.block = false }
                 "modeFr" -> { Db.modes.filter { Smart.isPlanMode(it.id) && i.k in it.block }.forEach { it.block.remove(i.k); it.friction.add(i.k) }; Db.saveModes() }

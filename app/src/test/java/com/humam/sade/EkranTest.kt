@@ -38,7 +38,7 @@ class EkranTest : DbTestBase() {
 
     /** Yol ve bahçe: beş vakit, kapı, avlu, yolum ve bütün kapılar çizilir */
     @Test fun yolVeBahce() {
-        prepare(); Yol.init(ctx); Db.setFlagStr("fidan", "${Db.today()}|46"); Yol.edit { it.put("f0", true); it.put("f1", true); it.put("dua", true); it.put("z0", 9); it.put("kuran", 1) }
+        prepare(); Yol.init(ctx); Db.setFlagStr("fidan", "${Db.today()}|46"); Db.setFlagStr("bitki", "${Db.today()}|46,0;46,0;30,2;12,5;40,0;44,0;25,0;10,0;3,9;22,1;0,0;8,4;5,0;15,0"); Yol.edit { it.put("f0", true); it.put("f1", true); it.put("dua", true); it.put("z0", 9); it.put("kuran", 1) }
         Hedef.cumle = "Sözü az, Kur'an'ı çok, evinde huzurlu bir kul"; Hedef.koy("aile", "yil", "Sofrada telefonsuz bir ev"); Hedef.koy("aile", "ay", "Haftada bir akşam yalnız onlara"); Hedef.koy("aile", "hafta", "Cuma akşamı birlikte Kur'an")
         val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val y = AvluPage(a); a.setContentView(y.view); Db.setFlagStr("kapiGun", ""); y.refresh(); idle(2500); shot(a, "avlu_kapi")
         val k = findText(a.window.decorView, "Kapı")!!; repeat(3) { k.performClick(); idle(2500) }; assertTrue("kapı kapanır", findText(a.window.decorView, "Kapı") == null); assertEquals(Db.today(), Db.flagStr("kapiGun"))
@@ -159,6 +159,17 @@ class EkranTest : DbTestBase() {
             Db.setFlagStr("izinSus", l.joinToString(",") { it.id }); assertTrue(Perms.eksik(ctx).isEmpty()); m.izinYenile(); assertFalse(texts(m.window.decorView).contains("izin eksik"))
             Db.setFlagStr("izinSus", "home,usage,battery"); assertEquals(listOf("notif"), Perms.eksik(ctx).map { it.id }); assertTrue(Perms.eksikYazi(Perms.eksik(ctx)).startsWith("Bir izin eksik"))
         } finally { f.set(null, eski); Db.setFlagStr("izinSus", "") }
+    }
+    /** Arama ekranında yana çekilen klasörler ve kısa video sınırı satırı */
+    @Test fun yanKlasorler() {
+        prepare(); Db.setFlag("setupDone", true); Db.setFlagStr("raf", ""); Db.setFlagStr("rafSira", ""); val m = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(900)
+        fun u(ad: String, pkg: String) = AppEntry(ad, pkg, android.content.ComponentName(pkg, "$pkg.Ana"), android.os.Process.myUserHandle(), false, 0L)
+        val l = listOf(u("Instagram", "com.instagram.android"), u("TikTok", "com.zhiliaoapp.musically"), u("WhatsApp", "com.whatsapp"), u("Ziraat Mobil", "com.ziraat.ziraatmobil"), u("Papara", "com.papara.app"), u("Garanti BBVA", "com.garanti.cepsubesi"), u("Trendyol", "trendyol.com"), u("Haritalar", "com.google.android.apps.maps"), u("Saat", "com.sec.android.app.clockpackage"), u("Ezan Vakti", "com.diyanet.ezan"), u("Bambaşka", "x.y.zz"))
+        MainActivity::class.java.getDeclaredField("apps").apply { isAccessible = true }.set(m, l); MainActivity::class.java.declaredMethods.first { it.name == "openDrawer" && it.parameterTypes.size == 2 }.apply { isAccessible = true }.invoke(m, null, false); idle(400); shot(m, "raf_tumu")
+        val d = m.window.decorView; assertTrue(findText(d, "Banka ve ödeme") != null); findText(d, "Banka ve ödeme")!!.performClick(); idle(400); shot(m, "raf_banka"); val t = texts(d); assertTrue(t, t.contains("Papara") && t.contains("Ziraat Mobil") && !t.contains("WhatsApp"))
+        val kutu = findView(d) { it is RafKutu }!!; fun el(tur: Int, x: Float, dt: Long) { val e = android.view.MotionEvent.obtain(5000L, 5000L + dt, tur, x, kutu.height * .7f, 0); kutu.dispatchTouchEvent(e); e.recycle() }
+        val w = kutu.width.toFloat(); el(0, w * .8f, 0); for (i in 1..6) el(2, w * (.8f - i * .08f), i * 20L); el(1, w * .3f, 140); idle(500); val t2 = texts(d); assertTrue("yana çekince sıradaki klasör", t2.contains("Trendyol") && !t2.contains("Papara")); shot(m, "raf_sonraki")
+        val s = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "gate")).setup().get(); idle(400); assertTrue(texts(s.window.decorView).contains("Günlük kısa video sınırı")); m.finish()
     }
     /** Günün işi: girişte tek hatırlatma, doğrudan açılır; "Bugün" sayfası */
     @Test fun gununIsi() {

@@ -113,6 +113,16 @@ class HuzurTest : DbTestBase() {
         Db.setFlagStr("yvSimge", "otur,hedef,gece"); Db.setFlag("yvSimgeB", false); assertEquals(listOf("otur", "bugun", "gece"), Avlu.simgeler()); Db.setFlagStr("yvSimge", ""); assertTrue("bugun" in Avlu.simgeler())
         for (k in Isler.AD.keys) Yol.setFlag(k, true); Yol.edit { it.remove("arapca") }; Db.setFlagStr("yvIsSus", "")
     }
+    /** Her amelin kendi çiçeği: devam ettikçe büyür, bırakınca yalnız o kapanır, dönünce eski boyuyla açar */
+    @Test fun amelCicekleri() {
+        Yol.init(ctx); temiz(); Yol.init(ctx); for (k in listOf("zikir", "hadis", "kuran", "namaz")) Yol.setFlag(k, true); fun bosalt() { for (i in 0..59) Yol.edit(Yol.dayKey(i)) { o -> o.keys().asSequence().toList().forEach { o.remove(it) } } }
+        bosalt(); Db.setFlagStr("bitki", ""); for (i in 1..25) Yol.edit(Yol.dayKey(i)) { it.put("dua", true) }; for (i in 6..20) Yol.edit(Yol.dayKey(i)) { it.put("z0", 3) }
+        val l = Bitki.liste(); val dua = l[7]!!; val zikir = l[6]!!; assertEquals(25, dua.n); assertEquals("dün yapıldı, sabah hâlâ açık", 1f, dua.acik); assertEquals(2, dua.kac); assertEquals(15, zikir.n); assertTrue("bırakılan kapanmaya başlar ${zikir.acik}", zikir.acik in .01f.. .4f); assertNull("hiç yapılmayan görünmez", l[9])
+        Yol.edit { it.put("z0", 1) }; val z = Bitki.liste()[6]!!; assertEquals("dönünce eski boyuyla", 16, z.n); assertEquals(1f, z.acik); assertTrue(z.boy > zikir.boy)
+        // iki gün girilmedi: aradaki günler eklenir, boy küçülmez
+        bosalt(); Db.setFlagStr("bitki", Yol.dayKey(3).let { "${it.take(4)}-${it.substring(4, 6)}-${it.drop(6)}" }.let { if (Db.today().contains("-")) it else it.replace("-", "") } + "|" + List(14) { if (it == 7) "30,0" else "0,0" }.joinToString(";"))
+        val y = Bitki.liste()[7]!!; assertEquals(30, y.n); assertEquals(3, y.ara); Yol.setFlag("zikir", false); assertNull(Bitki.liste()[6]); Yol.setFlag("zikir", true); Db.setFlagStr("bitki", "")
+    }
     @Test fun bahceBuyurSolmaz() {
         Yol.init(ctx); temiz(); Yol.init(ctx); Db.setFlagStr("fidan", "")
         fun bosalt() { for (i in 0..59) Yol.edit(Yol.dayKey(i)) { o -> o.keys().asSequence().toList().forEach { o.remove(it) } } }

@@ -547,7 +547,7 @@ class FocusService : AccessibilityService() {
     private fun balonKaldir() { val v = balon ?: return; balon = null; runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
 
     /** Kaçıncı Reels: üstte silik gri yuvarlak; her kaydırışta çıkar, kaybolur. Dokunuşu engellemez. */
-    private fun balonGoster(n: Int) {
+    private fun balonGoster(n: Int, yazi: String = "$n") {
         handler.removeCallbacks(balonGizle)
         val v = balon ?: try {
             val t = android.widget.TextView(this).apply {
@@ -563,7 +563,7 @@ class FocusService : AccessibilityService() {
                 PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = sb + dp(4) })
             balon = t; t
         } catch (e: Exception) { lastError = "Reels sayacı gösterilemedi: $e"; return }
-        v.animate().cancel(); v.alpha = 1f; v.text = "$n"
+        v.animate().cancel(); v.alpha = 1f; v.text = yazi
         handler.postDelayed(balonGizle, 1500)
     }
 
@@ -691,8 +691,20 @@ class FocusService : AccessibilityService() {
             return
         }
         Db.logInc("reels"); Db.logInc("rl:$pkg")
-        balonGoster(Reels.toplam())
+        if (KisaHak.on && !Vicdan.tam) balonGoster(KisaHak.bugun(), "${KisaHak.bugun()} / ${KisaHak.tavan()}") else balonGoster(Reels.toplam())
         if (Vicdan.tam) return
+        // günlük kısa video sınırı: dolunca mesajdan açılan tek video serbest, kaydırma kapatır
+        var soylendi = false
+        if (KisaHak.on) { val kalan = KisaHak.tavan() - KisaHak.bugun()
+            if (kalan < 0) {
+                if (reelN <= 1) { showNudge(KisaHak.bittiYazi()); return }
+                Db.logInc("kvDoldu"); Db.closeWorkSession(pkg, now); Db.setSession(pkg, now - 1, now - 1); Db.setGrant(pkg, 0L); Db.setOverPass(pkg, 0L); if (work) Db.setWork(pkg, false)
+                if (Oturum.isLight(pkg)) Oturum.expire(pkg)
+                reelWarnAt = 0L; reelN = 0; reelLast = 0L
+                kick(GateActivity.reelsInfo(this, pkg, work).putExtra("kickHak", true)); return
+            }
+            if (kalan == 0) { soylendi = true; showNudge("Bu, bugünkü son kısa videon.") } else if (kalan == 5 && KisaHak.tavan() >= 15) { soylendi = true; showNudge("5 kısa video hakkın kaldı.") }
+        }
         // akıllı oturum (bağlantıdan ya da niyetle açılan gerekli uygulama): bağlantıdaki tek video serbest, kaydırma yok.
         // Mod ne olursa olsun geçerli; ikinci kısa videoda kapanır ve oturum biter.
         if (Oturum.isLight(pkg) && Db.sessionEnd(pkg) > now) {
@@ -709,7 +721,7 @@ class FocusService : AccessibilityService() {
         }
         val m = Policy.current().mode
         val focus = work || (m.id != 0 && (pkg in m.friction || pkg in m.block || pkg in Reels.strict()))
-        if (!focus) { reelsAra(pkg, false); return }
+        if (!focus) { if (!soylendi) reelsAra(pkg, false); return }
         if (work) Db.logInc("reelsWork") else Db.logInc("reelsFocus")
         if (reelWarnAt == 0L) {
             reelWarnAt = now; reelWarnN = reelN

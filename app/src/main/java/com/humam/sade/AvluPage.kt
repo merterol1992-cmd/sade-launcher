@@ -82,9 +82,9 @@ object Avlu {
             else { var n = eski; for (i in 1..59) { if (Yol.dayKey(i) < v[0].replace("-", "")) break; if (cicek(Yol.day(Yol.dayKey(i))) > 0) n++ }; n }
         Db.setFlagStr("fidan", "${Db.today()}|$m"); return m
     }
-    /** O gün açan çiçekler: beş vakit, Kur'an, zikir, dua, tefekkür, hadis, yazı; sayı olarak hiçbir yerde yazmaz */
-    fun cicek(o: org.json.JSONObject = Yol.day()): Int = (0..4).count { o.optBoolean("f$it") } + listOf(o.optInt("kuran") > 0 || o.optInt("meal") > 0, (0..39).any { o.optInt("z$it") > 0 }, o.optBoolean("dua"), o.optBoolean("tefekkur"), o.optBoolean("hadis"), o.optBoolean("yazdi"), o.optInt("kitap") > 0, o.optBoolean("geceN")).count { it }
-    fun donat(b: BahceView) { val g = bahceGun(); val c = Db.flag("yvCicek", true); b.gun = if (c) g else 0; b.fidan = g / 5; b.cicekler(if (c) cicek() else 0) }
+    /** O gün yapılanlar; sayı olarak hiçbir yerde yazmaz */
+    fun cicek(o: org.json.JSONObject = Yol.day()): Int = Bitki.AD.indices.count { Bitki.yapti(it, o) }
+    fun donat(b: BahceView, canlandir: Boolean = false) { val g = bahceGun(); val c = Db.flag("yvCicek", true); b.gun = if (c) g else 0; b.fidan = g / 5; b.bitkiler(if (c) Bitki.liste() else emptyList(), canlandir) }
     private val AGIR = setOf("daralmis", "huzursuz", "uzgun", "kaygili", "yalniz", "pisman")
     fun halYaz(k: String) { Yol.edit { it.put("hal", k) } }
     /** Son yedi günün en az dördü ağır geçtiyse yalnız ayet göstermek yetmez: birine açılması da önerilir */
@@ -134,11 +134,15 @@ class AvluPage(private val a: Activity) : YolSayfa {
     private var soruV = -1; private var soruAt = 0L; private var elleSor = false
 
     override fun holdsTouch(rawX: Float, rawY: Float) = false
+    init { cicekDokun() }
+    /** Çiçeğe dokununca hangi amelin olduğu söylenir */
+    @android.annotation.SuppressLint("ClickableViewAccessibility") private fun cicekDokun() { bahce.setOnTouchListener { _, e -> val i = bahce.bul(e.x, e.y)
+        if (e.actionMasked == MotionEvent.ACTION_UP && i != null && e.eventTime - e.downTime < 400) { a.buzz(); Bitki.liste().getOrNull(i)?.let { a.toast(Bitki.soz(i, it)) } }; i != null } }
     override fun focus(key: String) { if (key == "zikir") Avlu.ac(a, "otur") else Avlu.kayit(a, key) }
 
     override fun refresh() {
         Yol.init(a); val v = Vakit.simdi(); if (v != vakit) { vakit = v; cark = null }
-        val once = bahce.cicek; Avlu.donat(bahce); bahce.goster(v); if (gorundu && bahce.cicek > once) { bahce.cicekler(bahce.cicek, true); bahce.yuru() }; gorundu = true; bahce.uyan()
+        val once = bahce.cicek; Avlu.donat(bahce, gorundu); bahce.goster(v); if (gorundu && bahce.cicek > once) bahce.yuru(); gorundu = true; bahce.uyan()
         if (ort != null) yaziGel(false)
         val iceriden = Avlu.iceriden; Avlu.iceriden = false; val ilk = Db.flagStr("kapiGun") != Db.today(); val now = System.currentTimeMillis()
         if (!iceriden && soruV >= 0 && now - soruAt > 4_000L) { Avlu.halSoruldu(soruV); soruV = -1 }
@@ -291,8 +295,8 @@ class AvluPage(private val a: Activity) : YolSayfa {
         fun soru() { yer.removeAllViews(); val k = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; yer.addView(k)
             satirli(k, "${listOf("Sabahı", "Öğleyi", "İkindiyi", "Akşamı", "Yatsıyı")[i]} kıldın mı?", null, "Kıldım" to {
                 val d = Yol.day(); if (d.optBoolean("q$i")) Yol.unKaza(Yol.dayKey(), i) else if (!d.optBoolean("f$i")) Yol.toggle("f$i"); Koc.markPrayed()
-                bahce.cicekler(Avlu.cicek(), true); bahce.yuru(); isYer?.let { if (neGelsin() == "is") { isKarti(); belir(it, 1200) } }; yer.removeAllViews(); val m = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; yer.addView(m)
-                satirli(m, "Allah kabul etsin.", null, "Geri al" to { if (Yol.day().optBoolean("f$i")) Yol.toggle("f$i"); bahce.cicekler(Avlu.cicek()); isYer?.removeAllViews(); soru() }); belir(m) }) }
+                Avlu.donat(bahce, true); bahce.yuru(); isYer?.let { if (neGelsin() == "is") { isKarti(); belir(it, 1200) } }; yer.removeAllViews(); val m = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; yer.addView(m)
+                satirli(m, "Allah kabul etsin.", null, "Geri al" to { if (Yol.day().optBoolean("f$i")) Yol.toggle("f$i"); Avlu.donat(bahce); isYer?.removeAllViews(); soru() }); belir(m) }) }
         soru()
     }
 

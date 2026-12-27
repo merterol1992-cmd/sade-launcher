@@ -339,7 +339,7 @@ class MainActivity : BaseActivity() {
             startActivity(Intent(this, TourActivity::class.java))
         }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
-        else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { Plansiz.sor(this) } }
+        else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { val sorulacak = Plansiz.aktif && Db.flagStr("planSorGun") != Db.today(); Plansiz.sor(this); if (!sorulacak) KisaHak.sor(this) } }
         if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
@@ -765,7 +765,7 @@ class MainActivity : BaseActivity() {
         }
         if (drawer.visibility != View.VISIBLE && pager.page != homeIdx()) { pager.go(homeIdx()); return }
         if (drawer.visibility != View.VISIBLE) return
-        if (folder != null) { folder = null; filter(search.text.toString(), false) } else closeDrawer()
+        if (folder != null) { folder = null; filter(search.text.toString(), false) } else if (raf.isNotEmpty()) rafSec("") else closeDrawer()
     }
 
     // ------------------------------------------------------------ ana ekran
@@ -1310,11 +1310,14 @@ class MainActivity : BaseActivity() {
     // ------------------------------------------------------------ çekmece
 
     private fun buildDrawer(): LinearLayout {
-        val col = LinearLayout(this).apply {
+        val col = RafKutu(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(16), dp(24), 0)
             rootBg(opaque = true)
+            cekilir = { rafVar() }; gec = { rafGec(it) }
         }
+        rafSerit = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        rafKay = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); addView(rafSerit) }
         search = EditText(this).apply {
             hint = "ara"
             setHintTextColor(Look.dim)
@@ -1354,9 +1357,52 @@ class MainActivity : BaseActivity() {
             }
         }
         col.addView(search, LinearLayout.LayoutParams(MATCH, WRAP))
-        col.addView(listView, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        col.addView(rafKay, LinearLayout.LayoutParams(MATCH, WRAP))
+        col.addView(listView, LinearLayout.LayoutParams(MATCH, 0, 1f)); col.govde = listView
         return col
     }
+
+    // ------------------------------------------------------------ çekmecenin yan klasörleri
+
+    private var raf = ""                       // seçili klasör; boş: tümü
+    private var raflar: List<Raf.Sekme> = emptyList()
+    private lateinit var rafSerit: LinearLayout
+    private lateinit var rafKay: android.widget.HorizontalScrollView
+    private fun rafVar() = !webMode && folder == null && search.text.isBlank() && raflar.isNotEmpty()
+    private fun rafSec(id: String) { raf = id; filter("", false); listView.setSelection(0)
+        if (id.isNotEmpty()) { search.clearFocus(); (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(search.windowToken, 0) } }
+    /** Baştan sona dolanır: "Tümü"nden iki yana da klasör vardır */
+    private fun rafGec(yon: Int) { val l = listOf("") + raflar.map { it.id }; buzz(); rafSec(l[(l.indexOf(raf).coerceAtLeast(0) + yon).mod(l.size)]) }
+    private fun rafCiz() {
+        rafKay.visibility = if (rafVar()) View.VISIBLE else View.GONE; if (!rafVar()) return
+        rafSerit.removeAllViews(); var secili: View? = null
+        fun ekle(ad: String, on: Boolean, uzun: (() -> Unit)?, tik: () -> Unit) = rafSerit.addView(label(ad, 14.5f, if (on) Look.bg else Look.gray).apply {
+            gravity = Gravity.CENTER; minHeight = dp(36); setPadding(dp(14), 0, dp(14), 0); maxLines = 1; isSelected = on; if (on) { secili = this; background = KartPage.round(this@MainActivity, 18, Look.fg) }
+            setOnClickListener { buzz(); tik() }; if (uzun != null) setOnLongClickListener { uzun(); true } }, LinearLayout.LayoutParams(WRAP, dp(36)).apply { topMargin = dp(6); bottomMargin = dp(6); rightMargin = dp(2) })
+        ekle("Tümü", raf.isEmpty(), null) { rafSec("") }
+        for (x in raflar) ekle(x.ad, x.id == raf, { rafMenu(x) }) { rafSec(x.id) }
+        ekle("Düzenle", false, null) { rafDuzenle() }
+        val v = secili ?: return; rafKay.post { rafKay.smoothScrollTo((v.left - (rafKay.width - v.width) / 2).coerceAtLeast(0), 0) }
+    }
+    private fun rafMenu(x: Raf.Sekme) { val g = raflar.map { it.id }; val i = g.indexOf(x.id); val acts = ArrayList<Pair<String, () -> Unit>>()
+        if (i > 0) acts += "Sola al" to { Raf.kaydir(x.id, -1, g); refreshAll() }
+        if (i < g.size - 1) acts += "Sağa al" to { Raf.kaydir(x.id, 1, g); refreshAll() }
+        if (x.id.startsWith("f:")) acts += "Klasör ayarları" to { folderMenu(x.ad) }
+        else { acts += "Adını değiştir" to { ask("Klasörün adı", x.ad) { n -> Raf.adYaz(x.id, n.trim().ifEmpty { Raf.AD[x.id] ?: x.ad }); refreshAll() } }; acts += "Gizle" to { Raf.gizle(x.id); raf = ""; refreshAll() } }
+        acts += "Bütün klasörleri düzenle" to { rafDuzenle() }
+        choose(x.ad, acts.map { it.first }) { acts[it].second() } }
+    private fun rafDuzenle() { val g = Raf.gizli(); val opts = mutableListOf("Sıralarını değiştir", "Yeni klasör"); if (g.isNotEmpty()) opts += "Gizlenenler (${g.size})"; opts += "Klasörleri kapat"
+        choose("Klasörler\nUygulamayı başka klasöre taşımak için üstüne basılı tut.", opts) { w -> when (opts[w]) {
+            "Sıralarını değiştir" -> Sirala.sheet(this, "Klasörlerin sırası", raflar.map { it.id to it.ad }, raf) { ids -> Raf.siraYaz(ids); refreshAll() }
+            "Yeni klasör" -> rafYeni()
+            "Klasörleri kapat" -> { Db.setFlag("rafAcik", false); raf = ""; refreshAll(); toast("Kapandı. Açmak için bir uygulamaya basılı tut › Klasör") }
+            else -> choose("Hangisi geri gelsin?", g.map { Raf.ad(it) }) { i -> Raf.gizle(g[i], false); refreshAll() } } } }
+    /** Yeni klasör: ad, sonra içine girecekler */
+    private fun rafYeni(e: AppEntry? = null) = ask("Klasörün adı", "") { n0 -> val n = n0.trim(); if (n.isEmpty()) return@ask
+        if (e != null) { Raf.tasi(e, "f:$n"); refreshAll(); return@ask }
+        val l = apps.filter { !Db.cfg(it.pkg).hidden }; val s = BooleanArray(l.size)
+        Pencere(this).setTitle("$n: neler olsun?").setMultiChoiceItems(l.map { it.label }.toTypedArray(), s) { _, i, c -> s[i] = c }.setNegativeButton("Vazgeç", null)
+            .setPositiveButton("Tamam") { _, _ -> l.indices.filter { s[it] }.forEach { Raf.tasi(l[it], "f:$n") }; if (s.any { it }) raf = "f:$n"; refreshAll() }.show() }
 
     private fun rowClick(r: Any) {
         when (r) {
@@ -1375,7 +1421,7 @@ class MainActivity : BaseActivity() {
             val list = Apps.load(ctx)
             if (Look.icons || Look.favStyle != 0) Apps.preloadIcons(ctx)
             runOnUiThread {
-                apps = list
+                apps = list; Raf.temizle()
                 val placed = Auto.apply(list)
                 if (placed > 0) {
                     if (!Db.flag("setupRunning")) toast("$placed dikkat dağıtıcı uygulama modlara eklendi (Ayarlar › Modlar)")
@@ -1404,16 +1450,20 @@ class MainActivity : BaseActivity() {
                     .sortedByDescending { last[it.pkg] ?: 0L }
                     .distinctBy { it.pkg }
                     .take(6)
+                raflar = Raf.sekmeler(apps); val sek = raflar.firstOrNull { it.id == raf }; if (sek == null) raf = ""
+                if (sek != null) rows.addAll(sek.l)
+                else {
                 if (recent.isNotEmpty()) {
                     rows.add(Header("Son kullanılanlar"))
                     rows.addAll(recent)
                 }
-                if (Db.folders.isNotEmpty()) {
+                if (Db.folders.isNotEmpty() && !Raf.acik) {
                     rows.add(Header("Klasörler"))
                     rows.addAll(Db.folders.keys)
                 }
                 rows.add(Header("Tümü"))
                 rows.addAll(visible)
+                }
             } else {
                 // önce adı aranan harflerle başlayanlar, sonra en son kullanılanlar
                 rows.addAll(visible.filter { it.norm.contains(n) }.sortedWith(
@@ -1447,6 +1497,7 @@ class MainActivity : BaseActivity() {
         adapter.items = ArrayList(rows)
         adapter.notifyDataSetChanged()
         search.hint = if (webMode) if (Db.flag("kisiAra", true)) "Google'da ya da kişilerde ara" else "Google'da ara" else if (f != null) "$f ›" else "ara"
+        rafCiz()
         val appRows = rows.filterIsInstance<AppEntry>()
         // kişi de eşleşiyorsa otomatik açma: kullanıcı kişiyi seçmek istiyor olabilir
         if (typed && !webMode && n.isNotEmpty() && Db.autoOpen && appRows.size == 1 && rows.none { it is Kisiler.Kisi }) open(appRows[0])
@@ -1458,7 +1509,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun openDrawer(inFolder: String? = null, web: Boolean = false) {
-        folder = inFolder
+        folder = inFolder; raf = ""
         webMode = web
         filter("", false)
         loadKisiler()
@@ -1605,7 +1656,7 @@ class MainActivity : BaseActivity() {
         acts += "Yeniden adlandır" to {
             ask("Yeni isim (boş = orijinal)", c.name) { s -> Db.edit(e.pkg) { it.name = s }; refreshAll() }
         }
-        acts += "Klasöre ekle / çıkar" to { folderPick(e) }
+        acts += (if (Raf.acik) "Klasör: ${Raf.ad(Raf.yeri(e))}" else "Klasöre ekle / çıkar") to { if (Raf.acik) rafPick(e) else folderPick(e) }
         acts += "Kategori: ${Auto.kindName(Auto.reportKind(e.pkg))}" to { categoryPick(e) }
         val pl = Smart.planLimit(e.pkg)
         acts += "Günlük limit: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" + (if (pl > 0) " · plan: $pl dk" else "") to { limitPick(e) }
@@ -1664,11 +1715,13 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun rafPick(e: AppEntry) { val simdi = Raf.yeri(e); val l = Raf.sira(); choose("${e.label} hangi klasörde dursun?", l.map { (if (it == simdi) "✓ " else "") + Raf.ad(it) } + "Yeni klasör…") { w -> if (w == l.size) rafYeni(e) else { Raf.tasi(e, l[w]); refreshAll() } } }
     private fun folderPick(e: AppEntry) {
         val names = Db.folders.keys.toList()
-        val items = names.map { n -> if (e.key in Db.folders[n]!!) "✓ $n" else n } + "Yeni klasör…"
+        val items = names.map { n -> if (e.key in Db.folders[n]!!) "✓ $n" else n } + "Yeni klasör…" + "Yan klasörleri aç"
         choose("Klasör", items) { w ->
-            if (w == names.size) {
+            if (w == names.size + 1) { Db.setFlag("rafAcik", true); refreshAll() }
+            else if (w == names.size) {
                 ask("Klasör adı", "") { n ->
                     if (n.isEmpty()) return@ask
                     Db.folders.getOrPut(n) { mutableListOf() }.add(e.key)
@@ -1695,7 +1748,7 @@ class MainActivity : BaseActivity() {
             ask("Klasör adı", name) { n ->
                 if (n.isEmpty() || n in Db.folders) return@ask
                 val items = Db.folders.remove(name) ?: return@ask
-                Db.folders[n] = items
+                Db.folders[n] = items; Raf.adDegisti(name, n); if (raf == "f:$name") raf = "f:$n"
                 Db.favorites = Db.favorites.map { if (it == key) "folder:$n" else it }
                 Db.saveFolders(); refreshAll()
             }
