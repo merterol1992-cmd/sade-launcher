@@ -302,7 +302,7 @@ class SmartActivity : BaseActivity() {
         if (Smart.current == null) backBtn.visibility = View.INVISIBLE
         h1("Günlerin nasıl geçiyor?")
         body.addView(label("Akıllı plan ne işe yarar?  ›", 15f, Look.accent).apply { setPadding(0, dp(8), 0, dp(2)); setOnClickListener { buzz(); AnlatimActivity.open(this@SmartActivity, "plan") } })
-        Smart.ROLES.forEachIndexed { i, r -> option(r, null, prof.role == i) { if (prof.role != i) { prof.role = i; if (i == 0 || i == 3) { prof.shift = 0; if (prof.workStart > prof.workEnd) { prof.workStart = 8 * 60 + 30; prof.workEnd = 15 * 60 + 30 } }
+        Smart.ROLES.forEachIndexed { i, r -> option(r, null, prof.role == i) { if (prof.role != i) { prof.role = i; if (i == 0 || i == 3) { if (prof.shift == 1) { prof.sleep = 23 * 60; prof.wake = 7 * 60 }; prof.shift = 0; if (prof.workStart > prof.workEnd) { prof.workStart = 8 * 60 + 30; prof.workEnd = 15 * 60 + 30 } }
             if (!Smart.hasProfile) prof.workEnd = if (i == 0) 15 * 60 + 30 else maxOf(prof.workEnd, 17 * 60); otoYaz() }; render() } }
         if (prof.role < 0) { setNext(false); return }
         if (!prof.hasWork) { note("Belli bir iş ya da okul saatin yok; plan yalnız uykuna ve seçtiğin süreye göre kurulur.", Look.gray); return }

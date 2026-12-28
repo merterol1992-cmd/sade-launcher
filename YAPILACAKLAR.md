@@ -36,3 +36,8 @@
 - [ ] Namaz vakitleri Diyanet hesabıyla; yurt dışı için hesap yöntemi seçimi yok.
 ## Konuşulacak
 - Akıllı planlamanın sadeleşmesi (üç soru), uykuya kademeli geçiş, vardiyalıda gün başlangıcı. Reels süresi, gün sonu ve bahçe 1.3.6x'te geldi.
+
+## Bahçe ve plan (1.3.64) sonrası
+- Telefonda akıcılık ve pil ölçümü (bahçe).
+- Karar bekleyen: uzun aradan sonra çiçeğin üç günde açılması; kaza kılınca çiçeğin kısmen açması; açılış sayfasındaki genel karartmanın biraz açılması.
+- İçeriği kontrol eden hocalar köşkü de görsün.
