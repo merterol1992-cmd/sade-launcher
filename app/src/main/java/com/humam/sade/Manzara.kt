@@ -160,7 +160,7 @@ class Manzara(val an: An) {
     private fun serit(k: Float, pay: Float): Path { val q = Path()
         for (y in intArrayOf(-1, 1)) for (i in 0..80) { val f = (if (y < 0) i else 80 - i) / 80f; sn(f, y * (1 + pay + sin(f * 38 + y * 2) * .05f), k); if (y < 0 && i == 0) q.moveTo(nx, ny) else q.lineTo(nx, ny) }
         q.close(); return q }
-    /** Dere ufukta belirir, köprüden sonra yol gibi toprağa karışır */
+    /** Dere ufukta yavaşça belirir, köprüden sonra yol gibi toprağa karışır */
     private fun sonum(y: Float) = st(470f, 500f, y) * (1f - .97f * st(672f, 850f, y))
     /** Derenin yatağı hiç kaybolmaz; su [BahceHal.su] kadar. Kenar çizgisi yok: ıslak toprak, su ve kıyı çimeni birbirine geçer */
     private fun dere(c: Canvas, b: BahceHal) {
