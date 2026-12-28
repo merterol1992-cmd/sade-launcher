@@ -164,7 +164,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
         if (soruV < 0) { soruV = vakit; soruAt = System.currentTimeMillis() }
         val l = Huzur.SORU[vakit]; val gun = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         c.addView(a.hz(l[gun % l.size], 26f, Hz.INK, true).apply { gravity = Gravity.CENTER; setPadding(a.dp(10), a.dp(12), a.dp(10), 0) }, LinearLayout.LayoutParams(-1, -2))
-        val hl = Huzur.haller(vakit); val eski = cark?.sira ?: 0
+        val hl = Huzur.haller(vakit); val eski = cark?.sira ?: Huzur.ORTA
         val ck = Cark(a, hl.map { it.ad }, eski) { i -> a.buzz(); Avlu.halSoruldu(vakit); soruV = -1; elleSor = false; Avlu.halYaz(hl[i].k); Avlu.ac(a, "hal", hl[i].k) }; cark = ck
         // küçük ekranda da sığsın: çark kalan yerin içinde, en çok 250 dp
         c.addView(FrameLayout(a).apply { addView(ck, FrameLayout.LayoutParams(a.dp(270), a.dp(250), Gravity.CENTER)) }, LinearLayout.LayoutParams(-1, 0, 1f))

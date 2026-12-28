@@ -128,7 +128,7 @@ class Manzara(val an: An) {
         // doğarken ve batarken ufuk güneşin olduğu yerden kızarır
         if (an.kizil > .01f) { halo(c, r.ax, 405f, 190f, h("ff8a3c"), .62f * an.kizil); halo(c, r.ax, 408f, 95f, h("ffc06a"), .5f * an.kizil) }
         if (an.gunes) { halo(c, r.ax, r.ay, r.ar * 7, r.isik, .34f); daire(c, r.ax, r.ay, r.ar * 2.5f, al(r.isik, .07f)); daire(c, r.ax, r.ay, r.ar * 1.65f, al(r.isik, .11f)); gunes(c, 1f) }
-        if (an.ay > .01f && an.dolun > 0f) { val g = an.ay * (.45f + .55f * an.dolun); halo(c, an.mx, an.my, an.mr * 7, r.isik, .34f * g); daire(c, an.mx, an.my, an.mr * 1.65f, al(r.isik, .11f * g)); hilal(c) }
+        if (an.ay > .01f && an.dolun > 0f) { val g = an.ay * (.45f + .55f * an.dolun); halo(c, an.mx, an.my, an.mr * 7, r.isik, .3f * g); halo(c, an.mx, an.my, an.mr * 2.9f, r.isik, .3f * g); hilal(c) }
         dolu(c, "M-400 420C-250 370 -120 420 -20 392C60 366 95 372 150 402C200 428 240 430 280 394C320 366 370 364 420 400L800 420V510H-400Z", r.dag[0])
         dolu(c, "M-400 460C-200 420 -60 440 30 428C90 422 140 452 200 454C260 456 310 414 390 424L800 454V520H-400Z", r.dag[1])
         halo(c, 200f, 456f, 70f, r.isik, .59f)
@@ -157,9 +157,21 @@ class Manzara(val an: An) {
         p.color = Color.argb((a * 255).toInt(), 0, 0, 0); p.shader = LinearGradient(0f, r.ay - r.ar, 0f, r.ay + r.ar, kr(h("fffaf0"), h("ffd08a"), an.alcak), kr(r.isik, h("ff9a4d"), an.alcak), Shader.TileMode.CLAMP); c.drawCircle(r.ax, r.ay, r.ar, p); p.shader = null
     }
     /** Ayın o geceki hâli: aydınlık yarım çember ve ortadaki gölge sınırı. Büyürken sağdan, küçülürken soldan aydınlık */
-    private fun hilal(c: Canvas) { val q = an.mr; daire(c, an.mx, an.my, q, al(r.isik, .09f * an.ay)); val yon = if (an.gun < 15) 1f else -1f; val s = cos(2 * PI * an.yas).toFloat().coerceAtMost(.8f)
-        val ay = Path().apply { for (i in 0..36) { val a = (-PI / 2 + PI * i / 36).toFloat(); val x = cos(a) * q * yon; val y = sin(a) * q; if (i == 0) moveTo(x, y) else lineTo(x, y) }; for (i in 36 downTo 0) { val a = (-PI / 2 + PI * i / 36).toFloat(); lineTo(cos(a) * q * yon * s, sin(a) * q) }; close() }
-        c.save(); c.translate(an.mx, an.my); c.rotate(28f * yon); dolu(c, ay, al(RENK[0].isik, an.ay)); c.restore() }
+    private fun hilal(c: Canvas) { val q = an.mr; val yon = if (an.gun < 15) 1f else -1f; val s = cos(2 * PI * an.yas).toFloat().coerceAtMost(.8f); val isik = RENK[0].isik
+        // karanlık yanı gökten biraz açık; ayın önünde yıldız görünmez
+        daire(c, an.mx, an.my, q, al(kr(gok(an.my), isik, .13f), .95f * an.ay))
+        // aydınlık yan kenardan taşırılır, sınırı yumuşatılır, sonra ayın yuvarlağıyla kesilir: dış kenar net, iç sınır yumuşak kalır
+        val ay = Path().apply { for (i in 0..36) { val a = (-PI / 2 + PI * i / 36).toFloat(); val x = cos(a) * q * 1.3f * yon; val y = sin(a) * q * 1.3f; if (i == 0) moveTo(x, y) else lineTo(x, y) }; for (i in 36 downTo 0) { val a = (-PI / 2 + PI * i / 36).toFloat(); lineTo(cos(a) * q * yon * s, sin(a) * q * 1.02f) }; close() }
+        val lay = c.saveLayerAlpha(an.mx - q * 2, an.my - q * 2, an.mx + q * 2, an.my + q * 2, (an.ay * 255).toInt())
+        c.save(); c.translate(an.mx, an.my); c.rotate(28f * yon); yumusak(c, ay, isik, if (an.gun in 13..16) .4f else 1.5f)
+        val leke = kr(isik, Color.rgb(150, 140, 120), .5f); p.maskFilter = BlurMaskFilter(q * .14f, BlurMaskFilter.Blur.NORMAL); p.shader = null; p.style = Paint.Style.FILL; p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP)
+        for ((x, y, b) in listOf(Triple(-.34f, -.3f, .26f), Triple(.2f, -.42f, .2f), Triple(-.12f, .22f, .3f), Triple(.42f, .1f, .18f))) { p.color = al(leke, .22f); c.drawCircle(x * q, y * q, b * q, p) }
+        p.maskFilter = null; c.restore(); p.color = Color.BLACK
+        val m = Path().apply { addCircle(an.mx, an.my, q, Path.Direction.CW); addRect(an.mx - q * 2, an.my - q * 2, an.mx + q * 2, an.my + q * 2, Path.Direction.CW); fillType = Path.FillType.EVEN_ODD }
+        p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR); c.drawPath(m, p); p.xfermode = null; c.restoreToCount(lay) }
+    /** Yazı görünürken ay göğün rengine karışır, harflerin arkasında parlamaz */
+    fun ayOrt(c: Canvas, k: Float, q: Paint) { if (an.ay < .01f || an.dolun <= 0f || k < .01f) return; val g = gok(an.my); val rr = an.mr * 4.5f; q.style = Paint.Style.FILL; q.color = Color.argb((.86f * k * 255).toInt(), 0, 0, 0)
+        q.shader = RadialGradient(an.mx, an.my, rr, intArrayOf(al(g, 1f), al(g, 1f), al(g, 0f)), floatArrayOf(0f, .3f, 1f), Shader.TileMode.CLAMP); c.drawCircle(an.mx, an.my, rr, q); q.shader = null }
     private fun yildizlar(c: Canvas) {
         c.save(); c.translate(185f, 205f); c.rotate(-.62f * 180 / PI.toFloat())
         for (i in 0 until 9) { val x = -230f + i * 58; p.style = Paint.Style.FILL; p.color = Color.BLACK; p.shader = RadialGradient(x, 0f, 64f, Color.argb(33, 150, 178, 224), Color.argb(0, 150, 178, 224), Shader.TileMode.CLAMP); c.drawCircle(x, 0f, 64f, p) }; p.shader = null

@@ -6,9 +6,9 @@ package com.humam.sade
  */
 object Huzur {
     class Ayet(val sure: Int, val no: Int, val ar: String, val meal: String, val kaynak: String, val son: Int = 0, val not: String = "")
-    /** is: dokununca açılan yer; boşsa telefonun dışında yapılacak iş */
-    class Yap(val ad: String, val iste: String)
-    class Hal(val k: String, val ad: String, val ayet: List<Ayet>, val hadis: List<Pair<String, String>>, val yap: List<Yap>)
+    /** is: dokununca açılan yer; boşsa telefonu bıraktıran sakin ekran, "niyet" ise bugün için niyet. [soz]: o ekrandaki tek cümle ve kaynağı */
+    class Yap(val ad: String, val iste: String, val soz: String = "", val kaynak: String = "")
+    class Hal(val k: String, val ad: String, val ayet: List<Ayet>, val hadis: List<Pair<String, String>>, val yap: List<Yap>, /** İyi hâlde sayfayı bitiren tek soru */ val soru: String = "") { val iyi: Boolean get() = soru.isNotEmpty() }
 
     /** Ahiret Yolum'a girerken karşılayan ayetler: her girişte sıradaki */
     val KAPI = listOf(
@@ -84,7 +84,8 @@ object Huzur {
         "yorgun" to listOf("Tasa ve üzüntüden sığınma", "Hz. Fâtıma tesbihi", "Yâ Hayyu yâ Kayyûm"), "yalniz" to listOf("Hz. Zekeriyyâ'nın duası", "Senin sevgini isterim", "Beni nefsime bırakma"),
         "uzgun" to listOf("Hüzün ve keder", "Musibet anında", "Hz. Eyyûb'un duası"), "kaygili" to listOf("Hasbünallâh", "Tasa ve üzüntüden sığınma", "Hasbiyallâh (yedi kez)"),
         "pisman" to listOf("Seyyidü'l-istiğfâr", "Hz. Ebû Bekir'e öğrettiği", "Hz. Âdem'in duası"), "daginik" to listOf("Zikir, şükür, güzel ibadet", "Faydasız ilimden sığınma", "Beni nefsime bırakma"),
-        "ofkeli" to listOf("Öfkelenince", "Hatalarımı bağışla", "Kalpte kin bırakma"), "kararsiz" to listOf("İstihare", "Hz. Mûsâ'nın duası", "Mağaradaki gençlerin duası"), "sukur" to listOf("Zikir, şükür, güzel ibadet", "Hz. Süleyman'ın duası", "Nimetin gitmesinden sığınma"))
+        "ofkeli" to listOf("Öfkelenince", "Hatalarımı bağışla", "Kalpte kin bırakma"), "kararsiz" to listOf("İstihare", "Hz. Mûsâ'nın duası", "Mağaradaki gençlerin duası"), "sukur" to listOf("Zikir, şükür, güzel ibadet", "Hz. Süleyman'ın duası", "Nimetin gitmesinden sığınma"),
+        "huzurlu" to listOf("Nimetin gitmesinden sığınma", "Kalbimizi eğriltme", "Senin sevgini isterim"), "sevincli" to listOf("Hz. Süleyman'ın duası", "Zikir, şükür, güzel ibadet", "Aile için"), "umutlu" to listOf("Hidayet ve takva", "En çok yaptığı dua", "Dinimi, dünyamı, ahiretimi düzelt"))
     /** Dua konusunun yanına, sırayla */
     val KONU_DUA = mapOf(
         "Ailem" to listOf("Aile için"), "Ahiretim" to listOf("Azabından koru (üç kez)", "Dinimi, dünyamı, ahiretimi düzelt"), "Kalbim" to listOf("Senin sevgini isterim", "Zikir, şükür, güzel ibadet", "Beni nefsime bırakma"),
@@ -93,7 +94,7 @@ object Huzur {
     fun dualar(l: List<String>): List<Icerik.Item> = l.mapNotNull { t -> Icerik.DUA.firstNotNullOfOrNull { s -> s.items.firstOrNull { it.title == t } } }
     /** Hâlin zikri (Zikirler listesindeki adıyla) */
     val HAL_ZIKIR = mapOf("daralmis" to "Yâ Hayyu yâ Kayyûm, bi-rahmetike estağîs", "huzursuz" to "Lâ ilâhe illallâh", "yorgun" to "Lâ havle ve lâ kuvvete illâ billâh", "yalniz" to "Salavat", "uzgun" to "Lâ ilâhe illâ ente sübhâneke innî küntü mine'z-zâlimîn",
-        "kaygili" to "Hasbünallâhu ve ni'me'l-vekîl", "pisman" to "Rabbi'ğfir lî ve tüb aleyye inneke ente't-tevvâbü'r-rahîm", "daginik" to "Estağfirullah", "ofkeli" to "Estağfirullah", "kararsiz" to "Yâ mukallibe'l-kulûb, sebbit kalbî alâ dînik", "sukur" to "Sübhânallâhi velhamdülillâhi ve lâ ilâhe illallâhu vallâhu ekber")
+        "kaygili" to "Hasbünallâhu ve ni'me'l-vekîl", "pisman" to "Rabbi'ğfir lî ve tüb aleyye inneke ente't-tevvâbü'r-rahîm", "daginik" to "Estağfirullah", "ofkeli" to "Estağfirullah", "kararsiz" to "Yâ mukallibe'l-kulûb, sebbit kalbî alâ dînik", "sukur" to "Sübhânallâhi velhamdülillâhi ve lâ ilâhe illallâhu vallâhu ekber", "huzurlu" to "Elhamdülillâh", "sevincli" to "Elhamdülillâh", "umutlu" to "Lâ havle ve lâ kuvvete illâ billâh")
 
     val HAL = listOf(
         Hal("daralmis", "Daralmış", listOf(
@@ -106,7 +107,7 @@ object Huzur {
             Ayet(2, 214, "مَتٰى نَصْرُ اللّٰهِۜ اَلَٓا اِنَّ نَصْرَ اللّٰهِ قَرٖيبٌ", "\"Allah'ın yardımı ne zaman?\" dediler. Bilin ki Allah'ın yardımı şüphesiz yakındır.", "Bakara 214", 0, "Önceki müminler de sarsılmış, peygamberleriyle birlikte bunu sormuşlardı."),
             Ayet(3, 139, "وَلَا تَهِنُوا وَلَا تَحْزَنُوا وَاَنْتُمُ الْاَعْلَوْنَ اِنْ كُنْتُمْ مُؤْمِنٖينَ", "Gevşemeyin, üzülmeyin. İnanmışsanız, üstün olan sizsiniz.", "Âl-i İmrân 139", 0, "Uhud'da yetmiş şehit verildikten sonra indi.")),
             listOf("Peygamberimiz ﷺ sıkıntılı bir işle karşılaşınca namaz kılardı." to "Ebû Dâvûd, Tatavvu 22 (1319)", "Bil ki zafer sabırla, ferahlık sıkıntıyla, kolaylık da zorlukla beraberdir." to "Ahmed b. Hanbel, Müsned, I, 307", "Kim bir müminin dünya sıkıntılarından birini giderirse, Allah da onun ahiret sıkıntılarından birini giderir. Kul kardeşine yardım ettikçe Allah da ona yardım eder." to "Müslim, Zikir 38 (2699)"),
-            listOf(Yap("Secde et; söyleyecek söz bulamasan da kal", ""), Yap("Gece kalk, iki rekât kıl", ""), Yap("Rabbini an: beş dakika otur", "otur"), Yap("Derdini O'na aç", "dua"))),
+            listOf(Yap("İki rekât kıl, secdesinde uzun kal", "", "Kulun Rabbine en yakın olduğu an secde hâlidir; secdede duayı çoğaltın.", "Müslim, Salât 215 (482)"), Yap("Gece kalk, iki rekât kıl", "gece"), Yap("Rabbini an: beş dakika otur", "otur"), Yap("Derdini O'na aç", "dua"))),
         Hal("huzursuz", "Huzursuz", listOf(
             Ayet(13, 28, "اَلَا بِذِكْرِ اللّٰهِ تَطْمَئِنُّ الْقُلُوبُ", "Bilin ki kalpler ancak Allah'ı anmakla huzur bulur.", "Ra'd 28"),
             Ayet(48, 4, "هُوَ الَّذٖٓي اَنْزَلَ السَّكٖينَةَ فٖي قُلُوبِ الْمُؤْمِنٖينَ لِيَزْدَادُٓوا اٖيمَانًا مَعَ اٖيمَانِهِمْ", "İmanlarına iman katsınlar diye müminlerin kalplerine huzur ve güven indiren O'dur.", "Fetih 4"),
@@ -115,7 +116,7 @@ object Huzur {
             Ayet(48, 18, "فَعَلِمَ مَا فٖي قُلُوبِهِمْ فَاَنْزَلَ السَّكٖينَةَ عَلَيْهِمْ", "Kalplerinde olanı bildi, onlara huzur ve güven indirdi.", "Fetih 18", 0, "Hudeybiye'de, ağacın altında Peygamberimize söz verenler hakkında."),
             Ayet(10, 62, "اَلَٓا اِنَّ اَوْلِيَٓاءَ اللّٰهِ لَا خَوْفٌ عَلَيْهِمْ وَلَا هُمْ يَحْزَنُونَ", "Bilin ki Allah'ın dostlarına korku yoktur; onlar üzülmeyecekler de.", "Yûnus 62")),
             listOf("Peygamberimiz ﷺ sıkıntılı bir işle karşılaşınca namaz kılardı." to "Ebû Dâvûd, Tatavvu 22 (1319)", "Rabbini anan ile anmayanın durumu, diri ile ölünün durumu gibidir." to "Buhârî, Daavât 66 (6407)", "Allah'ın evlerinden birinde toplanıp Allah'ın kitabını okuyan ve aralarında müzakere edenlerin üzerine huzur iner, onları rahmet kaplar." to "Müslim, Zikir 38 (2699)"),
-            listOf(Yap("Abdest al, iki rekât namaz kıl", ""), Yap("Secdede kal; acele etme, içinden geçeni söyle", ""), Yap("Beş dakika otur, yalnız O'nu an", "otur"), Yap("İçini Rabbine yaz", "yaz"))),
+            listOf(Yap("Abdest al, iki rekât namaz kıl", "", "Peygamberimiz ﷺ sıkıntılı bir işle karşılaşınca namaz kılardı.", "Ebû Dâvûd, Tatavvu 22 (1319)"), Yap("Kur'an'ı aç, bir sayfa oku", "kuran"), Yap("Beş dakika otur, yalnız O'nu an", "otur"), Yap("İçini Rabbine yaz", "yaz"))),
         Hal("yorgun", "Yorgun", listOf(
             Ayet(2, 286, "لَا يُكَلِّفُ اللّٰهُ نَفْسًا اِلَّا وُسْعَهَا", "Allah kimseye gücünün yettiğinden fazlasını yüklemez.", "Bakara 286"),
             Ayet(94, 5, "فَاِنَّ مَعَ الْعُسْرِ يُسْرًا", "Elbette zorlukla beraber bir kolaylık vardır.", "İnşirah 5"),
@@ -124,7 +125,7 @@ object Huzur {
             Ayet(78, 9, "وَجَعَلْنَا نَوْمَكُمْ سُبَاتًا", "Uykunuzu bir dinlenme kıldık.", "Nebe 9"),
             Ayet(2, 153, "يَٓا اَيُّهَا الَّذٖينَ اٰمَنُوا اسْتَعٖينُوا بِالصَّبْرِ وَالصَّلٰوةِۜ اِنَّ اللّٰهَ مَعَ الصَّابِرٖينَ", "Ey iman edenler! Sabır ve namazla yardım isteyin. Şüphesiz Allah sabredenlerle beraberdir.", "Bakara 153")),
             listOf("Din kolaylıktır." to "Buhârî, Îmân 29 (39)", "Amellerin Allah'a en sevimlisi, az da olsa devamlı olanıdır." to "Buhârî, Rikâk 18; Müslim, Müsâfirîn 216", "Kalk ey Bilâl, bizi namazla rahatlat." to "Ebû Dâvûd, Edeb 78 (4985)", "Bedeninin senin üzerinde hakkı vardır, gözünün senin üzerinde hakkı vardır." to "Buhârî, Savm 55 (1975)"),
-            listOf(Yap("Bugün bir işi eksilt; yarına kalması günah değil", ""), Yap("Yatarken 33 sübhânallah, 33 elhamdülillah, 34 Allahu ekber", ""), Yap("Gözünü kapat, dinle", "dinle"), Yap("Erken yat; sabah namazı seni dinlendirsin", ""))),
+            listOf(Yap("Bugün bir işi eksilt; yarına kalması günah değil", "niyet", "Allah kimseye gücünün yettiğinden fazlasını yüklemez.", "Bakara 286"), Yap("Yatarken 33 sübhânallah, 33 elhamdülillah, 34 Allahu ekber", "niyet", "Bu, sizin için bir hizmetçiden daha hayırlıdır.", "Buhârî, Nafakât 7; Müslim, Zikir 80"), Yap("Gözünü kapat, dinle", "dinle"), Yap("Erken yat; sabah namazı seni dinlendirsin", "niyet", "Uykunuzu bir dinlenme kıldık.", "Nebe 9"))),
         Hal("yalniz", "Yalnız", listOf(
             Ayet(2, 186, "وَاِذَا سَاَلَكَ عِبَادٖي عَنّٖي فَاِنّٖي قَرٖيبٌ", "Kullarım sana beni sorarsa, şüphesiz ben çok yakınım.", "Bakara 186"),
             Ayet(50, 16, "وَنَحْنُ اَقْرَبُ اِلَيْهِ مِنْ حَبْلِ الْوَرٖيدِ", "Biz ona şah damarından daha yakınız.", "Kâf 16"),
@@ -133,7 +134,7 @@ object Huzur {
             Ayet(20, 46, "لَا تَخَافَٓا اِنَّنٖي مَعَكُمَٓا اَسْمَعُ وَاَرٰى", "\"Korkmayın, çünkü ben sizinle beraberim; işitir ve görürüm.\"", "Tâhâ 46", 0, "Firavun'a giderken Hz. Mûsâ ile Hz. Hârûn'a."),
             Ayet(2, 152, "فَاذْكُرُونٖٓي اَذْكُرْكُمْ", "Öyleyse beni anın ki ben de sizi anayım.", "Bakara 152")),
             listOf("Allah buyurur: Kulum beni andığında ben onunla beraberim." to "Buhârî, Tevhîd 15 (7405); Müslim, Zikir 2 (2675)", "Kişi sevdiğiyle beraberdir." to "Buhârî, Edeb 96 (6168); Müslim, Birr 165", "Bir adam, yalnız Allah için sevdiği kardeşini ziyarete gitti. Yolda bir melek ona dedi ki: Sen onu Allah için sevdiğin gibi, Allah da seni seviyor." to "Müslim, Birr 38 (2567), özetle"),
-            listOf(Yap("O'nunla konuş; kelimelerin düzgün olması gerekmez", "dua"), Yap("Bir dostunu ara, sesini duy", "ara"), Yap("Bugün bir vakti camide, cemaatle kıl", ""), Yap("Rabbine yaz", "yaz"))),
+            listOf(Yap("O'nunla konuş; kelimelerin düzgün olması gerekmez", "dua"), Yap("Bir dostunu ara, sesini duy", "ara"), Yap("Bugün bir vakti camide, cemaatle kıl", "niyet", "Rükû edenlerle birlikte siz de rükû edin.", "Bakara 43"), Yap("Rabbine yaz", "yaz"))),
         Hal("uzgun", "Üzgün", listOf(
             Ayet(93, 3, "مَا وَدَّعَكَ رَبُّكَ وَمَا قَلٰى", "Rabbin seni bırakmadı, sana darılmadı da.", "Duhâ 3"),
             Ayet(93, 5, "وَلَسَوْفَ يُعْطٖيكَ رَبُّكَ فَتَرْضٰى", "Şüphesiz Rabbin sana verecek, sen de razı olacaksın.", "Duhâ 5"),
@@ -142,7 +143,7 @@ object Huzur {
             Ayet(21, 88, "فَاسْتَجَبْنَا لَهُۙ وَنَجَّيْنَاهُ مِنَ الْغَمِّۜ وَكَذٰلِكَ نُنْجِي الْمُؤْمِنٖينَ", "Duasını kabul ettik ve onu kederden kurtardık. İşte müminleri böyle kurtarırız.", "Enbiyâ 88", 0, "Hz. Yûnus'un balığın karnındaki duası hakkında."),
             Ayet(2, 156, "اَلَّذٖينَ اِذَٓا اَصَابَتْهُمْ مُصٖيبَةٌۙ قَالُٓوا اِنَّا لِلّٰهِ وَاِنَّٓا اِلَيْهِ رَاجِعُونَ", "Onlar, başlarına bir musibet geldiğinde \"Biz Allah'a aidiz ve O'na döneceğiz\" derler.", "Bakara 156")),
             listOf("Müminin işine şaşılır: her hâli hayırdır. Sevinirse şükreder, darlığa düşerse sabreder; ikisi de onun için hayırdır." to "Müslim, Zühd 64 (2999)", "Müslümana dokunan yorgunluk, hastalık, keder, hatta ayağına batan diken bile günahlarına kefaret olur." to "Buhârî, Merdâ 1 (5641); Müslim, Birr 52", "Göz yaşarır, kalp hüzünlenir; biz ancak Rabbimizin razı olacağı sözü söyleriz." to "Buhârî, Cenâiz 43 (1303), oğlu İbrâhim'in vefatında"),
-            listOf(Yap("Ağlamak ayıp değil. Secdede ağla", ""), Yap("Derdini Rabbine aç", "dua"), Yap("Güvendiğin birine anlat", "ara"), Yap("Beş dakika otur", "otur"))),
+            listOf(Yap("Ağlamak ayıp değil; ağla", "", "Göz yaşarır, kalp hüzünlenir; biz ancak Rabbimizin razı olacağı sözü söyleriz.", "Buhârî, Cenâiz 43 (1303)"), Yap("Derdini Rabbine aç", "dua"), Yap("Güvendiğin birine anlat", "ara"), Yap("Beş dakika otur", "otur"))),
         Hal("kaygili", "Kaygılı", listOf(
             Ayet(65, 3, "وَمَنْ يَتَوَكَّلْ عَلَى اللّٰهِ فَهُوَ حَسْبُهُ", "Kim Allah'a dayanıp güvenirse, O ona yeter.", "Talâk 3"),
             Ayet(9, 51, "لَنْ يُصٖيبَنَٓا اِلَّا مَا كَتَبَ اللّٰهُ لَنَاۚ هُوَ مَوْلٰينَا", "Allah'ın bizim için yazdığından başkası bize asla erişmez. O bizim mevlâmızdır.", "Tevbe 51"),
@@ -151,7 +152,7 @@ object Huzur {
             Ayet(33, 3, "وَتَوَكَّلْ عَلَى اللّٰهِۜ وَكَفٰى بِاللّٰهِ وَكٖيلًا", "Allah'a güven. Vekil olarak Allah yeter.", "Ahzâb 3"),
             Ayet(65, 2, "وَمَنْ يَتَّقِ اللّٰهَ يَجْعَلْ لَهُ مَخْرَجًا", "Kim Allah'a karşı gelmekten sakınırsa, Allah ona bir çıkış yolu açar.", "Talâk 2")),
             listOf("Allah'ım! Kederden ve üzüntüden, âcizlikten ve tembellikten sana sığınırım." to "Buhârî, Daavât 36 (6369)", "Allah'a gereği gibi güvenseydiniz, sabah aç çıkıp akşam tok dönen kuşlar gibi rızıklandırılırdınız." to "Tirmizî, Zühd 33 (2344)", "Bütün insanlar sana zarar vermek için bir araya gelse, ancak Allah'ın yazdığı kadarını yapabilirler." to "Tirmizî, Kıyâmet 59 (2516)"),
-            listOf(Yap("\"Hasbünallâhu ve ni'mel vekîl\" de; anlamını düşünerek", ""), Yap("Elinden geleni yaz, gerisini O'na bırak", "yaz"), Yap("Kur'an'ı aç, bir sayfa oku", "kuran"), Yap("İki rekât namaz, sonra dua", "dua"))),
+            listOf(Yap("\"Hasbünallâhu ve ni'mel vekîl\" de; anlamını düşünerek", "", "Allah bize yeter; O ne güzel vekildir.", "Âl-i İmrân 173"), Yap("Elinden geleni yaz, gerisini O'na bırak", "yaz"), Yap("Kur'an'ı aç, bir sayfa oku", "kuran"), Yap("İki rekât namaz, sonra dua", "dua"))),
         Hal("pisman", "Pişman", listOf(
             Ayet(39, 53, "لَا تَقْنَطُوا مِنْ رَحْمَةِ اللّٰهِ", "Allah'ın rahmetinden ümit kesmeyin.", "Zümer 53"),
             Ayet(4, 110, "وَمَنْ يَعْمَلْ سُٓوءًا اَوْ يَظْلِمْ نَفْسَهُ ثُمَّ يَسْتَغْفِرِ اللّٰهَ يَجِدِ اللّٰهَ غَفُورًا رَحٖيمًا", "Kim bir kötülük yapar ya da kendine yazık eder, sonra Allah'tan bağışlanma dilerse, Allah'ı çok bağışlayan ve merhamet eden bulur.", "Nisâ 110"),
@@ -161,7 +162,7 @@ object Huzur {
             Ayet(15, 49, "نَبِّئْ عِبَادٖٓي اَنّٖٓي اَنَا۬ الْغَفُورُ الرَّحٖيمُ", "Kullarıma haber ver: Ben çok bağışlayanım, çok merhamet edenim.", "Hicr 49"),
             Ayet(11, 114, "اِنَّ الْحَسَنَاتِ يُذْهِبْنَ السَّيِّـَٔاتِ", "Şüphesiz iyilikler kötülükleri giderir.", "Hûd 114")),
             listOf("Âdemoğlunun her biri hata eder; hata edenlerin en hayırlısı tövbe edenlerdir." to "Tirmizî, Kıyâmet 49 (2499)", "Allah buyurur: Ey Âdemoğlu! Bana dua edip benden umduğun sürece, sende ne olursa olsun seni bağışlarım, aldırmam." to "Tirmizî, Daavât 98 (3540)", "Allah, kulunun tövbesine, çölde kaybettiği devesini ansızın bulan kimseden daha çok sevinir." to "Buhârî, Daavât 4 (6309); Müslim, Tevbe 7"),
-            listOf(Yap("Bırak, pişman ol, bir daha dönmemeye niyet et", ""), Yap("Abdest al, iki rekât tövbe namazı kıl", ""), Yap("Bağışlanma dile", "otur"), Yap("Kul hakkı varsa bugün helallik iste", "ara"))),
+            listOf(Yap("Bırak, pişman ol, bir daha dönmemeye niyet et", "niyet", "Allah'ın rahmetinden ümit kesmeyin.", "Zümer 53"), Yap("Abdest al, iki rekât tövbe namazı kıl", "", "Kim bir günah işler, sonra güzelce abdest alıp iki rekât namaz kılar ve Allah'tan bağışlanma dilerse, Allah onu bağışlar.", "Ebû Dâvûd, Vitr 26 (1521); Tirmizî, Salât 181 (406)"), Yap("Bağışlanma dile", "otur"), Yap("Kul hakkı varsa bugün helallik iste", "ara"))),
         Hal("daginik", "Dağınık", listOf(
             Ayet(59, 18, "وَلْتَنْظُرْ نَفْسٌ مَا قَدَّمَتْ لِغَدٍ", "Herkes, yarına ne hazırladığına baksın.", "Haşr 18"),
             Ayet(63, 9, "لَا تُلْهِكُمْ اَمْوَالُكُمْ وَلَٓا اَوْلَادُكُمْ عَنْ ذِكْرِ اللّٰهِ", "Mallarınız ve çocuklarınız sizi Allah'ı anmaktan alıkoymasın.", "Münâfikûn 9"),
@@ -169,7 +170,7 @@ object Huzur {
             Ayet(73, 8, "وَاذْكُرِ اسْمَ رَبِّكَ وَتَبَتَّلْ اِلَيْهِ تَبْتٖيلًا", "Rabbinin adını an ve bütün varlığınla O'na yönel.", "Müzzemmil 8"),
             Ayet(23, 3, "وَالَّذٖينَ هُمْ عَنِ اللَّغْوِ مُعْرِضُونَ", "Onlar boş ve yararsız şeylerden yüz çevirirler.", "Mü'minûn 3", 0, "Kurtuluşa eren müminler anlatılırken, namazdaki huşûdan hemen sonra sayılır.")),
             listOf("İki nimet vardır ki insanların çoğu onda aldanır: sağlık ve boş vakit." to "Buhârî, Rikâk 1 (6412)", "Kimin derdi ahiret olursa Allah onun gönlünü zengin eder, dağınık işlerini toplar." to "Tirmizî, Kıyâmet 30 (2465)", "Kişinin kendisini ilgilendirmeyen şeyi bırakması, Müslümanlığının güzelliğindendir." to "Tirmizî, Zühd 11 (2317)"),
-            listOf(Yap("Dur, bir şey düşün", "dusun"), Yap("Bugün için tek iş seç, gerisini yarına yaz", "hedef"), Yap("Telefonu başka odaya koy, yarım saat", ""), Yap("Bir sayfa Kur'an", "kuran"))),
+            listOf(Yap("Dur, bir şey düşün", "dusun"), Yap("Bugün için tek iş seç, gerisini yarına yaz", "hedef"), Yap("Telefonu başka odaya koy, yarım saat", "", "İki nimet vardır ki insanların çoğu onda aldanır: sağlık ve boş vakit.", "Buhârî, Rikâk 1 (6412)"), Yap("Bir sayfa Kur'an", "kuran"))),
         Hal("ofkeli", "Öfkeli", listOf(
             Ayet(3, 134, "وَالْكَاظِمٖينَ الْغَيْظَ وَالْعَافٖينَ عَنِ النَّاسِۜ وَاللّٰهُ يُحِبُّ الْمُحْسِنٖينَ", "Onlar öfkelerini yutar, insanları affederler. Allah iyilik edenleri sever.", "Âl-i İmrân 134"),
             Ayet(41, 34, "اِدْفَعْ بِالَّتٖي هِيَ اَحْسَنُ", "Kötülüğü en güzel şekilde sav.", "Fussilet 34"),
@@ -178,7 +179,7 @@ object Huzur {
             Ayet(7, 200, "وَاِمَّا يَنْزَغَنَّكَ مِنَ الشَّيْطَانِ نَزْغٌ فَاسْتَعِذْ بِاللّٰهِۜ اِنَّهُ سَمٖيعٌ عَلٖيمٌ", "Şeytandan bir dürtü seni dürterse hemen Allah'a sığın. Çünkü O işitendir, bilendir.", "A'râf 200"),
             Ayet(25, 63, "وَعِبَادُ الرَّحْمٰنِ الَّذٖينَ يَمْشُونَ عَلَى الْاَرْضِ هَوْنًا وَاِذَا خَاطَبَهُمُ الْجَاهِلُونَ قَالُوا سَلَامًا", "Rahmân'ın kulları yeryüzünde tevazu ile yürürler; bilgisizler onlara laf attığında \"Selâm\" deyip geçerler.", "Furkân 63")),
             listOf("Biriniz öfkelendiğinde ayaktaysa otursun; geçmezse uzansın." to "Ebû Dâvûd, Edeb 4 (4782)", "Güçlü, güreşte yenen değil; öfkelendiğinde kendine sahip olandır." to "Buhârî, Edeb 76 (6114); Müslim, Birr 107", "Yumuşaklık girdiği her şeyi güzelleştirir, çıktığı her şeyi çirkinleştirir." to "Müslim, Birr 78 (2594)", "Affetmesi sebebiyle Allah, kulun ancak şerefini artırır." to "Müslim, Birr 69 (2588)"),
-            listOf(Yap("Sus. Otur. Abdest al", ""), Yap("Mesajı şimdi gönderme; yaz, yarın bak", "yaz"), Yap("Onun için bir hayır dua et", "dua"))),
+            listOf(Yap("Sus. Otur. Abdest al", "", "Biriniz öfkelendiğinde ayaktaysa otursun; geçmezse uzansın.", "Ebû Dâvûd, Edeb 4 (4782)"), Yap("Mesajı şimdi gönderme; yaz, yarın bak", "yaz"), Yap("Onun için bir hayır dua et", "dua"))),
         Hal("kararsiz", "Kararsız", listOf(
             Ayet(3, 159, "فَاِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللّٰهِ", "Karar verdiğin zaman da artık Allah'a dayan.", "Âl-i İmrân 159"),
             Ayet(2, 216, "وَعَسٰٓى اَنْ تَكْرَهُوا شَيْـًٔا وَهُوَ خَيْرٌ لَكُمْ", "Hoşlanmadığınız bir şey sizin için hayırlı olabilir.", "Bakara 216"),
@@ -196,7 +197,33 @@ object Huzur {
             Ayet(31, 12, "وَمَنْ يَشْكُرْ فَاِنَّمَا يَشْكُرُ لِنَفْسِهٖ", "Şükreden, ancak kendisi için şükretmiş olur.", "Lokmân 12"),
             Ayet(14, 34, "وَاٰتٰيكُمْ مِنْ كُلِّ مَا سَاَلْتُمُوهُ", "O, istediğiniz her şeyden size verdi.", "İbrahim 34")),
             listOf("İnsanlara teşekkür etmeyen, Allah'a da şükretmez." to "Ebû Dâvûd, Edeb 11 (4811); Tirmizî, Birr 35", "Allah, kulunun bir şey yiyip de O'na hamd etmesinden, bir şey içip de O'na hamd etmesinden razı olur." to "Müslim, Zikir 89 (2734)", "Biriniz malca ve yaratılışça kendinden üstün olana baktığında, kendinden aşağıda olana da baksın." to "Buhârî, Rikâk 30 (6490); Müslim, Zühd 8 (2963)", "Ayakları şişinceye kadar gece namazı kılar, sebebi sorulunca şöyle buyururdu: Şükreden bir kul olmayayım mı?" to "Buhârî, Teheccüd 6 (1130); Müslim, Münâfikîn 79"),
-            listOf(Yap("Şükür secdesi yap", ""), Yap("Bugünkü nimeti bir cümleyle yaz", "yaz"), Yap("Birine teşekkür et", "ara"), Yap("Küçük de olsa bir sadaka", ""))))
+            listOf(Yap("İki rekât şükür namazı kıl", "", "Kulun Rabbine en yakın olduğu an secde hâlidir; secdede duayı çoğaltın.", "Müslim, Salât 215 (482)"), Yap("Bugünkü nimeti bir cümleyle yaz", "yaz"), Yap("Birine teşekkür et", "ara"), Yap("Küçük de olsa bir sadaka", "niyet", "Allah yolunda ne harcarsanız, O yerine başkasını verir.", "Sebe 39")), "Bugün neye şükrediyorsun?"),
+        Hal("huzurlu", "Huzurlu", listOf(
+            Ayet(89, 27, "يَٓا اَيَّتُهَا النَّفْسُ الْمُطْمَئِنَّةُۗ اِرْجِعٖٓي اِلٰى رَبِّكِ رَاضِيَةً مَرْضِيَّةً", "Ey huzura ermiş nefis! Sen O'ndan razı, O senden razı olarak Rabbine dön.", "Fecr 27-28", 28),
+            Ayet(16, 97, "مَنْ عَمِلَ صَالِحًا مِنْ ذَكَرٍ اَوْ اُنْثٰى وَهُوَ مُؤْمِنٌ فَلَنُحْيِيَنَّهُ حَيٰوةً طَيِّبَةً", "Erkek ya da kadın, kim mümin olarak iyi bir iş yaparsa ona elbette güzel bir hayat yaşatırız.", "Nahl 97"),
+            Ayet(106, 3, "فَلْيَعْبُدُوا رَبَّ هٰذَا الْبَيْتِۙ اَلَّذٖٓي اَطْعَمَهُمْ مِنْ جُوعٍ وَاٰمَنَهُمْ مِنْ خَوْفٍ", "Onları açlıktan doyuran ve korkudan emin kılan bu evin Rabbine kulluk etsinler.", "Kureyş 3-4", 4),
+            Ayet(30, 21, "وَمِنْ اٰيَاتِهٖٓ اَنْ خَلَقَ لَكُمْ مِنْ اَنْفُسِكُمْ اَزْوَاجًا لِتَسْكُنُٓوا اِلَيْهَا وَجَعَلَ بَيْنَكُمْ مَوَدَّةً وَرَحْمَةً", "Kendileriyle huzur bulasınız diye size kendi cinsinizden eşler yaratması ve aranıza sevgi ve merhamet koyması, O'nun delillerindendir.", "Rûm 21"),
+            Ayet(6, 82, "اَلَّذٖينَ اٰمَنُوا وَلَمْ يَلْبِسُٓوا اٖيمَانَهُمْ بِظُلْمٍ اُو۬لٰٓئِكَ لَهُمُ الْاَمْنُ وَهُمْ مُهْتَدُونَ", "İman edip imanlarına zulüm karıştırmayanlar: güven onlarındır, doğru yolda olanlar da onlardır.", "En'âm 82"),
+            Ayet(13, 29, "اَلَّذٖينَ اٰمَنُوا وَعَمِلُوا الصَّالِحَاتِ طُوبٰى لَهُمْ وَحُسْنُ مَاٰبٍ", "İman edip iyi işler yapanlara ne mutlu! Varılacak güzel yurt da onlarındır.", "Ra'd 29")),
+            listOf("Sizden kim canı güvende, bedeni sağlıklı, günlük yiyeceği de yanında sabaha çıkarsa, sanki bütün dünya ona verilmiş gibidir." to "Tirmizî, Zühd 34 (2346)", "Zenginlik mal çokluğu değildir; asıl zenginlik gönül zenginliğidir." to "Buhârî, Rikâk 15 (6446)", "Müslüman olan, kendisine yetecek kadar rızık verilen ve Allah'ın verdiğine kanaat eden kurtuluşa ermiştir." to "Müslim, Zekât 125 (1054)"),
+            listOf(Yap("Bu huzuru bir cümleyle yaz", "yaz"), Yap("Bir sayfa Kur'an", "kuran"), Yap("Bugün birinin yükünü hafiflet", "niyet", "Kim bir müminin dünya sıkıntılarından birini giderirse, Allah da onun kıyamet sıkıntılarından birini giderir.", "Müslim, Zikir 38 (2699)")), "Bu huzur sana verildi. Kimi hatırlamak istersin?"),
+        Hal("sevincli", "Sevinçli", listOf(
+            Ayet(10, 58, "قُلْ بِفَضْلِ اللّٰهِ وَبِرَحْمَتِهٖ فَبِذٰلِكَ فَلْيَفْرَحُواۜ هُوَ خَيْرٌ مِمَّا يَجْمَعُونَ", "De ki: Allah'ın lütfuyla, rahmetiyle; işte yalnız bununla sevinsinler. O, biriktirdiklerinden daha hayırlıdır.", "Yûnus 58"),
+            Ayet(27, 19, "رَبِّ اَوْزِعْنٖٓي اَنْ اَشْكُرَ نِعْمَتَكَ الَّتٖٓي اَنْعَمْتَ عَلَيَّ وَعَلٰى وَالِدَيَّ", "\"Rabbim! Bana ve ana babama verdiğin nimete şükretmeyi bana ilham et.\"", "Neml 19", 0, "Hz. Süleyman gülümsedi ve ilk iş bu duayı etti."),
+            Ayet(27, 40, "هٰذَا مِنْ فَضْلِ رَبّٖي۠ لِيَبْلُوَنٖٓي ءَاَشْكُرُ اَمْ اَكْفُرُ", "\"Bu, Rabbimin lütfundandır; şükür mü edeceğim, nankörlük mü, beni denemek için.\"", "Neml 40", 0, "Hz. Süleyman, istediği şey bir anda önüne gelince böyle dedi."),
+            Ayet(18, 39, "وَلَوْلَٓا اِذْ دَخَلْتَ جَنَّتَكَ قُلْتَ مَا شَٓاءَ اللّٰهُۙ لَا قُوَّةَ اِلَّا", "Bağına girdiğinde \"Mâşallah, kuvvet ancak Allah'ındır\" deseydin ya!", "Kehf 39"),
+            Ayet(76, 11, "فَوَقٰيهُمُ اللّٰهُ شَرَّ ذٰلِكَ الْيَوْمِ وَلَقّٰيهُمْ نَضْرَةً وَسُرُورًا", "Allah onları o günün kötülüğünden korur, yüzlerine aydınlık, içlerine sevinç verir.", "İnsan 11")),
+            listOf("Kardeşinin yüzüne gülümsemen sadakadır." to "Tirmizî, Birr 36 (1956)", "Peygamberimiz ﷺ sevindirici bir haber alınca, Allah'a şükretmek için secdeye kapanırdı." to "Ebû Dâvûd, Cihâd 162 (2774)", "Müminin işine şaşılır: her hâli hayırdır. Sevinirse şükreder, darlığa düşerse sabreder; ikisi de onun için hayırdır." to "Müslim, Zühd 64 (2999)"),
+            listOf(Yap("Sevincini birine söyle", "ara"), Yap("Bu nimeti bir cümleyle yaz", "yaz"), Yap("İki rekât şükür namazı kıl", "", "Peygamberimiz ﷺ sevindirici bir haber alınca, Allah'a şükretmek için secdeye kapanırdı.", "Ebû Dâvûd, Cihâd 162 (2774)")), "Bu sevinci kiminle paylaşırsın?"),
+        Hal("umutlu", "Umutlu", listOf(
+            Ayet(12, 87, "وَلَا تَا۬يْـَٔسُوا مِنْ رَوْحِ اللّٰهِ", "\"Allah'ın rahmetinden ümidinizi kesmeyin.\"", "Yûsuf 87", 0, "Oğlunu yıllardır görmeyen Hz. Ya'kûb, öteki oğullarını onu aramaya böyle gönderdi."),
+            Ayet(18, 46, "اَلْمَالُ وَالْبَنُونَ زٖينَةُ الْحَيٰوةِ الدُّنْيَاۚ وَالْبَاقِيَاتُ الصَّالِحَاتُ خَيْرٌ عِنْدَ رَبِّكَ ثَوَابًا وَخَيْرٌ اَمَلًا", "Mal ve evlat dünya hayatının süsüdür. Kalıcı olan iyi işler ise Rabbinin katında sevapça da umutça da daha hayırlıdır.", "Kehf 46"),
+            Ayet(7, 56, "اِنَّ رَحْمَتَ اللّٰهِ قَرٖيبٌ مِنَ", "Şüphesiz Allah'ın rahmeti iyilik edenlere yakındır.", "A'râf 56"),
+            Ayet(93, 4, "وَلَلْاٰخِرَةُ خَيْرٌ لَكَ مِنَ الْاُو۫لٰى", "Senin için sonrası, öncesinden elbette daha hayırlıdır.", "Duhâ 4"),
+            Ayet(29, 69, "وَالَّذٖينَ جَاهَدُوا فٖينَا لَنَهْدِيَنَّهُمْ سُبُلَنَاۜ وَاِنَّ اللّٰهَ لَمَعَ الْمُحْسِنٖينَ", "Bizim uğrumuzda çaba gösterenleri elbette yollarımıza eriştiririz. Şüphesiz Allah iyilik edenlerle beraberdir.", "Ankebût 69"),
+            Ayet(32, 17, "فَلَا تَعْلَمُ نَفْسٌ مَٓا اُخْفِيَ لَهُمْ مِنْ قُرَّةِ اَعْيُنٍۚ جَزَٓاءً بِمَا كَانُوا يَعْمَلُونَ", "Yaptıklarına karşılık onlar için göz aydınlığı olacak neler saklandığını hiç kimse bilemez.", "Secde 17")),
+            listOf("Allah buyurur: Ben, kulumun benim hakkımdaki zannı üzereyim." to "Buhârî, Tevhîd 15 (7405); Müslim, Zikir 21 (2675)", "Allah buyurur: Rahmetim gazabımı geçmiştir." to "Buhârî, Tevhîd 22 (7422); Müslim, Tevbe 15 (2751)", "Allah buyurur: Ey Âdemoğlu! Bana dua edip benden umduğun sürece, sende ne olursa olsun seni bağışlarım, aldırmam." to "Tirmizî, Daavât 98 (3540)"),
+            listOf(Yap("Umduğunu bugün bir adıma çevir", "hedef"), Yap("Umudunu Rabbine yaz", "yaz"), Yap("Bir duanı daha söyle", "dualar")), "Bu umudun ilk adımı ne olsun?"))
     fun hal(k: String): Hal? = HAL.firstOrNull { it.k == k }
 
     /** Avludaki soru, vakte göre: 0 gece · 1 sabah · 2 öğle · 3 ikindi · 4 akşam */
@@ -211,7 +238,10 @@ object Huzur {
         listOf("daralmis", "huzursuz", "pisman", "yalniz", "sukur"), listOf("sukur", "yorgun", "kaygili", "daginik", "huzursuz"),
         listOf("daginik", "yorgun", "ofkeli", "daralmis", "sukur"), listOf("yorgun", "daginik", "huzursuz", "kararsiz", "sukur"),
         listOf("yorgun", "daralmis", "huzursuz", "sukur", "pisman"))
-    fun haller(v: Int): List<Hal> = ONCE[v].mapNotNull { hal(it) }.let { it + HAL.filter { h -> h !in it } }
+    /** Çark ortadan açılır: yukarısı iyi hâller, aşağısı ağır hâller (vaktin en olası olanı en yakında) */
+    private val IYI = listOf("umutlu", "sevincli", "sukur", "huzurlu")
+    val ORTA = IYI.size - 1
+    fun haller(v: Int): List<Hal> = (IYI + ONCE[v].filter { it !in IYI }).mapNotNull { hal(it) }.let { it + HAL.filter { h -> h !in it } }
 
     /** Tefekkür soruları (vakte göre değil, sırayla; her gün başka) */
     val DUSUN = listOf("Bugün hangi nimeti fark etmeden kullandın?", "Kimin gönlünü almadan uyuyorsun?", "Bu telefonu eline aldığında ne arıyordun?", "Yarın sorulsa, bugünden neyi gösterirdin?",
