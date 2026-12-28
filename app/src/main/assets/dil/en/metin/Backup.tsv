@@ -25,3 +25,9 @@ Parola	Password
 Bu yedekteki yazdıkların, dua defterin ve hedeflerin parolanla kilitlenmiş. Geri kalan her şey yüklendi.	What you wrote, your dua notebook and your goals in this backup are locked with your password. Everything else has been loaded.
 Yazıların açıldı	Your writing is open
 Parola yanlış	Wrong password
+Kitap {0}	Book {0}
+Kitap ve ses yedeği bulundu	Book and sound backup found
+Kitapların, notların ve seslerin yerine konsun mu? Ayarlarına dokunulmaz. Uygulama yeniden başlar.	Put your books, notes and sounds back? Your settings are not touched. The app restarts.
+Kitapların ve seslerin ayrı dosyada	Your books and sounds are in a separate file
+Ayarların geldi, ama PDF'lerin ve eklediğin sesler günlük yedekte yok. İndirilenler › SadeceTelefon klasöründeki {0} dosyasını seç. Dosyayı çıkarman gerekmez.	Your settings are back, but your PDFs and added sounds are not in the daily backup. Choose the file {0} in Downloads › SadeceTelefon. You do not need to unzip it.
+Dosyayı seç	Choose file

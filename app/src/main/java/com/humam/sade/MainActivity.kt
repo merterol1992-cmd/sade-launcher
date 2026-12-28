@@ -312,6 +312,7 @@ class MainActivity : BaseActivity() {
                 }
             }
         }
+        if (cokme == null && duzenV == null) runCatching { kitapBekleyen() }
         // uygulama silinip yeniden kurulduysa Android (Google yedeği) eski ayarları geri getirebilir: kurulum "bitmiş" görünür. Bir kez haber ver.
         runCatching {
             val fit = packageManager.getPackageInfo(packageName, 0).firstInstallTime.toString()

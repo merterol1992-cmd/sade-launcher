@@ -470,12 +470,11 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
             PdfRenderer(pfd!!)
         }.getOrNull()
         if (r == null) {
-            a.toast("PDF açılamadı; dosya taşınmış ya da silinmiş olabilir")
-            if (quran) Db.setFlagStr(KEY_Q, "") else {
-                val arr = books(); val out = JSONArray()
-                for (j in 0 until arr.length()) if (arr.getJSONObject(j).optString("u") != d.optString("u")) out.put(arr.get(j))
-                saveBooks(out)
-            }
+            // liste silinmez: dosya yedekten ya da yeniden seçilince adı ve sayfasıyla geri gelir
+            if (quran) { Db.setFlagStr("kayip_$KEY_Q", d.toString()); Db.setFlagStr(KEY_Q, "") }
+            Pencere(a).setTitle("Bu PDF açılamadı").setMessage("Dosya bu telefonda yok: taşınmış, silinmiş ya da yedekten yalnız adı gelmiş olabilir. Kitaplar ayrı yedektedir: ${Backup.BOOKS_NAME}. Dosyayı çıkarman gerekmez, seçmen yeter.")
+                .setPositiveButton("Kitap yedeğini seç") { _, _ -> a.kitapYedegiSec() }.setNegativeButton(if (quran) "Kapat" else "Listeden çıkar") { _, _ -> if (!quran) { val arr = books(); val out = JSONArray()
+                    for (j in 0 until arr.length()) if (arr.getJSONObject(j).optString("u") != d.optString("u")) out.put(arr.get(j)); saveBooks(out); show() } }.show()
             doc = null; show(); return
         }
         renderer = r
@@ -655,7 +654,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         val m = runCatching { JSONObject(Db.flagStr(KEY_M)) }.getOrNull() ?: run { pickMeal(); return }
         val p = (doc?.optInt("p") ?: 0) + m.optInt("off")
         val f = runCatching { a.contentResolver.openFileDescriptor(Uri.parse(m.optString("u")), "r") }.getOrNull()
-        if (f == null) { a.toast("Meal PDF'i açılamadı; yeniden bağla"); Db.setFlagStr(KEY_M, ""); return }
+        if (f == null) { a.toast("Meal PDF'i açılamadı; yeniden bağla"); Db.setFlagStr("kayip_$KEY_M", m.toString()); Db.setFlagStr(KEY_M, ""); return }
         val r = runCatching { PdfRenderer(f) }.getOrNull() ?: run { f.close(); a.toast("Meal PDF'i açılamadı"); return }
         val pg = p.coerceIn(0, r.pageCount - 1)
         val zv = ZoomView(a)

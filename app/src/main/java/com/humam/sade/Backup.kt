@@ -30,7 +30,7 @@ object Backup {
         // izin durumu telefona aittir, yedekle taşınmaz
         "kisiRed", "kisiSorildi", "devam", "duaTaslak",
         // bu kuruluma ait: başka telefona taşınınca yanlış olur
-        "yedekKlasor", "kurId", "ozelAnahtar", "lastBackup", "planTaslak")
+        "yedekKlasor", "kurId", "ozelAnahtar", "lastBackup", "planTaslak", "booksSig", "booksAt", "docEski", "kitapBekle")
     /** Kayıtlardaki ad önekli durur ("fs_devam"): önek unutulunca atlanması gerekenler de yedeğe giriyordu */
     internal fun atla(k: String): Boolean = k in SKIP || k.removePrefix("fs_") in SKIP || k.removePrefix("flag_") in SKIP || k.removePrefix("fi_") in SKIP
     /** Bu kurulumun kimliği: her kurulumun yedekleri ayrı sayılır, yeni kurulum eskisinin yedeğini silemez */
@@ -66,7 +66,7 @@ object Backup {
     /** withDocs: PDF'leri de içine alır (elle yedekte; otomatik günlük yedek küçük kalsın diye almaz) */
     fun write(ctx: Context, out: OutputStream, withDocs: Boolean = false) {
         ZipOutputStream(out).use { zip ->
-            val meta = JSONObject().put("app", "SadeceTelefon").put("v", 1).put("at", System.currentTimeMillis()).put("kur", kurId()).put("gun", gunSay(ctx)).put("pkg", ctx.packageName)
+            val meta = JSONObject().put("app", "SadeceTelefon").put("v", 1).put("at", System.currentTimeMillis()).put("kur", kurId()).put("gun", gunSay(ctx)).put("pkg", ctx.packageName).put("ses", Sesler.list(ctx).size)
             zip.putNextEntry(ZipEntry("meta.json")); zip.write(meta.toString().toByteArray()); zip.closeEntry()
             val ozel = JSONObject(); val kilitle = Ozel.parolali
             for (name in PREFS) {
@@ -95,18 +95,35 @@ object Backup {
         }
     }
 
-    private fun writeDocs(ctx: Context, zip: ZipOutputStream) {
-        val map = JSONObject()
+    /** [hazir]: bu telefonda artık açılmayan ama önceki kitap yedeğinde duran dosyalar */
+    private fun writeDocs(ctx: Context, zip: ZipOutputStream, hazir: Map<String, File> = emptyMap()) {
+        val map = JSONObject(); val kim = JSONArray()
         docUris(ctx).forEachIndexed { i, u ->
             val ok = runCatching {
-                ctx.contentResolver.openInputStream(android.net.Uri.parse(u))?.use { inp ->
+                (hazir[u]?.inputStream() ?: ac(ctx, u))?.use { inp ->
                     zip.putNextEntry(ZipEntry("docs/$i.pdf")); inp.copyTo(zip); zip.closeEntry(); true
                 } ?: false
             }.getOrDefault(false)
-            if (ok) map.put(u, "$i.pdf")
+            if (ok) { map.put(u, "$i.pdf"); kayit(ctx, u)?.let { (k, o) -> kim.put(JSONObject().put("u", u).put("k", k).put("j", o)) } }
         }
         zip.putNextEntry(ZipEntry("docs.json")); zip.write(map.toString().toByteArray()); zip.closeEntry()
+        // adı ve kaldığı sayfa da yanında: listeden düşmüş kitap yedekten adıyla döner
+        zip.putNextEntry(ZipEntry("docs2.json")); zip.write(JSONObject().put("l", kim).toString().toByteArray()); zip.closeEntry()
     }
+    private fun ac(ctx: Context, u: String): InputStream? = if (u.startsWith("/")) null else ctx.contentResolver.openInputStream(Uri.parse(u))
+    private fun kayit(ctx: Context, u: String): Pair<String, JSONObject>? { val sp = ctx.getSharedPreferences("sade", Context.MODE_PRIVATE)
+        for (k in DOC_KEYS) { val r = sp.getString(k, null)?.trim() ?: continue; runCatching { if (r.startsWith("[")) { val a = JSONArray(r); for (i in 0 until a.length()) if (a.getJSONObject(i).optString("u") == u) return k to a.getJSONObject(i) } else if (r.isNotEmpty() && JSONObject(r).optString("u") == u) return k to JSONObject(r) } }; return null }
+    /** Listede duran ama bu telefonda açılamayan PDF'ler: günlük yedekte kitap dosyası yoktur, yalnız adı ve sayfası vardır */
+    fun eksik(ctx: Context): List<String> = docUris(ctx).filter { !it.startsWith("/") && runCatching { ctx.contentResolver.openFileDescriptor(Uri.parse(it), "r")!!.close(); true }.getOrDefault(false).not() }
+    /** Telefondaki kitap yedeği: bu kurulumun yazdığı ya da kişinin gösterdiği klasördeki; en dolusu */
+    fun kitapDosyasi(ctx: Context): Uri? { val l = ArrayList<Eski>()
+        if (Build.VERSION.SDK_INT >= 29) runCatching { ctx.contentResolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE), "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?", arrayOf("%$FOLDER%", "SadeceTelefon-kitaplar%"), null)
+            ?.use { c -> while (c.moveToNext()) l += Eski(android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)), c.getString(1), c.getLong(2), 0L) } }
+        if (Db.flagStr("yedekKlasor").isNotEmpty()) runCatching { l += klasordekiler(ctx).filter { KITAP.matches(it.ad) } }
+        return l.maxByOrNull { it.boy }?.uri }
+    /** Günlük yedekten sonra kitaplar ve sesler: dosyası bulunursa kendiliğinden gelir. true: eksik kalmadı */
+    fun kitaplariTamamla(ctx: Context): Boolean { val s = Db.flagInt("yedekSes"); fun tam() = eksik(ctx).isEmpty() && Sesler.list(ctx).size >= s
+        if (tam()) return true; kitapDosyasi(ctx)?.let { u -> runCatching { ctx.contentResolver.openInputStream(u)?.use { restore(ctx, it) } } }; return tam() }
 
     /** Geri yükler. Başarılıysa uygulama yeniden başlatılmalıdır. */
     /** Son başarısız geri yüklemenin sebebi */
@@ -117,7 +134,7 @@ object Backup {
         val prefs = mutableMapOf<String, JSONObject>()
         val tmp = File(ctx.cacheDir, "restore").apply { deleteRecursively(); mkdirs() }
         val tmpDocs = File(ctx.cacheDir, "restoreDocs").apply { deleteRecursively(); mkdirs() }
-        var docMap = JSONObject()
+        var docMap = JSONObject(); var kim = JSONArray(); var metaSes = 0
         var ok = false; var kilitli: String? = null; var kilitli2: String? = null
         ZipInputStream(input).use { zip ->
             while (true) {
@@ -125,12 +142,13 @@ object Backup {
                 val name = e.name
                 if (name.contains("..")) continue
                 when {
-                    name == "meta.json" -> ok = runCatching { JSONObject(zip.readBytes().decodeToString()).optString("app") == "SadeceTelefon" }.getOrDefault(false)
+                    name == "meta.json" -> ok = runCatching { val o = JSONObject(zip.readBytes().decodeToString()); metaSes = o.optInt("ses"); o.optString("app") == "SadeceTelefon" }.getOrDefault(false)
                     name.startsWith("prefs/") && name.endsWith(".json") ->
                         prefs[name.removePrefix("prefs/").removeSuffix(".json")] = JSONObject(zip.readBytes().decodeToString())
                     name == "ozel.enc" -> kilitli = zip.readBytes().decodeToString()
                     name == "ozel2.enc" -> kilitli2 = zip.readBytes().decodeToString()
                     name == "docs.json" -> docMap = runCatching { JSONObject(zip.readBytes().decodeToString()) }.getOrDefault(JSONObject())
+                    name == "docs2.json" -> kim = runCatching { JSONObject(zip.readBytes().decodeToString()).getJSONArray("l") }.getOrDefault(JSONArray())
                     name.startsWith("docs/") && !e.isDirectory -> File(tmpDocs, name.removePrefix("docs/")).outputStream().use { zip.copyTo(it) }
                     name.startsWith("files/") && !e.isDirectory -> {
                         val f = File(tmp, name.removePrefix("files/"))
@@ -146,9 +164,9 @@ object Backup {
             tmp.deleteRecursively(); tmpDocs.deleteRecursively(); return false
         }
         // yalnız kitaplar dosyası: ayarlara dokunmadan PDF'leri yerleştir, bağlantıları çevir
-        if (prefs.isEmpty()) { if (sesler) File(tmp, "ses").copyRecursively(File(ctx.filesDir, "ses"), overwrite = true); tmp.deleteRecursively(); placeDocs(ctx, docMap, tmpDocs); tmpDocs.deleteRecursively(); return true }
+        if (prefs.isEmpty()) { if (sesler) File(tmp, "ses").copyRecursively(File(ctx.filesDir, "ses"), overwrite = true); tmp.deleteRecursively(); placeDocs(ctx, docMap, tmpDocs, kim, true); tmpDocs.deleteRecursively(); return true }
         // bu telefona ait olanlar geri yüklemede de yerinde kalır
-        val kalan = listOf("yedekKlasor", "kurId", "ozelAnahtar").associateWith { Db.flagStr(it) }.filter { it.value.isNotEmpty() }
+        val kalan = listOf("yedekKlasor", "kurId", "ozelAnahtar", "docEski").associateWith { Db.flagStr(it) }.filter { it.value.isNotEmpty() }
         for ((name, o) in prefs) {
             if (name !in PREFS) continue
             val sp0 = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
@@ -178,39 +196,59 @@ object Backup {
             f.copyTo(dst, overwrite = true)
         }
         tmp.deleteRecursively()
-        placeDocs(ctx, docMap, tmpDocs)
+        ctx.getSharedPreferences("sade", Context.MODE_PRIVATE).edit().putInt("fi_yedekSes", metaSes).commit()
+        yolOnar(ctx)
+        placeDocs(ctx, docMap, tmpDocs, kim, false)
         tmpDocs.deleteRecursively()
         // kilitli yazılar: aynı telefonda kendiliğinden, yeni telefonda parolayla açılır
         for (b in listOfNotNull(kilitli, kilitli2)) if (!Ozel.bekleyen(ctx)) { Ozel.beklet(ctx, b); Ozel.bekleyeniAc(ctx, null) }
         return true
     }
 
-    /** PDF'ler: uygulamanın kendi klasörüne konur, bağlantılar yeni dosyalara çevrilir (eski telefonun izinleri burada geçmez) */
-    private fun placeDocs(ctx: Context, docMap: JSONObject, tmpDocs: File) {
-        val base = ctx.filesDir
-        if (docMap.length() > 0) {
-            val dir = File(base, "docs").apply { mkdirs() }
-            val sp = ctx.getSharedPreferences("sade", Context.MODE_PRIVATE)
-            val ed = sp.edit()
-            for (old in docMap.keys()) {
-                val src = File(tmpDocs, docMap.getString(old))
-                if (!src.exists()) continue
-                val dst = File(dir, src.name); src.copyTo(dst, overwrite = true)
-                val neu = android.net.Uri.fromFile(dst).toString()
-                for (k in DOC_KEYS + sp.all.keys.filter { it.startsWith("fav") || it.startsWith("fs_fav") }) {
-                    // "fav…" ile başlayan sayı ayarları da var (favStyle): yalnız yazı olanlar
-                    val v = sp.all[k] as? String ?: continue
-                    val r = v.replace(old, neu).replace(old.replace("/", "\\/"), neu.replace("/", "\\/"))
-                    if (r != v) ed.putString(k, r)
-                }
-                // PDF'e kalemle yazılan notlar dosya adresine bağlıdır: yeni adrese taşınır
-                val ink = ctx.getSharedPreferences("okuma_ink", Context.MODE_PRIVATE); val ie = ink.edit()
-                for ((k, v) in ink.all) if (v is String && k.startsWith("${old.hashCode()}_")) { ie.remove(k); ie.putString("${neu.hashCode()}_" + k.substringAfterLast('_'), v) }
-                ie.commit()
-            }
-            ed.commit()
+    /** PDF'ler: uygulamanın kendi klasörüne konur, bütün bağlantılar tek seferde yeni dosyalara çevrilir (eski telefonun izinleri burada geçmez) */
+    private fun placeDocs(ctx: Context, docMap: JSONObject, tmpDocs: File, kim: JSONArray, ekle: Boolean) {
+        if (docMap.length() == 0) return
+        val dir = File(ctx.filesDir, "docs").apply { mkdirs() }; val sp = ctx.getSharedPreferences("sade", Context.MODE_PRIVATE)
+        val once = runCatching { JSONObject(sp.getString("fs_docEski", null) ?: "{}") }.getOrDefault(JSONObject()); val var_ = docUris(ctx).toSet()
+        val yeni = LinkedHashMap<String, String>(); val an = System.currentTimeMillis().toString(36); var no = 0
+        for (old in docMap.keys()) {
+            val src = File(tmpDocs, docMap.getString(old)); if (!src.exists()) continue
+            // daha önce yerleşmiş ve hâlâ listede: ikinci kez eklenmez
+            if (old !in var_) { val y = once.optString(old); if (y.isNotEmpty() && y in var_ && File(Uri.parse(y).path ?: "").exists()) continue }
+            val dst = File(dir, "${an}_${no++}.pdf"); src.copyTo(dst, overwrite = true); yeni[old] = Uri.fromFile(dst).toString()
         }
+        // listeden düşmüş kitaplar geri eklenir (açılmayan kitap eskiden listeden siliniyordu)
+        if (ekle) { val a = runCatching { JSONArray(sp.getString("fs_readerBooks", null)?.ifEmpty { "[]" } ?: "[]") }.getOrDefault(JSONArray()); val ed = sp.edit(); val dolu = HashSet<String>(); var ad = 0
+            val bil = HashMap<String, JSONObject>(); for (i in 0 until kim.length()) kim.getJSONObject(i).let { bil[it.optString("u")] = it }
+            for (k in listOf("readerQuran", "readerMeal")) sp.getString("fs_kayip_$k", null)?.let { r -> runCatching { JSONObject(r) }.getOrNull()?.let { bil.putIfAbsent(it.optString("u"), JSONObject().put("u", it.optString("u")).put("k", "fs_$k").put("j", it)) } }
+            for (old in yeni.keys) { if (old in var_) continue; val b = bil[old]; val k = b?.optString("k") ?: ""; val j = b?.optJSONObject("j")
+                if (j != null && k in listOf("fs_readerQuran", "fs_readerMeal") && sp.getString(k, null).isNullOrEmpty() && dolu.add(k)) { ed.putString(k, j.toString()); ed.remove("fs_kayip_" + k.removePrefix("fs_")) }
+                else a.put(j ?: JSONObject().put("u", old).put("n", "Kitap ${++ad}").put("p", 0).put("max", 0)) }
+            ed.putString("fs_readerBooks", a.toString()); ed.commit() }
+        cevir(ctx, yeni)
+        for ((o, y) in yeni) once.put(o, y); sp.edit().putString("fs_docEski", once.toString()).commit()
+        // artık hiçbir kaydın göstermediği eski kopyalar
+        val hepsi = sp.all.values.filterIsInstance<String>().filter { "docs" in it }; dir.listFiles()?.forEach { f -> if (hepsi.none { f.name in it }) f.delete() }
     }
+    /** Bağlantıları çevirir. Hepsi aynı anda: biri çevrilirken öteki eski hâline dönmesin, kısa adres uzunun içinde bulunmasın */
+    private fun cevir(ctx: Context, yeni: Map<String, String>) {
+        if (yeni.isEmpty()) return; val sp = ctx.getSharedPreferences("sade", Context.MODE_PRIVATE); val ed = sp.edit(); val tum = sp.all
+        fun kac(s: String) = s.replace("/", "\\/")
+        val es = HashMap<String, String>(); for ((o, y) in yeni) { es[o] = y; es[kac(o)] = kac(y) }
+        val rx = Regex("(?:" + es.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } + ")(?![\\w%.])")
+        for (k in DOC_KEYS + tum.keys.filter { it.startsWith("fav") || it.startsWith("fs_fav") }) {
+            // "fav…" ile başlayan sayı ayarları da var (favStyle): yalnız yazı olanlar
+            val v = tum[k] as? String ?: continue; val r = rx.replace(v) { es[it.value]!!.toString() }; if (r != v) ed.putString(k, r) }
+        ed.commit()
+        // PDF'e kalemle yazılan notlar dosya adresine bağlıdır: yeni adrese taşınır
+        val ink = ctx.getSharedPreferences("okuma_ink", Context.MODE_PRIVATE); val ie = ink.edit(); val iz = yeni.entries.associate { "${it.key.hashCode()}" to "${it.value.hashCode()}" }; val koy = HashMap<String, String>()
+        for ((k, v) in ink.all) if (v is String && '_' in k) { val h = iz[k.substringBeforeLast('_')] ?: continue; ie.remove(k); koy[h + "_" + k.substringAfterLast('_')] = v }
+        for ((k, v) in koy) ie.putString(k, v); ie.commit()
+    }
+    /** Yedek uygulamanın öteki sürümünden (deneme ya da Play) geldiyse içerideki kitapların klasör adı farklıdır */
+    private fun yolOnar(ctx: Context) { val rx = Regex("^(file://)?/data/(?:user/\\d+|data)/[\\w.]+/files/(.+)$"); val m = LinkedHashMap<String, String>()
+        for (u in docUris(ctx)) { val g = rx.find(u) ?: continue; val f = File(ctx.filesDir, g.groupValues[2]); val y = if (g.groupValues[1].isEmpty()) f.absolutePath else Uri.fromFile(f).toString(); if (y != u && f.exists()) m[u] = y }
+        cevir(ctx, m) }
 
     fun fileName(): String = "SadeceTelefon-yedek-" + SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date()) + ".zip"
 
@@ -267,7 +305,7 @@ object Backup {
     }
 
     /** Yedeğin künyesi (meta.json): ne zaman, hangi kurulumdan, kaç günlük kayıtla. gun -1: eski sürümün yedeği, bilinmiyor */
-    class Kunye(val at: Long, val kur: String, val gun: Int)
+    class Kunye(val at: Long, val kur: String, val gun: Int, val kitap: Boolean = false)
     fun kunye(ctx: Context, uri: Uri): Kunye? = runCatching {
         ctx.contentResolver.openInputStream(uri)?.use { inp ->
             ZipInputStream(inp).use { z ->
@@ -275,7 +313,7 @@ object Backup {
                     val e = z.nextEntry ?: break
                     if (e.name == "meta.json") {
                         val o = JSONObject(z.readBytes().decodeToString())
-                        return@use if (o.optString("app") == "SadeceTelefon") Kunye(o.optLong("at"), o.optString("kur"), o.optInt("gun", -1)) else null
+                        return@use if (o.optString("app") == "SadeceTelefon") Kunye(o.optLong("at"), o.optString("kur"), o.optInt("gun", -1), o.optString("kind") == "books") else null
                     }
                 }
                 null
@@ -334,7 +372,8 @@ object Backup {
     /** Telefondaki bütün yedekler, yeniden eskiye; aynı dosya iki yoldan görünüyorsa bir kez */
     fun hepsi(ctx: Context): List<Eski> = (benimkiler(ctx) + (if (Db.flagStr("yedekKlasor").isEmpty()) emptyList() else runCatching { klasordekiler(ctx) }.getOrDefault(emptyList()))).filter { AD.matches(it.ad) }.distinctBy { it.ad }.sortedByDescending { it.at }
     fun satir(e: Eski): String = SimpleDateFormat("d MMMM · HH:mm", Dil.yerel).format(Date(e.at)) + (if (e.gun >= 0) " · ${e.gun} gün kayıt" else "") + (if (e.kur.isEmpty()) "" else if (e.kur == Db.flagStr("kurId")) " · bu kurulum" else " · önceki kurulum")
-    fun fazlalar(ctx: Context): List<Eski> = fazla(klasordekiler(ctx), kac)
+    // kitaplar eksikken kitap yedeği silinmez
+    fun fazlalar(ctx: Context): List<Eski> = fazla(klasordekiler(ctx), kac).let { l -> if (eksik(ctx).isEmpty()) l else l.filter { AD.matches(it.ad) } }
     fun sil(ctx: Context, l: List<Eski>): Int = l.count { runCatching { if (android.provider.DocumentsContract.isDocumentUri(ctx, it.uri)) android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, it.uri) else ctx.contentResolver.delete(it.uri, null, null) > 0 }.getOrDefault(false) }
     fun temizle(ctx: Context) { runCatching { sil(ctx, fazla(benimkiler(ctx), kac)) }; if (Db.flagStr("yedekKlasor").isNotEmpty()) runCatching { sil(ctx, fazlalar(ctx)) } }
 
@@ -368,6 +407,11 @@ object Backup {
         val sig = booksSig(ctx)
         if (!force && sig == Db.flagStr("booksSig")) return false
         val cr = ctx.contentResolver
+        // açılamayan kitaplar önceki dosyadan alınır: eksik liste dolu yedeğin üzerine yazılmasın
+        val yok = eksik(ctx).toSet(); val gec = File(ctx.cacheDir, "eskiKitap").apply { deleteRecursively(); mkdirs() }; val hazir = HashMap<String, File>()
+        if (yok.isNotEmpty()) kitapDosyasi(ctx)?.let { u -> runCatching { cr.openInputStream(u)!!.use { inp -> var m = JSONObject(); ZipInputStream(inp).use { z -> while (true) { val e = z.nextEntry ?: break
+            if (e.name == "docs.json") m = JSONObject(z.readBytes().decodeToString()) else if (e.name.startsWith("docs/") && !e.isDirectory && ".." !in e.name) File(gec, e.name.removePrefix("docs/")).outputStream().use { z.copyTo(it) } } }
+            for (o in m.keys()) if (o in yok) File(gec, m.getString(o)).takeIf { it.exists() }?.let { hazir[o] = it } } } }
         // eskisini sil (tek dosya)
         runCatching {
             cr.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID),
@@ -387,13 +431,13 @@ object Backup {
                     val meta = JSONObject().put("app", "SadeceTelefon").put("v", 1).put("kind", "books").put("at", System.currentTimeMillis())
                     zip.putNextEntry(ZipEntry("meta.json")); zip.write(meta.toString().toByteArray()); zip.closeEntry()
                     for (f in Sesler.list(ctx)) { zip.putNextEntry(ZipEntry("files/ses/${f.name}")); f.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
-                    writeDocs(ctx, zip)
+                    writeDocs(ctx, zip, hazir)
                 }
             } ?: throw IllegalStateException()
             cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             Db.setFlagStr("booksSig", sig); Db.setFlagStr("booksAt", System.currentTimeMillis().toString())
             true
-        } catch (e: Exception) { runCatching { cr.delete(uri, null, null) }; false }
+        } catch (e: Exception) { runCatching { cr.delete(uri, null, null) }; false } finally { gec.deleteRecursively() }
     }
 
     fun booksText(): String? = Db.flagStr("booksAt").toLongOrNull()?.let { "Kitaplar en son: " + SimpleDateFormat("d MMM HH:mm", Dil.yerel).format(Date(it)) }
@@ -421,17 +465,19 @@ fun android.app.Activity.restoreBackup(uri: Uri, wait: Int = 5) {
             }
             val date = if (at > 0) SimpleDateFormat("d MMMM yyyy · HH:mm", Dil.yerel).format(Date(at)) else "tarihi bilinmeyen"
             Pencere(this)
-                .setTitle("Yedek bulundu")
-                .setMessage("$date yedeği yüklensin mi?" + (if (kn.gun >= 0) "\nİçinde ${kn.gun} günlük Ahiret Yolum kaydı var." else "") + "\n\nAyarlar, tema, görevler, Ahiret Yolum kayıtları ve ezberler geri gelir; şimdikilerin yerine geçer. Önce şu anki hâlinin de yedeği alınır. Uygulama yeniden başlar.")
+                .setTitle(if (kn.kitap) "Kitap ve ses yedeği bulundu" else "Yedek bulundu")
+                .setMessage(if (kn.kitap) "Kitapların, notların ve seslerin yerine konsun mu? Ayarlarına dokunulmaz. Uygulama yeniden başlar." else "$date yedeği yüklensin mi?" + (if (kn.gun >= 0) "\nİçinde ${kn.gun} günlük Ahiret Yolum kaydı var." else "") + "\n\nAyarlar, tema, görevler, Ahiret Yolum kayıtları ve ezberler geri gelir; şimdikilerin yerine geçer. Önce şu anki hâlinin de yedeği alınır. Uygulama yeniden başlar.")
                 .setNegativeButton("Vazgeç", null)
                 .setPositiveButton("Yükle") { _, _ ->
                     toast("Yükleniyor…")
                     Thread {
                         var err: Throwable? = null
                         // vazgeçmek mümkün olsun: şimdiki hâl de yedeklenir (seçilen dosya silinmesin diye temizlik yapılmaz)
-                        if (Backup.gunSay(applicationContext) > 0) runCatching { Backup.toDownloads(applicationContext, temizlik = false) }
+                        if (!kn.kitap && Backup.gunSay(applicationContext) > 0) runCatching { Backup.toDownloads(applicationContext, temizlik = false) }
                         val ok = runCatching { contentResolver.openInputStream(uri)?.use { Backup.restore(applicationContext, it) } ?: false }
                             .onFailure { err = it }.getOrDefault(false)
+                        // kitaplar ve sesler ayrı dosyada: bulunursa kendiliğinden gelir, bulunmazsa açılışta sorulur
+                        if (ok) { val tam = runCatching { Backup.kitaplariTamamla(applicationContext) }.getOrDefault(true); Db.setFlagStr("kitapBekle", if (tam) "" else "1") }
                         runOnUiThread {
                             if (!ok) {
                                 Pencere(this).setTitle("Geri yüklenemedi")
@@ -458,3 +504,9 @@ fun android.app.Activity.ozelParolaSor(sonra: () -> Unit) {
         .setNegativeButton("Sonra") { _, _ -> sonra() }.setPositiveButton("Aç") { _, _ -> val p = et.text.toString()
             Thread { val ok = Ozel.bekleyeniAc(applicationContext, p); runOnUiThread { if (isFinishing) return@runOnUiThread; if (ok) { toast("Yazıların açıldı"); sonra() } else { toast("Parola yanlış"); ozelParolaSor(sonra) } } }.start() }.show()
 }
+
+/** Kitap yedeğini seçtirir. Dosyayı açmak ya da çıkarmak gerekmez; uygulama kendisi açar */
+fun android.app.Activity.kitapYedegiSec() = startActivity(android.content.Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "backup").putExtra(SettingsActivity.KITAP, true))
+fun android.app.Activity.kitapBekleyen() { if (Db.flagStr("kitapBekle") != "1") return; Db.setFlagStr("kitapBekle", "")
+    Pencere(this).setTitle("Kitapların ve seslerin ayrı dosyada").setMessage("Ayarların geldi, ama PDF'lerin ve eklediğin sesler günlük yedekte yok. İndirilenler › SadeceTelefon klasöründeki ${Backup.BOOKS_NAME} dosyasını seç. Dosyayı çıkarman gerekmez.")
+        .setNegativeButton("Sonra", null).setPositiveButton("Dosyayı seç") { _, _ -> kitapYedegiSec() }.show() }

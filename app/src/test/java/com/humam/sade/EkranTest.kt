@@ -43,6 +43,14 @@ class EkranTest : DbTestBase() {
         val tam = BahceHal(120, 30); for (v in 0..4) ciz("$v", v, tam, 46); assertTrue("çiçeğe dokunulur", b.bul(b.width * 236f / 400, b.height - (860 - 716f) * b.height / 860) != null)
         var h = BahceHal(); ciz("g0", 2, h, 0); repeat(3) { h = h.gec(true) }; ciz("g3", 1, h, 3); repeat(12) { h = h.gec(true) }; ciz("g15", 3, h, 15); h = tam; repeat(6) { h = h.gec(false) }; ciz("b6", 2, h, 46, 6); repeat(5) { h = h.gec(false) }; ciz("b11", 0, h, 46, 11)
     }
+    /** Geçen ayetler: iki saniyede gelir, animasyon kesilse de sürer, sayfa görünmezken uzarsa yazılar döner */
+    @Test fun gecenAyetZinciri() {
+        Yol.init(ctx); Db.setFlagInt("yvKapi", 2); Db.setFlag("yvAyet", true); val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val s = AvluPage(a); a.setContentView(s.view)
+        fun alan(n: String) = AvluPage::class.java.getDeclaredField(n).apply { isAccessible = true }.get(s)
+        val gecen = alan("gecen") as android.widget.LinearLayout; fun ilk() = (gecen.getChildAt(1) as? android.widget.TextView)?.text?.toString()
+        s.refresh(); idle(300); AvluPage::class.java.getDeclaredMethod("yaziGit").apply { isAccessible = true }.invoke(s); idle(2200); val x = ilk(); assertTrue("iki saniyede ayet gelir", x != null)
+        gecen.animate().cancel(); idle(16000); val y = ilk(); assertTrue("sıradaki gelir", y != null && x != y); gecen.animate().cancel(); idle(16000); assertTrue(y != ilk()); Db.setFlagInt("yvKapi", 0)
+    }
     /** Güneşin yolu: saat saat; parçalar gizlenince; ayar sayfası */
     @Test fun gunesYurur() {
         prepare(); Yol.init(ctx); val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val b = BahceView(a); a.setContentView(b); idle(300); val g = BahceView::class.java.getDeclaredField("gecisAt").apply { isAccessible = true }

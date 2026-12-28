@@ -105,5 +105,23 @@ class BackupRoundTripTest : DbTestBase() {
         assertTrue(Backup.restore(ctx, java.io.ByteArrayInputStream(out.toByteArray())))
     }
 
+    /** Bildirilen hata: yedekten dönünce PDF'ler açılmıyor. Birden çok kitabın hepsi, listeden düşenler ve ikinci yükleme */
+    @Test fun bircokKitap() {
+        fun yap(i: Int) = java.io.File(ctx.filesDir, "secilen/b$i.pdf").apply { parentFile?.mkdirs(); writeBytes(ByteArray(100 + i)) }.let { android.net.Uri.fromFile(it).toString() }
+        val u = listOf(1, 10, 2, 3).map { yap(it) }; val boy = listOf(101L, 110L, 102L, 103L)
+        fun liste() = JSONArray(Db.flagStr("readerBooks")).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        fun boylar() = liste().map { java.io.File(android.net.Uri.parse(it.getString("u")).path!!).length() }
+        Db.setFlagStr("docEski", ""); Db.setFlagStr("readerQuran", JSONObject().put("u", u[3]).put("n", "Mushaf").put("p", 77).toString()); Db.setFlagStr("readerBooks", JSONArray(u.take(3).mapIndexed { i, x -> JSONObject().put("u", x).put("n", "K$i").put("p", i + 5) }).toString())
+        val out = java.io.ByteArrayOutputStream(); Backup.write(ctx, out, withDocs = true); java.io.File(ctx.filesDir, "secilen").deleteRecursively(); assertEquals(4, Backup.eksik(ctx).size)
+        assertTrue(Backup.restore(ctx, out.toByteArray().inputStream())); assertEquals("hepsi yerinde", boy.take(3), boylar()); assertEquals(listOf(5, 6, 7), liste().map { it.getInt("p") }); assertTrue(Backup.eksik(ctx).isEmpty())
+        assertEquals(103L, java.io.File(android.net.Uri.parse(JSONObject(Db.flagStr("readerQuran")).getString("u")).path!!).length())
+        // yalnız kitap dosyası, liste boşalmışken: adı ve sayfasıyla döner; ikinci kez yüklenince çoğalmaz
+        val k = java.io.ByteArrayOutputStream(); java.util.zip.ZipOutputStream(k).use { z -> java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use { g -> while (true) { val e = g.nextEntry ?: break; if (e.name.startsWith("prefs/") || e.name.startsWith("files/")) continue; z.putNextEntry(java.util.zip.ZipEntry(e.name)); g.copyTo(z); z.closeEntry() } } }
+        Db.setFlagStr("readerBooks", "[]"); Db.setFlagStr("readerQuran", ""); Db.setFlagStr("docEski", ""); assertTrue(Backup.restore(ctx, k.toByteArray().inputStream()))
+        assertEquals(listOf("K0", "K1", "K2"), liste().map { it.getString("n") }.sorted()); assertEquals(boy.take(3).sorted(), boylar().sorted()); assertEquals(77, JSONObject(Db.flagStr("readerQuran")).getInt("p"))
+        assertTrue(Backup.restore(ctx, k.toByteArray().inputStream())); assertEquals("çoğalmaz", 3, liste().size); assertTrue(Backup.eksik(ctx).isEmpty()); assertEquals("artık kopya kalmaz", 4, java.io.File(ctx.filesDir, "docs").listFiles()!!.size)
+        Db.setFlagStr("readerBooks", "[]"); Db.setFlagStr("readerQuran", ""); Db.setFlagStr("docEski", ""); java.io.File(ctx.filesDir, "docs").deleteRecursively()
+    }
+
     @Test fun garbageIsRejected() = org.junit.Assert.assertFalse(Backup.restore(ctx, java.io.ByteArrayInputStream("selam".toByteArray())))
 }

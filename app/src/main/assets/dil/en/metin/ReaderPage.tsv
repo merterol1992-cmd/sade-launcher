@@ -60,3 +60,6 @@ Meal · sayfa {0}	Translation · page {0}
 Ne ezberliyorsun? (ör. Bakara 255 / Âyetü'l-Kürsî)	What are you memorising? (e.g. Al-Baqarah 255 / Ayat al-Kursi)
 {0} / {1} · cüz {2} · bugün {3}	{0} / {1} · juz {2} · today {3}
 Tek parmak yazar, iki parmak yakınlaştırır · Bitti: sayfa çevirmeye dön	One finger writes, two fingers zoom · Done: back to turning pages
+Bu PDF açılamadı	This PDF could not be opened
+Dosya bu telefonda yok: taşınmış, silinmiş ya da yedekten yalnız adı gelmiş olabilir. Kitaplar ayrı yedektedir: {0}. Dosyayı çıkarman gerekmez, seçmen yeter.	The file is not on this phone: it may have been moved or deleted, or only its name came from the backup. Books are in a separate backup: {0}. You do not need to unzip it, just choose it.
+Kitap yedeğini seç	Choose book backup

@@ -150,14 +150,6 @@ class HuzurTest : DbTestBase() {
         assertTrue("doğuş ve batışta kızıllık", an(485).kizil > .9f && an(1065).kizil > .9f && an(790).kizil == 0f); assertEquals("bozuk vakitte çökmez", 1f, An.saat(600, intArrayOf(5, 4, 3, 2, 1, 0)).w.sum(), .001f)
         assertEquals(484, An.adim(485, s)); assertEquals(800, An.adim(803, s))
     }
-    /** Geçen ayetler: iki saniyede gelir, animasyon kesilse de sürer, sayfa görünmezken uzarsa yazılar döner */
-    @Test fun gecenAyetZinciri() {
-        Yol.init(ctx); Db.setFlagInt("yvKapi", 2); Db.setFlag("yvAyet", true); val a = org.robolectric.Robolectric.buildActivity(Bos::class.java).setup().get(); val s = AvluPage(a); a.setContentView(s.view)
-        fun idle(ms: Long) = org.robolectric.shadows.ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
-        fun alan(n: String) = AvluPage::class.java.getDeclaredField(n).apply { isAccessible = true }.get(s); val gecen = alan("gecen") as android.widget.LinearLayout; fun ilk() = (gecen.getChildAt(1) as? android.widget.TextView)?.text?.toString()
-        s.refresh(); idle(300); AvluPage::class.java.getDeclaredMethod("yaziGit").apply { isAccessible = true }.invoke(s); idle(2_200); val x = ilk(); assertNotNull("iki saniyede ayet gelir", x)
-        gecen.animate().cancel(); idle(16_000); val y = ilk(); assertNotNull(y); assertNotEquals("sıradaki gelir", x, y); gecen.animate().cancel(); idle(16_000); assertNotEquals(y, ilk()); Db.setFlagInt("yvKapi", 0)
-    }
     /** Kayıtlardan bahçeye: eski sayaç geçer, boş gün bitmeden sayılmaz, dün sonradan işaretlenirse görür, baştan başlama yalnız bahçeyi siler */
     @Test fun bahceKaydi() {
         Yol.init(ctx); temiz(); Yol.init(ctx); fun sil() { for (k in listOf("fidan", "bahce", "bahceEski", "bitki")) Db.setFlagStr(k, "") }
