@@ -87,7 +87,10 @@ class Manzara(val an: An) {
         return Color.rgb(f(Color::red), f(Color::green), f(Color::blue)) }
     private fun ara(baska: Float, ogle: Float) = baska + (ogle - baska) * wo
     private fun bes(vararg x: Float): Float { var s = 0f; for (i in 0..4) s += x[i] * an.w[i]; return s }
-    val K = kr(Color.rgb(10, 26, 22), Color.rgb(20, 62, 46), wo)
+    val K = kr(kr(Color.rgb(10, 26, 22), Color.rgb(20, 62, 46), wo), r.dag[2], .32f)
+    /** Göğün [y] yüksekliğindeki rengi: durum çubuğunun arkası sahneyle aynı renkte sürsün */
+    fun gok(y: Float): Int { val f = ((y + 300) / 770).coerceIn(0f, 1f); return if (f < .36f) r.gok[0] else if (f < .72f) kr(r.gok[0], r.gok[1], (f - .36f) / .36f) else kr(r.gok[1], r.gok[2], (f - .72f) / .28f) }
+    val dip: Int get() = kr(Hz.ZEMIN, Hz.KOYU, wo)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { isDither = true }
     /** Derenin bir noktası: [nx], [ny] ve o yerdeki genişlik [nw] */
     var nx = 0f; private set
@@ -125,7 +128,7 @@ class Manzara(val an: An) {
         // doğarken ve batarken ufuk güneşin olduğu yerden kızarır
         if (an.kizil > .01f) { halo(c, r.ax, 405f, 190f, h("ff8a3c"), .62f * an.kizil); halo(c, r.ax, 408f, 95f, h("ffc06a"), .5f * an.kizil) }
         if (an.gunes) { halo(c, r.ax, r.ay, r.ar * 7, r.isik, .34f); daire(c, r.ax, r.ay, r.ar * 2.5f, al(r.isik, .07f)); daire(c, r.ax, r.ay, r.ar * 1.65f, al(r.isik, .11f)); gunes(c, 1f) }
-        if (an.ay > .01f) { halo(c, an.mx, an.my, an.mr * 7, r.isik, .34f * an.ay); daire(c, an.mx, an.my, an.mr * 1.65f, al(r.isik, .11f * an.ay)); hilal(c) }
+        if (an.ay > .01f && an.dolun > 0f) { val g = an.ay * (.45f + .55f * an.dolun); halo(c, an.mx, an.my, an.mr * 7, r.isik, .34f * g); daire(c, an.mx, an.my, an.mr * 1.65f, al(r.isik, .11f * g)); hilal(c) }
         dolu(c, "M-400 420C-250 370 -120 420 -20 392C60 366 95 372 150 402C200 428 240 430 280 394C320 366 370 364 420 400L800 420V510H-400Z", r.dag[0])
         dolu(c, "M-400 460C-200 420 -60 440 30 428C90 422 140 452 200 454C260 456 310 414 390 424L800 454V520H-400Z", r.dag[1])
         halo(c, 200f, 456f, 70f, r.isik, .59f)
@@ -133,25 +136,17 @@ class Manzara(val an: An) {
         c.drawPath(yol("M-400 482C-160 452 60 462 200 464C340 466 560 450 800 484L800 900L-400 900Z"), p); p.shader = null
         if (b.yalnizGok) return
         p.shader = LinearGradient(0f, 464f, 0f, 790f, intArrayOf(r.yol[0], al(r.yol[1], .75f), al(r.yol[1], 0f)), floatArrayOf(0f, .36f, 1f), Shader.TileMode.CLAMP)
-        p.maskFilter = BlurMaskFilter(1.1f, BlurMaskFilter.Blur.NORMAL); c.drawPath(yol(YSOL + "L340 880C330 800 372 760 356 690C340 620 214 610 208 574C202 538 262 530 246 498C238 482 210 474 203 464Z"), p); p.shader = null
+        p.maskFilter = BlurMaskFilter(.3f, BlurMaskFilter.Blur.NORMAL); c.drawPath(yol(YSOL + "L340 880C330 800 372 760 356 690C340 620 214 610 208 574C202 538 262 530 246 498C238 482 210 474 203 464Z"), p); p.shader = null
         // köprüden yola inen patika: dere, köşk ve yol birbirine bağlansın
         val pt = if (b.gor and 1 != 0) st(30f, 60f, b.a.toFloat()) else 0f
         if (pt > 0f) dolu(c, yol("M150 653C176 651 202 648 226 634L246 646C214 660 180 665 150 661Z"), al(kr(r.yol[1], r.dag[2], .25f), .5f * pt)); p.maskFilter = null
-        kenarCimeni(c, YSOL, 1); kenarCimeni(c, YSAG, 2)
         selvi(c, 168f, 466f, 26f, r.dag[2]); selvi(c, 180f, 465f, 32f, r.dag[2]); selvi(c, 222f, 465f, 30f, r.dag[2]); selvi(c, 234f, 466f, 24f, r.dag[2]); hurma(c, 150f, 470f, 34f, r.dag[2]); hurma(c, 252f, 469f, 38f, r.dag[2])
         val g = b.buyume * 365
         SV.forEachIndexed { i, s -> val t = st(i * 12f, i * 12f + 110, g); if (t > 0f) selvi(c, s[0], s[1], s[2] * (.3f + .7f * t), kr(r.dag[2], Color.rgb(10, 38, 30), .25f + i * .1f)) }
         dere(c, b)
     }
-    /** Yolun iki kenarı */
+    /** Yolun sol kenarı */
     private val YSOL = "M197 464C214 484 236 494 214 514C192 534 120 552 142 592C164 632 312 640 262 710C212 780 90 790 60 880"
-    private val YSAG = "M203 464C210 474 238 482 246 498C262 530 202 538 208 574C214 610 340 620 356 690C372 760 330 800 340 880"
-    /** Yolun kenarına yer yer taşan çimen */
-    private fun kenarCimeni(c: Canvas, d: String, no: Int) { val o = PathMeasure(yol(d), false); val x = FloatArray(2); p.shader = null; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
-        for (i in 0 until 90) { val s = i + no * 200; o.getPosTan(o.length * (.12f + .7f * rs(s, 71)), x, null); val k = ((x[1] - 464) / 300).coerceIn(0f, 1.1f); val u = .8f + k * (2.2f + 2.6f * rs(s, 72)); val gx = x[0] + (rs(s, 73) - .5f) * 6 * k; val e = (rs(s, 74) - .5f) * u
-            p.strokeWidth = .3f + k * .4f; p.color = al(kr(kr(r.dag[2], if (wo > .5f) h("1a4537") else Hz.ZEMIN, .35f), kr(Color.rgb(48, 104, 78), Color.rgb(74, 146, 92), wo), .1f + .4f * rs(s, 75)), .8f * (1 - st(690f, 790f, x[1])))
-            c.drawPath(Path().apply { moveTo(gx, x[1] + u * .2f); rQuadTo(e * .2f, -u * .6f, e, -u) }, p) }
-        p.style = Paint.Style.FILL }
     private val SV = listOf(floatArrayOf(176f, 474f, 20f), floatArrayOf(226f, 473f, 20f), floatArrayOf(166f, 483f, 27f), floatArrayOf(250f, 484f, 30f), floatArrayOf(149f, 500f, 40f), floatArrayOf(282f, 500f, 44f))
     private fun h(s: String) = Color.parseColor("#$s")
 
@@ -161,8 +156,10 @@ class Manzara(val an: An) {
         if (!an.gunes) return
         p.color = Color.argb((a * 255).toInt(), 0, 0, 0); p.shader = LinearGradient(0f, r.ay - r.ar, 0f, r.ay + r.ar, kr(h("fffaf0"), h("ffd08a"), an.alcak), kr(r.isik, h("ff9a4d"), an.alcak), Shader.TileMode.CLAMP); c.drawCircle(r.ax, r.ay, r.ar, p); p.shader = null
     }
-    private fun hilal(c: Canvas) { val x = an.mx; val y = an.my; val q = an.mr; daire(c, x, y, q, al(r.isik, .09f * an.ay)); val ay = Path().apply { addCircle(x, y, q, Path.Direction.CW) }
-        ay.op(Path().apply { addCircle(x + q * .55f, y - q * .35f, q * .92f, Path.Direction.CW) }, Path.Op.DIFFERENCE); dolu(c, ay, al(RENK[0].isik, an.ay)) }
+    /** Ayın o geceki hâli: aydınlık yarım çember ve ortadaki gölge sınırı. Büyürken sağdan, küçülürken soldan aydınlık */
+    private fun hilal(c: Canvas) { val q = an.mr; daire(c, an.mx, an.my, q, al(r.isik, .09f * an.ay)); val yon = if (an.gun < 15) 1f else -1f; val s = cos(2 * PI * an.yas).toFloat().coerceAtMost(.8f)
+        val ay = Path().apply { for (i in 0..36) { val a = (-PI / 2 + PI * i / 36).toFloat(); val x = cos(a) * q * yon; val y = sin(a) * q; if (i == 0) moveTo(x, y) else lineTo(x, y) }; for (i in 36 downTo 0) { val a = (-PI / 2 + PI * i / 36).toFloat(); lineTo(cos(a) * q * yon * s, sin(a) * q) }; close() }
+        c.save(); c.translate(an.mx, an.my); c.rotate(28f * yon); dolu(c, ay, al(RENK[0].isik, an.ay)); c.restore() }
     private fun yildizlar(c: Canvas) {
         c.save(); c.translate(185f, 205f); c.rotate(-.62f * 180 / PI.toFloat())
         for (i in 0 until 9) { val x = -230f + i * 58; p.style = Paint.Style.FILL; p.color = Color.BLACK; p.shader = RadialGradient(x, 0f, 64f, Color.argb(33, 150, 178, 224), Color.argb(0, 150, 178, 224), Shader.TileMode.CLAMP); c.drawCircle(x, 0f, 64f, p) }; p.shader = null
@@ -176,37 +173,29 @@ class Manzara(val an: An) {
         q.close(); return q }
     /** Dere ufukta yavaşça belirir, köprüden sonra yol gibi toprağa karışır */
     private fun sonum(y: Float) = st(462f, 484f, y) * (1f - .97f * st(672f, 850f, y))
-    /** Derenin yatağı hiç kaybolmaz; su [BahceHal.su] kadar. Kenar çizgisi yok: ıslak toprak, su ve kıyı çimeni birbirine geçer */
+    /** Derenin yatağı hiç kaybolmaz; su [BahceHal.su] kadar. Yol gibi yalın bir şerit: ıslak toprak ve su */
     private fun dere(c: Canvas, b: BahceHal) {
         val pot = b.pot; if (pot < .02f) return; val gor = st(0f, .25f, pot); val lay = c.saveLayerAlpha(-60f, 440f, 260f, 900f, (gor * 255).toInt())
         val top = uc(Color.rgb(104, 104, 78), Color.rgb(48, 56, 50), Color.rgb(32, 46, 54)); val cim = kr(r.dag[2], if (wo > .5f) h("1a4537") else Hz.ZEMIN, .35f)
-        yumusak(c, serit(pot, .16f), al(kr(top, cim, .45f), .75f), 4.5f); yumusak(c, serit(pot * .92f, 0f), al(top, .85f), 2f)
-        for (i in 0 until 46) { sn(.12f + rs(i, 1) * .86f, (rs(i, 2) * 2 - 1) * .8f, pot); val a = .4f + nw * (.05f + rs(i, 3) * .08f); oval(c, nx, ny, a * 1.3f, a * .8f, kr(top, if (i % 3 != 0) Color.rgb(150, 146, 130) else Color.rgb(20, 26, 26), .22f)) }
-        if (b.su > .01f) { val g2 = r.gok[2]; val a = st(0f, .14f, b.su); val derin = kr(kr(r.gok[1], Color.rgb(34, 88, 98), .72f), h("3d97a8"), wo)
+        yumusak(c, serit(pot, .16f), al(kr(top, cim, .45f), .7f), 1.6f); yumusak(c, serit(pot * .92f, 0f), al(top, .85f), .6f)
+        // çakıllar yalnız su çekilince görünür
+        if (b.su < .5f) for (i in 0 until 46) { sn(.12f + rs(i, 1) * .86f, (rs(i, 2) * 2 - 1) * .8f, pot); val a = .4f + nw * (.05f + rs(i, 3) * .08f); oval(c, nx, ny, a * 1.3f, a * .8f, kr(top, if (i % 3 != 0) Color.rgb(150, 146, 130) else Color.rgb(20, 26, 26), .22f)) }
+        if (b.su > .01f) { val g2 = r.gok[2]; val a = st(0f, .14f, b.su); val derin = kr(kr(r.gok[1], Color.rgb(38, 96, 110), .86f), h("3d97a8"), wo)
             // gök suya vurur: ufukta açık, önde derin
-            p.maskFilter = BlurMaskFilter(1.5f, BlurMaskFilter.Blur.NORMAL); p.style = Paint.Style.FILL; p.color = Color.argb((a * 255).toInt(), 0, 0, 0)
-            p.shader = LinearGradient(0f, 474f, 0f, 760f, intArrayOf(kr(g2, cim, .25f), kr(g2, Color.rgb(58, 128, 142), .8f), derin, kr(derin, cim, .3f)), floatArrayOf(0f, .3f, .68f, 1f), Shader.TileMode.CLAMP); c.drawPath(serit(b.en * .94f, 0f), p); p.shader = null; p.maskFilter = null
-            // ortada ince, dağınık bir gök yansıması
-            yumusak(c, serit(b.en * .34f, 0f), al(kr(g2, r.isik, .3f), .12f * a), 5f) }
-        // kıyıdan suya taşan çimen
-        p.shader = null; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
-        for (i in 0 until 170) { val f = .1f + rs(i, 41) * .84f; val y = if (i % 2 == 0) 1f else -1f; sn(f, y * (.9f + rs(i, 42) * .3f), maxOf(pot, .5f)); val u = 1f + nw * (.12f + .2f * rs(i, 43)); p.strokeWidth = .35f + nw * .022f
-            p.color = al(kr(cim, kr(Color.rgb(48, 104, 78), Color.rgb(74, 146, 92), wo), .15f + .5f * rs(i, 44)), .8f); val e = (rs(i, 45) - .5f) * u * .9f
-            c.drawPath(Path().apply { moveTo(nx, ny + u * .2f); rQuadTo(e * .2f, -u * .6f, e, -u) }, p) }
-        p.style = Paint.Style.FILL
+            p.maskFilter = BlurMaskFilter(.3f, BlurMaskFilter.Blur.NORMAL); p.style = Paint.Style.FILL; p.color = Color.argb((a * 255).toInt(), 0, 0, 0)
+            p.shader = LinearGradient(0f, 474f, 0f, 760f, intArrayOf(kr(g2, Color.rgb(70, 140, 154), .5f), kr(g2, Color.rgb(58, 128, 142), .84f), derin, kr(derin, cim, .3f)), floatArrayOf(0f, .3f, .68f, 1f), Shader.TileMode.CLAMP); c.drawPath(serit(b.en * .94f, 0f), p); p.shader = null; p.maskFilter = null }
         val n = 32; p.color = Color.BLACK; p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
         p.shader = LinearGradient(0f, 460f, 0f, 860f, IntArray(n + 1) { al(Color.BLACK, sonum(460f + 400f * it / n)) }, null, Shader.TileMode.CLAMP); c.drawRect(-60f, 440f, 260f, 900f, p); p.shader = null; p.xfermode = null
         c.restoreToCount(lay)
     }
-    private val cz = FloatArray(20)
-    /** Akan suyun ışıltıları: her karede */
+    private val iz = Path()
+    /** Akan suyun ışıltıları: her karede. Tek yol olarak çizilir; parça parça çizilince uçlar üst üste binip boncuk gibi görünüyordu */
     fun akis(c: Canvas, b: BahceHal, t: Float, q: Paint) {
-        if (b.pot < .02f || b.su <= .01f) return; val koyu = (1f - .45f * wg) * st(0f, .25f, b.pot) * st(0f, .14f, b.su); val k = b.en
-        q.shader = null; q.style = Paint.Style.STROKE; q.strokeCap = Paint.Cap.ROUND
-        for (i in 0 until 44) { val f = (t * (.022f + rs(i, 1) * .016f) + rs(i, 2)) % 1f; val o = (rs(i, 3) * 2 - 1) * .82f; val u = .012f + rs(i, 4) * .022f; val a = minOf(1f, f * 9, (1 - f) * 7) * (.16f + .34f * rs(i, 5)) * koyu
-            q.color = if (i % 4 != 0) al(Color.rgb(226, 244, 244), a * .75f) else al(r.isik, a); var x = 0f; var y = 0f
-            for (j in 0..5) { val g = minOf(1f, f + u * j / 5); sn(g, o + sin(g * 46 - t * 1.6f + i) * .09f, k); if (j > 0) { val m = (j - 1) * 4; cz[m] = x; cz[m + 1] = y; cz[m + 2] = nx; cz[m + 3] = ny }; x = nx; y = ny }
-            q.alpha = (q.alpha * sonum(y)).toInt(); q.strokeWidth = .4f + nw * .07f; c.drawLines(cz, 0, 20, q) }
+        if (b.pot < .02f || b.su <= .01f) return; val koyu = (1f - .45f * wg) * st(0f, .25f, b.pot) * st(0f, .14f, b.su); val k = b.en; val renk = kr(Color.rgb(226, 244, 244), r.isik, .2f)
+        q.shader = null; q.style = Paint.Style.STROKE; q.strokeCap = Paint.Cap.ROUND; q.strokeJoin = Paint.Join.ROUND
+        for (i in 0 until 26) { val f = (t * (.022f + rs(i, 1) * .016f) + rs(i, 2)) % 1f; val o = (rs(i, 3) * 2 - 1) * .7f; val u = .014f + rs(i, 4) * .024f; val a = minOf(1f, f * 9, (1 - f) * 7) * (.14f + .26f * rs(i, 5)) * koyu; iz.rewind()
+            for (j in 0..5) { val g = minOf(1f, f + u * j / 5); sn(g, o + sin(g * 46 - t * 1.6f + i) * .07f, k); if (j == 0) iz.moveTo(nx, ny) else iz.lineTo(nx, ny) }
+            q.color = al(renk, a * sonum(ny)); q.strokeWidth = .4f + nw * .06f; c.drawPath(iz, q) }
         q.style = Paint.Style.FILL
     }
 
@@ -289,7 +278,7 @@ class Manzara(val an: An) {
             for ((s, y1, b) in listOf(Triple(.5f, if (i % 2 != 0) 1 else -1, .17f), Triple(.74f, if (i % 2 != 0) -1 else 1, .13f))) { val bx = (1 - s) * (1 - s) * ax + 2 * s * (1 - s) * qx + s * s * x; val by = (1 - s) * (1 - s) * ay + 2 * s * (1 - s) * qy + s * s * y
                 val ac = atan2(y - qy, x - qx) + y1 * .75f; val ex = bx + cos(ac) * b; val ey = by + sin(ac) * b; l += floatArrayOf(bx, by, bx + cos(ac - y1 * .5f) * b * .55f, by + sin(ac - y1 * .5f) * b * .55f, ex, ey, w * .42f, .005f); if (ey < -.4f) u += floatArrayOf(ex, ey, .125f) } }
             u += floatArrayOf(-.12f, -.66f, .17f); u += floatArrayOf(.16f, -.66f, .17f); u += floatArrayOf(0f, -.8f, .16f) } }
-    private val ana = uc(Color.rgb(52, 112, 74), Color.rgb(34, 74, 58), Color.rgb(28, 62, 62))
+    private val ana = kr(uc(Color.rgb(52, 112, 74), Color.rgb(34, 74, 58), Color.rgb(28, 62, 62)), r.dag[2], .3f)
     /** Ağaç ve altındaki sedir: kökü (314, 600) */
     fun agac(c: Canvas, h: BahceHal) {
         if (h.yalnizGok) return
@@ -298,7 +287,7 @@ class Manzara(val an: An) {
         val gw = B * (.12f + .34f * b * (.4f + .6f * yp)); oval(c, 0f, 2f, gw, B * .032f, Color.argb(97, 6, 16, 14))
         val yer = if (b > .3f) st(0f, .5f, 1 - yp) * st(0f, .12f, yp + if (h.bos in 1..12) .12f else 0f) else 0f
         if (yer > .01f) for (i in 0 until 26) if (rs(i, 3) < 1.1f - yp) oval(c, (rs(i, 1) - .5f) * B * 1.05f, 2 + (rs(i, 2) - .3f) * B * .09f, B * .017f, B * .008f, al(kr(ana, if (i % 3 != 0) Color.rgb(150, 104, 54) else Color.rgb(110, 120, 60), .65f), yer), rs(i, 4) * 3)
-        c.save(); c.scale(B, B); yumusak(c, yol("M-.085 .012C-.04 -.02 -.03 -.05 -.026 -.12L.032 -.12C.038 -.05 .05 -.02 .092 .014Z"), al(gv, .7f), .012f * B, B); dolu(c, "M-.062 .01C-.03 -.03 -.026 -.16 -.022 -.36L.03 -.36C.03 -.16 .036 -.03 .07 .012Z", gv)
+        c.save(); c.scale(B, B); dolu(c, "M-.062 .01C-.03 -.03 -.026 -.16 -.022 -.36L.03 -.36C.03 -.16 .036 -.03 .07 .012Z", gv)
         for (d in Dal.l) { val q = Path(); val n = FloatArray(36)
             for (i in 0..8) { val s = i / 8f; fun m(j: Int) = (1 - s) * (1 - s) * d[j] + 2 * s * (1 - s) * d[2 + j] + s * s * d[4 + j]
                 fun e(j: Int) = 2 * (1 - s) * (d[2 + j] - d[j]) + 2 * s * (d[4 + j] - d[2 + j])
@@ -308,21 +297,13 @@ class Manzara(val an: An) {
         // taç üç ton; öbek öbek seyrelir
         val bk = if (b < .35f) 1.25f else 1f
         fun obek(f: (Int, Float, Float, Float) -> Unit) = Dal.u.forEachIndexed { i, (px, py, rr) -> val s = rr * st(rs(i, 31) * .62f, rs(i, 31) * .62f + .38f, yp) * bk; if (s * B >= .3f) f(i, px, py, s) }
-        val koyu = kr(ana, Color.rgb(8, 22, 20), .3f); val acik = kr(ana, r.isik, ara(.13f, .17f))
-        for (d in 0..2) { val q = Path(); obek { i, px, py, s0 -> if (d == 2 && py > -.6f && i % 2 != 0) return@obek; val s = s0 * floatArrayOf(.96f, .76f, .46f)[d]; val X = px + sag * d * .03f; val Y = py - d * .03f; q.addOval(X - s, Y - s * .86f, X + s, Y + s * .86f, Path.Direction.CW) }
-            yumusak(c, q, if (d == 2) al(acik, .55f) else listOf(koyu, ana)[d], floatArrayOf(.007f, .022f, .035f)[d] * B, B) }
-        // yaprak kümeleri: kenar tek çizgi gibi durmasın; güneşe bakan yan açık
-        val yk = Array(4) { Path() }; val m = android.graphics.Matrix()
-        obek { i, px, py, s -> for (j in 0 until 46) { val ac = rs(i * 50 + j, 51) * 6.2832f; val u = (.35f + .72f * kotlin.math.sqrt(rs(i * 50 + j, 52))) * s; val X = px + cos(ac) * u; val Y = py + sin(ac) * u * .86f
-            val gun = ((cos(ac) * sag * .6f - sin(ac)) * .5f + .5f) * (u / s) + (rs(i * 50 + j, 53) - .5f) * .5f; val b1 = .009f + rs(i * 50 + j, 54) * .009f; val e = Path().apply { addOval(-b1 * 1.5f, -b1 * .7f, b1 * 1.5f, b1 * .7f, Path.Direction.CW) }
-            m.setRotate(rs(i * 50 + j, 55) * 180f); m.postTranslate(X, Y); yk[(gun * 4).toInt().coerceIn(0, 3)].addPath(e, m) } }
-        for (d in 0..3) dolu(c, yk[d], al(listOf(koyu, kr(koyu, ana, .6f), kr(ana, acik, .5f), kr(acik, r.isik, .1f))[d], .85f))
-        // kökün çimeni
-        p.shader = null; p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = .006f
-        for (i in 0 until 26) { val x = -.1f + rs(i, 61) * .2f; val u = .025f + rs(i, 62) * .03f; p.color = al(kr(kr(r.dag[2], Hz.ZEMIN, .5f), ana, .3f + .6f * rs(i, 63)), .9f); c.drawPath(Path().apply { moveTo(x, .018f); rQuadTo(0f, -u * .6f, (rs(i, 64) - .5f) * u, -u) }, p) }; p.style = Paint.Style.FILL
+        val koyu = kr(ana, Color.rgb(8, 22, 20), .2f); val acik = kr(ana, r.isik, ara(.07f, .1f))
+        // üç geniş ton, tek tek yaprak yok: bahçenin geri kalanı gibi yalın
+        for (d in 0..2) { val q = Path(); obek { i, px, py, s0 -> if (d == 2 && (py > -.6f || i % 2 != 0)) return@obek; val s = s0 * floatArrayOf(1f, .8f, .52f)[d]; val X = px + sag * d * .025f; val Y = py - d * .028f; q.addOval(X - s, Y - s * .86f, X + s, Y + s * .86f, Path.Direction.CW) }
+            yumusak(c, q, listOf(koyu, ana, acik)[d], floatArrayOf(.3f, 1.2f, 2f)[d], B) }
         c.restore()
         if (b > .5f && h.bos <= 9) MEY.forEachIndexed { j, m -> val e = (h.my * 6 - j).coerceIn(0f, 1f); val dus = if (h.bos >= 3) (1 - e) * (1 - e) else 0f; if (h.bos < 3 && e <= 0f) return@forEachIndexed
-            val X = (m[0] + dus * .02f * (if (j % 2 != 0) 1 else -1)) * B; val Y = m[1] * B * (1 - dus) + dus * B * .012f * (j % 3); val q = B * .024f * (if (h.bos >= 3) 1f else e); val s = if (h.bos == 9) .5f else 1f; daire(c, X, Y, q, al(Color.rgb(206, 92, 68), s)); daire(c, X - q * .3f, Y - q * .3f, q * .32f, al(Color.rgb(255, 226, 196), .6f * s)) }
+            val X = (m[0] + dus * .02f * (if (j % 2 != 0) 1 else -1)) * B; val Y = m[1] * B * (1 - dus) + dus * B * .012f * (j % 3); val q = B * .024f * (if (h.bos >= 3) 1f else e); val s = if (h.bos == 9) .5f else 1f; daire(c, X, Y, q, al(kr(Color.rgb(206, 92, 68), ana, .18f), s)); daire(c, X - q * .3f, Y - q * .3f, q * .32f, al(Color.rgb(255, 226, 196), .35f * s)) }
         c.restore()
     }
     private val MEY = listOf(floatArrayOf(-.38f, -.5f), floatArrayOf(-.16f, -.68f), floatArrayOf(.07f, -.86f), floatArrayOf(.22f, -.62f), floatArrayOf(.42f, -.55f), floatArrayOf(.02f, -.6f))
@@ -423,16 +404,23 @@ object Bahce {
  * Göğün bir andaki hâli: renkler, güneşin ve ayın yeri. [w] beş vaktin renklerinin payı (toplamı 1).
  * Güneş "güneş" vaktinde soldan doğar, öğlede en yüksektedir, akşam sağdan batar; gece ay aynı yolu izler.
  */
-class An(val r: Manzara.R, val w: FloatArray, val gunes: Boolean, val alcak: Float, val kizil: Float, val ay: Float, val mx: Float, val my: Float, val mr: Float, val no: Int) {
+class An(val r: Manzara.R, val w: FloatArray, val gunes: Boolean, val alcak: Float, val kizil: Float, val ay: Float, val mx: Float, val my: Float, val mr: Float, val no: Int, val gun: Int = 4) {
+    /** Kameri ayın neresinde: 0 ve 1 yeni ay, .5 dolunay */
+    val yas: Float get() = gun / 29.53f
+    /** Ayın aydınlık payı; ayın son iki gecesi (29, 30) ay görünmez */
+    val dolun: Float get() = if (gun >= 29) 0f else ((1 - cos(2 * PI * yas)) / 2).toFloat()
     val perde: Float get() { var s = 0f; for (i in 0..4) s += Manzara.PERDE[i] * w[i]; return s }
     val perdeRenk: Int = Manzara.kr(r.gok[0], Color.rgb(6, 16, 26), .7f - .08f * w[2])
     companion object {
         /** Saatten bağımsız beş sabit sahne: tema zemini, anlatım, güneşi durduranlar */
-        fun sabit(v: Int): An { val r = Manzara.RENK[v]; return An(r, FloatArray(5).also { it[v] = 1f }, v != 0, 0f, 0f, if (v == 0) 1f else 0f, r.ax, r.ay, r.ar, -1 - v) }
+        /** Bu gecenin hicrî günü: gece akşamla başlar, akşamdan sonra ertesi gün sayılır */
+        fun hicriGun(m: Int, aksam: Int): Int = runCatching { Yol.hijri(if (m >= aksam) 1 else 0).first }.getOrDefault(4)
+        private fun dk() = java.util.Calendar.getInstance().let { it.get(java.util.Calendar.HOUR_OF_DAY) * 60 + it.get(java.util.Calendar.MINUTE) }
+        fun sabit(v: Int): An { val r = Manzara.RENK[v]; return An(r, FloatArray(5).also { it[v] = 1f }, v != 0, 0f, 0f, if (v == 0) 1f else 0f, r.ax, r.ay, r.ar, -1 - v, if (v == 0) hicriGun(dk(), Vakit.saatler()?.get(4) ?: VARSAYILAN[4]) else 4) }
         private val VARSAYILAN = intArrayOf(330, 420, 780, 960, 1110, 1200)
         /** Göğün ne sıklıkla yenileneceği: doğuş ve batışta iki, öteki saatlerde beş dakikada bir */
         fun adim(m: Int, s: IntArray?): Int { val t = s ?: VARSAYILAN; return if (m in t[0]..t[1] + 60 || m in t[4] - 60..t[5]) m / 2 * 2 else m / 5 * 5 }
-        fun saat(m: Int, s: IntArray?): An {
+        fun saat(m: Int, s: IntArray?, gun: Int? = null): An {
             val t = (s ?: VARSAYILAN).let { x -> if ((1..5).all { x[it] > x[it - 1] }) x else VARSAYILAN }
             // (dakika, vakit): aradaki saatler iki komşunun karışımı
             val sabahBit = t[1] + minOf(110, (t[2] - t[1]) * 2 / 5); val ik = t[3] + (t[4] - t[3]) * 2 / 5
@@ -445,9 +433,11 @@ class An(val r: Manzara.R, val w: FloatArray, val gunes: Boolean, val alcak: Flo
             val yuk = sin(g.coerceIn(0f, 1f) * PI).toFloat(); val alcak = (1 - yuk * 2.2f).coerceIn(0f, 1f); val gx = 48f + 302f * g.coerceIn(-.03f, 1.03f); val gy = (402f - 116f * yuk) + if (g < 0f) -g * 900f else if (g > 1f) (g - 1f) * 900f else 0f
             val kz = { x: Int -> (1 - abs(m - x) / 55f).coerceIn(0f, 1f) }; val kizil = maxOf(kz(t[1] + 5), kz(t[4] - 5))
             // ay: akşamdan güneşe
-            val uz = Math.floorMod(t[1] - t[4], 1440); val gc = Math.floorMod(m - t[4], 1440) / uz.toFloat(); val ay = if (gc < 1f) w[0] else 0f; val ayuk = sin(gc.coerceIn(0f, 1f) * PI).toFloat()
+            val uz = Math.floorMod(t[1] - t[4], 1440); val gc = Math.floorMod(m - t[4], 1440) / uz.toFloat(); val gecen = Math.floorMod(m - t[4], 1440)
+            // akşam girince soluk belirir, gece oldukça parlar
+            val ay = if (gc >= 1f) 0f else if (gc < .5f) maxOf(w[0], .6f * (gecen / 15f).coerceIn(0f, 1f)) else w[0]; val ayuk = sin(gc.coerceIn(0f, 1f) * PI).toFloat()
             val r = Manzara.R(IntArray(3) { k -> renk { it.gok[k] } }, IntArray(3) { k -> renk { it.dag[k] } }, IntArray(2) { k -> renk { it.yol[k] } }, renk { it.isik }, gx, gy, 16f + 10f * alcak)
-            return An(r, w, g > -.03f && g < 1.03f, alcak, kizil, ay, 48f + 302f * gc.coerceIn(0f, 1f), 395f - 115f * ayuk, 15f, adim(m, t))
+            return An(r, w, g > -.03f && g < 1.03f, alcak, kizil, ay, 72f + 262f * gc.coerceIn(0f, 1f), 322f - 48f * ayuk, 15f, adim(m, t), gun ?: hicriGun(m, t[4]))
         }
         fun simdi(): An { val c = java.util.Calendar.getInstance(); val s = Vakit.saatler(); return saat(adim(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), s), s) }
     }

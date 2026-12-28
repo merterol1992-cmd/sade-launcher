@@ -59,11 +59,12 @@ fun boyAr(s: String, en: Float): Float { val n = s.count { it.isLetter() }; retu
 
 /** Pencerenin arkası (durum ve gezinme çubuğu) sahnenin renklerini alır, perdeyle birlikte koyulaşır */
 class SahneZemin(private var an: An) : android.graphics.drawable.Drawable() {
+    private var ust = an.r.gok[0]; private var dip = Hz.KOYU
     private val p = Paint(); private var perde = 0f; private var derin = 0f
-    fun ayarla(an: An, perde: Float, derin: Float) { if (an === this.an && perde == this.perde && derin == this.derin) return; this.an = an; this.perde = perde; this.derin = derin; invalidateSelf() }
+    fun ayarla(an: An, perde: Float, derin: Float, ust: Int, dip: Int) { if (an === this.an && perde == this.perde && derin == this.derin && ust == this.ust && dip == this.dip) return; this.an = an; this.ust = ust; this.dip = dip; this.perde = perde; this.derin = derin; invalidateSelf() }
     override fun draw(c: Canvas) { val h = bounds.height() / 2f; val koyu = Color.rgb(7, 17, 15); val w = bounds.width().toFloat()
-        p.color = Manzara.kr(Manzara.kr(an.r.gok[0], an.perdeRenk, an.perde * perde), koyu, derin); c.drawRect(0f, 0f, w, h, p)
-        p.color = Manzara.kr(Hz.KOYU, koyu, derin); c.drawRect(0f, h, w, bounds.height().toFloat(), p) }
+        p.color = Manzara.kr(Manzara.kr(ust, an.perdeRenk, an.perde * perde), koyu, derin); c.drawRect(0f, 0f, w, h, p)
+        p.color = Manzara.kr(dip, koyu, derin); c.drawRect(0f, h, w, bounds.height().toFloat(), p) }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(f: android.graphics.ColorFilter?) {}
     @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
@@ -236,7 +237,7 @@ class BahceView(ctx: Context) : View(ctx) {
         c.restore()
         if (derin > 0f) { ip.color = Color.argb((derin * 255).toInt().coerceIn(0, 255), 7, 17, 15); c.drawRect(0f, 0f, w.toFloat(), height.toFloat(), ip) }
         c.restore()
-        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin)
+        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin, m.gok(-oy / k), m.dip)
         if (canli && !bekliyor && isShown && hasWindowFocus() && (now - sonDokunus < 120_000L || eski != null)) { bekliyor = true; postDelayed(kare, if (azHareket && eski == null && now - acanAt > 5_000L && now - yuruAt > 6_000L) 20_000L else 42L) }
     }
     private val dst = android.graphics.RectF()

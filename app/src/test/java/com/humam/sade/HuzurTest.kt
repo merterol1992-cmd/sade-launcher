@@ -149,6 +149,9 @@ class HuzurTest : DbTestBase() {
         assertTrue(an(485).gunes && !an(440).gunes && !an(1110).gunes); assertTrue("soldan sağa", an(500).r.ax < an(790).r.ax && an(790).r.ax < an(1050).r.ax); assertTrue("öğlede en yüksek", (490..1060 step 10).all { an(it).r.ay >= an(790).r.ay - .01f }); assertTrue("ayetin altında kalır", an(790).r.ay > 280f)
         assertTrue("doğuş ve batışta kızıllık", an(485).kizil > .9f && an(1065).kizil > .9f && an(790).kizil == 0f); assertEquals("bozuk vakitte çökmez", 1f, An.saat(600, intArrayOf(5, 4, 3, 2, 1, 0)).w.sum(), .001f)
         assertEquals(484, An.adim(485, s)); assertEquals(800, An.adim(803, s))
+        // ay akşam girince ufkun üstünde soluk belirir, gece parlar; şekli hicrî güne göre
+        assertTrue(an(1090).ay in .5f.. .8f && an(1090).my < 330f && an(1300).ay == 1f); for (m in 1071 until 1300) assertTrue("$m ay sıçradı", kotlin.math.abs(an(m).ay - an(m + 1).ay) < .08f)
+        fun g(n: Int) = An.saat(1300, s, n); assertTrue(g(1).dolun < .05f && g(1).dolun > 0f && g(8).dolun in .4f.. .7f && g(15).dolun > .98f && g(28).dolun < .1f); assertEquals(0f, g(29).dolun, 0f); assertEquals(0f, g(30).dolun, 0f)
     }
     /** Kayıtlardan bahçeye: eski sayaç geçer, boş gün bitmeden sayılmaz, dün sonradan işaretlenirse görür, baştan başlama yalnız bahçeyi siler */
     @Test fun bahceKaydi() {
