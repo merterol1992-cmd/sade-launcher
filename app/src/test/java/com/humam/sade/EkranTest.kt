@@ -467,6 +467,8 @@ class EkranTest : DbTestBase() {
             fun ileri() { bas("İleri"); idle(300) }
             fun bekle() { for (i in 0..80) { Thread.sleep(50); idle(60); if (!texts(d).contains("Hazırlanıyor")) break } }
             ileri(); assertTrue("rol seçilmeden geçilmez", texts(d).contains("Günlerin nasıl geçiyor?")); bas("Çalışıyorum"); assertTrue(texts(d).contains("12:00–13:00") && texts(d).contains("otomatik")); shot(a, "akil_1"); tasma(d)
+            // gece çalışan: molası, uykusu ve günün başlangıcı kendiliğinden ona göre
+            bas("Gece"); shot(a, "akil_1gece"); ileri(); assertTrue(texts(d), texts(d).contains("08:00") && texts(d).contains("Kalkışınla (15:00)")); shot(a, "akil_2gece"); bas("Geri"); bas("Gündüz"); assertTrue(texts(d).contains("12:00–13:00"))
             bas("Molan"); shot(a, "akil_1b"); assertTrue(texts(d).contains("+ Mola ekle")); bas("Molan")
             ileri(); assertTrue(texts(d).contains("Yeni gün")); shot(a, "akil_2"); tasma(d)
             ileri(); assertTrue(texts(d).contains("17:00–19:00") && texts(d).contains("Yarısı")); shot(a, "akil_3"); tasma(d)

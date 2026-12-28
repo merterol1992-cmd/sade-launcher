@@ -309,7 +309,6 @@ class SmartActivity : BaseActivity() {
         space(18); label2("${prof.workName()} hangi günler, hangi saatler?")
         // çalışma düzeni: gece çalışan ve vardiyalı için uyku kuralları kişinin kendi uykusuna göre işler
         if (prof.role == 1 || prof.role == 2) {
-            label2("Çalışma düzenin")
             val sr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             listOf("Gündüz", "Gece", "Vardiyalı").forEachIndexed { i, t ->
                 sr.addView(chip(t, prof.shift == i) {
@@ -395,7 +394,7 @@ class SmartActivity : BaseActivity() {
         if (reels && kvSec == null && !KisaHak.on && Smart.current == null && !Db.pinOn) kvSec = KisaHak.YARISI
         space(8)
         otoSatir("serbest", "Serbest saatlerin", serbestDeger()) { serbestDuzen() }
-        if (reels) otoSatir("video", "Bunun ne kadarı kısa video olsun? (Reels, Shorts)", videoDeger()) { videoDuzen() }
+        if (reels) otoSatir("video", "Kısa video payı (Reels, Shorts)", videoDeger()) { videoDuzen() }
         if (kurulu(Auto.GAME)) otoSatir("oyun", "Oyuna günde", oyunDeger()) { oyunDuzen() }
         if (prof.days != null && Smart.DAY_CATS.any { kurulu(it) }) otoSatir("gun", "Açık günler", gunDeger()) { gunDuzen() }
         if (reels) medyaDuzen()
@@ -486,10 +485,12 @@ class SmartActivity : BaseActivity() {
             }
         }.start()
     }
-    private fun yarin(pl: JSONObject) = runCatching { Smart.tomorrow(pl, prof, uykuAdimi()) }.getOrDefault(emptyList()).forEach { sg -> body.addView(LinearLayout(this).apply {
+    private fun yarin(pl: JSONObject) = runCatching { Smart.tomorrow(pl, prof, uykuAdimi()) }.getOrDefault(emptyList()).fold(ArrayList<Smart.Seg>()) { l, s ->
+        // art arda serbest saatler tek satır
+        val o = l.lastOrNull(); if (o != null && o.what == "serbest" && s.what == "serbest") l[l.size - 1] = Smart.Seg(o.from, s.to, "Serbest", "serbest", false) else l += s; l }.forEach { sg -> body.addView(LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, dp(7))
         addView(label("${Smart.hh(sg.from)}–${Smart.hh(sg.to)}", 15f, Look.gray), LinearLayout.LayoutParams(dp(112), W))
-        addView(LinearLayout(this@SmartActivity).apply { orientation = LinearLayout.VERTICAL; addView(label(sg.name, 16f)); addView(label(sg.what, 13f, Look.gray)) }, LinearLayout.LayoutParams(0, W, 1f)) }) }
+        addView(LinearLayout(this@SmartActivity).apply { orientation = LinearLayout.VERTICAL; addView(label(sg.name, 16f)); if (sg.name != "Serbest") addView(label(sg.what, 13f, Look.gray)) }, LinearLayout.LayoutParams(0, W, 1f)) }) }
 
     // ================================================================ ince ayar
 
