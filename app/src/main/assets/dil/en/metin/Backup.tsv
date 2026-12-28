@@ -31,3 +31,7 @@ Kitapların, notların ve seslerin yerine konsun mu? Ayarlarına dokunulmaz. Uyg
 Kitapların ve seslerin ayrı dosyada	Your books and sounds are in a separate file
 Ayarların geldi, ama PDF'lerin ve eklediğin sesler günlük yedekte yok. İndirilenler › SadeceTelefon klasöründeki {0} dosyasını seç. Dosyayı çıkarman gerekmez.	Your settings are back, but your PDFs and added sounds are not in the daily backup. Choose the file {0} in Downloads › SadeceTelefon. You do not need to unzip it.
 Dosyayı seç	Choose file
+ · kitaplar ve sesler dahil	 · books and audio included
+\nKitapların ve seslerin de içinde.	\nIt also contains your books and audio.
+Kitapların ve seslerin bu yedekte yok	Your books and audio are not in this backup
+Ayarların geldi. PDF'lerin ve eklediğin sesler, adı "-tam" ile biten haftalık yedektedir (eski sürümde {0}). İndirilenler › SadeceTelefon klasöründen onu seç; ayarlarına dokunmaz, yalnız kitapları ve sesleri alır.	Your settings are back. Your PDFs and added audio are in the weekly backup whose name ends in "-tam" (in older versions, {0}). Pick it from Downloads › SadeceTelefon; it leaves your settings alone and takes only the books and audio.

@@ -134,7 +134,7 @@ class Manzara(val an: An) {
         SV.forEachIndexed { i, s -> val t = st(i * 12f, i * 12f + 110, g); if (t > 0f) selvi(c, s[0], s[1], s[2] * (.3f + .7f * t), kr(r.dag[2], Color.rgb(10, 38, 30), .25f + i * .1f)) }
         dere(c, b)
     }
-    private val SV = listOf(floatArrayOf(176f, 474f, 20f), floatArrayOf(226f, 473f, 20f), floatArrayOf(158f, 484f, 30f), floatArrayOf(250f, 484f, 30f), floatArrayOf(128f, 500f, 44f), floatArrayOf(282f, 500f, 44f))
+    private val SV = listOf(floatArrayOf(176f, 474f, 20f), floatArrayOf(226f, 473f, 20f), floatArrayOf(166f, 483f, 27f), floatArrayOf(250f, 484f, 30f), floatArrayOf(149f, 500f, 40f), floatArrayOf(282f, 500f, 44f))
     private fun h(s: String) = Color.parseColor("#$s")
 
     /** Güneş: ufka yakınken büyür ve kızarır */

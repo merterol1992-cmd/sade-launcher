@@ -598,7 +598,7 @@ class SetupActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14))
             background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Look.card); setStroke(dp(1), Look.cardStroke) }
             addView(label("Daha önce kullandın mı?", 16f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
-            addView(label("Yedeğin varsa yükle: ayarların, temanın, Ahiret Yolum kayıtların ve ezberlerin geri gelir. Yedekler İndirilenler › SadeceTelefon klasöründe durur.", 13f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
+            addView(label("Yedeğin varsa yükle: ayarların, temanın, Ahiret Yolum kayıtların ve ezberlerin geri gelir. Yedekler İndirilenler › SadeceTelefon klasöründe durur; adı \"-tam\" ile bitende kitapların ve seslerin de vardır.", 13f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
             addView(label("Yedeğimi yükle  ›", 16f, Look.accent).apply {
                 setPadding(0, dp(4), 0, dp(4))
                 setOnClickListener { buzz(); val u = Backup.latest(this@SetupActivity)?.takeIf { (Backup.kunye(this@SetupActivity, it)?.gun ?: 0) != 0 }; if (u != null) restoreBackup(u) else runCatching { startActivityForResult(Backup.pickIntent(), REQ_PICK) }.onFailure { toast("Dosya seçici açılamadı") } }

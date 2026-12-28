@@ -63,3 +63,5 @@ Tek parmak yazar, iki parmak yakınlaştırır · Bitti: sayfa çevirmeye dön	O
 Bu PDF açılamadı	This PDF could not be opened
 Dosya bu telefonda yok: taşınmış, silinmiş ya da yedekten yalnız adı gelmiş olabilir. Kitaplar ayrı yedektedir: {0}. Dosyayı çıkarman gerekmez, seçmen yeter.	The file is not on this phone: it may have been moved or deleted, or only its name came from the backup. Books are in a separate backup: {0}. You do not need to unzip it, just choose it.
 Kitap yedeğini seç	Choose book backup
+Dosya bu telefonda yok: taşınmış, silinmiş ya da yedekten yalnız adı gelmiş olabilir. Kitaplar, adı "-tam" ile biten yedektedir (eski sürümde {0}). Onu seçmen yeter; ayarlarına dokunmaz.	The file is not on this phone: it may have been moved or deleted, or only its name came from a backup. Books are in the backup whose name ends in "-tam" (in older versions, {0}). Just choose that one; it leaves your settings alone.
+Tam yedeği seç	Choose the full backup

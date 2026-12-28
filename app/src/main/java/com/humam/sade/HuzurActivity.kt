@@ -164,17 +164,20 @@ class HuzurActivity : BaseActivity() {
 
     private fun hadisIs(don: () -> Unit): Unit = ekran(.74f, true) { c -> val h = Yol.hadisToday() ?: return@ekran
         c.addView(hz("Günün hadisi", 15f, Hz.ALTIN)); c.bos(); c.addView(hz(h.first, if (h.first.length > 260) 20f else 24f, Hz.INK, true).apply { setPadding(0, dp(14), 0, dp(10)) }); c.addView(hz(h.second, 14f, Hz.SOFT)); c.bos()
-        c.baglar("Panoya koy" to { Avlu.panoyaKoy(this, "${h.first}\n(${h.second})") }, "Paylaş" to { safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t("${h.first}\n— ${h.second}")), Dil.t("Paylaş"))) })
+        c.baglar("Başka hadis" to { Yol.degistir("hadis"); isAc("hadis", don) }, "Panoya koy" to { Avlu.panoyaKoy(this, "${h.first}\n(${h.second})") }, "Paylaş" to { safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t("${h.first}\n— ${h.second}")), Dil.t("Paylaş"))) })
         isaret(c, "hadis", "Okudum", don) }
     private fun arapcaIs(don: () -> Unit): Unit = ekran(.74f, true) { c -> val (x, w) = Yol.arabicTodayFull()
         c.addView(hz("Günün Arapçası", 15f, Hz.ALTIN)); c.bos()
         c.addView(hzAr(x.ar, boyAr(x.ar, 36f)).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(8)) }, LinearLayout.LayoutParams(-1, -2)); c.orta(x.okunus, 21f); c.orta(x.anlam, 17f, Hz.SOFT, false, 8)
         if (x.ne.isNotEmpty()) c.orta("Ne zaman: ${x.ne}", 15.5f, Hz.ALTIN, false, 12); c.orta(x.yer, 13.5f, Hz.SOFT, false, 8)
         if (w.size > 1) { c.addView(View(this), LinearLayout.LayoutParams(1, dp(18))); for ((ar, tr) in w) { c.cizgi(); c.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(5), 0, dp(5)); addView(hz(tr.ifEmpty { "—" }, 16f), LinearLayout.LayoutParams(0, -2, 1f)); addView(hzAr(ar, 23f)) }) } }
-        c.bos(); isaret(c, "arapca", "Kullandım", don) }
+        c.bos(); val bil = Yol.bildiklerim()
+        c.baglar(*listOfNotNull<Pair<String, () -> Unit>>("Bunu biliyorum" to { Yol.degistir("arapca", true); toast("Bir daha gelmez, yenisi geldi"); isAc("arapca", don) }, "Başka ifade" to { Yol.degistir("arapca"); isAc("arapca", don) },
+            if (bil.isEmpty()) null else "Bildiklerim (${bil.size})" to { choose("Bildiklerim\nDokunduğun yeniden gelebilir.", bil.map { "${it.okunus} · ${it.anlam}" }) { Yol.bilmiyorum(bil[it]); isAc("arapca", don) } }).toTypedArray())
+        isaret(c, "arapca", "Kullandım", don) }
     private fun isaret(c: LinearLayout, k: String, t: String, don: () -> Unit) {
         if (Yol.isOn(k)) c.sessiz("$t ✓ · geri al") { Yol.toggle(k); isAc(k, don) }
-        else { c.tus(t) { Yol.toggle(k); toast("Allah kabul etsin"); don() }; if (k == "arapca") c.sessiz("Gün içinde kullanacağım") { don() } } }
+        else { c.tus(t) { Yol.toggle(k); toast("Allah kabul etsin"); don() }; if (k == "arapca") c.sessiz("Gün içinde kullanacağım") { Isler.sustur(k); don() } } }
     private fun kitapIs(don: () -> Unit): Unit = ekran(.74f, true) { c -> val ad = Yol.text("kitapAd"); val n = Yol.day().optInt("kitap")
         c.addView(hz("Kitap", 15f, Hz.ALTIN)); c.bos(); c.orta(ad.ifEmpty { "Hangi kitabı okuyorsun?" }, 27f); c.orta("Bugün $n / ${Yol.kitapGoal} sayfa", 16f, Hz.SOFT, false, 10); c.bos()
         c.baglar("+1 sayfa" to { Yol.addKitap(1); isAc("kitap", don) }, "+5" to { Yol.addKitap(5); isAc("kitap", don) }, "+10" to { Yol.addKitap(10); isAc("kitap", don) }, "Sayıyı yaz" to { ask("Bugün kaç sayfa okudun?", "$n") { t -> t.trim().toIntOrNull()?.let { Yol.addKitap(it - n) }; isAc("kitap", don) } }, "Kitabın adı" to { ask("Okuduğun kitap", ad) { Yol.setText("kitapAd", it.trim()); isAc("kitap", don) } })

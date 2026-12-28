@@ -15,7 +15,8 @@ class YeniActivity : PageActivity() {
             !Db.flag("anketGitti") && !Db.flag("anketKapat") && Db.flagStr("anketSonra") != Db.today() && !Policy.isSleep(Policy.current().mode)
 
         val NOTLAR = listOf(
-            "Kitapların yedekten eksiksiz döner" to "Birden çok PDF varken yalnız biri açılıyordu; düzeldi. Listeden düşen kitaplar için: Ayarlar › Yedekleme › Yedekten geri yükle, sonra SadeceTelefon-kitaplar.zip.",
+            "Yedekler tek seride" to "Haftada bir alınan yedekte kitapların ve seslerin de var; adı \"-tam\" ile biter. Geri yüklerken listeden tarihine göre seçersin.",
+            "Hadisi ve ifadeyi değiştir" to "Bildiğin Arapça ifadeye \"Biliyorum\" de, bir daha gelmez. Hadisi de değiştirebilirsin. Gece okuduğun hadis artık sabah yeniden sorulmaz.",
             "Güneş saate göre yürüyor" to "Ahiret Yolum'da güneş vaktinde doğar, akşam batar, gece ay çıkar. Dere, köşk, çiçekler ve kuşlar ayrı ayrı kapatılabilir: ⚙ › Bahçe ayarları.",
             "Bahçen yenilendi" to "Yaptıkça büyür. Ara uzarsa yavaşça geri çekilir, dönünce toparlanır. Eski günlerin de sayıldı.",
             "Plan dört soruda kurulur" to "Molan ve serbest saatlerin kendiliğinden yazılır; istersen değiştirirsin. Uyku kuralları alışarak başlayabilir. Gerisi Planım › İnce ayar.",

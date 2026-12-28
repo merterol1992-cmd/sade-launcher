@@ -188,6 +188,29 @@ class HuzurTest : DbTestBase() {
         // kayıt silinip baştan başlanmış: dolu olan yine kalır
         assertFalse(Backup.fazla(listOf(e("26-0900", "a", 1), e("25-0900", "a", 1), e("20-0900", "a", 60)), 1).any { it.gun == 60 })
     }
+    /** Kitaplı yedek de aynı seride: ayrıca saklanır, günlük yedekle geri yüklenen kitaplar ondan alınır */
+    @Test fun tamYedek() {
+        assertTrue(Regex("SadeceTelefon-yedek-\\d{4}-\\d\\d-\\d\\d-\\d{6}\\.zip").matches(Backup.fileName())); assertTrue(Backup.fileName(true).endsWith("-tam.zip"))
+        fun e(g: String, boy: Long, kur: String = "a") = Backup.Eski(android.net.Uri.EMPTY, "SadeceTelefon-yedek-2026-12-$g.zip", boy, 0, kur, 5)
+        val l = listOf(e("28-090000", 1), e("27-090000", 1), e("26-090000", 1), e("25-090000", 1), e("22-090000-tam", 900), e("15-090000-tam", 800), e("10-090000-tam", 700, "b"))
+        val sil = Backup.fazla(l, 3).map { it.ad.drop(28) }; assertFalse("son tam yedek kalır", sil.any { it.startsWith("22-") }); assertFalse("önceki kurulumunki kalır", sil.any { it.startsWith("10-") }); assertTrue(sil.any { it.startsWith("15-") })
+        // tam yedekten yalnız kitap ve ses: ayarlara dokunmaz
+        val f = java.io.File(Sesler.dir(ctx), "Zikrim.m4a").apply { writeText("ses") }; assertTrue(Backup.kitapVar(ctx)); Db.setFlagStr("deneme_k", "eski"); val b = java.io.ByteArrayOutputStream().also { Backup.write(ctx, it, true) }.toByteArray()
+        f.delete(); Db.setFlagStr("deneme_k", "yeni"); assertTrue(Backup.restore(ctx, b.inputStream(), kitap = true)); assertEquals("yeni", Db.flagStr("deneme_k")); assertEquals("ses", f.readText())
+        Db.setFlagStr("booksSig", ""); assertTrue(Backup.tamGerek(ctx)); f.delete(); Db.setFlagStr("deneme_k", "")
+    }
+    @Test fun baskaHadisVeIfade() {
+        val k = listOf("sec_hadis", "gor_hadis", "sec_arapca", "gor_arapca", "bilinen_arapca"); k.forEach { Db.setFlagStr(it, "") }
+        val h = Yol.hadisToday(); assertEquals("gün içinde aynı", h, Yol.hadisToday()); Yol.degistir("hadis"); assertNotEquals(h, Yol.hadisToday()); assertEquals(Yol.hadisToday(), Yol.hadisToday())
+        val gorulen = HashSet<String>(); repeat(20) { gorulen += Yol.hadisToday()!!.first; Yol.degistir("hadis") }; assertEquals("tekrarsız", 20, gorulen.size)
+        val a = Yol.arabicToday().ar; Yol.degistir("arapca", true); assertNotEquals(a, Yol.arabicToday().ar); assertEquals(listOf(a), Yol.bildiklerim().map { it.ar })
+        repeat(Yol.ARABIC.size * 2) { Yol.degistir("arapca"); assertNotEquals("bilinen gelmez", a, Yol.arabicToday().ar) }
+        Yol.bilmiyorum(Yol.bildiklerim()[0]); assertTrue(Yol.bildiklerim().isEmpty())
+        // hepsi bilinse de boş kalmaz
+        repeat(Yol.ARABIC.size + 3) { Yol.degistir("arapca", true) }; assertTrue(Yol.arabicToday().ar.isNotEmpty()); k.forEach { Db.setFlagStr(it, "") }
+        // okundu işareti: hatırlatma bir daha gelmez
+        Yol.setFlag("hadis", true); Yol.edit { it.put("hadis", true) }; for (v in 0..4) for (n in 0..6) assertNotEquals("hadis", Isler.hatirla(v, n)?.first); Yol.edit { it.remove("hadis") }
+    }
     @Test fun sesYedegi() {
         val f = java.io.File(Sesler.dir(ctx), "Zikrim.m4a").apply { writeText("ses") }
         fun adlar(d: Boolean) = java.io.ByteArrayOutputStream().also { Backup.write(ctx, it, d) }.toByteArray().let { b -> val z = java.util.zip.ZipInputStream(b.inputStream()); generateSequence { z.nextEntry }.map { it.name }.toList() }

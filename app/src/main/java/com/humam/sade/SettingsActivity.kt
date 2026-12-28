@@ -56,7 +56,7 @@ class SettingsActivity : PageActivity() {
         kitapSec()
     }
     /** Kitap yedeği istendi: dosya seçici hemen açılır */
-    private fun kitapSec() { if (intent.getBooleanExtra(KITAP, false)) { intent.removeExtra(KITAP); @Suppress("DEPRECATION") runCatching { startActivityForResult(Backup.pickIntent(), REQ_RESTORE) } } }
+    private fun kitapSec() { if (intent.getBooleanExtra(KITAP, false)) { intent.removeExtra(KITAP); @Suppress("DEPRECATION") runCatching { startActivityForResult(Backup.pickIntent(), REQ_KITAP) } } }
 
     // ================================================================ arama
 
@@ -1477,10 +1477,9 @@ class SettingsActivity : PageActivity() {
     private fun yedekListesi() { toast("Yedeklere bakıyorum…")
         Thread { val l = Backup.hepsi(applicationContext)
             runOnUiThread { if (isFinishing) return@runOnUiThread; val ek = Db.flagStr("yedekKlasor").isEmpty()
-                val ad = l.map { Backup.satir(it) } + (if (ek) listOf("Önceki kurulumların yedeklerini de göster…") else emptyList())
-                if (ad.isEmpty()) { toast("Telefonda yedek bulunamadı"); return@runOnUiThread }
+                val ad = l.map { Backup.satir(it) } + (if (ek) listOf("Önceki kurulumların yedeklerini de göster…") else emptyList()) + "Başka bir dosya seç (Drive, WhatsApp…)"
                 choose("Telefondaki yedekler" + (if (l.isEmpty()) "\nBu kurulumun yazdığı yedek yok." else ""), ad) { i ->
-                    if (i >= l.size) klasorSec { yedekListesi() } else { val e = l[i]; choose(Backup.satir(e) + "\n${e.ad} · ${e.boy / 1024} KB", listOf("Geri yükle", "Sil")) { w ->
+                    if (i == ad.size - 1) withParent("Yedekten geri yükle") { @Suppress("DEPRECATION") startActivityForResult(Backup.pickIntent(), REQ_RESTORE) } else if (i >= l.size) klasorSec { yedekListesi() } else { val e = l[i]; choose(Backup.satir(e) + "\n${e.ad} · ${e.boy / 1024} KB", listOf("Geri yükle", "Sil")) { w ->
                         if (w == 0) withParent("Yedekten geri yükle") { restoreBackup(e.uri) }
                         else Pencere(this).setTitle("Bu yedek silinsin mi?").setMessage(Backup.satir(e)).setNegativeButton("Vazgeç", null).setPositiveButton("Sil") { _, _ -> Thread { val n = Backup.sil(applicationContext, listOf(e)); runOnUiThread { toast(if (n == 1) "Silindi" else "Silinemedi"); yedekListesi() } }.start() }.show() } } } } }.start() }
 
@@ -1518,7 +1517,7 @@ class SettingsActivity : PageActivity() {
         note("İndirilenler › ${Backup.FOLDER} klasörüne. Uygulama silinse de kalır; ama telefon sıfırlanırsa gider.")
         action("Google Drive'a kaydet  ›") { saveAs() }
         note("Açılan pencerede soldaki menüden Drive'ı seç. Dosyayı Drive uygulaması yükler; Sadece Telefon internete çıkmaz. USB bellek ya da başka bir klasör de seçebilirsin.")
-        Backup.eksik(this).size.let { n -> if (n > 0) action("$n kitap bu telefonda yok. Kitap yedeğini seç  ›") { kitapYedegiSec() } }
+        Backup.eksik(this).size.let { n -> if (n > 0) action("$n kitap bu telefonda yok. Tam yedeği seç  ›") { kitapYedegiSec() } }
         action("Gönder (WhatsApp, e-posta…)  ›") { shareBackup() }
         note("Telefonu sıfırlayacaksan en kolayı: yedeği kendine WhatsApp'tan ya da e-postayla gönder, sonra yeni telefonda o dosyayı geri yükle.")
 
@@ -1529,8 +1528,7 @@ class SettingsActivity : PageActivity() {
         action("Birikmiş eski yedekleri temizle  ›") { eskiYedek() }
         note("Uygulamayı silip yeniden kurduysan Android eski yedekleri bize göstermez, bu yüzden birikir. Klasörü bir kez gösterirsen fazlası silinir. Her kurulumun son yedeği ve en dolu olanı hep kalır.")
         note("Günde bir kez, ana ekran açıldığında, İndirilenler'e. Okuma yerlerin (Kur'an, meal, kitaplar) her yedekte var.")
-        note("Kitap PDF'leri ve \"Dinle\" bölümüne eklediğin sesler günlük yedeği büyütmesin diye ayrı tek bir dosyada: ${Backup.BOOKS_NAME}. Kitap ekleyip çıkardığında kendiliğinden yenilenir. Yeni telefonda önce günlük yedeği geri yükle; kitap dosyası bulunursa kendiliğinden gelir, bulunmazsa seçmen istenir. Zip'i çıkarman gerekmez." +
-            (Backup.booksText()?.let { "\n$it" } ?: ""))
+        note("Kitap PDF'lerin ve \"Dinle\" bölümüne eklediğin sesler haftada bir, kitap ekleyip çıkarınca da sıradaki yedekte aynı dosyanın içine girer. O dosyanın adı \"-tam\" ile biter; onu seçince her şey tek seferde döner. Günlük yedeği seçersen kitaplar telefondaki son tam yedekten kendiliğinden alınır." + (Backup.booksText()?.let { "\n$it" } ?: ""))
         action("Google hesabı yedeği  ›") {
             runCatching { startActivity(Intent("android.settings.BACKUP_AND_RESET_SETTINGS")) }
                 .recoverCatching { startActivity(Intent(android.provider.Settings.ACTION_PRIVACY_SETTINGS)) }
@@ -1541,17 +1539,12 @@ class SettingsActivity : PageActivity() {
         ozelBolum()
 
         section("Geri yükle")
-        action("Yedekten geri yükle  ›") {
-            withParent("Yedekten geri yükle") {
-                @Suppress("DEPRECATION")
-                startActivityForResult(Backup.pickIntent(), REQ_RESTORE)
-            }
-        }
-        note("Kitaplar dosyasını da aynı yerden seçersin; ayarlarına dokunmaz, yalnız kitapları yerleştirir. Dosyayı İndirilenler'den, Drive'dan ya da WhatsApp'tan seçebilirsin (WhatsApp'ta dosyaya dokunup önce telefona kaydetmek gerekebilir). Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.")
+        action("Yedekten geri yükle  ›") { yedekListesi() }
+        note("Listeden tarihine göre seç ya da başka bir dosya göster: İndirilenler, Drive, WhatsApp (WhatsApp'ta önce telefona kaydetmek gerekebilir). Zip'i çıkarman gerekmez. Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.")
     }
 
     private fun shareBackup() {
-        val hasDocs = Backup.docCount(this) > 0
+        val hasDocs = Backup.kitapVar(this)
         val go = { withDocs: Boolean ->
             toast("Yedek hazırlanıyor…")
             Thread {
@@ -1568,13 +1561,13 @@ class SettingsActivity : PageActivity() {
             }.start()
         }
         if (!hasDocs) go(false)
-        else choose("Kitaplar da girsin mi?", listOf("Kitaplar hariç (küçük dosya)", "Kitaplar ve mushaf PDF'leri dahil")) { go(it == 1) }
+        else choose("Kitaplar da girsin mi?", listOf("Kitaplar ve sesler hariç (küçük dosya)", "Kitaplar ve sesler dahil (tam yedek)")) { go(it == 1) }
     }
 
     private fun saveAs() {
         @Suppress("DEPRECATION")
         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, Backup.fileName()), REQ_SAVE)
+            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, Backup.fileName(Backup.kitapVar(this))), REQ_SAVE)
     }
 
     @Deprecated("Deprecated in Java")
@@ -1602,6 +1595,7 @@ class SettingsActivity : PageActivity() {
                 runOnUiThread { backupInfo?.text = Backup.lastText(); toast(if (ok) "Yedek kaydedildi" else "Kaydedilemedi") }
             }.start()
             REQ_RESTORE -> restoreBackup(uri)
+            REQ_KITAP -> restoreBackup(uri, kitap = true)
             REQ_KLASOR -> klasorGeldi(uri)
         }
     }
@@ -1652,7 +1646,7 @@ class SettingsActivity : PageActivity() {
         private val foldOpen = HashSet<String>()
         const val PAGE = "page"; const val KITAP = "kitap"
         const val FIND = "find"
-        private const val REQ_SAVE = 51
+        private const val REQ_SAVE = 51; private const val REQ_KITAP = 58
         private const val REQ_RESTORE = 52
         private const val REQ_KLASOR = 53
         private const val REQ_WALL = 54

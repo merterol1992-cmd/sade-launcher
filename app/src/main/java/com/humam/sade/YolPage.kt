@@ -846,6 +846,7 @@ class YolPage(private val a: Activity) : YolSayfa {
             }, chipLp())
             row.addView(chip("Ezber", false) { addHadisEzber(h.first, h.second) }, chipLp())
             addView(row)
+            addView(a.label("Başka hadis  ›", 14f, Look.accent).apply { setPadding(0, a.dp(10), 0, a.dp(2)); setOnClickListener { a.buzz(); Yol.degistir("hadis"); refresh() } })
             addView(listLink(Liste.HADIS))
             setOnLongClickListener {
                 a.choose("Günün hadisi", listOf("Paylaş", "Kopyala", "Favorilere ekle", "Ezbere ekle")) { w ->
@@ -910,6 +911,7 @@ class YolPage(private val a: Activity) : YolSayfa {
             }, chipLp())
             if (words.isNotEmpty()) row.addView(chip(if (showWords) "Kelimeler ▾" else "Kelime kelime", showWords) { showWords = !showWords; refresh() }, chipLp())
             addView(row)
+            addView(a.label("Bunu biliyorum, başkası gelsin  ›", 14f, Look.accent).apply { setPadding(0, a.dp(10), 0, a.dp(2)); setOnClickListener { a.buzz(); Yol.degistir("arapca", true); refresh() } })
             if (showWords && words.isNotEmpty()) addView(wordGrid(words))
             addView(listLink(Liste.ARAPCA))
         }, lp(0))

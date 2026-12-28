@@ -187,8 +187,8 @@ class AvluPage(private val a: Activity) : YolSayfa {
     }
     private fun isAc(k: String) { isAcildi = true; Isler.ac(a, k) }
     /** Hâl kartının altındaki kart: ya soru ya işin kendisi */
-    private fun isKarti() {
-        val yer = isYer ?: return; val (k, soru) = Isler.hatirla(vakit) ?: return; val x = if (soru) null else Isler.kendisi(k)
+    private fun isKarti(ayni: Boolean = false) {
+        val yer = isYer ?: return; val (k, soru0) = Isler.hatirla(vakit) ?: return; val soru = soru0 && !ayni; val x = if (soru) null else Isler.kendisi(k)
         yer.removeAllViews()
         yer.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(20), a.dp(12), a.dp(8), a.dp(2)); contentDescription = Dil.c("Günün işi: ${Isler.AD[k]}")
             background = GradientDrawable().apply { cornerRadius = a.dp(20).toFloat(); setColor(android.graphics.Color.argb(120, 10, 22, 30)); setStroke(a.dp(1), Hz.KENAR) }
@@ -196,9 +196,14 @@ class AvluPage(private val a: Activity) : YolSayfa {
                 addView(a.hz(x.second, 17f, Hz.INK, true).apply { setPadding(0, 0, a.dp(12), 0) }); addView(a.hz(x.third, 14f, Hz.SOFT).apply { setPadding(0, a.dp(3), a.dp(12), 0) }) }
             else addView(a.hz(Isler.soru(k), 18.5f, Hz.INK, true).apply { setPadding(0, 0, a.dp(12), 0) })
             val kart = this
+            fun dugme(ad: String, on: Boolean, f: () -> Unit) = a.hz(ad, if (on) 15.5f else 14.5f, if (on) Hz.ALTIN else Hz.SOFT).apply { gravity = Gravity.CENTER; minHeight = a.dp(48); setPadding(a.dp(10), 0, a.dp(10), 0); if (on) typeface = Typeface.create(Look.font, Typeface.BOLD); setOnClickListener { a.buzz(); f() } }
+            val baska = x != null && (k == "hadis" || k == "arapca")
             addView(LinearLayout(a).apply { gravity = Gravity.RIGHT
-                addView(a.hz("Bugün değil", 14.5f, Hz.SOFT).apply { gravity = Gravity.CENTER; minHeight = a.dp(48); setPadding(a.dp(12), 0, a.dp(12), 0); setOnClickListener { a.buzz(); Isler.sustur(k); isAcildi = true; gitsin(kart) } })
-                addView(a.hz("Hazırım  ›", 15.5f, Hz.ALTIN).apply { gravity = Gravity.CENTER; minHeight = a.dp(48); setPadding(a.dp(12), 0, a.dp(12), 0); typeface = Typeface.create(Look.font, Typeface.BOLD); setOnClickListener { a.buzz(); isAc(k) } }) }, LinearLayout.LayoutParams(-1, -2))
+                addView(dugme("Bugün değil", false) { Isler.sustur(k); isAcildi = true; gitsin(kart) })
+                if (baska) addView(dugme(if (k == "hadis") "Başka hadis" else "Biliyorum", false) { Yol.degistir(k, k == "arapca"); isKarti(ayni = true) })
+                // kartta okunan hadis buradan işaretlenir; ayrıca sayfasını açmak gerekmez
+                if (baska && k == "hadis") addView(dugme("Okudum", true) { if (!Yol.isOn("hadis")) Yol.toggle("hadis"); isAcildi = true; Avlu.donat(bahce, true); a.toast("Allah kabul etsin"); gitsin(kart) })
+                else addView(dugme("Hazırım  ›", true) { isAc(k) }) }, LinearLayout.LayoutParams(-1, -2))
             setOnClickListener { a.buzz(); isAc(k) }
         }, LinearLayout.LayoutParams(-1, -2))
     }

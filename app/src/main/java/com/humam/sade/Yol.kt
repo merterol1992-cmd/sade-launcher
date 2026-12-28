@@ -378,6 +378,25 @@ object Yol {
     /** Takvim günü sırası (1970'ten beri; yerel saate göre) */
     fun dayNo(): Int { val c = Calendar.getInstance(); return ((c.timeInMillis + c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)) / 86_400_000L).toInt() }
 
+    // ---- günün seçilen hadisi / ifadesi: tur bitmeden tekrar etmez, istenirse değişir
+    private fun iz(s: String) = Integer.toHexString(s.hashCode())
+    private fun izler(k: String) = Db.flagStr(k).split(',').filter { it.isNotEmpty() }
+    /** Bugünün seçimi: "okudum" işaretiyle aynı anda, imsakta değişir (gece yarısı değişirken gece okunan hadis sabah okunmamış gibi yeniden geliyordu). [yeni]: şimdikini bırakıp başkasını seç */
+    private fun secim(k: String, l: List<String>, yeni: Boolean = false): Int {
+        val iz = l.map { iz(it) }; val bilinen = izler("bilinen_$k").toHashSet(); val s = Db.flagStr("sec_$k").split('|'); val simdi = if (s.size == 2 && s[0] == dayKey()) s[1] else ""
+        if (!yeni && simdi.isNotEmpty() && simdi !in bilinen) iz.indexOf(simdi).let { if (it >= 0) return it }
+        val gun = dayNo(); val n = l.size; val perm = (0 until n).shuffled(java.util.Random((gun / n) * 7919L + 17)); val sira = perm.drop(gun % n) + perm.take(gun % n)
+        val gecmis = izler("gor_$k"); val aday = sira.filter { iz[it] !in bilinen && iz[it] != simdi }.ifEmpty { sira }
+        val sec = aday.firstOrNull { iz[it] !in gecmis } ?: aday.minByOrNull { gecmis.lastIndexOf(iz[it]) }!!
+        Db.setFlagStr("sec_$k", "${dayKey()}|${iz[sec]}"); Db.setFlagStr("gor_$k", (gecmis - iz[sec] + iz[sec]).takeLast(n).joinToString(",")); return sec
+    }
+    /** Bugünkü yerine başkası gelsin; [biliyorum]: bu bir daha gelmesin */
+    fun degistir(k: String, biliyorum: Boolean = false) { val l = if (k == "hadis") hadisAll().map { it.first } else arabicAll().map { it.first.ar }; if (l.isEmpty()) return
+        val i = secim(k, l); if (biliyorum) Db.setFlagStr("bilinen_$k", (izler("bilinen_$k") + iz(l[i])).distinct().joinToString(",")); secim(k, l, true) }
+    /** Bilindiği için gelmeyen ifadeler */
+    fun bildiklerim(): List<Arapca> { val b = izler("bilinen_arapca").toHashSet(); return if (b.isEmpty()) emptyList() else arabicAll().map { it.first }.filter { iz(it.ar) in b } }
+    fun bilmiyorum(x: Arapca) = Db.setFlagStr("bilinen_arapca", (izler("bilinen_arapca") - iz(x.ar)).joinToString(","))
+
 
     /** Günün hadisi: dünya-ahiret ve tövbe hadisleri (77), karışık ve turu bitmeden tekrarsız */
     fun hadisAll(): List<Pair<String, String>> = Icerik.AHIRET_HADIS + Liste.items(Liste.HADIS).map { it[1] to it[3] }
@@ -385,7 +404,7 @@ object Yol {
     fun hadisToday(): Pair<String, String>? {
         val list = hadisAll()
         if (list.isEmpty()) return null
-        return list[mixedIndex(dayNo(), list.size)]
+        return list[secim("hadis", list.map { it.first })]
     }
 
     /** Kur'an'dan günlük hayatta söylenebilecek ifadeler (kolaydan zora) */
@@ -455,7 +474,7 @@ object Yol {
             Liste.items(Liste.ARAPCA).map { Arapca(it[0], it[2], it[1], it[3]) to Kart.wordsOf(it[0], it[4]) }
 
     /** Karışık ve turu bitmeden tekrarsız (hadis ve ana ekran sözleri gibi) */
-    fun arabicTodayFull(): Pair<Arapca, List<Pair<String, String>>> = arabicAll().let { it[mixedIndex(dayNo(), it.size)] }
+    fun arabicTodayFull(): Pair<Arapca, List<Pair<String, String>>> = arabicAll().let { l -> l[secim("arapca", l.map { it.first.ar })] }
     fun arabicToday(): Arapca = arabicTodayFull().first
 
     /** Her turda (liste boyu kadar gün) karışık ama tekrarsız sıra */

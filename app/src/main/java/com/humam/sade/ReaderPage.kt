@@ -472,8 +472,8 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
         if (r == null) {
             // liste silinmez: dosya yedekten ya da yeniden seçilince adı ve sayfasıyla geri gelir
             if (quran) { Db.setFlagStr("kayip_$KEY_Q", d.toString()); Db.setFlagStr(KEY_Q, "") }
-            Pencere(a).setTitle("Bu PDF açılamadı").setMessage("Dosya bu telefonda yok: taşınmış, silinmiş ya da yedekten yalnız adı gelmiş olabilir. Kitaplar ayrı yedektedir: ${Backup.BOOKS_NAME}. Dosyayı çıkarman gerekmez, seçmen yeter.")
-                .setPositiveButton("Kitap yedeğini seç") { _, _ -> a.kitapYedegiSec() }.setNegativeButton(if (quran) "Kapat" else "Listeden çıkar") { _, _ -> if (!quran) { val arr = books(); val out = JSONArray()
+            Pencere(a).setTitle("Bu PDF açılamadı").setMessage("Dosya bu telefonda yok: taşınmış, silinmiş ya da yedekten yalnız adı gelmiş olabilir. Kitaplar, adı \"-tam\" ile biten yedektedir (eski sürümde ${Backup.BOOKS_NAME}). Onu seçmen yeter; ayarlarına dokunmaz.")
+                .setPositiveButton("Tam yedeği seç") { _, _ -> a.kitapYedegiSec() }.setNegativeButton(if (quran) "Kapat" else "Listeden çıkar") { _, _ -> if (!quran) { val arr = books(); val out = JSONArray()
                     for (j in 0 until arr.length()) if (arr.getJSONObject(j).optString("u") != d.optString("u")) out.put(arr.get(j)); saveBooks(out); show() } }.show()
             doc = null; show(); return
         }
