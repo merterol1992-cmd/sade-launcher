@@ -41,3 +41,5 @@
 - Telefonda akıcılık ve pil ölçümü (bahçe).
 - Karar bekleyen: uzun aradan sonra çiçeğin üç günde açılması; kaza kılınca çiçeğin kısmen açması; açılış sayfasındaki genel karartmanın biraz açılması.
 - İçeriği kontrol eden hocalar köşkü de görsün.
+
+- Bildirim toplama (28.12): gerçek telefonda dene: Instagram özel mesajı hemen geliyor mu, Trendyol kargo bildirimi geçiyor mu, bekletilen bildirim ses çıkarıyor mu, ezandan 40 dk sonra tek satır geliyor mu.
