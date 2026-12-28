@@ -338,12 +338,12 @@ object Policy {
         val c = Db.cfg(pkg)
         if (c.notif == 1) return false
         if (c.notif == 2) return true
-        if (pkg in essential(ctx)) return false
+        if (pkg in temel(ctx)) return false
         return current().mode.mute
     }
 
     /** Varsayılan telefon ve SMS uygulaması, kullanıcı aksini seçmedikçe asla susturulmaz. */
-    private fun essential(ctx: Context): Set<String> {
+    fun temel(ctx: Context): Set<String> {
         val s = HashSet<String>()
         runCatching { Telephony.Sms.getDefaultSmsPackage(ctx)?.let { s += it } }
         runCatching {

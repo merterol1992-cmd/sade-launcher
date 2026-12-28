@@ -1,28 +1,16 @@
 package com.humam.sade
 
-import android.app.ActivityOptions
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.LinearLayout
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
-/** Bekletilen bildirimler. Dokun: aç. Uzun bas: sil. */
+/** Bütün bildirimler tek yerde: mesajlar önde, toplananlar raf raf ([BildirimPano]) */
 class NotificationsActivity : PageActivity() {
     private lateinit var body: LinearLayout
-    private val fmt = SimpleDateFormat("HH:mm", Dil.yerel)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title("Bildirimler")
-        action("Bekleyenleri temizle", 16f) { NotifService.clear(); render() }
-        action("Bildirim panelini de temizle", 16f) {
-            if (NotifService.clearSystem()) toast("Bildirim paneli temizlendi")
-            else toast("Bildirim erişimi kapalı")
-        }
         body = box()
     }
 
@@ -37,22 +25,6 @@ class NotificationsActivity : PageActivity() {
         super.onPause()
     }
 
-    private fun openHeld(h: NotifService.Held) {
-        val pi = h.intent
-        if (pi == null) { Apps.start(this, null, h.pkg); return }
-        try {
-            if (Build.VERSION.SDK_INT >= 34) {
-                val opts = ActivityOptions.makeBasic()
-                    .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-                pi.send(this, 0, null, null, null, null, opts.toBundle())
-            } else {
-                pi.send()
-            }
-        } catch (_: Exception) {
-            Apps.start(this, null, h.pkg)
-        }
-    }
-
     private fun render() {
         body.removeAllViews()
         if (!NotifService.connected) {
@@ -62,24 +34,11 @@ class NotificationsActivity : PageActivity() {
                 setOnClickListener { safeStart(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
             })
         }
-        val held = NotifService.snapshot()
-        val active = NotifService.active()
-        if (held.isEmpty() && active.isEmpty()) {
-            body.addView(label("Bildirim yok.", 16f, Look.dim).apply { setPadding(0, dp(16), 0, 0) })
-            return
-        }
-        fun group(title: String, items: List<NotifService.Held>, fromPanel: Boolean) {
-            if (items.isEmpty()) return
-            body.addView(label(title.uppercase(Locale("tr")), 12f, Look.gray).apply {
-                letterSpacing = 0.15f
-                setPadding(0, dp(22), 0, dp(8))
-            })
-            for ((pkg, g) in items.groupBy { it.pkg }) {
-                body.addView(notifGroupView(pkg, g, fromPanel) { render() },
-                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
-            }
-        }
-        group("Bekletilenler", held, false)
-        group("Bildirim panelinde", active, true)
+        if (Toplu.sorulsun) body.addView(Toplu.kart(this) { render() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+        val var_ = BildirimPano(this, body) { render() }.ciz(NotifService.active(), NotifService.snapshot())
+        if (!var_) body.addView(label("Bildirim yok.", 16f, Look.dim).apply { setPadding(0, dp(16), 0, dp(10)) })
+        fun bag(t: String, f: () -> Unit) = body.addView(label(t, 15f, Look.gray).apply { setPadding(dp(4), dp(14), 0, dp(4)); setOnClickListener { buzz(); f() } })
+        if (var_) bag("Hepsini temizle") { NotifService.clear(); NotifService.clearSystem(); render() }
+        bag("Bildirim düzeni  ›") { startActivity(Intent(this, NotifRulesActivity::class.java)) }
     }
 }

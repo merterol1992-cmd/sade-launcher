@@ -61,3 +61,5 @@ kamera,camera,gallery,galeri,photos,fotograf,snapseed,lightroom,capcut,inshot,pi
 spotify,music,muzik,podcast,vlc,tod,exxen,gain,tabii,blutv,puhu,mxtech,player,radyo,radio,deezer,shazam,soundcloud,hbo,mubi,tv
 health,saglik,fitness,strava,adim,diyet,yazio,kalori,eczane,hastane,sleep,uyku,spor,mackolik,sahadan,workout
 word,excel,powerpoint,office,docs,sheets,slides,drive,dropbox,notion,keep,takvim,calendar,trello,slack,acrobat,pdf,wps,canva,notlar,notes,outlook,gmail,mail,email,evernote,camscanner,scanner,linkedin,teams,zoom,meet,chatwork,authenticator,arduino,github
+dogrulama|onay kod|guvenlik kod|sifre|tek kullanim|giris kod|yeni giris|oturum ac|verification|security|passcode|one-time|sign-in|log ?in code
+(kargo|kurye|teslim|yola cikti|dagitim|adresin|kapida|siparisin|delivery|courier|shipped|arriving)

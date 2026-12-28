@@ -22,7 +22,9 @@ class NotifService : NotificationListenerService() {
         val title: String,
         val text: String,
         val time: Long,
-        val intent: PendingIntent?
+        val intent: PendingIntent?,
+        /** Toplanan bildirimin rafı ([Toplu]); "" ise mod yüzünden bekliyor ya da panelde */
+        val raf: String = ""
     )
 
     companion object {
@@ -32,7 +34,13 @@ class NotifService : NotificationListenerService() {
             private set
         var onChange: (() -> Unit)? = null
 
-        fun count(): Int { reconcile(); return synchronized(held) { held.size } }
+        /** Kişiye söylenecek sayı: toplananlar haber verilene kadar, susturulanlar hiç sayılmaz */
+        fun count(): Int { val b = Toplu.bekleyenler().filter { it.time <= Toplu.sonTeslim }.map { it.key }.toHashSet(); return snapshot().count { it.raf.isEmpty() || it.key in b } }
+        fun tutulan(): List<Held> = synchronized(held) { held.toList() }
+        /** Kural değişti: artık beklemesi gerekmeyen toplanmış bildirimler panele döner */
+        fun birak() { val s = instance ?: return; val l = tutulan().filter { it.raf.isNotEmpty() && Db.cfg(it.pkg).notif != 2 && (!Toplu.acik || if (it.raf == "grup") !Toplu.grup else Toplu.kova(it.pkg) == Toplu.HEMEN) }.map { it.key }; if (l.isEmpty()) return
+            synchronized(held) { held.removeAll { it.key in l } }; for (k in l) runCatching { s.snoozeNotification(k, 1_000L) }; onChange?.invoke() }
+        private const val TOPLU_SURE = 48 * 3_600_000L
         fun snapshot(): List<Held> { reconcile(); return synchronized(held) { held.toList() } }
 
         /**
@@ -45,6 +53,7 @@ class NotifService : NotificationListenerService() {
             val keys = synchronized(held) { held.filter { it.pkg == pkg }.map { it.key }.also { k -> held.removeAll { it.key in k } } }
             if (keys.isEmpty()) return
             markDismissed(keys)
+            instance?.let { runCatching { Toplu.tazele(it) } }
             onChange?.invoke()
         }
 
@@ -60,10 +69,10 @@ class NotifService : NotificationListenerService() {
             synchronized(held) { held.removeAll { it.key !in live } }
         }
         /** Okunan / silinen bekletilmiş bildirim: süresi dolup geri gelince sessizce kaldırılır. */
-        fun remove(h: Held) { synchronized(held) { held.remove(h) }; markDismissed(listOf(h.key)) }
+        fun remove(h: Held) { synchronized(held) { held.remove(h) }; markDismissed(listOf(h.key)); instance?.let { runCatching { Toplu.tazele(it) } } }
         fun clear() {
             val keys = synchronized(held) { held.map { it.key }.also { held.clear() } }
-            markDismissed(keys)
+            markDismissed(keys); instance?.let { runCatching { Toplu.tazele(it) } }
         }
 
         private fun markDismissed(keys: List<String>) {
@@ -88,7 +97,8 @@ class NotifService : NotificationListenerService() {
 
         fun releaseAll() {
             val s = instance ?: return
-            val keys = synchronized(held) { held.map { it.key }.also { held.clear() } }
+            // toplananlar ve hep susanlar modla ilgili değil, yerinde kalır
+            val keys = synchronized(held) { held.filter { it.raf.isEmpty() && Db.cfg(it.pkg).notif != 2 }.map { it.key }.also { k -> held.removeAll { it.key in k } } }
             for (k in keys) runCatching { s.snoozeNotification(k, 1_000L) }
             onChange?.invoke()
         }
@@ -172,7 +182,7 @@ class NotifService : NotificationListenerService() {
                     if (isDismissed(s)) continue
                     val ex = s.notification.extras
                     held += Held(s.key, s.packageName, ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "",
-                        ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "", s.postTime, s.notification.contentIntent)
+                        ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "", s.postTime, s.notification.contentIntent, runCatching { Toplu.bekler(this, s) }.getOrDefault(""))
                 }
             }
         }
@@ -283,10 +293,13 @@ class NotifService : NotificationListenerService() {
             }
         }
         if (batchDue.size > 300) batchDue.clear()
-        if (!Policy.shouldHold(this, s.packageName)) { onChange?.invoke(); return }
+        val raf = runCatching { Toplu.bekler(this, s) }.getOrDefault("")
+        // iki gündür bakılmayan toplanmış bildirim süresi dolup döndü: panele düşürme
+        if (raf.isNotEmpty() && System.currentTimeMillis() - s.postTime > TOPLU_SURE - 3_600_000L) { try { cancelNotification(s.key) } catch (_: Exception) { }; onChange?.invoke(); return }
+        if (raf.isEmpty() && !Policy.shouldHold(this, s.packageName)) { onChange?.invoke(); return }
         // grup özetini ertelemek grubun bütün mesajlarını (öncelikli kişininki dahil) da erteler: grupta öncelikli varsa özet kalsın
         if ((s.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 &&
-            runCatching { activeNotifications.any { it.key != s.key && it.groupKey == s.groupKey && isPriority(it) } }.getOrDefault(false)) { onChange?.invoke(); return }
+            runCatching { activeNotifications.any { it.key != s.key && it.groupKey == s.groupKey && (isPriority(it) || (raf.isNotEmpty() && (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0 && Toplu.bekler(this, it).isEmpty())) } }.getOrDefault(false)) { onChange?.invoke(); return }
 
         val n = s.notification
         val isSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
@@ -296,13 +309,14 @@ class NotifService : NotificationListenerService() {
             val text = ex.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
             synchronized(held) {
                 held.removeAll { it.key == s.key }
-                held.add(0, Held(s.key, s.packageName, title, text, s.postTime, n.contentIntent))
+                held.add(0, Held(s.key, s.packageName, title, text, s.postTime, n.contentIntent, raf))
                 while (held.size > 200) held.removeAt(held.size - 1)
             }
         }
         // kaldırmak yerine ertele: sistem saklar, mod bitince geri getirir, uygulama kapansa da kaybolmaz
-        val ok = runCatching { snoozeNotification(s.key, holdFor(s.packageName, s.key)) }.isSuccess
+        val ok = runCatching { snoozeNotification(s.key, if (raf.isNotEmpty()) TOPLU_SURE else holdFor(s.packageName, s.key)) }.isSuccess
         if (!ok) try { cancelNotification(s.key) } catch (_: Exception) { }
+        if (raf.isNotEmpty()) runCatching { Toplu.geldi(this) }
         onChange?.invoke()
     }
 }

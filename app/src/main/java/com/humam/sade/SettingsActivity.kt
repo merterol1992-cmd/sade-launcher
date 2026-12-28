@@ -426,9 +426,7 @@ class SettingsActivity : PageActivity() {
         }
         acts += Bekleyen.kuralAdi("appFr", e.pkg, "Her açılışta bekleme: açık", "Her açılışta bekleme: kapalı") to { Bekleyen.kuralSor(this, "appFr", e.pkg, e.label) { recreate() } }
         acts += Bekleyen.kuralAdi("appBl", e.pkg, "Engelli: kaldır", "Tamamen engelle") to { Bekleyen.kuralSor(this, "appBl", e.pkg, e.label) { recreate() } }
-        acts += "Bildirim: ${arrayOf("normal", "öncelikli", "her zaman beklet")[c.notif]}" to {
-            choose("Bildirimler", listOf("Normal (moda göre)", "Öncelikli (hiç bekletme)", "Her zaman beklet")) { w -> Db.edit(e.pkg) { it.notif = w }; recreate() }
-        }
+        acts += "Bildirim: ${Toplu.adi(e.pkg)}" to { Toplu.sor(this, e.pkg, e.label) { recreate() } }
         acts += (if (c.hidden) "Listede göster" else "Listeden gizle") to {
             Db.edit(e.pkg) { it.hidden = !c.hidden }
             if (!c.hidden) Db.favorites = Db.favorites - e.key
@@ -729,8 +727,10 @@ class SettingsActivity : PageActivity() {
             choose("Odakta mesajlar ne sıklıkla gelsin?", listOf("Mod bitince", "Her 30 dakikada bir", "Her saat başı")) { w -> Db.setFlagInt("notifBatch", listOf(0, 30, 60)[w]); recreate() }
         }
         note("Uyku ve namaz vaktinde uygulanmaz. Telefon ve SMS bildirimleri hiçbir zaman bekletilmez.")
-        action("Uygulama uygulama kural  ›") { startActivity(Intent(this, NotifRulesActivity::class.java)) }
-        action("Bekleyen bildirimler  ›") { startActivity(Intent(this, NotificationsActivity::class.java)) }
+        section("Diğer uygulamalar")
+        note("Alışveriş, sosyal medya, video, oyun, haber ve e-posta bildirimleri: ${(Toplu.KIP.firstOrNull { it.first == Toplu.kip } ?: Toplu.KIP[3]).second.lowercase(java.util.Locale("tr"))}.")
+        action("Bildirim düzeni  ›") { startActivity(Intent(this, NotifRulesActivity::class.java)) }
+        action("Bildirimlere bak  ›") { startActivity(Intent(this, NotificationsActivity::class.java)) }
 
         section("Daha fazlası")
         fold("sinir", "Günlük üst sınır", "Namaz ve ezan bu sınıra takılmaz") {

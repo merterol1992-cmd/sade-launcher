@@ -41,10 +41,10 @@ object BildirimOneri {
     }
 
     fun menu(a: Activity, i: Item, done: () -> Unit) = a.choose("${Apps.labelOf(a, i.pkg)}\n${i.n} bildirim geldi, hiçbirini açmadın.",
-        listOf("Bildirimini kapat (telefonun ayarı açılır)", "Kapatma, hep bekletilenlere koy", "Böyle kalsın")) { w ->
+        listOf("Sustur, yalnız listede dursun", "Tamamen kapat (telefonun ayarı açılır)", "Böyle kalsın")) { w ->
         when (w) {
-            0 -> runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, i.pkg)) }
-            1 -> { Db.edit(i.pkg) { it.notif = 2 }; a.toast("Artık bekletilenlere düşer") }
+            1 -> runCatching { a.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, i.pkg)) }
+            0 -> { Toplu.appYaz(i.pkg, 2); a.toast("Susturuldu; Bildirimler sayfasında durur") }
         }
         Db.setFlag("nbIgn_${i.pkg}", true); done()
     }

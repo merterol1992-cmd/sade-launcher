@@ -403,7 +403,7 @@ object Koc {
         }
 
         // ---- bekleyen bildirim özeti (öğle ve akşam)
-        val held = NotifService.count()
+        val held = NotifService.tutulan().count { it.raf.isEmpty() }
         if (held >= 5 && (min in 13 * 60 until 14 * 60 || min in 19 * 60 until 20 * 60) && !fired("held${min / 360}")) {
             if (send(ctx, "held${min / 360}", false, "$held bildirim bekliyor", "Bugün sayfasında bir bakış yeter; hepsine şimdi cevap vermek zorunda değilsin.",
                     Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TODAY))) return

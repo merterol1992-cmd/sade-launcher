@@ -1664,13 +1664,7 @@ class MainActivity : BaseActivity() {
         acts += "Durumu: neden açık / kapalı?" to { showWhy(e.pkg) }
         acts += Bekleyen.kuralAdi("appFr", e.pkg, "Bekleme ekranını kaldır", "Her açılışta bekleme ekranı") to { Bekleyen.kuralSor(this, "appFr", e.pkg, e.label) { refreshAll() } }
         acts += Bekleyen.kuralAdi("appBl", e.pkg, "Engeli kaldır", "Tamamen engelle") to { Bekleyen.kuralSor(this, "appBl", e.pkg, e.label) { refreshAll() } }
-        acts += "Bildirim: ${arrayOf("normal", "öncelikli", "her zaman beklet")[c.notif]}" to {
-            choose("Bildirimler", listOf(
-                "Normal (moda göre)",
-                "Öncelikli (hiç bekletme)",
-                "Her zaman beklet"
-            )) { w -> Db.edit(e.pkg) { it.notif = w } }
-        }
+        acts += "Bildirim: ${Toplu.adi(e.pkg)}" to { Toplu.sor(this, e.pkg, e.label) { } }
         acts += "Listeden gizle" to {
             Db.edit(e.pkg) { it.hidden = true }
             Db.favorites = Db.favorites - e.key

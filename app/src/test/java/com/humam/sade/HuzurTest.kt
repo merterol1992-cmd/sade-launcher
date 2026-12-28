@@ -214,6 +214,22 @@ class HuzurTest : DbTestBase() {
             nm.cancel(VakitBildirim.NO); VakitBildirim.kur(ctx); assertNull("silinen aynı vakitte dönmez", sh.getNotification(VakitBildirim.NO)); VakitBildirim.kur(ctx, true); assertNotNull(sh.getNotification(VakitBildirim.NO))
             VakitBildirim.acik = false; VakitBildirim.kur(ctx); assertNull(sh.getNotification(VakitBildirim.NO)) } finally { Db.lat = la; Db.lon = lo; VakitBildirim.acik = false; Db.setFlagStr("vakitAt", "") }
     }
+    /** Bildirimleri toplama: hangi raf bekler, hangi bildirim beklemez, ne zaman haber verilir */
+    @Test fun bildirimToplama() {
+        try { Toplu.kip = "namaz"; val k = Toplu::kova
+            for (x in listOf("com.instagram.android", "com.google.android.youtube", "com.trendyol", "com.pozitron.hepsiburada", "com.google.android.gm", "com.microsoft.office.outlook")) assertEquals(x, Toplu.SONRA, k(x))
+            for (x in listOf("com.whatsapp", "org.telegram.messenger", "com.akbank.android", "com.ziraat.ziraatmobil", "com.getir", "com.inovel.app.yemeksepeti", "com.bilinmeyen.uygulama", "com.google.android.calendar", "com.waze", "com.google.android.apps.photos")) assertEquals(x, Toplu.HEMEN, k(x))
+            fun a(raf: String, y: String, kat: String? = null, m: Boolean = false) = Toplu.acil(raf, kat, m, false, y)
+            assertTrue(a("alisveris", "Kargon yola çıktı") && a("alisveris", "Kurye kapıda") && a("posta", "Doğrulama kodun 482913") && a("sosyal", "482913 is your Instagram code") && a("sosyal", "Ahmet: selam", m = true) && a("video", "Canlı", "call"))
+            assertFalse(a("alisveris", "Sepetinde %20 indirim, ücretsiz kargo!") || a("alisveris", "Kupon kodu 2026: hediye") || a("sosyal", "Ali fotoğrafını beğendi") || a("video", "Yeni video") || a("posta", "Haftalık bülten"))
+            Toplu.appYaz("com.trendyol", 0); assertEquals(Toplu.HEMEN, k("com.trendyol")); Toplu.appYaz("com.trendyol", 2); assertEquals(Toplu.SUS, k("com.trendyol")); Toplu.appYaz("com.trendyol", 1); assertEquals(Toplu.SONRA, k("com.trendyol"))
+            Toplu.rafYaz("oyun", Toplu.HEMEN); assertEquals(Toplu.HEMEN, Toplu.rafKova("oyun"))
+            // haber saatleri: günde beş kez, hep ileride
+            val la = Db.lat; val lo = Db.lon; Db.lat = 41.0; Db.lon = 29.0; var t = 1_798_400_000_000L; val g = (1..10).map { val n = Toplu.sonraki(t); assertTrue(n > t); t = n; n }; assertTrue("günde beş", g[5] - g[0] in 23 * 3_600_000L..25 * 3_600_000L); Db.lat = la; Db.lon = lo
+            Toplu.kip = "60"; assertTrue(Toplu.sonraki(t) - t <= 3_600_000L)
+            val h = listOf("sosyal", "alisveris", "sosyal").mapIndexed { i, r -> NotifService.Held("k$i", if (r == "sosyal") "com.instagram.android" else "com.trendyol", "b", "m", i.toLong(), null, r) }; assertEquals("Sosyal medya 2 · Alışveriş 1", Toplu.ozet(h))
+        } finally { Db.edit("com.trendyol") { it.notif = 0 }; Db.setFlagInt("tk_com.trendyol", 0); Db.setFlagInt("tr_oyun", 0); Db.setFlagStr("topluKip", ""); Db.setFlagStr("topluBas", ""); Db.setFlagStr("topluAt", "") }
+    }
     @Test fun baskaHadisVeIfade() {
         val k = listOf("sec_hadis", "gor_hadis", "sec_arapca", "gor_arapca", "bilinen_arapca"); k.forEach { Db.setFlagStr(it, "") }
         val h = Yol.hadisToday(); assertEquals("gün içinde aynı", h, Yol.hadisToday()); Yol.degistir("hadis"); assertNotEquals(h, Yol.hadisToday()); assertEquals(Yol.hadisToday(), Yol.hadisToday())

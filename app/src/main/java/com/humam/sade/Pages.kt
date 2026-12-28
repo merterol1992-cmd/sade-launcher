@@ -695,6 +695,7 @@ class TodayPage(private val a: Activity) {
         top.addView(Gosterge.editButton(a, "Bugün", ORD_KEY, "bugun", ORD_DEF.map { it to ORD_NAMES[it]!! }, defHidden()) { refresh() })
         list.addView(top)
         if (OnbActivity.reminderCardDue(a)) reminderCard()
+        if (Toplu.sorulsun) list.addView(Toplu.kart(a) { refresh() }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(12) })
         // bölümler ve eklenen göstergeler kişinin sırasıyla (Düzenle ya da başlığa basılı tut)
         // sade görünüm: seri ve öneriler başta kapalı
         val simple = Db.simpleUi
@@ -791,14 +792,7 @@ class TodayPage(private val a: Activity) {
         } else if (active.isEmpty() && held.isEmpty()) {
             list.addView(a.label("Bildirim yok.", 15f, Look.dim))
         } else {
-            if (held.isNotEmpty()) {
-                list.addView(a.label("Bekletilenler (modun gereği panele düşmedi)", 12f, Look.dim).apply { setPadding(0, a.dp(2), 0, a.dp(6)) })
-                notifGroups(held, fromPanel = false)
-            }
-            if (active.isNotEmpty()) {
-                if (held.isNotEmpty()) list.addView(a.label("Bildirim panelinde", 12f, Look.dim).apply { setPadding(0, a.dp(10), 0, a.dp(6)) })
-                notifGroups(active, fromPanel = true)
-            }
+            BildirimPano(a, list) { refresh() }.ciz(active, held)
         }
         // hiç açılmayan bildirimler: kapatmayı önerir
         val oneri = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; list.addView(oneri)
@@ -806,7 +800,7 @@ class TodayPage(private val a: Activity) {
             if (l.isNotEmpty()) a.runOnUiThread { l.firstOrNull()?.let { i -> oneri.addView(card().apply {
                 addView(a.label("${Apps.labelOf(a, i.pkg)}: ${i.n} bildirim, hiç açmadın", 16f)); addView(a.label("Kapatayım mı?  ›", 14f, Look.accent).apply { setPadding(0, a.dp(3), 0, 0) })
                 setOnClickListener { a.buzz(); BildirimOneri.menu(a, i) { refresh() } } }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(10) }) } } }.start()
-        list.addView(link("Bildirim kuralları (öncelikli uygulamalar)  ›") {
+        list.addView(link("Bildirim düzeni  ›") {
             a.startActivity(Intent(a, NotifRulesActivity::class.java))
         })
     }
@@ -961,13 +955,6 @@ class TodayPage(private val a: Activity) {
         }
     }
 
-    private fun notifGroups(items: List<NotifService.Held>, fromPanel: Boolean) {
-        for ((pkg, group) in items.groupBy { it.pkg }) {
-            list.addView(a.notifGroupView(pkg, group, fromPanel) { refresh() },
-                LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = a.dp(12) })
-        }
-    }
-
     private fun section(t: String, id: String? = null) {
         list.addView(a.label(t.uppercase(Locale("tr")), 12f, Look.gray).apply {
             letterSpacing = 0.15f
@@ -1044,66 +1031,3 @@ class HistView(ctx: Context, private val hours: LongArray) : View(ctx) {
 }
 
 
-/**
- * Bir uygulamanın bildirimleri: başlık satırı (uygulama · sayı · temizle) ve
- * her bildirim ayrı satırda; dokun: aç, ×: sil.
- */
-fun Activity.notifGroupView(
-    pkg: String, group: List<NotifService.Held>, fromPanel: Boolean, onChange: () -> Unit
-): View {
-    val a = this
-    val fmt = SimpleDateFormat("HH:mm", Dil.yerel)
-    fun remove(h: NotifService.Held) { if (fromPanel) NotifService.dismiss(h.key) else NotifService.remove(h) }
-
-    val card = LinearLayout(a).apply {
-        orientation = LinearLayout.VERTICAL
-        background = a.cardBg(16)
-        setPadding(a.dp(16), a.dp(10), a.dp(6), a.dp(6))
-    }
-    val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    if (Look.colored) {
-        Apps.cache.firstOrNull { it.pkg == pkg }?.let { Apps.icon(a, it) }?.let { ic ->
-            head.addView(android.widget.ImageView(a).apply { setImageDrawable(ic) },
-                LinearLayout.LayoutParams(a.dp(20), a.dp(20)).apply { rightMargin = a.dp(10) })
-        }
-    }
-    head.addView(a.label("${Apps.labelOf(a, pkg)}  ·  ${group.size}", 13f, if (Look.colored) Look.fg else Look.gray), LinearLayout.LayoutParams(0, WRAP, 1f))
-    head.addView(a.label("temizle", 13f, Look.gray).apply {
-        setPadding(a.dp(12), a.dp(8), a.dp(10), a.dp(8))
-        setOnClickListener { group.forEach { remove(it) }; onChange() }
-    })
-    card.addView(head)
-
-    group.forEachIndexed { i, h ->
-        if (i > 0) card.addView(View(a).apply { setBackgroundColor(Look.cardStroke) },
-            LinearLayout.LayoutParams(MATCH, a.dp(1)).apply { rightMargin = a.dp(10) })
-        val row = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, a.dp(8), 0, a.dp(8))
-            setOnClickListener { remove(h); a.openHeld(h); onChange() }
-        }
-        val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        val top = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(a.label(h.title.ifEmpty { Apps.labelOf(a, pkg) }, 16f).apply {
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        top.addView(a.label(fmt.format(Date(h.time)), 12f, Look.dim).apply { setPadding(a.dp(8), 0, 0, 0) })
-        texts.addView(top)
-        if (h.text.isNotEmpty()) texts.addView(a.label(h.text, 14f, Look.gray).apply {
-            maxLines = 3
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setLineSpacing(0f, 1.15f)
-            setPadding(0, a.dp(2), 0, 0)
-        })
-        row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(a.label("×", 22f, Look.gray).apply {
-            gravity = Gravity.CENTER
-            setOnClickListener { remove(h); onChange() }
-        }, LinearLayout.LayoutParams(a.dp(44), a.dp(44)))
-        card.addView(row)
-    }
-    return card
-}

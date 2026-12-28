@@ -56,7 +56,7 @@ class OnbActivity : BaseActivity() {
 
     private var level = 0 // gösterim sırası: dengeli · az · sınırsız · hiç
     private val LEVELS = listOf("Dengeli (önerilen)", "Az: yalnızca namaz ve sabah", "Sınırsız: hepsi gelsin", "Hiç istemiyorum")
-    private var batch = -1
+    private var batch = -1; private var topla = Toplu.kip != "yok"
 
     private fun notif() {
         small(if (Db.flag("onb4")) "BUGÜNÜN ADIMI" else "SON ADIM")
@@ -75,7 +75,14 @@ class OnbActivity : BaseActivity() {
             btn("Bildirim izni ver", true) { requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9) }
         } else if (level != 3) body.addView(label("✓  Bildirim izni tamam", 14f, Look.accent).apply { setPadding(0, dp(10), 0, 0) })
 
-        // 3 · iş mesajları
+        // 3 · öteki uygulamalar
+        space(26)
+        head("Diğer uygulamalar toplansın mı?")
+        p("Hemen gelir: ${Toplu.hemenYazi(this)}"); p("Namazlardan sonra tek satırda gelir: ${Toplu.sonraYazi(this)}")
+        space(6)
+        listOf("Evet, topla (önerilen)", "Hayır, geldiği gibi gelsin").forEachIndexed { i, t -> body.addView(choice(t, topla == (i == 0)) { topla = i == 0; render() }, lp(8)) }
+
+        // 4 · iş mesajları
         space(26)
         head("İşin mesajla mı yürüyor?")
         p("Müşteri, sipariş, ekip… Odak saatlerinde mesajlar bekletilir; iş mesajın varsa iki çözüm var:")
@@ -97,6 +104,7 @@ class OnbActivity : BaseActivity() {
             if (level == 3) remindersOff(this) else { Koc.preset(listOf(1, 0, 2)[level]); Db.setFlag("remindersOff", false) }
             Db.setFlagInt("notifBatch", listOf(0, 30, 60)[batch.coerceIn(0, 2)])
             Db.setFlagStr("priorityPeople", et.text.toString().trim())
+            if (!topla) Toplu.kip = "yok" else if (!Toplu.acik) Toplu.kip = "namaz"
             Db.setFlag("onbNotif", true); Db.setFlag("onbNotifDone", true)
             toast(if (Db.flag("onb4")) "Kaydedildi" else "Bismillah")
             finish()

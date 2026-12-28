@@ -1,3 +1,16 @@
 Bildirim kuralları	Notification rules
 Öncelikli: hiçbir modda bekletilmez (ör. WhatsApp, aile, okul). Her zaman beklet: panele hiç düşmez, Bugün sayfasında toplanır. Normal: aktif modun ayarına göre. Varsayılan telefon ve SMS uygulaması zaten hiç bekletilmez.	Priority: never held in any mode (e.g. WhatsApp, family, school). Always hold: never reaches the panel, collected on the Today page. Normal: follows the active mode. The default phone and SMS apps are never held.
 Bildirimler yeniden panele düşecek.	Notifications will reach the panel again.
+Bildirim düzeni	Notification setup
+Bildirimler toplansın: {0}  ›	Group notifications: {0}  ›
+Toplananlar ne zaman gelsin?\nHiçbiri silinmez; istediğin an Bildirimler sayfasından bakabilirsin.	When should collected ones arrive?\nNothing is deleted; you can look any time on the Notifications page.
+Bildirim erişimi kapalı, toplama çalışmıyor. Aç  ›	Notification access is off, grouping is not working. Turn on  ›
+Bildirim izni kapalı: haber veremeyeceğim için hiçbirini bekletmiyorum. Aç  ›	Notification permission is off: I can't alert you, so I am not holding anything. Turn on  ›
+toplansın	grouped
+hemen gelsin	right away
+WhatsApp grupları: {0}  ›	WhatsApp groups: {0}  ›
+Kişilerden gelen mesajlar hep hemen gelir	Messages from people always arrive right away
+Susanlar	Silent
+Ayrı tutulan uygulamalar	Apps set separately
+Arama ve SMS'e hiç dokunulmaz. Kargo, kurye ve doğrulama kodu gibi bildirimler beklemez. Bekletilen bildirim gelirken telefon bir an ses çıkarabilir; hiç duymak istemediğini telefonun kendi ayarından kapat.	Calls and SMS are never touched. Parcel, courier and verification code notifications don't wait. The phone may make a brief sound as a held notification arrives; turn off what you never want to hear in the phone's own settings.
+İçindeki tek bir uygulamayı ayır…	Set one app inside separately…

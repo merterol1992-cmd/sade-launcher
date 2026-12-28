@@ -15,6 +15,7 @@ class YeniActivity : PageActivity() {
             !Db.flag("anketGitti") && !Db.flag("anketKapat") && Db.flagStr("anketSonra") != Db.today() && !Policy.isSleep(Policy.current().mode)
 
         val NOTLAR = listOf(
+            "Bildirimler toplanıyor" to "Alışveriş, sosyal medya, video, oyun, haber ve e-posta namazlardan sonra tek satırda gelir; mesaj ve banka hemen. Açmak için: Ayarlar › Bildirimler.",
             "Ay hicrî güne göre" to "Ahiret Yolum'da ay akşamla belirir: ay başında hilal, ortasında dolunay, son iki gecesinde görünmez. Bahçe de sadeleşti.",
             "Vakit kilit ekranında" to "Sıradaki vakit ve kalan süre bildirimlerde sessizce durabilir. Açmak için: Ayarlar › Namaz.",
             "Yedekler tek seride" to "Haftada bir alınan yedekte kitapların ve seslerin de var; adı \"-tam\" ile biter. Geri yüklerken listeden tarihine göre seçersin.",

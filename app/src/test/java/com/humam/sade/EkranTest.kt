@@ -662,6 +662,21 @@ class EkranTest : DbTestBase() {
         assertEquals("eski kullanıcının düzeyi değişmez", 2, Koc.level())
     }
 
+    /** Bildirimlerin yeni görünümü: mesajlar önde, toplananlar raf raf; satıra dokununca açılır */
+    @Test fun bildirimPano() {
+        prepare(); val n = System.currentTimeMillis(); fun h(i: Int, p: String, b: String, m: String, r: String = "") = NotifService.Held("p$i", p, b, m, n - i * 240_000L, null, r)
+        val setup = Db.flag("setupDone")
+        try { Db.setFlag("setupDone", true); Db.setFlagStr("topluKip", ""); BildirimPano.acik.clear()
+            val s = Robolectric.buildActivity(NotificationsActivity::class.java).setup().get(); idle(400); shot(s, "bildirim_soru"); tasma(s.window.decorView); assertTrue(texts(s.window.decorView).contains("Bildirimlerini toplayalım mı?"))
+            Toplu.kip = "namaz"; NotifService.held.clear(); NotifService.held += listOf(h(1, "com.whatsapp", "Ahmet", "Akşam geliyor musun?"), h(2, "com.whatsapp", "Dernek Yönetim", "Mehmet: Toplantı saat sekize alındı, herkes teyit edebilir mi?"), h(3, "com.akbank.android", "Hesabına para geldi", "Bakiyen güncellendi"),
+                h(4, "com.trendyol", "Sepetin seni bekliyor", "Bugüne özel", "alisveris"), h(5, "com.trendyol", "Yeni kampanya", "Kaçırma", "alisveris"), h(6, "com.pozitron.hepsiburada", "Süper fırsat", "", "alisveris"), h(7, "com.instagram.android", "ali_v", "fotoğrafını beğendi", "sosyal"), h(8, "com.google.android.youtube", "Yeni video", "Kanal", "video"), h(9, "com.google.android.youtube", "Canlı", "Kanal", "video"))
+            Db.edit("com.oyun.x") { it.notif = 2 }; NotifService.held += h(10, "com.oyun.x", "Canların doldu", "", "oyun")
+            val a = Robolectric.buildActivity(NotificationsActivity::class.java).setup().get(); idle(400); shot(a, "bildirim_pano"); tasma(a.window.decorView); val x = texts(a.window.decorView)
+            assertTrue(x.contains("Mesajlar") && x.contains("Ahmet") && x.contains("Namazlardan sonra") && x.contains("Alışveriş") && x.contains("Susturulanlar")); assertFalse("raf kapalı gelir", x.contains("Sepetin seni bekliyor")); assertEquals(6, Toplu.bekleyenler().size)
+            var v: View? = findText(a.window.decorView, "Alışveriş"); while (v != null && !v.hasOnClickListeners()) v = v.parent as? View; v!!.performClick(); idle(300); shot(a, "bildirim_pano2"); tasma(a.window.decorView); findText(a.window.decorView, "Bu rafı temizle")!!.performClick(); idle(300); assertEquals(3, Toplu.bekleyenler().size)
+            val d = Robolectric.buildActivity(NotifRulesActivity::class.java).setup().get(); idle(400); shot(d, "bildirim_duzen"); tasma(d.window.decorView)
+        } finally { NotifService.held.clear(); BildirimPano.acik.clear(); Db.edit("com.oyun.x") { it.notif = 0 }; Db.setFlagStr("topluKip", ""); Db.setFlagStr("topluBas", ""); Db.setFlagStr("topluAt", ""); Db.setFlag("setupDone", setup) }
+    }
     @Test fun bildirimlerTekSayfa() {
         for (p in listOf("bildirim", "koc", "notif")) {
             val c = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, p)).setup(); idle()

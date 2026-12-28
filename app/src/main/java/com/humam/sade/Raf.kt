@@ -34,12 +34,13 @@ object Raf {
     fun temizle() = bilinen.clear()
     private fun var_(soz: String, ad: String, pkg: String, kelime: List<String>): Boolean = if (soz.length <= 4) soz in kelime || pkg.split('.').contains(soz) else ad.contains(soz) || pkg.contains(soz)
     /** Uygulamanın kendiliğinden konduğu klasör */
-    fun tur(e: AppEntry): String {
-        when (Auto.reportKind(e.pkg)) { Auto.SOCIAL -> return "sosyal"; Auto.GAME -> return "oyun"; Auto.AI -> return "yz"; Auto.BROWSER -> return "tarayici"; Auto.VIDEO -> return "video"
-            Auto.COMM -> if (!Regex("linkedin|teams|zoom|\\.gm$").containsMatchIn(e.pkg)) return "iletisim" }
-        val ad = normalize(e.sysLabel).replace("'", "").replace("’", ""); val pkg = e.pkg.lowercase(); val kelime = ad.split(Regex("[^a-z0-9]+"))
+    fun tur(e: AppEntry): String = turu(e.pkg, e.sysLabel, e.category)
+    fun turu(paket: String, sysLabel: String, category: Int): String {
+        when (Auto.reportKind(paket)) { Auto.SOCIAL -> return "sosyal"; Auto.GAME -> return "oyun"; Auto.AI -> return "yz"; Auto.BROWSER -> return "tarayici"; Auto.VIDEO -> return "video"
+            Auto.COMM -> if (!Regex("linkedin|teams|zoom|\\.gm$").containsMatchIn(paket)) return "iletisim" }
+        val ad = normalize(sysLabel).replace("'", "").replace("’", ""); val pkg = paket.lowercase(); val kelime = ad.split(Regex("[^a-z0-9]+"))
         for ((k, l) in SOZ) if (k != "araclar" && l.any { var_(it, ad, pkg, kelime) }) return k
-        when (e.category) { ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO -> return "video"; ApplicationInfo.CATEGORY_IMAGE -> return "foto"; ApplicationInfo.CATEGORY_NEWS -> return "haber"
+        when (category) { ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO -> return "video"; ApplicationInfo.CATEGORY_IMAGE -> return "foto"; ApplicationInfo.CATEGORY_NEWS -> return "haber"
             ApplicationInfo.CATEGORY_MAPS -> return "ulasim"; ApplicationInfo.CATEGORY_PRODUCTIVITY -> return "is" }
         return if (SOZ.last().second.any { var_(it, ad, pkg, kelime) }) "araclar" else "diger"
     }

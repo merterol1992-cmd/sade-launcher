@@ -147,3 +147,5 @@ Sorun
 GunSonu
 Uyku
 VakitBildirim
+Toplu
+BildirimPano
