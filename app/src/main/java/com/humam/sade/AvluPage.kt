@@ -257,7 +257,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
             kok.postDelayed(this, (if (eskiVar) 1_250L else 0L) + if (gelen!!.meal.length > 90) 13_500L else 10_500L)
         }
     }
-    private var gelen: Ayet? = null
+    private var gelen: Huzur.Ayet? = null
     private val ayetKoy = Runnable { val x = gelen ?: return@Runnable; if (ort == null) return@Runnable
         gecen.animate().cancel(); gecen.alpha = 0f; gecen.removeAllViews(); bahce.yazi(true, 1_200)
         gecen.addView(golge(a.hzAr(x.ar, boyAr(x.ar, 29f))).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
