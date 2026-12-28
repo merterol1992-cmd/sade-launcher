@@ -159,7 +159,7 @@ class Manzara(val an: An) {
     /** Ayın o geceki hâli: aydınlık yarım çember ve ortadaki gölge sınırı. Büyürken sağdan, küçülürken soldan aydınlık */
     private fun hilal(c: Canvas) { val q = an.mr; val yon = if (an.gun < 15) 1f else -1f; val s = cos(2 * PI * an.yas).toFloat().coerceAtMost(.8f); val isik = RENK[0].isik
         // karanlık yanı gökten biraz açık; ayın önünde yıldız görünmez
-        daire(c, an.mx, an.my, q, al(kr(gok(an.my), isik, .13f), .95f * an.ay))
+        daire(c, an.mx, an.my, q, al(kr(gok(an.my), isik, .19f), .95f * an.ay))
         // aydınlık yan kenardan taşırılır, sınırı yumuşatılır, sonra ayın yuvarlağıyla kesilir: dış kenar net, iç sınır yumuşak kalır
         val ay = Path().apply { for (i in 0..36) { val a = (-PI / 2 + PI * i / 36).toFloat(); val x = cos(a) * q * 1.3f * yon; val y = sin(a) * q * 1.3f; if (i == 0) moveTo(x, y) else lineTo(x, y) }; for (i in 36 downTo 0) { val a = (-PI / 2 + PI * i / 36).toFloat(); lineTo(cos(a) * q * yon * s, sin(a) * q * 1.02f) }; close() }
         val lay = c.saveLayerAlpha(an.mx - q * 2, an.my - q * 2, an.mx + q * 2, an.my + q * 2, (an.ay * 255).toInt())

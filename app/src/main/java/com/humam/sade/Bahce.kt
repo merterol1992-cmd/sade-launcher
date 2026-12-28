@@ -229,7 +229,9 @@ class BahceView(ctx: Context) : View(ctx) {
         if (yr in 0f..1f) for (i in 0 until 26) { val s = (yr * 1.25f - i * .009f); if (s !in 0f..1f) continue; yolOrta.getPosTan(s * yolOrta.length, nokta, null); val u = (1f - i / 26f); val br = 1f + (nokta[1] - 464f) / 400f * 7f
             ip.color = alfa(r.isik, (60 * u).toInt()); c.drawCircle(nokta[0], nokta[1], br * 3.2f, ip); ip.color = alfa(r.isik, (210 * u).toInt()); c.drawCircle(nokta[0], nokta[1], br * .8f, ip) }
         // yazının arkası: üstte koyu, ufka doğru açılır; güneş de altında kalır ki yazının arkasında parlamasın
-        if (perde > .01f) { c.save(); c.clipPath(Manzara.GOK); m.ayOrt(c, perde, ip); c.restore(); val pr = m.an.perdeRenk; ip.shader = perdeS ?: LinearGradient(0f, 30f, 0f, 860f, intArrayOf(alfa(pr, 255), alfa(pr, 255), alfa(pr, 0)), floatArrayOf(0f, .4f, .62f), Shader.TileMode.CLAMP).also { perdeS = it }
+        // yazı varken ay da söner: avluda perdeyle, iç sayfalarda karartmayla
+        maxOf(perde, (derin / .6f).coerceAtMost(1f)).let { if (it > .01f) { c.save(); c.clipPath(Manzara.GOK); m.ayOrt(c, it, ip); c.restore() } }
+        if (perde > .01f) { val pr = m.an.perdeRenk; ip.shader = perdeS ?: LinearGradient(0f, 30f, 0f, 860f, intArrayOf(alfa(pr, 255), alfa(pr, 255), alfa(pr, 0)), floatArrayOf(0f, .4f, .62f), Shader.TileMode.CLAMP).also { perdeS = it }
             ip.color = Color.argb((m.an.perde * perde * 255).toInt(), 0, 0, 0); c.drawRect(-400f, -900f, 800f, 545f, ip); ip.shader = null }
         // yoldan yükselen ışık zerreleri
         for (i in 0 until 8) { val s = (t / (17f + i % 5 * 2) + i * .173f) % 1f; val x = 200f + (i * 47 % 260 - 130) * (1f - s * .35f) + Manzara.dalga(t, 13f, i * .21f) * 9; val y = 700f - s * 260f
