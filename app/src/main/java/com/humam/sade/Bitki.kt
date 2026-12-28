@@ -26,16 +26,16 @@ class Bitki(val n: Int, val ara: Int, val bugun: Boolean) {
             val p = Db.flagStr("bitki").split('|'); val bos = List(AD.size) { intArrayOf(0, 0) }
             val eski = if (p.size == 2) p[1].split(';').map { s -> s.split(',').let { intArrayOf(it[0].toIntOrNull() ?: 0, it.getOrNull(1)?.toIntOrNull() ?: 0) } } else emptyList()
             val l = bos.mapIndexed { i, b -> eski.getOrNull(i) ?: b }
-            if (p[0] == Db.today()) return l
+            if (p[0] == Yol.dayKey()) return l
             val once = if (p.size == 2) p[0].replace("-", "") else ""
             for (g in 59 downTo 1) { val k = Yol.dayKey(g); if (once.isNotEmpty() && k < once) continue
                 val o = Yol.day(k); // mazeret her vakti kendi işaretiyle korur; Kur'an çiçeğini yalnız bütün gün mazeretliyse
                 val tam = Mazeret.count(o) == 5; fun ozur(i: Int) = if (i < 5) o.optBoolean("m$i") else i == 5 && tam
                 for (i in l.indices) { val x = l[i]; if (yapti(i, o)) { x[0]++; x[1] = 0 } else if (x[0] > 0 && !ozur(i)) x[1] = minOf(x[1] + 1, 999) } }
-            Db.setFlagStr("bitki", "${Db.today()}|${l.joinToString(";") { "${it[0]},${it[1]}" }}"); return l
+            Db.setFlagStr("bitki", "${Yol.dayKey()}|${l.joinToString(";") { "${it[0]},${it[1]}" }}"); return l
         }
         /** Bahçe baştan başlarken: bugüne kadarki çiçekler */
-        fun sifirla() = Db.setFlagStr("bitki", "${Db.today()}|" + List(AD.size) { "0,0" }.joinToString(";"))
+        fun sifirla() = Db.setFlagStr("bitki", "${Yol.dayKey()}|" + List(AD.size) { "0,0" }.joinToString(";"))
         fun liste(): List<Bitki?> { val o = Yol.day(); return gecmis().mapIndexed { i, x -> val b = yapti(i, o); if (!gorunur(i) || (x[0] == 0 && !b)) null else Bitki(x[0] + if (b) 1 else 0, if (b) 0 else x[1], b) } }
         /** Çiçeğe dokununca */
         fun soz(i: Int, b: Bitki): String = "${AD[i]} çiçeğin. " + when { b.bugun -> "Bugün de suladın."; b.acik > .7f -> "Devam ettikçe büyür."; b.acik > 0f -> "Kapanmaya başladı; bir kez yapınca yeniden açar."; else -> "Kapandı ama kökü sağlam; bir kez yapınca eski boyuyla açar." }

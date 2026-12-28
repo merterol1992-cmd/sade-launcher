@@ -1056,7 +1056,7 @@ class MainActivity : BaseActivity() {
         val r = storyRing as? android.widget.FrameLayout ?: return
         val c = java.util.Calendar.getInstance()
         val m = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
-        val evening = runCatching { m >= Koc.storyMin() - 60 || m < Gun.startMin() }.getOrDefault(false)
+        val evening = runCatching { Koc.kapanis(m) }.getOrDefault(false)
         val y = Gun.key(1)
         val newToday = evening && Db.flagStr("storySeen") != Db.today()
         val newYesterday = !evening && Db.flagStr("storySeen") != y && Db.flagStr("storySeenPrev") != y

@@ -16,6 +16,7 @@ class YeniActivity : PageActivity() {
 
         val NOTLAR = listOf(
             "Bahçen yenilendi" to "Yaptıkça büyür. Ara uzarsa yavaşça geri çekilir, dönünce toparlanır. Eski günlerin de sayıldı.",
+            "Plan dört soruda kurulur" to "Molan ve serbest saatlerin kendiliğinden yazılır; istersen değiştirirsin. Uyku kuralları alışarak başlayabilir. Gerisi Planım › İnce ayar.",
             "Reels artık süreyle sınırlanır" to "Sosyal medya süren 1 saatse yarısı, 30 dakika. Kaç video ettiği yanında yazar. Ayarlar › Kurallar › Bekleme ekranı.",
             "Gün sonu sade" to "Bir sayı, birkaç cümle, yarın için tek öneri. Ahiret Yolum'da ise o gün bahçende açan çiçekler.",
             "Düzgün çalışmıyor mu?" to "Ayarların en üstünde: eksik izinleri bulur, telefonunun kendi ayarlarını sorar, hata raporu gönderir.",

@@ -455,6 +455,31 @@ class EkranTest : DbTestBase() {
         val a = Robolectric.buildActivity(SmartActivity::class.java).setup(); idle(300); assertTrue(findText(a.get().window.decorView, "Akıllı plan ne işe yarar?  ›") != null); shot(a.get(), "plan_giris")
     }
 
+    /** Dört soruluk kurulum: her şey dolu gelir, başlatana kadar hiçbir şey kaydedilmez */
+    @Test fun kisaPlan() {
+        prepare(); Db.setFlagStr("smartPlan", ""); Db.setFlagStr("smartProfile", ""); Db.setFlagStr("planOto", ""); Db.setFlagStr("uykuAl", ""); Db.setFlag("planTanitim", true); Db.dayStart = -1; KisaHak.hak = 0
+        val old = Apps.cache; val alan = Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }
+        fun e(ad: String, p: String) = AppEntry(ad, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L)
+        val c = Robolectric.buildActivity(SmartActivity::class.java).setup(); val a = c.get()
+        alan.set(Apps, listOf(e("Instagram", "com.instagram.android"), e("YouTube", "com.google.android.youtube"), e("Chrome", "com.android.chrome"), e("WhatsApp", "com.whatsapp"), e("Claude", "com.anthropic.claude"), e("Gmail", "com.google.android.gm")))
+        try {
+            val d = a.window.decorView; idle(400); fun bas(t: String) { val v = findText(d, t) ?: error("yok: $t\n${texts(d)}"); var x: View? = v; while (x != null && !x.hasOnClickListeners()) x = x.parent as? View; x!!.performClick(); idle(350) }
+            fun ileri() { bas("İleri"); idle(300) }
+            fun bekle() { for (i in 0..80) { Thread.sleep(50); idle(60); if (!texts(d).contains("Hazırlanıyor")) break } }
+            ileri(); assertTrue("rol seçilmeden geçilmez", texts(d).contains("Günlerin nasıl geçiyor?")); bas("Çalışıyorum"); assertTrue(texts(d).contains("12:00–13:00") && texts(d).contains("otomatik")); shot(a, "plan_1"); tasma(d)
+            bas("Molan"); shot(a, "plan_1b"); assertTrue(texts(d).contains("+ Mola ekle")); bas("Molan")
+            ileri(); assertTrue(texts(d).contains("Yeni gün")); shot(a, "plan_2"); tasma(d)
+            ileri(); assertTrue(texts(d).contains("17:00–19:00") && texts(d).contains("Yarısı")); shot(a, "plan_3"); tasma(d)
+            ileri(); assertTrue(texts(d).contains("Dengeli · önerilen") && texts(d).contains("Alışarak")); shot(a, "plan_4"); tasma(d)
+            ileri(); assertTrue(texts(d).contains("Chrome") && !texts(d).contains("Hazırlanıyor")); shot(a, "plan_5")
+            assertFalse("başlatana kadar kaydedilmez", Smart.hasProfile); ileri(); bekle(); shot(a, "plan_6"); assertTrue(texts(d), texts(d).contains("Planı başlat") && texts(d).contains("gecede bir kez")); tasma(d); assertFalse(Smart.hasProfile)
+            bas("Planı başlat"); assertTrue(Smart.current != null); val p = Smart.profile
+            assertTrue("cevaplanmasa da tarayıcı, posta ve yapay zekâ açık", p.needed.containsAll(listOf("com.android.chrome", "com.google.android.gm", "com.anthropic.claude"))); assertFalse("com.instagram.android" in p.needed); assertEquals(1, p.breaks.size); assertEquals(12, p.windows); assertEquals(2, Uyku.adim); assertEquals(-1, p.uykuSec); assertEquals(KisaHak.YARISI, KisaHak.hak); assertEquals(-1, Db.dayStart)
+            shot(a, "plan_ev"); assertTrue(texts(d).contains("Uyku alışması · Yarım")); bas("İnce ayar"); shot(a, "plan_ince"); assertTrue(texts(d).contains("otomatik")); tasma(d)
+            bas("Serbest saatlerin"); assertTrue(texts(d).contains("Akşamleyin")); bas("Akşamleyin"); ileri(); bekle(); assertTrue(texts(d).contains("Kaydet")); assertEquals("kaydetmeden değişmez", 12, Smart.profile.windows); bas("Kaydet"); idle(500); assertEquals(4, Smart.profile.windows); assertFalse("serbest" in Db.flagStr("planOto").split(',')); assertTrue("mola" in Db.flagStr("planOto").split(','))
+        } finally { alan.set(Apps, old); Db.setFlagStr("smartPlan", ""); Db.setFlagStr("smartProfile", ""); Db.setFlagStr("planOto", ""); Db.setFlagStr("planBas", ""); Db.setFlagStr("uykuAl", ""); KisaHak.hak = 0; Db.modes.removeAll { Smart.isPlanMode(it.id) }; Db.schedule.clear(); Db.saveModes(); Db.saveSchedule() }
+    }
+
     /** Hareketli anlatım: her kare her anında çizilir, metin ve düğme ekrana sığar */
     @Test fun anlatim() {
         prepare()
@@ -959,8 +984,8 @@ class EkranTest : DbTestBase() {
         alan.set(Apps, listOf(AppEntry("Instagram", ig, android.content.ComponentName(ig, "x"), android.os.Process.myUserHandle(), false, 0L)))
         try {
             val git = p.javaClass.getDeclaredMethod("go", Int::class.javaPrimitiveType).apply { isAccessible = true }
-            git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("Ben Medyacıyım")); assertTrue(!Medya.on)
-            Medya.ac(20, Medya.ilk()); git.invoke(p, 4); idle(300); assertTrue(texts(p.window.decorView).contains("İşini hangisinde yapıyorsun?"))
+            git.invoke(p, 2); idle(300); assertTrue(texts(p.window.decorView).contains("Ben Medyacıyım")); assertTrue(!Medya.on)
+            Medya.ac(20, Medya.ilk()); git.invoke(p, 2); idle(300); assertTrue(texts(p.window.decorView).contains("İşini hangisinde yapıyorsun?"))
             fun sv(v: View): android.widget.ScrollView? = if (v is android.widget.ScrollView) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { sv(v.getChildAt(it)) } else null
             sv(p.window.decorView)!!.let { it.scrollTo(0, 100000) }; idle(300); shot(p, "plan_medyaci")
             val mg = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, ig, null, false)).setup().get(); idle(300); shot(mg, "medya_giris")

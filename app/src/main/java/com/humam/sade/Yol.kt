@@ -146,7 +146,7 @@ object Yol {
 
     private var imsakKey = ""; private var imsakMin = 4 * 60
     /** Bugünün imsak dakikası (günde bir hesaplanır) */
-    fun dayStartMin(c: Calendar = Calendar.getInstance()): Int = Gun.startMin(c)
+    fun dayStartMin(c: Calendar = Calendar.getInstance()): Int = if (Gun.kalkisla()) Gun.imsakMin(c) else Gun.startMin(c)      // namaz kayıtları hep imsakla döner
 
     private fun imsakOld(c: Calendar = Calendar.getInstance()): Int {
         if (!Db.featPrayer || !Db.hasLocation) return 4 * 60

@@ -211,7 +211,7 @@ object Policy {
         if (isSleep(a.mode) && Kapi.isMsg(pkg)) {
             val why = "Uyku saati: mesajlar sabaha kalabilir."
             // Kararlı'da kanallı/videolu olanlar (Telegram) kapalı; WhatsApp gibi saf mesajlaşma kişiler gibi: bekletilir
-            if (Kapi.tempo == 2 && !Kapi.isPureMsg(pkg)) return Decision.Block(why, a.until)
+            if (Uyku.tempo == 2 && !Kapi.isPureMsg(pkg)) return Decision.Block(why, a.until)
             if (!Db.sessionActive(pkg, now)) return Decision.Friction(false, reason = why)
             return Decision.Allow
         }
@@ -263,7 +263,9 @@ object Policy {
         val molada = Vicdan.mola && !a.manual && !isSleep(a.mode) && a.mode.id != Db.PRAYER_MODE && a.mode.id != Db.SILENCE_MODE
         // takip edilebilen tarayıcı planda beklemeden açılır (siteleri ayrı izlenir); eski planın listesinde kalmış olabilir
         val izlenen = pkg in Oturum.URL_BAR && kind == Auto.NONE && Smart.isPlanMode(a.mode.id) && !isSleep(a.mode)
-        if (pkg in a.mode.block && !izlenen && !molada && !(Smart.isPlanMode(a.mode.id) && (pass || Smart.extUntil("mode:$pkg") > now))) {
+        // uykuya alışmanın ilk adımı: kapatmaz, bekletip hatırlatır
+        val alisma = pkg in a.mode.block && !a.manual && Uyku.hatirlatir(a.mode)
+        if (pkg in a.mode.block && !izlenen && !molada && !alisma && !(Smart.isPlanMode(a.mode.id) && (pass || Smart.extUntil("mode:$pkg") > now))) {
             val why = "${a.mode.name} modu. ${untilText(a.until)}".trim()
             // akıllı planın engeli (uyku hariç): acil durumda bekleyerek kısa süre açılabilir
             if (Smart.isPlanMode(a.mode.id) && !a.mode.dnd) return Decision.Friction(false, reason = "$why Plan bu saatte kapalı tutuyor.", over = "mode:$pkg")
@@ -314,10 +316,11 @@ object Policy {
         }
         // akıllı plan sürerken sonradan yüklenen dikkat dağıtıcı: haftalık kontrole kadar bekletmeli
         val unknownToPlan = Smart.isPlanMode(a.mode.id) && kind in Plan.KINDS && pkg !in Smart.profile.needed && !Smart.known(pkg)
-        if (c.friction || (pkg in a.mode.friction && !izlenen) || catFriction || unknownToPlan || (molada && pkg in a.mode.block) || Plansiz.bekler(pkg) || (kind == Auto.NONE && Auto.belirsiz(pkg) && !serbestSaat(now))) {
+        if (c.friction || (pkg in a.mode.friction && !izlenen) || catFriction || unknownToPlan || (molada && pkg in a.mode.block) || alisma || Plansiz.bekler(pkg) || (kind == Auto.NONE && Auto.belirsiz(pkg) && !serbestSaat(now))) {
             val end = Db.sessionEnd(pkg)
-            if (Db.sessionGone(pkg, now)) return Decision.Friction(expired = false)
-            if (!Db.sessionActive(pkg, now)) return Decision.Friction(expired = end > 0 && now - end < 30 * 60_000)
+            val neden = if (alisma) "Uyku saatindesin. Şimdilik kapatmıyorum, yalnız hatırlatıyorum." else null
+            if (Db.sessionGone(pkg, now)) return Decision.Friction(expired = false, reason = neden)
+            if (!Db.sessionActive(pkg, now)) return Decision.Friction(expired = end > 0 && now - end < 30 * 60_000, reason = neden)
         }
         return Decision.Allow
     }

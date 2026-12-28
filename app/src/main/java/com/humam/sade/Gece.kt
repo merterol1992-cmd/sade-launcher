@@ -12,7 +12,7 @@ import android.content.Context
  * Bir gece, uykunun bitiş saatiyle tanınır: gece yarısı ya da gün dönümü geçince haklar yenilenmez.
  */
 object Gece {
-    private fun t(vararg v: Int) = v[Kapi.tempo.coerceIn(0, 2)]
+    private fun t(vararg v: Int) = v[Uyku.tempo.coerceIn(0, 2)]
     /** Medyacı: gecelik toplam ve bunun içinde en çok Reels (dk) */
     val medyaDk: Int get() = t(20, 15, 10)
     val reelsDk: Int get() = t(10, 10, 5)

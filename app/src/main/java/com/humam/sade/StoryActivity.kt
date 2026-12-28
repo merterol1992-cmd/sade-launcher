@@ -37,8 +37,7 @@ class StoryActivity : BaseActivity() {
         off = intent.getIntExtra(OFF, -1).takeIf { it >= 0 } ?: run {
             // gün içinde açınca dünün (tamamlanmış günün) hikâyesi; hikâye saatinden sonra bugünün
             val c = java.util.Calendar.getInstance(); val m = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
-            val st = Koc.storyMin()
-            if (m >= st - 60 || m < Gun.startMin()) 0 else 1
+            if (Koc.kapanis(m)) 0 else 1
         }
         runCatching { build() }
         if (slides.isEmpty()) slides += Slide(Look.SWATCH[1].second, "BUGÜN", "Henüz veri yok", "Kullanım erişimi izni açıkken gün boyunca veriler birikir.")
@@ -127,7 +126,7 @@ class StoryActivity : BaseActivity() {
         val cancels = log.optInt("cancel")
         val saved = cancels * (if (log.optInt("open") > 0) (log.optInt("min") / log.optInt("open")).coerceIn(2, 30) else 5)
         val tries = log.optInt("blockTry"); val earn = log.optInt("earn"); val acil = log.optInt("acil")
-        val yk = Yol.dayKey(off)
+        val yk = Gun.key(off)
         val o = Yol.day(yk)
         val bugun = if (off == 0) "Bugün" else "Dün"
 
@@ -324,7 +323,7 @@ class StoryActivity : BaseActivity() {
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) }) }
             fun bag(t: String, f: () -> Unit) = col.addView(label(t, 16f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48); setOnClickListener { buzz(); f() } }, LinearLayout.LayoutParams(-1, -2))
             col.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
-            val g = Yol.day(Yol.dayKey(off)); val eksik = if (Db.featYol && Yol.on("namaz")) (0..4).count { Ahiret.vakitOn(it) && !g.optBoolean("m$it") && !g.optBoolean("f$it") && !g.optBoolean("q$it") } else 0
+            val g = Yol.day(Gun.key(off)); val eksik = if (Db.featYol && Yol.on("namaz")) (0..4).count { Ahiret.vakitOn(it) && !g.optBoolean("m$it") && !g.optBoolean("f$it") && !g.optBoolean("q$it") } else 0
             if (eksik > 0 && off == 1) slides.indexOfFirst { it.kicker == "NAMAZ" }.takeIf { it > 0 }?.let { n -> bag("$eksik vakit namaz işaretlenmedi  ›") { show(n) } }
             if (Db.featYol && off == 0) bag("Bahçem bugün  ›") { Avlu.ac(this, "gunsonu") }
             if (slides.size > 1) bag("Ayrıntılar  ›") { show(1) }

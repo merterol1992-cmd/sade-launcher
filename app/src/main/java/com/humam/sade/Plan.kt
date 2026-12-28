@@ -80,6 +80,7 @@ object Plan {
             if (Smart.current != null && !Db.flag("neededFix1")) { Db.setFlag("neededFix1", true); runCatching { Apps.load(app); Smart.rebuild(app) } }
             runCatching { Smart.periodTick(app) }
             runCatching { Smart.shiftTick(app) }
+            runCatching { Uyku.tik(app) }
             runCatching { Smart.weeklyIfDue(app) }
         }.start()
     }

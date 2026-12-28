@@ -13,22 +13,27 @@ object Gun {
     /** -1 = imsakla; diğerleri gece yarısından dakika */
     val OPTIONS = listOf(-1 to "İmsakla (sabah namazı vaktiyle)", 0 to "Gece yarısı (00:00)", 180 to "Gece 03:00", 240 to "Gece 04:00", 300 to "Sabah 05:00")
 
-    fun label(v: Int = Db.dayStart): String = OPTIONS.firstOrNull { it.first == v }?.second ?: PrayerTimes.hhmm(v)
+    fun label(v: Int = Db.dayStart): String = OPTIONS.firstOrNull { it.first == v }?.second ?: "Kalkışınla (${PrayerTimes.hhmm(v)})"
 
     private val fmt = SimpleDateFormat("yyyyMMdd", Locale.US)
-    private var imsakKey = ""; private var imsakMin = 4 * 60
+    private var imsakKey = ""; private var imsakDk = 4 * 60
 
     /** Bugünün başlangıcı: gece yarısından dakika */
     fun startMin(c: Calendar = Calendar.getInstance()): Int {
         val s = Db.dayStart
-        if (s >= 0) return s.coerceIn(0, 6 * 60)
+        if (s >= 0) return s.coerceIn(0, 18 * 60)
+        return imsakMin(c)
+    }
+    /** Sabah yatıp gündüz uyuyan: günü kendi kalkışıyla başlar ([OPTIONS] dışındaki saatler) */
+    fun kalkisla(): Boolean = Db.dayStart > 6 * 60
+    fun imsakMin(c: Calendar = Calendar.getInstance()): Int {
         if (!Db.featPrayer || !Db.hasLocation) return 4 * 60
         val k = fmt.format(c.time) + Db.lat + Db.lon + Db.offsetsText
         if (k != imsakKey) {
-            imsakMin = runCatching { PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)[0] }.getOrDefault(4 * 60).coerceIn(2 * 60, 7 * 60)
+            imsakDk = runCatching { PrayerTimes.compute(c, Db.lat, Db.lon, Db.offsets)[0] }.getOrDefault(4 * 60).coerceIn(2 * 60, 7 * 60)
             imsakKey = k
         }
-        return imsakMin
+        return imsakDk
     }
 
     /** Mantıksal günün tarihi (gün başlamadan önceki gece saatleri önceki güne aittir) */

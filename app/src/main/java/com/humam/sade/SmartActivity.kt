@@ -19,11 +19,13 @@ import org.json.JSONObject
 
 /**
  * Akıllı planlama ekranı.
- *  Kurulum: giriş → sorular → gerekli uygulamalar → analiz → değerlendirme → tedavi planı → başlat
- *  Plan varken: Planım (değerlendirme + takvim + haklar) · haftalık kontrol · soruları yeniden yanıtla · durdur
+ *  Kurulum: dört soru (günün, uykun, süren, hızın) → gerekli uygulamalar → günün böyle olacak → başlat.
+ *  Sorulmayan her şey kendiliğinden doldurulur ve satırında yazar; dokunan değiştirir. Boş bırakılan ayar hiçbir şeyi gizlice kapatmaz.
+ *  Plan varken: Planım (değerlendirme + takvim + haklar) · haftalık kontrol · soruları yeniden yanıtla · ince ayar · durdur
  */
 class SmartActivity : BaseActivity() {
 
+    companion object { const val INCE = "ince" }
     private lateinit var root: LinearLayout
     private lateinit var progress: LinearLayout
     private lateinit var stepTv: TextView
@@ -66,7 +68,7 @@ class SmartActivity : BaseActivity() {
         root.addView(foot)
         setContentView(root)
 
-        if (Smart.current != null) showHome() else {
+        if (Smart.current != null) { showHome(); if (intent.getStringExtra(INCE) == "mola") homeSub { pInce() } } else {
             startSetup(fresh = true)
             // ilk kez: sorulardan önce ne işe yaradığını anlatan kareler (✕ ile geçilir)
             if (!Db.flag("planTanitim")) { Db.setFlag("planTanitim", true); AnlatimActivity.open(this, "plan") }
@@ -85,24 +87,10 @@ class SmartActivity : BaseActivity() {
         if (fresh && !Smart.hasProfile) prof.role = -1
         prof.days = IntArray(3) { Db.catDaysPending(Smart.DAY_CATS[it]) ?: Db.catDays(Smart.DAY_CATS[it]) }
         pages.clear()
-        pages += { pIntro() }
-        pages += { pRole() }
-        pages += { pWork() }
-        pages += { pDay() }
-        pages += { pSocial() }
-        pages += { pGoals() }
-        pages += { pTempo() }
-        pages += { pAI() }
-        pages += { pTrigger() }
-        pages += { pBed() }
-        if (Auto.telegramInstalled().isNotEmpty()) pages += { pTelegram() }
-        pages += { pNeeded() }
-        pages += { pAnalyze() }
-        pages += { pDiagnosis(plan!!) }
-        pages += { pTreatment(plan!!) }
-        pages += { pStart() }
-        // uygulama listesi için ön analiz
-        Thread { val a = runCatching { Smart.analyze(applicationContext, prof) }.getOrNull(); runOnUiThread { analysis = a; if (idx == 8) render() } }.start()
+        acik = ""; analysis = null; otoYukle(); otoYaz()
+        pages += { pDuzen() }; pages += { pUyku() }; pages += { pSure() }; pages += { pTempo() }; pages += { pGerekli() }; pages += { pGun() }
+        // süreler ve uygulama listesi için ön analiz
+        Thread { val a = runCatching { Smart.analyze(applicationContext, prof) }.getOrNull(); runOnUiThread { analysis = a; if (!homeMode && !isFinishing && idx in 2..4) render() } }.start()
         go(0)
     }
 
@@ -125,12 +113,9 @@ class SmartActivity : BaseActivity() {
     private fun go(i: Int) {
         if (pages.isEmpty()) return
         if (i < 0) { if (homeMode) finish() else if (Smart.current != null) showHome() else finish(); return }
-        // koşullu sayfa: iş/okul yoksa iş sayfasını atla
-        var t = i
-        if (!weekly && t == 2 && !prof.hasWork) t = if (i > idx) 3 else 1
-        if (!weekly && t == 7 && Smart.aiApps().isEmpty()) t = if (i > idx) 8 else 6
-        if (t >= pages.size) { finish(); return }
-        idx = t
+        if (i >= pages.size) { finish(); return }
+        if (i != idx) acik = if (!weekly && pages.size == 2 && acik == "gerekli") acik else ""
+        idx = i
         render()
     }
 
@@ -166,37 +151,162 @@ class SmartActivity : BaseActivity() {
 
     // ================================================================ kurulum sayfaları
 
-    private fun pIntro() {
-        step("Akıllı planlama")
-        backBtn.visibility = View.INVISIBLE
-        nextBtn.text = "Başlayalım"
-        h1("Önce seni tanıyalım.")
-        body.addView(label("Akıllı plan ne işe yarar?  ›", 16f, Look.accent).apply { setPadding(0, dp(10), 0, 0); setOnClickListener { buzz(); AnlatimActivity.open(this@SmartActivity, "plan") } })
-        p("Telefon alışkanlığı bir anda değil, anlaşılarak değişir. Bu yüzden önce birkaç soru, sonra kullanım verine bakış, sonra sana özel bir plan.")
-        space(18)
-        listOf(
-            "1" to "Sorular|Günün nasıl geçiyor, telefonu ne zaman kullanmak istiyorsun.",
-            "2" to "Analiz|Son 60 güne kadar hangi uygulama, hangi saatte, kaç kez, ne kadar.",
-            "3" to "Değerlendirme|Alışkanlığın nerede: kontrol dürtüsü mü, takılma mı, gece mi.",
-            "4" to "Tedavi planı|Sana özel modlar, haftalık takvim ve kademeli haklar. Her hafta yeniden ayarlanır."
-        ).forEach { (n, t) -> numbered(n, t.substringBefore('|'), t.substringAfter('|')) }
-        space(10)
-        if (!Usage.granted(this)) note("Kullanım erişimi izni kapalı: analiz yapılamaz, plan yalnızca cevaplarına göre kurulur. İzin: Ayarlar › Kurulum ve izinler.", Look.accent)
-        else note("Veriler telefonundan çıkmaz.", Look.gray)
+    // ---------------------------------------------------------------- kendiliğinden doldurulanlar
+
+    /** Kişinin elle değiştirmediği ayarlar: cevaplarla birlikte yeniden hesaplanır, satırında "otomatik" yazar */
+    private val oto = HashSet<String>()
+    private fun elle(k: String) { oto -= k }
+    private fun otoYukle() { oto.clear(); if (!Smart.hasProfile) oto += OTO else oto += Db.flagStr("planOto").split(',').filter { it in OTO } }
+    private val OTO = setOf("mola", "serbest", "video", "oyun", "gun", "gunbas", "yz", "gerekli")
+    private fun otoYaz() {
+        val gunduz = prof.hasWork && prof.shift == 0 && prof.workStart < prof.workEnd
+        if ("mola" in oto) { prof.breaks.clear(); if (gunduz && prof.workStart <= 11 * 60 && prof.workEnd >= 14 * 60) prof.breaks += intArrayOf(12 * 60, 13 * 60); prof.brSet = true }
+        if ("serbest" in oto) { prof.winT.fill(-1); prof.windows = if (!prof.hasWork) 2 or 8 else if (prof.shift == 0) 4 or 8 else 8 }
+        if ("yz" in oto) prof.needed += Smart.aiApps()
+        if ("gerekli" in oto) prof.needed += guvenli()
+        // sabah yatıp gündüz uyuyanın günü kalkışıyla başlasın: haklar yatmadan yenilenmesin. Vardiyalıda kalkış her gün değişir
+        if ("gunbas" in oto) prof.gunBas = if (sabahci()) prof.wake else if (Gun.kalkisla()) -1 else null
+        else if (Gun.kalkisla() && prof.gunBas == null && Db.dayStart != prof.wake) prof.gunBas = if (sabahci()) prof.wake else -1
+    }
+    private fun sabahci() = prof.shift != 2 && prof.sleep in 5 * 60..14 * 60 && prof.wake in 9 * 60..18 * 60 && prof.wake > prof.sleep
+    /** Cevaplanmasa da kapanmaması gerekenler: tarayıcı, posta, belge ve ders uygulamaları (sosyal medya, video ve oyun değil) */
+    private fun guvenli(): Set<String> { val kurulu = Apps.cache.map { it.pkg }.toSet(); return WORK_APPS.filter { it in kurulu && Auto.kindOf(it) !in intArrayOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME) }.toSet() }
+
+    /** Açık duran satır */
+    private var acik = ""
+    /** Dolu gelen ayar: değeri yazar, dokununca altında açılır */
+    private fun otoSatir(k: String, ad: String, deger: String, duzen: () -> Unit) {
+        body.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(12), dp(14), dp(12)); background = cardBg(14); minimumHeight = dp(56)
+            addView(LinearLayout(this@SmartActivity).apply { orientation = LinearLayout.VERTICAL; addView(label(ad, 13f, Look.gray)); addView(label(deger, 16f).apply { setPadding(0, dp(2), 0, 0) }) }, LinearLayout.LayoutParams(0, W, 1f))
+            addView(label(if (acik == k) "Kapat" else if (k in oto) "otomatik  ›" else "Değiştir  ›", 13f, if (k in oto && acik != k) Look.gray else Look.accent))
+            setOnClickListener { buzz(); acik = if (acik == k) "" else k; render() } }, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) })
+        if (acik == k) { space(6); duzen(); space(14) }
+    }
+    private fun sure(m: Int) = if (m >= 60 && m % 60 == 0) "${m / 60} sa" else Smart.dur(m)
+    private fun aralik(l: List<IntArray>) = l.joinToString(", ") { "${Smart.hh(it[0])}–${Smart.hh(it[1])}" }
+
+    private fun molaDeger() = if (prof.breaks.isEmpty()) "Yok" else aralik(prof.breaks) + if (prof.windows and 2 != 0) " · sosyal medya serbest" else ""
+    private fun molaDuzen() {
+        note("Öğle arası, çay molası, teneffüs… Mola saatleri ${prof.workName().lowercase(java.util.Locale("tr"))} saatinden sayılmaz.", Look.gray)
+        prof.breaks.forEachIndexed { i, b ->
+            rangeRow("${i + 1}. mola", b[0], b[1], { elle("mola"); b[0] = it; render() }, { elle("mola"); b[1] = it; render() }) { elle("mola"); prof.breaks.removeAt(i); render() }
+        }
+        val br = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
+        if (prof.breaks.size < 3) br.addView(chip("+ Mola ekle", false) {
+            elle("mola"); val last = prof.breaks.lastOrNull()
+            val st = if (last != null) minOf(last[1] + 120, prof.workEnd - 30) else 12 * 60
+            prof.breaks += intArrayOf(st, st + 15); render()
+        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6) })
+        br.addView(chip("Molam yok / belli değil", prof.breaks.isEmpty()) { elle("mola"); prof.breaks.clear(); render() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        body.addView(br)
+        if (prof.breaks.isNotEmpty()) {
+            space(8)
+            option("Molalarımda sosyal medya serbest olsun", "Günlük hak yine geçerli", prof.windows and 2 != 0, multi = true) { elle("mola"); elle("serbest"); prof.windows = prof.windows xor 2; render() }
+        }
+        if (molaBozuk()) note("Bir mola ${Smart.hh(prof.workStart)}–${Smart.hh(prof.workEnd)} arasında değil ya da bitişi başlangıcından önce. Kontrol et.", Look.amber)
+    }
+    // gece yarısını geçen iş saatinde de doğru: mola iş saatinin içinde mi
+    private fun molaBozuk(): Boolean { fun ic(m: Int): Boolean { val s = prof.workStart; val e = prof.workEnd; return if (s <= e) m in s..e else (m >= s || m <= e) }
+        return prof.shift != 2 && prof.hasWork && prof.breaks.any { it[1] == it[0] || !ic(it[0]) || !ic(it[1]) || (prof.workStart <= prof.workEnd && it[1] < it[0]) } }
+
+    private fun serbestDeger(): String = (0..3).filter { prof.windows and (1 shl it) != 0 }.flatMap { prof.windowRanges(it, prof.hasWork) }.sortedBy { it[0] }.let { if (it.isEmpty()) "Seçmedin; plan kullanımına göre belirler" else aralik(it) }
+    private fun serbestDuzen() {
+        note("Seçtiğin saatler serbest kalır, günlük hak yine geçerli. ${prof.workName().ifEmpty { "İş" }} saatine, yatmadan önceki 1 saate ve uyanınca ilk 15 dakikaya taşan kısım kırpılır.", Look.gray)
+        Smart.WINDOWS.forEachIndexed { i, w ->
+            val on = prof.windows and (1 shl i) != 0
+            val workDay = prof.hasWork
+            val rs = prof.windowRanges(i, workDay)
+            val sub = when {
+                i == 1 && workDay && prof.breaks.isNotEmpty() -> "Molaların: " + rs.joinToString(", ") { "${Smart.hh(it[0])}–${Smart.hh(it[1])}" } + ""
+                i == 1 && workDay && rs.isEmpty() -> "${prof.workName()} günlerinde molan yok dedin; yalnız tatil günleri ${Smart.hh(12 * 60 + 15)}–${Smart.hh(13 * 60 + 30)}"
+                i == 2 && workDay -> "${prof.workName()} bitince, ${Smart.hh(rs[0][0])}–${Smart.hh(rs[0][1])}"
+                else -> rs.firstOrNull()?.let { "${Smart.hh(it[0])}–${Smart.hh(it[1])}" }
+            }
+            option(w, sub, on, multi = true) { elle("serbest"); prof.windows = prof.windows xor (1 shl i); render() }
+            val cut = if (on) Smart.clipped(prof, i) else 0
+            if (cut > 0) note("Bu saatin $cut dk'sı ${prof.workName().lowercase(java.util.Locale("tr")).ifEmpty { "plan" }} saatine, yatmadan önceki 1 saate ya da uykuya denk geliyor; o kısım serbest olmaz.", Look.amber)
+            // seçiliyse saatini kişi belirler (moladan gelen öğle hariç)
+            if (on && !(i == 1 && workDay && prof.brSet)) {
+                val r = rs.firstOrNull() ?: intArrayOf(12 * 60, 13 * 60)
+                rangeRow("Saat", r[0], r[1], { elle("serbest"); prof.winT[i * 2] = it; if (prof.winT[i * 2 + 1] < 0) prof.winT[i * 2 + 1] = r[1]; render() },
+                    { elle("serbest"); prof.winT[i * 2 + 1] = it; if (prof.winT[i * 2] < 0) prof.winT[i * 2] = r[0]; render() }, null)
+            }
+        }
     }
 
-    private fun pRole() {
-        step("Soru 1 · Günün")
+    private fun videoDeger(): String { val h = kvSec ?: KisaHak.hak; return if (h <= 0) "Sınırsız" else (if (h == KisaHak.YARISI) "Yarısı · " else if (h == KisaHak.UCTEBIR) "Üçte biri · " else "") + KisaHak.yazi(h, prof.socialMin) }
+    private fun videoDuzen() {
+            // ilk kurulumda yarısı seçili gelir; kişi değiştirebilir, plan başlayınca uygulanır
+            if (kvSec == null && !KisaHak.on && Smart.current == null && !Db.pinOn) kvSec = KisaHak.YARISI
+            val h = kvSec ?: KisaHak.hak
+            val sec = listOf(KisaHak.YARISI to "Yarısı", KisaHak.UCTEBIR to "Üçte biri", 0 to "Sınırsız")
+            val kr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((v, ad) in sec) kr.addView(chip(ad, h == v) { if (kvSec != null) { elle("video"); kvSec = v; render() } else KisaHak.kur(this, v) { render() } }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+            body.addView(kr)
+            val o = KisaHak.olcum()
+            note((if (h > 0) "Kısa video ${KisaHak.yazi(h, prof.socialMin)}. " + (if (h >= KisaHak.ORAN) "Sosyal medya süren azaldıkça bu da azalır. " else "") else "") + if (o.gun >= 3) KisaHak.olcumYazi(o) else "", Look.gray)
+    }
+
+    private fun oyunDeger() = sure(if (prof.gameMin > 0) prof.gameMin else Plan.target(Auto.GAME))
+    private fun oyunDuzen() {
+            val gr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val gm = if (prof.gameMin > 0) prof.gameMin else Plan.target(Auto.GAME)
+            Smart.AMOUNTS.forEach { m ->
+                gr.addView(chip(if (m >= 60) "${m / 60} sa" + (if (m % 60 > 0) " ${m % 60}" else "") else "$m dk", gm == m) { elle("oyun"); prof.gameMin = m; render() },
+                    LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+            }
+            body.addView(gr)
+    }
+
+    private fun gunDeger(): String { val d = prof.days ?: return "Her gün"; return Smart.DAY_CATS.withIndex().filter { (i, k) -> kurulu(k) && d[i] != 127 }.joinToString(" · ") { (i, k) -> "${Auto.kindName(k)}: ${Veli.daysText(d[i])}" }.ifEmpty { "Her gün" } }
+    private fun kurulu(k: Int) = Apps.cache.any { Auto.kindOf(it.pkg) == k }
+    private fun gunDuzen() {
+        val d = prof.days ?: return; val has = Smart.DAY_CATS.map { kurulu(it) }
+            Smart.DAY_CATS.forEachIndexed { i, k ->
+                if (!has[i]) return@forEachIndexed
+                body.addView(label(Auto.kindName(k), 15f).apply { setPadding(0, dp(10), 0, 0) })
+                body.addView(dayChips(d[i]) { elle("gun"); d[i] = it })
+            }
+        note("Seçmediğin günde o tür hiç açılmaz. Gün eklemek bir gevşetmedir: plan kuruluysa 24 saat sonra geçerli olur.", Look.gray)
+    }
+
+    private fun gunBasDeger() = Gun.label(prof.gunBas ?: Db.dayStart)
+    private fun gunBasDuzen() {
+        note("Günlük haklar ve görevler bu saatte yenilenir. Namaz kayıtları her zaman imsakla döner.", Look.gray)
+        val l = Gun.OPTIONS + if (sabahci()) listOf(prof.wake to "Kalkışımla (${Smart.hh(prof.wake)})") else emptyList()
+        for ((v, t) in l) option(t, null, (prof.gunBas ?: Db.dayStart) == v) { elle("gunbas"); prof.gunBas = v; render() }
+    }
+
+    private fun yzDeger(): String { val ai = Smart.aiApps(); return if (ai.all { it in prof.needed }) "İş ve ders için, kısıtsız" else if (Db.flagInt("smartAi") == 1) "Hem iş hem sohbet" else "Diğerleri gibi kısıtlı" }
+    private fun yzDuzen() {
+        val ai = Smart.aiApps()
+        val all = ai.isNotEmpty() && ai.all { it in prof.needed }
+        val cur = Db.flagInt("smartAi")
+        val opts = listOf(
+            "İş / ders aracım" to "Kısıt yok; uykuda yalnızca bekleme. Kullanım ölçülür.",
+            "Hem iş hem sohbet" to "Yoğun saatte bekleme, günlük hak kademeli. Hak dolunca bekleyip ek süre alabilirsin.",
+            "Pek kullanmıyorum" to "Diğer dikkat dağıtıcılar gibi.")
+        opts.forEachIndexed { i, (t, d) ->
+            option(t, d, if (i == 0) all else cur == i && !all) {
+                elle("yz"); Db.setFlagInt("smartAi", i)
+                if (i == 0) prof.needed.addAll(ai) else prof.needed.removeAll(ai.toSet())
+                render()
+            }
+        }
+        }
+
+    // ================================================================ dört soru
+
+    private fun pDuzen() {
+        step("1 / 4 · Günün")
+        if (Smart.current == null) backBtn.visibility = View.INVISIBLE
         h1("Günlerin nasıl geçiyor?")
-        setNext(prof.role >= 0)
-        Smart.ROLES.forEachIndexed { i, r -> option(r, null, prof.role == i) { prof.role = i; render() } }
-    }
-
-    private fun pWork() {
-        step("Soru 2 · ${prof.workName()}")
-        h1("${prof.workName()} hangi günler, hangi saatler?")
-        p("Bu saatlerde dikkat dağıtıcılar ilk hafta bekletmeli, sonra kapalı olur.")
-        space(8)
+        body.addView(label("Akıllı plan ne işe yarar?  ›", 15f, Look.accent).apply { setPadding(0, dp(8), 0, dp(2)); setOnClickListener { buzz(); AnlatimActivity.open(this@SmartActivity, "plan") } })
+        Smart.ROLES.forEachIndexed { i, r -> option(r, null, prof.role == i) { if (prof.role != i) { prof.role = i; if (i == 0 || i == 3) { prof.shift = 0; if (prof.workStart > prof.workEnd) { prof.workStart = 8 * 60 + 30; prof.workEnd = 15 * 60 + 30 } }
+            if (!Smart.hasProfile) prof.workEnd = if (i == 0) 15 * 60 + 30 else maxOf(prof.workEnd, 17 * 60); otoYaz() }; render() } }
+        if (prof.role < 0) { setNext(false); return }
+        if (!prof.hasWork) { note("Belli bir iş ya da okul saatin yok; plan yalnız uykuna ve seçtiğin süreye göre kurulur.", Look.gray); return }
+        space(18); label2("${prof.workName()} hangi günler, hangi saatler?")
         // çalışma düzeni: gece çalışan ve vardiyalı için uyku kuralları kişinin kendi uykusuna göre işler
         if (prof.role == 1 || prof.role == 2) {
             label2("Çalışma düzenin")
@@ -213,7 +323,7 @@ class SmartActivity : BaseActivity() {
                             prof.shifts += intArrayOf(0, 8 * 60, 9 * 60 + 30, 16 * 60)
                         }
                     }
-                    render()
+                    otoYaz(); render()
                 }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
             }
             body.addView(sr)
@@ -228,115 +338,70 @@ class SmartActivity : BaseActivity() {
         }
         body.addView(days)
         space(14)
-        rangeRow("Saatler", prof.workStart, prof.workEnd, { prof.workStart = it; render() }, { prof.workEnd = it; render() }, null)
-        // molalar: öğle arası herkeste aynı saatte değil
-        space(22)
-        label2("Arada molan var mı?")
-        note("Öğle arası, çay molası, teneffüs… Mola saatleri ${prof.workName().lowercase(java.util.Locale("tr"))} saatinden sayılmaz; istersen sosyal medya da o saatlerde serbest olur.", Look.gray)
-        if (!prof.brSet && prof.breaks.isEmpty()) { prof.breaks += intArrayOf(12 * 60, 13 * 60); prof.brSet = true }
-        prof.breaks.forEachIndexed { i, b ->
-            rangeRow("${i + 1}. mola", b[0], b[1], { b[0] = it; render() }, { b[1] = it; render() }) { prof.breaks.removeAt(i); render() }
-        }
-        val br = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
-        if (prof.breaks.size < 3) br.addView(chip("+ Mola ekle", false) {
-            val last = prof.breaks.lastOrNull()
-            val st = if (last != null) minOf(last[1] + 120, prof.workEnd - 30) else 12 * 60
-            prof.breaks += intArrayOf(st, st + 15); render()
-        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(6) })
-        br.addView(chip("Molam yok / belli değil", prof.breaks.isEmpty()) { prof.breaks.clear(); render() }, LinearLayout.LayoutParams(0, dp(44), 1f))
-        body.addView(br)
-        if (prof.breaks.isNotEmpty()) {
-            space(8)
-            option("Molalarımda sosyal medya serbest olsun", "Günlük hak yine geçerli", prof.windows and 2 != 0, multi = true) { prof.windows = prof.windows xor 2; render() }
-        }
-        // gece yarısını geçen iş saatinde de doğru: mola iş saatinin içinde mi
-        fun inWork(m: Int): Boolean { val s = prof.workStart; val e = prof.workEnd; return if (s <= e) m in s..e else (m >= s || m <= e) }
-        val bad = prof.breaks.any { it[1] == it[0] || !inWork(it[0]) || !inWork(it[1]) || (prof.workStart <= prof.workEnd && it[1] < it[0]) }
-        if (bad) note("Bir mola ${Smart.hh(prof.workStart)}–${Smart.hh(prof.workEnd)} arasında değil ya da bitişi başlangıcından önce. Kontrol et.", Look.amber)
-        setNext(prof.workDays != 0 && !bad)
+        rangeRow("Saatler", prof.workStart, prof.workEnd, { prof.workStart = it; otoYaz(); render() }, { prof.workEnd = it; otoYaz(); render() }, null)
+        otoSatir("mola", "Molan", molaDeger()) { molaDuzen() }
+        setNext(prof.workDays != 0 && !molaBozuk())
     }
 
-    private fun pDay() {
-        step("Soru 3 · Uyku")
-        h1("Ne zaman kalkıp ne zaman yatıyorsun?")
-        p("Yatma saatinden kalkışa kadar telefon kapalı; yatmadan önceki bir saat ve uyandıktan sonraki ilk saat ayrı ele alınır.")
-        space(8)
+    private fun pUyku() {
+        step("2 / 4 · Uykun")
+        h1("Ne zaman yatıp kalkıyorsun?")
         if (prof.shift == 2 && prof.hasWork) note("Vardiyalısın: buradaki saatler izin günlerin için. Çalıştığın günlerde her vardiyanın kendi uyku saati geçerli.", Look.accent)
-        rangeRow("Uyku", prof.sleep, prof.wake, { prof.sleep = it; render() }, { prof.wake = it; render() }, null)
+        else p("Şu anki gerçek saatini yaz; sonra birlikte düzeltiriz.")
+        space(8)
+        rangeRow("Uyku", prof.sleep, prof.wake, { prof.sleep = it; if (!Uyku.gec(it)) prof.yatisHedef = -1; otoYaz(); render() }, { prof.wake = it; otoYaz(); render() }, null)
         // sınırlar: kişi istediği saati seçer ama plan anlamsız ya da zararlı bir düzen kurmaz
         val len = Smart.sleepLen(prof)
         val h = "${len / 60} sa" + if (len % 60 > 0) " ${len % 60} dk" else ""
         when {
-            len < 4 * 60 -> note("Uyku $h görünüyor. Kalkış ve yatışı karıştırmış olabilirsin: kalkış sabah uyandığın, yatış gece yattığın saat. Bu düzenle plan kurulmaz.", Look.amber)
-            len < 6 * 60 + 30 -> note("Uyku $h. Yetişkine 7–9 saat önerilir; düzenli kısa uyku dikkati ve iradeyi zayıflatır, telefona uzanmayı artırır. Teheccüd için erken kalkıyorsan öğle uykusuyla (kaylûle) tamamla. Plan bu saatlerle kurulur.", Look.amber)
+            len < 4 * 60 -> note("Uyku $h görünüyor. Kalkış ve yatışı karıştırmış olabilirsin: kalkış uyandığın, yatış yattığın saat. Bu düzenle plan kurulmaz.", Look.amber)
+            len < 6 * 60 + 30 -> note("Uyku $h. Yetişkine 7–9 saat önerilir. Teheccüd için erken kalkıyorsan öğle uykusuyla (kaylûle) tamamla.", Look.amber)
             len > 11 * 60 -> note("Uyku $h görünüyor; saatleri kontrol et.", Look.amber)
-            else -> note("Uyku $h. Yatmadan önceki 1 saat ve uyandıktan sonraki ilk 15 dk hiçbir zaman serbest saat olmaz.", Look.gray)
+            else -> note("Uyku $h.", Look.gray)
         }
+        if (Uyku.gec(prof.sleep) && prof.shift != 2) {
+            space(16); label2("Daha erken yatmak ister misin?")
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((v, ad) in listOf(-1 to "Böyle kalsın", 23 * 60 + 30 to "23.30", 23 * 60 to "23.00", 22 * 60 + 30 to "22.30")) r.addView(chip(ad, prof.yatisHedef == v) { prof.yatisHedef = v; render() }, LinearLayout.LayoutParams(0, dp(48), if (v < 0) 1.7f else 1f).apply { rightMargin = dp(4) })
+            body.addView(r)
+            if (prof.yatisHedef >= 0) note("Birden değil: yatışın her hafta 15–30 dk öne gelir. Zor geçen haftada yerinde kalır.", Look.gray)
+        }
+        otoSatir("gunbas", "Yeni gün", gunBasDeger()) { gunBasDuzen() }
+        val ds = (prof.gunBas ?: Db.dayStart).let { if (it >= 0) it else Gun.imsakMin() }
+        if (prof.shift != 2 && prof.sleep < 14 * 60 && prof.sleep > ds && prof.wake > prof.sleep) note("Yatışın (${Smart.hh(prof.sleep)}) yeni günün başlangıcından (${Smart.hh(ds)}) sonra: haklar sen daha yatmadan yenilenir.", Look.amber)
         setNext(len >= 4 * 60)
-        space(18)
-        label2("Yeni gün ne zaman başlasın?")
-        note("Günlük haklar, Bugün'ün işleri, Ahiret Yolu kayıtları ve kilitler bu saatte yenilenir. Geç yatıyorsan gece yarısında her şeyin sıfırlanıp yeni günün kilitlerinin başlaması gerekmez.", Look.gray)
-        for ((v, t) in Gun.OPTIONS) option(t, null, Db.dayStart == v) { Db.dayStart = v; FocusService.poke(); render() }
-        // yatış yeni günün başlangıcından sonraysa, gece kullanımı ertesi güne yazılır ve haklar yatmadan yenilenir
-        val ds = if (Db.dayStart >= 0) Db.dayStart else Gun.startMin()
-        if (prof.sleep < 12 * 60 && prof.sleep > ds)
-            note("Yatışın (${Smart.hh(prof.sleep)}) yeni günün başlangıcından (${Smart.hh(ds)}) sonra: haklar sen daha yatmadan yenilenir. Gün başlangıcını yatışından sonraya al.", Look.amber)
     }
+
+    /** Ölçülen günlük sosyal medya (dk); kayıt azsa null */
+    private fun olculen(): Int? = analysis?.takeIf { it.days >= 5 }?.apps?.filter { Auto.kindOf(it.pkg) == Auto.SOCIAL }?.sumOf { it.avg }
 
     /** İlk kurulumda kısa video payı: plan başlatılınca yazılır (yarıda bırakılırsa hiçbir şey değişmez) */
     private var kvSec: Int? = null
 
-    private fun pSocial() {
-        step("Soru 4 · Senin saatin")
-        h1("Sosyal medyayı ne zaman kullanmak istersin?")
-        p("Seçtiğin saatler serbest kalır (günlük hak yine geçerli). Hiç seçmezsen plan veriye göre karar verir. ${prof.workName().ifEmpty { "İş" }} saatini, yatmadan önceki 1 saati ve uyanınca ilk 15 dk'yı serbest yapamazsın; oraya taşan kısım kırpılır.")
-        space(6)
-        Smart.WINDOWS.forEachIndexed { i, w ->
-            val on = prof.windows and (1 shl i) != 0
-            val workDay = prof.hasWork
-            val rs = prof.windowRanges(i, workDay)
-            val sub = when {
-                i == 1 && workDay && prof.breaks.isNotEmpty() -> "Molaların: " + rs.joinToString(", ") { "${Smart.hh(it[0])}–${Smart.hh(it[1])}" } + " (${prof.workName()} sayfasından)"
-                i == 1 && workDay && rs.isEmpty() -> "${prof.workName()} günlerinde molan yok dedin; yalnız tatil günleri ${Smart.hh(12 * 60 + 15)}–${Smart.hh(13 * 60 + 30)}"
-                i == 2 && workDay -> "${prof.workName()} bitince, ${Smart.hh(rs[0][0])}–${Smart.hh(rs[0][1])}"
-                else -> rs.firstOrNull()?.let { "${Smart.hh(it[0])}–${Smart.hh(it[1])}" }
-            }
-            option(w, sub, on, multi = true) { prof.windows = prof.windows xor (1 shl i); render() }
-            val cut = if (on) Smart.clipped(prof, i) else 0
-            if (cut > 0) note("Bu saatin $cut dk'sı ${prof.workName().lowercase(java.util.Locale("tr")).ifEmpty { "plan" }} saatine, yatmadan önceki 1 saate ya da uykuya denk geliyor; o kısım serbest olmaz.", Look.amber)
-            // seçiliyse saatini kişi belirler (moladan gelen öğle hariç)
-            if (on && !(i == 1 && workDay && prof.brSet)) {
-                val r = rs.firstOrNull() ?: intArrayOf(12 * 60, 13 * 60)
-                rangeRow("Saat", r[0], r[1], { prof.winT[i * 2] = it; if (prof.winT[i * 2 + 1] < 0) prof.winT[i * 2 + 1] = r[1]; render() },
-                    { prof.winT[i * 2 + 1] = it; if (prof.winT[i * 2] < 0) prof.winT[i * 2] = r[0]; render() }, null)
-            }
-        }
-        space(18)
-        label2("Günde en fazla ne kadar?")
+    private fun pSure() {
+        step("3 / 4 · Süren")
+        h1("Sosyal medyaya günde ne kadar yeter?")
+        val o = olculen()
+        p(if (o == null) "Kaydın henüz az; şu anki süreni ilk hafta ölçerim." else if (o < 5) "Şu an neredeyse hiç kullanmıyorsun." else "Şu an günde ortalama ${sure(o)}.")
+        space(10)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         Smart.AMOUNTS.forEach { m ->
             row.addView(chip(if (m >= 60) "${m / 60} sa" + (if (m % 60 > 0) " ${m % 60}" else "") else "$m dk", prof.socialMin == m) { prof.socialMin = m; render() },
                 LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
         }
         body.addView(row)
-        note("Bu son hedefin. Plan buraya birden değil, haftalık adımlarla gider.", Look.gray)
-        // kısa video: isteğe bağlı günlük sayı
-        if (Apps.cache.any { it.pkg in Reels.PKGS }) {
-            space(18)
-            label2("Bunun ne kadarı kısa video olsun? (Reels, Shorts)")
-            // ilk kurulumda yarısı seçili gelir; kişi değiştirebilir, plan başlayınca uygulanır
-            if (kvSec == null && !KisaHak.on && Smart.current == null && !Db.pinOn) kvSec = KisaHak.YARISI
-            val h = kvSec ?: KisaHak.hak
-            val sec = listOf(KisaHak.YARISI to "Yarısı", KisaHak.UCTEBIR to "Üçte biri", 0 to "Sınırsız")
-            val kr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for ((v, ad) in sec) kr.addView(chip(ad, h == v) { if (kvSec != null) { kvSec = v; render() } else KisaHak.kur(this, v) { render() } }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
-            body.addView(kr)
-            val o = KisaHak.olcum()
-            note((if (h > 0) "Kısa video ${KisaHak.yazi(h, prof.socialMin)}. " + (if (h >= KisaHak.ORAN) "Sosyal medya süren azaldıkça bu da azalır. " else "") else "") + if (o.gun >= 3) KisaHak.olcumYazi(o) else "", Look.gray)
-        }
-        // medyacı: sosyal medya hakkından ayrı Reels hakkı
-        if (Apps.cache.any { it.pkg in Reels.PKGS }) {
-            space(18)
+        note("Bu varacağın yer. Birden değil, hafta hafta ineriz.", Look.gray)
+        val reels = Apps.cache.any { it.pkg in Reels.PKGS }
+        if (reels && kvSec == null && !KisaHak.on && Smart.current == null && !Db.pinOn) kvSec = KisaHak.YARISI
+        space(8)
+        otoSatir("serbest", "Serbest saatlerin", serbestDeger()) { serbestDuzen() }
+        if (reels) otoSatir("video", "Bunun ne kadarı kısa video olsun? (Reels, Shorts)", videoDeger()) { videoDuzen() }
+        if (kurulu(Auto.GAME)) otoSatir("oyun", "Oyuna günde", oyunDeger()) { oyunDuzen() }
+        if (prof.days != null && Smart.DAY_CATS.any { kurulu(it) }) otoSatir("gun", "Açık günler", gunDeger()) { gunDuzen() }
+        if (reels) medyaDuzen()
+    }
+    /** Medyacı: sosyal medya hakkından ayrı Reels hakkı */
+    private fun medyaDuzen() {
             option("Ben Medyacıyım", "İşim için Reels, Shorts izlemem gerekiyor", Medya.on, multi = true) {
                 if (Medya.on) { Medya.on = false; render() } else if (Smart.current != null || Db.pinOn) Medya.sor(this) { render() } else { Medya.ac(20, Medya.ilk()); render() }
             }
@@ -355,38 +420,111 @@ class SmartActivity : BaseActivity() {
                 note("Seçtiklerin gerekli sayılır: beklemeden \"İş / Boş vakit\" sorar. İşte geçen süre yukarıdaki haktan düşmez; boş vakitte olağan hakkın geçerlidir. Uyku saatinde yalnız iş için: gecede en çok ${Gece.medyaDk} dk, Reels bunun en çok ${Gece.reelsDk} dakikası.", Look.gray)
                 body.addView(label("Kaydırmadan nasıl bulurum?  ›", 15f, Look.accent).apply { setPadding(0, dp(10), 0, dp(4)); setOnClickListener { buzz(); Medya.yollar(this@SmartActivity) } })
             }
-        }
-        val has = Smart.DAY_CATS.map { k -> Apps.cache.any { Auto.kindOf(it.pkg) == k } }
-        if (has[2]) {
-            space(18)
-            label2("Oyuna günde en fazla ne kadar?")
-            val gr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            val gm = if (prof.gameMin > 0) prof.gameMin else Plan.target(Auto.GAME)
-            Smart.AMOUNTS.forEach { m ->
-                gr.addView(chip(if (m >= 60) "${m / 60} sa" + (if (m % 60 > 0) " ${m % 60}" else "") else "$m dk", gm == m) { prof.gameMin = m; render() },
-                    LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
             }
-            body.addView(gr)
-        }
-        val d = prof.days
-        if (d != null && has.any { it }) {
-            space(18)
-            label2("Hangi günler açık?")
-            Smart.DAY_CATS.forEachIndexed { i, k ->
-                if (!has[i]) return@forEachIndexed
-                body.addView(label(Auto.kindName(k), 15f).apply { setPadding(0, dp(10), 0, 0) })
-                body.addView(dayChips(d[i]) { d[i] = it })
+
+    private fun pTempo() {
+        step("4 / 4 · Hızın")
+        h1("Ne kadar hızlı ilerleyelim?")
+        val o = olculen(); val hedef = prof.socialMin
+        if (o != null && o <= hedef) p("Zaten hedefindesin; plan bunu korur.") else if (o != null) p("Şu an ${sure(o)}, varacağın yer ${sure(hedef)}.")
+        val ne = listOf("Çoğu zaman bekletir, az kapatır.", "Bekletir, yoğun saatlerde kapatır.", "Baştan sıkı; gevşetmek zor.")
+        Smart.TEMPOS.forEachIndexed { i, t ->
+            val yol = if (o == null) emptyList() else Smart.yolu(o, hedef, i)
+            val sayi = if (yol.isEmpty()) "Her hafta yaklaşık %${intArrayOf(10, 15, 25)[i]} azalır." else "İlk hafta ${sure(yol.first())}, yaklaşık ${yol.size} haftada hedefte."
+            option(if (i == 1) "$t · önerilen" else t, "$sayi ${ne[i]}", prof.tempo == i) { prof.tempo = i; render() } }
+        if (Smart.hasProfile && Smart.current != null && prof.tempo < Smart.profile.tempo && Smart.profile.tempo == 2)
+            note("Kararlı tempodan çıkmak planı gevşetir: 24 saat sonra, yeniden onaylarsan geçerli olur.", Look.amber)
+        note("Zorlandığın hafta plan bir adım geri çekilir; tutturduğun hafta bir adım ilerler.", Look.gray)
+        space(22); label2("Uyku kuralları nasıl başlasın?")
+        val al = alisma()
+        option("Alışarak", "${Uyku.hafta(prof.tempo)} hafta yumuşak geçiş. İlk hafta: ${Uyku.anlat(Uyku.ilkAdim(prof.tempo))}", al) { prof.uykuSec = 1; render() }
+        option("Hemen tam", "İlk geceden sosyal medya, video ve oyun kapalı", !al) { prof.uykuSec = 0; render() }
+        note("Arama, alarm ve acil kapısı her zaman açık.", Look.gray)
+        body.addView(label(if (acik == "fark") "Kapat" else "Tempoların bütün farkları  ›", 15f, Look.accent).apply { setPadding(0, dp(16), 0, dp(4)); setOnClickListener { buzz(); acik = if (acik == "fark") "" else "fark"; render() } })
+        if (acik == "fark") Smart.TEMPOS.forEachIndexed { i, t -> row2(t, Smart.TEMPO_DESC[i]) }
+    }
+    /** Uykuya alışarak mı başlanacak: seçilmediyse tempoya göre; plan sürerken şimdiki hâli */
+    private fun alisma(): Boolean = if (prof.uykuSec >= 0) prof.uykuSec == 1 else if (Smart.current != null) Uyku.adim < 3 else prof.tempo < 2
+    private fun uykuAdimi(): Int = if (Smart.current != null && prof.uykuSec < 0) Uyku.adim else if (alisma()) Uyku.ilkAdim(prof.tempo) else 3
+
+    /** Gerekli uygulamalar: kısa liste dolu gelir, ayrıntısı isteyene */
+    private fun pGerekli() {
+        if (acik == "gerekli") { pNeeded(); return }
+        step("Son bakış")
+        h1("Bunlar hep açılsın mı?")
+        p("İş, ders ve iletişim için kullandıkların. İşaretliler engellenmez. Arama, mesaj, banka ve harita gibi uygulamalar zaten açık.")
+        space(6)
+        val a = analysis; val kurulu = Apps.cache.map { it.pkg }.toSet()
+        val cok = a?.apps?.take(5)?.map { it.pkg } ?: emptyList()
+        val l = (prof.needed.filter { it in kurulu } + WORK_APPS.filter { it in kurulu && Auto.kindOf(it) !in intArrayOf(Auto.SOCIAL, Auto.GAME) } + cok).distinct().take(10)
+        for (pkg in l) option(Apps.labelOf(this, pkg), a?.apps?.firstOrNull { it.pkg == pkg }?.let { "günde ${Smart.dur(it.avg)}" }, pkg in prof.needed, multi = true) { elle("gerekli"); if (Auto.kindOf(pkg) == Auto.AI) elle("yz"); if (pkg in prof.needed) prof.needed -= pkg else prof.needed += pkg; render() }
+        if (l.isEmpty()) p("Dikkat dağıtıcı uygulama bulunamadı.")
+        body.addView(label("Hepsini gör ve ayrıntılı seç  ›", 16f, Look.accent).apply { setPadding(0, dp(16), 0, dp(12)); setOnClickListener { buzz(); elle("gerekli"); elle("yz"); acik = "gerekli"; render() } })
+    }
+
+    /** Hazır: plan kurulur ve yarının nasıl geçeceği yazılır. Başlatana kadar hiçbir şey kaydedilmez */
+    private fun pGun() {
+        step("Günün")
+        h1(if (Smart.current == null) "Günün böyle olacak" else "Yeni günün")
+        setNext(false); nextBtn.text = "Hazırlanıyor…"
+        val yer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; body.addView(yer)
+        val p0 = prof; val sayfa = idx
+        Thread {
+            val a = runCatching { Smart.analyze(applicationContext, p0) }.getOrNull()
+            val pl = a?.let { runCatching { Smart.build(applicationContext, it, p0, Smart.current, if (Smart.current == null) p0.tempo.coerceIn(0, 2) else Smart.stage) }.getOrNull() }
+            runOnUiThread {
+                if (isFinishing || idx != sayfa || prof !== p0 || yer.parent == null) return@runOnUiThread
+                if (a == null || pl == null) { yer.addView(label("Plan hazırlanamadı. Geri dönüp yeniden dene.", 16f, Look.accent)); return@runOnUiThread }
+                analysis = a; plan = pl; val once = body; body = yer
+                yarin(pl); space(16)
+                val ilk = pl.optJSONArray("apps")?.let { l -> (0 until l.length()).map { l.getJSONObject(it) }.filter { Auto.kindOf(it.getString("p")) == Auto.SOCIAL }.sumOf { it.optInt("to") } } ?: 0
+                if (Smart.current == null) { if (ilk > 0) bullet("Sosyal medya ilk hafta günde ${sure(ilk)}. Varacağın yer: ${sure(prof.socialMin)}.") else bullet("İlk hafta süreni ölçerim; sosyal medya hakkı ondan sonra gelir.") }
+                bullet(Uyku.anlat(uykuAdimi()))
+                if (prof.yatisHedef >= 0) bullet("Yatışın hafta hafta öne gelir: ${Smart.hh(prof.sleep)} → ${Smart.hh(prof.yatisHedef)}.")
+                bullet("Bir hafta sonra birlikte bakarız. Sana uymayan bir şey olursa: Planım › İnce ayar.")
+                body = once; setNext(true); nextBtn.text = if (Smart.current == null) "Planı başlat" else "Kaydet"; nextBtn.setOnClickListener { baslat() }
             }
-            note("Seçmediğin günde o tür hiç açılmaz; açık günlerde saatlerini plan, süresini yukarıdaki hedef belirler. Ör. oyun yalnız Cumartesi ve Pazar. Gün eklemek bir gevşetmedir: plan kuruluysa 24 saat sonra geçerli olur.", Look.gray)
-        }
+        }.start()
+    }
+    private fun yarin(pl: JSONObject) = runCatching { Smart.tomorrow(pl, prof, uykuAdimi()) }.getOrDefault(emptyList()).forEach { sg -> body.addView(LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, dp(7))
+        addView(label("${Smart.hh(sg.from)}–${Smart.hh(sg.to)}", 15f, Look.gray), LinearLayout.LayoutParams(dp(112), W))
+        addView(LinearLayout(this@SmartActivity).apply { orientation = LinearLayout.VERTICAL; addView(label(sg.name, 16f)); addView(label(sg.what, 13f, Look.gray)) }, LinearLayout.LayoutParams(0, W, 1f)) }) }
+
+    // ================================================================ ince ayar
+
+    /** Kurulumda sorulmayan ya da kendiliğinden dolan her şey: istenen tek tek değişir */
+    private fun pInce() {
+        h1("İnce ayar"); p("Bunlara dokunmasan da plan çalışır. Değiştirmek istediğine dokun.")
+        prof = Smart.profile; prof.days = IntArray(3) { Db.catDaysPending(Smart.DAY_CATS[it]) ?: Db.catDays(Smart.DAY_CATS[it]) }; otoYukle(); kvSec = null
+        fun satir(ad: String, deger: String, k: String = "", f: () -> Unit) = bigAction(ad, deger + if (k in oto) "  ·  otomatik" else "", f)
+        if (prof.hasWork && prof.shift != 2) satir("Molan", molaDeger(), "mola") { ince("mola", "Molan") { molaDuzen(); setNext(!molaBozuk()) } }
+        satir("Serbest saatlerin", serbestDeger(), "serbest") { ince("serbest", "Serbest saatlerin") { serbestDuzen() } }
+        if (Apps.cache.any { it.pkg in Reels.PKGS }) satir("Kısa video", videoDeger(), "video") { homeSub { h1("Kısa video"); space(8); videoDuzen() } }
+        if (kurulu(Auto.GAME)) satir("Oyuna günde", oyunDeger(), "oyun") { ince("oyun", "Oyuna günde") { space(8); oyunDuzen() } }
+        if (Smart.DAY_CATS.any { kurulu(it) }) satir("Açık günler", gunDeger(), "gun") { ince("gun", "Açık günler") { gunDuzen() } }
+        satir("Yeni gün", gunBasDeger(), "gunbas") { ince("gunbas", "Yeni gün ne zaman başlasın?") { gunBasDuzen() } }
+        if (Smart.aiApps().isNotEmpty()) satir("Yapay zekâ", yzDeger(), "yz") { ince("yz", "Yapay zekâyı ne için kullanıyorsun?") { yzDuzen() } }
+        satir("Gerekli uygulamalar", "${prof.needed.size} uygulama", "gerekli") { ince("gerekli", "") { pNeeded() } }
+        space(18); label2("Seni tanımam için")
+        note("Kural koymaz; hatırlatmaları sana göre yazar.", Look.gray)
+        satir("Bunu neden istiyorsun?", Smart.myWhy().ifEmpty { "Henüz yazmadın" }) { homeSub { pGoals() } }
+        satir("Telefonu çoğu zaman neden açıyorsun?", Smart.TRIGGERS.indices.filter { Db.flagInt("trig") and (1 shl it) != 0 }.joinToString(", ") { Smart.TRIGGERS[it].first }.ifEmpty { "Seçmedin" }) { homeSub { pTrigger() } }
+        satir("Gece telefon nerede duruyor?", "Yatak ve sabah alışkanlığın") { homeSub { pBed() } }
+    }
+    /** Tek ayar: değiştir → yeni günün → kaydet. Gevşetiyorsa kapısı kaydederken sorulur */
+    private fun ince(k: String, ad: String, sayfa: () -> Unit) {
+        homeMode = false; viewOnly = false; weekly = false; acik = if (k == "gerekli") "gerekli" else ""
+        if (analysis == null) Thread { val a = runCatching { Smart.analyze(applicationContext, prof) }.getOrNull(); runOnUiThread { analysis = a; if (!homeMode && idx == 0 && !isFinishing) render() } }.start()
+        pages.clear(); pages += { step("İnce ayar"); if (ad.isNotEmpty()) h1(ad); sayfa() }; pages += { pGun() }; go(0)
     }
 
     private fun pGoals() {
-        step("Soru 5 · Neden")
+        step("Neden")
         h1("Bu planla neyi geri kazanmak istiyorsun?")
         p("Birden fazla seçebilirsin. Haftalık kontrollerde sana bunu hatırlatırım.")
         space(6)
-        Smart.GOALS.forEachIndexed { i, g -> option(g, null, prof.goals and (1 shl i) != 0, multi = true) { prof.goals = prof.goals xor (1 shl i); render() } }
+        Smart.GOALS.forEachIndexed { i, g -> option(g, null, prof.goals and (1 shl i) != 0, multi = true) { prof.goals = prof.goals xor (1 shl i); if (homeMode) Smart.profile = Smart.profile.also { it.goals = prof.goals }; render() } }
         space(16)
         label2("Kendi cümlenle: bunu neden istiyorsun?")
         note("Zorlandığın anlarda bildirimlerde ve engel ekranında sana kendi sözünü hatırlatırım. Başkasının nasihatinden çok kendi sözün tutar.", Look.gray)
@@ -428,46 +566,8 @@ class SmartActivity : BaseActivity() {
         }
     }
 
-    private fun pTelegram() {
-        step("Soru · Telegram")
-        h1("Telegram'ı ne için kullanıyorsun?")
-        p("Kimi için mesajlaşma, kimi için kanallar, gruplar ve videolarla geçen saatler. Ona göre davranırım.")
-        space(6)
-        Auto.TG_USES.forEachIndexed { i, (t, d) -> option(t, d, Auto.tgUse == i) { Auto.setTelegramUse(i); render() } }
-    }
-
-    private fun pTempo() {
-        step("Soru 6 · Tempo")
-        h1("Ne kadar hızlı ilerleyelim?")
-        Smart.TEMPOS.forEachIndexed { i, t -> option(t, Smart.TEMPO_DESC[i], prof.tempo == i) { prof.tempo = i; render() } }
-        if (Smart.hasProfile && Smart.current != null && prof.tempo < Smart.profile.tempo && Smart.profile.tempo == 2)
-            note("Kararlı tempodan çıkmak planı gevşetir: 24 saat sonra, yeniden onaylarsan geçerli olur.", Look.amber)
-        note("Zorlandığın hafta plan bir adım geri çekilir; tutturduğun hafta bir adım ilerler.", Look.gray)
-    }
-
-    private fun pAI() {
-        step("Soru 7 · Yapay zekâ")
-        val ai = Smart.aiApps()
-        h1("Yapay zekâyı ne için kullanıyorsun?")
-        p(ai.joinToString(", ") { Apps.labelOf(this, it) })
-        space(6)
-        val all = ai.isNotEmpty() && ai.all { it in prof.needed }
-        val cur = Db.flagInt("smartAi")
-        val opts = listOf(
-            "İş / ders aracım" to "Kısıt yok; uykuda yalnızca bekleme. Kullanım ölçülür.",
-            "Hem iş hem sohbet" to "Yoğun saatte bekleme, günlük hak kademeli. Hak dolunca bekleyip ek süre alabilirsin.",
-            "Pek kullanmıyorum" to "Diğer dikkat dağıtıcılar gibi.")
-        opts.forEachIndexed { i, (t, d) ->
-            option(t, d, if (i == 0) all else cur == i && !all) {
-                Db.setFlagInt("smartAi", i)
-                if (i == 0) prof.needed.addAll(ai) else prof.needed.removeAll(ai.toSet())
-                render()
-            }
-        }
-    }
-
     private fun pNeeded() {
-        step("Soru 8 · Gerekli olanlar")
+        step("Gerekli olanlar")
         h1("Hangileri senin için gerekli?")
         p("Ders, iş ya da iletişim için gerçekten kullandıklarını işaretle: bunlar engellenmez. İletişim uygulamaları serbest kalır. Sosyal medya ve video gibi dikkat dağıtanlar ise serbest saat dışında bekleme ekranıyla açılır; orada \"iş/ders\" seçersen süre günlük haktan düşmez.")
         space(6)
@@ -552,43 +652,6 @@ class SmartActivity : BaseActivity() {
         "com.google.android.youtube", "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "com.google.android.gm",
         "com.google.android.apps.docs", "com.google.android.apps.classroom", "us.zoom.videomeetings", "com.microsoft.teams",
         "com.google.android.apps.tachyon", "com.linkedin.android", "com.instagram.android", "com.facebook.katana")
-
-    private fun pAnalyze() {
-        step("Analiz")
-        backBtn.visibility = View.INVISIBLE
-        h1("İnceleniyor")
-        setNext(false)
-        val lines = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(lines)
-        val p0 = prof
-        Smart.profile = p0
-        Thread {
-            val a = runCatching { Smart.analyze(applicationContext, p0) }.getOrNull()
-            val pl = a?.let { runCatching { Smart.build(applicationContext, it, p0, Smart.current, if (Smart.current == null) p0.tempo.coerceIn(0, 2) else Smart.stage) }.getOrNull() }
-            runOnUiThread {
-                if (isFinishing) return@runOnUiThread
-                analysis = a; plan = pl
-                if (a == null || pl == null) { lines.addView(label("Analiz yapılamadı.", 16f, Look.accent)); return@runOnUiThread }
-                val m = pl.getJSONObject("m")
-                val steps = ArrayList<String>()
-                steps += "Kayıtlar okundu · ${a.days} gün" + if (a.days < 5) " (yetersiz)" else ""
-                if (a.days >= 5) {
-                    steps += "${m.optInt("apps")} dikkat dağıtıcı uygulama · günde ${Smart.dur(m.optInt("total"))}"
-                    steps += "Günde ~${m.optInt("opens")} açılış · ${m.optInt("unlocks")} kilit açma"
-                    steps += "En yoğun saat ${Smart.hh(m.optInt("peak") * 60)}"
-                    steps += "Engelden kaçış · ${m.optInt("esc")}"
-                }
-                steps += "Cevapların işlendi · ${prof.workName().ifEmpty { "serbest gün" }}, uyku ${Smart.hh(prof.wake)}–${Smart.hh(prof.sleep)}"
-                steps += "${pl.getJSONArray("modes").length()} mod, ${pl.getJSONArray("slots").length()} takvim dilimi oluşturuldu"
-                steps.forEachIndexed { i, s ->
-                    handler.postDelayed({
-                        lines.addView(label("—  $s", 17f).apply { setPadding(0, dp(12), 0, 0); alpha = 0f; animate().alpha(1f).setDuration(300).start() })
-                        if (i == steps.size - 1) { setNext(true); nextBtn.text = "Değerlendirmeyi gör" }
-                    }, 450L * (i + 1))
-                }
-            }
-        }.start()
-    }
 
     private fun pDiagnosis(pl: JSONObject) {
         step("Değerlendirme")
@@ -709,21 +772,18 @@ class SmartActivity : BaseActivity() {
         p("Takvimin tamamen bu planla değişir. " + "Saatlerini ve günlük haklarını artık plan belirler." +
             " Namaz ve Sessizlik değişmez.")
         space(10)
-        plan?.let { pl -> runCatching { Smart.tomorrow(pl, prof) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let { l ->
-            label2("Yarın şöyle geçecek")
-            for (sg in l) body.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(7), 0, dp(7))
-                addView(label("${Smart.hh(sg.from)}–${Smart.hh(sg.to)}", 15f, Look.gray), LinearLayout.LayoutParams(dp(112), W))
-                addView(LinearLayout(this@SmartActivity).apply { orientation = LinearLayout.VERTICAL; addView(label(sg.name, 16f)); addView(label(sg.what, 13f, Look.gray)) }, LinearLayout.LayoutParams(0, W, 1f))
-            })
-            space(12)
-        } }
+        plan?.let { pl -> label2("Yarın şöyle geçecek"); yarin(pl); space(12) }
         bullet("Planım sayfası: Bugün › Akıllı plan kartı ya da Ayarlar › Planım")
         bullet("7 gün sonra haftalık kontrol hazırlanır; değişiklikler gerekçesiyle gösterilir.")
         bullet("Bekleme ekranında \"iş/ders\" seçtiğin oturumlar sayılmaz.")
         nextBtn.text = "Planı başlat"
         nextBtn.setOnClickListener {
-            val pl = plan ?: return@setOnClickListener
+            baslat()
+        }
+    }
+
+    private fun baslat() {
+            val pl = plan ?: return
             val loosen = weekly && (pl.optJSONArray("diff")?.toString()?.contains("bir adım geri") == true)
             // yeni hafta yalnızca ilk kurulumda ve haftalık kontrolde başlar; soruları yeniden yanıtlamak haftayı değiştirmez
             val first = Smart.current == null
@@ -735,6 +795,7 @@ class SmartActivity : BaseActivity() {
                 val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
                 val hadEdit = BugunPlan.edited()
                 if (reanswer && !hadEdit) BugunPlan.saveRaw(BugunPlan.base(cal), cal)       // eski numaralarla; apply çevirir
+                if (!weekly) { if (first && prof.uykuSec < 0) prof.uykuSec = if (alisma()) 1 else 0; Db.setFlagStr("planOto", oto.joinToString(",")); if (first) Db.setFlagStr("planBas", "${System.currentTimeMillis()}") }
                 Smart.profile = prof; Smart.apply(this, pl, prof, newWeek = weekly || first); Smart.applyDays(prof); kvSec?.let { KisaHak.hak = it }; kvSec = null
                 var msg = if (weekly || first) "Plan başladı" else "Plan güncellendi"
                 if (reanswer) {
@@ -755,7 +816,6 @@ class SmartActivity : BaseActivity() {
                 val why = looserWhy(pl)
                 Kapi.permanent(this, "Yeni cevaplarla plan", "Yeni cevapların planı gevşetiyor: $why.", "profile", prof.toJson().toString()) { doIt() }
             } else doIt()
-        }
     }
 
     /** Yeni cevaplar planı gevşetiyor mu: tempo düştü, serbest saat arttı ya da gerekli uygulama eklendi */
@@ -765,6 +825,7 @@ class SmartActivity : BaseActivity() {
         if (prof.tempo < old.tempo) out += "tempo ${Kapi.NAMES[old.tempo]} → ${Kapi.NAMES[prof.tempo]}"
         fun freeHours(p: JSONObject?): Int { val s = p?.optJSONArray("strip") ?: return 0; var n = 0
             for (d in 0 until s.length()) s.optJSONArray(d)?.let { a -> for (h in 0 until a.length()) if (a.optInt(h) < 0) n++ }; return n }
+        if (cur != null && prof.uykuSec == 1 && Uyku.adim == 3) out += "uyku kuralları alışma dönemine dönüyor"
         val fo = freeHours(cur); val fn = freeHours(pl)
         if (cur != null && fn > fo) out += "haftada ${fn - fo} saat daha serbest"
         if (Smart.uykuAcilan(old, prof) > 0) out += if (old.shift == 2) "vardiyalarda uyku saati kısalıyor ya da kayıyor" else "uyku ${Smart.hh(old.sleep)}–${Smart.hh(old.wake)} → ${Smart.hh(prof.sleep)}–${Smart.hh(prof.wake)}"
@@ -839,6 +900,8 @@ class SmartActivity : BaseActivity() {
         bigAction("Değerlendirme", "Alışkanlığın, bulgular, uygulama uygulama") { homeSub { pDiagnosis(cur) } }
         bigAction("Takvim ve modlar", "Hangi saatte ne kapalı, neden") { homeSub { pTreatment(cur) } }
         if (Smart.profile.shift == 2) bigAction("Vardiyam", "Önümüzdeki günler: hangi gün hangi vardiya") { homeSub { pShifts() } }
+        uykuKarti()
+        bigAction("İnce ayar", "Molalar, serbest saatler, kısa video, yapay zekâ, amacın") { homeSub { pInce() } }
         bigAction("Soruları yeniden yanıtla", "Okul/iş, uyku, saatlerin değiştiyse") { startSetup(false) }
         val per = Smart.period
         if (per != null) {
@@ -854,6 +917,21 @@ class SmartActivity : BaseActivity() {
         textLink("Planı durdur") {
             Kapi.permanent(this, "Planı durdur", "Plan kalkınca sosyal medya, video, oyun ve tarayıcı hep bekletmeli olur; serbest saat kalmaz. Ara vermek istiyorsan \"Mola ver\" yeter.", "stop") { Smart.stop(); finish() }
         }
+    }
+
+    /** Uykuya alışma sürüyorsa: hangi adımda, ne zaman ilerler */
+    private fun uykuKarti() {
+        val a = Uyku.adim; val pr = Smart.profile
+        if (a < 3) bigAction(if (Uyku.sorulur) "Uyku: bu adımda kalalım mı?" else "Uyku alışması · ${Uyku.AD[a]}", if (Uyku.sorulur) "Geçen hafta en az üç gece zorlandın. Dokun, sen karar ver" else "${Uyku.anlat(a)} ${Uyku.kalanGun()} gün sonra bir adım ilerler") {
+            val b = Pencere(this).setTitle("Uyku alışması").setMessage("Şimdi: ${Uyku.anlat(a)}\n\nSonraki adım: ${if (a + 1 == 3) "${Kapi.NAMES[Kapi.tempo]} temponun kendi uyku kuralları." else Uyku.anlat(a + 1)}")
+                .setPositiveButton("Bir adım ilerle") { _, _ -> Uyku.ileri(); Db.setFlagStr("uykuHaber", ""); render() }
+            if (Uyku.sorulur) b.setNegativeButton("Bir hafta daha kalalım") { _, _ -> Uyku.kal(); Db.setFlagStr("uykuHaber", ""); render() } else b.setNegativeButton("Böyle kalsın", null)
+            b.show() }
+        if (pr.yatisHedef >= 0) bigAction("Yatışın öne geliyor", "Şimdi ${Smart.hh(pr.sleep)}, hedef ${Smart.hh(pr.yatisHedef)}. Durdurmak için dokun") {
+            Pencere(this).setTitle("Yatışın bu saatte kalsın mı? (${Smart.hh(pr.sleep)})").setNegativeButton("Devam etsin", null).setPositiveButton("Burada kalsın") { _, _ -> Smart.profile = Smart.profile.also { it.yatisHedef = -1 }; Db.setFlagStr("yatisAt", ""); render() }.show() }
+        // eskiden kurulan gece çalışan planı: günün başlangıcı kendiliğinden değişmez, sorulur
+        if (pr.shift == 1 && !Gun.kalkisla() && pr.sleep in 5 * 60..14 * 60 && pr.wake in 9 * 60..18 * 60 && pr.wake > pr.sleep && !Db.flag("gunBasSor")) bigAction("Yeni günün kalkışınla başlasın mı?", "Şimdi haklar sen yatmadan yenileniyor. Dokun, birlikte düzeltelim") {
+            looseConfirm("Yeni günün başlangıcı: ${Smart.hh(pr.wake)}", "Günlük haklar ve görevler kalkışınla yenilenir. Namaz kayıtları imsakla dönmeye devam eder.") { Db.dayStart = pr.wake; Db.setFlag("gunBasSor", true); FocusService.poke(); render() } }
     }
 
     private fun periodSetup() {

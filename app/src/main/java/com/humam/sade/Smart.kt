@@ -64,11 +64,16 @@ object Smart {
         var gameMin = -1
         /** Sorularda seçilen açık günler [sosyal, video, oyun]; uygulanınca kategori ayarına yazılır ve profilden silinir */
         var days: IntArray? = null
+        /** Yatışın haftada bir öne çekileceği hedef saat; -1: yok */
+        var yatisHedef = -1
+        /** Uygulanınca işlenir, profilde kalmaz: uykuya alışma (-1 dokunma, 0 hemen tam, 1 alışma) ve günün başlangıcı (null: dokunma) */
+        var uykuSec = -1
+        var gunBas: Int? = null
 
         fun copy(): Profile = Profile(role, workDays, workStart, workEnd, wake, sleep, windows, socialMin, goals, tempo).also {
             it.needed.addAll(needed); it.needWork.addAll(needWork); it.breaks.addAll(breaks.map { b -> b.copyOf() }); it.brSet = brSet; winT.copyInto(it.winT)
             it.shift = shift; it.shifts.addAll(shifts.map { s -> s.copyOf() })
-            it.gameMin = gameMin; it.days = days?.copyOf()
+            it.gameMin = gameMin; it.days = days?.copyOf(); it.yatisHedef = yatisHedef; it.uykuSec = uykuSec; it.gunBas = gunBas
         }
 
         /** Vardiyalıda o haftanın gününe düşen vardiyayla profil (önümüzdeki 7 gün; izin: o gün iş yok) */
@@ -104,7 +109,7 @@ object Smart {
             .put("br", JSONArray().apply { breaks.forEach { put(JSONArray().put(it[0]).put(it[1])) } }).put("brs", brSet)
             .put("wt", JSONArray().apply { winT.forEach { put(it) } })
             .put("sh", shift).put("shs", JSONArray().apply { shifts.forEach { s -> put(JSONArray().apply { s.forEach { put(it) } }) } })
-            .put("gm", gameMin).apply { days?.let { d -> put("cd", JSONArray().apply { d.forEach { put(it) } }) } }
+            .put("gm", gameMin).put("yh", yatisHedef).apply { if (uykuSec >= 0) put("ua", uykuSec); gunBas?.let { put("gb", it) }; days?.let { d -> put("cd", JSONArray().apply { d.forEach { put(it) } }) } }
         companion object {
             fun from(o: JSONObject) = Profile(o.optInt("r", -1), o.optInt("wd", 0x1F), o.optInt("ws", 510), o.optInt("we", 930),
                 o.optInt("wk", 420), o.optInt("sl", 1380), o.optInt("w"), o.optInt("sm", 60), o.optInt("g"), o.optInt("t", 1)).apply {
@@ -115,7 +120,7 @@ object Smart {
                 o.optJSONArray("wt")?.let { a -> for (i in 0 until minOf(8, a.length())) winT[i] = a.optInt(i, -1) }
                 shift = o.optInt("sh")
                 o.optJSONArray("shs")?.let { a -> for (i in 0 until a.length()) a.optJSONArray(i)?.let { b -> if (b.length() == 4) shifts += IntArray(4) { b.optInt(it) } } }
-                gameMin = o.optInt("gm", -1)
+                gameMin = o.optInt("gm", -1); yatisHedef = o.optInt("yh", -1); uykuSec = o.optInt("ua", -1); if (o.has("gb")) gunBas = o.optInt("gb")
                 o.optJSONArray("cd")?.let { a -> if (a.length() == 3) days = IntArray(3) { a.optInt(it, 127) } }
             }
         }
@@ -182,7 +187,7 @@ object Smart {
         val confText get() = arrayOf("düşük", "orta", "yüksek")[conf]
     }
 
-    private fun inRange(m: Int, a: Int, b: Int) = if (a <= b) m in a until b else (m >= a || m < b)
+    internal fun inRange(m: Int, a: Int, b: Int) = if (a <= b) m in a until b else (m >= a || m < b)
 
     fun analyze(ctx: Context, p: Profile = profile): Analysis {
         runCatching { Rhythm.collect(ctx) }
@@ -818,10 +823,22 @@ object Smart {
     }
 
     fun applyDays(p: Profile) {
+        if (p.uykuSec >= 0) Uyku.ayarla(p.uykuSec == 1, p.tempo)
+        p.gunBas?.let { if (it != Db.dayStart) Db.dayStart = it }
+        if (p.yatisHedef >= 0 && Db.flagStr("yatisAt").isEmpty()) Db.setFlagStr("yatisAt", "${System.currentTimeMillis()}") else if (p.yatisHedef < 0) Db.setFlagStr("yatisAt", "")
+        if (p.uykuSec >= 0 || p.gunBas != null) { p.uykuSec = -1; p.gunBas = null; profile = profile.also { it.uykuSec = -1; it.gunBas = null } }
         val d = p.days ?: return
         DAY_CATS.forEachIndexed { i, k -> if (d[i] != Db.catDays(k) || Db.catDaysPending(k) != null) Db.setCatDays(k, d[i]); Veli.setAsked(k) }
         p.days = null
         profile = profile.also { it.days = null }
+    }
+
+    /** Günlük süre hedefe hangi haftalarda iner: [build]'deki adımın aynısı, tutturulan haftalar varsayılarak */
+    fun yolu(simdi: Int, hedef: Int, tempo: Int): List<Int> {
+        val pct = doubleArrayOf(0.10, 0.15, 0.25)[tempo.coerceIn(0, 2)]; val l = ArrayList<Int>(); if (simdi <= hedef) return l
+        var c = max(hedef, r5(simdi * (1 - pct))); l += c
+        while (c > hedef && l.size < 60) { c = max(hedef, c - max(5, r5(c * pct))); l += c }
+        return l
     }
 
     fun rebuild(ctx: Context) {
@@ -877,7 +894,7 @@ object Smart {
     fun stageFor(nasil: Int, cur: Int, proposed: Int) = when (nasil) { 0 -> minOf(proposed, cur - 1); 2 -> maxOf(proposed, cur + 1); else -> proposed }.coerceIn(0, 3)
 
     /** Henüz başlamamış planın yarını: kalkıştan uykuya, saat saat ne olacak */
-    fun tomorrow(plan: JSONObject, p: Profile): List<Seg> {
+    fun tomorrow(plan: JSONObject, p: Profile, uyku: Int = Uyku.adim): List<Seg> {
         val cal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, 1) }
         val day = Policy.dayIndex(cal); val g = grid(p, day); val dp = p.forDay(day)
         val modes = plan.optJSONArray("modes") ?: return emptyList(); val byType = HashMap<Int, Mode>()
@@ -887,7 +904,7 @@ object Smart {
             o.getJSONArray("types").let { ts -> for (j in 0 until ts.length()) byType[ts.getInt(j)] = m } }
         val out = ArrayList<Seg>(); var s = 0
         for (k in 1..1440) if (k == 1440 || g[(dp.wake + k) % 1440] != g[(dp.wake + s) % 1440]) {
-            val t = g[(dp.wake + s) % 1440]; out += Seg((dp.wake + s) % 1440, (dp.wake + k) % 1440, typeName(t, p), byType[t]?.let { describe(it) } ?: "serbest", false); s = k }
+            val t = g[(dp.wake + s) % 1440]; out += Seg((dp.wake + s) % 1440, (dp.wake + k) % 1440, typeName(t, p), byType[t]?.let { describe(it, uyku) } ?: "serbest", false); s = k }
         return out
     }
 
@@ -929,16 +946,18 @@ object Smart {
     }
 
     /** Bir modun dikkat dağıtıcılara etkisi: "sosyal medya kapalı · video bekletmeli" */
-    fun describe(m: Mode): String {
+    fun describe(m: Mode, uyku: Int = Uyku.adim): String {
+        val alisma = m.dnd && isPlanMode(m.id) && uyku == 1
         val parts = ArrayList<String>()
         for (k in listOf(Auto.SOCIAL, Auto.VIDEO, Auto.GAME)) {
             val apps = Apps.cache.map { it.pkg }.distinct().filter { Auto.kindOf(it) == k }
             if (apps.isEmpty()) continue
-            val b = apps.count { it in m.block }; val fr = apps.count { it in m.friction }
+            val b = if (alisma) 0 else apps.count { it in m.block }; val fr = apps.count { it in m.friction || (alisma && it in m.block) }
             // planın uyku dışı engeli acil ek süreyle açılabilir: "kapalı" yanıltmasın
             val st = when { b * 2 > apps.size -> if (isPlanMode(m.id) && !m.dnd) "kapalı (acil ek süre var)" else "kapalı"; (b + fr) * 2 > apps.size -> "bekletmeli"; else -> "serbest" }
             parts += "${Auto.kindName(k).lowercase(java.util.Locale("tr"))} $st"
         }
+        if (m.dnd && isPlanMode(m.id) && uyku == 2) parts += "gecede bir kez 15 dk"
         if (m.dnd || m.mute) parts += "bildirimler susar"
         return parts.joinToString(" · ").ifEmpty { "kısıt yok" }
     }

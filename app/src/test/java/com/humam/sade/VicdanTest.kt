@@ -95,6 +95,35 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
         assertTrue(Bekleyen.kisaHak(0)); assertEquals(15, KisaHak.hak); KisaHak.hak = 0; Db.setFlagStr("bekleyen", "")
     }
     /** Süreyle sınır: sosyal medya süresinin yarısı; süre azalınca o da azalır, gevşetmek yarına kalır */
+    /** Uykuya alışma: adımlar haftalık, zor haftada sorar, kayıt yoksa eski kurallar aynen */
+    @Test fun uykuyaAlisma() {
+        val g = 86_400_000L; val bugun = System.currentTimeMillis(); val eskiP = Db.flagStr("smartProfile")
+        try {
+            Db.setFlagStr("uykuAl", ""); Db.setFlagStr("uykuSor", ""); assertEquals("eski kullanıcı", 3, Uyku.adim); Smart.profile = Smart.Profile(tempo = 2); assertEquals(2, Uyku.tempo)
+            Uyku.ayarla(true, 0); assertEquals(1, Uyku.adim); assertEquals(0, Uyku.tempo); assertEquals(7, Uyku.kalanGun()); Uyku.kal(); Uyku.ileri(); assertEquals(2, Uyku.adim); Uyku.ileri(); assertEquals(3, Uyku.adim); Uyku.ileri(); assertEquals(3, Uyku.adim)
+            Uyku.ayarla(true, 1); assertEquals("dengeli hatırlatmayı atlar", 2, Uyku.adim); Uyku.ayarla(false, 1); assertEquals(3, Uyku.adim); assertEquals(listOf(2, 1), listOf(0, 1).map { Uyku.hafta(it) })
+            assertEquals(23 * 60 + 45, Uyku.sonrakiYatis(5, 23 * 60, 1)); assertEquals("hedefi geçmez", 23 * 60, Uyku.sonrakiYatis(23 * 60 + 10, 23 * 60, 2)); assertEquals("hedeften erkense dokunmaz", 22 * 60, Uyku.sonrakiYatis(22 * 60, 23 * 60, 2)); assertEquals(60, Uyku.sonrakiYatis(60, -1, 1))
+            val p = Smart.Profile().apply { sleep = 23 * 60; wake = 7 * 60 }; val ig = "com.instagram.android"; fun gun(ago: Int, dk: Int) = Rhythm.DayData(1, ago, mapOf(ig to IntArray(24).also { it[1] = dk; it[14] = 90 }))
+            assertEquals("yalnız uyku saati sayılır", 3, Uyku.zorGece(listOf(gun(1, 40), gun(2, 30), gun(3, 20), gun(4, 5), gun(5, 0), gun(9, 60)), 2, p))
+            // hedefe iniş: tutturulan haftalar
+            assertEquals(listOf(135, 115, 100, 85, 70, 60), Smart.yolu(160, 60, 1)); assertTrue(Smart.yolu(50, 60, 1).isEmpty()); assertTrue(Smart.yolu(160, 60, 2).size < Smart.yolu(160, 60, 1).size && Smart.yolu(160, 60, 0).size > Smart.yolu(160, 60, 1).size); assertEquals(60, Smart.yolu(300, 60, 0).last())
+            val q = Smart.Profile.from(Smart.Profile().apply { yatisHedef = 1380; uykuSec = 1; gunBas = 900 }.toJson()); assertEquals(listOf(1380, 1, 900), listOf(q.yatisHedef, q.uykuSec, q.gunBas)); assertEquals(null, Smart.Profile.from(Smart.Profile().toJson()).gunBas)
+        } finally { Db.setFlagStr("smartProfile", eskiP); Db.setFlagStr("uykuAl", ""); Db.setFlagStr("uykuSor", ""); Db.setFlagStr("uykuHaber", "") }
+    }
+    /** İlk adımda uyku saatinde hiçbir uygulama kapanmaz, yalnız bekletilir; ikinci adımda kapanır */
+    @Test fun uykuAdimiKurali() {
+        try { plan(); val id = planModu(true); Smart.profile = Smart.Profile(tempo = 0); Db.mode(id)!!.let { it.block += IG; Db.saveModes() }
+            Db.setFlagStr("uykuAl", ""); assertTrue(Policy.decide(ctx, IG).let { it is Policy.Decision.Block }); Uyku.ayarla(true, 0)
+            val d = Policy.decide(ctx, IG); assertTrue("$d", d is Policy.Decision.Friction && d.reason!!.contains("kapatmıyorum")); Uyku.ileri(); assertTrue(Policy.decide(ctx, IG) is Policy.Decision.Block)
+        } finally { Db.setFlagStr("uykuAl", ""); Db.setFlagStr("uykuHaber", "") }
+    }
+    /** Sabah yatanın günü kalkışıyla başlar, namaz kaydı imsakla döner; günün kapanışı gündüz uyuyanda da doğru */
+    @Test fun gunKalkisla() {
+        val eski = Db.dayStart
+        try { Db.dayStart = 300; assertEquals(300, Gun.startMin()); assertFalse(Gun.kalkisla()); assertEquals(300, Yol.dayStartMin()); Db.dayStart = 15 * 60; assertEquals(900, Gun.startMin()); assertTrue(Gun.kalkisla()); assertEquals("namaz kaydı imsakla", Gun.imsakMin(), Yol.dayStartMin()); assertTrue(Gun.label().contains("15:00"))
+            assertEquals(listOf(true, true, false, false), listOf(22 * 60, 60, 600, 1200).map { Koc.kapanis(it, 22 * 60 + 30, 300) }); assertEquals("08.00'de yatan", listOf(true, true, false, false), listOf(7 * 60, 12 * 60, 16 * 60, 23 * 60).map { Koc.kapanis(it, 7 * 60 + 30, 900) })
+        } finally { Db.dayStart = eski }
+    }
     @Test fun kisaVideoSuresi() {
         KisaHak.hak = 0; Db.setFlagStr("bekleyen", ""); Db.setFlagStr("smartPlan", ""); Db.setCatLimit(Auto.SOCIAL, 90)
         assertEquals(45, KisaHak.dkOf(KisaHak.YARISI)); assertEquals(30, KisaHak.dkOf(KisaHak.UCTEBIR)); assertEquals("13 sn", 210, KisaHak.video(45))

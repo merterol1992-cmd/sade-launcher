@@ -163,7 +163,7 @@ object Anlatim {
                 yazi("gün boyu Instagram, YouTube", 50f, 46f, 4.4f, gri, orta = true)
                 val k = ara(0.4f, 0.8f); kirp(10f, 60f, 80f * k, 30f) { kutu(10f, 64f, 16f, 16f, 3f, KartPage.soft(mor, 110), 0); kutu(27f, 64f, 34f, 16f, 3f, KartPage.soft(mavi, 110), 0); kutu(62f, 64f, 15f, 16f, 3f, KartPage.soft(yesil, 130), 0); kutu(78f, 64f, 12f, 16f, 3f, KartPage.soft(mor, 110), 0)
                     yazi("uyku", 18f, 73.6f, 4f, orta = true); yazi("ders · kapalı", 44f, 73.6f, 4.4f, orta = true); yazi("serbest", 69.5f, 73.6f, 4f, orta = true); yazi("uyku", 84f, 73.6f, 4f, orta = true) } },
-            Kare("Birkaç soruya cevap ver", "Okul ya da iş saatlerin, uykun, seni en çok oyalayanlar. Kullanım geçmişine de bakar; hepsi telefonda kalır.") {
+            Kare("Dört soru yeter", "Günün, uykun, süren, hızın. Gerisi kendiliğinden dolar; beğenmediğine dokunup değiştirirsin. Kullanım geçmişine de bakar, hepsi telefonda kalır.") {
                 yazi("Günün nasıl geçiyor?", 10f, 18f, 7f, kalin = true); listOf("Öğrenciyim", "Çalışıyorum", "Vardiyalı").forEachIndexed { i, s -> val on = i == 1 && t > 0.5f
                     kutu(10f, 28f + i * 17f, 80f, 13f, cizgi = if (on) mavi else Look.cardStroke); yazi(s, 16f, 36.4f + i * 17f, 5.4f); if (on) tik(82f, 51.5f, mavi, ara(0.5f, 0.7f)) }
                 parmak(mix(80f, 60f, ara(0.1f, 0.45f)), mix(90f, 52f, ara(0.1f, 0.45f)), dokun(0.45f, 0.2f)) },

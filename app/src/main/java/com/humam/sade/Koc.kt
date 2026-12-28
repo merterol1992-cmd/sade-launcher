@@ -48,9 +48,11 @@ object Koc {
 
     /** Günün hikâyesinin saati: yatıştan 30 dk önce; yatış bilinmiyorsa yatsıdan 30 dk sonra ya da 21:30 */
     fun storyMin(): Int {
-        if (Smart.current != null) return Math.floorMod(Smart.profile.sleep - 30, 24 * 60)
+        if (Smart.current != null) return runCatching { val c = Calendar.getInstance().apply { timeInMillis = Gun.startMs() }; Math.floorMod(Smart.effectiveProfile().forDay(Policy.dayIndex(c)).sleep - 30, 24 * 60) }.getOrDefault(22 * 60 + 30)
         return runCatching { if (Db.hasLocation) PrayerTimes.compute(Calendar.getInstance(), Db.lat, Db.lon, Db.offsets)[5] + 30 else null }.getOrNull() ?: (21 * 60 + 30)
     }
+    /** Günün kapanış vakti mi: hikâye saatinden bir saat önce başlar, yeni gün başlayınca biter (gündüz uyuyanda da doğru) */
+    fun kapanis(m: Int, st: Int = storyMin(), yeniGun: Int = Gun.startMin()): Boolean { val b = st - 60; return Math.floorMod(m - b, 1440) < Math.floorMod(yeniGun - b, 1440).coerceAtMost(12 * 60) }
     /** Telefon kullanımı uyarıları için günlük sınır; SINIRSIZ = sınır yok */
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) SINIRSIZ else it }
     /** Ahiret Yolu bildirimleri (dua, sünnet, hedef, mübarek gün…) için ayrı sınır */
@@ -227,7 +229,9 @@ object Koc {
             val p = Smart.effectiveProfile().let { it.forDay(Policy.dayIndex(Calendar.getInstance())) }
             val toSleep = ((p.sleep - min) % 1440 + 1440) % 1440
             val inSleep = ((min - p.sleep) % 1440 + 1440) % 1440
-            val nightRule = if (Kapi.tempo == 0) "Gecede bir kez 15 dk Serbest hakkın var." else "Sabaha kadar Serbest yok; mesajlar da sabaha."
+            val nightRule = if (Uyku.adim == 1) "Bu hafta kapatmıyorum, yalnız hatırlatıyorum." else if (Uyku.tempo == 0) "Gecede bir kez 15 dk Serbest hakkın var." else "Sabaha kadar Serbest yok; mesajlar da sabaha."
+            // uykuya alışmada adım değişti ya da sorulacak bir şey var: o gece başlamadan söylenir
+            if (toSleep in 21..240) Db.flagStr("uykuHaber").takeIf { it.isNotEmpty() }?.let { h -> if (send(ctx, "uyku", true, "Uyku düzenin", h, Intent(ctx, SmartActivity::class.java))) { Db.setFlagStr("uykuHaber", ""); return } }
             // son bir haftada en az 2 gece kısa kapıdan girdiyse ve gerçekten sürüyorsa: işi yatmadan bitirsin
             if (toSleep in 45..75 && !fired("geceIs") && Gece.haftaGece(1) >= 2 && (1..3).any { Db.logDay(Gun.key(it)).optInt("gcN") > 0 }) {
                 if (send(ctx, "geceIs", false, "Uykuya 1 saat var", "Bu hafta ${Gece.haftaGece(1)} gece uyku saatinde girdin. Paylaşım, cevap ve bakacaklarını şimdi bitir; gece telefon dursun.")) { markFired("geceIs"); return }

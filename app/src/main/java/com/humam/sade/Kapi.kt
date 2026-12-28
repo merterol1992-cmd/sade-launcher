@@ -284,7 +284,7 @@ object Kapi {
     fun nightUsed(): Int = Db.flagStr("kapiNightMsg").split('|').let { if (it.getOrNull(0) == nightKey()) it.getOrNull(1)?.toIntOrNull() ?: 0 else 0 }
     fun addNight(min: Int) { Db.setFlagStr("kapiNightMsg", "${nightKey()}|${nightUsed() + min}") }
     /** Yumuşak ve Dengeli: WhatsApp gibi saf mesajlaşma gece de serbest; süre ve bekleme yok, her açışta bir uyarı ve zikir */
-    fun pureFree(pkg: String): Boolean = isPureMsg(pkg) && tempo < 2
+    fun pureFree(pkg: String): Boolean = isPureMsg(pkg) && Uyku.tempo < 2
     /** Gecelik toplam dolmadı: bekleme yok, vicdan kartıyla devam */
     fun pureOpen(pkg: String): Boolean = isPureMsg(pkg) && (pureFree(pkg) || nightUsed() < nightCap(sleepElapsedMin()))
 
@@ -302,15 +302,15 @@ object Kapi {
         else "Bu gecenin mesajlaşma süresi doldu (${nightUsed()} dk). Gerçekten gerekiyorsa 60 sn bekle ya da acil hakkını kullan."
 
     /** Gece mesajlaşma: bekleme (sn) ve en uzun süre (dk) */
-    fun nightMsgWait(pkg: String) = if (pureFree(pkg)) (if (tempo == 0) 0 else 10) else if (isPureMsg(pkg)) (if (pureOpen(pkg)) 0 else 60) else if (tempo == 0) 30 else 60
-    fun nightMsgMins(pkg: String): IntArray = if (pureFree(pkg)) intArrayOf(FREE_SESSION, FREE_SESSION, FREE_SESSION) else if (isPureMsg(pkg)) intArrayOf(NIGHT_STEP, NIGHT_STEP, NIGHT_STEP) else if (tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
+    fun nightMsgWait(pkg: String) = if (pureFree(pkg)) (if (Uyku.tempo == 0) 0 else 10) else if (isPureMsg(pkg)) (if (pureOpen(pkg)) 0 else 60) else if (Uyku.tempo == 0) 30 else 60
+    fun nightMsgMins(pkg: String): IntArray = if (pureFree(pkg)) intArrayOf(FREE_SESSION, FREE_SESSION, FREE_SESSION) else if (isPureMsg(pkg)) intArrayOf(NIGHT_STEP, NIGHT_STEP, NIGHT_STEP) else if (Uyku.tempo == 0) intArrayOf(2, 5, 10) else intArrayOf(1, 3, 5)
 
     /**
      * Uykuda Serbest: Dengeli ve Kararlı'da yok. Yumuşak'ta gecede bir kez, 2 dk bekleme ve sebeple en çok 15 dk
      * (kişi bıkıp uygulamayı silmesin; ama gece dürtüsüne kolay kapı da olmasın).
      */
     fun nightFree(a: Activity, onOk: (Int) -> Unit) {
-        if (tempo > 0) {
+        if (Uyku.tempo > 0) {
             Pencere(a).setTitle("Uyku saatindesin")
                 .setMessage("${NAMES[tempo]} tempoda uyku saatinde Serbest moda geçilmez. Gerçekten gerekiyorsa uygulamanın bekleme ekranında \"Acil işim var · 5 dk\" var. Arama ve rehber her zaman açık.\n\nKendi sözün: \u201c${Smart.myWhy().ifEmpty { "—" }}\u201d")
                 .setPositiveButton("Tamam", null).show()

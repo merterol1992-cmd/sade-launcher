@@ -132,12 +132,14 @@ class BahceView(ctx: Context) : View(ctx) {
     private fun olc(w: Int, h: Int) { k = maxOf(w / 400f, h / 860f); ox = (w - 400 * k) / 2; oy = h - 860 * k }
 
     /** Tema zemini ve anlatım için duran manzara: hareket, çiçek ve kişinin ilerlemesi yok */
-    fun resim(w: Int, h: Int, v: Int, olcek: Float = 0.7f): Bitmap {
+    fun resim(w: Int, h: Int, v: Int, olcek: Float = 0.7f, koyult: Boolean = false): Bitmap {
         vakit = v; hMax = h; m = Manzara(v); olc(w, h)
         val b = Bitmap.createBitmap((w * olcek).toInt().coerceAtLeast(1), (h * olcek).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val c = Canvas(b); c.scale(olcek, olcek); c.translate(ox, oy); c.scale(k, k); m.arka(c, hal)
         c.save(); c.clipPath(Manzara.GOK); m.bulut(c, 0f, 0f, ip); c.restore()
-        solda(c, 0f, false); m.agac(c, hal); m.on(c, hal); return b
+        solda(c, 0f, false); m.agac(c, hal); m.on(c, hal)
+        if (koyult) { val pr = Manzara.perdeRenk(v); c.drawRect(-400f, -900f, 800f, 900f, Paint().apply { shader = LinearGradient(0f, 0f, 0f, 860f, intArrayOf(pr, pr, alfa(pr, 0)), floatArrayOf(0f, .42f, .66f), Shader.TileMode.CLAMP); alpha = (Manzara.PERDE[v] * 230).toInt() }) }
+        return b
     }
 
     private fun yap(w: Int, h: Int): Kat {
@@ -244,7 +246,7 @@ object BahceZemin {
     var los: Int
         get() = Db.flagInt("bahceLos").let { if (it == 0) 34 else it - 1 }.coerceIn(0, 80)
         set(v) = Db.setFlagInt("bahceLos", v.coerceIn(0, 80) + 1)
-    private fun resim(c: Context, w: Int, h: Int, v: Int): Bitmap { val k = "$w/$h/$v"; bmp?.let { if (iz == k && !it.isRecycled) return it }; return BahceView(c.applicationContext).resim(w, h, v).also { bmp = it; iz = k } }
+    private fun resim(c: Context, w: Int, h: Int, v: Int): Bitmap { val k = "$w/$h/$v"; bmp?.let { if (iz == k && !it.isRecycled) return it }; return BahceView(c.applicationContext).resim(w, h, v, koyult = true).also { bmp = it; iz = k } }
     /** 0..1 karartma: ana ekran kişinin seçtiği kadar, diğerleri okunacak kadar koyu */
     fun karart(c: Context): Float = if (c is MainActivity) los / 100f else maxOf(.70f, los / 100f)
     fun drawable(c: Context, koyu: Float = karart(c)): android.graphics.drawable.Drawable { val v = runCatching { Vakit.simdi() }.getOrDefault(2); if (c is MainActivity) cizilen = v; return Zemin(c, v, koyu, false) }
