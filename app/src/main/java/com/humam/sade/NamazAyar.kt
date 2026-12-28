@@ -15,6 +15,7 @@ object NamazAyar {
             "Mazeretli gün" to { mazeret(a, done) },
             "\"Kıldın mı?\" diye sor: ${ac(Db.flag("namazAsk", true))}" to { Db.setFlag("namazAsk", !Db.flag("namazAsk", true)); done() },
             "Ezan bildirimi: ${ac(Yol.flag("ezan", true))}" to { Yol.setFlag("ezan", !Yol.flag("ezan", true)); Yol.scheduleEzan(a); done() },
+            "Sıradaki vakit kilit ekranında: ${ac(VakitBildirim.acik)}" to { if (!VakitBildirim.acik && (!Db.hasLocation || !Reminders.canNotify(a))) a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "prayer")) else { VakitBildirim.acik = !VakitBildirim.acik; VakitBildirim.kur(a, true); done() } },
             "Bütün namaz ayarları  ›" to { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "prayer")) })
         a.choose("Namaz ayarları", acts.map { it.first }) { acts[it].second() }
     }

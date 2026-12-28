@@ -1257,6 +1257,13 @@ class SettingsActivity : PageActivity() {
         title("Namaz")
         section("Hatırlatıcılar")
         toggle("Vakit girince \"Namaza kalk\" bildirimi", Yol.flag("ezan", true)) { Yol.setFlag("ezan", it); Yol.scheduleEzan(this) }
+        toggle("Sıradaki vakit kilit ekranında dursun", VakitBildirim.acik) { on ->
+            if (on && !Db.hasLocation) { toast("Önce aşağıdan konumunu al"); recreate(); return@toggle }
+            VakitBildirim.acik = on; VakitBildirim.kur(this, true)
+            if (on && !Reminders.canNotify(this)) { if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9) }; recreate() }
+        note("Vakit ve kalan süre, bildirimlerde sessizce durur; duvar kâğıdına dokunmaz. Silersen sonraki vakitte yeniden gelir.")
+        if (VakitBildirim.acik) action("Kilit ekranında görünmüyor mu?  ›", 15f, Look.gray) { Pencere(this).setTitle("Kilit ekranında görünmüyorsa").setMessage("Açılan sayfada \"Sıradaki vakit\" bildiriminin kilit ekranında gösterilmesine izin ver. Telefonunun genel ayarında kilit ekranı bildirimleri de açık olmalı.").setNegativeButton("Vazgeç", null)
+            .setPositiveButton("Sayfayı aç") { _, _ -> safeStart(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, VakitBildirim.CH)) }.show() }
         toggle("Kılmadıysan sor (vakitten 40 dk sonra)", Db.flag("namazAsk", true)) { Db.setFlag("namazAsk", it) }
         run {
             // hatırlatmaların durumu: neden gelmediğini görmek için

@@ -487,3 +487,10 @@ Kitap PDF'lerin ve "Dinle" bölümüne eklediğin sesler haftada bir, kitap ekle
 Listeden tarihine göre seç ya da başka bir dosya göster: İndirilenler, Drive, WhatsApp (WhatsApp'ta önce telefona kaydetmek gerekebilir). Zip'i çıkarman gerekmez. Geri yükleme şimdiki bütün verilerin yerine yedektekileri koyar ve uygulamayı yeniden başlatır.	Choose by date from the list or point to another file: Downloads, Drive, WhatsApp (in WhatsApp you may need to save it to the phone first). You don't need to unzip it. Restoring replaces all current data with the backup's and restarts the app.
 Kitaplar ve sesler hariç (küçük dosya)	Without books and audio (small file)
 Kitaplar ve sesler dahil (tam yedek)	With books and audio (full backup)
+Sıradaki vakit kilit ekranında dursun	Keep the next prayer time on the lock screen
+Önce aşağıdan konumunu al	Get your location below first
+Vakit ve kalan süre, bildirimlerde sessizce durur; duvar kâğıdına dokunmaz. Silersen sonraki vakitte yeniden gelir.	The time and what is left until it stay silently in your notifications; your wallpaper is not touched. If you dismiss it, it comes back at the next prayer time.
+Kilit ekranında görünmüyor mu?  ›	Not showing on the lock screen?  ›
+Kilit ekranında görünmüyorsa	If it does not show on the lock screen
+Açılan sayfada "Sıradaki vakit" bildiriminin kilit ekranında gösterilmesine izin ver. Telefonunun genel ayarında kilit ekranı bildirimleri de açık olmalı.	On the page that opens, allow the "Next prayer time" notification on the lock screen. Lock screen notifications must also be on in your phone's general settings.
+Sayfayı aç	Open the page

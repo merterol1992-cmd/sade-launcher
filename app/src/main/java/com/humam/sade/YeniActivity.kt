@@ -15,6 +15,7 @@ class YeniActivity : PageActivity() {
             !Db.flag("anketGitti") && !Db.flag("anketKapat") && Db.flagStr("anketSonra") != Db.today() && !Policy.isSleep(Policy.current().mode)
 
         val NOTLAR = listOf(
+            "Vakit kilit ekranında" to "Sıradaki vakit ve kalan süre bildirimlerde sessizce durabilir. Açmak için: Ayarlar › Namaz.",
             "Yedekler tek seride" to "Haftada bir alınan yedekte kitapların ve seslerin de var; adı \"-tam\" ile biter. Geri yüklerken listeden tarihine göre seçersin.",
             "Hadisi ve ifadeyi değiştir" to "Bildiğin Arapça ifadeye \"Biliyorum\" de, bir daha gelmez. Hadisi de değiştirebilirsin. Gece okuduğun hadis artık sabah yeniden sorulmaz.",
             "Güneş saate göre yürüyor" to "Ahiret Yolum'da güneş vaktinde doğar, akşam batar, gece ay çıkar. Dere, köşk, çiçekler ve kuşlar ayrı ayrı kapatılabilir: ⚙ › Bahçe ayarları.",

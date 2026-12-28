@@ -721,7 +721,7 @@ object Yol {
     const val CH = "ezan2"
 
     fun scheduleEzan(ctx: Context) {
-        init(ctx)
+        init(ctx); runCatching { VakitBildirim.kur(ctx) }
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pi = PendingIntent.getBroadcast(
             ctx, 77, Intent(ctx, EzanReceiver::class.java),
@@ -870,6 +870,7 @@ class EzanReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Db.init(ctx)
         Yol.init(ctx)
+        if (intent.action == VakitBildirim.IS) { runCatching { VakitBildirim.kur(ctx) }; return }
         if (Yol.flag("ezan", true) && !Mazeret.active) Yol.showEzan(ctx)
         Yol.scheduleEzan(ctx)
     }

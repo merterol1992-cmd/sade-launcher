@@ -199,6 +199,17 @@ class HuzurTest : DbTestBase() {
         f.delete(); Db.setFlagStr("deneme_k", "yeni"); assertTrue(Backup.restore(ctx, b.inputStream(), kitap = true)); assertEquals("yeni", Db.flagStr("deneme_k")); assertEquals("ses", f.readText())
         Db.setFlagStr("booksSig", ""); assertTrue(Backup.tamGerek(ctx)); f.delete(); Db.setFlagStr("deneme_k", "")
     }
+    /** Kilit ekranındaki satır: açılınca gelir, silinince o vakit için geri gelmez, kapatılınca gider */
+    @Test fun siradakiVakit() {
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java); val sh = org.robolectric.Shadows.shadowOf(nm); org.robolectric.Shadows.shadowOf(ctx as android.app.Application).grantPermissions("android.permission.POST_NOTIFICATIONS")
+        val la = Db.lat; val lo = Db.lon; Db.lat = 41.0; Db.lon = 29.0; try {
+            VakitBildirim.acik = false; VakitBildirim.kur(ctx); assertNull(sh.getNotification(VakitBildirim.NO)); VakitBildirim.acik = true; VakitBildirim.kur(ctx)
+            val n = sh.getNotification(VakitBildirim.NO); val s = VakitBildirim.sirada()!!; assertNotNull(n); assertEquals("${s.first} ${s.second}", n.extras.getString("android.title")); assertTrue(s.third > System.currentTimeMillis()); assertEquals(0L, s.third % 60_000L)
+            assertTrue(n.flags and android.app.Notification.FLAG_ONGOING_EVENT != 0); assertEquals(android.app.Notification.VISIBILITY_PUBLIC, n.visibility)
+            val v = n.contentView.apply(ctx, android.widget.FrameLayout(ctx)); assertTrue(v.findViewById<android.widget.Chronometer>(R.id.vakit_kalan).isCountDown)
+            nm.cancel(VakitBildirim.NO); VakitBildirim.kur(ctx); assertNull("silinen aynı vakitte dönmez", sh.getNotification(VakitBildirim.NO)); VakitBildirim.kur(ctx, true); assertNotNull(sh.getNotification(VakitBildirim.NO))
+            VakitBildirim.acik = false; VakitBildirim.kur(ctx); assertNull(sh.getNotification(VakitBildirim.NO)) } finally { Db.lat = la; Db.lon = lo; VakitBildirim.acik = false; Db.setFlagStr("vakitAt", "") }
+    }
     @Test fun baskaHadisVeIfade() {
         val k = listOf("sec_hadis", "gor_hadis", "sec_arapca", "gor_arapca", "bilinen_arapca"); k.forEach { Db.setFlagStr(it, "") }
         val h = Yol.hadisToday(); assertEquals("gün içinde aynı", h, Yol.hadisToday()); Yol.degistir("hadis"); assertNotEquals(h, Yol.hadisToday()); assertEquals(Yol.hadisToday(), Yol.hadisToday())

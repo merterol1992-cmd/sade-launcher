@@ -253,14 +253,14 @@ class BootReceiver : BroadcastReceiver() {
                 val off = Db.flagStr("aliveAt").toLongOrNull() ?: 0L
                 Reminders.missed(Goals.groups.flatMap { it.tasks }, now, off).forEach { Reminders.show(ctx, it.id, it.text) }
             }
-            Yol.init(ctx)
+            Yol.init(ctx); runCatching { VakitBildirim.kur(ctx, true) }
             Yol.scheduleEzan(ctx)
             // yeniden başlatma ya da güncelleme sonrası Odak servisi kapalı kaldıysa haber ver: kurallar sessizce durmasın
             if (Db.flag("setupDone") && !Perms.focusEnabledInSettings(ctx)) Reminders.focusOff(ctx)
         }
         // saat dilimi ya da saat elle değişti: ezan ve hatırlatmalar yeniden kurulur
         if (intent.action == Intent.ACTION_TIMEZONE_CHANGED || intent.action == Intent.ACTION_TIME_CHANGED) {
-            Db.init(ctx); Yol.init(ctx); Reminders.rescheduleAll(ctx); Yol.scheduleEzan(ctx)
+            Db.init(ctx); Yol.init(ctx); Reminders.rescheduleAll(ctx); runCatching { VakitBildirim.kur(ctx, true) }; Yol.scheduleEzan(ctx)
         }
     }
 }
