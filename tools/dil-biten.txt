@@ -149,3 +149,4 @@ Uyku
 VakitBildirim
 Toplu
 BildirimPano
+Yana

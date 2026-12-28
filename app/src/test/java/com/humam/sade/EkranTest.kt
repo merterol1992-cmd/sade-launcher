@@ -82,10 +82,15 @@ class EkranTest : DbTestBase() {
             if (m == "dusun") { val de = { t: String -> findText(h.get().window.decorView, t) }
                 de("Sahabe  ›")!!.let { (it.parent as View).performClick() }; idle(1300); shot(h.get(), "huzur_sahabe"); val s0 = texts(h.get().window.decorView)
                 de("Başka soru")!!.performClick(); idle(900); assertTrue("soru değişir", texts(h.get().window.decorView) != s0); idle(30_000); assertTrue(Yol.day().optBoolean("tefekkur")); h.get().onBack(); idle(1300); assertTrue(texts(h.get().window.decorView).contains("Ne düşünelim?")) }
-            if (m == "hal") { val de = { t: String -> findText(h.get().window.decorView, t) }
-                val sat = de("Bu hâlin duası  ›"); de("Başka ayet")!!.performClick(); idle(900); assertTrue("yalnız ayet değişir, sayfa yeniden kurulmaz", de("Bu hâlin duası  ›") === sat); de("Hadis")!!.performClick(); idle(900); assertTrue(de("Bu hâlin duası  ›") === sat); shot(h.get(), "huzur_hal_hadis") }
+            if (m == "hal") { fun de(t: String) = findText(h.get().window.decorView, t); fun yana() = findView(h.get().window.decorView) { it is Yana } as Yana; fun metin() = texts(h.get().window.decorView)
+                tasma(h.get().window.decorView); yana().git(1); idle(900); shot(h.get(), "huzur_hal_hadis"); yana().git(2); idle(900); shot(h.get(), "huzur_hal_dua"); assertTrue(de("Ellerini aç") != null); yana().git(3); idle(900); shot(h.get(), "huzur_hal_is"); tasma(h.get().window.decorView)
+                var n = 0; while (de("İki rekât kıl, secdesinde uzun kal") == null && n++ < 6) { de("Başka bir şey")!!.performClick(); idle(900) }
+                de("Yapayım")!!.performClick(); idle(1500); shot(h.get(), "huzur_birak"); assertTrue(metin().contains("secdede duayı çoğaltın") && Db.silenceActive); h.get().onBack(); idle(1500); assertFalse("geri dönünce sessizlik kalkar", Db.silenceActive); assertEquals("kaldığı sayfaya döner", 3, yana().sira) }
             h.pause().stop().destroy()
         }
+        // her hâlin her önerisi bir yere götürür; iyi hâl iki kısa sayfadır
+        for (x in Huzur.HAL) { val h = Robolectric.buildActivity(HuzurActivity::class.java, Intent().putExtra(HuzurActivity.M, "hal").putExtra(HuzurActivity.K, x.k)).setup(); idle(1300); val y = findView(h.get().window.decorView) { it is Yana } as Yana
+            for (s in 0..3) { y.git(s); idle(600); tasma(h.get().window.decorView) }; assertEquals(x.ad, if (x.iyi) 1 else 3, y.sira); if (x.k == "sevincli") { shot(h.get(), "huzur_iyi2"); y.git(0); idle(900); shot(h.get(), "huzur_iyi1") }; h.pause().stop().destroy() }
         val ay = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "yol")).setup().get(); idle(300); shot(ay, "ayar_yol"); assertTrue(findText(ay.window.decorView, "Baştan başla") != null); Bahce.bastan()
         val ay2 = Robolectric.buildActivity(SettingsActivity::class.java, Intent().putExtra(SettingsActivity.PAGE, "yol")).setup().get(); idle(300); assertTrue(findText(ay2.window.decorView, "Bahçemi geri getir") != null && findText(ay2.window.decorView, "Baştan başla") == null); assertTrue(Bahce.geriAl()); assertTrue(Bahce.hal().a >= 46)
         val hd = Robolectric.buildActivity(HedefActivity::class.java).setup().get(); idle(600); shot(hd, "hedef"); findText(hd.window.decorView, "Ailem")!!.let { (it.parent as View).performClick() }; idle(300); val sv = findView(hd.window.decorView) { it is android.widget.ScrollView } as android.widget.ScrollView; sv.scrollTo(0, 900); idle(100); shot(hd, "hedef2")

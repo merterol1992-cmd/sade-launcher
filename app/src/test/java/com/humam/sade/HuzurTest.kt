@@ -13,7 +13,8 @@ class HuzurTest : DbTestBase() {
         val l = Huzur.KAPI + Huzur.DUNYA + Huzur.GECEN + Huzur.GECE + Huzur.HAL.flatMap { it.ayet } + Huzur.TEFEKKUR.mapNotNull { it.ayet }
         for (a in l) { val b = Quran.sures[a.sure - 1].start; val tam = (a.no..maxOf(a.no, a.son)).joinToString(" ") { Quran.ar[b + it - 1] }; assertTrue("${a.kaynak}: ${a.ar}", tam.contains(a.ar)); assertTrue(a.meal.isNotBlank()) }
         assertTrue(l.size >= 35); for (h in Huzur.HAL) { assertTrue(h.hadis.all { it.second.isNotBlank() }); assertTrue("${h.ad}: en az üç çözüm", h.yap.size >= 3) }
-        for (v in 0..4) assertEquals(Huzur.HAL.size, Huzur.haller(v).distinct().size)
+        for (v in 0..4) { val l = Huzur.haller(v); assertEquals(Huzur.HAL.size, l.distinct().size); assertTrue("çark iyi hâlde açılır", l[Huzur.ORTA].iyi && !l[Huzur.ORTA + 1].iyi) }
+        for (h in Huzur.HAL) for (y in h.yap) if (y.iste.isEmpty() || y.iste == "niyet") assertTrue("${h.ad}: ${y.ad}", y.soz.isNotBlank() && y.kaynak.isNotBlank())
     }
     /** Hiçbir hâl zayıf kalmaz; geçen ayetler ağır günde yalnız yatıştırır, öteki günlerde dönüşümlüdür */
     @Test fun hallerDoluVeGecis() {
