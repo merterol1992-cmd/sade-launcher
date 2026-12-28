@@ -126,7 +126,7 @@ class SmartActivity : BaseActivity() {
         nextBtn.visibility = View.VISIBLE
         nextBtn.text = "İleri"
         backBtn.text = "Geri"
-        nextBtn.setOnClickListener { buzz(); go(idx + 1) }
+        nextBtn.setOnClickListener { if (nextBtn.isEnabled) { buzz(); go(idx + 1) } }
         backBtn.setOnClickListener { buzz(); go(idx - 1) }
         setNext(true)
         pages[idx]()

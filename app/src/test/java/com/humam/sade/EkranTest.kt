@@ -466,16 +466,16 @@ class EkranTest : DbTestBase() {
             val d = a.window.decorView; idle(400); fun bas(t: String) { val v = findText(d, t) ?: error("yok: $t\n${texts(d)}"); var x: View? = v; while (x != null && !x.hasOnClickListeners()) x = x.parent as? View; x!!.performClick(); idle(350) }
             fun ileri() { bas("İleri"); idle(300) }
             fun bekle() { for (i in 0..80) { Thread.sleep(50); idle(60); if (!texts(d).contains("Hazırlanıyor")) break } }
-            ileri(); assertTrue("rol seçilmeden geçilmez", texts(d).contains("Günlerin nasıl geçiyor?")); bas("Çalışıyorum"); assertTrue(texts(d).contains("12:00–13:00") && texts(d).contains("otomatik")); shot(a, "plan_1"); tasma(d)
-            bas("Molan"); shot(a, "plan_1b"); assertTrue(texts(d).contains("+ Mola ekle")); bas("Molan")
-            ileri(); assertTrue(texts(d).contains("Yeni gün")); shot(a, "plan_2"); tasma(d)
-            ileri(); assertTrue(texts(d).contains("17:00–19:00") && texts(d).contains("Yarısı")); shot(a, "plan_3"); tasma(d)
-            ileri(); assertTrue(texts(d).contains("Dengeli · önerilen") && texts(d).contains("Alışarak")); shot(a, "plan_4"); tasma(d)
-            ileri(); assertTrue(texts(d).contains("Chrome") && !texts(d).contains("Hazırlanıyor")); shot(a, "plan_5")
-            assertFalse("başlatana kadar kaydedilmez", Smart.hasProfile); ileri(); bekle(); shot(a, "plan_6"); assertTrue(texts(d), texts(d).contains("Planı başlat") && texts(d).contains("gecede bir kez")); tasma(d); assertFalse(Smart.hasProfile)
+            ileri(); assertTrue("rol seçilmeden geçilmez", texts(d).contains("Günlerin nasıl geçiyor?")); bas("Çalışıyorum"); assertTrue(texts(d).contains("12:00–13:00") && texts(d).contains("otomatik")); shot(a, "akil_1"); tasma(d)
+            bas("Molan"); shot(a, "akil_1b"); assertTrue(texts(d).contains("+ Mola ekle")); bas("Molan")
+            ileri(); assertTrue(texts(d).contains("Yeni gün")); shot(a, "akil_2"); tasma(d)
+            ileri(); assertTrue(texts(d).contains("17:00–19:00") && texts(d).contains("Yarısı")); shot(a, "akil_3"); tasma(d)
+            ileri(); assertTrue(texts(d).contains("Dengeli · önerilen") && texts(d).contains("Alışarak")); shot(a, "akil_4"); tasma(d)
+            ileri(); assertTrue(texts(d).contains("Chrome") && !texts(d).contains("Hazırlanıyor")); shot(a, "akil_5")
+            assertFalse("başlatana kadar kaydedilmez", Smart.hasProfile); ileri(); bekle(); shot(a, "akil_6"); assertTrue(texts(d), texts(d).contains("Planı başlat") && texts(d).contains("gecede bir kez")); tasma(d); assertFalse(Smart.hasProfile)
             bas("Planı başlat"); assertTrue(Smart.current != null); val p = Smart.profile
             assertTrue("cevaplanmasa da tarayıcı, posta ve yapay zekâ açık", p.needed.containsAll(listOf("com.android.chrome", "com.google.android.gm", "com.anthropic.claude"))); assertFalse("com.instagram.android" in p.needed); assertEquals(1, p.breaks.size); assertEquals(12, p.windows); assertEquals(2, Uyku.adim); assertEquals(-1, p.uykuSec); assertEquals(KisaHak.YARISI, KisaHak.hak); assertEquals(-1, Db.dayStart)
-            shot(a, "plan_ev"); assertTrue(texts(d).contains("Uyku alışması · Yarım")); bas("İnce ayar"); shot(a, "plan_ince"); assertTrue(texts(d).contains("otomatik")); tasma(d)
+            shot(a, "akil_ev"); assertTrue(texts(d).contains("Uyku alışması · Yarım")); bas("İnce ayar"); shot(a, "akil_ince"); assertTrue(texts(d).contains("otomatik")); tasma(d)
             bas("Serbest saatlerin"); assertTrue(texts(d).contains("Akşamleyin")); bas("Akşamleyin"); ileri(); bekle(); assertTrue(texts(d).contains("Kaydet")); assertEquals("kaydetmeden değişmez", 12, Smart.profile.windows); bas("Kaydet"); idle(500); assertEquals(4, Smart.profile.windows); assertFalse("serbest" in Db.flagStr("planOto").split(',')); assertTrue("mola" in Db.flagStr("planOto").split(','))
         } finally { alan.set(Apps, old); Db.setFlagStr("smartPlan", ""); Db.setFlagStr("smartProfile", ""); Db.setFlagStr("planOto", ""); Db.setFlagStr("planBas", ""); Db.setFlagStr("uykuAl", ""); KisaHak.hak = 0; Db.modes.removeAll { Smart.isPlanMode(it.id) }; Db.schedule.clear(); Db.saveModes(); Db.saveSchedule() }
     }
