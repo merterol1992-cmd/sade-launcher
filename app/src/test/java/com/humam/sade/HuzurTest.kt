@@ -151,7 +151,8 @@ class HuzurTest : DbTestBase() {
         assertEquals(484, An.adim(485, s)); assertEquals(800, An.adim(803, s))
         // ay akşam girince ufkun üstünde soluk belirir, gece parlar; şekli hicrî güne göre
         assertTrue(an(1090).ay in .5f.. .8f && an(1090).my < 330f && an(1300).ay == 1f); for (m in 1071 until 1300) assertTrue("$m ay sıçradı", kotlin.math.abs(an(m).ay - an(m + 1).ay) < .08f)
-        fun g(n: Int) = An.saat(1300, s, n); assertTrue(g(1).dolun < .05f && g(1).dolun > 0f && g(8).dolun in .4f.. .7f && g(15).dolun > .98f && g(28).dolun < .1f); assertEquals(0f, g(29).dolun, 0f); assertEquals(0f, g(30).dolun, 0f)
+        fun g(n: Int) = An.saat(1300, s, n)
+        assertTrue(g(1).dolun < .05f && g(1).dolun > 0f && g(8).dolun in .4f.. .7f && g(15).dolun > .98f && g(28).dolun < .1f); assertEquals(0f, g(29).dolun, 0f); assertEquals(0f, g(30).dolun, 0f)
     }
     /** Kayıtlardan bahçeye: eski sayaç geçer, boş gün bitmeden sayılmaz, dün sonradan işaretlenirse görür, baştan başlama yalnız bahçeyi siler */
     @Test fun bahceKaydi() {

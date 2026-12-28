@@ -125,7 +125,7 @@ class BahceView(ctx: Context) : View(ctx) {
     fun goster(v: Int) { gunesli = false; if (v == vakit && kat != null && m.an.no == -1 - v) return; if (v != vakit || m.an.no != -1 - v) devret(); vakit = v; if (m.an.no != -1 - v) m = Manzara(v); ufuk = null; perdeS = null; invalidate() }
     /** Şu anki gök: güneş saatle birlikte yürür. Ayarı kapalıysa vaktin sabit sahnesi */
     fun simdi(v: Int = Vakit.simdi()) { if (!Avlu.gunesli) { goster(v); return }; gunesli = true; vakit = v; sonGok = System.currentTimeMillis(); an(An.simdi()) }
-    fun an(a: An) { if (a.no == m.an.no && kat != null) return; if (a.no != m.an.no) { devret(); m = Manzara(a); ufuk = null; perdeS = null }; invalidate() }
+    fun an(a: An) { val ayni = a.no == m.an.no && a.gun == m.an.gun; if (ayni && kat != null) return; if (!ayni) { devret(); m = Manzara(a); ufuk = null; perdeS = null }; invalidate() }
     private var gunesli = false; private var sonGok = 0L; private var hazirlaniyor = false
     /** Güneş ilerledikçe yeni gök arka planda hazırlanır, hazır olunca yumuşakça yerine geçer */
     private fun gokBak(now: Long, w: Int, h: Int) { if (!gunesli || hazirlaniyor || now - sonGok < 20_000L) return; sonGok = now
