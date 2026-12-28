@@ -48,11 +48,11 @@ class HuzurActivity : BaseActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val v = Vakit.simdi(); sahneZemin(v)
-        bahce = BahceView(this).apply { Avlu.donat(this); goster(v) }; govde = FrameLayout(this)
+        bahce = BahceView(this).apply { Avlu.donat(this); simdi(v) }; govde = FrameLayout(this)
         setContentView(FrameLayout(this).apply { addView(bahce, FrameLayout.LayoutParams(-1, -1)); addView(govde, FrameLayout.LayoutParams(-1, -1)) })
         val m = intent.getStringExtra(M) ?: "otur"
         if (m == "yaz" || m == "defter") window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)     // son uygulamalar resminde görünmesin
-        when (m) { "hal" -> hal(Huzur.hal(intent.getStringExtra(K) ?: "") ?: Huzur.HAL[0]); "dua" -> dua(); "dinle" -> dinle(); "dusun" -> dusun(); "yaz" -> yaz(intent.getStringExtra(K) ?: ""); "defter" -> defter(); "niyet" -> niyet(); "diger" -> diger(); "duzen" -> duzen(); "gece" -> gece(); "zikirler" -> zikirler(); "bugun" -> bugun(); "gunsonu" -> gunSonu(); "is" -> isAc(intent.getStringExtra(K) ?: "") { finish() }; else -> otur() }
+        when (m) { "hal" -> hal(Huzur.hal(intent.getStringExtra(K) ?: "") ?: Huzur.HAL[0]); "dua" -> dua(); "dinle" -> dinle(); "dusun" -> dusun(); "yaz" -> yaz(intent.getStringExtra(K) ?: ""); "defter" -> defter(); "niyet" -> niyet(); "diger" -> diger(); "duzen" -> duzen(); "bahceAyar" -> bahceAyar(); "gece" -> gece(); "zikirler" -> zikirler(); "bugun" -> bugun(); "gunsonu" -> gunSonu(); "is" -> isAc(intent.getStringExtra(K) ?: "") { finish() }; else -> otur() }
     }
     override fun onBack() { geri?.let { geri = null; it(); return }; finish() }
     override fun finish() { super.finish(); @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }
@@ -229,29 +229,51 @@ class HuzurActivity : BaseActivity() {
         c.satir("Sayfayı düzenle", "") { git("duzen") }
     }
 
-    private fun duzen(): Unit = ekran(.76f, true) { c ->
-        geri = null; c.addView(hz("Sayfayı düzenle", 30f, Hz.INK, true).apply { setPadding(0, 0, 0, dp(8)) })
-        fun anahtar(t: String, s: String, on: Boolean, f: () -> Unit) { c.cizgi(); c.addView(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); contentDescription = Dil.c("$t, ${if (on) "açık" else "kapalı"}")
+    private fun LinearLayout.anahtar(t: String, s: String, on: Boolean, f: () -> Unit) { cizgi(); addView(LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); contentDescription = Dil.c("$t, ${if (on) "açık" else "kapalı"}")
             addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(hz(t, 18.5f, Hz.INK, true)); if (s.isNotEmpty()) addView(hz(s, 14f, Hz.SOFT).apply { setPadding(0, dp(2), dp(8), 0) }) }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(hz(if (on) "Açık" else "Kapalı", 15.5f, if (on) Hz.ALTIN else Hz.SOFT)); setOnClickListener { buzz(); f() } }) }
-        fun bayrak(t: String, s: String, k: String) = anahtar(t, s, Db.flag(k, true)) { Db.setFlag(k, !Db.flag(k, true)); duzen() }
+    /** Bahçenin bütün ayarları tek yerde. Gizlenen parça silinmez, kayıtta büyümeye devam eder */
+    private var bahceAyarAcik = false
+    private fun bahceAyar() { val sv = govde.getChildAt(0) as? ScrollView; val y = if (bahceAyarAcik) sv?.scrollY ?: 0 else 0
+        Avlu.donat(bahce); bahce.simdi()
+        ekran(.62f, true) { c ->
+            geri = null; val kip = Avlu.bahceKip; c.addView(hz("Bahçe ayarları", 30f, Hz.INK, true).apply { setPadding(0, 0, 0, dp(8)) })
+            fun bayrak(t: String, s: String, k: String, d: Boolean = true) = c.anahtar(t, s, Db.flag(k, d)) { Db.setFlag(k, !Db.flag(k, d)); bahceAyar() }
+            val ad = listOf("Yaptıkça büyüyen bahçe", "Sakin manzara", "Yalnız gök")
+            c.satir("Görünüm", ad[kip]) { choose("Görünüm", ad) { Avlu.bahceKip = it; bahceAyar() } }
+            bayrak("Güneş saate göre yürüsün", if (Db.hasLocation) "Güneş vaktinde doğar, akşam batar; gece ay çıkar" else "Konumun girilmemiş: doğuş ve batış yaklaşık saatle", "bhGunes")
+            if (kip == 0) bayrak("Çiçekler", "Her amelin kendi çiçeği", "bhCicek")
+            if (kip < 2) bayrak("Dere ve köprü", "", "bhDere")
+            if (kip == 0) bayrak("Köşk", "", "bhKosk")
+            bayrak("Kuşlar ve bulutlar", "", "bhCanli")
+            bayrak("Geçen ayetler", "Yazılar çekilince bahçenin üstünden", "yvAyet")
+            bayrak("Az hareket", "Su, ağaç, bulut ve kuşlar durur; pili korur", "bhAz", false)
+            if (kip == 0) c.addView(hz("Gizlediğin parça silinmez; arkada büyümeye devam eder.", 13.5f, Hz.SOFT).apply { setPadding(0, dp(12), 0, dp(14)) })
+            if (Bahce.geriAlinir) c.satir("Bahçemi geri getir", "Baştan başlamadan önceki hâli; bir gün içinde") { if (Bahce.geriAl()) toast("Bahçen geri geldi"); bahceAyar() }
+            else c.satir("Baştan başla", "Yalnız bahçe sıfırlanır; kayıtların kalır") { Bahce.sor(this) { bahceAyar() } }
+        }
+        if (bahceAyarAcik) (govde.getChildAt(0) as? ScrollView)?.let { it.getChildAt(0).run { animate().cancel(); alpha = 1f }; it.post { it.scrollTo(0, y) } }; bahceAyarAcik = true
+    }
+    private fun duzen(): Unit = ekran(.76f, true) { c ->
+        geri = null; c.addView(hz("Sayfayı düzenle", 30f, Hz.INK, true).apply { setPadding(0, 0, 0, dp(8)) })
+        fun bayrak(t: String, s: String, k: String) = c.anahtar(t, s, Db.flag(k, true)) { Db.setFlag(k, !Db.flag(k, true)); duzen() }
         val nz = Yol.on("namaz")
-        anahtar("Namaz", if (nz) "Vaktin sorusu, kalan süre, kaza ve namaz önerileri" else "Sorulmaz, kaza yazılmaz, namazla ilgili öneri çıkmaz", nz) {
+        c.anahtar("Namaz", if (nz) "Vaktin sorusu, kalan süre, kaza ve namaz önerileri" else "Sorulmaz, kaza yazılmaz, namazla ilgili öneri çıkmaz", nz) {
             if (nz) Pencere(this).setTitle("Namaz takibi kapansın mı?").setMessage("Bu sayfada sorulmaz, süre ve namaz önerisi görünmez, kendiliğinden kaza yazılmaz. Kayıtların silinmez; istediğin zaman açarsın.\n\nEzan ve vakit bildirimleri kendi ayarında kalır.").setNegativeButton("Vazgeç", null).setPositiveButton("Kapat") { _, _ -> withParent("Namaz takibi kapansın mı?") { Yol.setFlag("namaz", false); duzen() } }.show()
             else { Yol.setFlag("namaz", true); Db.setFlagStr("kazaAutoFrom", Yol.dayKey(-1)); duzen() } }
         if (nz) c.satir("Kaza ve namaz ayarları", if (Yol.kazaMode != 2) "Kaza kendiliğinden yazılıyor" else "Kaza kendiliğinden yazılmıyor") { NamazAyar.menu(this) { duzen() } }
         c.satir("Karşılayan ayet", listOf("Sayfaya her girişte", "Günde bir kez", "Kapalı")[Avlu.kapiModu]) { choose("Karşılayan ayet", listOf("Sayfaya her girişte", "Günde bir kez", "Kapalı")) { Db.setFlagInt("yvKapi", it); duzen() } }
         c.satir("Hâlimi sor", Avlu.HAL_SOR[Avlu.halKip]) { choose("Kalbin nasıl, diye ne sıklıkla sorayım?\nSormadığım zaman ortada bir ayet durur.", Avlu.HAL_SOR) { Avlu.halKipYaz(it); duzen() } }
-        anahtar("Ana sayfam bu olsun", "Ana ekran tuşu önce buraya getirir; bir daha basınca uygulamalarının olduğu ekran gelir", Gestures.action(Gestures.HOME) == Gestures.PAGE + MainActivity.P_YOL) { if (Gestures.action(Gestures.HOME) == Gestures.PAGE + MainActivity.P_YOL) { Gestures.set(Gestures.HOME, Gestures.NONE); Db.setFlag("ilkYol", false); duzen() } else Gestures.homeSec(this, Gestures.PAGE + MainActivity.P_YOL) { duzen() } }
+        c.anahtar("Ana sayfam bu olsun", "Ana ekran tuşu önce buraya getirir; bir daha basınca uygulamalarının olduğu ekran gelir", Gestures.action(Gestures.HOME) == Gestures.PAGE + MainActivity.P_YOL) { if (Gestures.action(Gestures.HOME) == Gestures.PAGE + MainActivity.P_YOL) { Gestures.set(Gestures.HOME, Gestures.NONE); Db.setFlag("ilkYol", false); duzen() } else Gestures.homeSec(this, Gestures.PAGE + MainActivity.P_YOL) { duzen() } }
         bayrak("Yazılar kendiliğinden çekilsin", "Sekiz saniye dokunmayınca. Boş yere dokunmak da çeker", "yvKaybol")
         bayrak("Geçen ayetler", "Yazılar çekilince bahçenin üstünden", "yvAyet")
         bayrak("Günün işini hatırlat", "Girişte tek iş: hadisin, Arapça ifaden, zikrin… Vaktin namazı bekliyorsa önce o sorulur", "yvIs")
         bayrak("Haftalık öneri", "Planına sırası gelince tek adım", "yvOneri")
         bayrak("Gün sonu", "Yatsıdan sonra bahçende bugün açanlar", "gsBahce")
-        bayrak("Günün çiçekleri", "Yaptıkça büyüyen bahçe; kapalıysa sakin bir manzara durur", "yvCicek")
+        c.satir("Bahçe ayarları", "Görünüm, güneş, dere, köşk, çiçekler, baştan başla") { git("bahceAyar") }
         c.cizgi(); c.addView(hz("Alttaki simgeler (en çok yedi)", 15.5f, Hz.ALTIN).apply { setPadding(0, dp(24), 0, dp(6)) })
         val sec = Avlu.simgeler()
-        for ((k, ad) in Avlu.SIMGE) if (k != "diger") anahtar(ad, "", k in sec) { if (k in sec) Avlu.simgeYaz(sec - k) else if (sec.size >= 7) { toast("En çok yedi. Önce birini kapat"); return@anahtar } else Avlu.simgeYaz(Avlu.SIMGE.keys.filter { it in sec || it == k }); duzen() }
+        for ((k, ad) in Avlu.SIMGE) if (k != "diger") c.anahtar(ad, "", k in sec) { if (k in sec) Avlu.simgeYaz(sec - k) else if (sec.size >= 7) { toast("En çok yedi. Önce birini kapat"); return@anahtar } else Avlu.simgeYaz(Avlu.SIMGE.keys.filter { it in sec || it == k }); duzen() }
         c.addView(hz("Kapattıkların \"Diğer\" içinde durur.", 13.5f, Hz.SOFT).apply { setPadding(0, dp(12), 0, 0) })
     }
 

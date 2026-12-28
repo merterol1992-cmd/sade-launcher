@@ -41,7 +41,7 @@ class PlanYazActivity : BaseActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); Yol.init(this); val v = Vakit.simdi(); sahneZemin(v)
-        bahce = BahceView(this).apply { Avlu.donat(this); goster(v); derin = .78f }; govde = FrameLayout(this)
+        bahce = BahceView(this).apply { Avlu.donat(this); simdi(v); derin = .78f }; govde = FrameLayout(this)
         setContentView(FrameLayout(this).apply { addView(bahce, FrameLayout.LayoutParams(-1, -1)); addView(govde, FrameLayout.LayoutParams(-1, -1)) })
         t = Hedef.taslak() ?: Hedef.Taslak(); ciz()
     }

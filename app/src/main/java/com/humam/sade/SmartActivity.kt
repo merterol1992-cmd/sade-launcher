@@ -464,7 +464,7 @@ class SmartActivity : BaseActivity() {
     /** Hazır: plan kurulur ve yarının nasıl geçeceği yazılır. Başlatana kadar hiçbir şey kaydedilmez */
     private fun pGun() {
         step("Günün")
-        h1(if (Smart.current == null) "Günün böyle olacak" else "Yeni günün")
+        h1("Planın hazırlanıyor"); val baslik = body.getChildAt(body.childCount - 1) as TextView
         setNext(false); nextBtn.text = "Hazırlanıyor…"
         val yer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; body.addView(yer)
         val p0 = prof; val sayfa = idx
@@ -474,7 +474,9 @@ class SmartActivity : BaseActivity() {
             runOnUiThread {
                 if (isFinishing || idx != sayfa || prof !== p0 || yer.parent == null) return@runOnUiThread
                 if (a == null || pl == null) { yer.addView(label("Plan hazırlanamadı. Geri dönüp yeniden dene.", 16f, Look.accent)); return@runOnUiThread }
-                analysis = a; plan = pl; val once = body; body = yer
+                analysis = a; plan = pl
+                analiz(yer, a, pl) { if (isFinishing || idx != sayfa || prof !== p0 || yer.parent == null) return@analiz
+                yer.removeAllViews(); baslik.text = if (Smart.current == null) "Günün böyle olacak" else "Yeni günün"; val once = body; body = yer
                 yarin(pl); space(16)
                 val ilk = pl.optJSONArray("apps")?.let { l -> (0 until l.length()).map { l.getJSONObject(it) }.filter { Auto.kindOf(it.getString("p")) == Auto.SOCIAL }.sumOf { it.optInt("to") } } ?: 0
                 if (Smart.current == null) { if (ilk > 0) bullet("Sosyal medya ilk hafta günde ${sure(ilk)}. Varacağın yer: ${sure(prof.socialMin)}.") else bullet("İlk hafta süreni ölçerim; sosyal medya hakkı ondan sonra gelir.") }
@@ -482,8 +484,41 @@ class SmartActivity : BaseActivity() {
                 if (prof.yatisHedef >= 0) bullet("Yatışın hafta hafta öne gelir: ${Smart.hh(prof.sleep)} → ${Smart.hh(prof.yatisHedef)}.")
                 bullet("Bir hafta sonra birlikte bakarız. Sana uymayan bir şey olursa: Planım › İnce ayar.")
                 body = once; setNext(true); nextBtn.text = if (Smart.current == null) "Planı başlat" else "Kaydet"; nextBtn.setOnClickListener { baslat() }
+                if (canlandir()) { yer.alpha = 0f; yer.animate().alpha(1f).setDuration(450).start() } }
             }
         }.start()
+    }
+    private fun canlandir() = runCatching { android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }.getOrDefault(true)
+    /** Yapılan işler sırayla yazılır, hafta saat saat dolar. Yazan her sayı gerçek sonuçtur. Dokunan geçer; tek ayar değişince hiç çıkmaz */
+    private fun analiz(yer: LinearLayout, a: Smart.Analysis, pl: JSONObject, bitti: () -> Unit) {
+        if (pages.size <= 2 || !canlandir()) { bitti(); return }
+        val adim = ArrayList<Pair<String, String>>()
+        adim += "Kullanım kaydın" to if (a.days > 0) "${a.days} gün okundu" else "Henüz kayıt yok; ilk hafta ölçülür"
+        if (a.days >= 3 && a.totalAvg > 0) adim += "Alışkanlığın" to "Günde ${sure(a.totalAvg)}, en yoğun saat ${Smart.hh(a.peakHour * 60)}"
+        adim += "Uykun" to "${Smart.hh(prof.sleep)}–${Smart.hh(prof.wake)}"
+        val n = pl.optJSONArray("apps")?.length() ?: 0; if (n > 0) adim += "Uygulamaların" to "$n uygulamanın süresi ve kuralı ayarlandı"
+        adim += "Haftan" to "7 gün, 168 saat yerleştirildi"
+        val hafta = HaftaView(this, pl); yer.addView(hafta, LinearLayout.LayoutParams(M, dp(168)).apply { topMargin = dp(14); bottomMargin = dp(18) })
+        val ara = 750L; val top = adim.size * ara; var bitmis = false
+        val son = Runnable { if (!bitmis) { bitmis = true; bitti() } }
+        val oyn = android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = top; interpolator = android.view.animation.LinearInterpolator(); addUpdateListener { hafta.dolu = it.animatedValue as Float }; start() }
+        adim.forEachIndexed { i, (t, s) -> yer.postDelayed({ if (!bitmis && yer.isAttachedToWindow) yer.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, dp(7))
+            addView(label("✓", 17f, Look.accent), LinearLayout.LayoutParams(dp(30), W)); addView(LinearLayout(this@SmartActivity).apply { orientation = LinearLayout.VERTICAL; addView(label(t, 16f)); addView(label(s, 13f, Look.gray)) }, LinearLayout.LayoutParams(0, W, 1f))
+            alpha = 0f; translationY = dp(8).toFloat(); animate().alpha(1f).translationY(0f).setDuration(350).start() }) }, i * ara + 250L) }
+        yer.setOnClickListener { oyn.cancel(); yer.setOnClickListener(null); yer.isClickable = false; son.run() }
+        yer.postDelayed(son, top + 700L)
+    }
+    /** Haftanın saat saat çizimi: yedi satır, yirmi dört sütun; renkler planın dilimleri */
+    private class HaftaView(ctx: android.content.Context, pl: JSONObject) : View(ctx) {
+        var dolu = 1f; set(v) { field = v; invalidate() }
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); private val tur = HashMap<Int, Int>(); private val gun = pl.optJSONArray("strip")
+        init { pl.optJSONArray("modes")?.let { l -> for (i in 0 until l.length()) { val o = l.getJSONObject(i); val ts = o.optJSONArray("types"); if (ts != null && ts.length() > 0) tur[o.getInt("id")] = (0 until ts.length()).map { ts.getInt(it) }.maxOrNull() ?: 0 } }
+            contentDescription = Dil.c("Haftanın saat saat planı") }
+        private fun renk(id: Int) = when (tur[id]) { Smart.T_SLEEP -> Color.rgb(112, 98, 178); Smart.T_WORK -> Color.rgb(84, 142, 214); Smart.T_SOCIAL -> Color.rgb(104, 178, 128); Smart.T_BED, Smart.T_MORNING -> Color.rgb(214, 164, 96); else -> Color.rgb(74, 84, 98) }
+        override fun onDraw(c: android.graphics.Canvas) { val g = gun ?: return; val d = resources.displayMetrics.density; val sol = 34 * d; val ch = height / 7f; val cw = (width - sol) / 24f; val su = dolu * 30f
+            p.textSize = 11.5f * d; for (y in 0 until minOf(7, g.length())) { val s = g.getJSONArray(y); p.color = Look.gray; p.alpha = 255; c.drawText(Dil.c(Slot.DAY_NAMES[y]).toString(), 0f, y * ch + ch * .62f, p)
+                for (x in 0 until minOf(24, s.length())) { val a = (su - x - y * .9f).coerceIn(0f, 1f); val b = (1 - a) * ch * .22f; p.color = Look.gray; p.alpha = 34; val l = sol + x * cw + d; val u = y * ch + 2 * d; c.drawRoundRect(l, u, l + cw - 2 * d, u + ch - 4 * d, 2.5f * d, 2.5f * d, p)
+                    if (a > 0f) { p.color = renk(s.getInt(x)); p.alpha = (235 * a).toInt(); c.drawRoundRect(l, u + b, l + cw - 2 * d, u + ch - 4 * d - b, 2.5f * d, 2.5f * d, p) } } } }
     }
     private fun yarin(pl: JSONObject) = runCatching { Smart.tomorrow(pl, prof, uykuAdimi()) }.getOrDefault(emptyList()).fold(ArrayList<Smart.Seg>()) { l, s ->
         // art arda serbest saatler tek satır

@@ -1415,9 +1415,8 @@ class SettingsActivity : PageActivity() {
         section("Bahçe")
         note("Ahiret Yolum'da yaptığın her amel bahçeyi büyütür. Bir iki gün ara verince yalnız çiçekler kapanır; ara uzarsa bahçe yavaşça geri çekilir, dönünce toparlanır.")
         if (Bahce.geriAlinir) navRowAction("Bahçemi geri getir", "Baştan başlamadan önceki hâli; bir gün içinde") { if (Bahce.geriAl()) toast("Bahçen geri geldi"); recreate() }
-        else navRowAction("Baştan başla", "Yalnız bahçe sıfırlanır; kayıtların kalır") {
-            Pencere(this).setTitle("Bahçe baştan başlasın mı?").setMessage("Bahçen boş çayıra döner, çiçeklerin de ilk günden büyür.\n\nNamaz, kaza, Kur'an ve yazı kayıtlarına dokunulmaz.\n\nBir gün içinde buradan geri alabilirsin.")
-                .setNegativeButton("Vazgeç", null).setPositiveButton("Baştan başla") { _, _ -> Bahce.bastan(); toast("Bahçe baştan başladı"); recreate() }.show() }
+        else navRowAction("Baştan başla", "Yalnız bahçe sıfırlanır; kayıtların kalır") { Bahce.sor(this) { recreate() } }
+        navRowAction("Bahçe ayarları", "Görünüm, güneş, dere, köşk, çiçekler") { Avlu.ac(this, "bahceAyar") }
 
         section("Parçalar")
         for ((k, t, sub) in Yol.PILLARS) {

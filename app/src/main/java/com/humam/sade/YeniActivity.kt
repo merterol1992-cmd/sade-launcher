@@ -15,6 +15,7 @@ class YeniActivity : PageActivity() {
             !Db.flag("anketGitti") && !Db.flag("anketKapat") && Db.flagStr("anketSonra") != Db.today() && !Policy.isSleep(Policy.current().mode)
 
         val NOTLAR = listOf(
+            "Güneş saate göre yürüyor" to "Ahiret Yolum'da güneş vaktinde doğar, akşam batar, gece ay çıkar. Dere, köşk, çiçekler ve kuşlar ayrı ayrı kapatılabilir: ⚙ › Bahçe ayarları.",
             "Bahçen yenilendi" to "Yaptıkça büyür. Ara uzarsa yavaşça geri çekilir, dönünce toparlanır. Eski günlerin de sayıldı.",
             "Plan dört soruda kurulur" to "Molan ve serbest saatlerin kendiliğinden yazılır; istersen değiştirirsin. Uyku kuralları alışarak başlayabilir. Gerisi Planım › İnce ayar.",
             "Reels artık süreyle sınırlanır" to "Sosyal medya süren 1 saatse yarısı, 30 dakika. Kaç video ettiği yanında yazar. Ayarlar › Kurallar › Bekleme ekranı.",

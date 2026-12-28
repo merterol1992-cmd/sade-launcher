@@ -140,6 +140,24 @@ class HuzurTest : DbTestBase() {
         val d1 = on.gec(true); assertEquals(on.k + 1, d1.k); assertTrue("su sızar", d1.su >= .25f); assertEquals("ilk fener", 1 / 3f, d1.fn, .001f); val d3 = d1.gec(true).gec(true); assertEquals("yapraklar üç günde", 1f, d3.yp); assertEquals(1f, d3.fn, .001f); var d7 = d3; repeat(4) { d7 = d7.gec(true) }; assertEquals("su bir haftada", 1f, d7.su, .02f); assertEquals(1f, d7.my, .001f)
         repeat(200) { d7 = d7.gec(true) }; assertEquals(120, d7.a); assertEquals(30, d7.k); assertEquals(on, BahceHal.oku(on.yaz())); assertNull(BahceHal.oku("bozuk"))
     }
+    /** Güneş namaz vakitleriyle yürür: soldan doğar, öğlede en yüksek, akşam sağdan batar; renkler sıçramaz */
+    @Test fun gunesinYolu() {
+        val s = intArrayOf(390, 480, 790, 940, 1070, 1160); fun an(m: Int) = An.saat(m, s)
+        for (m in 0 until 1440) { val x = an(m); assertEquals("$m", 1f, x.w.sum(), .001f) }
+        for (m in 0 until 1439) { val x = an(m); val y = an(m + 1); for (i in 0..4) assertTrue("$m sıçradı", kotlin.math.abs(x.w[i] - y.w[i]) < .06f) }
+        assertEquals("gece", 1f, an(120).w[0], .001f); assertFalse(an(120).gunes); assertEquals(1f, an(120).ay, .001f); assertEquals("öğle", 1f, an(800).w[2], .001f); assertEquals(0f, an(800).ay, .001f)
+        assertTrue(an(485).gunes && !an(440).gunes && !an(1110).gunes); assertTrue("soldan sağa", an(500).r.ax < an(790).r.ax && an(790).r.ax < an(1050).r.ax); assertTrue("öğlede en yüksek", (490..1060 step 10).all { an(it).r.ay >= an(790).r.ay - .01f }); assertTrue("ayetin altında kalır", an(790).r.ay > 280f)
+        assertTrue("doğuş ve batışta kızıllık", an(485).kizil > .9f && an(1065).kizil > .9f && an(790).kizil == 0f); assertEquals("bozuk vakitte çökmez", 1f, An.saat(600, intArrayOf(5, 4, 3, 2, 1, 0)).w.sum(), .001f)
+        assertEquals(484, An.adim(485, s)); assertEquals(800, An.adim(803, s))
+    }
+    /** Geçen ayetler: iki saniyede gelir, animasyon kesilse de sürer, sayfa görünmezken uzarsa yazılar döner */
+    @Test fun gecenAyetZinciri() {
+        Yol.init(ctx); Db.setFlagInt("yvKapi", 2); Db.setFlag("yvAyet", true); val a = org.robolectric.Robolectric.buildActivity(Bos::class.java).setup().get(); val s = AvluPage(a); a.setContentView(s.view)
+        fun idle(ms: Long) = org.robolectric.shadows.ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
+        fun alan(n: String) = AvluPage::class.java.getDeclaredField(n).apply { isAccessible = true }.get(s); val gecen = alan("gecen") as android.widget.LinearLayout; fun ilk() = (gecen.getChildAt(1) as? android.widget.TextView)?.text?.toString()
+        s.refresh(); idle(300); AvluPage::class.java.getDeclaredMethod("yaziGit").apply { isAccessible = true }.invoke(s); idle(2_200); val x = ilk(); assertNotNull("iki saniyede ayet gelir", x)
+        gecen.animate().cancel(); idle(16_000); val y = ilk(); assertNotNull(y); assertNotEquals("sıradaki gelir", x, y); gecen.animate().cancel(); idle(16_000); assertNotEquals(y, ilk()); Db.setFlagInt("yvKapi", 0)
+    }
     /** Kayıtlardan bahçeye: eski sayaç geçer, boş gün bitmeden sayılmaz, dün sonradan işaretlenirse görür, baştan başlama yalnız bahçeyi siler */
     @Test fun bahceKaydi() {
         Yol.init(ctx); temiz(); Yol.init(ctx); fun sil() { for (k in listOf("fidan", "bahce", "bahceEski", "bitki")) Db.setFlagStr(k, "") }

@@ -58,11 +58,11 @@ fun Context.hzAr(s: String, size: Float): TextView = label(s, size, Hz.INK).appl
 fun boyAr(s: String, en: Float): Float { val n = s.count { it.isLetter() }; return when { n > 70 -> 21f; n > 40 -> 23f; n > 26 -> minOf(en, 25f); else -> en } }
 
 /** Pencerenin arkası (durum ve gezinme çubuğu) sahnenin renklerini alır, perdeyle birlikte koyulaşır */
-class SahneZemin(private var v: Int) : android.graphics.drawable.Drawable() {
+class SahneZemin(private var an: An) : android.graphics.drawable.Drawable() {
     private val p = Paint(); private var perde = 0f; private var derin = 0f
-    fun ayarla(v: Int, perde: Float, derin: Float) { if (v == this.v && perde == this.perde && derin == this.derin) return; this.v = v; this.perde = perde; this.derin = derin; invalidateSelf() }
+    fun ayarla(an: An, perde: Float, derin: Float) { if (an === this.an && perde == this.perde && derin == this.derin) return; this.an = an; this.perde = perde; this.derin = derin; invalidateSelf() }
     override fun draw(c: Canvas) { val h = bounds.height() / 2f; val koyu = Color.rgb(7, 17, 15); val w = bounds.width().toFloat()
-        p.color = Manzara.kr(Manzara.kr(Manzara.RENK[v].gok[0], Manzara.perdeRenk(v), Manzara.PERDE[v] * perde), koyu, derin); c.drawRect(0f, 0f, w, h, p)
+        p.color = Manzara.kr(Manzara.kr(an.r.gok[0], an.perdeRenk, an.perde * perde), koyu, derin); c.drawRect(0f, 0f, w, h, p)
         p.color = Manzara.kr(Hz.KOYU, koyu, derin); c.drawRect(0f, h, w, bounds.height().toFloat(), p) }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(f: android.graphics.ColorFilter?) {}
@@ -71,7 +71,7 @@ class SahneZemin(private var v: Int) : android.graphics.drawable.Drawable() {
 /** Sahneye girince; null: tema geri gelir */
 fun Activity.sahneZemin(v: Int?) {
     if (v == null) { Look.applyWindow(this); return }
-    window.decorView.background = SahneZemin(v)
+    window.decorView.background = SahneZemin(if (Avlu.gunesli) An.simdi() else An.sabit(v))
     if (android.os.Build.VERSION.SDK_INT < 35) { @Suppress("DEPRECATION") window.statusBarColor = Color.TRANSPARENT; @Suppress("DEPRECATION") window.navigationBarColor = Color.TRANSPARENT }
     if (android.os.Build.VERSION.SDK_INT >= 30) { val m = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS; window.insetsController?.setSystemBarsAppearance(0, m) }
     else @Suppress("DEPRECATION") { window.decorView.systemUiVisibility = 0 }
@@ -106,7 +106,7 @@ class BahceView(ctx: Context) : View(ctx) {
     var hal = BahceHal.SAKIN; set(v) { if (v == field) return; field = v; devret(); invalidate() }
     /** Işık yolda ufka doğru yürür (oturma, dua, Kur'an bitince) */
     private var yuruAt = 0L
-    fun yuru() { yuruAt = System.currentTimeMillis(); uyan() }
+    fun yuru() { if (hal.yalnizGok) return; yuruAt = System.currentTimeMillis(); uyan() }
 
     /** Bir kez çizilip saklanan katlar: [arka] bütün manzara, [agac] ağaç ve sedir, [on] derenin taşları ile köşk, köprü, fenerler */
     private class Kat(val arka: Bitmap, val agac: Bitmap, val on: Bitmap)
@@ -120,9 +120,22 @@ class BahceView(ctx: Context) : View(ctx) {
     private val kare = Runnable { bekliyor = false; invalidate() }
     private var bekliyor = false
 
-    fun goster(v: Int) { if (v == vakit && kat != null) return; if (v != vakit) devret(); vakit = v; if (m.v != v) m = Manzara(v); ufuk = null; perdeS = null; invalidate() }
+    /** Sabit sahne: beş vakitten biri */
+    fun goster(v: Int) { gunesli = false; if (v == vakit && kat != null && m.an.no == -1 - v) return; if (v != vakit || m.an.no != -1 - v) devret(); vakit = v; if (m.an.no != -1 - v) m = Manzara(v); ufuk = null; perdeS = null; invalidate() }
+    /** Şu anki gök: güneş saatle birlikte yürür. Ayarı kapalıysa vaktin sabit sahnesi */
+    fun simdi(v: Int = Vakit.simdi()) { if (!Avlu.gunesli) { goster(v); return }; gunesli = true; vakit = v; sonGok = System.currentTimeMillis(); an(An.simdi()) }
+    fun an(a: An) { if (a.no == m.an.no && kat != null) return; if (a.no != m.an.no) { devret(); m = Manzara(a); ufuk = null; perdeS = null }; invalidate() }
+    private var gunesli = false; private var sonGok = 0L; private var hazirlaniyor = false
+    /** Güneş ilerledikçe yeni gök arka planda hazırlanır, hazır olunca yumuşakça yerine geçer */
+    private fun gokBak(now: Long, w: Int, h: Int) { if (!gunesli || hazirlaniyor || now - sonGok < 20_000L) return; sonGok = now
+        val a = An.simdi(); if (a.no == m.an.no) return; hazirlaniyor = true; val hl = hal
+        Thread { val y = Manzara(a); val kt = runCatching { yap(w, h, y, hl) }.getOrNull(); post { hazirlaniyor = false; if (kt == null || !gunesli || hl != hal || w != width || h != hMax || kat == null) return@post; vakit = Vakit.simdi(); eski = kat; gecisAt = System.currentTimeMillis(); kat = kt; m = y; ufuk = null; perdeS = null; invalidate() } }.start() }
+    /** Kuşlar ve bulutlar */
+    var canliGok = true; set(v) { field = v; invalidate() }
+    /** Pil için: su, bulut, kuş ve ağaç durur; güneş ve çiçekler yine işler */
+    var azHareket = false; set(v) { field = v; invalidate() }
     /** Dokunulunca ya da sayfa açılınca hareket yeniden başlar */
-    fun uyan() { sonDokunus = System.currentTimeMillis(); invalidate() }
+    fun uyan() { sonDokunus = System.currentTimeMillis(); if (azHareket) { removeCallbacks(kare); bekliyor = false }; invalidate() }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         // klavye açılınca manzara sıkışmasın: en büyük yüksekliğe göre
@@ -142,13 +155,13 @@ class BahceView(ctx: Context) : View(ctx) {
         return b
     }
 
-    private fun yap(w: Int, h: Int): Kat {
+    private fun yap(w: Int, h: Int, m: Manzara = this.m, hal: BahceHal = this.hal): Kat {
         fun ciz(x: Float, y: Float, en: Float, boy: Float, s: Float, f: (Canvas) -> Unit): Bitmap { val b = Bitmap.createBitmap((en * s).toInt().coerceAtLeast(1), (boy * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(b); c.scale(s, s); c.translate(ox - x, oy - y); c.scale(k, k); f(c); return b }
         val yy = ustY(); return Kat(ciz(0f, 0f, w.toFloat(), h.toFloat(), .7f) { m.arka(it, hal) }, ciz(ox + AX * k, oy + AY * k, AEN * k, ABOY * k, 1f) { m.agac(it, hal) }, ciz(0f, yy, w.toFloat(), h - yy, 1f) { m.on(it, hal) })
     }
     /** Öndeki kat 500'den aşağısı: boş göğe bellek harcanmaz */
     private fun ustY() = kotlin.math.floor(oy + 500 * k)
-    private fun solda(c: Canvas, t: Float, salla: Boolean) { val s = if (salla) 1f else 0f
+    private fun solda(c: Canvas, t: Float, salla: Boolean) { if (hal.yalnizGok) return; val s = if (salla) 1f else 0f
         agac(c, 66f, 560f, Manzara.dalga(t, 9f) * .7f * s) { m.hurma(c, 66f, 560f, 120f, m.K) }; m.selvi(c, 28f, 566f, 112f, m.K); m.selvi(c, 6f, 572f, 90f, m.K) }
 
     private val yolOrta = android.graphics.PathMeasure(Path().apply { moveTo(200f, 860f); cubicTo(210f, 780f, 292f, 760f, 309f, 700f); cubicTo(326f, 630f, 190f, 621f, 175f, 583f); cubicTo(161f, 545f, 238f, 522f, 230f, 506f); cubicTo(226f, 488f, 212f, 479f, 200f, 464f) }, false)
@@ -187,7 +200,7 @@ class BahceView(ctx: Context) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         val w = width; val h = hMax; if (w == 0 || h == 0) return
-        val b = kat ?: yap(w, h).also { kat = it }; val r = Manzara.RENK[vakit]
+        val b = kat ?: yap(w, h).also { kat = it }; val r = m.r
         val alt = height - h.toFloat()      // klavye açıkken üst kısım görünür kalsın
         c.save(); if (alt < 0) c.clipRect(0, 0, w, height)
         val now = System.currentTimeMillis(); val gec = if (eski == null) 1f else ((now - gecisAt) / 2600f).coerceIn(0f, 1f); if (gec >= 1f) eski = null
@@ -195,10 +208,10 @@ class BahceView(ctx: Context) : View(ctx) {
         val ea = ((2 - 2 * gec) * 255).toInt().coerceIn(0, 255); val ya = (gec * 2 * 255).toInt().coerceIn(0, 255); val e = eski
         fun koy(s: Bitmap, x: Float, y: Float, x1: Float, y1: Float, a: Int) { bp.alpha = a; dst.set(x, y, x1, y1); c.drawBitmap(s, null, dst, bp) }
         if (e != null) koy(e.arka, 0f, 0f, w.toFloat(), h.toFloat(), 255); koy(b.arka, 0f, 0f, w.toFloat(), h.toFloat(), (gec * 255).toInt())
-        val t = ((System.nanoTime() - t0) / 1e9f)
+        val t = if (azHareket) 3f else ((System.nanoTime() - t0) / 1e9f); gokBak(now, w, h)
         c.save(); c.translate(ox, oy); c.scale(k, k)
-        c.save(); c.clipPath(Manzara.GOK); if (vakit == 0) m.yildizTitre(c, t, ip); m.bulut(c, t, perde, ip); c.restore()
-        if (vakit != 0 && hal.a >= 3) m.kuslar(c, t, ip)
+        c.save(); c.clipPath(Manzara.GOK); if (m.wg > .02f) m.yildizTitre(c, t, ip); if (canliGok) m.bulut(c, t, perde, ip); c.restore()
+        if (canliGok && m.wg < .5f && hal.a >= 3) m.kuslar(c, t, ip)
         // ufuktaki ışık nefes alır
         val n = .5f + .5f * Manzara.dalga(t, 11f); val guc = 1f + cicek * .06f; ip.style = Paint.Style.FILL
         ip.shader = ufuk ?: RadialGradient(200f, 456f, 104f, intArrayOf(alfa(r.isik, 255), alfa(r.isik, 85), alfa(r.isik, 0)), floatArrayOf(0f, .42f, 1f), Shader.TileMode.CLAMP).also { ufuk = it }
@@ -215,17 +228,17 @@ class BahceView(ctx: Context) : View(ctx) {
         if (yr in 0f..1f) for (i in 0 until 26) { val s = (yr * 1.25f - i * .009f); if (s !in 0f..1f) continue; yolOrta.getPosTan(s * yolOrta.length, nokta, null); val u = (1f - i / 26f); val br = 1f + (nokta[1] - 464f) / 400f * 7f
             ip.color = alfa(r.isik, (60 * u).toInt()); c.drawCircle(nokta[0], nokta[1], br * 3.2f, ip); ip.color = alfa(r.isik, (210 * u).toInt()); c.drawCircle(nokta[0], nokta[1], br * .8f, ip) }
         // yazının arkası: üstte koyu, ufka doğru açılır; güneş parlak kalır
-        if (perde > .01f) { val pr = Manzara.perdeRenk(vakit); ip.shader = perdeS ?: LinearGradient(0f, 30f, 0f, 860f, intArrayOf(alfa(pr, 255), alfa(pr, 255), alfa(pr, 0)), floatArrayOf(0f, .4f, .62f), Shader.TileMode.CLAMP).also { perdeS = it }
-            ip.color = Color.argb((Manzara.PERDE[vakit] * perde * 255).toInt(), 0, 0, 0); c.drawRect(-400f, -900f, 800f, 545f, ip); ip.shader = null
-            if (vakit != 0) { c.save(); c.clipPath(Manzara.GOK); m.gunes(c, .6f * perde); c.restore() } }
+        if (perde > .01f) { val pr = m.an.perdeRenk; ip.shader = perdeS ?: LinearGradient(0f, 30f, 0f, 860f, intArrayOf(alfa(pr, 255), alfa(pr, 255), alfa(pr, 0)), floatArrayOf(0f, .4f, .62f), Shader.TileMode.CLAMP).also { perdeS = it }
+            ip.color = Color.argb((m.an.perde * perde * 255).toInt(), 0, 0, 0); c.drawRect(-400f, -900f, 800f, 545f, ip); ip.shader = null
+            if (m.an.gunes) { c.save(); c.clipPath(Manzara.GOK); m.gunes(c, .6f * perde); c.restore() } }
         // yoldan yükselen ışık zerreleri
         for (i in 0 until 8) { val s = (t / (17f + i % 5 * 2) + i * .173f) % 1f; val x = 200f + (i * 47 % 260 - 130) * (1f - s * .35f) + Manzara.dalga(t, 13f, i * .21f) * 9; val y = 700f - s * 260f
             ip.color = alfa(r.isik, (128 * sin(s * PI)).toInt().coerceIn(0, 128)); c.drawCircle(x, y, 1.1f + (i % 3) * .4f, ip) }
         c.restore()
         if (derin > 0f) { ip.color = Color.argb((derin * 255).toInt().coerceIn(0, 255), 7, 17, 15); c.drawRect(0f, 0f, w.toFloat(), height.toFloat(), ip) }
         c.restore()
-        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(vakit, perde, derin)
-        if (canli && !bekliyor && isShown && hasWindowFocus() && (now - sonDokunus < 120_000L || eski != null)) { bekliyor = true; postDelayed(kare, 42) }
+        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin)
+        if (canli && !bekliyor && isShown && hasWindowFocus() && (now - sonDokunus < 120_000L || eski != null)) { bekliyor = true; postDelayed(kare, if (azHareket && eski == null && now - acanAt > 5_000L && now - yuruAt > 6_000L) 20_000L else 42L) }
     }
     private val dst = android.graphics.RectF()
     private val AX = 212f; private val AY = 450f; private val AEN = 204f; private val ABOY = 166f; private val KOKY = 600f

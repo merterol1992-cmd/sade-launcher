@@ -43,6 +43,14 @@ class EkranTest : DbTestBase() {
         val tam = BahceHal(120, 30); for (v in 0..4) ciz("$v", v, tam, 46); assertTrue("çiçeğe dokunulur", b.bul(b.width * 236f / 400, b.height - (860 - 716f) * b.height / 860) != null)
         var h = BahceHal(); ciz("g0", 2, h, 0); repeat(3) { h = h.gec(true) }; ciz("g3", 1, h, 3); repeat(12) { h = h.gec(true) }; ciz("g15", 3, h, 15); h = tam; repeat(6) { h = h.gec(false) }; ciz("b6", 2, h, 46, 6); repeat(5) { h = h.gec(false) }; ciz("b11", 0, h, 46, 11)
     }
+    /** Güneşin yolu: saat saat; parçalar gizlenince; ayar sayfası */
+    @Test fun gunesYurur() {
+        prepare(); Yol.init(ctx); val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val b = BahceView(a); a.setContentView(b); idle(300); val g = BahceView::class.java.getDeclaredField("gecisAt").apply { isAccessible = true }
+        b.hal = BahceHal(120, 30); b.bitkiler(List(14) { Bitki(40, 0, true) }); for (m in listOf(300, 395, 420, 450, 540, 780, 960, 1060, 1100, 1112, 1150, 1380)) { b.an(An.saat(m, null)); idle(60); g.setLong(b, 0L); shot(a, "gunes_$m") }
+        b.hal = BahceHal(120, 30, gor = 4); b.bitkiler(emptyList()); b.canliGok = false; idle(60); g.setLong(b, 0L); shot(a, "gunes_parcasiz"); b.hal = BahceHal(120, 30, gor = 0); idle(60); g.setLong(b, 0L); shot(a, "gunes_gok")
+        val h = Robolectric.buildActivity(HuzurActivity::class.java, Intent().putExtra(HuzurActivity.M, "bahceAyar")).setup().get(); idle(1500); shot(h, "bahce_ayarlari"); val d = h.window.decorView; tasma(d); assertTrue(texts(d).contains("Güneş saate göre yürüsün") && texts(d).contains("Baştan başla"))
+        try { var v: View? = findText(d, "Köşk"); while (v != null && !v.hasOnClickListeners()) v = v.parent as? View; v!!.performClick(); idle(400); assertFalse(Db.flag("bhKosk", true)); assertEquals(5, BahceView(a).also { Avlu.donat(it) }.hal.gor); Avlu.bahceKip = 2; assertTrue(BahceView(a).also { Avlu.donat(it) }.hal.yalnizGok) } finally { Db.setFlag("bhKosk", true); Db.setFlagInt("bhKip", 0) }
+    }
     /** Yol ve bahçe: beş vakit, kapı, avlu, yolum ve bütün kapılar çizilir */
     @Test fun yolVeBahce() {
         prepare(); Yol.init(ctx); Db.setFlagStr("fidan", "${Db.today()}|46"); Db.setFlagStr("bitki", "${Db.today()}|46,0;46,0;30,2;12,5;40,0;44,0;25,0;10,0;3,9;22,1;0,0;8,4;5,0;15,0"); Yol.edit { it.put("f0", true); it.put("f1", true); it.put("dua", true); it.put("z0", 9); it.put("kuran", 1) }
@@ -474,7 +482,7 @@ class EkranTest : DbTestBase() {
             ileri(); assertTrue(texts(d).contains("17:00–19:00") && texts(d).contains("Yarısı")); shot(a, "akil_3"); tasma(d)
             ileri(); assertTrue(texts(d).contains("Dengeli · önerilen") && texts(d).contains("Alışarak")); shot(a, "akil_4"); tasma(d)
             ileri(); assertTrue(texts(d).contains("Chrome") && !texts(d).contains("Hazırlanıyor")); shot(a, "akil_5")
-            assertFalse("başlatana kadar kaydedilmez", Smart.hasProfile); ileri(); bekle(); shot(a, "akil_6"); assertTrue(texts(d), texts(d).contains("Planı başlat") && texts(d).contains("gecede bir kez")); tasma(d); assertFalse(Smart.hasProfile)
+            assertFalse("başlatana kadar kaydedilmez", Smart.hasProfile); ileri(); for (i in 0..60) { Thread.sleep(50); idle(40); if (texts(d).contains("Uykun")) break }; idle(500); shot(a, "akil_analiz"); assertTrue(texts(d), texts(d).contains("Kullanım kaydın")); bekle(); shot(a, "akil_6"); assertTrue(texts(d), texts(d).contains("Planı başlat") && texts(d).contains("gecede bir kez")); tasma(d); assertFalse(Smart.hasProfile)
             bas("Planı başlat"); assertTrue(Smart.current != null); val p = Smart.profile
             assertTrue("cevaplanmasa da tarayıcı, posta ve yapay zekâ açık", p.needed.containsAll(listOf("com.android.chrome", "com.google.android.gm", "com.anthropic.claude"))); assertFalse("com.instagram.android" in p.needed); assertEquals(1, p.breaks.size); assertEquals(12, p.windows); assertEquals(2, Uyku.adim); assertEquals(-1, p.uykuSec); assertEquals(KisaHak.YARISI, KisaHak.hak); assertEquals(-1, Db.dayStart)
             shot(a, "akil_ev"); assertTrue(texts(d).contains("Uyku alışması · Yarım")); bas("İnce ayar"); shot(a, "akil_ince"); assertTrue(texts(d).contains("otomatik")); tasma(d)

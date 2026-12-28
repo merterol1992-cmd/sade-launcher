@@ -75,7 +75,12 @@ object Avlu {
 
     /** O gün yapılanlar; sayı olarak hiçbir yerde yazmaz */
     fun cicek(o: org.json.JSONObject = Yol.day()): Int = Bitki.AD.indices.count { Bitki.yapti(it, o) }
-    fun donat(b: BahceView, canlandir: Boolean = false) { val c = Db.flag("yvCicek", true); b.hal = if (c) Bahce.hal() else BahceHal.SAKIN; b.bitkiler(if (c) Bitki.liste() else emptyList(), canlandir) }
+    /** 0 büyüyen bahçe · 1 sakin manzara · 2 yalnız gök. Eski "Günün çiçekleri" kapalıysa sakin */
+    var bahceKip: Int get() = Db.flagInt("bhKip").let { if (it == 0) (if (Db.flag("yvCicek", true)) 0 else 1) else (it - 1).coerceIn(0, 2) }; set(v) = Db.setFlagInt("bhKip", v + 1)
+    val gunesli: Boolean get() = Db.flag("bhGunes", true)
+    /** Bahçeyi kişinin seçtiği gibi hazırlar. Gizlenen parça kayıtta büyümeye devam eder */
+    fun donat(b: BahceView, canlandir: Boolean = false) { val k = bahceKip; val g = if (k == 2) 0 else 4 or (if (Db.flag("bhDere", true)) 1 else 0) or (if (Db.flag("bhKosk", true)) 2 else 0)
+        b.canliGok = Db.flag("bhCanli", true); b.azHareket = Db.flag("bhAz"); b.hal = (if (k == 0) Bahce.hal() else BahceHal.SAKIN).copy(gor = g); b.bitkiler(if (k == 0 && Db.flag("bhCicek", true)) Bitki.liste() else emptyList(), canlandir) }
     private val AGIR = setOf("daralmis", "huzursuz", "uzgun", "kaygili", "yalniz", "pisman")
     fun halYaz(k: String) { Yol.edit { it.put("hal", k) } }
     /** Son yedi günün en az dördü ağır geçtiyse yalnız ayet göstermek yetmez: birine açılması da önerilir */
@@ -136,7 +141,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
 
     override fun refresh() {
         Yol.init(a); val v = Vakit.simdi(); if (v != vakit) { vakit = v; cark = null }
-        val once = bahce.cicek; Avlu.donat(bahce, gorundu); bahce.goster(v); if (gorundu && bahce.cicek > once) bahce.yuru(); gorundu = true; bahce.uyan()
+        val once = bahce.cicek; Avlu.donat(bahce, gorundu); bahce.simdi(v); if (gorundu && bahce.cicek > once) bahce.yuru(); gorundu = true; bahce.uyan()
         if (ort != null) yaziGel(false)
         val iceriden = Avlu.iceriden; Avlu.iceriden = false; val ilk = Db.flagStr("kapiGun") != Db.today(); val now = System.currentTimeMillis()
         if (!iceriden && soruV >= 0 && now - soruAt > 4_000L) { Avlu.halSoruldu(soruV); soruV = -1 }
@@ -220,7 +225,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
     private fun gorunur(): Boolean { val r = android.graphics.Rect(); return kok.isShown && kok.windowVisibility == View.VISIBLE && kok.getGlobalVisibleRect(r) && r.width() > kok.width / 2 }
     private fun okuyucu() = (a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true
     private val cekil = Runnable { if (kapi == null && ort == null && kok.hasWindowFocus() && gorunur() && Avlu.kaybolur && !okuyucu()) yaziGit() }
-    private fun birak() { kok.removeCallbacks(cekil); kok.removeCallbacks(sonraki) }
+    private fun birak() { kok.removeCallbacks(cekil); kok.removeCallbacks(sonraki); kok.removeCallbacks(ayetKoy) }
     private fun zamanla() { kok.removeCallbacks(cekil); if (ort == null && kapi == null) kok.postDelayed(cekil, 8_000L) }
 
     private fun yaziGit() {
@@ -230,29 +235,35 @@ class AvluPage(private val a: Activity) : YolSayfa {
         ort = View(a).apply { contentDescription = Dil.c("Yazıları geri getir"); setOnClickListener { a.buzz(); yaziGel(true) } }.also { kok.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         gecenNo = (System.currentTimeMillis() / 60_000L % 100_000L).toInt(); gecenBas = System.currentTimeMillis()
         // önce bahçe kendi aydınlığında görünür; ayet gelirken gök yeniden koyulaşır
-        bahce.yazi(false, 1_400); if (Avlu.ayetGecer) kok.postDelayed(sonraki, 5_000L)
+        bahce.yazi(false, 1_000); if (Avlu.ayetGecer) kok.postDelayed(sonraki, 1_800L)
     }
     private fun yaziGel(yavas: Boolean) {
         bahce.yazi(true, if (yavas) 700 else 0)
-        ort?.let { kok.removeView(it) }; ort = null; kok.removeCallbacks(sonraki); gecen.animate().cancel(); gecen.animate().alpha(0f).setDuration(300).start()
+        ort?.let { kok.removeView(it) }; ort = null; kok.removeCallbacks(sonraki); kok.removeCallbacks(ayetKoy); gecen.animate().cancel(); gecen.animate().alpha(0f).setDuration(300).start()
         icerik.animate().cancel(); icerik.visibility = View.VISIBLE; if (yavas) belir(icerik, 500) else icerik.alpha = 1f; zamanla()
     }
     private var gecenNo = 0; private var gecenBas = 0L
+    /** Sıradaki ayet önce sıraya girer, sonra gösterilir: animasyon yarıda kesilse de zincir kopmaz */
     private val sonraki: Runnable = object : Runnable {
         override fun run() {
-            if (ort == null) return
-            // sayfa görünmüyorsa ya da üç dakika geçtiyse dönmez (pil); son ayet ekranda kalır
-            if (!gorunur()) { kok.postDelayed(this, 6_000L); if (System.currentTimeMillis() - gecenBas > 180_000L) kok.removeCallbacks(this); return }
-            if (gecen.alpha > .5f && System.currentTimeMillis() - gecenBas > 180_000L) return
-            gecen.animate().cancel(); gecen.animate().alpha(0f).setDuration(if (gecen.alpha > 0f) 1_500 else 0).withEndAction {
-                if (ort == null) return@withEndAction
-                val x = Huzur.gecen(gecenNo++, Avlu.agirGun()); gecen.removeAllViews(); bahce.yazi(true, 1_600)
-                gecen.addView(golge(a.hzAr(x.ar, boyAr(x.ar, 29f))).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
-                gecen.addView(golge(a.hz(x.meal, 21f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(8), 0, a.dp(5)) }, LinearLayout.LayoutParams(-1, -2))
-                gecen.addView(golge(a.hz("${x.kaynak} · meâlen", 13f, Hz.INK)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
-                gecen.animate().alpha(1f).setDuration(1_900).start(); kok.postDelayed(this, if (x.meal.length > 90) 13_500L else 10_500L) }.start()
+            kok.removeCallbacks(this); kok.removeCallbacks(ayetKoy); if (ort == null) return
+            val doldu = System.currentTimeMillis() - gecenBas > 180_000L
+            // sayfa görünmüyor: kısa kısa bakar; uzarsa yazılar geri gelir, dönüşte boş bahçe kalmaz (pil)
+            if (!gorunur()) { if (doldu) yaziGel(false) else kok.postDelayed(this, 2_000L); return }
+            // üç dakika geçtiyse döngü durur, son ayet ekranda kalır
+            if (doldu && gecen.childCount > 0) { gecen.animate().cancel(); gecen.alpha = 1f; return }
+            val eskiVar = gecen.alpha > .02f; gecen.animate().cancel(); if (eskiVar) gecen.animate().alpha(0f).setDuration(1_200).start() else gecen.alpha = 0f
+            gelen = Huzur.gecen(gecenNo++, Avlu.agirGun()); kok.postDelayed(ayetKoy, if (eskiVar) 1_250L else 0L)
+            kok.postDelayed(this, (if (eskiVar) 1_250L else 0L) + if (gelen!!.meal.length > 90) 13_500L else 10_500L)
         }
     }
+    private var gelen: Ayet? = null
+    private val ayetKoy = Runnable { val x = gelen ?: return@Runnable; if (ort == null) return@Runnable
+        gecen.animate().cancel(); gecen.alpha = 0f; gecen.removeAllViews(); bahce.yazi(true, 1_200)
+        gecen.addView(golge(a.hzAr(x.ar, boyAr(x.ar, 29f))).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
+        gecen.addView(golge(a.hz(x.meal, 21f, Hz.INK, true)).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(8), 0, a.dp(5)) }, LinearLayout.LayoutParams(-1, -2))
+        gecen.addView(golge(a.hz("${x.kaynak} · meâlen", 13f, Hz.INK)).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2))
+        gecen.animate().alpha(1f).setDuration(1_300).start() }
     private fun golge(t: TextView) = t.apply { setShadowLayer(a.dp(6).toFloat(), 0f, 0f, 0xCC07110F.toInt()) }
 
     // ---------------------------------------------------------------- alt kısım
@@ -335,6 +346,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
     }
 
     private fun ayar() = listOf<Pair<String, () -> Unit>>(
+        "Bahçe ayarları" to { Avlu.ac(a, "bahceAyar") },
         "Sayfayı düzenle" to { Avlu.ac(a, "duzen") },
         "Bildirimler (günde en çok üç)" to { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "bildirim")) },
         "Bölümler ve hedefler" to { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "yol")) },

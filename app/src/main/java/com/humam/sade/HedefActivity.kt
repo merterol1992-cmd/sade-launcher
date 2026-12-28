@@ -17,7 +17,7 @@ class HedefActivity : BaseActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); val v = Vakit.simdi(); sahneZemin(v)
-        bahce = BahceView(this).apply { Avlu.donat(this); goster(v); derin = .7f }; sv = ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true }
+        bahce = BahceView(this).apply { Avlu.donat(this); simdi(v); derin = .7f }; sv = ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true }
         setContentView(FrameLayout(this).apply { addView(bahce, FrameLayout.LayoutParams(-1, -1)); addView(sv, FrameLayout.LayoutParams(-1, -1)) })
     }
     override fun onResume() { super.onResume(); ciz() }
