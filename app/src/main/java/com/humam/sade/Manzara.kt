@@ -26,7 +26,9 @@ class Manzara(val v: Int) {
 
     companion object {
         private fun h(s: String) = Color.parseColor("#$s")
-        private fun r(g: String, d: String, y: String, i: String, ax: Float, ay: Float, ar: Float): R { fun l(s: String) = s.split(' ').map { h(it) }.toIntArray(); return R(l(g), l(d), l(y), h(i), ax, ay, ar) }
+        private fun r(g: String, d: String, y: String, i: String, ax: Float, ay: Float, ar: Float): R {
+            fun l(s: String) = s.split(' ').map { h(it) }.toIntArray()
+            return R(l(g), l(d), l(y), h(i), ax, ay, ar) }
         /** Gece, sabah, öğle, ikindi, akşam */
         val RENK = listOf(
             r("050d20 12233f 3a5072", "263c56 192e42 10262d", "93a7b6 455c6a", "f6e8c4", 300f, 304f, 15f),
@@ -214,7 +216,8 @@ class Manzara(val v: Int) {
     private fun kosk(c: Canvas, x: Float, y: Float, b: Float, gn: Float) {
         if (gn <= 0f) return
         val g = if (og) Color.rgb(112, 88, 64) else if (!gece) Color.rgb(82, 70, 60) else Color.rgb(52, 66, 78); val yan = kr(g, r.isik, if (og) .38f else .22f); val cat = if (og) Color.rgb(74, 112, 106) else if (!gece) Color.rgb(44, 78, 76) else Color.rgb(34, 62, 78)
-        fun a(q: Float, s: Float) = st(q, s, gn); val kan = a(330f, 345f); val fen = floatArrayOf(1f, .7f, 0f, .35f, .85f)[v] * kan; c.save(); c.translate(x, y); c.scale(b / 100, b / 100)
+        fun a(q: Float, s: Float) = st(q, s, gn)
+            val kan = a(330f, 345f); val fen = floatArrayOf(1f, .7f, 0f, .35f, .85f)[v] * kan; c.save(); c.translate(x, y); c.scale(b / 100, b / 100)
         kat(c, a(0f, 10f)) { oval(c, 4f, 3f, 56f, 8f, if (og) Color.argb(115, 16, 52, 38) else Color.argb(128, 5, 15, 13)) }
         for (i in 0 until 10) kat(c, a(8 + i * 2.1f, 14 + i * 2.1f)) { val px = -46 + i * 9.2f; dolu(c, "M${px + .5f} 0V-5.5H${px + 8.7f}V0Z", if (i % 2 != 0) g else kr(g, r.isik, .1f)) }
         kat(c, a(30f, 58f)) { k -> dolu(c, "M-46 0V-9H${-46 + 92 * k}V0Z", g); dolu(c, "M-46 -9H${-46 + 92 * k}V-11.5H-46Z", yan) }
@@ -250,7 +253,9 @@ class Manzara(val v: Int) {
         if (yer > .01f) for (i in 0 until 26) if (rs(i, 3) < 1.1f - yp) oval(c, (rs(i, 1) - .5f) * B * 1.05f, 2 + (rs(i, 2) - .3f) * B * .09f, B * .017f, B * .008f, al(kr(ana, if (i % 3 != 0) Color.rgb(150, 104, 54) else Color.rgb(110, 120, 60), .65f), yer), rs(i, 4) * 3)
         c.save(); c.scale(B, B); dolu(c, "M-.062 .01C-.03 -.03 -.026 -.16 -.022 -.36L.03 -.36C.03 -.16 .036 -.03 .07 .012Z", gv)
         for (d in Dal.l) { val q = Path(); val n = FloatArray(36)
-            for (i in 0..8) { val s = i / 8f; fun m(j: Int) = (1 - s) * (1 - s) * d[j] + 2 * s * (1 - s) * d[2 + j] + s * s * d[4 + j]; fun e(j: Int) = 2 * (1 - s) * (d[2 + j] - d[j]) + 2 * s * (d[4 + j] - d[2 + j]); val L = hypot(e(0), e(1)).let { if (it == 0f) 1f else it }; val w = (d[6] + (d[7] - d[6]) * s) * .5f
+            for (i in 0..8) { val s = i / 8f; fun m(j: Int) = (1 - s) * (1 - s) * d[j] + 2 * s * (1 - s) * d[2 + j] + s * s * d[4 + j]
+                fun e(j: Int) = 2 * (1 - s) * (d[2 + j] - d[j]) + 2 * s * (d[4 + j] - d[2 + j])
+                val L = hypot(e(0), e(1)).let { if (it == 0f) 1f else it }; val w = (d[6] + (d[7] - d[6]) * s) * .5f
                 n[i * 4] = m(0) - e(1) / L * w; n[i * 4 + 1] = m(1) + e(0) / L * w; n[i * 4 + 2] = m(0) + e(1) / L * w; n[i * 4 + 3] = m(1) - e(0) / L * w }
             for (i in 0..8) if (i == 0) q.moveTo(n[0], n[1]) else q.lineTo(n[i * 4], n[i * 4 + 1]); for (i in 8 downTo 0) q.lineTo(n[i * 4 + 2], n[i * 4 + 3]); q.close(); dolu(c, q, gv) }
         // taç üç ton; öbek öbek seyrelir
@@ -311,7 +316,8 @@ data class BahceHal(val a: Int = 0, val k: Int = 0, val bos: Int = 0, val su: Fl
         private val SUT = mapOf(3 to .8f, 4 to .62f, 5 to .48f, 6 to .36f, 7 to .25f, 8 to .15f, 9 to .07f); private val YPT = mapOf(5 to .8f, 6 to .58f, 7 to .36f, 8 to .16f)
         /** Kişinin ilerlemesini göstermeyen sakin manzara: tema zemini, anlatım ve çiçekleri kapatanlar için */
         val SAKIN = BahceHal(a = 30)
-        fun oku(s: String): BahceHal? = runCatching { val l = s.split(','); fun f(i: Int) = l[i].toFloat().coerceIn(0f, 1f); BahceHal(l[0].toInt().coerceIn(0, 120), l[1].toInt().coerceIn(0, 30), l[2].toInt().coerceIn(0, 999), f(3), f(4), f(5), f(6)) }.getOrNull()
+        fun oku(s: String): BahceHal? = runCatching { val l = s.split(','); fun f(i: Int) = l[i].toFloat().coerceIn(0f, 1f)
+            BahceHal(l[0].toInt().coerceIn(0, 120), l[1].toInt().coerceIn(0, 30), l[2].toInt().coerceIn(0, 999), f(3), f(4), f(5), f(6)) }.getOrNull()
     }
 }
 
