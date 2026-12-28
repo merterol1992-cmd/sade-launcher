@@ -208,7 +208,7 @@ class HuzurTest : DbTestBase() {
         Yol.bilmiyorum(Yol.bildiklerim()[0]); assertTrue(Yol.bildiklerim().isEmpty())
         // hepsi bilinse de boş kalmaz
         repeat(Yol.ARABIC.size + 3) { Yol.degistir("arapca", true) }; assertTrue(Yol.arabicToday().ar.isNotEmpty()); k.forEach { Db.setFlagStr(it, "") }
-        // okundu işareti: hatırlatma bir daha gelmez
+        // okundu işareti: hatırlatma o gün bir daha gelmez
         Yol.setFlag("hadis", true); Yol.edit { it.put("hadis", true) }; for (v in 0..4) for (n in 0..6) assertNotEquals("hadis", Isler.hatirla(v, n)?.first); Yol.edit { it.remove("hadis") }
     }
     @Test fun sesYedegi() {
