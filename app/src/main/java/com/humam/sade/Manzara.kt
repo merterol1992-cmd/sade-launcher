@@ -229,7 +229,7 @@ class Manzara(val an: An) {
     /** Süsenlerin boyu suya bağlı; su çekilince kaybolur */
     private fun susen(c: Canvas, pot: Float, su: Float) {
         val b = st(.3f, 1f, pot) * st(0f, .85f, su); if (b < .02f) return
-        listOf(.47f to -1.9f, .64f to -1.9f, .74f to 1.75f, .85f to -1.75f).forEachIndexed { i, (f, o) -> sn(f * SQ, o, maxOf(pot, .7f)); val u = (9 + nw * 1.2f) * (.25f + .75f * b)
+        listOf(.47f to -1.9f, .935f to -1.7f, .74f to 1.75f, .85f to -1.75f).forEachIndexed { i, (f, o) -> sn(f * SQ, o, maxOf(pot, .7f)); val u = (9 + nw * 1.2f) * (.25f + .75f * b)
             val lay = c.saveLayerAlpha(nx - u * 1.2f, ny - u * 1.6f, nx + u * 1.2f, ny + u * .3f, (st(0f, .25f, b) * 255).toInt()); c.translate(nx, ny)
             for ((a, q) in listOf(-.5f to .72f, .46f to .78f, -.2f to 1f, .2f to .92f, 0f to .66f)) { val e = a + dalga(0f, 7f, i * .2f + a) * .03f; val x1 = sin(e) * u * q; val y1 = -cos(e) * u * q; val n = u * .055f
                 dolu(c, Path().apply { moveTo(-n, 0f); quadTo(-n + x1 * .2f, y1 * .6f, x1, y1); quadTo(n + x1 * .35f, y1 * .5f, n, 0f); close() }, kr(kr(Color.rgb(42, 92, 72), Color.rgb(62, 134, 88), wo), Color.rgb(14, 40, 34), if (a > 0) .28f else 0f)) }
