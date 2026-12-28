@@ -226,7 +226,7 @@ class Manzara(val an: An) {
         fener(c, 251f, 566f, 20f, (b.a - 60) / 10f, 0, b.fn); fener(c, 207f, 632f, 35f, (b.a - 70) / 10f, 1, b.fn); fener(c, 332f, 650f, 36f, (b.a - 80) / 10f, 2, b.fn)
     }
     private val TASLAR = listOf(floatArrayOf(.42f, .45f, .3f), floatArrayOf(.6f, -.4f, .34f), floatArrayOf(.78f, .35f, .3f), floatArrayOf(.5f, -1.25f, .4f), floatArrayOf(.55f, 1.3f, .42f), floatArrayOf(.7f, 1.3f, .45f), floatArrayOf(.84f, -1.25f, .5f), floatArrayOf(.9f, 1.25f, .42f))
-    /** Süsenlerin boyu suya bağlı; su çekilince kaybolur */
+    /** Süsenlerin boyu suya bağlı; su çekilince kaybolur. Yerleri çiçeklerle çakışmaz */
     private fun susen(c: Canvas, pot: Float, su: Float) {
         val b = st(.3f, 1f, pot) * st(0f, .85f, su); if (b < .02f) return
         listOf(.47f to -1.9f, .935f to -1.7f, .74f to 1.75f, .85f to -1.75f).forEachIndexed { i, (f, o) -> sn(f * SQ, o, maxOf(pot, .7f)); val u = (9 + nw * 1.2f) * (.25f + .75f * b)
