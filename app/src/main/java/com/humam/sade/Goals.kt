@@ -14,6 +14,9 @@ import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** Bir işin durumu: ne zaman ne oldu ("Aradım, haber bekliyorum") */
+class Durum(val at: Long, var soz: String)
+
 /** Hedef grubu (Dernek, Okul, Kişisel...) ve içindeki işler. */
 class Goal(val id: Long, var name: String, var color: Int = -1) {
     val tasks = mutableListOf<GoalTask>()
@@ -25,8 +28,13 @@ class GoalTask(
     /** İşin kendi saati (0 = saatsiz) ve kaç dakika önce haber verileceği (-1 = haber yok) */
     var at: Long = 0L, var lead: Int = -1,
     /** Haber verme biçimi: true = alarm (titreşerek çalar), false = bildirim */
-    var alarm: Boolean = false
+    var alarm: Boolean = false,
+    /** Başkasını bekleyen iş: geri geleceği gün (yyyyMMdd), "?" günü belli değil, boş beklemiyor */
+    var bekle: String = ""
 ) {
+    /** Yazılan durumlar; sonuncusu en yeni */
+    val durum = mutableListOf<Durum>()
+    val bekliyor: Boolean get() = bekle.isNotEmpty() && !done && !archived
     /** Bugünün işi olarak işaretli mi? */
     val isToday: Boolean get() = day == Db.today()
 }
@@ -67,7 +75,8 @@ object Goals {
                 for (j in 0 until ta.length()) {
                     val t = ta.getJSONObject(j)
                     g.tasks += GoalTask(t.getLong("id"), t.getString("x"), t.optBoolean("d"), t.optLong("r"), t.optString("day", ""),
-                        t.optBoolean("ar"), t.optString("dd", ""), t.optLong("at"), t.optInt("ld", -1), t.optBoolean("al"))
+                        t.optBoolean("ar"), t.optString("dd", ""), t.optLong("at"), t.optInt("ld", -1), t.optBoolean("al"), t.optString("bk", ""))
+                        .apply { t.optJSONArray("dr")?.let { d -> for (n in 0 until d.length()) d.getJSONObject(n).let { durum += Durum(it.optLong("a"), it.optString("s")) } } }
                 }
                 groups += g
             }
@@ -90,7 +99,8 @@ object Goals {
         for (g in groups) {
             val ta = JSONArray()
             g.tasks.forEach { t ->
-                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day).put("ar", t.archived).put("dd", t.doneDay).put("at", t.at).put("ld", t.lead).put("al", t.alarm))
+                ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day).put("ar", t.archived).put("dd", t.doneDay).put("at", t.at).put("ld", t.lead).put("al", t.alarm)
+                    .apply { if (t.bekle.isNotEmpty()) put("bk", t.bekle); if (t.durum.isNotEmpty()) put("dr", JSONArray().apply { t.durum.forEach { put(JSONObject().put("a", it.at).put("s", it.soz)) } }) })
             }
             a.put(JSONObject().put("id", g.id).put("n", g.name).put("c", g.color).put("t", ta))
         }
@@ -101,19 +111,35 @@ object Goals {
 
     fun find(id: Long): GoalTask? = groups.asSequence().flatMap { it.tasks.asSequence() }.firstOrNull { it.id == id }
 
+    /** Beklediği gün gelen iş Bugün'e döner (telefon o gün açılmadıysa sonraki açılışta) */
+    fun uyandir() {
+        val b = Db.today(); val l = groups.flatMap { it.tasks }.filter { it.bekliyor && it.bekle != "?" && it.bekle <= b }
+        if (l.isEmpty()) return
+        l.forEach { it.bekle = ""; it.day = b }; save()
+    }
+    fun bekleyen(): List<GoalTask> = groups.flatMap { it.tasks }.filter { it.bekliyor }.sortedBy { if (it.bekle == "?") "9" else it.bekle }
+    /** İşi beklemeye alır: Bugün'den çıkar, günü gelince sabah dokuzda son durumuyla hatırlatır */
+    fun beklet(ctx: Context, t: GoalTask, gun: String) {
+        t.bekle = gun; t.day = ""; t.done = false; t.at = 0L; t.lead = -1; t.alarm = false
+        t.remindAt = if (gun == "?") 0L else runCatching { java.text.SimpleDateFormat("yyyyMMddHH", java.util.Locale.US).parse(gun + "09")!!.time }.getOrDefault(0L)
+        save(); Reminders.schedule(ctx, t)
+    }
+    /** Artık beklemiyor: Bugün'e alınır */
+    fun beklemesin(ctx: Context, t: GoalTask) { t.bekle = ""; t.day = Db.today(); t.remindAt = 0L; Reminders.cancel(ctx, t.id); save() }
+
     /** Bugün işaretli işler. */
-    fun today(): List<GoalTask> = groups.flatMap { it.tasks }.filter { it.isToday && !it.archived }
+    fun today(): List<GoalTask> = uyandir().run { groups.flatMap { it.tasks }.filter { it.isToday && !it.archived } }
 
     /** Bugün işaretli ve bitmemiş iş sayısı (görev kilidi için). */
     fun todayOpen(ctx: Context): Int {
-        load(ctx)
+        load(ctx); uyandir()
         return groups.sumOf { g -> g.tasks.count { it.isToday && !it.done && !it.archived } }
     }
 
     /** Gelecekteki, tamamlanmamış hatırlatıcılar (yakından uzağa). */
     fun upcoming(): List<GoalTask> {
         val now = System.currentTimeMillis()
-        return groups.flatMap { it.tasks }.filter { !it.done && !it.archived && it.remindAt > now }.sortedBy { it.remindAt }
+        return groups.flatMap { it.tasks }.filter { !it.done && !it.archived && !it.bekliyor && it.remindAt > now }.sortedBy { it.remindAt }
     }
 }
 
@@ -202,7 +228,7 @@ object Reminders {
         val sub = if (task != null && task.at > 0) {
             val m = ((task.at - System.currentTimeMillis() + 30_000) / 60_000).toInt()
             (if (m <= 0) "Şimdi" else if (m < 60) "$m dk sonra" else "${m / 60} sa ${if (m % 60 > 0) "${m % 60} dk " else ""}sonra") + " · " + group
-        } else group
+        } else task?.durum?.lastOrNull()?.soz?.let { "$it · $group" } ?: group
         val open = PendingIntent.getActivity(
             ctx, 1,
             Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, MainActivity.P_TASKS)

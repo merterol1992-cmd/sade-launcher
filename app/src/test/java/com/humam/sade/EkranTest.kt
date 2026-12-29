@@ -80,7 +80,8 @@ class EkranTest : DbTestBase() {
                 repeat(Yol.zikirItems().size) { (findText(h.get().window.decorView, "Sonrakine geç") ?: findText(h.get().window.decorView, "Duaya geç"))!!.performClick(); idle(1500) }
                 assertTrue("sessizlik otururken açık", Db.silenceActive); findText(h.get().window.decorView, "Âmin")!!.performClick(); idle(3600); assertFalse("bitince sessizlik kalkar", Db.silenceActive); shot(h.get(), "huzur_son") }
             if (m == "dusun") { val de = { t: String -> findText(h.get().window.decorView, t) }
-                de("Sahabe  ›")!!.let { (it.parent as View).performClick() }; idle(1300); shot(h.get(), "huzur_sahabe"); val s0 = texts(h.get().window.decorView)
+                assertTrue(findView(h.get().window.decorView) { it is Cark } != null); de("Hepsini bir arada göster")!!.performClick(); idle(1500); shot(h.get(), "huzur_dusun_hepsi"); tasma(h.get().window.decorView)
+                de("Sahabe")!!.performClick(); idle(1300); shot(h.get(), "huzur_sahabe"); val s0 = texts(h.get().window.decorView)
                 de("Başka soru")!!.performClick(); idle(900); assertTrue("soru değişir", texts(h.get().window.decorView) != s0); idle(30_000); assertTrue(Yol.day().optBoolean("tefekkur")); h.get().onBack(); idle(1300); assertTrue(texts(h.get().window.decorView).contains("Ne düşünelim?")) }
             if (m == "hal") { val de = { t: String -> findText(h.get().window.decorView, t) }; val yana = { findView(h.get().window.decorView) { it is Yana } as Yana }; val metin = { texts(h.get().window.decorView) }
                 tasma(h.get().window.decorView)
@@ -89,6 +90,9 @@ class EkranTest : DbTestBase() {
                 repeat(ay.size) { assertEquals(0, yana().sira); gor += ay.first { x -> metin().contains(x.meal) }.kaynak; dokun() }; assertEquals("hepsi bir kez", ay.size, gor.size); assertEquals("sonra hadis", 1, yana().sira); yana().git(1); idle(900); shot(h.get(), "huzur_hal_hadis"); yana().git(2); idle(900); shot(h.get(), "huzur_hal_dua"); assertTrue(de("Ellerini aç") != null); yana().git(3); idle(900); shot(h.get(), "huzur_hal_is"); tasma(h.get().window.decorView)
                 // çark: ortadaki seçilir
                 (findView(h.get().window.decorView) { it is Cark } as Cark).performClick(); idle(1500); shot(h.get(), "huzur_birak"); assertTrue(metin().contains("secdede duayı çoğaltın") && Db.silenceActive); h.get().onBack(); idle(1500); assertFalse("geri dönünce sessizlik kalkar", Db.silenceActive); assertEquals("kaldığı sayfaya döner", 3, yana().sira) }
+            if (m == "dusun") { Db.setFlag("hzHepsi", false) }
+            if (m == "diger") { findText(h.get().window.decorView, "Planım ve raporlarım  ›")!!.let { (it.parent as View).performClick() }; idle(1300); shot(h.get(), "huzur_planim"); h.get().onBack(); idle(1300); assertTrue(texts(h.get().window.decorView).contains("Nereye?")) }
+            if (m == "zikirler") { findText(h.get().window.decorView, "Zikir ekle")!!.performClick(); idle(1300); shot(h.get(), "huzur_zikir_ekle"); h.get().onBack(); idle(1300) }
             h.pause().stop().destroy()
         }
         // her hâlin her önerisi bir yere götürür; iyi hâl iki kısa sayfadır
@@ -544,6 +548,18 @@ class EkranTest : DbTestBase() {
         val y = YolPage(a); a.setContentView(y.view); y.refresh(); idle(); shot(a, "yol")
         assertEquals("Rapor yalnız menüde ve kartta", 0, texts(y.view).split("\n").count { it.trim() == "Rapor" })
         Goals.groups.clear(); Goals.groups += Goal(1, "Okul"); Goals.groups += Goal(2, "Dernek").apply { tasks += GoalTask(3, "Kermes afişi") }; Goals.groups += Goal(4, "Ev")
+        // görevin durumu: beklemeye alınan iş Bugün'den çıkar, notu yanındaki işaretle açılır, günü gelince geri gelir
+        run { val grp = Goals.groups.first(); val w = GoalTask(Goals.newId(), "Vakıflar Genel Müdürlüğü'nü ara", day = Db.today()); grp.tasks.add(0, w); w.durum += Durum(System.currentTimeMillis() - 86_400_000L, "Aradım, dilekçe istediler"); w.durum += Durum(System.currentTimeMillis(), "Dilekçeyi verdim, haber bekliyorum")
+            val n = GoalTask(Goals.newId(), "Koli listesi"); n.durum += Durum(System.currentTimeMillis(), "Yarısı tamam"); grp.tasks.add(1, n)
+            val c = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, 3) }; val gun = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(c.time)
+            Goals.beklet(a, w, gun); assertTrue(w.bekliyor && !w.isToday && w.remindAt > System.currentTimeMillis()); assertFalse(Goals.today().contains(w)); assertFalse("bekleyen, yaklaşanlarda iki kez görünmez", Goals.upcoming().contains(w))
+            val g = TasksPage(a); a.setContentView(g.view); g.refresh(); idle(); assertFalse("durum kapalıyken görünmez", texts(g.view).contains("haber bekliyorum")); shot(a, "gorev_durum")
+            findView(g.view) { it is DurumIsaret && it.contentDescription == "Durumu göster" }; val l = ArrayList<View>(); fun gez(v: View) { if (v is DurumIsaret) l += v; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) gez(v.getChildAt(i)) }; gez(g.view); assertEquals(2, l.size); l.last().performClick(); idle()
+            assertTrue(texts(g.view), texts(g.view).contains("haber bekliyorum") && texts(g.view).contains("Bekliyor · ")); shot(a, "gorev_durum2"); tasma(g.view)
+            // kayıttan dönünce aynısı
+            Goals.save(); val kayit = org.json.JSONArray(Db.goalsJson).toString(); assertTrue(kayit.contains("\"bk\":\"$gun\"") && kayit.contains("dilekçe istediler"))
+            w.bekle = Db.today(); assertTrue("günü gelince Bugün'e döner", Goals.today().contains(w) && !w.bekliyor && w.durum.size == 2)
+            grp.tasks.remove(w); grp.tasks.remove(n); Reminders.cancel(a, w.id); Goals.save() }
         val g = TasksPage(a); a.setContentView(g.view); g.refresh(); idle(); shot(a, "gorevler")
         assertTrue(!texts(g.view).contains("İş ekle"))
         val b = TodayPage(a); a.setContentView(b.view); b.refresh(); idle(); shot(a, "bugun")

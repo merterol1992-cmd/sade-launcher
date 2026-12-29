@@ -271,6 +271,9 @@ object Anlatim {
                 val y = mix(46f, 60f, k); yazi("+  Ekle", 12f, y, 5.2f, mavi); parmak(mix(60f, 20f, ara(0.05f, 0.3f)), mix(84f, 45f, ara(0.05f, 0.3f)), dokun(0.32f, 0.14f), 1f - ara(0.5f, 0.65f)) },
             Kare("Dokun: bitti", "Biten iş altına çizgi alıp aşağı iner. Yanlış dokunduysan yeniden dokun.") {
                 satir(24f, "Kermes afişi"); satir(40f, "Kitap iadesi"); val k = ara(0.45f, 0.65f); cizgi(floatArrayOf(14f, 30f, 40f, 30f), gri, 0.8f, k); tik(80f, 30f, yesil, k); parmak(mix(70f, 40f, ara(0.1f, 0.4f)), mix(80f, 31f, ara(0.1f, 0.4f)), dokun(0.4f, 0.16f), 1f - ara(0.7f, 0.85f)) },
+            Kare("Aradın, haber bekliyorsun", "İşe basılı tut, “Durum yaz” de. Ne olduğunu yaz, ne zaman dönüleceğini seç. Yanında küçük bir işaret kalır; dokununca durumu açılır. Günü gelince iş kendisi geri gelir.") {
+                satir(20f, "Belediyeyi ara"); val k = ara(0.45f, 0.65f); daire(83f, 26f, 3.4f, mavi, kalin = 0.7f); cizgi(floatArrayOf(83f, 26f, 83f, 24f), mavi, 0.7f); cizgi(floatArrayOf(83f, 26f, 84.6f, 26.8f), mavi, 0.7f); parmak(mix(60f, 83f, ara(0.1f, 0.38f)), mix(70f, 27f, ara(0.1f, 0.38f)), dokun(0.4f, 0.16f), 1f - ara(0.6f, 0.75f))
+                yazi("Bekliyor · Pazartesi", 15f, 42f, 5f, mavi, a = k); yazi("Aradım, evrak hazırlanıyor", 15f, 52f, 5f, a = k) },
             Kare("Basılı tut: saat ve taşıma", "Saat verip kaç dakika önce haber geleceğini seçersin. Başka gruba taşımak, arşivlemek ve silmek de bu menüde.") {
                 satir(14f, "Dernek toplantısı", if (t > 0.9f) "18:00" else "", renk = mavi); val k = ara(0.4f, 0.6f); parmak(40f, 20f, ara(0.1f, 0.38f) * (1 - k), 1f - k)
                 kaydir(0f, 40f * (1 - k)) { kutu(8f, 44f, 84f, 48f, 6f, a = k); listOf("Bugüne ekle", "Saat ve hatırlatma", "Başka gruba taşı").forEachIndexed { i, s -> yazi(s, 15f, 58f + i * 12f, 5.4f, if (i == 1 && t > 0.8f) mavi else fg, a = k) } } })),

@@ -60,11 +60,11 @@ fun boyAr(s: String, en: Float): Float { val n = s.count { it.isLetter() }; retu
 /** Pencerenin arkası (durum ve gezinme çubuğu) sahnenin renklerini alır, perdeyle birlikte koyulaşır */
 class SahneZemin(private var an: An) : android.graphics.drawable.Drawable() {
     private var ust = an.r.gok[0]; private var dip = Hz.KOYU
-    private val p = Paint(); private var perde = 0f; private var derin = 0f
-    fun ayarla(an: An, perde: Float, derin: Float, ust: Int, dip: Int) { if (an === this.an && perde == this.perde && derin == this.derin && ust == this.ust && dip == this.dip) return; this.an = an; this.ust = ust; this.dip = dip; this.perde = perde; this.derin = derin; invalidateSelf() }
+    private val p = Paint(); private var perde = 0f; private var derin = 0f; private var derinDip = 0f
+    fun ayarla(an: An, perde: Float, derin: Float, ust: Int, dip: Int, derinDip: Float = derin) { if (an === this.an && perde == this.perde && derin == this.derin && derinDip == this.derinDip && ust == this.ust && dip == this.dip) return; this.an = an; this.ust = ust; this.dip = dip; this.perde = perde; this.derin = derin; this.derinDip = derinDip; invalidateSelf() }
     override fun draw(c: Canvas) { val h = bounds.height() / 2f; val koyu = Color.rgb(7, 17, 15); val w = bounds.width().toFloat()
         p.color = Manzara.kr(Manzara.kr(ust, an.perdeRenk, an.perde * perde), koyu, derin); c.drawRect(0f, 0f, w, h, p)
-        p.color = Manzara.kr(dip, koyu, derin); c.drawRect(0f, h, w, bounds.height().toFloat(), p) }
+        p.color = Manzara.kr(dip, koyu, derinDip); c.drawRect(0f, h, w, bounds.height().toFloat(), p) }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(f: android.graphics.ColorFilter?) {}
     @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.OPAQUE
@@ -113,8 +113,42 @@ class BahceView(ctx: Context) : View(ctx) {
     private class Kat(val arka: Bitmap, val agac: Bitmap, val on: Bitmap)
     private var m = Manzara(0)
     private var kat: Kat? = null; private var eski: Kat? = null; private var gecisAt = 0L
-    private fun devret() { if (kat != null) { eski = kat; gecisAt = System.currentTimeMillis() }; kat = null }
+    private fun devret() { genise(); if (kat != null) { eski = kat; gecisAt = System.currentTimeMillis() }; kat = null }
     private var k = 1f; private var ox = 0f; private var oy = 0f
+
+    // ---- bahçede yer: aynı manzaranın bir köşesine yaklaşılır (köşkün yanı, dere kenarı, ağacın altı, gök)
+    /** Katlar [k], [ox], [oy] ile çizildi; ekranda görünen kadraj [kk], [kx], [ky]. Hareket bitince o köşe yeniden, net çizilir */
+    private var kk = 1f; private var kx = 0f; private var ky = 0f
+    private var genis: Kat? = null; private val g0 = FloatArray(3)
+    private var yer = ""; private var kamera: android.animation.ValueAnimator? = null; private var netleniyor = 0
+    /** Altta manzara daha açık kalır: 0..1 */
+    private var altAcik = 0f
+    private fun genise() { genis?.let { kat = it; eski = null; k = g0[0]; ox = g0[1]; oy = g0[2] }; genis = null; netleniyor++ }
+    /** Köşk ya da dere henüz yoksa en yakın olan yere bakılır; boş çayıra yaklaşılmaz */
+    private fun kadraj(ad: String): FloatArray? { val h = hal; if (h.yalnizGok) return if (ad == "gok") floatArrayOf(1.2f, 200f, 456f, .84f) else null
+        return when (ad) { "gok" -> floatArrayOf(1.45f, 200f, 456f, .87f)
+            "kosk" -> if (h.gor and 2 != 0 && h.k >= 23) floatArrayOf(1.75f, 60f, 664f, .85f) else kadraj("dere")
+            "dere" -> if (h.pot > .3f && h.su > .3f) floatArrayOf(1.65f, 125f, 650f, .82f) else kadraj("agac")
+            "agac" -> if (h.boy > .4f) floatArrayOf(1.65f, 318f, 602f, .84f) else floatArrayOf(1.3f, 215f, 610f, .84f)
+            else -> null } }
+    /** [ad]: kosk, dere, agac, gok; boş: bütün manzara. Görünüm yavaşça oraya süzülür */
+    fun yer(ad: String) { if (ad == yer) return; yer = ad; suzul(true) }
+    private fun suzul(yavas: Boolean) { val w = width; val h = hMax; kamera?.cancel(); if (w == 0 || h == 0) return
+        genise(); val z = floatArrayOf(k, ox, oy); val f = kadraj(yer)
+        val b = if (f == null) z else { val q = z[0] * f[0]; floatArrayOf(q, (w / 2f - f[1] * q).coerceIn(minOf(w - 400 * q, 0f), 0f), maxOf(h * f[3] - f[2] * q, h - 860 * q)) }
+        val a = floatArrayOf(kk, kx, ky, altAcik); val son = if (f == null) 0f else 1f
+        fun koy(u: Float) { kk = a[0] + (b[0] - a[0]) * u; kx = a[1] + (b[1] - a[1]) * u; ky = a[2] + (b[2] - a[2]) * u; altAcik = a[3] + (son - a[3]) * u; invalidate() }
+        if (!yavas || !canli || azHareket) { kamera = null; koy(1f); postDelayed({ if (kamera == null) netle() }, 400); return }
+        kamera = android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = 1900; interpolator = android.view.animation.AccelerateDecelerateInterpolator(); addUpdateListener { koy(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() { private var iptal = false
+                override fun onAnimationCancel(x: android.animation.Animator) { iptal = true }
+                override fun onAnimationEnd(x: android.animation.Animator) { if (!iptal) { kamera = null; netle() } } }); start() } }
+    /** Yaklaşılan köşe arka planda net çizilir, hazır olunca yerine geçer */
+    private fun netle() { val w = width; val h = hMax; if (kk == k || w == 0 || kat == null) return; val no = ++netleniyor; val c = floatArrayOf(kk, kx, ky); val y = Manzara(m.an); val hl = hal
+        Thread { val n = runCatching { yap(w, h, y, hl, c[0], c[1], c[2]) }.getOrNull() ?: return@Thread
+            post { if (no != netleniyor || kamera != null || hl != hal || w != width || h != hMax || y.an !== m.an || kat == null || eski != null) return@post
+                genis = kat; g0[0] = k; g0[1] = ox; g0[2] = oy; kat = n; k = c[0]; ox = c[1]; oy = c[2]; invalidate() } }.start() }
+
     private val bp = Paint(Paint.FILTER_BITMAP_FLAG); private val ip = Paint(Paint.ANTI_ALIAS_FLAG)
     private val t0 = System.nanoTime(); private var sonDokunus = 0L
     private val canli = runCatching { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }.getOrDefault(true)
@@ -128,7 +162,7 @@ class BahceView(ctx: Context) : View(ctx) {
     fun an(a: An) { val ayni = a.no == m.an.no && a.gun == m.an.gun; if (ayni && kat != null) return; if (!ayni) { devret(); m = Manzara(a); ufuk = null; perdeS = null }; invalidate() }
     private var gunesli = false; private var sonGok = 0L; private var hazirlaniyor = false
     /** Güneş ilerledikçe yeni gök arka planda hazırlanır, hazır olunca yumuşakça yerine geçer */
-    private fun gokBak(now: Long, w: Int, h: Int) { if (!gunesli || hazirlaniyor || now - sonGok < 20_000L) return; sonGok = now
+    private fun gokBak(now: Long, w: Int, h: Int) { if (!gunesli || hazirlaniyor || yer.isNotEmpty() || kamera != null || now - sonGok < 20_000L) return; sonGok = now
         val a = An.simdi(); if (a.no == m.an.no) return; hazirlaniyor = true; val hl = hal
         Thread { val y = Manzara(a); val kt = runCatching { yap(w, h, y, hl) }.getOrNull(); post { hazirlaniyor = false; if (kt == null || !gunesli || hl != hal || w != width || h != hMax || kat == null) return@post; vakit = Vakit.simdi(); eski = kat; gecisAt = System.currentTimeMillis(); kat = kt; m = y; ufuk = null; perdeS = null; invalidate() } }.start() }
     /** Kuşlar ve bulutlar */
@@ -140,10 +174,10 @@ class BahceView(ctx: Context) : View(ctx) {
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         // klavye açılınca manzara sıkışmasın: en büyük yüksekliğe göre
-        if (w != ow || h > hMax) { hMax = maxOf(h, if (w != ow) 0 else hMax); olc(w, hMax); kat = null; eski = null }
+        if (w != ow || h > hMax) { hMax = maxOf(h, if (w != ow) 0 else hMax); genis = null; olc(w, hMax); kat = null; eski = null; if (yer.isNotEmpty()) suzul(true) }
     }
     private var hMax = 0
-    private fun olc(w: Int, h: Int) { k = maxOf(w / 400f, h / 860f); ox = (w - 400 * k) / 2; oy = h - 860 * k }
+    private fun olc(w: Int, h: Int) { k = maxOf(w / 400f, h / 860f); ox = (w - 400 * k) / 2; oy = h - 860 * k; kk = k; kx = ox; ky = oy; altAcik = 0f }
 
     /** Tema zemini ve anlatım için duran manzara: hareket, çiçek ve kişinin ilerlemesi yok */
     fun resim(w: Int, h: Int, v: Int, olcek: Float = 0.7f, koyult: Boolean = false): Bitmap {
@@ -156,12 +190,12 @@ class BahceView(ctx: Context) : View(ctx) {
         return b
     }
 
-    private fun yap(w: Int, h: Int, m: Manzara = this.m, hal: BahceHal = this.hal): Kat {
+    private fun yap(w: Int, h: Int, m: Manzara = this.m, hal: BahceHal = this.hal, k: Float = this.k, ox: Float = this.ox, oy: Float = this.oy): Kat {
         fun ciz(x: Float, y: Float, en: Float, boy: Float, s: Float, f: (Canvas) -> Unit): Bitmap { val b = Bitmap.createBitmap((en * s).toInt().coerceAtLeast(1), (boy * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(b); c.scale(s, s); c.translate(ox - x, oy - y); c.scale(k, k); f(c); return b }
-        val yy = ustY(); return Kat(ciz(0f, 0f, w.toFloat(), h.toFloat(), .7f) { m.arka(it, hal) }, ciz(ox + AX * k, oy + AY * k, AEN * k, ABOY * k, 1f) { m.agac(it, hal) }, ciz(0f, yy, w.toFloat(), h - yy, 1f) { m.on(it, hal) })
+        val yy = ustY(k, oy, h); return Kat(ciz(0f, 0f, w.toFloat(), h.toFloat(), .7f) { m.arka(it, hal) }, ciz(ox + AX * k, oy + AY * k, AEN * k, ABOY * k, 1f) { m.agac(it, hal) }, ciz(0f, yy, w.toFloat(), h - yy, 1f) { m.on(it, hal) })
     }
     /** Öndeki kat 500'den aşağısı: boş göğe bellek harcanmaz */
-    private fun ustY() = kotlin.math.floor(oy + 500 * k)
+    private fun ustY(k: Float, oy: Float, h: Int) = kotlin.math.floor(oy + 500 * k).coerceIn(0f, h - 1f)
     private fun solda(c: Canvas, t: Float, salla: Boolean) { if (hal.yalnizGok) return; val s = if (salla) 1f else 0f
         agac(c, 66f, 560f, Manzara.dalga(t, 9f) * .7f * s) { m.hurma(c, 66f, 560f, 120f, m.K) }; m.selvi(c, 28f, 566f, 112f, m.K); m.selvi(c, 6f, 572f, 90f, m.K) }
 
@@ -207,6 +241,8 @@ class BahceView(ctx: Context) : View(ctx) {
         val now = System.currentTimeMillis(); val gec = if (eski == null) 1f else ((now - gecisAt) / 2600f).coerceIn(0f, 1f); if (gec >= 1f) eski = null
         // eskisi yenisinin altında kalır, sonra çekilir: arada soluklaşma olmaz
         val ea = ((2 - 2 * gec) * 255).toInt().coerceIn(0, 255); val ya = (gec * 2 * 255).toInt().coerceIn(0, 255); val e = eski
+        val kf = kk / k; val kay = kk != k || kx != ox || ky != oy
+        if (kay) { c.save(); ip.style = Paint.Style.FILL; ip.color = m.gok(-oy / k); c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), ip); c.translate(kx - ox * kf, ky - oy * kf); c.scale(kf, kf) }
         fun koy(s: Bitmap, x: Float, y: Float, x1: Float, y1: Float, a: Int) { bp.alpha = a; dst.set(x, y, x1, y1); c.drawBitmap(s, null, dst, bp) }
         if (e != null) koy(e.arka, 0f, 0f, w.toFloat(), h.toFloat(), 255); koy(b.arka, 0f, 0f, w.toFloat(), h.toFloat(), (gec * 255).toInt())
         val t = if (azHareket) 3f else ((System.nanoTime() - t0) / 1e9f); gokBak(now, w, h)
@@ -222,7 +258,7 @@ class BahceView(ctx: Context) : View(ctx) {
         c.save(); c.translate(0f, KOKY); c.skew(Manzara.dalga(t, 9f) * .007f, 0f); c.translate(0f, -KOKY)
         if (e != null) koy(e.agac, AX, AY, AX + AEN, AY + ABOY, ea); koy(b.agac, AX, AY, AX + AEN, AY + ABOY, if (e == null) 255 else ya); c.restore()
         m.yapraklar(c, hal, t, ip); m.akis(c, hal, t, ip); c.restore()
-        val yy = ustY(); if (e != null) koy(e.on, 0f, yy, w.toFloat(), h.toFloat(), ea); koy(b.on, 0f, yy, w.toFloat(), h.toFloat(), if (e == null) 255 else ya)
+        val yy = ustY(k, oy, h); if (e != null) koy(e.on, 0f, yy, w.toFloat(), h.toFloat(), ea); koy(b.on, 0f, yy, w.toFloat(), h.toFloat(), if (e == null) 255 else ya)
         c.save(); c.translate(ox, oy); c.scale(k, k)
         for (i in sira) bitki.getOrNull(i)?.let { x -> cicekCiz(c, i, x, if (i in acan) ((now - acanAt - 1600) / 2400f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) } else 1f, t, ip) }
         val yr = (now - yuruAt) / 5200f
@@ -236,17 +272,20 @@ class BahceView(ctx: Context) : View(ctx) {
         // yoldan yükselen ışık zerreleri
         for (i in 0 until 8) { val s = (t / (17f + i % 5 * 2) + i * .173f) % 1f; val x = 200f + (i * 47 % 260 - 130) * (1f - s * .35f) + Manzara.dalga(t, 13f, i * .21f) * 9; val y = 700f - s * 260f
             ip.color = alfa(r.isik, (128 * sin(s * PI)).toInt().coerceIn(0, 128)); c.drawCircle(x, y, 1.1f + (i % 3) * .4f, ip) }
+        c.restore(); if (kay) c.restore()
+        // yaklaşılan yerde alt yarı biraz açık kalır: köşk, dere, ağaç görünsün
+        val dip = derin * (1f - .42f * altAcik)
+        if (derin > 0f) { fun ka(a: Float) = Color.argb((a * 255).toInt().coerceIn(0, 255), 7, 17, 15); ip.color = if (altAcik > .01f) Color.BLACK else ka(derin)
+            if (altAcik > .01f) ip.shader = LinearGradient(0f, h * .5f, 0f, h * .8f, ka(derin), ka(dip), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w.toFloat(), height.toFloat(), ip); ip.shader = null }
         c.restore()
-        if (derin > 0f) { ip.color = Color.argb((derin * 255).toInt().coerceIn(0, 255), 7, 17, 15); c.drawRect(0f, 0f, w.toFloat(), height.toFloat(), ip) }
-        c.restore()
-        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin, m.gok(-oy / k), m.dip)
-        if (canli && !bekliyor && isShown && hasWindowFocus() && (now - sonDokunus < 120_000L || eski != null)) { bekliyor = true; postDelayed(kare, if (azHareket && eski == null && now - acanAt > 5_000L && now - yuruAt > 6_000L) 20_000L else 42L) }
+        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin, m.gok(-ky / kk), m.dip, dip)
+        if (canli && !bekliyor && isShown && hasWindowFocus() && (now - sonDokunus < 120_000L || eski != null || kamera != null)) { bekliyor = true; postDelayed(kare, if (azHareket && eski == null && now - acanAt > 5_000L && now - yuruAt > 6_000L) 20_000L else 42L) }
     }
     private val dst = android.graphics.RectF()
     private val AX = 212f; private val AY = 450f; private val AEN = 204f; private val ABOY = 166f; private val KOKY = 600f
     private inline fun agac(c: Canvas, x: Float, y: Float, d: Float, f: () -> Unit) { c.save(); c.rotate(d, x, y); f(); c.restore() }
     override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) uyan() }
-    override fun onDetachedFromWindow() { removeCallbacks(kare); perdeAnim?.cancel(); bekliyor = false; kat = null; eski = null; super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { removeCallbacks(kare); perdeAnim?.cancel(); kamera?.cancel(); netleniyor++; bekliyor = false; kat = null; eski = null; genis = null; super.onDetachedFromWindow() }
 }
 
 /**
@@ -305,7 +344,7 @@ class NefesView(ctx: Context) : View(ctx) {
 }
 
 /** Sığmayan alt satıra geçer (hâl düğmeleri) */
-class Sar(ctx: Context, private val ara: Int) : ViewGroup(ctx) {
+class Sar(ctx: Context, private val ara: Int, private val orta: Boolean = false) : ViewGroup(ctx) {
     override fun onMeasure(ws: Int, hs: Int) {
         val w = MeasureSpec.getSize(ws); var x = 0; var y = 0; var sat = 0
         for (i in 0 until childCount) { val v = getChildAt(i); v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.UNSPECIFIED)
@@ -313,8 +352,11 @@ class Sar(ctx: Context, private val ara: Int) : ViewGroup(ctx) {
         setMeasuredDimension(w, y + sat)
     }
     override fun onLayout(ch: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        var x = 0; var y = 0; var sat = 0
-        for (i in 0 until childCount) { val v = getChildAt(i); if (x > 0 && x + v.measuredWidth > r - l) { x = 0; y += sat + ara; sat = 0 }
+        var x = 0; var y = 0; var sat = 0; var ilk = 0
+        // [orta]: her satır kendi içinde ortalanır
+        fun ortala(son: Int) { if (orta) { val k = (r - l - (x - ara)) / 2; for (j in ilk until son) getChildAt(j).offsetLeftAndRight(k) }; ilk = son }
+        for (i in 0 until childCount) { val v = getChildAt(i); if (x > 0 && x + v.measuredWidth > r - l) { ortala(i); x = 0; y += sat + ara; sat = 0 }
             v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight); x += v.measuredWidth + ara; sat = maxOf(sat, v.measuredHeight) }
+        ortala(childCount)
     }
 }

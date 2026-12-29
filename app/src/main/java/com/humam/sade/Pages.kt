@@ -85,6 +85,15 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
 
 // ======================================================================== Görevler
 
+/** İşin durumu olduğunu gösteren küçük işaret: bekleyende saat, yalnız not varsa iki satır; açıkken yukarı ok */
+class DurumIsaret(c: android.content.Context, private val bekliyor: Boolean, private val acik: Boolean) : View(c) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    override fun onDraw(c: android.graphics.Canvas) { val d = resources.displayMetrics.density; p.strokeWidth = 1.5f * d; p.color = if (acik) Look.gray else Look.accent; c.translate(width / 2f, height / 2f); c.scale(d, d); p.strokeWidth = 1.5f
+        if (acik) { c.drawLine(-5f, 2.5f, 0f, -2.5f, p); c.drawLine(0f, -2.5f, 5f, 2.5f, p) }
+        else if (bekliyor) { c.drawCircle(0f, 0f, 7.5f, p); c.drawLine(0f, 0f, 0f, -4.2f, p); c.drawLine(0f, 0f, 3.2f, 1.6f, p) }
+        else { c.drawLine(-6.5f, -3f, 6.5f, -3f, p); c.drawLine(-6.5f, 3f, 2.5f, 3f, p) } }
+}
+
 class TasksPage(private val a: Activity) {
     private val list = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
@@ -96,6 +105,8 @@ class TasksPage(private val a: Activity) {
     }
     private val fmtTime = SimpleDateFormat("d MMM HH:mm", Dil.yerel)
     private val collapsed = mutableSetOf<Long>()
+    /** Durumu açık duran işler */
+    private val durumAcik = mutableSetOf<Long>()
     private var archiveOpen = false
     private var inboxAll = false
 
@@ -165,6 +176,14 @@ class TasksPage(private val a: Activity) {
 
             })
         Goals.groups.forEachIndexed { i, g -> sections["g:${g.id}"] = { groupBlock(g, i) } }
+        sections["wait"] = {
+            val l = Goals.bekleyen()
+            if (l.isNotEmpty()) {
+                val col = Db.flag("tgCol_wait"); val cevir = { Db.setFlag("tgCol_wait", !col); refresh() }
+                head("Bekleyenler", Look.gray, null, l.size, col, cevir, null) { a.choose("Bekleyenler", listOf(if (col) "Aç" else "Kapat", "Bölümleri sırala")) { w -> if (w == 0) cevir() else sortSections("wait") } }
+                if (!col) { val card = cardBox(); for (t in l) card.addView(taskRow(t, Goals.groupOf(t))) }
+            }
+        }
         if (Arama.callsGroup) sections["calls"] = { callsSection() }
         if (Arama.halGroup) sections["hal"] = { halSection() }
         if (Fikir.enabled && inboxShown) sections["inbox"] = inbox@{
@@ -252,7 +271,7 @@ class TasksPage(private val a: Activity) {
             }
         }
 
-        list.addView(a.label("Dokun: tamamlandı · uzun bas: düzenle, hatırlatıcı, taşı, arşivle", 12f, Look.dim).apply {
+        list.addView(a.label("Dokun: tamamlandı · uzun bas: durum yaz, düzenle, hatırlatıcı, taşı, arşivle", 12f, Look.dim).apply {
             setPadding(0, a.dp(28), 0, 0)
         })
     }
@@ -276,7 +295,7 @@ class TasksPage(private val a: Activity) {
     private fun groupBlock(g: Goal, idx: Int) {
         val tone = groupTone(g, idx)
         val color = tone?.let { Look.textFor(it) } ?: Look.gray
-        val open = g.tasks.count { !it.done && !it.archived }
+        val open = g.tasks.count { !it.done && !it.archived && !it.bekliyor }
         val isCollapsed = g.id in collapsed
         // renk noktası: dokununca grubun rengi seçilir (her temada)
         head(g.name, color, isaret(g), open, isCollapsed, { if (!collapsed.add(g.id)) collapsed.remove(g.id); refresh() },
@@ -284,13 +303,13 @@ class TasksPage(private val a: Activity) {
         if (isCollapsed) return
 
         // boş grup yalnız başlık satırıdır; ekleme başlıktaki + ile
-        if (g.tasks.none { !it.archived }) return
+        if (g.tasks.none { !it.archived && !it.bekliyor }) return
         // özel tasarımda gruba dokunmak grubun rengini değiştirir
         val card = cardBox(tone?.let { a.tintBg(it, 16, force = true) }) {
             g.color = if (g.color + 1 >= Look.SWATCH.size) -1 else g.color + 1
             Goals.save(); refresh()
         }
-        val ordered = g.tasks.filter { !it.done && !it.archived } + g.tasks.filter { it.done && !it.archived }
+        val ordered = g.tasks.filter { !it.done && !it.archived && !it.bekliyor } + g.tasks.filter { it.done && !it.archived }
         for (t in ordered) card.addView(taskRow(t))
     }
 
@@ -303,6 +322,7 @@ class TasksPage(private val a: Activity) {
             setOnClickListener {
                 t.done = !t.done
                 t.doneDay = if (t.done) Db.today() else ""
+                if (t.done) t.bekle = ""
                 Goals.save()
                 if (t.done) Reminders.cancel(a, t.id) else Reminders.schedule(a, t)
                 refresh()
@@ -323,10 +343,63 @@ class TasksPage(private val a: Activity) {
             val f = if (today) SimpleDateFormat("HH:mm", Dil.yerel) else fmtTime
             row.addView(a.label(f.format(Date(t.at)) + when { t.lead < 0 -> ""; t.alarm -> " ⏰"; else -> " •" }, 13f,
                 if (t.at < System.currentTimeMillis()) Look.dim else Look.accent).apply { setPadding(a.dp(10), 0, 0, 0) })
-        } else if (t.remindAt > System.currentTimeMillis() && !t.done) {
+        } else if (t.remindAt > System.currentTimeMillis() && !t.done && !t.bekliyor) {
             row.addView(a.label(fmtTime.format(Date(t.remindAt)), 12f, Look.gray).apply { setPadding(a.dp(10), 0, 0, 0) })
         }
-        return row
+        if (t.durum.isEmpty() && !t.bekliyor) return row
+        // durumu olan işin yanında küçük bir işaret; dokununca durum altında açılır
+        val acik = t.id in durumAcik
+        row.addView(DurumIsaret(a, t.bekliyor, acik).apply {
+            contentDescription = Dil.c(if (acik) "Durumu gizle" else "Durumu göster")
+            setOnClickListener { a.buzz(); if (!durumAcik.add(t.id)) durumAcik.remove(t.id); refresh() }
+        }, LinearLayout.LayoutParams(a.dp(44), a.dp(44)))
+        return if (!acik) row else LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(row); addView(durumPane(t)) }
+    }
+
+    private val gunYaz = SimpleDateFormat("d MMMM EEEE", Dil.yerel)
+    private fun gunAdi(k: String) = runCatching { gunYaz.format(SimpleDateFormat("yyyyMMdd", Locale.US).parse(k)!!) }.getOrDefault(k)
+
+    /** İşin altında açılan durum: en üstte ne beklediği, sonra son yazılan, altında öncekiler */
+    private fun durumPane(t: GoalTask): View = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(a.dp(22), 0, 0, a.dp(8))
+        if (t.bekliyor) addView(a.label(if (t.bekle == "?") "Bekliyor" else "Bekliyor · ${gunAdi(t.bekle)} günü geri gelir", 13.5f, Look.accent).apply { setPadding(0, 0, 0, a.dp(4)) })
+        val g = SimpleDateFormat("d MMM", Dil.yerel)
+        t.durum.reversed().forEachIndexed { i, d -> addView(LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; setPadding(0, a.dp(5), 0, a.dp(5))
+            addView(a.label(g.format(Date(d.at)), 13f, Look.gray).apply { setPadding(0, a.dp(1), 0, 0) }, LinearLayout.LayoutParams(a.dp(58), WRAP))
+            addView(a.label("", 15f, if (i == 0) Look.fg else Look.gray).apply { text = d.soz }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            setOnClickListener { a.choose(d.soz, listOf("Düzenle", "Sil")) { w ->
+                if (w == 0) a.ask("Görevin durumu", d.soz) { n -> if (n.isNotEmpty()) { d.soz = n; Goals.save(); refresh() } }
+                else { t.durum.remove(d); Goals.save(); refresh() } } }
+        }) }
+        addView(LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL
+            fun bag(s: String, f: () -> Unit) = addView(a.label(s, 14f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(44); setPadding(0, 0, a.dp(22), 0); setOnClickListener { a.buzz(); f() } })
+            bag("+  Durum yaz") { durumYaz(t) }
+            if (t.bekliyor) { bag("Günü değiştir") { bekleSor(t) }; bag("Bugüne al") { Goals.beklemesin(a, t); refresh() } }
+        })
+    }
+
+    /** Ne olduğunu yazar, sonra ne zaman dönüleceğini sorar. Soru cevapsız kalsa da yazılan durur */
+    private fun durumYaz(t: GoalTask) = a.ask("Görevin durumu\nNe oldu? Örnek: Aradım, haber bekliyorum", "") { s ->
+        if (s.isEmpty()) return@ask
+        t.durum += Durum(System.currentTimeMillis(), s); durumAcik.add(t.id); Goals.save(); refresh(); bekleSor(t, true)
+    }
+
+    private fun bekleSor(t: GoalTask, yeni: Boolean = false) {
+        fun gun(n: Int) = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, n) }
+        fun anahtar(c: Calendar) = SimpleDateFormat("yyyyMMdd", Locale.US).format(c.time)
+        fun koy(k: String) { val yap = { Goals.beklet(a, t, k); a.toast(if (k == "?") "Bekleyenler'e alındı" else "Geri gelir: ${gunAdi(k)}"); refresh() }
+            if (Build.VERSION.SDK_INT >= 33 && k != "?" && !Reminders.canNotify(a)) a.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
+            if (Db.featTaskGate && t.isToday && !t.done) a.slowConfirm("Beklemeye alınsın mı?", "Bu iş görev kilidini tutuyor.", 15, quick = true) { yap() } else yap() }
+        val pzt = (1..7).first { gun(it).get(Calendar.DAY_OF_WEEK) == Calendar.MONDAY }
+        val s = mutableListOf<Pair<String, () -> Unit>>("Yarın" to { koy(anahtar(gun(1))) })
+        if (pzt > 1) s += "Pazartesi" to { koy(anahtar(gun(pzt))) }
+        s += "Bir hafta sonra" to { koy(anahtar(gun(7))) }
+        s += "Başka gün…" to { val n = gun(1); DatePickerDialog(a, Look.dialogTheme, { _, y, mo, d -> koy(String.format(Locale.US, "%04d%02d%02d", y, mo + 1, d)) },
+            n.get(Calendar.YEAR), n.get(Calendar.MONTH), n.get(Calendar.DAY_OF_MONTH)).apply { datePicker.minDate = gun(1).timeInMillis - 1000 }.show() }
+        s += "Belli değil, bekliyorum" to { koy("?") }
+        if (yeni) s += (if (t.bekliyor) "Günü değişmesin" else "Beklemeye alma, yalnız yaz") to {}
+        a.choose("Ne zaman dönelim?\nO güne kadar Bekleyenler'de durur, günü gelince hatırlatılır.", s.map { it.first }) { s[it].second() }
     }
 
     private fun cardBox(bg: android.graphics.drawable.Drawable? = null, cycle: (() -> Unit)? = null): LinearLayout {
@@ -398,7 +471,7 @@ class TasksPage(private val a: Activity) {
     }
 
     private fun taskNames(): LinkedHashMap<String, String> = linkedMapOf<String, String>("today" to "Bugün").apply {
-        put("remind", "Hatırlatıcılar"); Goals.groups.forEach { put("g:${it.id}", it.name) }
+        put("remind", "Hatırlatıcılar"); Goals.groups.forEach { put("g:${it.id}", it.name) }; put("wait", "Bekleyenler")
         if (Arama.callsGroup) put("calls", "Arayacaklarım"); if (Arama.halGroup) put("hal", "Hal hatır"); if (Fikir.enabled && inboxShown) put("inbox", "Gelen kutusu")
     }
 
@@ -407,10 +480,11 @@ class TasksPage(private val a: Activity) {
         val names = linkedMapOf<String, String>("today" to "Bugün")
         if (Goals.upcoming().isNotEmpty()) names["remind"] = "Hatırlatıcılar"
         Goals.groups.forEach { names["g:${it.id}"] = it.name }
+        if (Goals.bekleyen().isNotEmpty()) names["wait"] = "Bekleyenler"
         if (Arama.callsGroup) names["calls"] = "Arayacaklarım"
         if (Arama.halGroup) names["hal"] = "Hal hatır"
         if (Fikir.enabled && inboxShown) names["inbox"] = "Gelen kutusu"
-        val all = linkedMapOf<String, String>().apply { put("today", ""); put("remind", ""); Goals.groups.forEach { put("g:${it.id}", "") }; put("calls", ""); put("hal", ""); put("inbox", "") }
+        val all = linkedMapOf<String, String>().apply { put("today", ""); put("remind", ""); Goals.groups.forEach { put("g:${it.id}", "") }; put("wait", ""); put("calls", ""); put("hal", ""); put("inbox", "") }
         val ord = Sirala.order("tgOrder", all.keys.toList()).filter { it in names }
         Sirala.sheet(a, "Bölümleri sırala", ord.map { it to names[it]!! }, lifted) { res ->
             // görünmeyenler eski yerlerine göre korunur
@@ -548,7 +622,7 @@ class TasksPage(private val a: Activity) {
 
     private fun taskMenu(t: GoalTask) {
         val hasRem = t.remindAt > System.currentTimeMillis() || t.at > 0
-        val items = mutableListOf("Düzenle", if (t.isToday) "Bugünden çıkar" else "Bugüne ekle",
+        val items = mutableListOf("Durum yaz", "Düzenle", if (t.isToday) "Bugünden çıkar" else "Bugüne ekle",
             if (hasRem) "Saati / hatırlatmayı değiştir" else "Saat ve hatırlatma")
         if (hasRem) items += "Saati kaldır"
         items += "Başka gruba taşı"
@@ -556,10 +630,11 @@ class TasksPage(private val a: Activity) {
         items += "Sil"
         a.choose(t.text, items) { w ->
             when (items[w]) {
+                "Durum yaz" -> durumYaz(t)
                 "Düzenle" -> a.ask("İş", t.text) { n ->
                     if (n.isNotEmpty()) { t.text = n; Goals.save(); Reminders.schedule(a, t); refresh() }
                 }
-                "Bugüne ekle" -> { t.day = Db.today(); t.done = false; Goals.save(); refresh() }
+                "Bugüne ekle" -> { if (t.bekliyor) Goals.beklemesin(a, t); t.day = Db.today(); t.done = false; Goals.save(); refresh() }
                 "Arşive taşı" -> {
                     val doIt = { t.archived = true; Reminders.cancel(a, t.id); Goals.save(); refresh() }
                     if (Db.featTaskGate && t.isToday && !t.done) a.slowConfirm("Arşive taşınsın mı?", "Bu iş görev kilidini tutuyor.", 15, quick = true) { doIt() }
@@ -625,7 +700,7 @@ class TasksPage(private val a: Activity) {
         val hhmm = SimpleDateFormat("d MMM HH:mm", Dil.yerel).format(Date(at))
         a.choose("$hhmm · ne zaman haber verilsin?", leads.map { it.second }) { w ->
             val lead = leads[w].first
-            t.at = at; t.lead = lead
+            t.at = at; t.lead = lead; t.bekle = ""
             if (lead < 0) {
                 t.remindAt = 0; Reminders.cancel(a, t.id); Goals.save(); refresh()
                 a.toast("Saat: $hhmm")
