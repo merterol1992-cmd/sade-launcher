@@ -100,8 +100,8 @@ class HuzurActivity : BaseActivity() {
 
     /** Her ekranda tek şey. Dokununca sıradaki ayet, ayetler bitince hadis, dua, en sonda yapılacaklar çarkı; yana kaydırınca doğrudan sıradaki sayfa. Not ve pano ⋯ içinde */
     private fun hal(h: Huzur.Hal, u: Dur = Dur(h), s0: Int = 0): Unit = ekran(.62f) { c ->
-        geri = null; val son = u.sayfa.size - 1; val isler = h.yap + listOfNotNull(Huzur.HAL_ZIKIR[h.k]?.let { Zikirler.bul(it) }?.let { Huzur.Yap("Bu hâlin zikri", "zikir") }); lateinit var yana: Yana
-        fun yaz(n: Int, k: LinearLayout) { if (n == son) {
+        geri = null; val sonu = u.sayfa.size - 1; val isler = h.yap + listOfNotNull(Huzur.HAL_ZIKIR[h.k]?.let { Zikirler.bul(it) }?.let { Huzur.Yap("Bu hâlin zikri", "zikir") }); lateinit var yana: Yana
+        fun yaz(n: Int, k: LinearLayout) { if (n == sonu) {
                 if (h.iyi) k.orta(h.soru, 27f) else k.orta("Şimdi ne yapmak istersin?", 21f, Hz.SOFT)
                 val alt = hz("", 15.5f, Hz.SOFT).apply { gravity = Gravity.CENTER; minLines = 2 }; fun acikla(i: Int) { alt.text = Dil.t(isler[i].let { x -> if (x.iste == "zikir") Huzur.HAL_ZIKIR[h.k] ?: "" else if (x.ad == x.kisa) "" else x.ad }) }
                 acikla(u.cark); k.addView(Cark(this, isler.map { it.kisa }, u.cark, "Seçenek", true, { i -> u.cark = i; acikla(i) }) { i -> buzz(); u.cark = i; isYap(isler[i], u, n) }, LinearLayout.LayoutParams(-1, dp(if (isler.size < 5) 190 else 270)).apply { topMargin = dp(10) }); k.addView(alt, LinearLayout.LayoutParams(-1, -2))
@@ -113,17 +113,17 @@ class HuzurActivity : BaseActivity() {
                     k.sessiz("Ellerini aç") { avuc("Söyle.", "Acele yok.") { son() }; geri = { sessizBit(); hal(h, u, n) } } } }
             // ilk birkaç girişte nasıl ilerleneceği yazar, sonra kaybolur
             if (n == 0 && u.yer[0] == 0 && Db.flagInt("halIpucu") < 4) { Db.setFlagInt("halIpucu", Db.flagInt("halIpucu") + 1); k.orta("Dokun: sıradaki gelsin", 13.5f, Hz.ALTIN, false, 26) } }
-        fun sirada() { val n = yana.sira; if (n == son) return; if (u.yer[n] < u.sayfa[n].size - 1) { buzz(); u.yer[n]++; yana.yenile() } else yana.git(n + 1) }
+        fun sirada() { val n = yana.sira; if (n == sonu) return; if (u.yer[n] < u.sayfa[n].size - 1) { buzz(); u.yer[n]++; yana.yenile() } else yana.git(n + 1) }
         fun daha() { val n = yana.sira; val m = ArrayList<Pair<String, () -> Unit>>()
             fun pano(y: String, k: String) { m += "Panoya koy" to { Avlu.panoyaKoy(this, "$y\n($k)") } }
-            if (n != son) { val (t, i) = u.su(n); when (t) { "a" -> { val x = h.ayet[i]; if (x.not.isNotEmpty()) m += "Bu ayet hakkında" to { Pencere(this).setTitle(x.kaynak).setMessage(x.not).setPositiveButton("Tamam", null).show() }; pano(x.meal, x.kaynak) }
+            if (n != sonu) { val (t, i) = u.su(n); when (t) { "a" -> { val x = h.ayet[i]; if (x.not.isNotEmpty()) m += "Bu ayet hakkında" to { Pencere(this).setTitle(x.kaynak).setMessage(x.not).setPositiveButton("Tamam", null).show() }; pano(x.meal, x.kaynak) }
                 "h" -> pano(h.hadis[i].first, h.hadis[i].second); else -> u.dl[i].let { pano("${it.okunus}\n\n${it.anlam}", it.kaynak) } } }
             if (h.iyi) m += "Bu hâlin duası" to { duaGoster(h.ad, u.dl, 0) { hal(h, u, n) } }
             if (n != 0) m += "Baştaki ayete dön" to { yana.git(0) }
             choose(h.ad, m.map { it.first }) { m[it].second() } }
         c.addView(FrameLayout(this).apply { addView(hz(h.ad, 17f, Hz.SOFT, true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, dp(48)))
             addView(hz("⋯", 24f, Hz.SOFT).apply { gravity = Gravity.CENTER; contentDescription = Dil.c("Daha fazlası"); setOnClickListener { buzz(); daha() } }, FrameLayout.LayoutParams(dp(56), dp(48), Gravity.RIGHT)) }, LinearLayout.LayoutParams(-1, -2))
-        yana = Yana(this, son + 1, s0.coerceIn(0, son), { buzz(); daha() }, { sirada() }) { n, k -> yaz(n, k) }; c.addView(yana, LinearLayout.LayoutParams(-1, 0, 1f)) }
+        yana = Yana(this, sonu + 1, s0.coerceIn(0, sonu), { buzz(); daha() }, { sirada() }) { n, k -> yaz(n, k) }; c.addView(yana, LinearLayout.LayoutParams(-1, 0, 1f)) }
 
     /** Önerilen iş: telefonda açılan yer, bugün için niyet ya da telefonu bıraktıran sakin ekran */
     private fun isYap(y: Huzur.Yap, u: Dur, n: Int) { val h = u.h; when (y.iste) {
