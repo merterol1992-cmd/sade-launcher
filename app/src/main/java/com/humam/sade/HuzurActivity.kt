@@ -394,7 +394,7 @@ class HuzurActivity : BaseActivity() {
     // ---------------------------------------------------------------- dua
 
     private var duaYer = 0
-    private fun dua(): Unit = ekran(.66f, yer = "gok") { c -> geri = null
+    private fun dua(): Unit = ekran(.72f, yer = "gok") { c -> geri = null
         c.secki("Ne için geldin?", Huzur.DUA.map { it.ad }, duaYer, { Huzur.DUA[it].soz }, { dua() }, {
         sessiz("Dua defterim") { startActivity(Intent(this@HuzurActivity, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "defter")) }
         sessiz("Bütün dualar") { startActivity(Intent(this@HuzurActivity, IcerikActivity::class.java).putExtra(IcerikActivity.TOPIC, "dua")) }

@@ -43,3 +43,6 @@
 - İçeriği kontrol eden hocalar köşkü de görsün.
 
 - Bildirim toplama (28.12): gerçek telefonda dene: Instagram özel mesajı hemen geliyor mu, Trendyol kargo bildirimi geçiyor mu, bekletilen bildirim ses çıkarıyor mu, ezandan 40 dk sonra tek satır geliyor mu.
+
+- [ ] Gerçek telefonda bak: bekleyen görev günü gelince sabah 9'da hatırlatıyor mu, Bugün'e dönüyor mu
+- [ ] Gerçek telefonda bak: Ahiret Yolum'da köşke, dereye, ağaca yaklaşma akıcı mı (eski telefonlarda)
