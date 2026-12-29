@@ -129,18 +129,26 @@ class TasksPage(private val a: Activity) {
     private fun grupSayfa(g: Goal) { val kap = cardBox(); (kap.layoutParams as? LinearLayout.LayoutParams)?.topMargin = a.dp(16)
         val acik = g.tasks.filter { !it.done && !it.archived && !it.bekliyor }
         if (acik.isEmpty()) kap.addView(a.label("Burada bekleyen iş yok.", 15f, Look.gray).apply { setPadding(0, a.dp(12), 0, a.dp(8)) })
-        for (t in acik) kap.addView(taskRow(t))
-        kap.addView(a.label("+  İş ekle", 15f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setOnClickListener { a.buzz(); addTask(g) } })
-        for (t in g.tasks.filter { it.done && !it.archived }) kap.addView(taskRow(t))
+        // bugüne alınan varsa önce o; ötekiler ayrı alt başlıkta
+        val (bugun, oteki) = acik.partition { it.isToday }; var son = kap
+        fun alt(ad: String, renk: Int, l: List<GoalTask>) { head(ad, renk, null, 0, false, {}, null) { sekmeMenu("g:${g.id}") }; son = cardBox(); for (t in l) son.addView(taskRow(t)) }
+        if (bugun.isEmpty()) for (t in oteki) kap.addView(taskRow(t)) else { alt("Bugün", Look.accent, bugun); if (oteki.isNotEmpty()) alt("Diğer işler", Look.gray, oteki) }
+        son.addView(a.label("+  İş ekle", 15f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setOnClickListener { a.buzz(); addTask(g) } })
+        for (t in g.tasks.filter { it.done && !it.archived }) son.addView(taskRow(t))
         val b = g.tasks.filter { it.bekliyor }; if (b.isNotEmpty()) { head("Bekleyenler", Look.gray, null, b.size, false, {}, null) { sekmeMenu("g:${g.id}") }; val c = cardBox(); for (t in b) c.addView(taskRow(t)) }
         yapilanSatir(g.name)
         list.addView(a.label("Grubu düzenle  ›", 14f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setOnClickListener { a.buzz(); groupMenu(g) } }) }
+
+    /** Özetteki grup: adı ve bütün işleri. Bugün'de görünen iş ikinci kez yazılmaz; ada dokununca grubun sayfası açılır */
+    private fun ozetGrup(g: Goal, idx: Int) { val l = g.tasks.filter { !it.archived && !it.bekliyor && !it.isToday }.sortedBy { it.done }; if (l.isEmpty()) return
+        head("${g.name}  ›", groupTone(g, idx)?.let { Look.textFor(it) } ?: Look.gray, null, 0, false, { a.buzz(); sekme = "g:${g.id}"; refresh() }, { a.buzz(); addTask(g) }) { groupMenu(g) }
+        val c = cardBox(); for (t in l) c.addView(taskRow(t)) }
 
     private fun yapilanSatir(grup: String = "") { val biten = Yapilan.hepsi().filter { grup.isEmpty() || it.grup == grup }; if (biten.isEmpty()) return; val n = Yapilan.hafta(biten)
         list.addView(a.label(if (n > 0) "Yapılanlar · bu hafta $n  ›" else "Yapılanlar  ›", 15f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setPadding(0, a.dp(12), 0, a.dp(4)); setOnClickListener { a.buzz(); a.startActivity(Intent(a, YapilanActivity::class.java).putExtra("grup", grup)) } }) }
 
     private fun gorunumSatir() = list.addView(a.label(if (sekmeli) "Görünüm: sekmeler  ›" else "Görünüm: kartlar  ›", 14f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setOnClickListener { a.buzz()
-        a.choose("Görevler nasıl görünsün?", listOf("Sekmeler: önce özet, gruba dokununca işleri", "Kartlar: bütün gruplar tek sayfada")) { w -> Db.setFlag("tgKart", w == 1); refresh() } } })
+        a.choose("Görevler nasıl görünsün?", listOf("Sekmeler: özette hepsi, gruba dokununca yalnız o", "Kartlar: bütün gruplar tek sayfada")) { w -> Db.setFlag("tgKart", w == 1); refresh() } } })
 
     fun refresh() {
         Goals.load(a); Goals.uyandir()
@@ -209,7 +217,7 @@ class TasksPage(private val a: Activity) {
                 }
 
             })
-        Goals.groups.forEachIndexed { i, g -> sections["g:${g.id}"] = { groupBlock(g, i) } }
+        Goals.groups.forEachIndexed { i, g -> sections["g:${g.id}"] = { if (sekmeli) ozetGrup(g, i) else groupBlock(g, i) } }
         sections["wait"] = {
             val l = Goals.bekleyen()
             if (l.isNotEmpty()) {
@@ -255,8 +263,8 @@ class TasksPage(private val a: Activity) {
 
         }
         // bölümler ve eklenen göstergeler (Düzenle: sağ üstte)
-        if (sekmeli) { sections.keys.removeAll { it.startsWith("g:") || it == "calls" || it == "hal" || it == "inbox" && Fikir.inbox().isEmpty() }
-            val bugun = sections.getValue("today"); sections["today"] = { bugun(); if ((Arama.callsGroup || Arama.halGroup) && Arama.bugunVar(a)) { head("Bugün aranacaklar", Look.gray, null, 0, false, {}, null) {}; Arama.bugunBlock(a, cardBox()) { refresh() } } } }
+        if (sekmeli) { sections.keys.removeAll { it == "remind" || it == "calls" || it == "hal" || it == "inbox" && Fikir.inbox().isEmpty() }
+            val bugun = sections.getValue("today"); sections["today"] = { bugun(); if ((Arama.callsGroup || Arama.halGroup) && Arama.bugunVar(a)) { head("Aranacaklar", Look.gray, null, 0, false, {}, null) {}; Arama.bugunBlock(a, cardBox()) { refresh() } } } }
         val tnames = taskNames()
         Gosterge.layout(a, list, "tgOrder", "gorev", "Görevler", sections, tnames, emptySet()) { refresh() }
 

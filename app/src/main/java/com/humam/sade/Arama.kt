@@ -75,9 +75,9 @@ object Arama {
         card.addView(a.label("+  Ekle", 14f, Look.accent).apply { setPadding(0, a.dp(10), 0, a.dp(8)); setOnClickListener { editCall(a, null, refresh) } })
     }
 
-    /** Özet: günü gelen aramalar ve bugüne saat konan hal hatır */
+    /** Özet: aranacakların hepsi; hal hatırdan yalnız vakti gelen ve bugüne saat konan */
     private fun bugunku(a: Activity): Pair<List<Call>, List<Yol.Person>> { Yol.init(a); val b = Dil.t("bugün") + " "
-        return (if (callsGroup) calls().filter { it.day.isNotEmpty() && it.day <= dayKey() } else emptyList()) to (if (halGroup) Yol.people().filter { AraHatirla.yazi(AraHatirla.anahtar(it)).startsWith(b) } else emptyList()) }
+        return (if (callsGroup) calls().sortedBy { it.day.ifEmpty { "9" } } else emptyList()) to (if (halGroup) Yol.people().filter { Yol.due(it) || AraHatirla.yazi(AraHatirla.anahtar(it)).startsWith(b) } else emptyList()) }
     fun bugunVar(a: Activity) = bugunku(a).let { it.first.isNotEmpty() || it.second.isNotEmpty() }
     fun bugunBlock(a: Activity, card: LinearLayout, refresh: () -> Unit) { val (c, p) = bugunku(a)
         for (x in c) card.addView(row(a, x.name, x.note, AraHatirla.yazi(AraHatirla.anahtar(x)).ifEmpty { dayLabel(x.day) }, false) { callMenu(a, x, refresh) })
