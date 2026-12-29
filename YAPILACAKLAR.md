@@ -50,3 +50,4 @@
 - [ ] Gerçek telefonda bak: gece yarısından sonra biten işler Yapılanlar sayfasına geçiyor mu
 - [ ] Gerçek telefonda bak: aranacak kişinin bildirimi saatinde geliyor mu; "Ara", "Görüştüm", "1 saat sonra" çalışıyor mu
 - [ ] Silip yeniden kurunca bak: Bugün, Muhasebe ve sayfa sırası yeni varsayılan düzenle mi geliyor
+- [ ] Gerçek telefonda bak: Görevler özetinde bütün gruplar rahat okunuyor mu (iş çoksa uzun mu)
