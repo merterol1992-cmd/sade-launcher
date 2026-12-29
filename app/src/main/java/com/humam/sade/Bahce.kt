@@ -276,9 +276,9 @@ class BahceView(ctx: Context) : View(ctx) {
         // yaklaşılan yerde alt yarı biraz açık kalır: köşk, dere, ağaç görünsün
         val dip = derin * (1f - .42f * altAcik)
         if (derin > 0f) { val ka = { a: Float -> Color.argb((a * 255).toInt().coerceIn(0, 255), 7, 17, 15) }; ip.color = if (altAcik > .01f) Color.BLACK else ka(derin)
-            if (altAcik > .01f) ip.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(ka(derin), ka(derin), ka(dip), ka(dip), ka(derin * (1f - .06f * altAcik))), floatArrayOf(0f, .5f, .7f, .82f, .95f), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w.toFloat(), height.toFloat(), ip); ip.shader = null }
+            if (altAcik > .01f) ip.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(ka(derin), ka(derin), ka(dip), ka(dip), ka((derin * (1f + .16f * altAcik)).coerceAtMost(.95f))), floatArrayOf(0f, .5f, .7f, .82f, .95f), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w.toFloat(), height.toFloat(), ip); ip.shader = null }
         c.restore()
-        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin, m.gok(-ky / kk), m.dip, derin * (1f - .06f * altAcik))
+        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin, m.gok(-ky / kk), m.dip, (derin * (1f + .16f * altAcik)).coerceAtMost(.95f))
         if (canli && !bekliyor && isShown && hasWindowFocus() && (now - sonDokunus < 120_000L || eski != null || kamera != null)) { bekliyor = true; postDelayed(kare, if (azHareket && eski == null && now - acanAt > 5_000L && now - yuruAt > 6_000L) 20_000L else 42L) }
     }
     private val dst = android.graphics.RectF()

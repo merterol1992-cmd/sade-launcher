@@ -94,7 +94,7 @@ class EkranTest : DbTestBase() {
             if (m == "diger") { findText(h.get().window.decorView, "Planım ve raporlarım  ›")!!.let { (it.parent as View).performClick() }; idle(1300); shot(h.get(), "huzur_planim"); h.get().onBack(); idle(1300); assertTrue(texts(h.get().window.decorView).contains("Nereye?")) }
             if (m == "is") { assertFalse("sormadan susmaz", Db.silenceActive); findText(h.get().window.decorView, "Evet")!!.performClick(); idle(900); assertTrue(Db.silenceActive && Db.flag("susSor")) }
             if (m == "dua" || m == "dusun" || m == "yaz") { val b = HuzurActivity::class.java.getDeclaredField("bahce").apply { isAccessible = true }.get(h.get()) as BahceView; val e = b.hal; val yr = when (m) { "dua" -> "gok"; "dusun" -> "dere"; else -> "agac" }
-                b.yer(""); idle(2500); b.goster(0); b.yer(yr); idle(4000); shot(h.get(), "huzur_${m}_gece"); b.yer(""); idle(2500); b.hal = BahceHal(a = 5, k = 3); b.goster(2); idle(3000); b.yer(yr); idle(4000); shot(h.get(), "huzur_${m}_yeni"); b.hal = e; idle(3000) }
+                val bit = { idle(100); BahceView::class.java.getDeclaredField("gecisAt").apply { isAccessible = true }.setLong(b, 0L); idle(300) }; b.yer(""); idle(2500); b.goster(0); bit(); b.yer(yr); idle(4000); shot(h.get(), "huzur_${m}_gece"); b.yer(""); idle(2500); b.hal = BahceHal(a = 5, k = 3); b.goster(2); bit(); b.yer(yr); idle(4000); shot(h.get(), "huzur_${m}_yeni"); b.hal = e; idle(3000) }
             if (m == "zikirler") { findText(h.get().window.decorView, "Zikir ekle")!!.performClick(); idle(1300); shot(h.get(), "huzur_zikir_ekle"); h.get().onBack(); idle(1300) }
             h.pause().stop().destroy()
         }
