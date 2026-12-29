@@ -114,6 +114,8 @@ object Db {
         load()
         Dil.init(ctx)
         runCatching { Gecis.calis() }
+        // yeni kuranlar yeni varsayılan düzenle başlar; kullananın sayfaları kendiliğinden değişmez ("Varsayılana dön" yeni düzeni getirir)
+        if (flagStr("duzen").isEmpty()) setFlagStr("duzen", if (flag("setupDone")) "eski" else "yeni")
     }
 
     /** Yalnız birim testleri: depoyu silmeden bellekteki önbelleği yeniden yükle (geri yükleme sonrası) */

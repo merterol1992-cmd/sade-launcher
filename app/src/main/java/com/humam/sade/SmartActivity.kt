@@ -809,7 +809,7 @@ class SmartActivity : BaseActivity() {
             " Namaz ve Sessizlik değişmez.")
         space(10)
         plan?.let { pl -> label2("Yarın şöyle geçecek"); yarin(pl); space(12) }
-        bullet("Planım sayfası: Bugün › Akıllı plan kartı ya da Ayarlar › Planım")
+        bullet("Planım sayfası: Ayarlar › Planım")
         bullet("7 gün sonra haftalık kontrol hazırlanır; değişiklikler gerekçesiyle gösterilir.")
         bullet("Bekleme ekranında \"iş/ders\" seçtiğin oturumlar sayılmaz.")
         nextBtn.text = "Planı başlat"

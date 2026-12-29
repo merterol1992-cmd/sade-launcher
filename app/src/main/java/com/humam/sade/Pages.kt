@@ -816,9 +816,10 @@ class TodayPage(private val a: Activity) {
         // bölümler ve eklenen göstergeler kişinin sırasıyla (Düzenle ya da başlığa basılı tut)
         // sade görünüm: seri ve öneriler başta kapalı
         val simple = Db.simpleUi
-        Gosterge.layout(a, list, ORD_KEY, "bugun", "Bugün", linkedMapOf(
+        val bolum = linkedMapOf<String, () -> Unit>(
             "notif" to { secNotif() }, "plan" to { secPlan() }, "week" to { secWeek() },
-            "seri" to { secSeri() }, "advice" to { secAdvice() }, "usage" to { secUsage() }), ORD_NAMES, defHidden()) { refresh() }
+            "seri" to { secSeri() }, "advice" to { secAdvice() }, "usage" to { secUsage() })
+        Gosterge.layout(a, list, ORD_KEY, "bugun", "Bugün", ORD_DEF.associateWith { bolum.getValue(it) }, ORD_NAMES, defHidden()) { refresh() }
         list.addView(a.label(if (simple) "Gelişmiş görünüm: seri, hafta, öneriler  ›" else "Sade görünüm  ›", 14f, Look.gray).apply {
             setPadding(0, a.dp(20), 0, a.dp(24))
             setOnClickListener { a.buzz(); Db.setFlag("simpleUi", !simple); refresh() }
@@ -843,9 +844,11 @@ class TodayPage(private val a: Activity) {
         list.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(12) })
     }
 
-    private fun defHidden(): Set<String> = if (Db.simpleUi) setOf("seri", "advice") else emptySet()
+    /** Yeni düzende başta: Muhasebe, Bildirimler, uygulamalara göre halka. Plan kartı yalnız haftalık kontrol hazır olunca çıkar */
+    private fun defHidden(): Set<String> = if (!Db.simpleUi) emptySet() else if (!Gosterge.yeniDuzen("bugun")) setOf("seri", "advice")
+        else setOf("seri", "advice", "usage") + if (Smart.current != null && runCatching { Plan.pending() }.getOrNull() != null) emptySet() else setOf("plan")
     private val ORD_KEY = "todayOrd"
-    private val ORD_DEF = listOf("notif", "plan", "week", "seri", "advice", "usage")
+    private val ORD_DEF: List<String> get() = if (Gosterge.yeniDuzen("bugun")) listOf("week", "advice", "notif", "usage", "seri", "plan") else listOf("notif", "plan", "week", "seri", "advice", "usage")
     private val ORD_NAMES = mapOf("notif" to "Bildirimler", "plan" to "Akıllı plan", "week" to "Muhasebe",
         "seri" to "Seri", "advice" to "Öneriler", "usage" to "Ekran süresi")
 

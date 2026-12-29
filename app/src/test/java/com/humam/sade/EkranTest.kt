@@ -602,6 +602,7 @@ class EkranTest : DbTestBase() {
         val g = TasksPage(a); a.setContentView(g.view); g.refresh(); idle(); shot(a, "gorevler"); Db.setFlag("tgKart", false)
         assertTrue(!texts(g.view).contains("İş ekle"))
         val b = TodayPage(a); a.setContentView(b.view); b.refresh(); idle(); shot(a, "bugun")
+        run { val d = Db.flagStr("duzen"); val su = Db.simpleUi; Db.setFlagStr("duzen", "yeni"); Db.setFlag("simpleUi", true); val y = TodayPage(a); a.setContentView(y.view); y.refresh(); idle(1500); y.refresh(); idle(); shot(a, "bugun_yeni"); val t = texts(y.view); assertTrue(t, t.contains("Muhasebe") && t.uppercase(java.util.Locale("tr")).contains("UYGULAMALARA GÖRE")); Db.setFlagStr("duzen", d); Db.setFlag("simpleUi", su); a.setContentView(b.view) }
         a.setContentView(android.widget.LinearLayout(a).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 60, 40, 0)
             addView(DaysView(a, listOf(95L, 210L, 60L, 12L, 180L, 240L, 75L).map { it * 60_000 }, listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"), 124 * 60_000L, null), android.widget.LinearLayout.LayoutParams(-1, a.dp(140)))
             addView(HistView(a, LongArray(24) { if (it in 8..22) (it * 7 % 40) * 60_000L else 0L }), android.widget.LinearLayout.LayoutParams(-1, a.dp(104)).apply { topMargin = 60 }) })

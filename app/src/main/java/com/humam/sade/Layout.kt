@@ -15,7 +15,8 @@ object Pages {
 
     fun order(): MutableList<Int> {
         // varsayılan: Kartlar, Okuma, Kur'an, Ahiret Yolum, Görevler, Ana ekran, Bugün, Pano
-        val all = listOf(7, 6, 5, 0, 1, 2, 3, 4)
+        // yeni kurulumda ana ekran, Ahiret Yolum ile Görevler'in arasında
+        val all = if (Gosterge.yeniDuzen("sayfalar")) listOf(7, 6, 5, 0, 2, 1, 3, 4) else listOf(7, 6, 5, 0, 1, 2, 3, 4)
         val saved = Db.flagStr("pageOrder").split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in all }.distinct()
         // kayıtlı sırada olmayan yeni sayfalar (Kur'an, Okuma) en sola eklenir
         val missing = all.filter { it !in saved }

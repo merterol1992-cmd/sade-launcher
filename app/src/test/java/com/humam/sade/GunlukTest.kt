@@ -44,4 +44,16 @@ class GunlukTest : DbTestBase() {
         assertEquals(null, Konusma.dueReason(ctx))       // cevaptan sonra 3 gün sorulmaz
         assertTrue(Konusma.alts(Robolectric.buildActivity(EkranTest.Bos::class.java).setup().get()).isNotEmpty())
     }
+
+    /** Yeni kurulumun varsayılan düzeni; kullananın düzeni değişmez */
+    @org.junit.Test fun yeniDuzen() {
+        val once = Db.flagStr("duzen"); val sira = Db.flagStr("pageOrder"); val gl = Db.flagStr("gl_bugun"); val gc = Db.flagStr("gc_bugun_w1")
+        Db.setFlagStr("pageOrder", ""); Db.setFlagStr("gl_bugun", ""); Db.setFlagStr("gc_bugun_w1", ""); Db.setFlagStr("duzen", "eski")
+        org.junit.Assert.assertEquals(listOf(7, 6, 5, 0, 1, 2, 3, 4), Pages.order()); org.junit.Assert.assertTrue(Gosterge.insts("bugun").isEmpty()); org.junit.Assert.assertTrue("encok" in MuhasebeActivity.defHidden())
+        Db.setFlagStr("duzen", "yeni"); org.junit.Assert.assertEquals("ana ekran Ahiret Yolum ile Görevler arasında", listOf(7, 6, 5, 0, 2, 1, 3, 4), Pages.order())
+        org.junit.Assert.assertEquals("uygulama", Gosterge.insts("bugun").single().tip); org.junit.Assert.assertFalse("encok" in MuhasebeActivity.defHidden())
+        val e = Gosterge.addInst("bugun", "reels", 7, true); org.junit.Assert.assertEquals(listOf("uygulama", "reels"), Gosterge.insts("bugun").map { it.tip })
+        Gosterge.removeInst("bugun", "w1"); Gosterge.removeInst("bugun", e.id); org.junit.Assert.assertTrue("hepsi kaldırılınca hazır olan geri gelmez", Gosterge.insts("bugun").isEmpty())
+        Db.setFlagStr("duzen", once); Db.setFlagStr("pageOrder", sira); Db.setFlagStr("gl_bugun", gl); Db.setFlagStr("gc_bugun_w1", gc)
+    }
 }

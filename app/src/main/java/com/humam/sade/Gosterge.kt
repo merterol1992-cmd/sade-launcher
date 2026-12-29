@@ -98,19 +98,24 @@ object Gosterge {
     /** Bir sayfaya eklenmiş gösterge: tür, dönem, yarım mı */
     class Inst(val id: String, var tip: String, var len: Int, var half: Boolean)
 
-    fun insts(page: String): List<Inst> = Db.flagStr("gl_$page").split("|").filter { it.isNotEmpty() }.mapNotNull { id ->
-        Db.flagStr("gc_${page}_$id").split(":").takeIf { it.size == 3 }?.let { Inst(id, it[0], it[1].toIntOrNull() ?: 1, it[2] == "1") }
+    /** Yeni varsayılan düzen geçerli mi: yeni kurulum ya da o sayfada "Varsayılana dön" denmiş */
+    fun yeniDuzen(sayfa: String) = Db.flagStr("duzen") == "yeni" || Db.flag("dz_$sayfa")
+    /** Kişi eklemeden hazır gelen gösterge: Bugün'de uygulamalara göre halka */
+    private fun hazir(page: String) = if (page == "bugun" && Db.flagStr("gl_$page").isEmpty() && yeniDuzen(page)) listOf("w1") else emptyList()
+    /** "-": hepsi bilerek kaldırılmış */
+    fun insts(page: String): List<Inst> = Db.flagStr("gl_$page").split("|").filter { it.isNotEmpty() && it != "-" }.ifEmpty { hazir(page) }.mapNotNull { id ->
+        Db.flagStr("gc_${page}_$id").ifEmpty { if (id in hazir(page)) "uygulama:1:0" else "" }.split(":").takeIf { it.size == 3 }?.let { Inst(id, it[0], it[1].toIntOrNull() ?: 1, it[2] == "1") }
     }
     fun inst(page: String, id: String) = insts(page).firstOrNull { it.id == id }
     fun saveInst(page: String, i: Inst) = Db.setFlagStr("gc_${page}_${i.id}", "${i.tip}:${i.len}:${if (i.half) 1 else 0}")
     fun addInst(page: String, tip: String, len: Int, half: Boolean): Inst {
-        val ids = Db.flagStr("gl_$page").split("|").filter { it.isNotEmpty() }
+        val var_ = insts(page); var_.forEach { saveInst(page, it) }; val ids = var_.map { it.id }
         var n = 1; while ("w$n" in ids) n++
         val i = Inst("w$n", tip, len, half); saveInst(page, i)
         Db.setFlagStr("gl_$page", (ids + i.id).joinToString("|"))
         return i
     }
-    fun removeInst(page: String, id: String) = Db.setFlagStr("gl_$page", Db.flagStr("gl_$page").split("|").filter { it.isNotEmpty() && it != id }.joinToString("|"))
+    fun removeInst(page: String, id: String) = insts(page).let { l -> l.forEach { saveInst(page, it) }; Db.setFlagStr("gl_$page", l.map { it.id }.filter { it != id }.joinToString("|").ifEmpty { "-" }) }
 
     fun hidden(key: String, def: Set<String> = emptySet()): Set<String> =
         if (!Db.flag("${key}Hs")) def else Db.flagStr("${key}H").split("|").filter { it.isNotEmpty() }.toSet()
@@ -150,7 +155,7 @@ object Gosterge {
             addView(cb)
             alpha = if (id in hid) 0.5f else 1f
             addView(a.label(names[id] ?: id, 15.5f).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
-            if (page != null && id.startsWith("w")) {
+            if (page != null && id.startsWith("w") && natives.none { it.first == id }) {
                 addView(a.label("⚙", 18f, Look.gray).apply { setPadding(a.dp(10), a.dp(8), a.dp(6), a.dp(8)); setOnClickListener {
                     a.buzz(); configure(a, page, id) { dlg?.dismiss(); onDone(); editor(a, title, key, page, natives, defHidden, null, onDone) } } })
                 addView(a.label("✕", 16f, Look.gray).apply { setPadding(a.dp(8), a.dp(8), a.dp(6), a.dp(8)); setOnClickListener {
@@ -185,7 +190,7 @@ object Gosterge {
             setOnClickListener {
                 a.buzz(); Pencere(a).setTitle("Varsayılana dönülsün mü?").setMessage("Sıra ve görünürlük ilk hâline döner; eklediğin göstergeler kaldırılır.")
                     .setNegativeButton("Vazgeç", null).setPositiveButton("Dön") { _, _ ->
-                        Db.setFlagStr(key, ""); Db.setFlag("${key}Hs", false); if (page != null) Db.setFlagStr("gl_$page", ""); dlg?.dismiss(); onDone()
+                        Db.setFlagStr(key, ""); Db.setFlag("${key}Hs", false); Db.setFlag("dz_$key", true); if (page != null) { Db.setFlag("dz_$page", true); Db.setFlagStr("gl_$page", ""); Db.setFlagStr("gc_${page}_w1", "") }; dlg?.dismiss(); onDone()
                     }.show()
             }
         })
@@ -226,7 +231,7 @@ object Gosterge {
     /** Sayfa bölümüne basılı tutunca: kısa menü */
     fun pressMenu(a: Activity, name: String, key: String, page: String?, id: String, natives: List<Pair<String, String>>, defHidden: Set<String>, edit: () -> Unit, onDone: () -> Unit) {
         val opts = mutableListOf("Yukarı al", "Aşağı al", "Gizle")
-        val isInst = page != null && id.startsWith("w")
+        val isInst = page != null && id.startsWith("w") && natives.none { it.first == id }
         if (isInst) opts += "Ayarla (dönem, boyut, tür)"
         opts += "Düzenle…"
         a.choose(name, opts) { w ->
