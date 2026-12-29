@@ -167,6 +167,10 @@ class EkranTest : DbTestBase() {
         assertEquals(l.lineCount * s, it.h, .001f); val r = Board.from(b.toJson()); assertEquals(it.file, Satir.bul(r)!!.file)
         // yazının olduğu yere dokununca imleç oraya gelir; geri al tek adımda eskiye döner; sayfa dolunca taşmaz
         dok(.1f, s * 3.4f); assertEquals(3, e.satirKati!!.let { q -> q.et.layout.getLineForOffset(q.et.selectionStart) }); e.satirBitir(); idle(); cv.undo(); idle(); assertEquals(once, cv.durum())
+        // klavye açılınca alan daralır: aşağıdaki satıra yazarken metin çizgisinden kaymaz
+        e.satirYaz(.1f, s * 24.5f); idle(300); e.satirKati!!.let { q -> q.layoutParams = q.layoutParams.apply { height = 260 }; q.et.text.append("Selamun aleyküm"); idle(400); q.et.setSelection(q.et.text.length); idle(400)
+            assertTrue("${q.height}", q.height <= 260); assertTrue(q.et.layout.lineCount > 20); assertEquals("yazı kendi içinde kaymaz", 0, q.et.scrollY); assertTrue("alan metnin boyunda", q.et.height >= q.et.layout.height)
+            assertEquals("yazı alanı panoyla aynı yerde", cv.screenY(0f), q.et.translationY - Satir.kayma(b, q.et.paint) * q.et.scaleY, 1.5f) }; e.satirBitir(); idle(); cv.undo(); idle()
         b.desen = Desen.KILAVUZ; b.size = 1; cv.resetView(); cv.refreshBg(); idle(); e.satirYaz(.2f, .1f); idle(300); val g = e.satirKati!!; g.et.setText("Elif okula gitti.\nBu bir güzel yazı satırı."); idle(200); shot(a, "pano_satir_guzel"); val en = Satir.enCok(b); g.et.text.append("\nx".repeat(en - 2)); idle(); assertEquals(en, g.et.layout.lineCount); g.et.text.append("\ny"); idle(); assertEquals("sayfadan taşmaz", en, g.et.layout.lineCount); e.satirBitir(); Boards.save()
         assertEquals("", Satir.siradaki("3. ")); assertEquals("4. ", Satir.siradaki("3. kitap")); assertEquals(null, Satir.siradaki("kitap"))
     }

@@ -114,7 +114,10 @@ class SatirKat(private val a: Activity, private val b: Board, private val cv: Bo
     private val it = Satir.bul(b) ?: BItem(Goals.newId(), Satir.TUR, Satir.sol(), 0f, Satir.en(b), Satir.adim(b)).also { y -> b.items.add(0, y) }
     /** İmleç ya da seçim değişti: biçim düğmeleri yenilensin */
     var secim: () -> Unit = {}
-    inner class Alan : EditText(a) { override fun onSelectionChanged(x: Int, y: Int) { super.onSelectionChanged(x, y); if (hazir) { secim(); post { imlecGorunsun() } } } }
+    inner class Alan : EditText(a) { override fun onSelectionChanged(x: Int, y: Int) { super.onSelectionChanged(x, y); if (hazir) { secim(); post { imlecGorunsun() } } }
+        // klavye açılınca alan kısalıp metni kendi içinde kaydırmasın: hep metnin boyunda durur, yalnız pano kayar; yazı çizgilerden kopmaz
+        override fun onMeasure(ws: Int, hs: Int) = super.onMeasure(ws, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        override fun scrollTo(x: Int, y: Int) {} }
     private var hazir = false; private var atla = false
     val et: EditText = Alan().apply {
         background = null; setPadding(0, 0, 0, 0); includeFontPadding = false; gravity = Gravity.TOP or Gravity.START; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Satir.punto(b)); typeface = Typeface.SANS_SERIF; setTextColor(p.color)
