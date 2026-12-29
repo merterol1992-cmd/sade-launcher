@@ -567,6 +567,17 @@ class EkranTest : DbTestBase() {
             Goals.save(); val kayit = org.json.JSONArray(Db.goalsJson).toString(); assertTrue(kayit.contains("\"bk\":\"$gun\"") && kayit.contains("dilekçe istediler"))
             w.bekle = Db.today(); assertTrue("günü gelince Bugün'e döner", Goals.today().contains(w) && !w.bekliyor && w.durum.size == 2)
             grp.tasks.remove(w); grp.tasks.remove(n); Reminders.cancel(a, w.id); Goals.save() }
+        // Yapılanlar: biten iş gün sonunda geçer, silinse de durur, bitmemiş iş silinince gider
+        run { val grp = Goals.groups.first(); val f = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US); val once = { n: Int -> f.format(java.util.Date(System.currentTimeMillis() - n * 86_400_000L)) }; val bas = Yapilan.hepsi().size
+            val bugun = GoalTask(Goals.newId(), "Koli listesini bitir", done = true, doneDay = Db.today()); val dun = GoalTask(Goals.newId(), "Vakıflar Genel Müdürlüğü'nü ara", done = true, doneDay = once(1)); dun.durum += Durum(System.currentTimeMillis() - 86_400_000L, "Dilekçe kabul edildi"); val acikIs = GoalTask(Goals.newId(), "Bitmemiş iş")
+            val eskiArsiv = GoalTask(Goals.newId(), "Eski arşivden", done = true, doneDay = once(400), archived = true); grp.tasks.addAll(listOf(bugun, dun, acikIs, eskiArsiv)); Goals.save(); Goals.uyandir()
+            assertTrue("bugün biten yerinde durur", bugun in grp.tasks); assertFalse("dünkü geçti", dun in grp.tasks); assertTrue(acikIs in grp.tasks); assertEquals(bas + 3, Yapilan.hepsi().size); assertEquals("Dilekçe kabul edildi", Yapilan.hepsi().first { it.id == dun.id }.durum.single().soz)
+            Yapilan.tasi { it === bugun }; assertFalse(bugun in grp.tasks); assertEquals("silinen bitmiş iş kayıtta kalır", bas + 3, Yapilan.hepsi().size)
+            val yeniGrup = Goal(Goals.newId(), "Kermes"); yeniGrup.tasks += GoalTask(Goals.newId(), "Afişi bas", done = true, doneDay = once(3)); Goals.groups += yeniGrup; Yapilan.tasi { it in yeniGrup.tasks }; Goals.groups.remove(yeniGrup); Goals.save()
+            val h = Robolectric.buildActivity(YapilanActivity::class.java).setup(); idle(); val v = h.get().window.decorView; val m = texts(v); for (k in listOf("Bugün", "Dün", "Afişi bas", "Kermes", "Eski arşivden", "Hepsi")) assertTrue(k, m.contains(k)); shot(h.get(), "yapilanlar"); tasma(v)
+            findView(v) { it is DurumIsaret }!!.performClick(); idle(); assertTrue(texts(v).contains("Dilekçe kabul edildi")); shot(h.get(), "yapilanlar2"); h.pause().stop().destroy()
+            val af = Yapilan.hepsi().first { it.text == "Afişi bas" }; Yapilan.geriAl(af); assertTrue("grubu silinmişse grup da döner", Goals.groups.any { it.name == "Kermes" && it.tasks.single().let { t -> !t.done && t.text == "Afişi bas" } }); assertEquals(bas + 3, Yapilan.hepsi().size)
+            Goals.groups.removeAll { it.name == "Kermes" }; Yapilan.sil(Yapilan.hepsi().first { it.id == eskiArsiv.id }); assertEquals("buradan silinen gerçekten gider", bas + 2, Yapilan.hepsi().size); grp.tasks.remove(acikIs); Goals.save() }
         val g = TasksPage(a); a.setContentView(g.view); g.refresh(); idle(); shot(a, "gorevler")
         assertTrue(!texts(g.view).contains("İş ekle"))
         val b = TodayPage(a); a.setContentView(b.view); b.refresh(); idle(); shot(a, "bugun")

@@ -100,6 +100,7 @@
         <activity android:name=".StoryActivity" android:exported="false" />
         <activity android:name=".AhiretActivity" android:exported="false" />
         <activity android:name=".IcerikActivity" android:exported="false" />
+        <activity android:name=".YapilanActivity" android:exported="false" />
         <provider android:name=".ShareProvider" android:authorities="${applicationId}.share"
             android:exported="false" android:grantUriPermissions="true" />
         <provider android:name=".FavProvider" android:authorities="${applicationId}.fav"

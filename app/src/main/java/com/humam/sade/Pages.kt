@@ -111,7 +111,7 @@ class TasksPage(private val a: Activity) {
     private var inboxAll = false
 
     fun refresh() {
-        Goals.load(a)
+        Goals.load(a); Goals.uyandir()
         list.removeAllViews()
         val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(a.pageTitle("Görevler"), LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -228,6 +228,9 @@ class TasksPage(private val a: Activity) {
             list.addView(a.label("İşlerini gruplara ayırabilirsin: okul, ev, dernek…", 15f, Look.dim).apply { setPadding(0, a.dp(24), 0, 0) })
         }
         list.addView(a.label("+  Yeni grup", 15f, Look.accent).apply { setPadding(0, a.dp(20), 0, a.dp(8)); setOnClickListener { newGroup() } })
+        val biten = Yapilan.hepsi()
+        if (biten.isNotEmpty()) { val n = Yapilan.hafta(biten)
+            list.addView(a.label(if (n > 0) "Yapılanlar · bu hafta $n  ›" else "Yapılanlar  ›", 15f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setPadding(0, a.dp(12), 0, a.dp(4)); setOnClickListener { a.buzz(); a.startActivity(Intent(a, YapilanActivity::class.java)) } }) }
         val arch = Goals.archived()
         if (arch.isNotEmpty()) {
             val open = archiveOpen
@@ -602,18 +605,18 @@ class TasksPage(private val a: Activity) {
     }
 
     private fun groupMenu(g: Goal) {
-        a.choose(g.name, listOf("Yeniden adlandır", "Tamamlananları arşive taşı", "Bölümleri sırala", "Grubu sil", "Renk")) { w ->
+        a.choose(g.name, listOf("Yeniden adlandır", "Bitenleri Yapılanlar'a taşı", "Bölümleri sırala", "Grubu sil", "Renk")) { w ->
             when (w) {
                 4 -> pickColor(g)
                 0 -> a.ask("Grup adı", g.name) { n -> if (n.isNotEmpty()) { g.name = n; Goals.save(); refresh() } }
-                1 -> { g.tasks.filter { it.done }.forEach { it.archived = true }; Goals.save(); refresh() }
+                1 -> { Yapilan.tasi { it in g.tasks }; refresh() }
                 2 -> sortSections("g:${g.id}")
                 3 -> Pencere(a)
                     .setTitle("${g.name} silinsin mi?")
-                    .setMessage("İçindeki ${g.tasks.size} iş de silinir.")
+                    .setMessage(if (g.tasks.any { it.done }) "İçindeki işler de silinir. Bitenler Yapılanlar'da kalır." else "İçindeki ${g.tasks.size} iş de silinir.")
                     .setNegativeButton("Vazgeç", null)
                     .setPositiveButton("Sil") { _, _ ->
-                        g.tasks.forEach { Reminders.cancel(a, it.id) }
+                        g.tasks.forEach { Reminders.cancel(a, it.id) }; Yapilan.tasi { it in g.tasks }
                         Goals.groups.remove(g); Goals.save(); refresh()
                     }.show()
             }
@@ -626,7 +629,7 @@ class TasksPage(private val a: Activity) {
             if (hasRem) "Saati / hatırlatmayı değiştir" else "Saat ve hatırlatma")
         if (hasRem) items += "Saati kaldır"
         items += "Başka gruba taşı"
-        items += "Arşive taşı"
+        if (!t.done) items += "Arşive taşı"
         items += "Sil"
         a.choose(t.text, items) { w ->
             when (items[w]) {
@@ -659,8 +662,9 @@ class TasksPage(private val a: Activity) {
                 "Sil" -> {
                     val doIt = {
                         Reminders.cancel(a, t.id)
-                        Goals.groupOf(t)?.tasks?.remove(t)
-                        Goals.save(); refresh()
+                        // bitmiş iş listeden kalkar ama Yapılanlar'da durur; bitmemiş iş tamamen gider
+                        if (t.done) { Yapilan.tasi { it === t }; a.toast("Listeden kalktı, Yapılanlar'da duruyor") } else { Goals.groupOf(t)?.tasks?.remove(t); Goals.save() }
+                        refresh()
                     }
                     if (Db.featTaskGate && t.isToday && !t.done) a.slowConfirm("Silinsin mi?", "Bu iş görev kilidini tutuyor.", 15) { doIt() }
                     else doIt()

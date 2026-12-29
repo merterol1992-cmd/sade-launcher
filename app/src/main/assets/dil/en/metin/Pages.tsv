@@ -136,3 +136,7 @@ Günü değişmesin	Keep the same day
 Beklemeye alma, yalnız yaz	Don't put on hold, just save the note
 Ne zaman dönelim?\nO güne kadar Bekleyenler'de durur, günü gelince hatırlatılır.	When should we come back to it?\nUntil then it stays under Waiting; you'll be reminded on the day.
 Durum yaz	Add status
+Yapılanlar · bu hafta {0}  ›	Done · {0} this week  ›
+Bitenleri Yapılanlar'a taşı	Move finished ones to Done
+İçindeki işler de silinir. Bitenler Yapılanlar'da kalır.	The tasks inside are deleted too. Finished ones stay in Done.
+Listeden kalktı, Yapılanlar'da duruyor	Removed from the list, still in Done

@@ -1069,7 +1069,7 @@ class SettingsActivity : PageActivity() {
         action("Ana ekranı düzenle  ›", 17f) { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_EV, true)) }
         note("Ana ekranda boş yere basılı tutunca da açılır: sürükle, çıkar, ekle.")
         toggle("Görevler sayfası", Db.featTasks) { Db.featTasks = it }
-        toggle("Biten işler ertesi gün arşive", Db.autoArchive) { Db.autoArchive = it }
+        toggle("Biten işler gün sonunda Yapılanlar'a geçsin", Db.autoArchive) { Db.autoArchive = it }
         toggle("Aramada tek sonuç kalınca otomatik aç", Db.autoOpen) { Db.autoOpen = it }
         toggle("Aramada kişileri de göster", Db.flag("kisiAra", true)) { Db.setFlag("kisiAra", it); if (it) { Db.setFlag("kisiRed", false); if (!Kisiler.granted(this)) Kisiler.ask(this) } }
 

@@ -81,17 +81,11 @@ object Goals {
                 groups += g
             }
         }
-        // tamamlanan işler ertesi gün arşive
-        if (Db.autoArchive) {
-            val today = Db.today()
-            var changed = false
-            for (g in groups) for (t in g.tasks) {
-                if (t.done && !t.archived && t.doneDay != today) { t.archived = true; changed = true }
-            }
-            if (changed) save()
-        }
+        // biten işler ertesi gün Yapılanlar'a; eskiden arşivlenmiş bitenler de oraya geçer
+        Yapilan.tasi { it.archived }; Yapilan.gunSonu()
     }
 
+    /** Yapmadan kenara konan işler */
     fun archived(): List<Pair<Goal, GoalTask>> = groups.flatMap { g -> g.tasks.filter { it.archived }.map { g to it } }
 
     fun save() {
@@ -112,7 +106,7 @@ object Goals {
     fun find(id: Long): GoalTask? = groups.asSequence().flatMap { it.tasks.asSequence() }.firstOrNull { it.id == id }
 
     /** Beklediği gün gelen iş Bugün'e döner (telefon o gün açılmadıysa sonraki açılışta) */
-    fun uyandir() {
+    fun uyandir() { Yapilan.gunSonu()
         val b = Db.today(); val l = groups.flatMap { it.tasks }.filter { it.bekliyor && it.bekle != "?" && it.bekle <= b }
         if (l.isEmpty()) return
         l.forEach { it.bekle = ""; it.day = b }; save()
