@@ -47,3 +47,4 @@
 - [ ] Gerçek telefonda bak: bekleyen görev günü gelince sabah 9'da hatırlatıyor mu, Bugün'e dönüyor mu
 - [ ] Gerçek telefonda bak: Ahiret Yolum'da köşke, dereye, ağaca yaklaşma akıcı mı (eski telefonlarda)
 - [ ] Gerçek telefonda bak: panoda satıra yazarken klavye açıkken yazı çizgisinde duruyor mu (uzun sayfanın altında)
+- [ ] Gerçek telefonda bak: gece yarısından sonra biten işler Yapılanlar sayfasına geçiyor mu
