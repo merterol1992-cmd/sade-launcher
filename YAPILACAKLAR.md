@@ -48,3 +48,4 @@
 - [ ] Gerçek telefonda bak: Ahiret Yolum'da köşke, dereye, ağaca yaklaşma akıcı mı (eski telefonlarda)
 - [ ] Gerçek telefonda bak: panoda satıra yazarken klavye açıkken yazı çizgisinde duruyor mu (uzun sayfanın altında)
 - [ ] Gerçek telefonda bak: gece yarısından sonra biten işler Yapılanlar sayfasına geçiyor mu
+- [ ] Gerçek telefonda bak: aranacak kişinin bildirimi saatinde geliyor mu; "Ara", "Görüştüm", "1 saat sonra" çalışıyor mu

@@ -151,7 +151,7 @@ class TasksPage(private val a: Activity) {
         head.addView(Gosterge.editButton(a, "Görevler", "tgOrder", "gorev", taskNames().toList(), emptySet()) { refresh() })
         list.addView(head)
         if (sekmeli) { sekmeler()
-            if (sekme != OZET) { when (sekme) { "calls" -> Arama.callsBlock(a, cardBox()) { refresh() }; "hal" -> Arama.halBlock(a, cardBox()) { refresh() }; else -> Goals.groups.firstOrNull { "g:${it.id}" == sekme }?.let { grupSayfa(it) } }; return } }
+            if (sekme != OZET) { if (!sekme.startsWith("g:")) list.addView(View(a), LinearLayout.LayoutParams(1, a.dp(14))); when (sekme) { "calls" -> Arama.callsBlock(a, cardBox()) { refresh() }; "hal" -> Arama.halBlock(a, cardBox()) { refresh() }; else -> Goals.groups.firstOrNull { "g:${it.id}" == sekme }?.let { grupSayfa(it) } }; return } }
 
         // bölümler kişinin sırasıyla (basılı tut › sırala)
         val sections = linkedMapOf<String, () -> Unit>(
@@ -255,7 +255,7 @@ class TasksPage(private val a: Activity) {
 
         }
         // bölümler ve eklenen göstergeler (Düzenle: sağ üstte)
-        if (sekmeli) { sections.keys.removeAll { it.startsWith("g:") || it == "calls" || it == "hal" }
+        if (sekmeli) { sections.keys.removeAll { it.startsWith("g:") || it == "calls" || it == "hal" || it == "inbox" && Fikir.inbox().isEmpty() }
             val bugun = sections.getValue("today"); sections["today"] = { bugun(); if ((Arama.callsGroup || Arama.halGroup) && Arama.bugunVar(a)) { head("Bugün aranacaklar", Look.gray, null, 0, false, {}, null) {}; Arama.bugunBlock(a, cardBox()) { refresh() } } } }
         val tnames = taskNames()
         Gosterge.layout(a, list, "tgOrder", "gorev", "Görevler", sections, tnames, emptySet()) { refresh() }
