@@ -62,7 +62,7 @@ class YapilanActivity : PageActivity() {
     private var grup = ""; private var kac = SAYFA; private val acik = HashSet<Long>()
     private companion object { const val SAYFA = 80 }
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); title("Yapılanlar"); body = box(); Goals.load(this) }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); title("Yapılanlar"); body = box(); Goals.load(this); grup = intent.getStringExtra("grup") ?: "" }
     override fun onResume() { super.onResume(); ciz() }
 
     private fun gunAdi(k: String): String { val f = SimpleDateFormat("yyyyMMdd", Locale.US); val d = runCatching { f.parse(k) }.getOrNull() ?: return "Daha önce"

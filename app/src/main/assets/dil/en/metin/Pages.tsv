@@ -140,3 +140,12 @@ Yapılanlar · bu hafta {0}  ›	Done · {0} this week  ›
 Bitenleri Yapılanlar'a taşı	Move finished ones to Done
 İçindeki işler de silinir. Bitenler Yapılanlar'da kalır.	The tasks inside are deleted too. Finished ones stay in Done.
 Listeden kalktı, Yapılanlar'da duruyor	Removed from the list, still in Done
+Özet	Overview
+Burada bekleyen iş yok.	No open tasks here.
+Grubu düzenle	Edit the group
+Görünüm: sekmeler	View: tabs
+Görünüm: kartlar	View: cards
+Görevler nasıl görünsün?	How should Tasks look?
+Sekmeler: önce özet, gruba dokununca işleri	Tabs: overview first, tap a group for its tasks
+Kartlar: bütün gruplar tek sayfada	Cards: all groups on one page
+Bugün aranacaklar	To call today

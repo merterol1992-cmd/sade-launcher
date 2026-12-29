@@ -255,8 +255,8 @@ class EkranTest : DbTestBase() {
     @Test fun bugunGrupRengi() {
         for (tema in listOf(0, 1)) { prepare(); Db.theme = tema; val once = Goals.groups.toList(); Goals.groups.clear()
             for ((i, g) in listOf("Dernek" to "Yardım kolilerini say", "Okul" to "Yazılı kâğıtlarını oku", "Ev" to "Kombi bakımını ara").withIndex()) Goals.groups += Goal(9000L + i, g.first, if (i == 1) 3 else -1).also { x -> x.tasks += GoalTask(9100L + i, g.second, day = Db.today(), done = i == 2); x.tasks += GoalTask(9200L + i, "${g.first} için başka iş") }
-            val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val t = TasksPage(a); a.setContentView(t.view); Goals.save(); t.refresh(); idle(300); shot(a, "gorev_renk$tema"); val s = texts(t.view); assertTrue(s, s.contains("Yardım kolilerini say")); assertTrue("grup adı işin altında", findText(t.view, "Dernek") != null && findText(t.view, "Okul") != null)
-            Goals.groups.clear(); Goals.groups += once; Goals.save() }
+            Db.setFlag("tgKart", true); val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val t = TasksPage(a); a.setContentView(t.view); Goals.save(); t.refresh(); idle(300); shot(a, "gorev_renk$tema"); val s = texts(t.view); assertTrue(s, s.contains("Yardım kolilerini say")); assertTrue("grup adı işin altında", findText(t.view, "Dernek") != null && findText(t.view, "Okul") != null)
+            Goals.groups.clear(); Goals.groups += once; Goals.save(); Db.setFlag("tgKart", false) }
     }
     /** Günün işi: girişte tek hatırlatma, doğrudan açılır; "Bugün" sayfası */
     @Test fun gununIsi() {
@@ -555,6 +555,7 @@ class EkranTest : DbTestBase() {
         val y = YolPage(a); a.setContentView(y.view); y.refresh(); idle(); shot(a, "yol")
         assertEquals("Rapor yalnız menüde ve kartta", 0, texts(y.view).split("\n").count { it.trim() == "Rapor" })
         Goals.groups.clear(); Goals.groups += Goal(1, "Okul"); Goals.groups += Goal(2, "Dernek").apply { tasks += GoalTask(3, "Kermes afişi") }; Goals.groups += Goal(4, "Ev")
+        Db.setFlag("tgKart", true)
         // görevin durumu: beklemeye alınan iş Bugün'den çıkar, notu yanındaki işaretle açılır, günü gelince geri gelir
         run { val grp = Goals.groups.first(); val w = GoalTask(Goals.newId(), "Vakıflar Genel Müdürlüğü'nü ara", day = Db.today()); grp.tasks.add(0, w); w.durum += Durum(System.currentTimeMillis() - 86_400_000L, "Aradım, dilekçe istediler"); w.durum += Durum(System.currentTimeMillis(), "Dilekçeyi verdim, haber bekliyorum")
             val n = GoalTask(Goals.newId(), "Koli listesi"); n.durum += Durum(System.currentTimeMillis(), "Yarısı tamam"); grp.tasks.add(1, n)
@@ -567,6 +568,18 @@ class EkranTest : DbTestBase() {
             Goals.save(); val kayit = org.json.JSONArray(Db.goalsJson).toString(); assertTrue(kayit.contains("\"bk\":\"$gun\"") && kayit.contains("dilekçe istediler"))
             w.bekle = Db.today(); assertTrue("günü gelince Bugün'e döner", Goals.today().contains(w) && !w.bekliyor && w.durum.size == 2)
             grp.tasks.remove(w); grp.tasks.remove(n); Reminders.cancel(a, w.id); Goals.save() }
+        // aranacak kişiye saat: vakti gelince bildirim, içinden ara / görüştüm / ertele
+        run { Yol.init(a); val eskiKisi = Yol.people(); val eskiCall = Arama.calls(); val nm = org.robolectric.Shadows.shadowOf(a.getSystemService(android.app.NotificationManager::class.java)); val am = org.robolectric.Shadows.shadowOf(a.getSystemService(android.app.AlarmManager::class.java))
+            val c = Arama.Call(77L, "Tesisatçı Ali", "05321234567", "kombi bakımı", Db.today()); val p = Yol.Person("Ahmet amca", "05320000000", 14, ""); Arama.saveCalls(listOf(c)); Yol.savePeople(listOf(p)); val ck = AraHatirla.anahtar(c); val pk = AraHatirla.anahtar(p)
+            val once = am.scheduledAlarms.size; val at = System.currentTimeMillis() + 60_000L; AraHatirla.koy(a, ck, at); AraHatirla.koy(a, pk, at); assertEquals(once + 2, am.scheduledAlarms.size); assertTrue(AraHatirla.yazi(pk).contains(":"))
+            Arama.callsGroup = true; Arama.halGroup = true; val g = TasksPage(a); a.setContentView(g.view); g.refresh(); idle(); assertTrue(texts(g.view), texts(g.view).contains(AraHatirla.yazi(pk))); shot(a, "arama_saat"); Arama.callsGroup = false; Arama.halGroup = false
+            val n0 = nm.size(); AraHatirla.goster(a, ck); AraHatirla.goster(a, pk); assertEquals(n0 + 2, nm.size()); val b = nm.allNotifications.first { it.extras.getCharSequence("android.title").toString() == "Ahmet amca" }; assertEquals(listOf("Ara", "Görüştüm", "1 saat sonra"), b.actions.map { it.title.toString() })
+            AraReceiver().onReceive(a, android.content.Intent("com.humam.sade.ARA_ERTELE").putExtra("k", pk)); assertTrue("bir saat ertelenir", AraHatirla.saat(pk) > at); assertEquals(n0 + 1, nm.size())
+            AraHatirla.tasi(a, pk, "p:Ahmet dayı"); assertEquals(0L, AraHatirla.saat(pk)); assertTrue(AraHatirla.saat("p:Ahmet dayı") > 0); AraHatirla.kaldir(a, "p:Ahmet dayı")
+            AraReceiver().onReceive(a, android.content.Intent("com.humam.sade.ARA_TAMAM").putExtra("k", pk)); assertEquals("süre yeniden başlar", 0, Yol.daysSince(Yol.people().single()))
+            AraReceiver().onReceive(a, android.content.Intent("com.humam.sade.ARA_TAMAM").putExtra("k", ck)); assertTrue("aranınca listeden düşer", Arama.calls().isEmpty()); assertEquals(n0, nm.size()); assertEquals("kurulu alarm kalmaz", once, am.scheduledAlarms.size)
+            Arama.editCall(a, null) {}; idle(500); (org.robolectric.shadows.ShadowDialog.getLatestDialog())?.let { d -> assertTrue(texts(d.window!!.decorView).contains("Saat koy, hatırlatsın")); d.dismiss() }
+            Arama.saveCalls(eskiCall); Yol.savePeople(eskiKisi) }
         // Yapılanlar: biten iş gün sonunda geçer, silinse de durur, bitmemiş iş silinince gider
         run { val grp = Goals.groups.first(); val f = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US); val once = { n: Int -> f.format(java.util.Date(System.currentTimeMillis() - n * 86_400_000L)) }; val bas = Yapilan.hepsi().size
             val bugun = GoalTask(Goals.newId(), "Koli listesini bitir", done = true, doneDay = Db.today()); val dun = GoalTask(Goals.newId(), "Vakıflar Genel Müdürlüğü'nü ara", done = true, doneDay = once(1)); dun.durum += Durum(System.currentTimeMillis() - 86_400_000L, "Dilekçe kabul edildi"); val acikIs = GoalTask(Goals.newId(), "Bitmemiş iş")
@@ -578,7 +591,15 @@ class EkranTest : DbTestBase() {
             findView(v) { it is DurumIsaret }!!.performClick(); idle(); assertTrue(texts(v).contains("Dilekçe kabul edildi")); shot(h.get(), "yapilanlar2"); h.pause().stop().destroy()
             val af = Yapilan.hepsi().first { it.text == "Afişi bas" }; Yapilan.geriAl(af); assertTrue("grubu silinmişse grup da döner", Goals.groups.any { it.name == "Kermes" && it.tasks.single().let { t -> !t.done && t.text == "Afişi bas" } }); assertEquals(bas + 3, Yapilan.hepsi().size)
             Goals.groups.removeAll { it.name == "Kermes" }; Yapilan.sil(Yapilan.hepsi().first { it.id == eskiArsiv.id }); assertEquals("buradan silinen gerçekten gider", bas + 2, Yapilan.hepsi().size); grp.tasks.remove(acikIs); Goals.save() }
-        val g = TasksPage(a); a.setContentView(g.view); g.refresh(); idle(); shot(a, "gorevler")
+        // sekmeli görünüm: önce özet, sekmeye dokununca yalnız o grubun işleri
+        run { Db.setFlag("tgKart", false); Yol.init(a); val eskiCall = Arama.calls(); val g0 = Goals.groups[0]; val g1 = Goals.groups[1]; val bn = GoalTask(Goals.newId(), "Koli listesini bitir", day = Db.today()); val ds = GoalTask(Goals.newId(), "Afişi matbaaya ver"); val bt = GoalTask(Goals.newId(), "Veliyi ara", done = true, doneDay = Db.today()); val bk = GoalTask(Goals.newId(), "Belediyeden haber", bekle = "?"); bk.durum += Durum(System.currentTimeMillis(), "Aradım, dönecekler")
+            g0.tasks.addAll(0, listOf(bn, bt, bk)); g1.tasks.add(0, ds); Arama.callsGroup = true; Arama.halGroup = true; Arama.saveCalls(listOf(Arama.Call(78L, "Tesisatçı Ali", "0532", "kombi bakımı", Db.today())))
+            val t = TasksPage(a); a.setContentView(t.view); t.refresh(); idle(); val oz = texts(t.view); for (k in listOf("Özet", "Koli listesini bitir", "Tesisatçı Ali", "Belediyeden haber", "Görünüm: sekmeler", "Yapılanlar")) assertTrue(k + " / " + oz, oz.contains(k)); assertFalse("özette başka grubun işi yok", oz.contains("Afişi matbaaya ver")); shot(a, "gorev_ozet"); tasma(t.view)
+            fun cip(ad: String) = findView(t.view) { it is TextView && it.parent is Sar && it.text.toString().startsWith(ad) }!!
+            cip(g0.name).performClick(); idle(); val s0 = texts(t.view); assertTrue(s0, s0.contains("Koli listesini bitir") && s0.contains("Veliyi ara") && s0.contains("Belediyeden haber") && !s0.contains("Afişi matbaaya ver") && s0.contains("İş ekle")); shot(a, "gorev_sekme"); tasma(t.view)
+            cip(g1.name).performClick(); idle(); assertTrue(texts(t.view).contains("Afişi matbaaya ver")); cip("Arayacaklarım").performClick(); idle(); assertTrue(texts(t.view).contains("kombi bakımı")); shot(a, "gorev_ara"); cip("Hal hatır").performClick(); idle(); cip("Özet").performClick(); idle()
+            g0.tasks.removeAll(listOf(bn, bt, bk)); g1.tasks.remove(ds); Goals.save(); Arama.callsGroup = false; Arama.halGroup = false; Arama.saveCalls(eskiCall); Db.setFlag("tgKart", true) }
+        val g = TasksPage(a); a.setContentView(g.view); g.refresh(); idle(); shot(a, "gorevler"); Db.setFlag("tgKart", false)
         assertTrue(!texts(g.view).contains("İş ekle"))
         val b = TodayPage(a); a.setContentView(b.view); b.refresh(); idle(); shot(a, "bugun")
         a.setContentView(android.widget.LinearLayout(a).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 60, 40, 0)

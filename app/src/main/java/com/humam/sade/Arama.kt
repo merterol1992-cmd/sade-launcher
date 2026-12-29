@@ -71,9 +71,17 @@ object Arama {
         if (l.isEmpty()) card.addView(a.label("Aranacak birini ekle: tesisatçı, okul, \"akşam ara\" diyen biri… Aranınca listeden düşer.", 14f, Look.dim).apply {
             setPadding(0, a.dp(10), 0, a.dp(10)); setOnClickListener { editCall(a, null, refresh) }
         })
-        for (c in l) card.addView(row(a, c.name, c.note, dayLabel(c.day), c.day.isNotEmpty() && c.day <= dayKey()) { callMenu(a, c, refresh) })
+        for (c in l) card.addView(row(a, c.name, c.note, AraHatirla.yazi(AraHatirla.anahtar(c)).ifEmpty { dayLabel(c.day) }, c.day.isNotEmpty() && c.day <= dayKey()) { callMenu(a, c, refresh) })
         card.addView(a.label("+  Ekle", 14f, Look.accent).apply { setPadding(0, a.dp(10), 0, a.dp(8)); setOnClickListener { editCall(a, null, refresh) } })
     }
+
+    /** Özet: günü gelen aramalar ve bugüne saat konan hal hatır */
+    private fun bugunku(a: Activity): Pair<List<Call>, List<Yol.Person>> { Yol.init(a); val b = Dil.t("bugün") + " "
+        return (if (callsGroup) calls().filter { it.day.isNotEmpty() && it.day <= dayKey() } else emptyList()) to (if (halGroup) Yol.people().filter { AraHatirla.yazi(AraHatirla.anahtar(it)).startsWith(b) } else emptyList()) }
+    fun bugunVar(a: Activity) = bugunku(a).let { it.first.isNotEmpty() || it.second.isNotEmpty() }
+    fun bugunBlock(a: Activity, card: LinearLayout, refresh: () -> Unit) { val (c, p) = bugunku(a)
+        for (x in c) card.addView(row(a, x.name, x.note, AraHatirla.yazi(AraHatirla.anahtar(x)).ifEmpty { dayLabel(x.day) }, false) { callMenu(a, x, refresh) })
+        for (x in p) card.addView(row(a, x.name, x.note, AraHatirla.yazi(AraHatirla.anahtar(x)), false) { personMenu(a, x, refresh) }) }
 
     /** Hal hatır kartı (Görevler ve Ahiret Yolum) */
     fun halBlock(a: Activity, card: LinearLayout, refresh: () -> Unit) {
@@ -87,7 +95,8 @@ object Arama {
             val due = Yol.due(p)
             val right = when { ds < 0 -> "hiç aranmadı"; ds == 0 -> "bugün görüştün"; due -> "$ds gündür · sırası geldi"; else -> "$ds gün önce" }
             val sub = listOf(p.note, "her ${every(p.every)}").filter { it.isNotBlank() }.joinToString(" · ")
-            card.addView(row(a, p.name, sub, right, due) { personMenu(a, p, refresh) })
+            val k = AraHatirla.anahtar(p)
+            card.addView(row(a, p.name, sub, AraHatirla.yazi(k).ifEmpty { right }, due || AraHatirla.geldi(k)) { personMenu(a, p, refresh) })
         }
         card.addView(a.label("+  Ekle", 14f, Look.accent).apply { setPadding(0, a.dp(10), 0, a.dp(8)); setOnClickListener { editPerson(a, null, refresh) } })
     }
@@ -118,18 +127,21 @@ object Arama {
         return out
     }
 
+    private fun hatirlat(a: Activity, k: String, bitti: (Long) -> Unit): Pair<String, () -> Unit> { val y = AraHatirla.yazi(k)
+        return (if (y.isEmpty()) "Saat koy, hatırlatsın" else "Hatırlatma: $y  ›") to { AraHatirla.sor(a, k, bitti) } }
+
     private fun callMenu(a: Activity, c: Call, refresh: () -> Unit) {
         val acts = contactActions(a, c.phone) + listOf(
-            "Aradım · listeden kaldır" to { saveCalls(calls().filter { it.id != c.id }); a.toast("Tamam"); refresh() },
+            hatirlat(a, AraHatirla.anahtar(c)) { at -> if (at > 0) { val l = calls(); l.firstOrNull { it.id == c.id }?.day = dayFmt.format(java.util.Date(at)); saveCalls(l) }; refresh() },
+            "Aradım · listeden kaldır" to { AraHatirla.gorustum(a, AraHatirla.anahtar(c)); a.toast("Tamam"); refresh() },
             "Düzenle" to { editCall(a, c, refresh) })
         a.choose(c.name + if (c.note.isNotBlank()) " · ${c.note}" else "", acts.map { it.first }) { acts[it].second() }
     }
 
     private fun personMenu(a: Activity, p: Yol.Person, refresh: () -> Unit) {
         val acts = contactActions(a, p.phone) + listOf(
-            "Görüştüm (bugün)" to {
-                val all = Yol.people(); all.firstOrNull { it.name == p.name }?.last = Yol.dayKey(); Yol.savePeople(all); refresh()
-            },
+            hatirlat(a, AraHatirla.anahtar(p)) { refresh() },
+            "Görüştüm (bugün)" to { AraHatirla.gorustum(a, AraHatirla.anahtar(p)); refresh() },
             "Bugünün işlerine ekle" to {
                 Goals.load(a)
                 val g = Goals.groups.firstOrNull { it.name == "Hal hatır" } ?: Goal(Goals.newId(), "Hal hatır").also { Goals.groups += it }
@@ -217,20 +229,34 @@ object Arama {
                 }
             }
         }
+        // saat: gün seçilmediyse bugün (vakti geçmişse yarın)
+        val eskiAt = c?.let { AraHatirla.saat(AraHatirla.anahtar(it)) } ?: 0L
+        var dk = if (eskiAt > System.currentTimeMillis()) Calendar.getInstance().apply { timeInMillis = eskiAt }.let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) } else -1
+        fun saatYaz() = if (dk < 0) "Saat koy, hatırlatsın  ›" else "Hatırlatma: ${String.format(Locale.US, "%02d:%02d", dk / 60, dk % 60)}  ›"
+        val saatV = a.label(saatYaz(), 15f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setPadding(0, a.dp(8), 0, 0) }
+        saatV.setOnClickListener { a.buzz(); fun sec() = a.saatSec("Saat kaçta hatırlatayım?", if (dk >= 0) dk else (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) + 1).coerceAtMost(23) * 60) { v -> dk = v; saatV.text = Dil.t(saatYaz()) }
+            if (dk < 0) sec() else a.choose("Hatırlatma", listOf("Saati değiştir", "Hatırlatmayı kaldır")) { w -> if (w == 0) sec() else { dk = -1; saatV.text = Dil.t(saatYaz()) } } }
+        f.box.addView(saatV)
         val b = Pencere(a)
             .setTitle(if (c == null) "Arayacağım" else "Düzenle")
             .setView(f.view())
             .setPositiveButton("Kaydet") { _, _ ->
                 val name = n.text.toString().trim()
                 if (name.isEmpty()) { a.toast("İsim yazmadın"); return@setPositiveButton }
+                var at = 0L
+                if (dk >= 0) { val bos = day.isEmpty(); val z = Calendar.getInstance().apply { if (!bos) time = dayFmt.parse(day)!!; set(Calendar.HOUR_OF_DAY, dk / 60); set(Calendar.MINUTE, dk % 60); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+                    if (z.timeInMillis <= System.currentTimeMillis() && bos) z.add(Calendar.DAY_OF_MONTH, 1); if (z.timeInMillis > System.currentTimeMillis()) { at = z.timeInMillis; day = dayFmt.format(z.time) } }
+                val id = c?.id ?: System.currentTimeMillis()
                 val all = calls()
                 val cur = c?.let { o -> all.firstOrNull { it.id == o.id } }
                 if (cur != null) { cur.name = name; cur.phone = p.text.toString().trim(); cur.note = note.text.toString().trim(); cur.day = day }
-                else all += Call(System.currentTimeMillis(), name, p.text.toString().trim(), note.text.toString().trim(), day)
-                saveCalls(all); refresh()
+                else all += Call(id, name, p.text.toString().trim(), note.text.toString().trim(), day)
+                saveCalls(all); val k = "c:$id"
+                if (at > 0) { AraHatirla.izin(a); AraHatirla.tamam(a, k, at) } else { if (AraHatirla.saat(k) > 0) AraHatirla.kaldir(a, k); if (dk >= 0) a.toast("Geçmiş bir saat seçtin") }
+                refresh()
             }
             .setNegativeButton("İptal", null)
-        if (c != null) b.setNeutralButton("Sil") { _, _ -> saveCalls(calls().filter { it.id != c.id }); refresh() }
+        if (c != null) b.setNeutralButton("Sil") { _, _ -> AraHatirla.gorustum(a, AraHatirla.anahtar(c)); refresh() }
         b.show()
     }
 
@@ -260,12 +286,12 @@ object Arama {
                 val e = (if (wrap.visibility == android.view.View.VISIBLE) custom.text.toString().toIntOrNull() else every)?.coerceIn(1, 365) ?: 14
                 val all = Yol.people()
                 val cur = pp?.let { o -> all.firstOrNull { it.name == o.name } }
-                if (cur != null) { cur.name = name; cur.phone = p.text.toString().trim(); cur.every = e; cur.note = note.text.toString().trim() }
+                if (cur != null) { AraHatirla.tasi(a, "p:${cur.name}", "p:$name"); cur.name = name; cur.phone = p.text.toString().trim(); cur.every = e; cur.note = note.text.toString().trim() }
                 else all += Yol.Person(name, p.text.toString().trim(), e, "", note.text.toString().trim())
                 Yol.savePeople(all); refresh()
             }
             .setNegativeButton("İptal", null)
-        if (pp != null) b.setNeutralButton("Sil") { _, _ -> Yol.savePeople(Yol.people().filter { it.name != pp.name }); refresh() }
+        if (pp != null) b.setNeutralButton("Sil") { _, _ -> AraHatirla.kaldir(a, AraHatirla.anahtar(pp)); Yol.savePeople(Yol.people().filter { it.name != pp.name }); refresh() }
         b.show()
     }
 

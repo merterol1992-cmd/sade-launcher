@@ -178,7 +178,7 @@ object Reminders {
 
     fun rescheduleAll(ctx: Context) {
         Goals.load(ctx)
-        Goals.groups.flatMap { it.tasks }.forEach { schedule(ctx, it) }
+        Goals.groups.flatMap { it.tasks }.forEach { schedule(ctx, it) }; AraHatirla.hepsiniKur(ctx)
     }
 
     /** Telefon kapalıyken vakti geçen hatırlatmalar (son 12 saat) açılınca bildirilir; eskiden sessizce kayboluyordu */
@@ -189,6 +189,7 @@ object Reminders {
         Build.VERSION.SDK_INT < 33 ||
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+    fun kanal(ctx: Context): String { channel(ctx); return CHANNEL }
     private fun channel(ctx: Context): NotificationManager {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CHANNEL) == null) {
@@ -271,7 +272,7 @@ class BootReceiver : BroadcastReceiver() {
                 val now = System.currentTimeMillis()
                 // son açık olduğu an: günlük servisin yazdığı değer yoksa son 12 saat
                 val off = Db.flagStr("aliveAt").toLongOrNull() ?: 0L
-                Reminders.missed(Goals.groups.flatMap { it.tasks }, now, off).forEach { Reminders.show(ctx, it.id, it.text) }
+                Reminders.missed(Goals.groups.flatMap { it.tasks }, now, off).forEach { Reminders.show(ctx, it.id, it.text) }; AraHatirla.hepsiniKur(ctx, off)
             }
             Yol.init(ctx); runCatching { VakitBildirim.kur(ctx, true) }
             Yol.scheduleEzan(ctx)
