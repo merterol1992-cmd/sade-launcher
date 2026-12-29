@@ -275,7 +275,7 @@ class BahceView(ctx: Context) : View(ctx) {
         c.restore(); if (kay) c.restore()
         // yaklaşılan yerde alt yarı biraz açık kalır: köşk, dere, ağaç görünsün
         val dip = derin * (1f - .42f * altAcik)
-        if (derin > 0f) { fun ka(a: Float) = Color.argb((a * 255).toInt().coerceIn(0, 255), 7, 17, 15); ip.color = if (altAcik > .01f) Color.BLACK else ka(derin)
+        if (derin > 0f) { val ka = { a: Float -> Color.argb((a * 255).toInt().coerceIn(0, 255), 7, 17, 15) }; ip.color = if (altAcik > .01f) Color.BLACK else ka(derin)
             if (altAcik > .01f) ip.shader = LinearGradient(0f, h * .5f, 0f, h * .8f, ka(derin), ka(dip), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w.toFloat(), height.toFloat(), ip); ip.shader = null }
         c.restore()
         ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin, m.gok(-ky / kk), m.dip, dip)
