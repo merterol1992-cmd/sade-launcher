@@ -205,7 +205,7 @@ class HuzurActivity : BaseActivity() {
         c.cizgi(); c.baglar("Listemi düzenle" to { startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "yol")) }, "Zikirlerim" to { git("zikirler") })
     }
     private fun ac(k: String) { if (k in setOf("kuran", "meal", "ezber")) { if (Isler.ac(this, k)) finish() } else isAc(k) { bugun() } }
-    private fun isAc(k: String, don: () -> Unit) { bugunde = false; when (k) { "hadis" -> hadisIs(don); "arapca" -> arapcaIs(don); "kitap" -> kitapIs(don); else -> zikirIs(Isler.zikirSira(), don) }; geri = don }
+    private fun isAc(k: String, don: () -> Unit) { bugunde = false; when (k) { "hadis" -> hadisIs(don); "arapca" -> arapcaIs(don); "kitap" -> kitapIs(don); else -> zikirIs(Isler.zikirSira(), don) }; geri = { sessizBit(); don() } }
 
     private fun hadisIs(don: () -> Unit): Unit = ekran(.74f, true) { c -> val h = Yol.hadisToday() ?: return@ekran
         c.addView(hz("Günün hadisi", 15f, Hz.ALTIN)); c.bos(); c.addView(hz(h.first, if (h.first.length > 260) 20f else 24f, Hz.INK, true).apply { setPadding(0, dp(14), 0, dp(10)) }); c.addView(hz(h.second, 14f, Hz.SOFT)); c.bos()

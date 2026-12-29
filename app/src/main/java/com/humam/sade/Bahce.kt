@@ -128,7 +128,7 @@ class BahceView(ctx: Context) : View(ctx) {
     private fun kadraj(ad: String): FloatArray? { val h = hal; if (h.yalnizGok) return if (ad == "gok") floatArrayOf(1.2f, 200f, 456f, .84f) else null
         return when (ad) { "gok" -> floatArrayOf(1.45f, 200f, 456f, .87f)
             "kosk" -> if (h.gor and 2 != 0 && h.k >= 23) floatArrayOf(1.75f, 60f, 664f, .85f) else kadraj("dere")
-            "dere" -> if (h.pot > .3f && h.su > .3f) floatArrayOf(1.65f, 125f, 650f, .82f) else kadraj("agac")
+            "dere" -> if (h.pot > .3f && h.su > .3f) floatArrayOf(1.9f, 198f, 650f, .8f) else kadraj("agac")
             "agac" -> if (h.boy > .4f) floatArrayOf(1.65f, 318f, 602f, .84f) else floatArrayOf(1.3f, 215f, 610f, .84f)
             else -> null } }
     /** [ad]: kosk, dere, agac, gok; boş: bütün manzara. Görünüm yavaşça oraya süzülür */
@@ -276,9 +276,9 @@ class BahceView(ctx: Context) : View(ctx) {
         // yaklaşılan yerde alt yarı biraz açık kalır: köşk, dere, ağaç görünsün
         val dip = derin * (1f - .42f * altAcik)
         if (derin > 0f) { val ka = { a: Float -> Color.argb((a * 255).toInt().coerceIn(0, 255), 7, 17, 15) }; ip.color = if (altAcik > .01f) Color.BLACK else ka(derin)
-            if (altAcik > .01f) ip.shader = LinearGradient(0f, h * .5f, 0f, h * .8f, ka(derin), ka(dip), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w.toFloat(), height.toFloat(), ip); ip.shader = null }
+            if (altAcik > .01f) ip.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(ka(derin), ka(derin), ka(dip), ka(dip), ka(derin * (1f - .06f * altAcik))), floatArrayOf(0f, .5f, .7f, .82f, .95f), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w.toFloat(), height.toFloat(), ip); ip.shader = null }
         c.restore()
-        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin, m.gok(-ky / kk), m.dip, dip)
+        ((context as? Activity)?.window?.decorView?.background as? SahneZemin)?.ayarla(m.an, perde, derin, m.gok(-ky / kk), m.dip, derin * (1f - .06f * altAcik))
         if (canli && !bekliyor && isShown && hasWindowFocus() && (now - sonDokunus < 120_000L || eski != null || kamera != null)) { bekliyor = true; postDelayed(kare, if (azHareket && eski == null && now - acanAt > 5_000L && now - yuruAt > 6_000L) 20_000L else 42L) }
     }
     private val dst = android.graphics.RectF()

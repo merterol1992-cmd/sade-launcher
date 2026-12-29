@@ -73,7 +73,7 @@ class EkranTest : DbTestBase() {
         assertTrue(texts(y.view).contains("Otur") && texts(y.view).contains("Diğer")); tasma(y.view); assertFalse("avluda sayaç yok", Regex("[0-9]+ ?/ ?[0-9]+").containsMatchIn(texts(y.view)))
         findView(a.window.decorView) { it.contentDescription == "Bahçeyi gör" }!!.performClick(); idle(1500); shot(a, "avlu_bahce"); findView(a.window.decorView) { it.contentDescription == "Yazıları geri getir" }!!.performClick(); idle(1500)
         avluDokunus(a, y)
-        for ((m, kk) in listOf("hal" to "daralmis", "otur" to "", "dua" to "", "dinle" to "", "dusun" to "", "yaz" to "", "defter" to "", "niyet" to "", "diger" to "", "duzen" to "", "gece" to "", "zikirler" to "", "bugun" to "")) {
+        for ((m, kk) in listOf("hal" to "daralmis", "otur" to "", "dua" to "", "dinle" to "", "dusun" to "", "yaz" to "", "defter" to "", "niyet" to "", "diger" to "", "duzen" to "", "gece" to "", "zikirler" to "", "bugun" to "", "is" to "zikir")) {
             val h = Robolectric.buildActivity(HuzurActivity::class.java, Intent().putExtra(HuzurActivity.M, m).putExtra(HuzurActivity.K, kk)).setup(); idle(1600); shot(h.get(), "huzur_$m")
             if (m == "otur") { findText(h.get().window.decorView, "5 dakika")!!.performClick(); idle(1600); shot(h.get(), "huzur_zikir"); val once = Yol.day().optInt("z0")
                 findView(h.get().window.decorView) { it.contentDescription?.endsWith("söyledikçe dokun") == true }!!.performClick(); assertEquals(once + 1, Yol.day().optInt("z0"))
@@ -92,6 +92,9 @@ class EkranTest : DbTestBase() {
                 (findView(h.get().window.decorView) { it is Cark } as Cark).performClick(); idle(1500); shot(h.get(), "huzur_birak"); assertTrue(metin().contains("secdede duayı çoğaltın") && Db.silenceActive); h.get().onBack(); idle(1500); assertFalse("geri dönünce sessizlik kalkar", Db.silenceActive); assertEquals("kaldığı sayfaya döner", 3, yana().sira) }
             if (m == "dusun") { Db.setFlag("hzHepsi", false) }
             if (m == "diger") { findText(h.get().window.decorView, "Planım ve raporlarım  ›")!!.let { (it.parent as View).performClick() }; idle(1300); shot(h.get(), "huzur_planim"); h.get().onBack(); idle(1300); assertTrue(texts(h.get().window.decorView).contains("Nereye?")) }
+            if (m == "is") { assertFalse("sormadan susmaz", Db.silenceActive); findText(h.get().window.decorView, "Evet")!!.performClick(); idle(900); assertTrue(Db.silenceActive && Db.flag("susSor")) }
+            if (m == "dua" || m == "dusun" || m == "yaz") { val b = HuzurActivity::class.java.getDeclaredField("bahce").apply { isAccessible = true }.get(h.get()) as BahceView; val e = b.hal; val yr = when (m) { "dua" -> "gok"; "dusun" -> "dere"; else -> "agac" }
+                b.yer(""); idle(2500); b.goster(0); b.yer(yr); idle(4000); shot(h.get(), "huzur_${m}_gece"); b.yer(""); idle(2500); b.hal = BahceHal(a = 5, k = 3); b.goster(2); idle(3000); b.yer(yr); idle(4000); shot(h.get(), "huzur_${m}_yeni"); b.hal = e; idle(3000) }
             if (m == "zikirler") { findText(h.get().window.decorView, "Zikir ekle")!!.performClick(); idle(1300); shot(h.get(), "huzur_zikir_ekle"); h.get().onBack(); idle(1300) }
             h.pause().stop().destroy()
         }
