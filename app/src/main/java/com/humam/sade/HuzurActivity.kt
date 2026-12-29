@@ -90,42 +90,48 @@ class HuzurActivity : BaseActivity() {
     private fun yenile(v: LinearLayout, f: () -> Unit) { v.minimumHeight = v.height; v.animate().cancel(); v.animate().alpha(0f).setDuration(220).withEndAction { v.removeAllViews(); f(); v.animate().alpha(1f).setDuration(450).start() }.start() }
     private fun parca() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-    /**
-     * Her ekranda tek şey: ayet, hadis, dua, yapılacak tek iş; yana kaydırınca sıradaki. İyi hâlde yalnız ayet ve bir soru.
-     * Gerisi (başka ayet, not, pano) ⋯ içinde ya da basılı tutunca.
-     */
-    private fun hal(h: Huzur.Hal, i0: Int = Calendar.getInstance().get(Calendar.DAY_OF_YEAR), s0: Int = 0): Unit = ekran(.62f) { c ->
-        geri = null; var i = i0; val dl = Huzur.dualar(Huzur.HAL_DUA[h.k] ?: emptyList()); val l = if (h.iyi) listOf("ayet", "is") else listOf("ayet", "hadis", "dua", "is"); var hadisle = false
-        val isler = h.yap.filter { it.iste != "dua" } + listOfNotNull(Huzur.HAL_ZIKIR[h.k]?.let { Zikirler.bul(it) }?.let { Huzur.Yap("Bu hâlin zikri", "zikir") }); lateinit var yana: Yana
-        fun ayetYaz(k: LinearLayout) { val x = h.ayet[i % h.ayet.size]; k.addView(hzAr(x.ar, boyAr(x.ar, 30f)).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(14)) }, LinearLayout.LayoutParams(-1, -2)); k.orta(x.meal, 23f); k.orta("${x.kaynak} · meâlen", 13.5f, Hz.SOFT, false, 10) }
-        fun hadisYaz(k: LinearLayout) { val (m, n) = h.hadis[i % h.hadis.size]; k.orta("“$m”", 24f); k.orta(n, 13.5f, Hz.SOFT, false, 12) }
-        fun yaz(n: Int, k: LinearLayout) { when (l[n]) {
-            "ayet" -> if (hadisle) hadisYaz(k) else ayetYaz(k)
-            "hadis" -> hadisYaz(k)
-            "dua" -> { val d = dl[i % dl.size]; val ar = DuaAr.of(d.title); if (ar.isNotEmpty()) k.addView(hzAr(ar, boyAr(ar, 28f)).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(12)) }, LinearLayout.LayoutParams(-1, -2)); if (d.okunus.isNotEmpty()) k.orta(d.okunus, 18f); k.orta(d.anlam, 15.5f, Hz.SOFT, false, 10); k.orta(d.kaynak, 13f, Hz.SOFT, false, 8)
-                k.sessiz("Ellerini aç") { avuc("Söyle.", "Acele yok.") { son() }; geri = { sessizBit(); hal(h, i, n) } } }
-            else -> { if (h.iyi) k.orta(h.soru, 28f) else k.orta("Şimdi bir şey yap", 15f, Hz.ALTIN, false); var y = i % isler.size; val yer = parca(); k.addView(yer, LinearLayout.LayoutParams(-1, -2))
-                fun ciz() { val x = isler[y]; yer.orta(x.ad, if (h.iyi) 19f else 27f, if (h.iyi) Hz.SOFT else Hz.INK, ust = if (h.iyi) 26 else 12); yer.addView(View(this), LinearLayout.LayoutParams(1, dp(18))); yer.tus("Yapayım") { isYap(x, h, i, n) } }
-                ciz(); k.sessiz("Başka bir şey") { y = (y + 1) % isler.size; yenile(yer) { ciz() } }
-                if (Avlu.agirGecti() && !h.iyi) k.orta("Birkaç gündür ağır geçiyor gibi. Bunu yalnız taşıma: güvendiğin biriyle konuş; geçmiyorsa bir uzmana gitmek de tedbirdir.", 15.5f, Hz.INK, false, 18) } } }
-        fun daha() { val n = yana.sira; val t = l[n]; val x = h.ayet[i % h.ayet.size]; val m = ArrayList<Pair<String, () -> Unit>>()
-            fun degis() { i++; hadisle = false; yana.yenile() }
-            when { t == "ayet" && !hadisle -> { m += "Başka ayet" to { degis() }; if (x.not.isNotEmpty()) m += "Bu ayet hakkında" to { Pencere(this).setTitle(x.kaynak).setMessage(x.not).setPositiveButton("Tamam", null).show() }
-                    if (h.iyi) { m += "Bir hadis" to { hadisle = true; yana.yenile() }; m += "Bu hâlin duası" to { duaGoster(h.ad, dl, 0) { hal(h, i) } } }; m += "Panoya koy" to { Avlu.panoyaKoy(this, "${x.meal}\n(${x.kaynak})") } }
-                t == "dua" -> { m += "Başka dua" to { degis() }; m += "Panoya koy" to { dl[i % dl.size].let { d -> Avlu.panoyaKoy(this, "${d.okunus}\n\n${d.anlam}\n(${d.kaynak})") } } }
-                t == "is" -> m += "Baştaki ayete dön" to { yana.git(0) }
-                else -> { m += (if (hadisle) "Ayete dön" else "Başka hadis") to { degis() }; m += "Panoya koy" to { h.hadis[i % h.hadis.size].let { Avlu.panoyaKoy(this, "${it.first}\n(${it.second})") } } } }
+    /** Hâl sayfasının o girişteki sırası: ayet, hadis ve dualar her girişte karışık gelir; bir işe gidip dönünce kaldığı yerden sürer */
+    private class Dur(val h: Huzur.Hal) { val dl = Huzur.dualar(Huzur.HAL_DUA[h.k] ?: emptyList())
+        private val a = Huzur.karisik(h.k, "a", h.ayet.size).map { "a" to it }; private val b = Huzur.karisik(h.k, "h", h.hadis.size).map { "h" to it }; private val d = Huzur.karisik(h.k, "d", dl.size).map { "d" to it }
+        /** Sayfalar; sonuncusu çark. İyi hâlde ayetler bitince aynı sayfada hadise geçer */
+        val sayfa: List<List<Pair<String, Int>>> = (if (h.iyi) listOf(a + b) else listOf(a, b, d)) + listOf(emptyList()); val yer = IntArray(sayfa.size); var cark = 0
+        fun su(n: Int): Pair<String, Int> = sayfa[n][yer[n]]
+        fun goruldu(n: Int) { val (t, i) = su(n); Huzur.goruldu(h.k, t, i, when (t) { "a" -> h.ayet.size; "h" -> h.hadis.size; else -> dl.size }) } }
+
+    /** Her ekranda tek şey. Dokununca sıradaki ayet, ayetler bitince hadis, dua, en sonda yapılacaklar çarkı; yana kaydırınca doğrudan sıradaki sayfa. Not ve pano ⋯ içinde */
+    private fun hal(h: Huzur.Hal, u: Dur = Dur(h), s0: Int = 0): Unit = ekran(.62f) { c ->
+        geri = null; val son = u.sayfa.size - 1; val isler = h.yap + listOfNotNull(Huzur.HAL_ZIKIR[h.k]?.let { Zikirler.bul(it) }?.let { Huzur.Yap("Bu hâlin zikri", "zikir") }); lateinit var yana: Yana
+        fun yaz(n: Int, k: LinearLayout) { if (n == son) {
+                if (h.iyi) k.orta(h.soru, 27f) else k.orta("Şimdi ne yapmak istersin?", 21f, Hz.SOFT)
+                val alt = hz("", 15.5f, Hz.SOFT).apply { gravity = Gravity.CENTER; minLines = 2 }; fun acikla(i: Int) { alt.text = Dil.t(isler[i].let { x -> if (x.iste == "zikir") Huzur.HAL_ZIKIR[h.k] ?: "" else if (x.ad == x.kisa) "" else x.ad }) }
+                acikla(u.cark); k.addView(Cark(this, isler.map { it.kisa }, u.cark, "Seçenek", true, { i -> u.cark = i; acikla(i) }) { i -> buzz(); u.cark = i; isYap(isler[i], u, n) }, LinearLayout.LayoutParams(-1, dp(if (isler.size < 5) 190 else 270)).apply { topMargin = dp(10) }); k.addView(alt, LinearLayout.LayoutParams(-1, -2))
+                if (Avlu.agirGecti() && !h.iyi) k.orta("Birkaç gündür ağır geçiyor gibi. Bunu yalnız taşıma: güvendiğin biriyle konuş; geçmiyorsa bir uzmana gitmek de tedbirdir.", 15.5f, Hz.INK, false, 14); return }
+            val (t, i) = u.su(n); u.goruldu(n)
+            when (t) { "a" -> { val x = h.ayet[i]; k.addView(hzAr(x.ar, boyAr(x.ar, 30f)).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(14)) }, LinearLayout.LayoutParams(-1, -2)); k.orta(x.meal, 23f); k.orta("${x.kaynak} · meâlen", 13.5f, Hz.SOFT, false, 10) }
+                "h" -> { val (m, kay) = h.hadis[i]; k.orta("“$m”", 24f); k.orta(kay, 13.5f, Hz.SOFT, false, 12) }
+                else -> { val d = u.dl[i]; val ar = DuaAr.of(d.title); if (ar.isNotEmpty()) k.addView(hzAr(ar, boyAr(ar, 28f)).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(12)) }, LinearLayout.LayoutParams(-1, -2)); if (d.okunus.isNotEmpty()) k.orta(d.okunus, 18f); k.orta(d.anlam, 15.5f, Hz.SOFT, false, 10); k.orta(d.kaynak, 13f, Hz.SOFT, false, 8)
+                    k.sessiz("Ellerini aç") { avuc("Söyle.", "Acele yok.") { son() }; geri = { sessizBit(); hal(h, u, n) } } } }
+            // ilk birkaç girişte nasıl ilerleneceği yazar, sonra kaybolur
+            if (n == 0 && u.yer[0] == 0 && Db.flagInt("halIpucu") < 4) { Db.setFlagInt("halIpucu", Db.flagInt("halIpucu") + 1); k.orta("Dokun: sıradaki gelsin", 13.5f, Hz.ALTIN, false, 26) } }
+        fun sirada() { val n = yana.sira; if (n == son) return; if (u.yer[n] < u.sayfa[n].size - 1) { buzz(); u.yer[n]++; yana.yenile() } else yana.git(n + 1) }
+        fun daha() { val n = yana.sira; val m = ArrayList<Pair<String, () -> Unit>>()
+            fun pano(y: String, k: String) { m += "Panoya koy" to { Avlu.panoyaKoy(this, "$y\n($k)") } }
+            if (n != son) { val (t, i) = u.su(n); when (t) { "a" -> { val x = h.ayet[i]; if (x.not.isNotEmpty()) m += "Bu ayet hakkında" to { Pencere(this).setTitle(x.kaynak).setMessage(x.not).setPositiveButton("Tamam", null).show() }; pano(x.meal, x.kaynak) }
+                "h" -> pano(h.hadis[i].first, h.hadis[i].second); else -> u.dl[i].let { pano("${it.okunus}\n\n${it.anlam}", it.kaynak) } } }
+            if (h.iyi) m += "Bu hâlin duası" to { duaGoster(h.ad, u.dl, 0) { hal(h, u, n) } }
+            if (n != 0) m += "Baştaki ayete dön" to { yana.git(0) }
             choose(h.ad, m.map { it.first }) { m[it].second() } }
         c.addView(FrameLayout(this).apply { addView(hz(h.ad, 17f, Hz.SOFT, true).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, dp(48)))
             addView(hz("⋯", 24f, Hz.SOFT).apply { gravity = Gravity.CENTER; contentDescription = Dil.c("Daha fazlası"); setOnClickListener { buzz(); daha() } }, FrameLayout.LayoutParams(dp(56), dp(48), Gravity.RIGHT)) }, LinearLayout.LayoutParams(-1, -2))
-        yana = Yana(this, l.size, s0.coerceIn(0, l.size - 1), { buzz(); daha() }) { n, k -> yaz(n, k) }; c.addView(yana, LinearLayout.LayoutParams(-1, 0, 1f)) }
+        yana = Yana(this, son + 1, s0.coerceIn(0, son), { buzz(); daha() }, { sirada() }) { n, k -> yaz(n, k) }; c.addView(yana, LinearLayout.LayoutParams(-1, 0, 1f)) }
 
     /** Önerilen iş: telefonda açılan yer, bugün için niyet ya da telefonu bıraktıran sakin ekran */
-    private fun isYap(y: Huzur.Yap, h: Huzur.Hal, i: Int, n: Int) { when (y.iste) {
-        "" -> birak(y) { hal(h, i, n) }
-        "niyet" -> { ekran(.84f) { c -> c.bos(); c.orta(y.ad, 27f); c.orta("“${y.soz}”", 18f, Hz.SOFT, ust = 22); c.orta(y.kaynak, 13.5f, Hz.SOFT, false, 6); c.bos(); c.tus("Niyet ettim") { toast("Allah kolaylaştırsın."); finish() } }; geri = { hal(h, i, n) } }
-        "zikir" -> Huzur.HAL_ZIKIR[h.k]?.let { Zikirler.bul(it) }?.let { z -> zikirTek(z) { hal(h, i, n) } }
-        "dualar" -> duaGoster(h.ad, Huzur.dualar(Huzur.HAL_DUA[h.k] ?: emptyList()), i) { hal(h, i, n) }
+    private fun isYap(y: Huzur.Yap, u: Dur, n: Int) { val h = u.h; when (y.iste) {
+        "dua" -> { avuc("Söyle.", "Acele yok.") { son() }; geri = { sessizBit(); hal(h, u, n) } }
+        "" -> birak(y) { hal(h, u, n) }
+        "niyet" -> { ekran(.84f) { c -> c.bos(); c.orta(y.ad, 27f); c.orta("“${y.soz}”", 18f, Hz.SOFT, ust = 22); c.orta(y.kaynak, 13.5f, Hz.SOFT, false, 6); c.bos(); c.tus("Niyet ettim") { toast("Allah kolaylaştırsın."); finish() } }; geri = { hal(h, u, n) } }
+        "zikir" -> Huzur.HAL_ZIKIR[h.k]?.let { Zikirler.bul(it) }?.let { z -> zikirTek(z) { hal(h, u, n) } }
+        "dualar" -> duaGoster(h.ad, u.dl, 0) { hal(h, u, n) }
         "otur", "yaz", "dusun", "dinle", "gece" -> git(y.iste)
         else -> { Avlu.yap(this, y.iste); finish() } } }
     /** Telefonu bıraktıran ekran: kararır, tek cümle kalır; süre ve sayaç yok, bildirimler susar */

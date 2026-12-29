@@ -83,9 +83,12 @@ class EkranTest : DbTestBase() {
                 de("Sahabe  ›")!!.let { (it.parent as View).performClick() }; idle(1300); shot(h.get(), "huzur_sahabe"); val s0 = texts(h.get().window.decorView)
                 de("Başka soru")!!.performClick(); idle(900); assertTrue("soru değişir", texts(h.get().window.decorView) != s0); idle(30_000); assertTrue(Yol.day().optBoolean("tefekkur")); h.get().onBack(); idle(1300); assertTrue(texts(h.get().window.decorView).contains("Ne düşünelim?")) }
             if (m == "hal") { val de = { t: String -> findText(h.get().window.decorView, t) }; val yana = { findView(h.get().window.decorView) { it is Yana } as Yana }; val metin = { texts(h.get().window.decorView) }
-                tasma(h.get().window.decorView); yana().git(1); idle(900); shot(h.get(), "huzur_hal_hadis"); yana().git(2); idle(900); shot(h.get(), "huzur_hal_dua"); assertTrue(de("Ellerini aç") != null); yana().git(3); idle(900); shot(h.get(), "huzur_hal_is"); tasma(h.get().window.decorView)
-                var n = 0; while (de("İki rekât kıl, secdesinde uzun kal") == null && n++ < 6) { de("Başka bir şey")!!.performClick(); idle(900) }
-                de("Yapayım")!!.performClick(); idle(1500); shot(h.get(), "huzur_birak"); assertTrue(metin().contains("secdede duayı çoğaltın") && Db.silenceActive); h.get().onBack(); idle(1500); assertFalse("geri dönünce sessizlik kalkar", Db.silenceActive); assertEquals("kaldığı sayfaya döner", 3, yana().sira) }
+                tasma(h.get().window.decorView)
+                // dokununca sıradaki ayet; ayetler bitince hadis
+                val dokun = { (yana().getChildAt(0) as android.view.ViewGroup).getChildAt(0).let { (it as android.view.ViewGroup).getChildAt(0) }.performClick(); idle(700) }; val ay = Huzur.HAL.first { it.k == "daralmis" }.ayet; val gor = HashSet<String>()
+                repeat(ay.size) { assertEquals(0, yana().sira); gor += ay.first { x -> metin().contains(x.meal) }.kaynak; dokun() }; assertEquals("hepsi bir kez", ay.size, gor.size); assertEquals("sonra hadis", 1, yana().sira); yana().git(1); idle(900); shot(h.get(), "huzur_hal_hadis"); yana().git(2); idle(900); shot(h.get(), "huzur_hal_dua"); assertTrue(de("Ellerini aç") != null); yana().git(3); idle(900); shot(h.get(), "huzur_hal_is"); tasma(h.get().window.decorView)
+                // çark: ortadaki seçilir
+                (findView(h.get().window.decorView) { it is Cark } as Cark).performClick(); idle(1500); shot(h.get(), "huzur_birak"); assertTrue(metin().contains("secdede duayı çoğaltın") && Db.silenceActive); h.get().onBack(); idle(1500); assertFalse("geri dönünce sessizlik kalkar", Db.silenceActive); assertEquals("kaldığı sayfaya döner", 3, yana().sira) }
             h.pause().stop().destroy()
         }
         // her hâlin her önerisi bir yere götürür; iyi hâl iki kısa sayfadır

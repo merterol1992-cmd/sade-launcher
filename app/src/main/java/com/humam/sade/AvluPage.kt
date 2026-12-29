@@ -359,7 +359,8 @@ class AvluPage(private val a: Activity) : YolSayfa {
 }
 
 /** Dikey hâl çarkı: ortadaki seçilir, üstündekiler ve altındakiler silik. Döner; başı sonu yoktur */
-class Cark(ctx: Activity, private val ad: List<String>, ilk: Int, private val sec: (Int) -> Unit) : View(ctx) {
+/** [dogrudan]: ortada olmayana dokununca da seçilir. [degisti]: ortadaki değişince */
+class Cark(ctx: Activity, private val ad: List<String>, ilk: Int, private val onek: String = "Hâlin", private val dogrudan: Boolean = false, private val degisti: ((Int) -> Unit)? = null, private val sec: (Int) -> Unit) : View(ctx) {
     private var pos = ilk.toFloat()
     val sira: Int get() = Math.floorMod(Math.round(pos), ad.size)
     private val ara = ctx.dp(52).toFloat(); private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
@@ -368,18 +369,19 @@ class Cark(ctx: Activity, private val ad: List<String>, ilk: Int, private val se
     private val yd = resources.displayMetrics.density; private val buyuk = 35f * yd * Look.scale.coerceAtMost(1.15f); private val kucuk = 20f * yd * Look.scale.coerceAtMost(1.15f)
     private var y0 = 0f; private var x0 = 0f; private var p0 = 0f; private var surukle = false; private var anim: android.animation.ValueAnimator? = null; private var hiz: android.view.VelocityTracker? = null
     init { isClickable = true; isFocusable = true; anlat() }
-    private fun anlat() { contentDescription = Dil.c("Hâlin: ${ad[sira]}. Seçmek için dokun, değiştirmek için yukarı aşağı kaydır") }
+    private fun anlat() { contentDescription = Dil.c("${Dil.t(onek)}: ${Dil.t(ad[sira])}. Seçmek için dokun, değiştirmek için yukarı aşağı kaydır") }
 
     override fun onDraw(c: Canvas) {
         val ox = width / 2f; val oy = height / 2f; val m = Math.round(pos)
         kutu.style = android.graphics.Paint.Style.FILL; kutu.color = 0x4D0C1A22; val r = android.graphics.RectF(ox - width * .47f, oy - ara * .62f, ox + width * .47f, oy + ara * .62f); c.drawRoundRect(r, ara, ara, kutu)
         kutu.style = android.graphics.Paint.Style.STROKE; kutu.strokeWidth = yd; kutu.color = Hz.KENAR; c.drawRoundRect(r, ara, ara, kutu)
-        for (i in m - 2..m + 2) { val d = i - pos; val u = kotlin.math.abs(d); if (u > 2.3f) continue
+        val uc = if (ad.size < 5) 1 else 2 // az seçenekte aynısı iki kez görünmesin
+        for (i in m - uc..m + uc) { val d = i - pos; val u = kotlin.math.abs(d); if (u > uc + .3f) continue
             val t = (1f - u).coerceIn(0f, 1f); p.textSize = kucuk + (buyuk - kucuk) * t * t * (3 - 2 * t); p.alpha = (255 * (if (u <= 1f) 1f - .5f * u else (.5f - .4f * (u - 1f)).coerceAtLeast(0f))).toInt()
             val s = Dil.t(ad[Math.floorMod(i, ad.size)]); val en = p.measureText(s); if (en > width * .9f) p.textSize *= width * .9f / en
             c.drawText(s, ox, oy + d * ara * (1f + .12f * t) - (p.ascent() + p.descent()) / 2, p) }
     }
-    private fun koy(v: Float) { val once = Math.round(pos); pos = v; if (Math.round(v) != once) { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); anlat() }; invalidate() }
+    private fun koy(v: Float) { val once = Math.round(pos); pos = v; if (Math.round(v) != once) { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); anlat(); degisti?.invoke(sira) }; invalidate() }
     private fun otur(h: Float) { anim?.cancel(); anim = android.animation.ValueAnimator.ofFloat(pos, h).apply { duration = 320; interpolator = android.view.animation.DecelerateInterpolator(1.6f); addUpdateListener { koy(it.animatedValue as Float) }; start() } }
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -391,7 +393,7 @@ class Cark(ctx: Activity, private val ad: List<String>, ilk: Int, private val se
                 if (surukle) koy(p0 - (e.y - y0) / ara) }
             MotionEvent.ACTION_UP -> { val v = hiz?.run { addMovement(e); computeCurrentVelocity(1000); yVelocity } ?: 0f
                 if (surukle) otur(Math.round(pos - (v * .10f / ara).coerceIn(-3f, 3f)).toFloat())
-                else if (kotlin.math.abs(e.x - x0) <= slop) { val d = Math.round((e.y - height / 2f) / ara); if (d == 0) performClick() else otur(Math.round(pos) + d.coerceIn(-2, 2).toFloat()) }
+                else if (kotlin.math.abs(e.x - x0) <= slop) { val d = Math.round((e.y - height / 2f) / ara); if (d == 0) performClick() else { val en = if (ad.size < 5) 1 else 2; otur(Math.round(pos) + d.coerceIn(-en, en).toFloat()); if (dogrudan) postDelayed({ if (isAttachedToWindow && !surukle) performClick() }, 380) } }
                 else otur(Math.round(pos).toFloat()); birak() }
             MotionEvent.ACTION_CANCEL -> { otur(Math.round(pos).toFloat()); birak() }
         }

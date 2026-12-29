@@ -231,6 +231,10 @@ class HuzurTest : DbTestBase() {
             val h = listOf("sosyal", "alisveris", "sosyal").mapIndexed { i, r -> NotifService.Held("k$i", if (r == "sosyal") "com.instagram.android" else "com.trendyol", "b", "m", i.toLong(), null, r) }; assertEquals("Sosyal medya 2 · Alışveriş 1", Toplu.ozet(h))
         } finally { Db.edit("com.trendyol") { it.notif = 0 }; Db.setFlagInt("tk_com.trendyol", 0); Db.setFlagInt("tr_oyun", 0); Db.setFlagStr("topluKip", ""); Db.setFlagStr("topluBas", ""); Db.setFlagStr("topluAt", "") }
     }
+    @Test fun halSirasi() { Db.setFlagStr("hg_a_x", ""); val g = ArrayList<Int>()
+        repeat(6) { val s = Huzur.karisik("x", "a", 6); assertEquals((0..5).toList(), s.sorted()); g += s[0]; Huzur.goruldu("x", "a", s[0], 6) }; assertEquals("görülmeyen önce gelir", 6, g.distinct().size)
+        assertNotEquals("tur bitince hemen aynısı gelmez", g.last(), Huzur.karisik("x", "a", 6)[0]); Db.setFlagStr("hg_a_x", "")
+        for (h in Huzur.HAL) { val k = h.yap.map { it.kisa }; assertEquals(h.ad, k.size, k.distinct().size); for (x in k) assertTrue(x, x.length <= 18) } }
     @Test fun baskaHadisVeIfade() {
         val k = listOf("sec_hadis", "gor_hadis", "sec_arapca", "gor_arapca", "bilinen_arapca"); k.forEach { Db.setFlagStr(it, "") }
         val h = Yol.hadisToday(); assertEquals("gün içinde aynı", h, Yol.hadisToday()); Yol.degistir("hadis"); assertNotEquals(h, Yol.hadisToday()); assertEquals(Yol.hadisToday(), Yol.hadisToday())
