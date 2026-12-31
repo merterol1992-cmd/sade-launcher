@@ -238,7 +238,7 @@ class StoryActivity : BaseActivity() {
             if (eksik > 0 && off == 1) slides.indexOfFirst { it.kicker == "NAMAZ" }.takeIf { it > 0 }?.let { n -> bag("$eksik vakit namaz işaretlenmedi  ›") { show(n) } }
             if (Db.featYol && off == 0) bag("Bahçem bugün  ›") { Avlu.ac(this, "gunsonu") }
             bag("Muhasebeye bak  ›") { startActivity(Intent(this, MuhasebeActivity::class.java).putExtra(MuhasebeActivity.EXTRA_MODE, 0).putExtra(MuhasebeActivity.EXTRA_OFF, off)) }
-            if (slides.size > 1) bag(if (slides.size == 2) (if (off == 0) "Yarın için niyet et  ›" else "Bugün için niyet et  ›") else "Günü tamamla  ›") { show(1) }
+            if (slides.size > 1 && !(eksik > 0 && off == 1)) bag(if (slides.size == 2) (if (off == 0) "Yarın için niyet et  ›" else "Bugün için niyet et  ›") else "Günü tamamla  ›") { show(1) }
             bag("Kapat") { finish() }
         }
     }

@@ -73,9 +73,8 @@ class MuhasebeActivity : PageActivity() {
         // sekmeler: altı çizgili yazı (dönem düğmelerinden ayrı dursun); içi boş kalan sekme görünmez
         head.addView(Sar(this, dp(22)).apply { val ac = acik(); SEKMELER.forEachIndexed { i, (ad, l) -> if (i != 0 && l.none { it in ac }) return@forEachIndexed
             val on = i == sekme
-            addView(LinearLayout(this@MuhasebeActivity).apply { orientation = LinearLayout.VERTICAL; isSelected = on; contentDescription = Dil.t(ad)
-                addView(label(ad, 15.5f, if (on) Look.fg else Look.gray).apply { gravity = Gravity.CENTER; minHeight = dp(42) })
-                addView(android.view.View(this@MuhasebeActivity).apply { setBackgroundColor(if (on) Look.accent else 0) }, LinearLayout.LayoutParams(-1, dp(2)))
+            addView(label(ad, 15.5f, if (on) Look.fg else Look.gray).apply { gravity = Gravity.CENTER; minHeight = dp(46); isSelected = on; contentDescription = Dil.t(ad)
+                if (on) background = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(Look.accent))).apply { setLayerGravity(0, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL); setLayerHeight(0, dp(2)) }
                 setOnClickListener { buzz(); sec(i) } }) } }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         val seg = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(4), 0, dp(10)) }
         MODES.forEachIndexed { i, n ->
