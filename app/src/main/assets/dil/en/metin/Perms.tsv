@@ -78,3 +78,6 @@ Xiaomi'de hareketler	Gestures on Xiaomi
 Xiaomi bu ayarı yalnızca bilgisayardan açmaya izin veriyor. USB hata ayıklama açıkken bir kez şu satırı çalıştır:\n\n	Xiaomi allows this setting to be turned on only from a computer. With USB debugging on, run this line once:\n\n
 Sonra Sistem navigasyonu › Hareketler. "Başlatıcıyı değiştir" uyarısında İptal de.	Then System navigation › Gestures. Press Cancel at the "Change launcher" warning.
 HyperOS'un bazı sürümlerinde çalışmayabilir; çalışmazsa tuşlarla devam.	It may not work on some versions of HyperOS; if not, carry on with the buttons.
+Ayarların duruyor	Your settings are safe
+Yeniden kurulum gerekmiyor. Telefon şunları kapatmış; ultra güç tasarrufu ya da temizlik bunu yapabilir:	No need to set up again. Your phone turned these off; ultra power saving or a cleaner can do that:
+Yeniden aç	Turn back on

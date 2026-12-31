@@ -869,7 +869,7 @@ object Yol {
 class EzanReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Db.init(ctx)
-        Yol.init(ctx)
+        Yol.init(ctx); runCatching { Perms.kapananBildir(ctx) }
         if (Toplu.islem(ctx, intent)) return
         if (intent.action == VakitBildirim.IS) { runCatching { VakitBildirim.kur(ctx) }; return }
         if (Yol.flag("ezan", true) && !Mazeret.active) Yol.showEzan(ctx)

@@ -732,6 +732,17 @@ class EkranTest : DbTestBase() {
         assertTrue(o.get().isFinishing && Db.flag("amacAsked")); assertEquals("finish", Db.flagStr("setupStep"))
     }
 
+    /** Kurulum bitmişse baştan açılmaz: hiç verilmeyen izin sorulmaz, sonradan kapanan yalnız kendisiyle sorulur */
+    @Test fun izinKapaninca() { prepare(); Db.setFlag("setupDone", true); Db.setFlag("setupRunning", true); Db.setFlagStr("setupStep", "finish"); Db.setFlag("tourSeen", true); Db.setFlag("onb4", false); Db.setFlagStr("izinVardi", ""); Db.setFlagStr("setupAutoDay", ""); SetupActivity.active = false
+        fun acilan(m: MainActivity): List<String> { val sh = shadowOf(m); val l = ArrayList<String>(); while (true) { l += (sh.nextStartedActivity ?: break).component?.className ?: "" }; return l }
+        val m = Robolectric.buildActivity(MainActivity::class.java).setup(); idle(400); assertFalse("son sayfadan ana ekran tuşuyla çıkan kurulumda kalmaz", Db.flag("setupRunning"))
+        assertTrue("izinler yokken bile kurulum açılmaz", SetupActivity::class.java.name !in acilan(m.get())); assertTrue(Perms.kapanan(ctx).isEmpty()); m.pause().stop().destroy()
+        Db.setFlagStr("izinVardi", "home,a11y,usage"); val k = Perms.kapanan(ctx); assertTrue("$k", "a11y" in k && "notif" !in k)
+        val m2 = Robolectric.buildActivity(MainActivity::class.java).setup(); idle(600); assertTrue(SetupActivity::class.java.name !in acilan(m2.get()))
+        val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()!!; val dt = texts(d.window!!.decorView); assertTrue(dt, dt.contains("Ayarların duruyor") && dt.contains("Odak servisi")); d.dismiss(); m2.pause().stop().destroy()
+        val s = Robolectric.buildActivity(SetupActivity::class.java, Perms.ac(ctx, k)).setup(); idle(400); val st = texts(s.get().window.decorView); assertTrue(st, st.contains("kayıtların duruyor") && st.contains("/ ${k.size}")); shot(s.get(), "izin_kapandi"); s.pause().stop().destroy()
+        Db.setFlagStr("izinHaberGun", ""); assertTrue(Perms.kapananBildir(ctx)); assertEquals(Db.today(), Db.flagStr("izinHaberGun")); Db.setFlagStr("izinVardi", ""); SetupActivity.active = false }
+
     @Test fun desteyeBasiliTut() {
         prepare(); val d = Kart.newDeck("Biyoloji 9")
         val c = Robolectric.buildActivity(KartActivity::class.java).setup(); idle()

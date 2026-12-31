@@ -49,6 +49,8 @@ class SetupActivity : BaseActivity() {
     companion object {
         /** Yalnız bir adım (ilk haftanın önerisi): bitince kapanır, kurulumun kaldığı yere dokunmaz */
         const val ONE = "one"
+        /** Telefonun sonradan kapattığı izinler: yalnız bunlar açılır, kurulum baştan başlamaz */
+        const val IDS = "ids"
 
         /** Kurulum sürüyor: servis bağlanınca bu ekran öne getirilir */
         var active = false
@@ -94,7 +96,8 @@ class SetupActivity : BaseActivity() {
         }.getOrDefault(true)
     }
 
-    private val one by lazy { intent.getStringExtra(ONE) }
+    private val ids by lazy { intent.getStringArrayExtra(IDS)?.toList() }
+    private val one by lazy { intent.getStringExtra(ONE) ?: ids?.firstOrNull() }
 
     /** Kısa kurulum: yalnız çalışmak için gerekenler; gerisi ilk hafta günde bir (IlkHafta) */
     private fun startShort() {
@@ -112,7 +115,7 @@ class SetupActivity : BaseActivity() {
             if (!Db.flag("setupRunning") && Db.flagStr("setupStep").isEmpty()) { if (!Db.flag("onb3")) startShort(); Db.setFlag("onb3", true) }
             Db.setFlag("setupRunning", true)
         }
-        steps = buildSteps().let { l -> if (one != null) l.filter { it.id == one } else if (Db.flag("onb4")) l.filterNot { it.id in LATER } else l }
+        steps = buildSteps().let { l -> if (one != null) l.filter { it.id in (ids ?: listOf(one)) } else if (Db.flag("onb4")) l.filterNot { it.id in LATER } else l }
         if (one != null && steps.isEmpty()) { finish(); return }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(14), dp(24), dp(16)) }
         progress = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -326,12 +329,13 @@ class SetupActivity : BaseActivity() {
         val s = steps[idx]
         if (one == null) Db.setFlagStr("setupStep", s.id)
         val ok = s.done(this)
-        stepTv.text = if (one != null) "BUGÜNÜN ADIMI" else "ADIM ${idx + 1} / ${steps.size}"
+        stepTv.text = if (one != null && ids == null) "BUGÜNÜN ADIMI" else "ADIM ${idx + 1} / ${steps.size}"
         if (s.id == "theme") body.addView(MetinView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ"; textSize = 28f; setTextColor(Look.accent); gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_RTL; setPadding(0, dp(6), 0, dp(14))
             runCatching { if (!Quran.ready) Thread { Quran.load(this@SetupActivity); runOnUiThread { Quran.font?.let { typeface = it } } }.start() else Quran.font?.let { typeface = it } }
         }, LinearLayout.LayoutParams(M, W))
+        if (ids != null) body.addView(label("Ayarların, planın ve kayıtların duruyor.", 14.5f, Look.accent).apply { setPadding(0, 0, 0, dp(10)) })
         h1(s.title)
         // açık rıza metinleri (erişilebilirlik, kullanım, bildirim okuma) tam görünür; diğerlerinde ilk cümle, gerisi "Devamı ›"
         if (s.id in setOf("a11y", "usage", "notif")) p(s.why)

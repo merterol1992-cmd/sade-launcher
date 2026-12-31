@@ -115,6 +115,28 @@ object Perms {
             .setNeutralButton("Böyle kalsın") { _, _ -> Db.setFlagStr("izinSus", (Db.flagStr("izinSus").split(',').filter { it.isNotEmpty() } + l.map { it.id }).distinct().joinToString(",")); (a as? MainActivity)?.izinYenile() }
             .setNegativeButton("Sonra", null).show() }
 
+    // ---- verilmiş izni telefon kapattı (ultra güç tasarrufu, temizlik, güncelleme): ayarlar durur, yalnız o izinler yeniden açılır
+    private val IZLENEN = linkedMapOf<String, (Context) -> Boolean>("home" to { c -> isDefaultHome(c) }, "a11y" to { c -> focusEnabledInSettings(c) }, "usage" to { c -> Usage.granted(c) },
+        "notif" to { c -> NotifService.granted(c) }, "battery" to { c -> ignoringBattery(c) })
+    private fun acikMi(ctx: Context, id: String) = runCatching { IZLENEN.getValue(id)(ctx) }.getOrDefault(true)
+    private fun vardi() = Db.flagStr("izinVardi").split(',').filter { it.isNotEmpty() }.toSet()
+    /** Açık olanlar hatırlanır: hiç verilmemiş izinle sonradan kapanan karışmasın */
+    fun izle(ctx: Context) { val v = vardi(); val y = v + IZLENEN.keys.filter { acikMi(ctx, it) }; if (y != v) Db.setFlagStr("izinVardi", y.joinToString(",")) }
+    fun kapanan(ctx: Context): List<String> = if (!Db.flag("setupDone")) emptyList() else vardi().let { v -> IZLENEN.keys.filter { it in v && !acikMi(ctx, it) } }
+    private fun kapananAd(id: String) = Dil.t(if (id == "a11y") "Odak servisi" else KISA[id] ?: id)
+    fun ac(ctx: Context, ids: List<String>): Intent = Intent(ctx, SetupActivity::class.java).putExtra(SetupActivity.IDS, ids.toTypedArray()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    fun kapananSor(a: Activity, ids: List<String>) {
+        Pencere(a).setTitle("Ayarların duruyor").setMessage(Dil.t("Yeniden kurulum gerekmiyor. Telefon şunları kapatmış; ultra güç tasarrufu ya da temizlik bunu yapabilir:") + "\n\n" + ids.joinToString("\n") { "• " + kapananAd(it) })
+            .setPositiveButton("Yeniden aç") { _, _ -> a.startActivity(ac(a, ids)) }
+            .setNeutralButton("Böyle kalsın") { _, _ -> Db.setFlagStr("izinVardi", (vardi() - ids.toSet()).joinToString(",")); Db.setFlagStr("izinSus", (Db.flagStr("izinSus").split(',').filter { it.isNotEmpty() } + ids).distinct().joinToString(",")); (a as? MainActivity)?.izinYenile() }
+            .setNegativeButton("Sonra", null).show() }
+    /** Ana ekran başka uygulamaya geçtiyse kişi uyarıyı göremez: günde bir kez bildirim */
+    fun kapananBildir(ctx: Context): Boolean { val l = kapanan(ctx); if ("home" !in l && "a11y" !in l) return false
+        if (Db.flagStr("izinHaberGun") != Db.today()) { Db.setFlagStr("izinHaberGun", Db.today()); Reminders.izinKapandi(ctx, l) }; return true }
+
+    /** Telefon yeni açıldı ya da uygulama yeni başladı: Android servisi birkaç saniye sonra bağlar, o arada "kapalı" denmez */
+    fun baglaniyor(ctx: Context): Boolean = FocusService.instance == null && android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() < 45_000L && focusEnabledInSettings(ctx)
+
     /** Ana ayar ekranındaki özet için: zorunlu ve durumu bilinenler. */
     fun summary(ctx: Context): Pair<Int, Int> {
         val req = items(ctx).filter { it.required && it.state(ctx) != State.UNKNOWN }

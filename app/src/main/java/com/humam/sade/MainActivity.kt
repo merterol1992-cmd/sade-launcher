@@ -88,6 +88,8 @@ class MainActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // son sayfada "Başlayalım"a basmadan ana ekran tuşuyla çıkılmışsa kurulum bitmiş sayılır; her açılışta geri gelmesin
+        if (Db.flag("setupDone") && Db.flag("setupRunning") && !SetupActivity.active) Db.setFlag("setupRunning", false)
         root = FrameLayout(this)
         setContentView(root)
         root.viewTreeObserver.addOnGlobalLayoutListener(designApply)
@@ -325,16 +327,17 @@ class MainActivity : BaseActivity() {
                     .setPositiveButton("Tamam", null).show()
             }
         }
+        runCatching { Perms.izle(this) }
         // ilk açılışta ya da zorunlu izin eksikken adım adım kurulum (oturum başına bir kez)
-        // kurulum bir kez bitirilmiş olsa da zorunlu izin sonradan kapandıysa (güncelleme, Xiaomi vb.) günde bir kez yeniden açılır
+        // kurulum bitmişse bir daha baştan açılmaz: telefon izin kapattıysa günde bir kez yalnız o izinler sorulur
         // kurulum yarımda kaldıysa (izin sayfasından dönüş, ana ekran tuşu…) kaldığı yerden geri gelir; "Kapat" denene kadar
         if (Db.flag("setupRunning")) { setupOffered = true; SetupActivity.resume(this) }
-        else if (!setupOffered && SetupActivity.needed(this) &&
-            (!Db.flag("setupDone") || Db.flagStr("setupAutoDay") != Db.today())) {
+        else if (!setupOffered && !Db.flag("setupDone") && SetupActivity.needed(this)) {
             setupOffered = true
             Db.setFlagStr("setupAutoDay", Db.today())
             startActivity(Intent(this, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+        else if (!setupOffered && Db.flagStr("setupAutoDay") != Db.today() && Perms.kapanan(this).isNotEmpty()) { setupOffered = true; Db.setFlagStr("setupAutoDay", Db.today()); Perms.kapananSor(this, Perms.kapanan(this)) }
         else if (!setupOffered && Db.flag("setupDone") && !Db.flag("tourSeen")) {
             setupOffered = true
             startActivity(Intent(this, TourActivity::class.java))
@@ -1098,7 +1101,7 @@ class MainActivity : BaseActivity() {
         updateIdeaBadge()
         updateStoryRing()
         // Odak servisi kapalıysa hiçbir kural çalışmaz: göze batan tek satır
-        val a11yOff = FocusService.instance == null
+        val a11yOff = FocusService.instance == null && !Perms.baglaniyor(this)
         // ayarda açık görünüp çalışmıyorsa: telefonun arka plan temizliği kapatmış ("hatalı çalışıyor")
         val stuck = a11yOff && Perms.focusEnabledInSettings(this)
         if (stuck && Db.flag("recentLock")) Db.setFlag("recentLock", false)

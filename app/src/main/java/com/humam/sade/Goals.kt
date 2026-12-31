@@ -222,6 +222,13 @@ object Reminders {
         try { channel(ctx).notify(7820, n) } catch (_: SecurityException) { }
     }
 
+    /** Telefon ana ekranı ya da odak servisini kapatmış: ayarlar durur, dokununca yalnız onlar açılır */
+    fun izinKapandi(ctx: Context, ids: List<String>) {
+        val open = PendingIntent.getActivity(ctx, 85, Perms.ac(ctx, ids), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = Notification.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_bell).setContentTitle(Dil.t("Sadece Telefon kapatılmış")).setContentText(Dil.t("Ayarların duruyor. Yeniden açmak için dokun.")).setContentIntent(open).setAutoCancel(true).build()
+        try { channel(ctx).notify(7821, n) } catch (_: SecurityException) { }
+    }
+
     fun show(ctx: Context, id: Long, text: String) {
         val nm = channel(ctx)
         Goals.load(ctx)
@@ -287,7 +294,7 @@ class BootReceiver : BroadcastReceiver() {
             Yol.init(ctx); runCatching { VakitBildirim.kur(ctx, true) }
             Yol.scheduleEzan(ctx)
             // yeniden başlatma ya da güncelleme sonrası Odak servisi kapalı kaldıysa haber ver: kurallar sessizce durmasın
-            if (Db.flag("setupDone") && !Perms.focusEnabledInSettings(ctx)) Reminders.focusOff(ctx)
+            if (!Perms.kapananBildir(ctx) && Db.flag("setupDone") && !Perms.focusEnabledInSettings(ctx)) Reminders.focusOff(ctx)
         }
         // saat dilimi ya da saat elle değişti: ezan ve hatırlatmalar yeniden kurulur
         if (intent.action == Intent.ACTION_TIMEZONE_CHANGED || intent.action == Intent.ACTION_TIME_CHANGED) {
