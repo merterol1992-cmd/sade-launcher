@@ -58,3 +58,4 @@
 - [ ] Bir iki kişiye sor: gelişim haritasını "Nasıl okunur?" anlatımından sonra anladılar mı
 - [ ] Gerçek telefonda bak: Muhasebe › "Böyle giderse" sayıları Dijital Denge ile aşağı yukarı tutuyor mu
 - [ ] Gerçek telefonda bak: Muhasebe sekmeleri rahat mı, Bugün kartındaki süre Muhasebe ile aynı mı, akşam raporundan "Muhasebeye bak" o günü açıyor mu
+- [x] Muhasebe dört sekme (Özet, Telefon, Uygulamalar, Kendim), hepsi açık; günlük rapordaki telefon sayfaları kalktı
