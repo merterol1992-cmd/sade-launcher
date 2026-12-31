@@ -51,3 +51,5 @@
 - [ ] Gerçek telefonda bak: aranacak kişinin bildirimi saatinde geliyor mu; "Ara", "Görüştüm", "1 saat sonra" çalışıyor mu
 - [ ] Silip yeniden kurunca bak: Bugün, Muhasebe ve sayfa sırası yeni varsayılan düzenle mi geliyor
 - [ ] Gerçek telefonda bak: Görevler özetinde bütün gruplar rahat okunuyor mu (iş çoksa uzun mu)
+- [ ] Gerçek telefonda bak: kilitli iş varken Instagram açılınca sebep ve "Bitti" görünüyor mu, basınca kilit açılıyor mu
+- [ ] Gelişim haritası: köşeler konuşuluyor (otomatik ölçülenler; ibadet köşe olmaz)
