@@ -52,4 +52,5 @@
 - [ ] Silip yeniden kurunca bak: Bugün, Muhasebe ve sayfa sırası yeni varsayılan düzenle mi geliyor
 - [ ] Gerçek telefonda bak: Görevler özetinde bütün gruplar rahat okunuyor mu (iş çoksa uzun mu)
 - [ ] Gerçek telefonda bak: kilitli iş varken Instagram açılınca sebep ve "Bitti" görünüyor mu, basınca kilit açılıyor mu
-- [ ] Gelişim haritası: köşeler konuşuluyor (otomatik ölçülenler; ibadet köşe olmaz)
+- [x] Gelişim haritası: sekiz köşe, Muhasebe'nin en üstünde
+- [ ] Gerçek telefonda bak: gelişim haritası gerçek verilerle anlamlı mı, ölçekler (günde 15 kart, 1 iş, 4 haftada 8 görüşme) uygun mu
