@@ -487,7 +487,7 @@ class EkranTest : DbTestBase() {
     /** Gelişim haritası: verisi olan köşe görünür, kişi gizler ve geri açar; büyüyen köşe önceki aydan uzaktır */
     @Test fun gelisimHaritasi() { prepare(); Yol.init(ctx); Goals.load(ctx)
         val log = org.json.JSONObject(); fun g(b: Int) = Gunluk.keyOf(Gunluk.start(b))
-        for (b in 0 until 56) { val yeni = b < 28; log.put(g(b), org.json.JSONObject().put("open", 6).put("cancel", if (yeni) 5 else 1).put("kart", if (yeni) 12 else 3).put("bag", if (b % 6 == 0) 1 else 0).put("reels", 9)) }
+        for (b in 0 until 56) { val yeni = b < 28; log.put(g(b), org.json.JSONObject().put("open", 6).put("cancel", if (yeni) 5 else 1).put("kart", if (yeni) 12 else 3).put("bag", if (b % 6 == 0) 1 else 0).put("reels", 14)) }
         Gunluk::class.java.getDeclaredField("sp").apply { isAccessible = true }.set(null, null)
         val gs = ctx.getSharedPreferences("gunluk", android.content.Context.MODE_PRIVATE)
         for (b in 1 until 56) { val dk = if (b < 28) 50L else 130L; val h = org.json.JSONArray(); for (i in 0 until 24) h.put(if (i == 20) dk * 60 else if (i == 1 && b % 4 == 0) 900 else 0)
