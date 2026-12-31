@@ -275,7 +275,7 @@ fun Context.label(s: String, size: Float, color: Int = Look.fg): TextView =
     MetinView(this).apply {
         text = s
         textSize = size * Look.scale
-        setTextColor(if (color == Look.dim && s.length > 2) Look.dimYazi else color)
+        setTextColor(if (color == Look.dim && s.length != 1 && s.length != 2) Look.dimYazi else color)
         typeface = Look.font
         // satırı doldur: Android varsayılanı satırları dengelemek için erken alta indiriyordu
         if (android.os.Build.VERSION.SDK_INT >= 23) breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
@@ -419,7 +419,7 @@ fun Activity.altSayfa(title: String, build: (android.widget.LinearLayout, androi
 
 /** Uygulamanın yazı alanı: yumuşak köşeli, ince çerçeveli, sade (bütün sorularda aynı) */
 fun Context.styleField(et: EditText): EditText = et.apply {
-    textSize = 16f; setTextColor(Look.fg); setHintTextColor(Look.dim); typeface = Look.font
+    textSize = 16f; setTextColor(Look.fg); setHintTextColor(Look.dimYazi); typeface = Look.font
     background = android.graphics.drawable.GradientDrawable().apply {
         cornerRadius = dp(12).toFloat(); setColor(Look.card); setStroke(dp(1), Look.dim)
     }

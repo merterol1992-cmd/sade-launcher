@@ -71,7 +71,7 @@ class ModeEditActivity : PageActivity() {
                 when (state(e.pkg)) {
                     2 -> { tv.text = "${e.label}   — engelli"; tv.setTextColor(Look.fg) }
                     1 -> { tv.text = "${e.label}   — bekletmeli"; tv.setTextColor(Look.fg) }
-                    else -> { tv.text = e.label; tv.setTextColor(Look.dim) }
+                    else -> { tv.text = e.label; tv.setTextColor(Look.dimYazi) }
                 }
             }
             paint()

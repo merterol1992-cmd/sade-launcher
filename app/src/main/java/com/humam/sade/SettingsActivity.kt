@@ -1379,7 +1379,7 @@ class SettingsActivity : PageActivity() {
         note("Ana ekrandaki kart her gün bir söz gösterir; dokununca sonrakine geçer. Liste boşsa varsayılan seçki (ayetler, hadisler, büyüklerin sözleri ve telefonun bir araç olduğunu hatırlatan sözler) kullanılır. Kendi listeni yazarsan her sözü bir boş satırla ayır, kaynağı \"— \" ile son satıra yaz.")
         contentEt = EditText(this).apply {
             hint = Dil.t("Boş = varsayılan liste")
-            setHintTextColor(Look.dim)
+            setHintTextColor(Look.dimYazi)
             setTextColor(Look.fg)
             textSize = 14f
             minLines = 6

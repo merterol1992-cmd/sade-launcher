@@ -114,7 +114,7 @@ class GateActivity : BaseActivity() {
             if (nightPure) b.visibility = if (i == 1) android.view.View.VISIBLE else android.view.View.GONE
             val ok = ready && (!work || m <= workLeft || (i == 0 && workLeft > 0))
             b.isEnabled = ok
-            b.setTextColor(if (ok) Look.fg else Look.dim)
+            b.setTextColor(if (ok) Look.fg else Look.dimYazi)
         }
         workInfo?.let { w ->
             w.visibility = if (work) android.view.View.VISIBLE else android.view.View.GONE
@@ -600,7 +600,7 @@ class GateActivity : BaseActivity() {
             dug += b to yazi
             box.addView(b, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(10) })
         }
-        fun yaz() = dug.forEach { (b, t) -> b.text = if (sn > 0) "$t  ·  $sn" else t; b.setTextColor(if (sn > 0) Look.dim else Look.fg) }
+        fun yaz() = dug.forEach { (b, t) -> b.text = if (sn > 0) "$t  ·  $sn" else t; b.setTextColor(if (sn > 0) Look.dimYazi else Look.fg) }
         yaz()
         if (sn > 0) handler.postDelayed(object : Runnable { override fun run() { sn--; yaz(); if (sn > 0) handler.postDelayed(this, 1000) } }, 1000)
         box.addView(label("Vazgeç", 20f).apply { setPadding(0, dp(12), dp(24), dp(8)); setOnClickListener { Db.logInc("cancel"); Etki.cancel(pkg); leave() } })

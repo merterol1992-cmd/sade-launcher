@@ -165,7 +165,7 @@ object Arama {
         fun field(hint: String, v: String, type: Int, suffix: String? = null): EditText {
             val et = EditText(a).apply {
                 this.hint = Dil.c(hint); setText(v); inputType = type; textSize = 16f
-                setTextColor(Look.fg); setHintTextColor(Look.dim); background = null; setPadding(0, a.dp(10), 0, a.dp(10))
+                setTextColor(Look.fg); setHintTextColor(Look.dimYazi); background = null; setPadding(0, a.dp(10), 0, a.dp(10))
             }
             box.addView(LinearLayout(a).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL

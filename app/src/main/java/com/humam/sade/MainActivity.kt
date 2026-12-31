@@ -1333,8 +1333,8 @@ class MainActivity : BaseActivity() {
         rafSerit = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         rafKay = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); addView(rafSerit) }
         search = EditText(this).apply {
-            hint = Dil.t("ara")
-            setHintTextColor(Look.dim)
+            hint = Dil.t("Uygulama ya da kişi ara")
+            setHintTextColor(Look.dimYazi)
             setTextColor(Look.fg)
             textSize = 24f * Look.scale
             typeface = Look.font
@@ -1456,7 +1456,7 @@ class MainActivity : BaseActivity() {
             rows.addAll(apps.filter { it.key in keys && (n.isEmpty() || it.norm.contains(n)) })
             search.hint = Dil.c("$f ›")
         } else {
-            search.hint = Dil.t("ara")
+            search.hint = Dil.t("Uygulama ya da kişi ara")
             val last = Recent.lastUsed(this)
             val visible = apps.filter { !Db.cfg(it.pkg).hidden }
             if (n.isEmpty()) {
@@ -1510,7 +1510,7 @@ class MainActivity : BaseActivity() {
         // liste ancak bütün değişikliklerden sonra ve kopya olarak verilir; yoksa kaydırma sırasında ListView çöker
         adapter.items = ArrayList(rows)
         adapter.notifyDataSetChanged()
-        search.hint = if (webMode) if (Db.flag("kisiAra", true)) "Google'da ya da kişilerde ara" else "Google'da ara" else if (f != null) "$f ›" else "ara"
+        search.hint = if (webMode) Dil.t(if (Db.flag("kisiAra", true)) "Google'da ya da kişilerde ara" else "Google'da ara") else if (f != null) "$f ›" else Dil.t("Uygulama ya da kişi ara")
         rafCiz()
         val appRows = rows.filterIsInstance<AppEntry>()
         // kişi de eşleşiyorsa otomatik açma: kullanıcı kişiyi seçmek istiyor olabilir
@@ -1545,7 +1545,7 @@ class MainActivity : BaseActivity() {
     private var tarihTv: TextView? = null
     private fun bugunTarih() = java.text.SimpleDateFormat("d MMMM EEEE", Dil.yerel).format(java.util.Date())
     private fun dersKur() { if (!::pager.isInitialized) return; goLogical(P_HOME); if (drawer.visibility == View.VISIBLE) closeDrawer()
-        ders = IlkDers(this) { ders?.let { root.removeView(it) }; ders = null; cekRow?.visibility = if (IlkDers.ipucu()) View.VISIBLE else View.GONE }.also { root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) } }
+        ders = IlkDers(this) { ders?.let { root.removeView(it) }; ders = null; cekRow?.visibility = if (IlkDers.ipucu()) View.VISIBLE else View.GONE }.also { root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }; cekRow?.visibility = View.INVISIBLE }
     /** Dersin "İleri" düğmesi: hareketi yapamayan da listeyi görsün */
     fun dersListe(ac: Boolean) { if (ac) openDrawer() else closeDrawer() }
 
@@ -1557,7 +1557,7 @@ class MainActivity : BaseActivity() {
         webMode = false
         if (search.text.isNotEmpty()) search.setText("")
         val acikti = drawer.visibility == View.VISIBLE; drawer.visibility = View.GONE; if (acikti) ders?.olay(IlkDers.KAPANDI)
-        cekRow?.visibility = if (IlkDers.ipucu()) View.VISIBLE else View.GONE
+        cekRow?.visibility = if (ders != null) View.INVISIBLE else if (IlkDers.ipucu()) View.VISIBLE else View.GONE
         pager.visibility = View.VISIBLE
     }
 
@@ -1624,7 +1624,7 @@ class MainActivity : BaseActivity() {
                     tv.text = r.text.uppercase(java.util.Locale("tr"))
                     tv.textSize = 11f * Look.scale
                     tv.letterSpacing = 0.15f
-                    tv.setTextColor(Look.dim)
+                    tv.setTextColor(Look.dimYazi)
                     tv.setPadding(0, if (position == 0) dp(8) else dp(22), 0, dp(6))
                 }
                 is AppEntry -> {
