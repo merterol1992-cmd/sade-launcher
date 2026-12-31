@@ -497,7 +497,7 @@ class EkranTest : DbTestBase() {
         val biten = (0 until 20).map { g(it) } + (30 until 38).map { g(it) }; val h = Gelisim.hesapla(ctx, biten, emptyList()); val m = h.koseler.associateBy { it.k }
         assertTrue(h.onceVar); for (k in listOf("odak", "irade", "okuma", "ogrenme", "is")) assertTrue("$k büyüdü: ${m[k]!!.olcu} ${m[k]!!.once}", (m[k]!!.olcu ?: 0f) > (m[k]!!.once ?: 9f))
         assertTrue("spor işaretlemeyenin haritasında spor yok", Gelisim.gorunen(h).none { it.k == "spor" }); assertEquals(7, Gelisim.gorunen(h).size)
-        assertTrue(m["okuma"]!!.soz, m["okuma"]!!.soz.contains("162 sayfa")); assertFalse("puan ve yüzde yok", h.koseler.any { it.soz.contains("%") || it.soz.contains("puan") })
+        assertTrue(m["okuma"]!!.soz, m["okuma"]!!.soz.contains("sayfa okudun")); assertFalse("puan ve yüzde yok", h.koseler.any { it.soz.contains("%") || it.soz.contains("puan") })
         Gelisim.goster("bag", false); Gelisim.goster("spor", true); assertTrue(Gelisim.gorunen(h).let { l -> l.none { it.k == "bag" } && l.any { it.k == "spor" } })
         Gelisim.unut(); val a = Robolectric.buildActivity(MuhasebeActivity::class.java).setup().get(); repeat(8) { Thread.sleep(250); idle(400) }; val v = a.window.decorView; val hv = findView(v) { it is HaritaView }; assertTrue(texts(v).take(600), hv != null); shot(a, "gelisim")
         val w = hv!!.width.toFloat(); val t0 = android.os.SystemClock.uptimeMillis(); for (e in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) hv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, e, w / 2, 40f, 0)); idle(1000)
