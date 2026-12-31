@@ -784,14 +784,14 @@ class EkranTest : DbTestBase() {
         assertTrue(adsiz.distinct().joinToString("\n"), adsiz.isEmpty()) }
 
     /** Mağaza görselleri: izinler tamam, konum var, örnek veri */
-    @Test fun magaza() { prepare(); val f = FocusService::class.java.getDeclaredField("instance").apply { isAccessible = true }; val eski = f.get(null); val fav = Db.favorites; val sus = Db.flagStr("izinSus"); val stil = Db.favStyleRaw; val lat = Db.lat; val lon = Db.lon; val on = Apps.cache; val tema = Db.theme
+    @Test fun magaza() { prepare(); val cacheYaz = { x: List<AppEntry> -> Apps::class.java.getDeclaredField("cache").apply { isAccessible = true }.set(Apps, x) }; val f = FocusService::class.java.getDeclaredField("instance").apply { isAccessible = true }; val eski = f.get(null); val fav = Db.favorites; val sus = Db.flagStr("izinSus"); val stil = Db.favStyleRaw; val lat = Db.lat; val lon = Db.lon; val on = Apps.cache; val tema = Db.theme
         try { f.set(null, Robolectric.buildService(FocusService::class.java).get()); Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlagStr("izinSus", "usage,notif,battery,home"); Db.setFlagInt("cekN", 9); Db.setFlag("anketKapat", true); Db.setFlag("tips", false); Db.lat = 41.02; Db.lon = 28.95; Db.theme = 0
             fun e(ad: String, p: String) = AppEntry(ad, p, android.content.ComponentName(p, "x"), android.os.Process.myUserHandle(), false, 0L)
-            val l = listOf(e("Telefon", "com.a.tel"), e("Mesajlar", "com.a.mesaj"), e("Harita", "com.a.harita"), e("Kamera", "com.a.kamera"), e("Takvim", "com.a.takvim"), e("Sosyal medya", "com.a.sosyal")); Apps.cache = l; Db.favorites = l.take(5).map { it.key }; Db.favStyleRaw = 2
-            val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val m = c.get(); idle(900); Thread.sleep(300); idle(300); m.goLogical(MainActivity.P_HOME); idle(700); Apps.cache = l
+            val l = listOf(e("Telefon", "com.a.tel"), e("Mesajlar", "com.a.mesaj"), e("Harita", "com.a.harita"), e("Kamera", "com.a.kamera"), e("Takvim", "com.a.takvim"), e("Sosyal medya", "com.a.sosyal")); cacheYaz(l); Db.favorites = l.take(5).map { it.key }; Db.favStyleRaw = 2
+            val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val m = c.get(); idle(900); Thread.sleep(300); idle(300); m.goLogical(MainActivity.P_HOME); idle(700); cacheYaz(l)
             MainActivity::class.java.getDeclaredField("apps").apply { isAccessible = true }.set(m, l); MainActivity::class.java.getDeclaredMethod("refreshHome").apply { isAccessible = true }.invoke(m); (findText(m.window.decorView, "00:00") as? android.widget.TextView)?.text = "09:24"; idle(200); shot(m, "mag_ev"); c.pause().stop().destroy()
             Db.theme = 6; val g = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.a.sosyal", null, false).putExtra("full", true)).setup(); idle(2500); shot(g.get(), "mag_bekleme"); g.pause().stop().destroy()
-        } finally { f.set(null, eski); Db.favorites = fav; Db.setFlagStr("izinSus", sus); Db.favStyleRaw = stil; Db.lat = lat; Db.lon = lon; Apps.cache = on; Db.theme = tema; Db.setFlag("tips", true); Db.setFlag("anketKapat", false); Db.setFlag("setupDone", false) } }
+        } finally { f.set(null, eski); Db.favorites = fav; Db.setFlagStr("izinSus", sus); Db.favStyleRaw = stil; Db.lat = lat; Db.lon = lon; cacheYaz(on); Db.theme = tema; Db.setFlag("tips", true); Db.setFlag("anketKapat", false); Db.setFlag("setupDone", false) } }
 
     /** Haftanın resmi, widget yazısı ve Ramazan saatleri */
     @Test fun buyume() { prepare(); val b = Paylas.ciz("3 sa 40 dk", "Geçen haftaya göre her gün bu kadar daha az telefona baktım."); File("build/ekran").mkdirs()
