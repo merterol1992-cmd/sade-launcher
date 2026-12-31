@@ -61,3 +61,17 @@
 - [x] Muhasebe dört sekme (Özet, Telefon, Uygulamalar, Kendim), hepsi açık; günlük rapordaki telefon sayfaları kalktı
 - [x] 1.4.0: ana ekran dersi (IlkDers), "Uygulamalar için yukarı çek" satırı, ana ekran, Görevler, Bugün, Muhasebe, bildirim, PIN ve yedekleme anlatımları, okunaklı silik yazılar
 - [ ] Gerçek telefonda bak: silip yeniden kurunca ders kendiliğinden geliyor mu, yukarı ve aşağı çekince sıradaki adıma geçiyor mu, klavye açıkken kart görünüyor mu
+
+## 1.5 (1 Ocak 2027)
+
+Bitti: koruma ve ana ekran ayrı seçilir (Koruma.kt), haftalık öneri, sade kurulum, denemeli tanıtım (DeneActivity), tek sayfa bekleme, mola görünür ve dönüşü yumuşak, Google puan kartı, haftanın resmi, widget, Ramazan planı, ekran okuyucu adları, Görevler özeti sade, görev dairesi 3 sn, gün hikâyesi (GunHikaye.kt), README.
+
+Gerçek telefonda bak (1.5):
+- Yalnız koruma: kendi ana ekranın dururken bekleme ekranı çıkıyor mu
+- Yalnız içindekiler: simgeye dokununca Ahiret Yolum açılıyor, geri tuşu çıkıyor mu
+- Görevler: sekme satırını kaydırırken sayfa değişmiyor mu; daire üç saniyede doluyor mu
+- Gün raporunda sola kaydırma
+- Widget: süre ve vakit doğru mu, yarım saatte yenileniyor mu
+- Haftamı paylaş: WhatsApp'a resim gidiyor mu
+- TalkBack ile ana ekran ve bekleme ekranı
+- Ramazan: 7-8 Şubat akşamı soru geliyor mu (Diyanet takvimiyle karşılaştır)
