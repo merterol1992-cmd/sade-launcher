@@ -56,3 +56,4 @@
 - [ ] Gerçek telefonda bak: gelişim haritası gerçek verilerle anlamlı mı, ölçekler (günde 15 kart, 1 iş, 4 haftada 8 görüşme) uygun mu
 - [ ] Gerçek telefonda bak: yeniden başlatınca kurulum açılmıyor mu; ultra güç tasarrufundan çıkınca "Ayarların duruyor" penceresi ve bildirimi geliyor mu (Xiaomi, Samsung)
 - [ ] Bir iki kişiye sor: gelişim haritasını "Nasıl okunur?" anlatımından sonra anladılar mı
+- [ ] Gerçek telefonda bak: Muhasebe › "Böyle giderse" sayıları Dijital Denge ile aşağı yukarı tutuyor mu
