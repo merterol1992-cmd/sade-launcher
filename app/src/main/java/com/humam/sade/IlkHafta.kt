@@ -20,8 +20,8 @@ object IlkHafta {
         // kurulumda sorulmayan iki şey: kendiliğinden yazılan mola doğru mu, bunu neden istiyor
         Adim("mola", "Öğle molan doğru mu, bir bak", { Smart.profile.let { p -> !p.hasWork || p.shift != 0 } || "mola" !in Db.flagStr("planOto").split(',') }, 1) { a -> molaSor(a) },
         Adim("neden", "Bunu neden istiyorsun? Zor anda hatırlatayım", { Smart.myWhy().isNotEmpty() }, 3) { a -> nedenSor(a) },
-        Adim("notif", "Bildirimler odak saatinde sessizce beklesin", { NotifService.granted(it) }, 0, one("notif")),
         Adim("loc", "Namaz vakitleri için konumunu bir kez al", { Db.hasLocation }, 0, one("loc")),
+        Adim("notif", "Bildirimler odak saatinde sessizce beklesin", { NotifService.granted(it) }, 0, one("notif")),
         Adim("bildirim", "Ne kadar hatırlatma gelsin, seç", { Db.flag("onbNotifDone") }) { a ->
             a.startActivity(Intent(a, OnbActivity::class.java).putExtra(OnbActivity.PHASE, "notif")) },
         Adim("recents", "\"Tümünü temizle\" kuralları kapatmasın: kartı kilitle", { Db.flag("recentLock") }, 0, one("recents")),
