@@ -393,7 +393,7 @@ class TasksPage(private val a: Activity) {
         if (sekmeli) return sadeIs(t, grup, row)
         val renk = grup?.let { isaret(it) }
         if (renk != null) { serit(row, renk, t.done); row.setPadding(0, a.dp(5), 0, a.dp(5)) }
-        row.addView(daire(t, renk?.let { Look.textFor(it) } ?: Look.gray), LinearLayout.LayoutParams(a.dp(44), a.dp(44)).apply { leftMargin = -a.dp(13); rightMargin = -a.dp(4) })
+        row.addView(daire(t, renk?.let { Look.textFor(it) } ?: Look.gray), LinearLayout.LayoutParams(a.dp(44), a.dp(44)).apply { leftMargin = -a.dp(11); rightMargin = -a.dp(4) })
         val yazi = a.label(t.text, 16f, if (t.done) Look.dim else Look.fg).apply {
             maxLines = 3
             if (t.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
@@ -439,7 +439,7 @@ class TasksPage(private val a: Activity) {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dp(52); setPadding(0, a.dp(6), 0, a.dp(6))
         if (!row.hasOnClickListeners()) setOnClickListener { a.buzz(); tikla() }
         // görevde daire (dokun: bitti), aranacak kişide telefon
-        if (sol != null) addView(sol, LinearLayout.LayoutParams(a.dp(44), a.dp(44)).apply { leftMargin = -a.dp(13); rightMargin = a.dp(3) }) else addView(if (biten == null) android.widget.ImageView(a).apply { setImageResource(R.drawable.ic_phone); setColorFilter(Look.gray) } else View(a).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; if (biten) setColor(Look.dim) else { setColor(0); setStroke(a.dp(2), Look.gray) } } },
+        if (sol != null) addView(sol, LinearLayout.LayoutParams(a.dp(44), a.dp(44)).apply { leftMargin = -a.dp(11); rightMargin = a.dp(1) }) else addView(if (biten == null) android.widget.ImageView(a).apply { setImageResource(R.drawable.ic_phone); setColorFilter(Look.gray) } else View(a).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; if (biten) setColor(Look.dim) else { setColor(0); setStroke(a.dp(2), Look.gray) } } },
             LinearLayout.LayoutParams(a.dp(18), a.dp(18)).apply { rightMargin = a.dp(16) })
         addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL
             addView(a.label("", 16.5f, if (biten == true) Look.dim else Look.fg).apply { text = ad; maxLines = 3; if (biten == true) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG })

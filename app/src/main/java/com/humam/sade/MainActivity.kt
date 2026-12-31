@@ -937,7 +937,7 @@ class MainActivity : BaseActivity() {
             setPadding(0, dp(6), 0, 0)
         }
         bottom.addView(icon(R.drawable.ic_phone, Look.fg) { openPhone() })
-        dots = DotsView(this).apply { setOnClickListener { openDrawer() }; setOnLongClickListener { duzenAc(); true } }
+        dots = DotsView(this).apply { contentDescription = Dil.t("Bütün uygulamalar"); setOnClickListener { openDrawer() }; setOnLongClickListener { duzenAc(); true } }
         val mid = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         mid.addView(dots, LinearLayout.LayoutParams(WRAP, dp(52)))
         addPageTv = label("+", 18f, Look.dim).apply {
@@ -1020,6 +1020,7 @@ class MainActivity : BaseActivity() {
 
     /** Tek renk çizgi simge, 52dp dokunma alanı. */
     private fun icon(res: Int, tint: Int, onClick: () -> Unit): ImageView = ImageView(this).apply {
+        contentDescription = Dil.t(when (res) { R.drawable.ic_idea -> "Fikir yakala"; R.drawable.ic_search -> "Ara"; R.drawable.ic_tune -> "Ayarlar"; R.drawable.ic_phone -> "Telefon"; R.drawable.ic_camera -> "Kamera"; else -> "Düğme" })
         setImageResource(res)
         setColorFilter(tint)
         scaleType = ImageView.ScaleType.CENTER_INSIDE
