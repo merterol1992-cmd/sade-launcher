@@ -62,6 +62,18 @@ jobs:
         run: |
           cd app/build/ekran && grep . *.txt; for f in *.jpg; do echo "EKRAN $f"; base64 -w 4000 "$f" | sed 's/^/EKB /'; done
 
+      - name: Lint (geçici)
+        if: github.ref != 'refs/heads/main'
+        run: |
+          gradle lintRelease --no-daemon -q || true
+          cat > /tmp/l.py <<'X'
+          import xml.etree.ElementTree as E,glob
+          for f in glob.glob('app/build/reports/lint-results-release.xml'):
+            for i in E.parse(f).getroot():
+              l=i.find('location'); print('LINT',i.get('severity'),i.get('id'),l.get('file','').split('/')[-1],l.get('line'),i.get('message')[:170].replace(chr(10),' '))
+          X
+          python3 /tmp/l.py
+
       - name: Sürüm numarası
         run: |
           # sürüm build.gradle.kts'ten okunur (verMajorMinor, verBase): uygulamanın içindeki numarayla aynı olsun
