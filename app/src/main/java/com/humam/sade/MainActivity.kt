@@ -1184,7 +1184,7 @@ class MainActivity : BaseActivity() {
         yolTv.visibility = View.GONE
         // ilk hafta: ipucu yerine günün kurulum adımı, belirgin
         // aynı anda tek uyarı: üstte izin kutusu varken ipucu, adım ve anket beklemede
-        val ara = !kutu && araMi      // plan kapalıyken ipucunun yerinde: planı şimdi başlat
+        val ara = araMi      // plan kapalıyken ipucunun yerinde: planı şimdi başlat
         val adim = if (ara || kutu) null else runCatching { IlkHafta.today(this) }.getOrNull()
         val anket = !kutu && !ara && adim == null && !IlkHafta.active() && YeniActivity.aksam()
         anketRow?.visibility = if (anket) View.VISIBLE else View.GONE

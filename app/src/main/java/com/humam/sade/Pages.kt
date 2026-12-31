@@ -338,7 +338,7 @@ class TasksPage(private val a: Activity) {
         }
 
         gorunumSatir()
-        list.addView(a.label("Dokun: tamamlandı · uzun bas: durum yaz, düzenle, hatırlatıcı, taşı, arşivle", 12f, Look.dim).apply {
+        list.addView(a.label("Daireye dokun: yapıldı · yazıya dokun: durum yaz, düzenle, hatırlat, taşı", 12f, Look.dim).apply {
             setPadding(0, a.dp(28), 0, 0)
         })
     }
@@ -386,20 +386,14 @@ class TasksPage(private val a: Activity) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = a.dp(44)
-            setOnClickListener {
-                t.done = !t.done
-                t.doneDay = if (t.done) Db.today() else ""
-                if (t.done) t.bekle = ""
-                Goals.save()
-                if (t.done) Reminders.cancel(a, t.id) else Reminders.schedule(a, t)
-                refresh()
-            }
+            // yazıya dokunmak işi bitirmez, menüsünü açar: kaydırırken yanlış dokunuşla iş kaybolmasın. Bitirmek soldaki daireyle
+            setOnClickListener { a.buzz(); taskMenu(t) }
             setOnLongClickListener { taskMenu(t); true }
         }
         if (sekmeli) return sadeIs(t, grup, row)
         val renk = grup?.let { isaret(it) }
         if (renk != null) { serit(row, renk, t.done); row.setPadding(0, a.dp(5), 0, a.dp(5)) }
-        row.addView(a.label(if (t.done) "●" else "○", 14f, if (t.done) Look.dim else renk?.let { Look.textFor(it) } ?: Look.gray), LinearLayout.LayoutParams(a.dp(22), WRAP))
+        row.addView(daire(t, renk?.let { Look.textFor(it) } ?: Look.gray), LinearLayout.LayoutParams(a.dp(44), a.dp(44)).apply { leftMargin = -a.dp(13); rightMargin = -a.dp(4) })
         val yazi = a.label(t.text, 16f, if (t.done) Look.dim else Look.fg).apply {
             maxLines = 3
             if (t.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
@@ -425,12 +419,27 @@ class TasksPage(private val a: Activity) {
         return if (!acik) row else LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(row); addView(durumPane(t)) }
     }
 
+    /** Bitiriliyor: daire [SURE] ms'de dolar, dolmadan yeniden dokunulursa vazgeçilir */
+    private val doluyor = HashMap<Long, Pair<Long, Runnable>>(); private val el = android.os.Handler(android.os.Looper.getMainLooper()); private val SURE = 3000L
+    private fun bitir(t: GoalTask, v: Boolean) { t.done = v; t.doneDay = if (v) Db.today() else ""; if (v) t.bekle = ""; Goals.save(); if (v) Reminders.cancel(a, t.id) else Reminders.schedule(a, t); refresh() }
+    private fun daireBas(t: GoalTask, v: View) { a.buzz(); if (t.done) { bitir(t, false); return }
+        doluyor.remove(t.id)?.let { el.removeCallbacks(it.second); v.invalidate(); a.toast("Vazgeçildi"); return }
+        // ekran okuyucuda bekletilmez: orada yanlış dokunuş olmaz
+        if ((a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true) { bitir(t, true); return }
+        val r = Runnable { doluyor.remove(t.id); Goals.find(t.id)?.let { bitir(it, true) } }; doluyor[t.id] = android.os.SystemClock.uptimeMillis() to r; el.postDelayed(r, SURE); v.invalidate() }
+    private fun daire(t: GoalTask, renk: Int): View = object : View(a) { val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(c: android.graphics.Canvas) { val d = resources.displayMetrics.density; val r = 9 * d; val x = width / 2f; val y = height / 2f; p.style = Paint.Style.FILL
+            if (t.done) { p.color = Look.dim; c.drawCircle(x, y, r, p); p.color = Look.bg; p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; c.drawLine(x - 4 * d, y, x - d, y + 3 * d, p); c.drawLine(x - d, y + 3 * d, x + 4.5f * d, y - 3.5f * d, p); return }
+            val b = doluyor[t.id]; p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; p.color = if (b != null) Look.dim else renk; c.drawCircle(x, y, r, p)
+            if (b != null) { val k = ((android.os.SystemClock.uptimeMillis() - b.first) / SURE.toFloat()).coerceIn(0f, 1f); p.color = Look.accent; p.strokeWidth = 3 * d; c.drawArc(x - r, y - r, x + r, y + r, -90f, 360 * k, false, p); postInvalidateDelayed(33) } }
+    }.apply { tag = "daire"; contentDescription = Dil.t(if (t.done) "Yapıldı, geri al" else "Yapıldı işaretle") + ": " + t.text; setOnClickListener { daireBas(t, this) } }
+
     /** Sekmeli görünümün tek satır biçimi: solda daire, yanında iş, altında küçük gri bilgi. Renk ve ikinci bir hiza yok */
-    private fun sadeSatir(ad: String, alt: String, biten: Boolean?, tikla: () -> Unit, row: LinearLayout = LinearLayout(a)): LinearLayout = row.apply {
+    private fun sadeSatir(ad: String, alt: String, biten: Boolean?, tikla: () -> Unit, row: LinearLayout = LinearLayout(a), sol: View? = null): LinearLayout = row.apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dp(52); setPadding(0, a.dp(6), 0, a.dp(6))
         if (!row.hasOnClickListeners()) setOnClickListener { a.buzz(); tikla() }
         // görevde daire (dokun: bitti), aranacak kişide telefon
-        addView(if (biten == null) android.widget.ImageView(a).apply { setImageResource(R.drawable.ic_phone); setColorFilter(Look.gray) } else View(a).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; if (biten) setColor(Look.dim) else { setColor(0); setStroke(a.dp(2), Look.gray) } } },
+        if (sol != null) addView(sol, LinearLayout.LayoutParams(a.dp(44), a.dp(44)).apply { leftMargin = -a.dp(13); rightMargin = a.dp(3) }) else addView(if (biten == null) android.widget.ImageView(a).apply { setImageResource(R.drawable.ic_phone); setColorFilter(Look.gray) } else View(a).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; if (biten) setColor(Look.dim) else { setColor(0); setStroke(a.dp(2), Look.gray) } } },
             LinearLayout.LayoutParams(a.dp(18), a.dp(18)).apply { rightMargin = a.dp(16) })
         addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL
             addView(a.label("", 16.5f, if (biten == true) Look.dim else Look.fg).apply { text = ad; maxLines = 3; if (biten == true) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG })
@@ -439,7 +448,7 @@ class TasksPage(private val a: Activity) {
     private fun sadeIs(t: GoalTask, grup: Goal?, row: LinearLayout): View {
         val saat = if (t.done) "" else if (t.at > 0) (if (Db.today() == SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(t.at))) SimpleDateFormat("HH:mm", Dil.yerel) else fmtTime).format(Date(t.at)) + if (t.alarm && t.lead >= 0) " · " + Dil.t("alarm") else ""
             else if (t.remindAt > System.currentTimeMillis() && !t.bekliyor) fmtTime.format(Date(t.remindAt)) else ""
-        sadeSatir(t.text, listOf(grup?.name ?: "", saat).filter { it.isNotEmpty() }.joinToString(" · "), t.done, {}, row)
+        sadeSatir(t.text, listOf(grup?.name ?: "", saat).filter { it.isNotEmpty() }.joinToString(" · "), t.done, {}, row, daire(t, Look.gray))
         if (t.kilit && Goals.tutuyor(t)) row.addView(KilitIsaret(a).apply { contentDescription = Dil.c("Kilitli iş"); setOnClickListener { a.buzz(); kilitSor(t) } }, LinearLayout.LayoutParams(a.dp(44), a.dp(44)))
         if (t.durum.isEmpty() && !t.bekliyor) return row
         val acik = t.id in durumAcik
@@ -724,7 +733,7 @@ class TasksPage(private val a: Activity) {
 
     private fun taskMenu(t: GoalTask) {
         val hasRem = t.remindAt > System.currentTimeMillis() || t.at > 0
-        val items = mutableListOf("Durum yaz", "Düzenle", if (t.isToday) "Bugünden çıkar" else "Bugüne ekle",
+        val items = mutableListOf(if (t.done) "Yapılmadı say" else "Yapıldı", "Durum yaz", "Düzenle", if (t.isToday) "Bugünden çıkar" else "Bugüne ekle",
             if (hasRem) "Saati / hatırlatmayı değiştir" else "Saat ve hatırlatma")
         if (hasRem) items += "Saati kaldır"
         if (!t.done) items += if (t.kilit && t.isToday) "Kilidi kaldır" else "Bu bitmeden açılmasın"
@@ -733,6 +742,7 @@ class TasksPage(private val a: Activity) {
         items += "Sil"
         a.choose(t.text, items) { w ->
             when (items[w]) {
+                "Yapıldı", "Yapılmadı say" -> bitir(t, !t.done)
                 "Durum yaz" -> durumYaz(t)
                 "Kilidi kaldır" -> kilitSor(t)
                 "Bu bitmeden açılmasın" -> { t.kilit = false; kilitSor(t) }

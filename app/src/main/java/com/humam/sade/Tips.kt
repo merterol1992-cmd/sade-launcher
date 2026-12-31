@@ -25,7 +25,7 @@ object Tips {
         a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, page))
 
     val ALL = listOf(
-        Tip("yeni14", "1.4 geldi: neler değişti, kısaca bak",
+        Tip("yeni15", "1.5 geldi: neler değişti, kısaca bak",
             { Db.flagStr("duzen") == "eski" }, { a -> a.startActivity(Intent(a, YeniActivity::class.java)) }),
         Tip("smart", "Akıllı planlama: birkaç soru ve kullanımına göre sana özel takvim kurar",
             { Smart.current == null && Usage.granted(it) }, { a -> a.startActivity(Intent(a, SmartActivity::class.java)) }),
@@ -72,7 +72,7 @@ object Tips {
         if (eligible.isEmpty()) return null
         // sırayla dolaş: dünkü ipucundan sonrakini seç
         val last = ALL.indexOfFirst { it.id == cur }
-        val next = eligible.firstOrNull { it.id == "yeni14" } ?: eligible.firstOrNull { ALL.indexOf(it) > last } ?: eligible.first()
+        val next = eligible.firstOrNull { it.id == "yeni15" } ?: eligible.firstOrNull { ALL.indexOf(it) > last } ?: eligible.first()
         Db.setFlagStr("tipDay", day); Db.setFlagStr("tipId", next.id); Db.setFlagInt("tipN_${next.id}", Db.flagInt("tipN_${next.id}") + 1)
         return next
     }

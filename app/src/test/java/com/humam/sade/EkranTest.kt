@@ -648,6 +648,9 @@ class EkranTest : DbTestBase() {
                 if (iste) { findText(gc.get().window.decorView, "Bitti")!!.performClick(); idle(); assertTrue(bn.done && Goals.tutan(ctx).isEmpty()) }; gc.pause().stop().destroy() }
             bn.done = false; bn.doneDay = ""; bn.kilit = false; Db.setFlag("kilitHaber", false); a.setContentView(t.view); t.refresh(); idle()
             fun cip(ad: String) = findView(t.view) { it is android.widget.TextView && it.tag == "sekme" && it.text.toString().startsWith(ad) }!!
+            // yazıya dokunmak bitirmez; daire üç saniyede bitirir, arada dokununca vazgeçilir
+            run { val d = { findView(t.view) { it.tag == "daire" && it.contentDescription.toString().endsWith(bn.text) }!! }; (d().parent as View).performClick(); idle(4000); assertFalse("yazı bitirmez", bn.done); (org.robolectric.shadows.ShadowDialog.getLatestDialog())?.dismiss()
+                d().performClick(); idle(1500); assertFalse(bn.done); shot(a, "gorev_dolar"); d().performClick(); idle(4000); assertFalse("vazgeçildi", bn.done); d().performClick(); idle(3200); assertTrue("bitti", bn.done); d().performClick(); idle(); assertFalse("geri alındı", bn.done) }
             cip(g0.name).performClick(); idle(); val s0 = texts(t.view); assertTrue(s0, s0.contains("Koli listesini bitir") && s0.contains("Veliyi ara") && s0.contains("Belediyeden haber") && !s0.contains("Afişi matbaaya ver") && s0.contains("İş ekle")); shot(a, "gorev_sekme"); tasma(t.view)
             cip(g1.name).performClick(); idle(); assertTrue(texts(t.view).contains("Afişi matbaaya ver")); cip("Arayacaklarım").performClick(); idle(); assertTrue(texts(t.view).contains("kombi bakımı")); shot(a, "gorev_ara"); cip("Hal hatır").performClick(); idle(); cip("Özet").performClick(); idle()
             g0.tasks.removeAll(listOf(bn, ek, bt, bk)); g1.tasks.remove(ds); Goals.save(); Arama.callsGroup = false; Arama.halGroup = false; Arama.saveCalls(eskiCall); Db.setFlag("tgKart", true) }
@@ -766,6 +769,17 @@ class EkranTest : DbTestBase() {
         f("ozetli").setBoolean(a, true); StoryActivity::class.java.getDeclaredMethod("show", Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(a, 0); idle(400)
         fun kay(x0: Float, x1: Float) { val t = android.os.SystemClock.uptimeMillis(); for ((e, x) in listOf(0 to x0, 2 to (x0 + x1) / 2, 1 to x1)) { val m = android.view.MotionEvent.obtain(t, t + 50, e, x, 600f, 0); a.dispatchTouchEvent(m); m.recycle() }; idle(400) }
         for (n in l.indices) { kay(300f, 60f); assertTrue(texts(a.window.decorView).contains(l[n].soz)); shot(a, "hikaye_$n") }; kay(60f, 300f); assertTrue(texts(a.window.decorView).contains(l[2].soz)); c.pause().stop().destroy() }
+
+    /** Ekran okuyucu: simge düğmenin adı var, süs okunmaz, adsız düğme kalmadı */
+    @Test fun ekranOkuyucu() { prepare(); Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true)
+        assertEquals("Kapat", Okunur.soz("✕", true).ad); assertEquals("Ayarlar", Okunur.soz("Ayarlar  ›", true).ad); assertTrue(Okunur.soz("✓  Yalnız koruma", true).let { it.secili && it.ad == "Yalnız koruma" })
+        val adsiz = ArrayList<String>()
+        fun metin(v: View): Boolean = v.contentDescription?.isNotBlank() == true || (v is android.widget.TextView && (v.text.any { it.isLetterOrDigit() } || Okunur.soz(v.text, true).ad.any { it.isLetter() } || v.hint?.isNotBlank() == true)) || (v is ViewGroup && (0 until v.childCount).any { metin(v.getChildAt(it)) })
+        fun gez(v: View, ad: String, yol: String) { if (!v.isShown) return; if (v.isClickable && !metin(v)) adsiz += "$ad: $yol/${v.javaClass.simpleName} ${(v as? android.widget.TextView)?.text ?: ""} ${v.width}x${v.height}"; if (v is ViewGroup) for (k in 0 until v.childCount) gez(v.getChildAt(k), ad, yol + "/" + v.javaClass.simpleName) }
+        for (k in listOf(MainActivity::class.java, SettingsActivity::class.java, MuhasebeActivity::class.java, StoryActivity::class.java, SmartActivity::class.java, SetupActivity::class.java, DeneActivity::class.java, AnlatimActivity::class.java)) { val c = Robolectric.buildActivity(k).setup(); idle(500); gez(c.get().window.decorView, k.simpleName, ""); c.pause().stop().destroy() }
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); for ((n, v) in listOf("gorev" to TasksPage(a).also { it.refresh() }.view, "bugun" to TodayPage(a).also { it.refresh() }.view, "yol" to YolPage(a).also { it.refresh() }.view)) { a.setContentView(v); idle(400); gez(v, n, "") }
+        val g = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false).putExtra("full", true)).setup(); idle(300); gez(g.get().window.decorView, "bekleme", ""); g.pause().stop().destroy()
+        assertTrue(adsiz.distinct().joinToString("\n"), adsiz.isEmpty()) }
 
     /** Haftanın resmi, widget yazısı ve Ramazan saatleri */
     @Test fun buyume() { prepare(); val b = Paylas.ciz("3 sa 40 dk", "Geçen haftaya göre her gün bu kadar daha az telefona baktım."); File("build/ekran").mkdirs()

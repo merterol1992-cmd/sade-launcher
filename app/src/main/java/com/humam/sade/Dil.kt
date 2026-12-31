@@ -200,4 +200,20 @@ object Dil {
 class MetinView(ctx: Context) : TextView(ctx) {
     override fun setText(t: CharSequence?, type: BufferType?) = super.setText(Dil.c(t), type)
     override fun setContentDescription(t: CharSequence?) = super.setContentDescription(Dil.c(t))
+    override fun onInitializeAccessibilityNodeInfo(i: android.view.accessibility.AccessibilityNodeInfo) { super.onInitializeAccessibilityNodeInfo(i)
+        // seçili olmak ayrıca söylenir; dokunulan yazı "düğme" diye okunur
+        val s = Okunur.soz(contentDescription ?: text ?: "", isClickable); if (s.ad.isNotEmpty() && s.ad != text?.toString()) i.contentDescription = s.ad
+        if (s.secili) { i.isCheckable = true; i.isChecked = true }
+        if (isClickable) i.className = "android.widget.Button" }
+}
+
+/** Ekran okuyucu (TalkBack) için: yalnız simgeden oluşan düğmelere ad, satır başı ve sonundaki süs işaretlerini atma */
+object Okunur {
+    class Soz(val ad: String, val secili: Boolean)
+    private val AD = mapOf("✕" to "Kapat", "×" to "Kapat", "✖" to "Kapat", "‹" to "Geri", "←" to "Geri", "›" to "İleri", "→" to "İleri", "+" to "Ekle", "−" to "Azalt", "-" to "Azalt", "–" to "Azalt", "⋯" to "Seçenekler", "⋮" to "Seçenekler",
+        "⚙" to "Ayarlar", "?" to "Nasıl kullanılır?", "✎" to "Düzenle", "≡" to "Sırala", "▲" to "Yukarı", "▼" to "Aşağı", "↑" to "Yukarı", "↓" to "Aşağı", "★" to "Favori, seçili", "☆" to "Favori", "✓" to "Tamam", "♡" to "Beğen", "♥" to "Beğenildi", "⌕" to "Ara", "↩" to "Geri dön", "⟲" to "Yenile", "↻" to "Yenile")
+    private val BAS = charArrayOf('✓', '●', '○', '☑', '☐', '•', '▾', '▸', '›', '‹', ' ')
+    fun soz(t: CharSequence, tiklanir: Boolean): Soz { val s = t.toString().trim()
+        AD[s]?.let { return if (tiklanir) Soz(Dil.t(it), false) else Soz("", false) }
+        return Soz(s.trimStart(*BAS).trimEnd('›', '▾', '▸', ' ').ifEmpty { s }, tiklanir && (s.startsWith("✓") || s.startsWith("●") || s.startsWith("☑"))) }
 }

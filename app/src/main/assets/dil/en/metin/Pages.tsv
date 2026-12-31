@@ -162,3 +162,8 @@ Kilitle	Lock
 Kilidi kaldır	Remove the lock
 Gün, hafta, ay	Day, week, month
 Bugün {0} · {1} kez kilit açtın	Today {0} · {1} unlocks
+Daireye dokun: yapıldı · yazıya dokun: durum yaz, düzenle, hatırlat, taşı	Tap the circle: done · tap the text: add status, edit, remind, move
+Vazgeçildi	Cancelled
+Yapıldı, geri al	Done, undo
+Yapıldı işaretle	Mark as done
+Yapılmadı say	Mark as not done

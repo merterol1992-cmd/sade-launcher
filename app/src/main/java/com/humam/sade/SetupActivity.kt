@@ -203,12 +203,13 @@ class SetupActivity : BaseActivity() {
         val xi = Perms.isXiaomi()
         val samsung = Build.MANUFACTURER.lowercase().contains("samsung")
         val list = mutableListOf<Step>()
+        val ilk = !Db.flag("setupDone") || Db.flag("setupRunning")      // son sayfadan geri dönülünce de ilk iki adım yerinde durur
         // ilk kurulum: önce hoş geldin ve görünüm seçimi (sonra Ayarlar › Görünüm'den değişir)
-        if (!Db.flag("setupDone")) list += Step("theme", "Hoş geldin",
+        if (ilk) list += Step("theme", "Hoş geldin",
             "Telefonunu bırakmana yardım eder. Ücretsiz, reklamsız, internetsiz.",
             listOf(), "Bismillah, devam", { null }, { },
             extra = { s -> s.themeChooser() })
-        if (!Db.flag("setupDone")) list += Step("kapi", "Nasıl kullanmak istersin?",
+        if (ilk) list += Step("kapi", "Nasıl kullanmak istersin?",
             "Sonra Ayarlar'dan değiştirebilirsin.", listOf(), "Devam", { null }, { }, extra = { s -> s.kapiChooser() })
         list += Step("dene", "Önce bir dene",
             "Oyalayan bir uygulamayı açınca karşına bir bekleme ekranı gelir. Ne olduğunu şimdi gör; izin gerekmez.",

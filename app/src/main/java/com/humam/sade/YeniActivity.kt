@@ -16,6 +16,17 @@ class YeniActivity : PageActivity() {
 
         /** Bu sürümde gelenler; öncekiler kapalı durur */
         val SON = listOf(
+            "Yanlışlıkla görev bitmez" to "İş yalnız soldaki daireye dokununca biter; daire üç saniyede dolar, o arada yeniden dokunursan vazgeçilir. Yazıya dokunmak menüyü açar.",
+            "Görevler sadeleşti" to "Bütün satırlar aynı biçimde. Sekmeler tek satırda yana kayar, Bekleyenler kapalı durur.",
+            "Gün, hikâye gibi" to "Akşam raporunun ilk sayfası aynı. Sola kaydır: o günün sayılarından birkaç söz, sonra Ahiret Yolum ve günü tamamlama.",
+            "Koruma ve ana ekran ayrı" to "İkisini birden, yalnız birini ya da yalnız içindekileri kullanabilirsin. Ayarlar › Koruma ve ana ekran. Eksik olan haftada bir önerilir; kapatabilirsin.",
+            "Mola ver" to "Zorlanırsan silme: Ayarlar'ın üst kısmından 1 ya da 7 gün mola ver. Planın durur, sonra kendiliğinden döner.",
+            "Bekleme ekranı tek sayfa" to "Sözler artık aynı sayfada; söze dokun, başka bir tane gelsin. Nasıl çalıştığını deneyerek görmek için: Ayarlar › Yardım › Bekleme ekranını dene.",
+            "Ramazan planı" to "Ramazan başlarken yatış ve sahur saatlerin sorulur, bayramda eski planına dönersin.",
+            "Haftamı paylaş ve widget" to "Muhasebe'nin sonunda haftanın tek sayılık resmi. Kendi ana ekranını kullanana süre ve namaz vakti kutusu.",
+            "Ekran okuyucu" to "TalkBack kullananlar için düğmelerin adı ve seçili olanlar okunur.")
+
+        private val E14 = listOf(
             "Uygulamalar nerede?" to "Ana ekranda yukarı çek: uygulamalar, klasörler ve kişi arama. Aşağı çek: bildirimler. Yeni kuranlar bunu ana ekranda yaparak öğrenir; sen de Ayarlar › Yardım › Ana ekranı öğren'den deneyebilirsin.",
             "Gelişim haritası" to "Muhasebe'nin başında: odak, uyku, okuma gibi köşeler yaptıkça uzar. Kesikli çizgi önceki hâlin; yalnız kendinle kıyaslanırsın.",
             "Muhasebe dört sekme" to "Özet, Telefon, Uygulamalar, Kendim. “Böyle giderse” bir yılda ne kadar vaktin gideceğini gösterir.",
@@ -28,7 +39,7 @@ class YeniActivity : PageActivity() {
             "Kurulum baştan açılmaz" to "Telefon yeniden başlayınca ya da güç tasarrufundan sonra yalnız kapanan izin sorulur.",
             "Yazılar okunaklı, anlatımlar yeni" to "Silik açıklamalar belirginleşti. Bildirimler, PIN ve yedekleme sayfalarına da “?” geldi.")
 
-        val NOTLAR = listOf(
+        val NOTLAR = E14 + listOf(
             "Kalbine göre sayfalar sadeleşti" to "Her ekranda tek şey var, dokununca sıradaki. İyi hâller de eklendi: huzurlu, sevinçli, umutlu.",
             "Bildirimler toplanıyor" to "Alışveriş, sosyal medya, video, oyun, haber ve e-posta namazlardan sonra tek satırda gelir; mesaj ve banka hemen. Açmak için: Ayarlar › Bildirimler.",
             "Ay hicrî güne göre" to "Ahiret Yolum'da ay akşamla belirir: ay başında hilal, ortasında dolunay, son iki gecesinde görünmez. Bahçe de sadeleşti.",
