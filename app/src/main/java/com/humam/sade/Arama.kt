@@ -256,7 +256,7 @@ object Arama {
                 refresh()
             }
             .setNegativeButton("İptal", null)
-        if (c != null) b.setNeutralButton("Sil") { _, _ -> AraHatirla.gorustum(a, AraHatirla.anahtar(c)); refresh() }
+        if (c != null) b.setNeutralButton("Sil") { _, _ -> AraHatirla.gorustum(a, AraHatirla.anahtar(c), false); refresh() }
         b.show()
     }
 

@@ -65,7 +65,7 @@ object AraHatirla {
         try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(id, n.build()) } catch (_: SecurityException) { } }
 
     /** Bildirimden: görüşüldü. Bir kez aranacak listeden düşer, hal hatırda süre yeniden başlar */
-    fun gorustum(ctx: Context, k: String) { if (k.startsWith("c:")) Arama.saveCalls(Arama.calls().filter { anahtar(it) != k })
+    fun gorustum(ctx: Context, k: String, say: Boolean = true) { if (say) Db.logInc("bag"); if (k.startsWith("c:")) Arama.saveCalls(Arama.calls().filter { anahtar(it) != k })
         else { Yol.init(ctx); val l = Yol.people(); l.firstOrNull { anahtar(it) == k }?.last = Yol.dayKey(); Yol.savePeople(l) }
         kaldir(ctx, k) }
 

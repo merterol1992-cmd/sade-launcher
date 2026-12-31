@@ -576,6 +576,8 @@ object Db {
         logJson = all
         if (toplu > 0) topluYaz = true else logYaz()
     }
+    /** Yalnız testler: günlük kaydını verilenle değiştirir, eskisini döner */
+    internal fun logJsonTest(yeni: JSONObject): JSONObject { val e = logObj(); logJson = yeni; logYaz(); return e }
     private fun logYaz() { val raw = logJson.toString(); logRaw = raw; putStr("log", raw) }
 
     /** İçindeki bütün sayaç artışları tek seferde yazılır (her kaydırmada birkaç sayaç birden artar) */

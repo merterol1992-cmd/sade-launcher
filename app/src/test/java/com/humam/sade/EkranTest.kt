@@ -484,6 +484,26 @@ class EkranTest : DbTestBase() {
         assertEquals("kart", Devam.get()!!.optString("t")); assertEquals(d.id, Devam.get()!!.optLong("id")); Devam.clear()
     }
 
+    /** Gelişim haritası: verisi olan köşe görünür, kişi gizler ve geri açar; büyüyen köşe önceki aydan uzaktır */
+    @Test fun gelisimHaritasi() { prepare(); Yol.init(ctx); Goals.load(ctx)
+        val log = org.json.JSONObject(); fun g(b: Int) = Gunluk.keyOf(Gunluk.start(b))
+        for (b in 0 until 56) { val yeni = b < 28; log.put(g(b), org.json.JSONObject().put("open", 6).put("cancel", if (yeni) 5 else 1).put("kart", if (yeni) 12 else 3).put("bag", if (b % 6 == 0) 1 else 0).put("reels", 9)) }
+        val gs = ctx.getSharedPreferences("gunluk", android.content.Context.MODE_PRIVATE)
+        for (b in 1 until 56) { val dk = if (b < 28) 50L else 130L; val h = org.json.JSONArray(); for (i in 0 until 24) h.put(if (i == 20) dk * 60 else if (i == 1 && b % 4 == 0) 900 else 0)
+            gs.edit().putString(g(b), org.json.JSONObject().put("t", dk * 60 + 3600).put("u", 60).put("h", h).put("k", org.json.JSONObject().put("${Auto.SOCIAL}", h)).toString()).commit()
+            Yol.edit(Yol.dayKey(b)) { it.put("kitap", if (b < 28) 6 else 2) } }
+        val eskiLog = Db.logJsonTest(log)
+        val biten = (0 until 20).map { g(it) } + (30 until 38).map { g(it) }; val h = Gelisim.hesapla(ctx, biten, emptyList()); val m = h.koseler.associateBy { it.k }
+        assertTrue(h.onceVar); for (k in listOf("odak", "irade", "okuma", "ogrenme", "is")) assertTrue("$k büyüdü: ${m[k]!!.olcu} ${m[k]!!.once}", m[k]!!.olcu!! > m[k]!!.once!!)
+        assertTrue("spor işaretlemeyenin haritasında spor yok", Gelisim.gorunen(h).none { it.k == "spor" }); assertEquals(7, Gelisim.gorunen(h).size)
+        assertTrue(m["okuma"]!!.soz, m["okuma"]!!.soz.contains("162 sayfa")); assertFalse("puan ve yüzde yok", h.koseler.any { it.soz.contains("%") || it.soz.contains("puan") })
+        Gelisim.goster("bag", false); Gelisim.goster("spor", true); assertTrue(Gelisim.gorunen(h).let { l -> l.none { it.k == "bag" } && l.any { it.k == "spor" } })
+        Gelisim.unut(); val a = Robolectric.buildActivity(MuhasebeActivity::class.java).setup().get(); repeat(8) { Thread.sleep(250); idle(400) }; val v = a.window.decorView; val hv = findView(v) { it is HaritaView }; assertTrue(texts(v).take(600), hv != null); shot(a, "gelisim")
+        val w = hv!!.width.toFloat(); val t0 = android.os.SystemClock.uptimeMillis(); for (e in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) hv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, e, w / 2, 40f, 0)); idle(1000)
+        assertTrue(texts(v).contains("Sosyal medya, video ve oyun günde ortalama") && texts(v).contains("Bu köşeyi gösterme")); shot(a, "gelisim2"); tasma(v)
+        findText(v, "Bu köşeyi gösterme")!!.performClick(); idle(); assertTrue(Gelisim.gorunen(h).none { it.k == "odak" })
+        for (k in listOf("bag", "spor", "odak")) Db.setFlagStr("gelKose_$k", ""); gs.edit().clear().commit(); Db.logJsonTest(eskiLog); Gelisim.unut(); a.finish() }
+
     @Test fun oneriler() {
         assertTrue(BildirimOneri.oner(20, 0, 5)); assertTrue(!BildirimOneri.oner(20, 1, 5)); assertTrue(!BildirimOneri.oner(20, 0, 60)); assertTrue(!BildirimOneri.oner(9, 0, 0)); assertTrue(BildirimOneri.protectedPkg("com.ziraat.ziraatmobil"))
         assertEquals(0, Smart.stageFor(0, 1, 2)); assertEquals(3, Smart.stageFor(2, 2, 2)); assertEquals(2, Smart.stageFor(1, 1, 2)); assertEquals(0, Smart.stageFor(0, 0, 1))
