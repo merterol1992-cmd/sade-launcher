@@ -362,7 +362,8 @@ class SettingsActivity : PageActivity() {
             toggle("Ana ekranda günün ipucu", Db.flag("tips", true)) { Db.setFlag("tips", it); if (it) Tips.sifirla() }
         }
         hubGroup("yardim", "Yardım", "Nasıl kullanılır, hata bildir, yedekleme") {
-            navRowAction("Nasıl kullanılır?", "Hareketli kısa anlatımlar: pano, kartlar, bekleme ekranı…") { AnlatimActivity.open(this, null) }
+            navRowAction("Ana ekranı öğren", "Uygulamalar, bildirimler, sayfalar: adım adım dene") { IlkDers.bastan(); startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
+            navRowAction("Nasıl kullanılır?", "Hareketli kısa anlatımlar: ana ekran, pano, kartlar, bekleme ekranı…") { AnlatimActivity.open(this, null) }
             navRowAction("Sayfalardaki ? işareti", Yardim.KIP[Yardim.kip]) {
                 choose("Sayfalardaki ? işareti", listOf("Kendiliğinden kapansın (izleyince ya da o sayfayı 7 gün kullanınca)", "Hep görünsün", "Kapalı")) { k -> Yardim.sec(k); recreate() }
             }
@@ -629,7 +630,7 @@ class SettingsActivity : PageActivity() {
     private fun veliSayfasi() = startActivity(Intent(this, VeliActivity::class.java))
 
     private fun securityPage() {
-        title("PIN ve kilit")
+        title("PIN ve kilit", "pin")
         note("PIN açıkken kısıtları gevşetmek (mod gevşetme, hak artırma, engel kaldırma) PIN ister. PIN'i güvendiğin birine koydur.")
         pinSwitch = toggle("PIN ile koru", Db.pinOn) { on -> onPinToggle(on) }
         toggle("Ayarlara girmek de PIN istesin", Db.flag("settingsLock")) { v ->
@@ -688,7 +689,7 @@ class SettingsActivity : PageActivity() {
      * Her ayar yalnız bir yerde durur; ayrıntılar kapalı bölümlerde.
      */
     private fun bildirimPage() {
-        title("Bildirimler")
+        title("Bildirimler", "bildirim")
         if (!Reminders.canNotify(this)) action("Bildirim izni kapalı · aç  ›", 16f, Look.red) { askNotifPerm() }
 
         section("Hatırlatmalar")
@@ -712,7 +713,7 @@ class SettingsActivity : PageActivity() {
             }
         }
         types("namaz", "Namaz", listOf("soon", "kildin", "tesbih", "cuma"), ezan = true)
-        if (Db.featYol) types("yol", if (Avlu.acik) "Ahiret Yolu · günde en çok üç" else "Ahiret Yolu", Koc.yolTurleri())
+        if (Db.featYol) types("yol", if (Avlu.acik) "Ahiret Yolum · günde en çok üç" else "Ahiret Yolum", Koc.yolTurleri())
         types("kullanim", "Telefon kullanımı", listOf("burst", "cat", "night", "unlock", "reels", "risk", "held", "serbest", "uyku"))
         types("tesvik", "Özet ve teşvik", listOf("hikaye", "good", "basari"))
 
@@ -736,7 +737,7 @@ class SettingsActivity : PageActivity() {
         fold("sinir", "Günlük üst sınır", "Namaz ve ezan bu sınıra takılmaz") {
             val lim = { n: Int -> if (n >= Koc.SINIRSIZ) "sınırsız" else "$n" }
             val opts = listOf(3, 5, 8, 10, 15, Koc.SINIRSIZ); val on = opts.map { if (it >= Koc.SINIRSIZ) "Sınırsız" else "$it bildirim" }
-            if (Db.featYol) action("Ahiret Yolu: ${lim(Koc.maxYol)}  ›") { choose("Ahiret Yolu bildirimleri", on) { Db.setFlagInt("kocMaxY", opts[it]); recreate() } }
+            if (Db.featYol) action("Ahiret Yolum: ${lim(Koc.maxYol)}  ›") { choose("Ahiret Yolum bildirimleri", on) { Db.setFlagInt("kocMaxY", opts[it]); recreate() } }
             action("Telefon kullanımı: ${lim(Koc.maxPerDay)}  ›") { choose("Telefon kullanımı uyarıları", on) { Db.setFlagInt("kocMax", opts[it]); recreate() } }
         }
         fold("uyari", "Uygulama içi kısa uyarılar", "Bildirim değil; açık uygulamanın üstünde birkaç saniye görünür") {
@@ -942,12 +943,12 @@ class SettingsActivity : PageActivity() {
                 val v = Gun.OPTIONS[i].first
                 if (v == Db.dayStart) return@choose
                 // gün sınırını değiştirmek o anki günlük hakkı yenileyebilir: gevşetme kapısı gibi bekletir
-                looseConfirm("Gün başlangıcı değişsin mi?", "Günlük haklar, Bugün'ün işleri, Ahiret Yolu kayıtları ve kilitler ${Gun.label(v).lowercase(Locale("tr"))} yenilenecek.") {
+                looseConfirm("Gün başlangıcı değişsin mi?", "Günlük haklar, Bugün'ün işleri, Ahiret Yolum kayıtları ve kilitler ${Gun.label(v).lowercase(Locale("tr"))} yenilenecek.") {
                     Db.dayStart = v; FocusService.poke(); dayRow.text = "Yeni gün: ${Gun.label()}  ›"
                 }
             }
         }
-        note("Günlük haklar, görevler, Ahiret Yolu ve kilitler bu saatte yenilenir. Geç yatanlar için gece 03:00 ya da imsak uygun olur.")
+        note("Günlük haklar, görevler, Ahiret Yolum ve kilitler bu saatte yenilenir. Geç yatanlar için gece 03:00 ya da imsak uygun olur.")
         action("Modlar  ›") { startActivity(Intent(this, ModesActivity::class.java)) }
         note("Her modda hangi uygulamalar engelli ya da bekletmeli. Bunları ana ekrandan elle başlatırsın; günün saatlerini akıllı plan belirler.")
         navRowAction("Ben Medyacıyım", Medya.durum()) { Medya.sor(this) { recreate() } }
@@ -1420,7 +1421,7 @@ class SettingsActivity : PageActivity() {
         note("Namaz, Kur'an ve günlük amellerin takibi: sana göre kurulan ve onayınla yavaş yavaş artan plan. Her parça ayrı açılıp kapanır; veriler yalnızca bu telefonda kalır.")
         toggle("Ahiret Yolum modu", Db.featYol) { Db.featYol = it; Yol.scheduleEzan(this) }
         navRowAction("Sayfa görünümü: " + if (Avlu.acik) "Yol ve bahçe" else "Klasik", "Kayıtların ikisinde de aynı; istediğin zaman değiştir") { choose("Sayfa görünümü", listOf("Yol ve bahçe", "Klasik (liste)")) { w -> Db.setFlag("yolKlasik", w == 1); recreate() } }
-        navRowAction("Planı yeniden kur", if (Ahiret.done) "Birkaç soruyla sana göre plan" else "Henüz kurulmadı: birkaç soruyla başla") { startActivity(Intent(this, AhiretActivity::class.java)) }
+        navRowAction(if (Ahiret.done) "Planı yeniden kur" else "Planı kur", if (Ahiret.done) "Birkaç soruyla sana göre plan" else "Henüz kurulmadı: birkaç soruyla başla") { startActivity(Intent(this, AhiretActivity::class.java)) }
 
         section("Bahçe")
         note("Ahiret Yolum'da yaptığın her amel bahçeyi büyütür. Bir iki gün ara verince yalnız çiçekler kapanır; ara uzarsa bahçe yavaşça geri çekilir, dönünce toparlanır.")
@@ -1504,7 +1505,7 @@ class SettingsActivity : PageActivity() {
         if (p.length < 6) toast("En az 6 karakter olsun") else ask("Aynı parolayı bir daha yaz", "") { q -> if (p != q) toast("İkisi aynı değil") else Thread { Ozel.parolaKoy(p); runOnUiThread { toast("Bundan sonraki yedeklerde kilitli"); recreate() } }.start() } }
 
     private fun backupPage() {
-        title("Yedekleme")
+        title("Yedekleme", "yedek")
         note("Yedek tek bir .zip dosyasıdır: ayarlar, tema ve renkler, modlar ve takvim, görevler, panolar, favoriler, Ahiret Yolum kayıtları, kaza, muhasebeler, akıllı plan ve 60 günlük kullanım ritmi. Geri yükleyince her şey kaldığı yerden devam eder.")
         backupInfo = note(Backup.lastText())
 

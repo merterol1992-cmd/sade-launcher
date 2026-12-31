@@ -264,8 +264,8 @@ Gerekli işaretli, ama {0} sayıldığı için girerken "Ne için açıyorsun?" 
 Gerekli işaretli, ama yalnız iş/ders saatinde; şu an o saat değil.	Marked essential, but only during work/study hours; it isn't that time now.
 Kendini sosyal medya diye tanıtıyor, emin değilim: sen cevaplayana kadar yalnız bekletmeli. Kategori'den "Diğer" dersen serbest olur.	It calls itself social media and I'm not sure: until you answer, it only makes you wait. Choose "Other" under Category to free it.
 Sessizlik/Sohbet: dikkat dağıtıcılar kapalı.	Silence/Lecture: distractions are closed.
-Ahiret Yolu kilidi: önce {0}	Akhirah Path lock: first {0}
-Ahiret Yolu kilidi: önce	Akhirah Path lock: first
+Ahiret Yolum kilidi: önce {0}	Akhirah Path lock: first {0}
+Ahiret Yolum kilidi: önce	Akhirah Path lock: first
 Görev kilidi: bugün {0} iş kaldı.	Task lock: tasks left today: {0}.
 Görev kilidi: bugünün işleri bitti.	Task lock: today's tasks are done.
 senin {0} dk	yours {0} min

@@ -35,7 +35,7 @@ object Koc {
         "gunDua" to "Günün duası (Peygamberimizin dualarından)", "sunGun" to "Haftanın sünneti (her sabah)",
         "duaHatir" to "Dua: üç gündür dua işaretlenmediyse",
         "hzGun" to "Gün içinde: kalbin nasıl?", "hzAksam" to "Yatsıdan sonra: yarın için ne hazırladın?", "hzHedef" to "Bu yılki hedefim: seçtiğin namazdan sonra bir hatırlatma",
-        "ybKilit" to "Ahiret Yolu kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı",
+        "ybKilit" to "Ahiret Yolum kilidi: bekleyen iş (öğleden sonra)", "reels" to "Kısa video: günlük sayı",
         "risk" to "Zor saatin yaklaşırken önceden hatırlatma", "basari" to "Başarılar: rozet ve tebrik",
         "soon" to "Vakte az kala dikkat dağıtıcıdaysan", "kildin" to "Kıldın mı? (vakit girdikten bir süre sonra)",
         "serbest" to "Serbest modda: geçen süre, 20 dk'da bir hatırlatma, sabah özeti", "uyku" to "Uyku: 20 dk kala ve uyku başlarken",
@@ -55,11 +55,11 @@ object Koc {
     fun kapanis(m: Int, st: Int = storyMin(), yeniGun: Int = Gun.startMin()): Boolean { val b = st - 60; return Math.floorMod(m - b, 1440) < Math.floorMod(yeniGun - b, 1440).coerceAtMost(12 * 60) }
     /** Telefon kullanımı uyarıları için günlük sınır; SINIRSIZ = sınır yok */
     val maxPerDay: Int get() = Db.flagInt("kocMax").let { if (it <= 0) SINIRSIZ else it }
-    /** Ahiret Yolu bildirimleri (dua, sünnet, hedef, mübarek gün…) için ayrı sınır */
+    /** Ahiret Yolum bildirimleri (dua, sünnet, hedef, mübarek gün…) için ayrı sınır */
     val maxYol: Int get() = Db.flagInt("kocMaxY").let { if (it <= 0) SINIRSIZ else it }
     const val SINIRSIZ = 999
 
-    val PRESETS = listOf("Az: yalnızca namaz ve sabah", "Dengeli: günde en çok 8 kullanım, 10 Ahiret Yolu", "Sınırsız: hepsi gelsin")
+    val PRESETS = listOf("Az: yalnızca namaz ve sabah", "Dengeli: günde en çok 8 kullanım, 10 Ahiret Yolum", "Sınırsız: hepsi gelsin")
     private val ESSENTIAL = setOf("hikaye", "soon", "kildin", "morning", "tesbih", "cuma", "mubarek")
 
     /** Hazır bildirim düzeyi: 0 az · 1 dengeli · 2 sınırsız (namaz hatırlatmaları her düzeyde gelir) */
@@ -74,9 +74,9 @@ object Koc {
     }
     /** Şu anki düzey: 0 az · 1 dengeli · 2 sınırsız · -1 özel (sınırlar elle değişmiş) */
     fun level(): Int = when { maxPerDay == 3 && maxYol == 3 -> 0; maxPerDay == 8 && maxYol == 10 -> 1; maxPerDay >= SINIRSIZ && maxYol >= SINIRSIZ -> 2; else -> -1 }
-    /** Ahiret Yolu türleri: kullanım uyarılarından ayrı sayılır */
+    /** Ahiret Yolum türleri: kullanım uyarılarından ayrı sayılır */
     private val YOL_TYPES = listOf("ybKilit", "hzGun", "hzAksam", "hzHedef", "duaHatir", "ogut", "mubarek", "orucH", "infak", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih", "cuma", "morning", "evening")
-    /** Yol ve bahçe görünümünde Ahiret Yolu bildirimleri günde en çok üç; bunların yerini sabah, gün içi ve yatsı sorusu alır */
+    /** Yol ve bahçe görünümünde Ahiret Yolum bildirimleri günde en çok üç; bunların yerini sabah, gün içi ve yatsı sorusu alır */
     private val SUSAN = listOf("duaHatir", "ogut", "duaEzan", "duaCuma", "duaGece", "gunDua", "sunGun", "tesbih")
     private val YENI = listOf("hzGun", "hzAksam", "hzHedef")
     fun yolTurleri(): List<String> = if (Avlu.acik) listOf("morning", "hzGun", "hzHedef", "hzAksam", "mubarek", "orucH", "infak", "ybKilit") else listOf("morning", "gunDua", "sunGun", "duaEzan", "duaCuma", "duaGece", "duaHatir", "ogut", "mubarek", "orucH", "infak", "ybKilit")
@@ -125,7 +125,7 @@ object Koc {
         if (mutedToday || Db.silenceActive) return false
         if (important) return true // namaz hatırlatıcıları kendi ayarına bağlı, günlük sınıra takılmaz
         if (!enabled) return false
-        // iki grup ayrı sayılır ve ayrı aralıklanır: Ahiret Yolu / telefon kullanımı
+        // iki grup ayrı sayılır ve ayrı aralıklanır: Ahiret Yolum / telefon kullanımı
         val y = isYol(key)
         if (Db.flagInt(if (y) "kocCountY" else "kocCount") >= (if (y) maxYol else maxPerDay)) return false
         if (y && Avlu.acik && !key.startsWith("ybKilit") && Db.flagInt("kocCountY") >= 3) return false
@@ -359,7 +359,7 @@ object Koc {
             if (send(ctx, "tesbih$kat", false, "Tesbihat", if (dava) "Namazdan sonra 33 sübhânallah, 33 elhamdülillah, 33 Allahu ekber. Üç dakika daha." else "Namazın huzurunu birkaç dakika daha koru.")) return
         }
 
-        // ---- Ahiret Yolu kilidi: öğleden sonra hâlâ bekleyen iş
+        // ---- Ahiret Yolum kilidi: öğleden sonra hâlâ bekleyen iş
         if (dava && min in 13 * 60 until 17 * 60 && !fired("ybKilit")) {
             val open = runCatching { YolBugun.openLocks(ctx) }.getOrDefault(emptyList())
             if (open.isNotEmpty() && send(ctx, "ybKilit", false, "Önce: " + open.joinToString { YolBugun.name(it.k) },
@@ -565,7 +565,7 @@ object Koc {
         TYPES.firstOrNull { key.startsWith(it.first) }?.let { if (!typeOn(it.first)) { markFired(key); return false } }
         if (!canSend(important, key) || !Reminders.canNotify(ctx)) return false
         val nm = channel(ctx)
-        // iki bildirim yuvası (Ahiret Yolu / telefon kullanımı) ayrı istek koduyla: yoksa biri ötekinin hedefini ezer
+        // iki bildirim yuvası (Ahiret Yolum / telefon kullanımı) ayrı istek koduyla: yoksa biri ötekinin hedefini ezer
         val content = PendingIntent.getActivity(
             ctx, if (isYol(key)) 81 else 79, (open ?: route(ctx, key)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

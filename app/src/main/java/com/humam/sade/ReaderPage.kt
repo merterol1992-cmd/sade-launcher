@@ -370,7 +370,7 @@ class ReaderPage(private val a: Activity, private val quran: Boolean) {
 
     fun refresh() {
         if (quran && !entered) {
-            // dışarıdan belirli bir yere gidiliyorsa (ezber, Ahiret Yolu) seçim ekranı atlanır
+            // dışarıdan belirli bir yere gidiliyorsa (ezber, Ahiret Yolum) seçim ekranı atlanır
             if (jumpTo >= 0 || QuranText.jumpTo >= 0 || QuranText.openMode >= 0) entered = true
             else { if (!Quran.ready) Thread { Quran.load(a); ui.post { if (!entered) startScreen() } }.start(); startScreen(); return }
         }

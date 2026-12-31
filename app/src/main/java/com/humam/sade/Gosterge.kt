@@ -46,7 +46,7 @@ object Gosterge {
         Tip("bekleme", "Bekleme ekranı", "Bekleme ve plan", true),
         Tip("esnetme", "Esnetmeler", "Bekleme ve plan", true),
         Tip("niyet", "Niyetler ve iş uygulamaları", "Bekleme ve plan", false),
-        Tip("yol", "Ahiret Yolum istikrarı", "Ahiret Yolu", true),
+        Tip("yol", "Ahiret Yolum istikrarı", "Ahiret Yolum", true),
         Tip("ogrenme", "Öğrenme", "Öğrenme", true),
         Tip("kartlar", "Bugünkü kartlar", "Öğrenme", true, false))
     fun tip(id: String) = TIPS.firstOrNull { it.id == id }

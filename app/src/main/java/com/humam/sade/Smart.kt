@@ -246,7 +246,7 @@ object Smart {
     fun dur(m: Int) = if (m >= 60) "${m / 60} sa ${m % 60} dk" else "$m dk"
     private fun name(ctx: Context, p: String) = Apps.labelOf(ctx, p)
 
-    /** Son 7 günün davranış kayıtları: kısa video, iş/ders bahanesi, Ahiret Yolu kilidi */
+    /** Son 7 günün davranış kayıtları: kısa video, iş/ders bahanesi, Ahiret Yolum kilidi */
     class Signals(val reels: Int, val reelsWork: Int, val reelsFocus: Int, val kicks: Int, val top: Pair<String, Int>?,
                   val workMin: Int, val ybOk: Int, val ybMiss: Int, val ybMan: Int) {
         val reelsOff get() = reelsWork + reelsFocus
@@ -265,8 +265,8 @@ object Smart {
         s.top?.let { (pkg, n) -> if (pkg in p.needed && n >= 50) f += Finding("Gerekli ama kısa videoya kayıyor: ${name(ctx, pkg)}",
             "İş için gerekli dedin; bu hafta içinde $n kısa video izlendi. İş için açtığında bekleme ekranında \"iş/ders\" seç ki kısa videoya geçince uyarı gelsin.", 1) }
         if (s.workMin >= 600 && s.reelsWork >= 10) f += Finding("İş/ders bahanesi", "Bu hafta iş/ders oturumlarında ${dur(s.workMin)}; bunların içinde ${s.reelsWork} kısa video. \"İş/ders\" seçeneği bir kaçış kapısına dönüşüyor olabilir.", 2)
-        if (s.ybMiss >= 3) f += Finding("Ahiret Yolu kilidi tutmuyor", "Son 7 günde ${s.ybMiss} kez kilitli iş gün bitmeden yapılmadı. Daha az iş ya da \"saate kadar\" kilit daha gerçekçi olabilir.", 1)
-        else if (s.ybOk >= 5) f += Finding("Ahiret Yolu kilidi tuttu", "Bu hafta ${s.ybOk} kilitli işin tamamı sosyal medyadan önce yapıldı.", 0)
+        if (s.ybMiss >= 3) f += Finding("Ahiret Yolum kilidi tutmuyor", "Son 7 günde ${s.ybMiss} kez kilitli iş gün bitmeden yapılmadı. Daha az iş ya da \"saate kadar\" kilit daha gerçekçi olabilir.", 1)
+        else if (s.ybOk >= 5) f += Finding("Ahiret Yolum kilidi tuttu", "Bu hafta ${s.ybOk} kilitli işin tamamı sosyal medyadan önce yapıldı.", 0)
         // bekleme ekranının uygulama uygulama etkisi
         Apps.cache.map { it.pkg }.distinct().filter { Auto.kindOf(it) in Plan.KINDS }.map { it to Etki.of(it) }.filter { it.second.n >= 20 }.sortedByDescending { it.second.n }.take(6).let { l ->
             l.firstOrNull { Etki.useless(it.second) }?.let { (pkg, o) -> f += Finding("Bekleme burada durdurmuyor: ${name(ctx, pkg)}",
@@ -610,7 +610,7 @@ object Smart {
         if (ra != rb) out.put("Kısa video: odakta uyarıdan sonra $ra → $rb videoda uygulama kapanır.")
         val s = signals()
         if (s.reels > 0) out.put("Bu hafta ${s.reels} kısa video" + (if (s.reelsOff > 0) ", ${s.reelsOff} tanesi odakta/iş sırasında" else "") + ".")
-        if (s.ybOk + s.ybMiss > 0) out.put("Ahiret Yolu kilidi: ${s.ybOk} tuttu, ${s.ybMiss} kaçtı.")
+        if (s.ybOk + s.ybMiss > 0) out.put("Ahiret Yolum kilidi: ${s.ybOk} tuttu, ${s.ybMiss} kaçtı.")
         // ek süreler (hak dolunca / plan engelinde)
         val ext = Plan.loosens(7).filter { it.from == "Hak/engel" }
         if (ext.isNotEmpty()) {
@@ -973,7 +973,7 @@ object Smart {
     private val TRIGGER_TIP = listOf(
         "Can sıkıntısı için hazır bir yedek belirle: bir sayfa Kur'an, kısa bir yürüyüş, bir kitap. Bekleme ekranında \"Boş vakit\" seçince önce bunlar önerilir.",
         "Yorgunken açılan ekran dinlendirmez; 10 dakika göz kapamak ya da abdest tazelemek daha çok dinlendirir.",
-        "Yalnız hissettiğinde ekran yerine bir kardeşini ara. Ahiret Yolu'ndaki hal hatır listesi tam bunun için.",
+        "Yalnız hissettiğinde ekran yerine bir kardeşini ara. Ahiret Yolum'daki hal hatır listesi tam bunun için.",
         "Seni bildirimler çekiyorsa, öncelikli olmayanları bekletmek yeterli: Ayarlar › Bildirimler.",
         "Farkında olmadan açıyorsan bekleme ekranı tam sana göre: her açılışta bir an durdurur. Dikkat dağıtıcıları ana ekrandan kaldırmak da işe yarar.",
         "İş için açıp takılıyorsan bekleme ekranında \"iş/ders\" seç: kısa videoya geçince uyarır, sürerse kapatır.")

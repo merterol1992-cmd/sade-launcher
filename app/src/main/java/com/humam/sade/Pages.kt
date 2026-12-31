@@ -175,7 +175,7 @@ class TasksPage(private val a: Activity) {
         // bölümler kişinin sırasıyla (basılı tut › sırala)
         val sections = linkedMapOf<String, () -> Unit>(
             "today" to {
-                // bugünün işleri (açılır-kapanır); Ahiret Yolu'ndan alınan işler de burada
+                // bugünün işleri (açılır-kapanır); Ahiret Yolum'dan alınan işler de burada
                 val todays = Goals.today()
                 val picks = if (Db.featYol) runCatching { Yol.init(a); YolBugun.picks() }.getOrDefault(emptyList()) else emptyList()
                 val todayCol = Db.flag("todayCollapsed")
@@ -198,7 +198,7 @@ class TasksPage(private val a: Activity) {
                     } else {
                         for (t in todays.filter { !it.done } + todays.filter { it.done }) tcard.addView(taskRow(t, Goals.groupOf(t)))
                     }
-                    tcard.addView(a.label("+  Ekle" + if (Db.featYol) "  ·  Ahiret Yolu'ndan seç" else "", 14f, Look.accent).apply {
+                    tcard.addView(a.label("+  Ekle" + if (Db.featYol) "  ·  Ahiret Yolum'dan seç" else "", 14f, Look.accent).apply {
                         setPadding(0, a.dp(10), 0, a.dp(8))
                         setOnClickListener { addTodayMenu() }
                     })
@@ -612,12 +612,12 @@ class TasksPage(private val a: Activity) {
 
     private fun addTodayMenu() {
         if (!Db.featYol) { addTodayTask(); return }
-        a.choose("Bugüne ekle", listOf("Yeni iş yaz", "Ahiret Yolu'ndan seç")) { w ->
+        a.choose("Bugüne ekle", listOf("Yeni iş yaz", "Ahiret Yolum'dan seç")) { w ->
             if (w == 0) addTodayTask() else YolBugun.pickFlow(a) { refresh() }
         }
     }
 
-    /** Ahiret Yolu'ndan gelen iş satırı: tamamlanma kendiliğinden, kilit yanında yazar */
+    /** Ahiret Yolum'dan gelen iş satırı: tamamlanma kendiliğinden, kilit yanında yazar */
     private fun pickRow(p: YolBugun.Pick): View {
         val done = YolBugun.done(p.k)
         val open = {
@@ -641,7 +641,7 @@ class TasksPage(private val a: Activity) {
                 addView(a.label(YolBugun.name(p.k), 17f, if (done) Look.dim else Look.fg).apply {
                     if (done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
                 })
-                addView(a.label("Ahiret Yolu · " + YolBugun.lockText(p), 12f, Look.dim))
+                addView(a.label("Ahiret Yolum · " + YolBugun.lockText(p), 12f, Look.dim))
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             if (!done && YolBugun.lockActive(p)) addView(a.label("kilit", 12f, Look.accent).apply { setPadding(a.dp(10), 0, 0, 0) })
         }

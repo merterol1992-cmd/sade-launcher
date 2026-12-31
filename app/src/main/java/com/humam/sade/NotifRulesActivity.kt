@@ -8,7 +8,7 @@ import android.widget.LinearLayout
 class NotifRulesActivity : PageActivity() {
     private lateinit var body: LinearLayout
 
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); title("Bildirim düzeni"); body = box() }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); title("Bildirim düzeni", "bildirim"); body = box() }
     override fun onResume() { super.onResume(); render() }
 
     private fun satir(ad: String, alt: String, f: () -> Unit) = body.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(54); setPadding(0, dp(7), 0, dp(7))

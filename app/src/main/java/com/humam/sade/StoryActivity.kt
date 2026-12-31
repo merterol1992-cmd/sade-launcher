@@ -145,7 +145,7 @@ class StoryActivity : BaseActivity() {
             }
         }
 
-        // 8 · Ahiret Yolu: planladıkların; yapılan ✓, yapılmayanı buradan işaretle
+        // 8 · Ahiret Yolum: planladıkların; yapılan ✓, yapılmayanı buradan işaretle
         if (Db.featYol) {
             class Item(val name: String, val done: () -> Boolean, val set: (Boolean) -> Unit, val detail: () -> String)
             fun num(key: String, goal: Int, unit: String) = Item("", { Yol.day(yk).optInt(key) >= goal }, { on ->

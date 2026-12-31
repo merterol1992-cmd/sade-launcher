@@ -124,6 +124,9 @@ object Look {
     var fg = Color.WHITE
     var gray = Color.rgb(138, 138, 138)
     var dim = Color.rgb(70, 70, 70)
+    /** [dim] çizgi ve süs rengidir; yazıda okunmaz. Yazı için griye yaklaştırılmış hâli */
+    val dimYazi: Int get() = blendRgb(dim, gray, .72f)
+    private fun blendRgb(a: Int, b: Int, k: Float) = Color.rgb((Color.red(a) + (Color.red(b) - Color.red(a)) * k).toInt(), (Color.green(a) + (Color.green(b) - Color.green(a)) * k).toInt(), (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k).toInt())
     var font: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
     var thin: Typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
     var scale = 1f
@@ -272,7 +275,7 @@ fun Context.label(s: String, size: Float, color: Int = Look.fg): TextView =
     MetinView(this).apply {
         text = s
         textSize = size * Look.scale
-        setTextColor(color)
+        setTextColor(if (color == Look.dim && s.length > 2) Look.dimYazi else color)
         typeface = Look.font
         // satırı doldur: Android varsayılanı satırları dengelemek için erken alta indiriyordu
         if (android.os.Build.VERSION.SDK_INT >= 23) breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE

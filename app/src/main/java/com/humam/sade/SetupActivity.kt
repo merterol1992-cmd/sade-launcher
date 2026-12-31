@@ -320,8 +320,8 @@ class SetupActivity : BaseActivity() {
         body.removeAllViews()
         body.alpha = 0f
         progress.removeAllViews()
-        val total = steps.size + 2
-        val pos = idx + 1
+        val total = steps.size
+        val pos = idx
         if (one == null) for (i in 0 until total) progress.addView(View(this).apply { setBackgroundColor(if (i <= pos) Look.accent else Look.dim) },
             LinearLayout.LayoutParams(0, M, 1f).apply { if (i < total - 1) rightMargin = dp(3) })
 

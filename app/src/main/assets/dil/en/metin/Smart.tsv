@@ -28,9 +28,9 @@ Gerekli ama kısa videoya kayıyor: {0}	Essential, but slipping into short video
 İş için gerekli dedin; bu hafta içinde {0} kısa video izlendi. İş için açtığında bekleme ekranında "iş/ders" seç ki kısa videoya geçince uyarı gelsin.	You said it's essential for work; {0} short video was watched in it this week. When you open it for work, choose "work/study" at the pause screen so you're warned when you move to short videos.|You said it's essential for work; {0} short videos were watched in it this week. When you open it for work, choose "work/study" at the pause screen so you're warned when you move to short videos.
 İş/ders bahanesi	The work/study excuse
 Bu hafta iş/ders oturumlarında {0}; bunların içinde {1} kısa video. "İş/ders" seçeneği bir kaçış kapısına dönüşüyor olabilir.	This week in work/study sessions: {0}, including {1} short videos. The "work/study" option may be turning into an escape route.
-Ahiret Yolu kilidi tutmuyor	The My Akhirah Path lock isn't holding
+Ahiret Yolum kilidi tutmuyor	The My Akhirah Path lock isn't holding
 Son 7 günde {0} kez kilitli iş gün bitmeden yapılmadı. Daha az iş ya da "saate kadar" kilit daha gerçekçi olabilir.	In the last 7 days a locked task wasn't done by the end of the day {0} times. Fewer tasks, or a lock "until a certain hour", may be more realistic.
-Ahiret Yolu kilidi tuttu	The My Akhirah Path lock held
+Ahiret Yolum kilidi tuttu	The My Akhirah Path lock held
 Bu hafta {0} kilitli işin tamamı sosyal medyadan önce yapıldı.	All {0} locked tasks this week were done before social media.
 Bekleme burada durdurmuyor: {0}	The pause doesn't stop you here: {0}
 Son iki haftada {0} kez bekleme ekranı geldi, yalnız {1} kez vazgeçtin. Beklemeyi uzatmıyorum; günlük süre koymak daha çok işe yarar.	In the last two weeks the pause screen came {0} times and you walked away only {1} times. I'm not making the pause longer; a daily limit works better.
@@ -127,7 +127,7 @@ Kademe {0} → {1}: geçen hafta zorlandın, bir adım geri çekildik. Bu başar
 Kısa video: odakta uyarıdan sonra {0} → {1} videoda uygulama kapanır.	Short videos: during focus, after the warning the app closes at {1} videos instead of {0}.
 Bu hafta {0} kısa video	{0} short video this week|{0} short videos this week
 , {0} tanesi odakta/iş sırasında	, {0} of them during focus/work
-Ahiret Yolu kilidi: {0} tuttu, {1} kaçtı.	My Akhirah Path lock: held {0}, missed {1}.
+Ahiret Yolum kilidi: {0} tuttu, {1} kaçtı.	My Akhirah Path lock: held {0}, missed {1}.
 Bu hafta {0} kez ek süre aldın (en çok {1}, {2} kez)	You took extra time {0} times this week (most: {1}, {2} times)
 ; {0} tanesi boş vakit için.	; {0} of them for free time.
 ; hepsi iş, ders ya da iletişim için.	; all for work, study or communication.
@@ -150,7 +150,7 @@ farkında olmadan açıyorum	I open it without noticing
 gerçekten iş için, sonra takılıyorum	really for work, then I get stuck
 Can sıkıntısı için hazır bir yedek belirle: bir sayfa Kur'an, kısa bir yürüyüş, bir kitap. Bekleme ekranında "Boş vakit" seçince önce bunlar önerilir.	Have something ready for boredom: a page of Qur'an, a short walk, a book. When you choose "Free time" at the pause screen, these are suggested first.
 Yorgunken açılan ekran dinlendirmez; 10 dakika göz kapamak ya da abdest tazelemek daha çok dinlendirir.	A screen opened when you're tired doesn't rest you; closing your eyes for 10 minutes or renewing your wudu rests you more.
-Yalnız hissettiğinde ekran yerine bir kardeşini ara. Ahiret Yolu'ndaki hal hatır listesi tam bunun için.	When you feel lonely, call a friend instead of turning to the screen. The keeping-in-touch list in My Akhirah Path is exactly for this.
+Yalnız hissettiğinde ekran yerine bir kardeşini ara. Ahiret Yolum'daki hal hatır listesi tam bunun için.	When you feel lonely, call a friend instead of turning to the screen. The keeping-in-touch list in My Akhirah Path is exactly for this.
 Seni bildirimler çekiyorsa, öncelikli olmayanları bekletmek yeterli: Ayarlar › Bildirimler.	If notifications pull you in, holding back the ones that aren't priority is enough: Settings › Notifications.
 Farkında olmadan açıyorsan bekleme ekranı tam sana göre: her açılışta bir an durdurur. Dikkat dağıtıcıları ana ekrandan kaldırmak da işe yarar.	If you open it without noticing, the pause screen is made for you: it stops you for a moment each time. Taking distractions off the home screen helps too.
 İş için açıp takılıyorsan bekleme ekranında "iş/ders" seç: kısa videoya geçince uyarır, sürerse kapatır.	If you open it for work and get stuck, choose "work/study" at the pause screen: it warns you when you move to short videos and closes if you carry on.

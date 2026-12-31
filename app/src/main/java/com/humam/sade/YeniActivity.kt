@@ -14,8 +14,22 @@ class YeniActivity : PageActivity() {
         fun aksam(saat: Int = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)): Boolean = saat >= 18 && Db.flag("setupDone") && Db.flag("tourSeen") &&
             !Db.flag("anketGitti") && !Db.flag("anketKapat") && Db.flagStr("anketSonra") != Db.today() && !Policy.isSleep(Policy.current().mode)
 
+        /** Bu sürümde gelenler; öncekiler kapalı durur */
+        val SON = listOf(
+            "Uygulamalar nerede?" to "Ana ekranda yukarı çek: uygulamalar, klasörler ve kişi arama. Aşağı çek: bildirimler. Yeni kuranlar bunu ana ekranda yaparak öğrenir; sen de Ayarlar › Yardım › Ana ekranı öğren'den deneyebilirsin.",
+            "Gelişim haritası" to "Muhasebe'nin başında: odak, uyku, okuma gibi köşeler yaptıkça uzar. Kesikli çizgi önceki hâlin; yalnız kendinle kıyaslanırsın.",
+            "Muhasebe dört sekme" to "Özet, Telefon, Uygulamalar, Kendim. “Böyle giderse” bir yılda ne kadar vaktin gideceğini gösterir.",
+            "Akşam raporu kısaldı" to "Bir sayı, birkaç cümle. Ayrıntı isteyene “Muhasebeye bak”.",
+            "Görevler sekmeli" to "Özet'te her şey, sekmelerde tek tek gruplar. Eski kart görünümü sayfanın altındaki “Görünüm” satırında.",
+            "Görevin durumu" to "Aradın, haber bekliyorsun: işe basılı tut, “Durum yaz” de. Günü gelince iş geri gelir.",
+            "Yapılanlar" to "Biten işler gün sonunda ayrı sayfaya geçer, silinmez.",
+            "Arayacakların" to "Kişiye saat ver; vakti gelince “Ara” düğmesiyle hatırlatır.",
+            "Görev kilidi artık senin seçimin" to "Bugün'e iş eklemek uygulama kapatmaz. İstersen tek bir işe “Bu bitmeden açılmasın” dersin.",
+            "Kurulum baştan açılmaz" to "Telefon yeniden başlayınca ya da güç tasarrufundan sonra yalnız kapanan izin sorulur.",
+            "Yazılar okunaklı, anlatımlar yeni" to "Silik açıklamalar belirginleşti. Bildirimler, PIN ve yedekleme sayfalarına da “?” geldi.")
+
         val NOTLAR = listOf(
-            "Kalbine göre sayfalar sadeleşti" to "Her ekranda tek şey var, yana kaydırınca sıradaki. İyi hâller de eklendi: huzurlu, sevinçli, umutlu.",
+            "Kalbine göre sayfalar sadeleşti" to "Her ekranda tek şey var, dokununca sıradaki. İyi hâller de eklendi: huzurlu, sevinçli, umutlu.",
             "Bildirimler toplanıyor" to "Alışveriş, sosyal medya, video, oyun, haber ve e-posta namazlardan sonra tek satırda gelir; mesaj ve banka hemen. Açmak için: Ayarlar › Bildirimler.",
             "Ay hicrî güne göre" to "Ahiret Yolum'da ay akşamla belirir: ay başında hilal, ortasında dolunay, son iki gecesinde görünmez. Bahçe de sadeleşti.",
             "Vakit kilit ekranında" to "Sıradaki vakit ve kalan süre bildirimlerde sessizce durabilir. Açmak için: Ayarlar › Namaz.",
@@ -40,7 +54,6 @@ class YeniActivity : PageActivity() {
             "Yedekleme" to "Eski kurulumların yedeği silinmez, telefondaki yedekler listelenir. İstersen özel yazıların yedekte parolayla kilitlenir.",
             "Veli sayfası" to "PIN'le girilir: uygulamayı kapat, süre koy, uyku saatini ve günleri değiştir, tek seferde kaydet. Bir uygulama için verilen PIN artık başka ayarları açmaz.",
             "Yeni bekleme ekranı" to "Üç adım: dur, niyet et, süre seç.",
-            "Muhasebe tek ekranda" to "Gün, hafta, ay grafikleri; Reels sayın ve süren; istediğin kutucuğu gizle.",
             "Kartlar" to "Eşleştirme ve şıklı oyun, yeni hazır desteler, bilemediklerini tur sonunda çalışma.",
             "Kitap, pano, dua" to "Tam ekran okuma, kaldığın yerden devam, yeni silgi, dua defterinde yazma yardımı.",
             "Mazeretli gün" to "Hastalık, yolculuk gibi günler eksik sayılmaz.")
@@ -67,10 +80,15 @@ class YeniActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title("Yenilikler")
-        NOTLAR.forEach { (b, m) ->
-            col.addView(label(b, 17f).apply { setPadding(0, dp(14), 0, dp(2)) })
-            col.addView(label(m, 14f, Look.gray).apply { setLineSpacing(0f, 1.2f) })
+        fun yaz(k: LinearLayout, l: List<Pair<String, String>>) = l.forEach { (b, m) ->
+            k.addView(label(b, 17f).apply { setPadding(0, dp(14), 0, dp(2)) })
+            k.addView(label(m, 14f, Look.gray).apply { setLineSpacing(0f, 1.2f) })
         }
+        yaz(col, SON)
+        val eski = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE }
+        lateinit var ac: TextView
+        ac = action("Önceki yenilikler  ›", 15f, Look.accent) { if (eski.childCount == 0) yaz(eski, NOTLAR); eski.visibility = android.view.View.VISIBLE; ac.visibility = android.view.View.GONE }
+        col.addView(eski)
         action("Nasıl kullanılır? Hareketli anlatım  ›", 15f, Look.accent) { AnlatimActivity.open(this, null) }
 
         section("Kısa anket")

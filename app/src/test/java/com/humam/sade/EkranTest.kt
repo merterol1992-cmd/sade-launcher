@@ -330,6 +330,7 @@ class EkranTest : DbTestBase() {
     }
 
     private fun prepare() {
+        Db.setFlag("evDers", true)
         Db.theme = 6
         Kart.resetForTest(); Kart.addReady("arapca")
         Db.setFlagStr("readerBooks", JSONArray().put(JSONObject().put("u", "/x/a.epub").put("t", "epub").put("n", "İhyâ").put("at", 1)).toString())
@@ -551,6 +552,20 @@ class EkranTest : DbTestBase() {
             bas("Serbest saatlerin"); assertTrue(texts(d).contains("Akşamleyin")); bas("Akşamleyin"); ileri(); bekle(); assertTrue(texts(d).contains("Kaydet")); assertEquals("kaydetmeden değişmez", 12, Smart.profile.windows); bas("Kaydet"); idle(500); assertEquals(4, Smart.profile.windows); assertFalse("serbest" in Db.flagStr("planOto").split(',')); assertTrue("mola" in Db.flagStr("planOto").split(','))
         } finally { alan.set(Apps, old); Db.setFlagStr("smartPlan", ""); Db.setFlagStr("smartProfile", ""); Db.setFlagStr("planOto", ""); Db.setFlagStr("planBas", ""); Db.setFlagStr("uykuAl", ""); KisaHak.hak = 0; Db.modes.removeAll { Smart.isPlanMode(it.id) }; Db.schedule.clear(); Db.saveModes(); Db.saveSchedule() }
     }
+
+    /** Yeni kuranın ilk dersi: gerçek hareketlerle beş adım; "Yukarı çek" satırı beş açılıştan sonra kalkar */
+    @Test fun ilkDers() {
+        prepare(); val sd = Db.flag("setupDone"); val ts = Db.flag("tourSeen"); Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlagInt("cekN", 0); IlkDers.bastan(); assertTrue(IlkDers.gerekli())
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(1200); val v = a.window.decorView
+        assertTrue(texts(v), texts(v).contains("Uygulamaların burada") && texts(v).contains("Uygulamalar için yukarı çek")); shot(a, "ders_1"); tasma(v)
+        fun hareket(g: String) { MainActivity::class.java.getDeclaredMethod("runGesture", String::class.java).apply { isAccessible = true }.invoke(a, g); idle(1500) }
+        hareket(Gestures.UP); assertEquals(1, Db.flagInt("cekN")); assertTrue(texts(v), texts(v).contains("Klasörler ve arama")); shot(a, "ders_2")
+        a.dersListe(false); idle(300); assertTrue(texts(v).contains("Bildirimlerin burada")); shot(a, "ders_3")
+        hareket(Gestures.DOWN); assertTrue(texts(v), texts(v).contains("Öteki sayfalar")); a.goLogical(MainActivity.P_TASKS); idle(900); assertTrue(texts(v), texts(v).contains("Boş yere basılı tut")); shot(a, "ders_5")
+        findText(v, "Anladım")!!.performClick(); idle(300); assertFalse(IlkDers.gerekli()); assertFalse(texts(v).contains("Boş yere basılı tut")); a.goLogical(MainActivity.P_HOME); idle(600); shot(a, "ders_son"); a.finish()
+        // yarıda "Geç"
+        IlkDers.bastan(); val b = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(800); findText(b.window.decorView, "Geç")!!.performClick(); idle(200); assertFalse(IlkDers.gerekli()); b.finish()
+        Db.setFlagInt("cekN", 5); assertFalse(IlkDers.ipucu()); Db.setFlagInt("cekN", 0); Db.setFlag("setupDone", sd); Db.setFlag("tourSeen", ts) }
 
     /** Hareketli anlatım: her kare her anında çizilir, metin ve düğme ekrana sığar */
     @Test fun anlatim() {

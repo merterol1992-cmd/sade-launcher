@@ -49,7 +49,6 @@ class Mode(var id: Int, var name: String) {
         if (friction.isNotEmpty()) parts += "${friction.size} bekletmeli"
         if (mute) parts += "bildirim beklet"
         if (dnd) parts += "rahatsız etme"
-        if (gray) parts += "gri"
         return if (parts.isEmpty()) "kısıt yok" else parts.joinToString(" · ")
     }
 
@@ -115,6 +114,10 @@ object Db {
         Dil.init(ctx)
         runCatching { Gecis.calis() }
         // yeni kuranlar yeni varsayılan düzenle başlar; kullananın sayfaları kendiliğinden değişmez ("Varsayılana dön" yeni düzeni getirir)
+        // ana ekran dersi yalnız yeni kurana kendiliğinden açılır
+        if (!flag("dersBak")) { setFlag("dersBak", true); if (flag("setupDone")) setFlag("evDers", true) }
+        // 1.4 anlatımları yenilendi: "?" bir kez daha görünür
+        if (!flag("yardim14")) { setFlag("yardim14", true); if (Yardim.kip == 0) runCatching { Yardim.sec(0) } }
         if (flagStr("duzen").isEmpty()) setFlagStr("duzen", if (flag("setupDone")) "eski" else "yeni")
     }
 

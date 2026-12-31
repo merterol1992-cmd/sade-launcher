@@ -123,7 +123,7 @@ class SmartActivity : BaseActivity() {
         body.removeAllViews()
         body.alpha = 0f
         backBtn.visibility = View.VISIBLE
-        nextBtn.visibility = View.VISIBLE
+        nextBtn.visibility = View.VISIBLE; geriBosluk(10)
         nextBtn.text = "İleri"
         backBtn.text = "Geri"
         nextBtn.setOnClickListener { if (nextBtn.isEnabled) { buzz(); go(idx + 1) } }
@@ -147,6 +147,8 @@ class SmartActivity : BaseActivity() {
     }
 
     private fun step(t: String) { stepTv.text = t.uppercase(java.util.Locale("tr")) }
+    /** Tek düğme kalınca sağında boşluk kalmaz */
+    private fun geriBosluk(d: Int) { (backBtn.layoutParams as? LinearLayout.LayoutParams)?.let { it.rightMargin = dp(d); backBtn.layoutParams = it } }
     private fun setNext(enabled: Boolean) { nextBtn.isEnabled = enabled; nextBtn.alpha = if (enabled) 1f else 0.35f }
 
     // ================================================================ kurulum sayfaları
@@ -884,7 +886,7 @@ class SmartActivity : BaseActivity() {
     private fun home() {
         val cur = Smart.current ?: run { startSetup(true); return }
         backBtn.text = "Kapat"; backBtn.setOnClickListener { finish() }
-        nextBtn.visibility = View.GONE
+        nextBtn.visibility = View.GONE; geriBosluk(0)
         body.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
             addView(pageTitle("Planım"), LinearLayout.LayoutParams(0, -2, 1f)); addView(yardim("plan")) })
         p("${Plan.week}. hafta · kademe ${cur.optInt("stage")} / 3 · şu an: ${Policy.current().mode.name}")
@@ -1059,7 +1061,7 @@ class SmartActivity : BaseActivity() {
         pages.clear(); pages += page; idx = 0
         render()
         backBtn.text = "Geri"; backBtn.setOnClickListener { showHome() }
-        nextBtn.visibility = View.GONE
+        nextBtn.visibility = View.GONE; geriBosluk(0)
         progress.removeAllViews()
     }
 

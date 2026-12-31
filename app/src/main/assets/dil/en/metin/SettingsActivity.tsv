@@ -129,7 +129,7 @@ Son 7 günde {0} bildirim geldi, günde yaklaşık {1}.	{0} notification came in
 Son 7 günde bildirim gelmedi.	No notifications came in the last 7 days.
 {0} / {1} tür açık	{0} / {1} kinds on
 · bu hafta {0}	· {0} this week
-Ahiret Yolu · günde en çok üç	My Akhirah Path · three a day at most
+Ahiret Yolum · günde en çok üç	My Akhirah Path · three a day at most
 Telefon kullanımı	Phone use
 Özet ve teşvik	Summary and encouragement
 Gelen mesajlar	Incoming messages
@@ -148,8 +148,8 @@ Bekleyen bildirimler  ›	Held notifications  ›
 Daha fazlası	More
 Günlük üst sınır	Daily maximum
 Namaz ve ezan bu sınıra takılmaz	Prayer and adhan don't count towards it
-Ahiret Yolu: {0}  ›	My Akhirah Path: {0}  ›
-Ahiret Yolu bildirimleri	My Akhirah Path notifications
+Ahiret Yolum: {0}  ›	My Akhirah Path: {0}  ›
+Ahiret Yolum bildirimleri	My Akhirah Path notifications
 Telefon kullanımı: {0}  ›	Phone use: {0}  ›
 Telefon kullanımı uyarıları	Phone use alerts
 Uygulama içi kısa uyarılar	Short in-app alerts
@@ -217,8 +217,8 @@ Gevşetmek için Ayarlar'a PIN ile gir	To loosen it, enter Settings with the PIN
 Gün eklemek ve hakkı artırmak yarın geçerli olacak	Adding days and raising the limit will take effect tomorrow
 Yeni gün: {0}  ›	New day: {0}  ›
 Gün başlangıcı değişsin mi?	Change the start of the day?
-Günlük haklar, Bugün'ün işleri, Ahiret Yolu kayıtları ve kilitler {0} yenilenecek.	Daily limits, today's tasks, My Akhirah Path records and locks will renew {0}.
-Günlük haklar, görevler, Ahiret Yolu ve kilitler bu saatte yenilenir. Geç yatanlar için gece 03:00 ya da imsak uygun olur.	Daily limits, tasks, My Akhirah Path and locks renew at this hour. If you go to bed late, 03:00 or imsak suits you.
+Günlük haklar, Bugün'ün işleri, Ahiret Yolum kayıtları ve kilitler {0} yenilenecek.	Daily limits, today's tasks, My Akhirah Path records and locks will renew {0}.
+Günlük haklar, görevler, Ahiret Yolum ve kilitler bu saatte yenilenir. Geç yatanlar için gece 03:00 ya da imsak uygun olur.	Daily limits, tasks, My Akhirah Path and locks renew at this hour. If you go to bed late, 03:00 or imsak suits you.
 Her modda hangi uygulamalar engelli ya da bekletmeli. Bunları ana ekrandan elle başlatırsın; günün saatlerini akıllı plan belirler.	Which apps are blocked or have a pause in each mode. You start these from the home screen; smart planning sets the hours of the day.
 Haftalık takvim  ›	Weekly schedule  ›
 Velinin takvimi: hangi gün ve saatte hangi mod.	The parent's schedule: which mode on which day and hour.
@@ -500,3 +500,6 @@ Bildirimlere bak  ›	View notifications  ›
 Biten işler gün sonunda Yapılanlar'a geçsin	Move finished tasks to Done at the end of the day
 Bugünün bütün işleri kilitlesin	All of today's tasks lock apps
 Açarsan Bugün'deki işlerin hepsi bitmeden sosyal medya, video ve oyun açılmaz. Kapalıyken yalnız senin kilitlediğin iş kapatır: işe basılı tut, “Bu bitmeden açılmasın” de.	When on, social media, video and games stay closed until everything in Today is done. When off, only a task you lock does this: long press it and choose “Keep closed until done”.
+Ana ekranı öğren	Learn the home screen
+Uygulamalar, bildirimler, sayfalar: adım adım dene	Apps, notifications, pages: try them step by step
+Hareketli kısa anlatımlar: ana ekran, pano, kartlar, bekleme ekranı…	Short animated guides: home screen, board, cards, waiting screen…

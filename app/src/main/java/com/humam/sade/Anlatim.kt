@@ -127,21 +127,36 @@ object Anlatim {
     }
 
     val KONULAR = listOf(
-        Konu("ana", "Ana ekran", "Kaydırmalar, arama, uygulama ayarı", listOf(
-            Kare("Yana kaydır", "Ahiret Yolum, Görevler, Bugün, Pano, Kur'an ve Kartlar yan yana sayfalardır. Alttaki noktalar nerede olduğunu gösterir.") {
+        Konu("ana", "Ana ekran", "Uygulamalar nerede, bildirimler nerede", listOf(
+            Kare("Yukarı çek: uygulamaların", "Ana ekranda parmağını yukarı çek; telefondaki bütün uygulamalar açılır. Kapatmak için listeyi aşağı çek ya da geri dön.") {
+                val k = ara(0.15f, 0.5f); yazi("09:24", 50f, 26f, 13f, orta = true, a = 1f - k)
+                kaydir(0f, mix(80f, 0f, k)) { kutu(8f, 14f, 84f, 78f, 6f); yazi("Uygulamalar", 14f, 26f, 7f, kalin = true); listOf("Ayarlar", "Bankam", "Haritalar", "Kamera").forEachIndexed { i, s -> yazi(s, 14f, 40f + i * 13f, 5.6f) } }
+                parmak(70f, mix(84f, 34f, k), 0f, 1f - ara(0.6f, 0.75f)) },
+            Kare("Klasörler", "Listenin üstünde klasörler var: İletişim, Banka, Alışveriş… Uygulamalar kendiliğinden ayrılır. Birine dokun ya da yana kaydır. Klasöre basılı tutunca adını ve yerini değiştirirsin.") {
+                val k = ara(0.45f, 0.6f); val ad = listOf("Tümü", "İletişim", "Banka"); ad.forEachIndexed { i, s -> dugme(s, 8f + i * 29f, 14f, 26f, 11f, if (k < .5f) i == 0 else i == 1) }
+                listOf("Ayarlar", "Bankam", "Kamera", "WhatsApp").forEachIndexed { i, s -> yazi(s, 12f, 42f + i * 14f, 6.4f, a = 1f - k) }; listOf("Telefon", "Mesajlar", "WhatsApp").forEachIndexed { i, s -> yazi(s, 12f, 42f + i * 14f, 6.4f, a = k) }
+                parmak(mix(70f, 50f, ara(0.1f, 0.38f)), mix(80f, 20f, ara(0.1f, 0.38f)), dokun(0.4f, 0.16f), 1f - ara(0.6f, 0.75f)) },
+            Kare("Yaz: uygulama, kişi, Google", "Kutuya birkaç harf yaz. Uygulamalar da rehberindeki kişiler de çıkar; kişiye dokununca ara, mesaj at ya da WhatsApp'tan yaz. Üstteki büyüteç de burayı açar.") {
+                kutu(8f, 12f, 84f, 14f, 5f, cizgi = mavi); val n = (ara(0.1f, 0.35f) * 3.99f).toInt(); yazi("ahm".take(n), 14f, 21f, 6.4f); val k = ara(0.38f, 0.52f)
+                yazi("KİŞİLER", 10f, 38f, 4f, gri, a = k); yazi("Ahmet Yılmaz", 10f, 48f, 6.6f, a = k); val m = ara(0.68f, 0.8f); listOf("Ara", "Mesaj", "WhatsApp").forEachIndexed { i, s -> dugme(s, 8f + i * 29f, 58f, 26f, 11f, i == 0, a = m) }; yazi("Google'da ara", 10f, 86f, 5.4f, mavi, a = k)
+                parmak(mix(74f, 40f, ara(0.45f, 0.6f)), mix(80f, 46f, ara(0.45f, 0.6f)), dokun(0.6f, 0.14f), ara(0.42f, 0.5f) * (1f - ara(0.74f, 0.84f))) },
+            Kare("Aşağı çek: bildirimlerin", "Ana ekranda parmağını aşağı çekince telefonun bildirim paneli iner. Açılmazsa ekranın en üst kenarından çek.") {
+                val k = ara(0.2f, 0.55f); yazi("09:24", 50f, 62f, 13f, orta = true, a = 1f - k * .7f); kirp(0f, 6f, 100f, 90f) { kaydir(0f, -70f * (1f - k)) { kutu(8f, 8f, 84f, 58f, 6f); listOf("WhatsApp · 2 mesaj", "Akşama 36 dk", "Kargon yola çıktı").forEachIndexed { i, s -> yazi(s, 15f, 23f + i * 16f, 5.4f, en = 70f) } } }
+                parmak(74f, mix(20f, 74f, k), 0f, 1f - ara(0.62f, 0.76f)) },
+            Kare("Yana kaydır: öteki sayfalar", "Ahiret Yolum, Görevler, Bugün, Pano, Kur'an ve Kartlar yan yana sayfalardır. Alttaki noktalar nerede olduğunu gösterir. Ana ekran tuşu seni geri getirir.") {
                 val k = ara(0.2f, 0.6f); kirp(8f, 8f, 84f, 74f) {
                     kaydir(-84f * k, 0f) { yazi("09:24", 50f, 34f, 15f, orta = true); yazi("Telefon", 50f, 52f, 6f, orta = true); yazi("Mesajlar", 50f, 62f, 6f, orta = true)
                         yazi("Görevler", 98f, 20f, 8f, kalin = true); for (i in 0..2) { satir(28f + i * 15f, listOf("Kermes afişi", "Veli toplantısı", "Kitap iadesi")[i], x = 98f, w = 76f) } } }
                 daire(46f, 90f, 1.4f, if (k < 0.5f) fg else gri); daire(54f, 90f, 1.4f, if (k < 0.5f) gri else fg)
                 parmak(mix(78f, 26f, k), 72f, 0f, 1f - ara(0.65f, 0.8f)) },
-            Kare("Yukarı ve aşağı kaydır", "Yukarı kaydırınca bütün uygulamalar açılır. Aşağı kaydırınca arama gelir: uygulama, kişi ve Google tek kutuda.") {
-                val k = ara(0.15f, 0.5f); yazi("09:24", 50f, 26f, 13f, orta = true, a = 1f - k)
-                kaydir(0f, mix(80f, 0f, k)) { kutu(8f, 14f, 84f, 78f, 6f); yazi("Uygulamalar", 14f, 26f, 7f, kalin = true); listOf("Ayarlar", "Bankam", "Haritalar", "Kamera").forEachIndexed { i, s -> yazi(s, 14f, 40f + i * 13f, 5.6f) } }
-                parmak(70f, mix(84f, 34f, k), 0f, 1f - ara(0.6f, 0.75f)) },
-            Kare("Uygulamaya basılı tut", "Günlük süresi, bildirimi ve neden açık ya da kapalı olduğu burada. İsim ve sıra da buradan değişir.") {
+            Kare("Uygulamaya basılı tut", "Favorilere eklemek, günlük süresi, bildirimi, klasörü ve neden açık ya da kapalı olduğu burada. Favoriler ana ekranda durur.") {
                 listOf("Telefon", "Instagram", "Takvim").forEachIndexed { i, s -> yazi(s, 14f, 22f + i * 13f, 7f, if (i == 1) fg else gri) }
                 val k = ara(0.4f, 0.6f); parmak(38f, 33f, ara(0.12f, 0.4f) * (1f - ara(0.55f, 0.65f)), 1f - k)
-                kaydir(0f, 50f * (1f - k)) { kutu(8f, 50f, 84f, 44f, 6f, a = k); listOf("Günlük limit: 30 dk", "Neden açık / kapalı?", "Bildirim: normal").forEachIndexed { i, s -> yazi(s, 15f, 63f + i * 11f, 5.2f, a = k) } } })),
+                kaydir(0f, 50f * (1f - k)) { kutu(8f, 50f, 84f, 44f, 6f, a = k); listOf("Favorilere ekle", "Günlük limit: 30 dk", "Neden açık / kapalı?").forEachIndexed { i, s -> yazi(s, 15f, 63f + i * 11f, 5.2f, a = k) } } },
+            Kare("Boş yere basılı tut: düzenle", "Ana ekranı sen kurarsın: uygulama, kitap, Kur'an, pano ya da kart ekle, sürükleyip yerleştir, istemediğini “−” ile çıkar. Sonunda “Bitti” de.") {
+                val k = ara(0.38f, 0.5f); val s = ara(0.6f, 0.82f); yazi("Bitti", 80f, 14f, 5f, mavi, orta = true, a = k); val ad = listOf("Kitap", "Kur'an", "Pano"); for (i in 0..2) { val x = when (i) { 0 -> mix(14f, 66f, s); 1 -> mix(40f, 14f, s); else -> mix(66f, 40f, s) }
+                    kutu(x, 40f, 20f, 20f, 5f, cizgi = if (i == 0 && k > .5f) mavi else Look.cardStroke); yazi(ad[i], x + 10f, 51.6f, 4.6f, orta = true); if (k > 0f) { daire(x + 19f, 41f, 3f, fg, k); yazi("−", x + 19f, 42.8f, 5f, Look.bg, orta = true, a = k) } }
+                parmak(if (s > 0f) mix(24f, 76f, s) else 50f, if (s > 0f) 52f else 78f, ara(0.1f, 0.36f) * (1f - ara(0.4f, 0.5f)), 1f - ara(0.88f, 0.95f)) })),
 
         Konu("bekleme", "Bekleme ekranı", "Dur, niyet et, süre seç", listOf(
             Kare("Önce dur", "Bekletmeli bir uygulamayı açınca bu ekran gelir. Halka nefesine eşlik eder; dokundukça zikir sayılır.") {
@@ -275,27 +290,46 @@ object Anlatim {
                 kaydir(0f, 40f * (1 - k)) { kutu(8f, 50f, 84f, 42f, 6f, a = k); listOf("Kart ekle", "Adını değiştir", "Arşivle").forEachIndexed { i, s -> yazi(s, 15f, 63f + i * 11f, 5.4f, a = k) } } })),
 
         Konu("gorev", "Görevler", "Bugünün işleri, gruplar, hatırlatma", listOf(
+            Kare("Özet ve sekmeler", "Özet'te bütün işlerin bir arada durur. Üstteki sekmeye dokununca yalnız o grubu görürsün: okul, ev, arayacakların. “+” yeni grup açar.") {
+                val k = ara(0.45f, 0.6f); listOf("Özet", "Okul", "Ev", "+").forEachIndexed { i, s -> dugme(s, 8f + i * 22f, 12f, if (i == 3) 12f else 20f, 11f, if (k < .5f) i == 0 else i == 1) }
+                listOf("Koli listesi", "Afişi bas", "Musluk tamiri").forEachIndexed { i, s -> satir(32f + i * 17f, s, listOf("Okul", "Dernek", "Ev")[i]); if (k > 0f) kutu(8f, 30f + i * 17f, 84f, 16f, 0f, Look.bg, 0, k) }
+                listOf("Koli listesi", "Depoyu düzenle").forEachIndexed { i, s -> if (k > .5f) satir(32f + i * 17f, s) }
+                parmak(mix(70f, 40f, ara(0.1f, 0.38f)), mix(84f, 19f, ara(0.1f, 0.38f)), dokun(0.4f, 0.16f), 1f - ara(0.6f, 0.75f)) },
             Kare("Bugüne ekle", "“+ Ekle”ye dokun, işi yaz. İstersen Ahiret Yolum'dan bir maddeyi de bugünün işi yaparsın. Bir iş bitmeden sosyal medya açılmasın istersen işe basılı tut, “Bu bitmeden açılmasın” de.") {
                 yazi("BUGÜN", 10f, 16f, 4.6f, mavi); val k = ara(0.45f, 0.65f); satir(22f, "Kur'an 2 sayfa", renk = mavi); kaydir(0f, -6f * (1 - k)) { if (k > 0f) { kutu(10f, 37f, 80f, 12f, a = k); yazi("Veli toplantısı", 15f, 44.7f, a = k) } }
                 val y = mix(46f, 60f, k); yazi("+  Ekle", 12f, y, 5.2f, mavi); parmak(mix(60f, 20f, ara(0.05f, 0.3f)), mix(84f, 45f, ara(0.05f, 0.3f)), dokun(0.32f, 0.14f), 1f - ara(0.5f, 0.65f)) },
-            Kare("Dokun: bitti", "Biten iş altına çizgi alıp aşağı iner. Yanlış dokunduysan yeniden dokun.") {
+            Kare("Dokun: bitti", "Biten işin üstü çizilir, gün sonunda “Yapılanlar”a geçer ve orada gün gün saklanır. Yanlış dokunduysan yeniden dokun.") {
                 satir(24f, "Kermes afişi"); satir(40f, "Kitap iadesi"); val k = ara(0.45f, 0.65f); cizgi(floatArrayOf(14f, 30f, 40f, 30f), gri, 0.8f, k); tik(80f, 30f, yesil, k); parmak(mix(70f, 40f, ara(0.1f, 0.4f)), mix(80f, 31f, ara(0.1f, 0.4f)), dokun(0.4f, 0.16f), 1f - ara(0.7f, 0.85f)) },
             Kare("Aradın, haber bekliyorsun", "İşe basılı tut, “Durum yaz” de. Ne olduğunu yaz, ne zaman dönüleceğini seç. Yanında küçük bir işaret kalır; dokununca durumu açılır. Günü gelince iş kendisi geri gelir.") {
                 satir(20f, "Belediyeyi ara"); val k = ara(0.45f, 0.65f); daire(83f, 26f, 3.4f, mavi, kalin = 0.7f); cizgi(floatArrayOf(83f, 26f, 83f, 24f), mavi, 0.7f); cizgi(floatArrayOf(83f, 26f, 84.6f, 26.8f), mavi, 0.7f); parmak(mix(60f, 83f, ara(0.1f, 0.38f)), mix(70f, 27f, ara(0.1f, 0.38f)), dokun(0.4f, 0.16f), 1f - ara(0.6f, 0.75f))
                 yazi("Bekliyor · Pazartesi", 15f, 42f, 5f, mavi, a = k); yazi("Aradım, evrak hazırlanıyor", 15f, 52f, 5f, a = k) },
-            Kare("Basılı tut: saat ve taşıma", "Saat verip kaç dakika önce haber geleceğini seçersin. Başka gruba taşımak, arşivlemek ve silmek de bu menüde.") {
+            Kare("Basılı tut: saat ve taşıma", "Saat verip kaç dakika önce haber geleceğini seçersin. Başka gruba taşımak, arşivlemek ve silmek de bu menüde. Aranacak kişiye de saat verilir; vakti gelince “Ara” düğmesiyle hatırlatır.") {
                 satir(14f, "Dernek toplantısı", if (t > 0.9f) "18:00" else "", renk = mavi); val k = ara(0.4f, 0.6f); parmak(40f, 20f, ara(0.1f, 0.38f) * (1 - k), 1f - k)
                 kaydir(0f, 40f * (1 - k)) { kutu(8f, 44f, 84f, 48f, 6f, a = k); listOf("Bugüne ekle", "Saat ve hatırlatma", "Başka gruba taşı").forEachIndexed { i, s -> yazi(s, 15f, 58f + i * 12f, 5.4f, if (i == 1 && t > 0.8f) mavi else fg, a = k) } } })),
 
-        Konu("bugun", "Bugün ve Muhasebe", "Bekleyen bildirimler, kullanımın", listOf(
+        Konu("bugun", "Bugün", "Bekleyen bildirimler, kullanımın", listOf(
             Kare("Bekletilen bildirimler", "Odak saatinde öncelikli olmayan bildirimler burada birikir. Dokununca açılır, × ile silinir.") {
                 yazi("BİLDİRİMLER", 10f, 16f, 4.6f, gri); listOf("Okul grubu · 12", "Alışveriş · 3", "Haberler · 7").forEachIndexed { i, s -> val k = ara(0.05f + i * 0.2f, 0.3f + i * 0.2f); kaydir(0f, -8f * (1 - k)) { kutu(10f, 22f + i * 17f, 80f, 14f, a = k); yazi(s, 16f, 31f + i * 17f, 5.2f, a = k); yazi("×", 83f, 31.3f + i * 17f, 6f, gri, orta = true, a = k) } } },
-            Kare("Vaktin nereye gitti", "Muhasebe dört sekme: Özet, Telefon, Uygulamalar, Kendim. Gün, hafta ya da ay seçilir. Bir çubuğa dokununca o gün açılır; önceki döneme göre azaldı mı, arttı mı yazar.") {
+            Kare("Muhasebe kartı", "Bugün telefonda ne kadar kaldığını ve kaç kez kilit açtığını yazar. Dokununca ayrıntısı açılır.") {
+                kutu(10f, 24f, 80f, 26f, 5f, cizgi = if (t > .5f) mavi else Look.cardStroke); yazi("Muhasebe  ›", 16f, 35f, 6f); yazi("Bugün 2 sa 10 dk", 16f, 44f, 5f, gri); val k = ara(0.55f, 0.75f)
+                if (k > 0f) { val v = listOf(.5f, .8f, .4f, .9f, .6f); v.forEachIndexed { i, h -> kutu(18f + i * 14f, 90f - 28f * h * k, 9f, 28f * h * k, 1.5f, if (i == 4) mavi else gri, 0) } }
+                parmak(mix(80f, 60f, ara(0.1f, 0.42f)), mix(84f, 38f, ara(0.1f, 0.42f)), dokun(0.44f, 0.16f), 1f - ara(0.6f, 0.75f)) },
+            Kare("Sayfayı kendine göre düzenle", "Sağ üstteki “Düzenle” ile bölümleri gizle, sırala ya da yeni gösterge ekle. Bölüme basılı tutmak da aynı menüyü açar.") {
+                yazi("Düzenle", 80f, 14f, 5f, mavi, orta = true); val k = ara(0.3f, 0.7f); satir(mix(22f, 38f, k), "☑  Muhasebe", "≡"); satir(54f, "☐  Seri", "≡"); satir(mix(38f, 22f, k), "☑  Bildirimler", "≡", cizgi = mavi); parmak(76f, mix(44f, 28f, k), 0f, 1f - ara(0.75f, 0.9f)) })),
+
+        Konu("muhasebe", "Muhasebe", "Vaktin nereye gitti, ne değişti", listOf(
+            Kare("Dört sekme", "Özet: harita, öneriler, toplam süren. Telefon: saatler ve günler. Uygulamalar: en çok neyi açtığın. Kendim: vazgeçtiklerin, öğrendiklerin. Üstten gün, hafta ya da ay seç.") {
+                val n = (t * 4.4f).toInt().coerceAtMost(3); listOf("Özet", "Telefon", "Uygulama", "Kendim").forEachIndexed { i, s -> yazi(s, 18f + i * 21.5f, 18f, 4.8f, if (i == n) fg else gri, orta = true); if (i == n) kutu(9f + i * 21.5f, 21f, 18f, .9f, .4f, mavi, 0) }
+                listOf("Gün", "Hafta", "Ay").forEachIndexed { i, s -> dugme(s, 10f + i * 22f, 28f, 20f, 9f, i == 0) }
+                kutu(10f, 44f, 80f, 44f, 5f); when (n) { 0 -> { yazi("2 sa 10 dk", 16f, 60f, 10f); yazi("Dünden 25 dk az", 16f, 72f, 5f, gri) }; 1 -> listOf(.3f, .6f, .9f, .5f, .7f).forEachIndexed { i, h -> kutu(18f + i * 14f, 84f - 32f * h, 8f, 32f * h, 1.5f, gri, 0) }
+                    2 -> listOf("WhatsApp" to "48 dk", "YouTube" to "31 dk", "Chrome" to "12 dk").forEachIndexed { i, (x, y) -> yazi(x, 16f, 57f + i * 11f, 5.2f); yazi(y, 80f, 57f + i * 11f, 4.6f, gri, orta = true) }; else -> { yazi("5 kez vazgeçtin", 16f, 60f, 6.4f); yazi("20 kart, 6 sayfa", 16f, 73f, 6.4f) } } },
+            Kare("Vaktin nereye gitti", "Telefon sekmesindeki çubuklardan birine dokununca o gün açılır; önceki döneme göre azaldı mı, arttı mı yazar.") {
                 val v = listOf(95, 210, 60, 130, 180, 240, 75); v.forEachIndexed { i, m -> val k = ara(0.03f + i * 0.05f, 0.25f + i * 0.05f); val h = 46f * m / 240 * k; val on = i == 5 && t > 0.7f
                     kutu(10f + i * 11.7f, 72f - h, 8f, h, 1.5f, if (on) mavi else gri, 0); yazi("${m / 60}:${"%02d".format(m % 60)}", 14f + i * 11.7f, 70f - h, 3.4f, if (on) mavi else gri, orta = true, a = k); yazi(listOf("P", "S", "Ç", "P", "C", "C", "P")[i], 14f + i * 11.7f, 78f, 3.8f, gri, orta = true) }
                 yazi("Cumartesi · 4 sa", 50f, 90f, 5.4f, orta = true, a = ara(0.72f, 0.85f)); parmak(72f, mix(92f, 52f, ara(0.4f, 0.64f)), dokun(0.65f, 0.14f), ara(0.38f, 0.45f) * (1f - ara(0.85f, 0.95f))) },
-            Kare("Sayfayı kendine göre düzenle", "Sağ üstteki “Düzenle” ile bölümleri gizle, sırala ya da yeni gösterge ekle. Bölüme basılı tutmak da aynı menüyü açar.") {
-                yazi("Düzenle", 80f, 14f, 5f, mavi, orta = true); val k = ara(0.3f, 0.7f); satir(mix(22f, 38f, k), "☑  Muhasebe", "≡"); satir(54f, "☐  Seri", "≡"); satir(mix(38f, 22f, k), "☑  Bildirimler", "≡", cizgi = mavi); parmak(76f, mix(44f, 28f, k), 0f, 1f - ara(0.75f, 0.9f)) })),
+            Kare("Akşam raporu", "Akşam “Günün nasıl geçti?” bildirimi gelir: bir sayı, birkaç cümle, en çok bir öneri. “Muhasebeye bak” o günün ayrıntısını açar.") {
+                yazi("BUGÜN TELEFONDA", 12f, 18f, 4.2f, mavi); yazi("2 sa 10 dk", 12f, 34f, 12f); val k = ara(0.2f, 0.35f); yazi("Dün bu saate göre 25 dk az.", 12f, 47f, 5.4f, a = k); yazi("En çok WhatsApp: 48 dk.", 12f, 56f, 5.4f, a = ara(0.3f, 0.45f)); yazi("Muhasebeye bak  ›", 12f, 76f, 5.8f, mavi, a = ara(0.4f, 0.55f))
+                parmak(mix(80f, 34f, ara(0.5f, 0.68f)), mix(92f, 75f, ara(0.5f, 0.68f)), dokun(0.7f, 0.14f), ara(0.48f, 0.55f)) })),
 
         Konu("gelisim", "Gelişim haritası", "Köşeler neden uzar, nasıl okunur", listOf(
             Kare("Yaptıkça köşe uzar", "Uygulama son 4 haftana bakar. Hedefin günde 5 sayfaysa ve hiç okumadıysan Okuma köşesi ortadadır; okudukça dışarı uzar, hedefini tutturunca en dışa varır.") {
@@ -320,5 +354,32 @@ object Anlatim {
                 parmak(mix(74f, 50f, ara(0.1f, 0.4f)), mix(92f, 73f, ara(0.1f, 0.4f)), dokun(0.4f, 0.16f), 1f - ara(0.6f, 0.75f)) },
             Kare("Yazıya basılı tut", "Kitapta bir cümleyi seç: favorilere ekle, kopyala ya da karta çevir; kart “Kitaplardan” destesinde seni bekler.") {
                 for (i in 0..5) { if (i == 2) kutu(12f, 34f, 76f * ara(0.35f, 0.65f), 7f, 1f, KartPage.soft(mavi, 90), 0); kutu(14f, 17f + i * 10f, 72f - (i % 3) * 7f, 1.8f, 0.9f, gri, 0, 0.8f) }
-                val k = ara(0.7f, 0.85f); dugme("Favorilere ekle", 8f, 78f, 31f, 11f, a = k); dugme("Kopyala", 41f, 78f, 22f, 11f, a = k); dugme("Karta çevir", 65f, 78f, 27f, 11f, a = k); parmak(mix(14f, 84f, ara(0.35f, 0.65f)), 40f, dokun(0.1f, 0.25f), 1f - k) })))
+                val k = ara(0.7f, 0.85f); dugme("Favorilere ekle", 8f, 78f, 31f, 11f, a = k); dugme("Kopyala", 41f, 78f, 22f, 11f, a = k); dugme("Karta çevir", 65f, 78f, 27f, 11f, a = k); parmak(mix(14f, 84f, ara(0.35f, 0.65f)), 40f, dokun(0.1f, 0.25f), 1f - k) })),
+
+        Konu("bildirim", "Bildirimler", "Hangisi hemen, hangisi sonra", listOf(
+            Kare("Acil olan hemen gelir", "Arama, SMS, kişilerden gelen mesaj, banka, kargo ve doğrulama kodu hiç bekletilmez.") {
+                listOf("Annem arıyor", "Doğrulama kodu", "Kargon yola çıktı").forEachIndexed { i, s -> val k = ara(0.08f + i * .22f, 0.24f + i * .22f); kaydir(0f, -8f * (1 - k)) { kutu(10f, 18f + i * 22f, 80f, 16f, 5f, cizgi = yesil, a = k); yazi(s, 16f, 28f + i * 22f, 5.6f, a = k); tik(82f, 26f + i * 22f, yesil, k) } } },
+            Kare("Acelesi olmayan toplanır", "Toplamayı açarsan alışveriş, sosyal medya, video, oyun, haber ve e-posta birikir, namazlardan sonra tek satırda gelir. Hiçbiri silinmez. Ayarlar › Bildirimler › Bildirim düzeni'nden açılır, zamanı oradan seçilir.") {
+                val k = ara(0.45f, 0.7f); listOf("Alışveriş", "Sosyal medya", "Haber").forEachIndexed { i, s -> val y = mix(14f + i * 17f, 62f, k); kutu(10f, y, 80f, 13f, a = 1f - k); yazi(s, 16f, y + 8.4f, 5.4f, a = 1f - k) }
+                if (k > .5f) { kutu(10f, 40f, 80f, 24f, 5f, cizgi = mavi, a = k); yazi("Öğleden sonra", 16f, 50f, 4.6f, gri, a = k); yazi("Alışveriş 5 · Sosyal medya 9", 16f, 59f, 5.2f, a = k, en = 70f) } },
+            Kare("Uygulamayı ayır", "Bildirim düzeni'nde bir gruba ya da tek bir uygulamaya dokun: hemen gelsin, toplansın ya da sussun. Grubun kendisi değişmez, yalnız o uygulama ayrılır.") {
+                satir(14f, "Alışveriş", "toplanır"); val k = ara(0.42f, 0.58f); listOf("Hemen gelsin", "Toplansın", "Sussun").forEachIndexed { i, s -> dugme(s, 14f, 38f + i * 17f, 72f, 14f, i == 0 && t > .74f, a = k) }
+                parmak(mix(70f, 50f, ara(0.05f, 0.3f)), mix(if (t < .5f) 70f else 20f, if (t < .5f) 20f else 45f, if (t < .5f) ara(0.05f, 0.3f) else ara(0.55f, 0.7f)), dokun(0.33f, 0.14f) + dokun(0.72f, 0.12f)) })),
+
+        Konu("pin", "PIN ve veli sayfası", "Kuralı gevşetmek kime bağlı", listOf(
+            Kare("PIN gevşetmeyi korur", "PIN açıkken engeli kaldırmak ya da süreyi artırmak PIN ister. Kuralı sıkılaştırmak istemez. PIN'i güvendiğin birine koydurursan kendin de kolayca vazgeçemezsin.") {
+                yazi("Engeli kaldır", 50f, 22f, 6.4f, orta = true); for (i in 0..3) { val on = t > .15f + i * .14f; daire(32f + i * 12f, 48f, 3.4f, if (on) mavi else gri, 1f, if (on) 0f else .7f) }; yazi("PIN", 50f, 66f, 5f, gri, orta = true); tik(50f, 82f, yesil, ara(0.75f, 0.9f)) },
+            Kare("Kurtarma kodu", "PIN koyunca bir kurtarma kodu verilir. Bir yere yaz: PIN unutulursa kapıyı o açar.") {
+                kutu(14f, 30f, 72f, 26f, 5f, cizgi = mavi); yazi("K7F2 · 9QXM", 50f, 46f, 8f, orta = true, a = ara(0.1f, 0.4f)); yazi("Bir kâğıda yaz", 50f, 74f, 5.6f, gri, orta = true, a = ara(0.5f, 0.7f)) },
+            Kare("Veli sayfası", "Çocuğun telefonunda kuralları tek yerden değiştirirsin: hangi günler açık, hangi uygulama kapalı, günde kaç dakika. “Kaydet” deyince hemen geçerli olur.") {
+                yazi("Oyun", 10f, 20f, 6f); listOf("P", "S", "Ç", "P", "C", "C", "P").forEachIndexed { i, s -> val on = i >= 5 || t < .15f + i * .07f; kutu(10f + i * 11.6f, 26f, 10f, 11f, 2.5f, if (on) mavi else Look.card, if (on) 0 else Look.cardStroke); yazi(s, 15f + i * 11.6f, 33.4f, 4.6f, if (on) Look.bg else gri, orta = true) }
+                satir(46f, "YouTube", if (t > .62f) "30 dk" else "", renk = mavi); dugme("Kaydet", 10f, 74f, 80f, 13f, true); parmak(50f, mix(96f, 80f, ara(0.68f, 0.8f)), dokun(0.82f, 0.12f), ara(0.66f, 0.72f)) })),
+
+        Konu("yedek", "Yedekleme", "Telefon değişince ne olur", listOf(
+            Kare("Her gün kendiliğinden", "Uygulama her gün İndirilenler › SadeceTelefon klasörüne yedek alır: ayarların, planın, görevlerin, kayıtların. Uygulamayı silsen de o dosya kalır.") {
+                for (i in 0..2) { val k = ara(0.1f + i * .22f, 0.28f + i * .22f); kaydir(0f, -10f * (1 - k)) { kutu(18f, 60f - i * 20f, 64f, 15f, 3f, cizgi = if (i == 2) mavi else Look.cardStroke, a = k); yazi(listOf("29 Aralık", "30 Aralık", "31 Aralık")[i], 25f, 69.4f - i * 20f, 5.4f, a = k); tik(74f, 67f - i * 20f, yesil, k) } } },
+            Kare("Telefonu sıfırlamadan önce", "Sıfırlayınca telefondaki dosyalar da gider. Önce “Gönder” ile yedeği kendine WhatsApp'tan ya da e-postayla at.") {
+                kutu(10f, 34f, 26f, 40f, 5f); kutu(64f, 34f, 26f, 40f, 5f, cizgi = yesil); yazi("eski", 23f, 84f, 4.6f, gri, orta = true); yazi("yeni", 77f, 84f, 4.6f, gri, orta = true); val k = ara(0.2f, 0.7f); val x = mix(23f, 77f, k); val y = 54f - 24f * Math.sin(Math.PI * k).toFloat(); kutu(x - 6f, y - 5f, 12f, 10f, 2f, mavi, 0); yazi("zip", x, y + 1.6f, 4f, Look.bg, orta = true) },
+            Kare("Geri yükle", "Yeni telefonda uygulamayı kur, Ayarlar › Yedekleme › Yedekten geri yükle de ve dosyayı seç. Her şey kaldığı yerden sürer; yalnız izinleri yeniden vermen gerekir.") {
+                satir(18f, "31 Aralık", if (t > .4f) "seçili" else "", cizgi = if (t > .4f) mavi else Look.cardStroke, renk = mavi); satir(35f, "30 Aralık"); val k = ara(0.5f, 0.85f); kutu(10f, 66f, 80f, 5f, 2.5f); kutu(10f, 66f, 80f * k, 5f, 2.5f, yesil, 0); yazi("Hepsi geri geldi", 50f, 86f, 5.6f, yesil, orta = true, a = ara(0.85f, 0.95f)); parmak(mix(70f, 40f, ara(0.05f, 0.3f)), mix(80f, 24f, ara(0.05f, 0.3f)), dokun(0.34f, 0.14f), 1f - ara(0.5f, 0.6f)) })))
 }

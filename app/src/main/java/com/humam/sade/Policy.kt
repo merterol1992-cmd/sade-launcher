@@ -272,7 +272,7 @@ object Policy {
             if (workable && workLeft) return Decision.Friction(false, workOnly = true, reason = why + ".")
             return Decision.Block(why, a.until)
         }
-        // Ahiret Yolu kilidi: kişinin bugüne kilitle aldığı işler bitmeden dikkat dağıtıcılar kapalı
+        // Ahiret Yolum kilidi: kişinin bugüne kilitle aldığı işler bitmeden dikkat dağıtıcılar kapalı
         if (kind != Auto.NONE || c.friction || pkg in a.mode.friction) {
             val yl = runCatching { YolBugun.openLocks(ctx) }.getOrDefault(emptyList())
             if (yl.isNotEmpty()) {
@@ -398,7 +398,7 @@ object Policy {
         if (a.mode.id == Db.SILENCE_MODE && k != Auto.NONE) out += "Sessizlik/Sohbet: dikkat dağıtıcılar kapalı." to 2
         if (k != Auto.NONE || c.friction || pkg in a.mode.friction) {
             val yl = runCatching { YolBugun.openLocks(ctx) }.getOrDefault(emptyList())
-            if (yl.isNotEmpty()) out += ("Ahiret Yolu kilidi: önce " + yl.joinToString { YolBugun.name(it.k) } + ".") to 2
+            if (yl.isNotEmpty()) out += ("Ahiret Yolum kilidi: önce " + yl.joinToString { YolBugun.name(it.k) } + ".") to 2
         }
         val left = Goals.tutan(ctx).size
         if ((left > 0 || Db.featTaskGate) && (k != Auto.NONE || c.friction || pkg in a.mode.friction)) {

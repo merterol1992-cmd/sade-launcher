@@ -8,9 +8,9 @@ import org.json.JSONObject
 import java.util.Calendar
 
 /**
- * Ahiret Yolu'ndan Bugün listesine alınan işler.
+ * Ahiret Yolum'dan Bugün listesine alınan işler.
  * Her iş: kilitsiz / gün boyu / bir saate kadar. Kilitliyken iş bitmeden dikkat dağıtıcılar açılmaz.
- * Tamamlanma Ahiret Yolu kaydından kendiliğinden okunur; ölçülemeyen ya da başka yerde yapılan iş
+ * Tamamlanma Ahiret Yolum kaydından kendiliğinden okunur; ölçülemeyen ya da başka yerde yapılan iş
  * 30 sn bekleyerek elle tamamlanır. "Her gün" işaretli işler ertesi gün kendiliğinden gelir.
  */
 object YolBugun {
@@ -82,7 +82,7 @@ object YolBugun {
 
     fun done(k: String): Boolean = doneOn(k, Yol.dayKey())
 
-    /** Ahiret Yolu kaydında yapılmış mı? */
+    /** Ahiret Yolum kaydında yapılmış mı? */
     private fun doneOn(k: String, day: String): Boolean {
         if (k in Yol.text(manualKey(day)).split(',')) return true
         val o = Yol.day(day)
@@ -113,7 +113,7 @@ object YolBugun {
 
     // ---------------------------------------------------------------- seçim akışı
 
-    /** Bugüne Ahiret Yolu'ndan iş seç. only: tek bir iş için (Ahiret Yolu'nda uzun basınca) */
+    /** Bugüne Ahiret Yolum'dan iş seç. only: tek bir iş için (Ahiret Yolum'da uzun basınca) */
     fun pickFlow(a: Activity, only: String? = null, done: () -> Unit) {
         Yol.init(a)
         if (only != null) { ekle(a, listOf(only), done); return }
@@ -121,7 +121,7 @@ object YolBugun {
         val cur = picks().map { it.k }.toSet()
         val checked = BooleanArray(ch.size) { ch[it].first in cur }
         Pencere(a)
-            .setTitle("Ahiret Yolu'ndan bugüne")
+            .setTitle("Ahiret Yolum'dan bugüne")
             .setMultiChoiceItems(ch.map { it.second }.toTypedArray(), checked) { _, i, v -> checked[i] = v }
             .setNegativeButton("Vazgeç", null)
             .setPositiveButton("Tamam") { _, _ ->

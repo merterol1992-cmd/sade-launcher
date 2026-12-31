@@ -5,7 +5,7 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
- * Uygulamanın "gün"ü: günlük haklar, görevler, Ahiret Yolu kayıtları, kilitler ve sayımlar ne zaman yenilenir.
+ * Uygulamanın "gün"ü: günlük haklar, görevler, Ahiret Yolum kayıtları, kilitler ve sayımlar ne zaman yenilenir.
  * Gece yarısı yerine imsakla ya da gece 03:00 gibi bir saatte başlayabilir; geç yatan biri için
  * gece yarısında her şey sıfırlanıp yeni günün kilitleri devreye girmez.
  */

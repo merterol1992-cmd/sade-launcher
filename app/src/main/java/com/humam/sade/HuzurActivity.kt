@@ -389,7 +389,7 @@ class HuzurActivity : BaseActivity() {
     /** Bitince karanlık açılır: ışık yolda ufka yürür, bir çiçek açar */
     private fun son() { geri = null; val (h, k) = Huzur.SONRA[Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % Huzur.SONRA.size]
         Avlu.donat(bahce, true); bahce.yuru()
-        ekran(.12f, geriAd = "") { c -> c.orta("Allah kabul etsin.", 29f, ust = 46); c.orta("“$h”", 17.5f, ust = 16); c.orta(k, 13.5f, Hz.SOFT, false, 5); c.bos(); c.tus("Bir sayfa Kur'an oku") { Avlu.yap(this, "kuran"); finish() }; c.sessiz("Telefonu bırak, ya da avluya dön") { finish() } } }
+        ekran(.12f, geriAd = "") { c -> c.orta("Allah kabul etsin.", 29f, ust = 46); c.orta("“$h”", 17.5f, ust = 16); c.orta(k, 13.5f, Hz.SOFT, false, 5); c.bos(); c.tus("Bir sayfa Kur'an oku") { Avlu.yap(this, "kuran"); finish() }; c.sessiz("Telefonu bırak ya da bahçeye dön") { finish() } } }
 
     // ---------------------------------------------------------------- dua
 

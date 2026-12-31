@@ -1241,7 +1241,7 @@ class YolPage(private val a: Activity) : YolSayfa {
         })
     }
 
-    /** Şu an çizilen bloğun Ahiret Yolu anahtarı: kartına uzun basınca "Bugüne ekle" */
+    /** Şu an çizilen bloğun Ahiret Yolum anahtarı: kartına uzun basınca "Bugüne ekle" */
     private var key = ""
     private fun card(): LinearLayout = PCard(a, "y", 18, null, area.let { ar -> { a.areaBg(ar, 18) } }).apply {
         setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(14))

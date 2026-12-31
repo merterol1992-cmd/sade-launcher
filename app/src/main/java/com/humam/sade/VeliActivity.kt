@@ -99,7 +99,7 @@ class VeliActivity : PageActivity() {
     private fun kur() {
         val y = scroller.scrollY
         col.removeAllViews()
-        title("Veli sayfası")
+        title("Veli sayfası", "pin")
         col.addView(label("Şu anki kurallar aşağıda. Değiştirmek istediğine dokun; Kaydet deyince hemen geçerli olur.", 14f, Look.gray).apply { setLineSpacing(0f, 1.2f) })
 
         val p = Smart.profile

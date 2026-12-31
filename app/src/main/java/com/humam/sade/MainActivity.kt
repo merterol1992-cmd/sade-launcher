@@ -135,7 +135,7 @@ class MainActivity : BaseActivity() {
         Look.load()
         Look.applyWindow(this)
         themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}${Dil.kod}/${Look.paintMode}/${Wall.stamp(this)}"
-        root.removeAllViews(); duzenV = null
+        root.removeAllViews(); duzenV = null; val dersti = ders != null; ders = null
         root.rootBg()
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else Gestures.action(Gestures.HOME).let { if (it >= Gestures.PAGE && Db.flag("setupDone")) it - Gestures.PAGE else P_HOME }
         home = buildHome()
@@ -146,6 +146,7 @@ class MainActivity : BaseActivity() {
         drawer = buildDrawer().apply { visibility = View.GONE }
         root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
+        if (dersti && IlkDers.gerekli()) root.post { if (ders == null) dersKur() }
         // özel tasarım açıkken her sayfanın üstünde: bitir
         designBar = null
         if (Look.paintMode) root.addView(LinearLayout(this).apply {
@@ -305,7 +306,8 @@ class MainActivity : BaseActivity() {
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
         // aynı anda tek pencere: çökme kaydı varsa önce o, uygulama türü sorusu sonraki dönüşte
         val cokme = if (crashAsked) null else Crash.pending(this)
-        if (duzenV == null && cokme == null) runCatching { Auto.sosyalSor(this) }
+        val dersVar = IlkDers.gerekli()
+        if (duzenV == null && cokme == null && !dersVar) runCatching { Auto.sosyalSor(this) }
         if (!crashAsked) {
             crashAsked = true
             cokme?.let { txt ->
@@ -342,6 +344,7 @@ class MainActivity : BaseActivity() {
             setupOffered = true
             startActivity(Intent(this, TourActivity::class.java))
         }
+        else if (dersVar && !SetupActivity.active && duzenV == null) { if (ders == null) dersKur() }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
         else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { val sorulacak = Plansiz.aktif && Db.flagStr("planSorGun") != Db.today(); Plansiz.sor(this); if (!sorulacak) KisaHak.sor(this) } }
         if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}${Dil.kod}/${Look.paintMode}/${Wall.stamp(this)}") build()
@@ -731,9 +734,9 @@ class MainActivity : BaseActivity() {
     /** Ana ekrandaki yukarı / aşağı kaydırma ve çift dokunma. */
     private fun runGesture(g: String) {
         when (val act = Gestures.action(g)) {
-            Gestures.APPS -> openDrawer()
+            Gestures.APPS -> { if (g == Gestures.UP && Db.flagInt("cekN") < IlkDers.CEK) Db.setFlagInt("cekN", Db.flagInt("cekN") + 1); openDrawer() }
             Gestures.SEARCH -> openDrawer(web = true)
-            Gestures.NOTIF -> expandNotifications()
+            Gestures.NOTIF -> { expandNotifications(); ders?.olay(IlkDers.ASAGI) }
             Gestures.LOCK -> if (!FocusService.lock()) toast("Kilitlemek için Odak servisi açık olmalı")
             Gestures.IDEA -> FikirActivity.open(this)
             Gestures.CAMERA -> openCamera()
@@ -755,6 +758,7 @@ class MainActivity : BaseActivity() {
         if (slots.getOrNull(p)?.kind != P_KURAN && slots.any { it.kind == P_KURAN }) quranPage.onLeave()
         if (slots.getOrNull(p)?.kind != P_OKU && slots.any { it.kind == P_OKU }) bookPage.exitFull()
         updateDots()
+        if (p != homeIdx()) ders?.olay(IlkDers.SAYFA)
         sahneAyar(p)
         refreshPage(p)
         when (slots.getOrNull(p)?.kind) { P_TASKS -> "gorev"; P_TODAY -> "bugun"; P_YOL -> if (Avlu.acik) "bahce" else "yol"; P_KURAN, P_OKU -> "kuran"; P_KART -> "kart"; P_PANO -> "pano"; else -> null }?.let { Yardim.gun(it) }
@@ -785,8 +789,8 @@ class MainActivity : BaseActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val date = TextClock(this).apply {
-            format24Hour = "d MMMM EEEE"; format12Hour = "d MMMM EEEE"
+        // dil telefonun değil uygulamanın dili; refreshHome'da yenilenir
+        val date = label(bugunTarih(), 15f, Look.gray).apply { tarihTv = this
             textSize = 15f * Look.scale
             setTextColor(Look.gray)
             typeface = Look.font
@@ -982,6 +986,11 @@ class MainActivity : BaseActivity() {
             "soz" -> col.addView(contentCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
         }
         if (!Ev.acik("uygulama")) col.addView(View(this), LinearLayout.LayoutParams(MATCH, 0, 1f))
+        // yeni gelen uygulamaları bulsun: birkaç kez kendisi açınca kalkar
+        cekRow = LinearLayout(this).apply { gravity = Gravity.CENTER; visibility = if (IlkDers.ipucu()) View.VISIBLE else View.GONE
+            addView(label("Uygulamalar için yukarı çek", 14f, Look.gray).apply { gravity = Gravity.CENTER; minHeight = dp(40); setPadding(dp(10), 0, dp(2), 0); setOnClickListener { buzz(); openDrawer() } })
+            addView(label("?", 14f, Look.gray).apply { gravity = Gravity.CENTER; contentDescription = Dil.t("Nasıl kullanılır?"); background = android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0); setStroke(dp(1), Look.dim) }, dp(8)); setOnClickListener { buzz(); AnlatimActivity.open(this@MainActivity, "ana") } }, LinearLayout.LayoutParams(dp(42), dp(42))) }
+        col.addView(cekRow, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP))
         return col
     }
@@ -1097,7 +1106,7 @@ class MainActivity : BaseActivity() {
     private fun refreshStatus() {
         refreshDevam()
         refreshGorev()
-        hicriTv?.text = Ev.hicri()
+        hicriTv?.text = Ev.hicri(); tarihTv?.text = bugunTarih()
         updateIdeaBadge()
         updateStoryRing()
         // Odak servisi kapalıysa hiçbir kural çalışmaz: göze batan tek satır
@@ -1118,7 +1127,7 @@ class MainActivity : BaseActivity() {
         warnTv.text = if (!a11yOff && draft != null) "Kart hazırlığına dön: ${KartTaslak.title(draft)}  ›" else if (izin) Perms.eksikYazi(eksik) else if (!a11yOff) "Yeni sürüm var · güncelle  ›" else if (stuck) "Şu an seni koruyan bir şey yok\nOdak servisi takıldı. Düzelt  ›" else "Şu an seni koruyan bir şey yok\nOdak servisi kapalı. Aç  ›"
         if (a11yOff && eksik.isNotEmpty()) warnTv.append("\n${eksik.size} izin daha eksik")
         // namaz vakti
-        prayerTv.text = if (!Db.hasLocation) "vakit için konum gir"
+        prayerTv.text = if (!Db.hasLocation) "Namaz vakti için konumunu gir  ›"
         else {
             val n = PrayerTimes.next(Db.lat, Db.lon, Db.offsets)
             "${n.name} ${PrayerTimes.hhmm(n.minuteOfDay)} · ${PrayerTimes.remaining(n.minutesLeft)}"
@@ -1176,6 +1185,7 @@ class MainActivity : BaseActivity() {
         tipTv.text = if (ara) "${Vicdan.kisa()}\n${Vicdan.BASLAT}  ›" else if (adim != null) "Bugünün adımı\n${adim.text}  ›" else if (tip == null) "" else "İpucu: ${tip.text}  ›"
         tipTv.maxLines = if (adim != null || ara) 3 else 2
         tipTv.background = if (adim != null || ara) KartPage.round(this, 14, KartPage.soft(Look.accent, 28), Look.accent) else null
+        (tipTv.layoutParams as? LinearLayout.LayoutParams)?.let { it.topMargin = if (adim != null || ara) dp(8) else 0; tipTv.layoutParams = it }
         if (adim != null || ara) tipTv.setPadding(dp(12), dp(9), dp(12), dp(9)) else tipTv.setPadding(tipPad[0], tipPad[1], tipPad[2], tipPad[3])
         updateDots()
         if (::pager.isInitialized && kindAt(pager.page) == P_TODAY) todayPage.refresh()
@@ -1216,7 +1226,7 @@ class MainActivity : BaseActivity() {
         favBox.removeAllViews()
         if (apps.ifEmpty { Apps.cache }.isEmpty()) return
         val favs = favListesi()
-        if (favs.isEmpty()) { favBox.addView(label("Yukarı kaydır → uygulamalar\nUygulamaya uzun bas → favorilere ekle", 15f, Look.dim)); return }
+        if (favs.isEmpty()) { favBox.addView(label("Sık kullandığın uygulamayı buraya koy: yukarı çek, uygulamaya basılı tut, “Favorilere ekle” de.", 15f, Look.gray).apply { setLineSpacing(0f, 1.25f) }); return }
         favBox.addView(favIzgara().apply { favs.forEach { addView(favHucre(it)) } }, LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
@@ -1518,7 +1528,7 @@ class MainActivity : BaseActivity() {
         filter("", false)
         loadKisiler()
         pager.visibility = View.GONE
-        drawer.visibility = View.VISIBLE
+        drawer.visibility = View.VISIBLE; ders?.olay(IlkDers.CEKMECE)
         listView.setSelection(0)
         if (inFolder == null) {
             search.requestFocus()
@@ -1529,6 +1539,16 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    // ---- ilk ders
+    private var ders: IlkDers? = null
+    private var cekRow: View? = null
+    private var tarihTv: TextView? = null
+    private fun bugunTarih() = java.text.SimpleDateFormat("d MMMM EEEE", Dil.yerel).format(java.util.Date())
+    private fun dersKur() { if (!::pager.isInitialized) return; goLogical(P_HOME); if (drawer.visibility == View.VISIBLE) closeDrawer()
+        ders = IlkDers(this) { ders?.let { root.removeView(it) }; ders = null; cekRow?.visibility = if (IlkDers.ipucu()) View.VISIBLE else View.GONE }.also { root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) } }
+    /** Dersin "İleri" düğmesi: hareketi yapamayan da listeyi görsün */
+    fun dersListe(ac: Boolean) { if (ac) openDrawer() else closeDrawer() }
+
     private fun closeDrawer() {
         if (!::drawer.isInitialized) return
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
@@ -1536,7 +1556,8 @@ class MainActivity : BaseActivity() {
         folder = null
         webMode = false
         if (search.text.isNotEmpty()) search.setText("")
-        drawer.visibility = View.GONE
+        val acikti = drawer.visibility == View.VISIBLE; drawer.visibility = View.GONE; if (acikti) ders?.olay(IlkDers.KAPANDI)
+        cekRow?.visibility = if (IlkDers.ipucu()) View.VISIBLE else View.GONE
         pager.visibility = View.VISIBLE
     }
 
@@ -1910,7 +1931,7 @@ class MainActivity : BaseActivity() {
 
     private fun expandNotifications() {
         if (FocusService.notifications()) return
-        toast("Aşağı kaydırma için Odak servisi gerekli (Ayarlar › Kurulum)")
+        toast("Bildirimler ekranın en üst kenarından çekince iner. Buradan açılması için Odak servisi gerekli.")
     }
 
     companion object {

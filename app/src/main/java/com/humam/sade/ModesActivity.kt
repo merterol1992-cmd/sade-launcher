@@ -10,7 +10,7 @@ class ModesActivity : PageActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title("Modlar")
+        title("Modlar", "plan")
         note("Mod, o an hangi uygulamaların engelli ya da bekletmeli olduğunu belirler. Takvim modları saate göre değiştirir; ana ekrandaki mod satırına dokunarak elle de seçebilirsin.")
         list = box()
         space()
