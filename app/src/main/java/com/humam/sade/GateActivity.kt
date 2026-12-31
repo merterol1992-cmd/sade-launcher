@@ -260,13 +260,10 @@ class GateActivity : BaseActivity() {
         // Her şey tek sayfaya sığar: sabit bölümler sıkı, kalan yükseklik halkaya gider (halka ekrana göre büyür/küçülür).
         // Kısa ekranda (tight) boşluklar ve yazılar bir kademe daha küçüktür.
         val tight = resources.displayMetrics.let { it.heightPixels / it.density } / resources.configuration.fontScale.coerceAtLeast(1f) < 720
-        // iki sayfa, sağa-sola: 1) dur, nefes al, zikir, niyet, süre  2) nasihat ve bilgiler
-        val pager = HPager(this)
         fun page(): LinearLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(if (tight) 10 else 22), dp(24), dp(36))
         }
-        fun scroll(v: android.view.View) = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(v) }
         val main = page(); mainPage = main
         Oturum.naOpen(pkg)
         if (Oturum.suggestNeeded(pkg)) main.addView(LinearLayout(this).apply {
@@ -285,14 +282,15 @@ class GateActivity : BaseActivity() {
             stages += this
         }
         val dur = stageBox(true); val niyet = stageBox(false); val sure = stageBox(false)
-        val side = page().apply { gravity = android.view.Gravity.CENTER_VERTICAL }
 
         main.addView(label(if (expired) "Süre doldu." else name, if (tight) 25f else 30f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER })
         val info = buildString {
             append(if (count == 0) "Bugün ilk kez" else "Bugün $count. kez")
             if (usedToday >= 0) append("  ·  toplam ${Usage.fmt(usedToday)}")
+            append("  ·  neden?")
         }
-        main.addView(label(info, 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(2), 0, 0) })
+        main.addView(label(info, 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(dp(12), dp(4), dp(12), dp(4)); setOnClickListener { buzz(); showWhy(pkg) } })
+        resumeEnd().let { e -> if (e > 0) main.addView(label("Önceki oturumundan ${((e - System.currentTimeMillis()) / 60_000 + 1)} dk kaldı; çıkıp girmek süreyi yenilemez.", 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER }) }
         planLine()?.let { main.addView(it.apply { gravity = android.view.Gravity.CENTER }) }
         if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg))
             main.addView(label(Kapi.nightGateText(pkg), 15f, Look.accent).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.15f) })
@@ -369,11 +367,13 @@ class GateActivity : BaseActivity() {
         dur.addView(frame, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(6); bottomMargin = dp(6) })
         if (zikrOn) paintZikr()
 
-        // durup düşündüren soru: ayet ve hadis kırpılmaz; uzun gelirse kısa bir başkası seçilir (uzunlar ikinci sayfada)
+        // söz: bazen durup düşündüren soru, bazen ayet, hadis, nasihat, kendi sözün ya da gidişatın. Kırpılmaz; uzun gelirse kısa bir başkası seçilir. Dokununca başka bir tane
         val limit = if (tight) 90 else 140
-        var soru = Texts.question(this, pkg); var n = 0
-        while (soru.length > limit && n++ < 10) Texts.question(this, pkg).let { if (it.length < soru.length) soru = it }
+        fun aday(i: Int): String = when (i % 4) { 0 -> Texts.question(this, pkg); 3 -> Stats.gateLine(this, pkg) ?: Nasihat.pick(this, pkg, null, false, wait = true, soru = false); else -> Nasihat.pick(this, pkg, null, false, wait = true, soru = false) }
+        fun sec(i: Int): String { var s = aday(i); var n = 0; while (s.length > limit && n++ < 14) aday(i).let { if (it.length < s.length) s = it }; return if (s.length > limit) Texts.question(this, pkg).let { q -> if (q.length < s.length) q else s } else s }
+        var sozNo = count % 3; val soru = sec(sozNo)
         dur.addView(label(soru, if (tight) 15f else if (soru.length > 95) 15.5f else 17f, Look.fg).apply {
+            setOnClickListener { buzz(); text = sec(++sozNo).also { textSize = (if (tight) 15f else if (it.length > 95) 15.5f else 17f) * Look.scale } }
             gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.12f); setPadding(dp(4), dp(2), dp(4), dp(if (tight) 8 else 14))
 
             typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.ITALIC)
@@ -465,22 +465,7 @@ class GateActivity : BaseActivity() {
             gravity = android.view.Gravity.CENTER; background = KartPage.round(this@GateActivity, 18, Look.accent)
             setOnClickListener { leave() }
         }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(if (tight) 48 else 58)).apply { topMargin = dp(if (tight) 8 else 12) })
-        // ikinci sayfa: nasihat, seri, önceki oturum, neden
-        side.addView(label("Bir an dur", 28f).apply { typeface = Look.thin })
-        // nasihat: her açılışta farklı türden (ayet, hadis, zaman hesabı, akıllı uyarı…); dokununca bir sonraki
-        val nasihatTv = label(Nasihat.pick(this, pkg, null, false, wait = true, soru = false), 20f, Look.fg).apply { setPadding(0, dp(18), 0, dp(6)); setLineSpacing(0f, 1.3f) }
-        side.addView(nasihatTv)
-        side.addView(label("başka bir tane  ›", 13f, Look.accent).apply {
-            setPadding(0, dp(2), 0, dp(14))
-            setOnClickListener { buzz(); nasihatTv.text = Nasihat.pick(this@GateActivity, pkg, null, false, wait = true, soru = false) }
-        })
-        Stats.gateLine(this, pkg)?.let { side.addView(label(it, 15f, Look.accent).apply { setPadding(0, dp(6), 0, 0) }) }
-        resumeEnd().let { e -> if (e > 0) side.addView(label("Önceki oturumundan ${((e - System.currentTimeMillis()) / 60_000 + 1)} dk kaldı; çıkıp girmek süreyi yenilemez.", 14f, Look.gray).apply { setPadding(0, dp(10), 0, 0) }) }
-        Smart.myWhy().takeIf { it.isNotEmpty() }?.let { side.addView(label("Kendi sözün: \u201c$it\u201d", 16f, Look.areaColor("dua")).apply { setPadding(0, dp(16), 0, 0) }) }
-        side.addView(whyLink().apply { setPadding(0, dp(20), 0, 0) })
-
-        pager.add(scroll(main)); pager.add(scroll(side))
-        setContentView(pager)
+        setContentView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(main) })
         updateButtons()
         handler.post(tick)
     }

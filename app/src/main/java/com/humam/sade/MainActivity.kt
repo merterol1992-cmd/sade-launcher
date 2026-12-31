@@ -344,7 +344,7 @@ class MainActivity : BaseActivity() {
         else if (!setupOffered && Db.flagStr("setupAutoDay") != Db.today() && Perms.kapanan(this).isNotEmpty()) { setupOffered = true; Db.setFlagStr("setupAutoDay", Db.today()); Perms.kapananSor(this, Perms.kapanan(this)) }
         else if (dersVar && !SetupActivity.active && duzenV == null) { if (ders == null) dersKur() }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
-        else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else if (!runCatching { Koruma.sor(this) }.getOrDefault(false)) runCatching { val sorulacak = Plansiz.aktif && Db.flagStr("planSorGun") != Db.today(); Plansiz.sor(this); if (!sorulacak) KisaHak.sor(this) } }
+        else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else if (!runCatching { Vicdan.donus(this) || Ramazan.sor(this) || Koruma.sor(this) }.getOrDefault(false)) runCatching { val sorulacak = Plansiz.aktif && Db.flagStr("planSorGun") != Db.today(); Plansiz.sor(this); if (!sorulacak && !KisaHak.sor(this)) Puan.dene(this) } }
         if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}${Dil.kod}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
@@ -504,6 +504,7 @@ class MainActivity : BaseActivity() {
         boardEditors.forEach { it.dismissPopups() }
         handler.removeCallbacks(ticker)
         NotifService.onChange = null
+        AnaWidget.yenile(this)
         super.onPause()
     }
 
@@ -1135,7 +1136,9 @@ class MainActivity : BaseActivity() {
         prayerTv.text = if (!Db.hasLocation) "Namaz vakti için konumunu gir  ›"
         else {
             val n = PrayerTimes.next(Db.lat, Db.lon, Db.offsets)
-            "${n.name} ${PrayerTimes.hhmm(n.minuteOfDay)} · ${PrayerTimes.remaining(n.minutesLeft)}"
+            // Ramazan'da imsak ve akşam, sahur ve iftar diye görünür
+            val ad = if (n.name == PrayerTimes.NAMES[4] && Ramazan.icinde) "İftar" else if (n.name == PrayerTimes.NAMES[0] && Ramazan.icinde) "Sahur sonu" else n.name
+            "$ad ${PrayerTimes.hhmm(n.minuteOfDay)} · ${PrayerTimes.remaining(n.minutesLeft)}"
         }
         prayerTv.setTextColor(Look.fg)
         if (Db.hasLocation) {

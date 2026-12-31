@@ -372,6 +372,8 @@ class SettingsActivity : PageActivity() {
             }
             navRowAction("Bekleme ekranını dene", "Nasıl çalıştığını yarım dakikada gör") { DeneActivity.open(this) }
             navRowAction("Yenilikler ve kısa anket", if (Db.flag("anketGitti")) "Cevabın gitti, teşekkürler" else "Son güncellemede ne değişti, beş kısa soru") { startActivity(Intent(this, YeniActivity::class.java)) }
+            navRowAction("Puan ver", "Play Store sayfası; bir dakikan yeter") { Puan.sayfa(this) }
+            navRowAction("Widget ekle", "Kendi ana ekranına küçük kutu: bugünkü süre ve sıradaki namaz") { AnaWidget.ekle(this) }
             navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
             navRow("Yedekleme", Backup.lastText(), "backup")
             setupSub = navRow("Kurulum ve izinler", "", "setup")

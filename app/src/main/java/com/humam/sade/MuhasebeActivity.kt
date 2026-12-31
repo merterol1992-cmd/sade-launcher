@@ -151,6 +151,7 @@ class MuhasebeActivity : PageActivity() {
             setPadding(0, dp(26), 0, dp(4))
             setOnClickListener { buzz(); talk = true; Konusma.step = 0; render(); scroller.post { scroller.smoothScrollTo(0, 0) } }
         })
+        if (sekme == 0) body.addView(label("Haftamı paylaş  ›", 16f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48); setOnClickListener { buzz(); Paylas.ac(this@MuhasebeActivity) } })
         val kap = Gosterge.hidden(ORD, defHidden()).size
         body.addView(label(if (kap == 0) "Düzenle: sağ üstte ya da bir kutucuğa basılı tut." else "Düzenle: sağ üstte ya da bir kutucuğa basılı tut. $kap kutucuk daha kapalı.", 12.5f, Look.dim).apply { setPadding(0, dp(22), 0, 0) })
         body.addView(label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 13f, Look.dim).apply { setPadding(0, dp(14), 0, dp(10)) })

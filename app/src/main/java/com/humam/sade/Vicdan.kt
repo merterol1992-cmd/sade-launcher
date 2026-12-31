@@ -85,8 +85,15 @@ object Vicdan {
         if (b == 0L || b <= s || System.currentTimeMillis() - b > 2 * DAY || Db.flagStr("molaSoz") == "$b") return null
         Db.setFlagStr("molaSoz", "$b")
         val m = ort(ctx, s, b); val o = ort(ctx, s - 7 * DAY, s)
-        return "Ara bitti, planın geri geldi" to if (Usage.granted(ctx) && b - s > DAY) "Sosyal medya, video ve oyun: arada günde $m dk, önceki hafta $o dk." else "Plan kaldığı yerden sürüyor."
+        return "Hoş geldin, kaldığın yerden" to "Mola bitti, planın geri geldi. " + if (Usage.granted(ctx) && b - s > DAY) "Sosyal medya, video ve oyun: molada günde $m dk, önceki hafta $o dk." else "Hiçbir kaydın silinmedi."
     }
+
+    /** Mola bitince uygulama ilk açıldığında bir kez: suçlamadan karşılar, ağır geliyorsa hafifletmeyi önerir */
+    fun donus(a: Activity): Boolean { val b = bittiAt(); val s = Db.flagStr("molaSon").toLongOrNull() ?: return false
+        if (b == 0L || b <= s || acik || !Smart.planVar || b - s < DAY / 2 || System.currentTimeMillis() - b > 5 * DAY || Db.flagStr("molaDonus") == "$b") return false
+        Db.setFlagStr("molaDonus", "$b"); Db.setFlagStr("molaSoz", "$b")
+        Pencere(a).setTitle("Hoş geldin, kaldığın yerden").setMessage("Mola bitti, planın geri geldi. Hiçbir kaydın silinmedi.\n\nİlk gün ağır gelirse bir kuralı hafiflet; hepsini kapatmaktan iyidir.")
+            .setPositiveButton("Bismillah, devam", null).setNegativeButton("Planı hafiflet") { _, _ -> Konusma.openMuhasebe(a) }.show(); return true }
 
     val BASLAT: String get() = if (Koruma.kapali) "Korumayı aç" else if (Smart.planVar) "Planı şimdi başlat" else "Kuralları şimdi başlat"
     /** Arayı erken bitirir. Hak ayda bir olduğu için yanlış dokunuşla yanmasın: bir kez sorulur. */

@@ -754,6 +754,13 @@ class EkranTest : DbTestBase() {
             Bekleyen.add(Bekleyen.Item("koruma", "", 0, Db.today(), "Koruma kapanır")); Bekleyen.apply(); assertTrue("bugün kapanmaz", Koruma.acik); Bekleyen.sil("koruma", ""); Bekleyen.add(Bekleyen.Item("koruma", "", 0, "20200101", "Koruma kapanır")); Bekleyen.apply(); assertTrue(Koruma.kapali)
         } finally { Koruma.sec(Koruma.KAPILAR[0]); Db.setFlagStr("kapiSon", ""); Db.setFlagStr("kapiNe", ""); Db.setFlag("setupDone", false) } }
 
+    /** Haftanın resmi, widget yazısı ve Ramazan saatleri */
+    @Test fun buyume() { prepare(); val b = Paylas.ciz("3 sa 40 dk", "Geçen haftaya göre her gün bu kadar daha az telefona baktım."); File("build/ekran").mkdirs()
+        val a = Robolectric.buildActivity(Bos::class.java).setup().get(); a.setContentView(android.widget.ImageView(a).apply { setImageBitmap(b) }); idle(300); shot(a, "paylas")
+        val w = AnaWidget.ciz(ctx).apply(a, android.widget.FrameLayout(a)); a.setContentView(android.widget.FrameLayout(a).apply { addView(w, android.widget.FrameLayout.LayoutParams(a.dp(170), a.dp(110)).apply { leftMargin = a.dp(20); topMargin = a.dp(60) }) }); idle(300); assertTrue(texts(w).isNotBlank()); shot(a, "widget")
+        Yol.init(ctx); val fix = Yol.num("hijriFix", 0); try { var n = 0; while (Yol.hijri(n).let { it.second != 8 || it.first != 1 }) n++; Yol.setNum("hijriFix", n); assertTrue(Ramazan.icinde); assertTrue("${Ramazan.kalan()}", Ramazan.kalan() in 29..30)
+            val (y, k) = Ramazan.saatler(); assertTrue("yatış $y kalkış $k", k in 90..420 && y % 15 == 0 && k % 15 == 0); Yol.setNum("hijriFix", n - 1); assertFalse(Ramazan.icinde); assertTrue(Ramazan.kalan() in 30..31); Yol.setNum("hijriFix", n - 2); assertEquals(0, Ramazan.kalan()) } finally { Yol.setNum("hijriFix", fix) } }
+
     /** Yeni kurulum kısa; bildirimler dengeli; kalan adımlar günde bir */
     @Test fun kisaKurulum() {
         val c = Robolectric.buildActivity(SetupActivity::class.java).setup(); idle(300)

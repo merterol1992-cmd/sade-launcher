@@ -81,6 +81,8 @@ kotlin {
 dependencies {
     // Play'den güncelleme haberi (ağ işini Play Store yapar; uygulamaya internet izni eklenmez)
     implementation("com.google.android.play:app-update:2.1.0")
+    // Google'ın kendi puan kartı (ağ işini yine Play Store yapar)
+    implementation("com.google.android.play:review:2.0.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }

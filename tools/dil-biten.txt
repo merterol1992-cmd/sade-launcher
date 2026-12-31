@@ -48,7 +48,6 @@ Gosterge
 Grafik
 Gun
 Gunluk
-HPager
 Hedef
 HedefActivity
 Huzur
@@ -155,3 +154,7 @@ Gelisim
 IlkDers
 DeneActivity
 Koruma
+Paylas
+Puan
+Ramazan
+AnaWidget

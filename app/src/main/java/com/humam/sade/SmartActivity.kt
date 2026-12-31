@@ -982,6 +982,8 @@ class SmartActivity : BaseActivity() {
 
     private fun periodPick() {
         choose("Hangi dönem?", Smart.PERIODS.toList()) { w ->
+            if (w == 0 && Ramazan.kalan() > 0) { val (y, k) = Ramazan.saatler(); Pencere(this).setTitle("Ramazan planı").setMessage("Yatış ${Smart.hh(y)}, sahur için kalkış ${Smart.hh(k)}. Bayramda eski planına kendiliğinden dönersin.").setNegativeButton("Vazgeç", null)
+                .setPositiveButton("Kur") { _, _ -> withParent("Ramazan planı kurulsun mu?") { toast("Ramazan planı kuruluyor…"); Thread { runCatching { Ramazan.kur(applicationContext) }; runOnUiThread { if (!isFinishing) { toast("Ramazan planın hazır"); render() } } }.start() } }.show(); return@choose }
             val name = Smart.PERIODS[w]
             val base = Smart.profile
             val defWake = if (w == 0) 3 * 60 + 30 else base.wake
