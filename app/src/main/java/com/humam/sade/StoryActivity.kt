@@ -62,6 +62,16 @@ class StoryActivity : BaseActivity() {
 
     /** İlk ekran gün özeti mi: orada dokunmak sayfa çevirmez, ayrıntılar isteyene */
     private var ozetli = false
+    /** Günü tamamlama sayfalarının ilki (ondan öncekiler özet ve hikâye) */
+    private var tamam = 1
+    private var x0 = 0f; private var y0 = 0f
+    /** Yana kaydırma: ileri, geri. Düğmelerin üstünden başlasa da çalışır */
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { x0 = e.x; y0 = e.y }
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) { val dx = e.x - x0; if (Math.abs(dx) > dp(56) && Math.abs(dx) > Math.abs(e.y - y0) * 1.5f) {
+            val x = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }; super.dispatchTouchEvent(x); x.recycle(); if (dx < 0) show(i + 1) else if (i > 0) show(i - 1); return true } }
+        return super.dispatchTouchEvent(e)
+    }
     private fun show(n: Int) {
         if (n >= slides.size) { finish(); return }
         i = n.coerceAtLeast(0)
@@ -98,6 +108,10 @@ class StoryActivity : BaseActivity() {
         val oz = GunSonu.ozet(this, off)
         if (oz != null) { ozetli = true; ozetSayfasi(oz) } else slides += Slide(c(1), if (off == 0) "BUGÜNÜN HİKÂYESİ" else "DÜNÜN HİKÂYESİ", "",
             if (off == 0) Hitap.fmt("Gün bitmeden bakalım{,h}: bugün nasıl geçti?") else Hitap.fmt("Günaydın{,h}. Dün nasıl geçti, birlikte bakalım; eksik kalan varsa burada tamamlarız."))
+
+        // günün aynası: sola kaydırdıkça bir sayı, bir cümle
+        if (oz != null) runCatching { val d = Gunluk.range(this, off, 1).firstOrNull(); GunHikaye.laflar(GunHikaye.veri(oz, d), Gun.key(off).toInt()).forEachIndexed { n, l -> slides += Slide(c(intArrayOf(3, 6, 4, 2)[n % 4]), l.ust, l.buyuk, l.soz) } }
+        tamam = slides.size
 
         // 7 · namaz: her vakit için açıkça "Kıldım" / "Kılamadım"
         if (Db.featYol && Yol.on("namaz") && Mazeret.count(o) < 5) {
@@ -238,8 +252,9 @@ class StoryActivity : BaseActivity() {
             if (eksik > 0 && off == 1) slides.indexOfFirst { it.kicker == "NAMAZ" }.takeIf { it > 0 }?.let { n -> bag("$eksik vakit namaz işaretlenmedi  ›") { show(n) } }
             if (Db.featYol && off == 0) bag("Bahçem bugün  ›") { Avlu.ac(this, "gunsonu") }
             bag("Muhasebeye bak  ›") { startActivity(Intent(this, MuhasebeActivity::class.java).putExtra(MuhasebeActivity.EXTRA_MODE, 0).putExtra(MuhasebeActivity.EXTRA_OFF, off)) }
-            if (slides.size > 1 && !(eksik > 0 && off == 1)) bag(if (slides.size == 2) (if (off == 0) "Yarın için niyet et  ›" else "Bugün için niyet et  ›") else "Günü tamamla  ›") { show(1) }
+            if (slides.size > tamam && !(eksik > 0 && off == 1)) bag(if (slides.size == tamam + 1) (if (off == 0) "Yarın için niyet et  ›" else "Bugün için niyet et  ›") else "Günü tamamla  ›") { show(tamam) }
             bag("Kapat") { finish() }
+            if (tamam > 1) col.addView(label("Kaydır: günün hikâyesi  ›", 14f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48); setOnClickListener { buzz(); show(1) } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
     }
 

@@ -754,6 +754,19 @@ class EkranTest : DbTestBase() {
             Bekleyen.add(Bekleyen.Item("koruma", "", 0, Db.today(), "Koruma kapanır")); Bekleyen.apply(); assertTrue("bugün kapanmaz", Koruma.acik); Bekleyen.sil("koruma", ""); Bekleyen.add(Bekleyen.Item("koruma", "", 0, "20200101", "Koruma kapanır")); Bekleyen.apply(); assertTrue(Koruma.kapali)
         } finally { Koruma.sec(Koruma.KAPILAR[0]); Db.setFlagStr("kapiSon", ""); Db.setFlagStr("kapiNe", ""); Db.setFlag("setupDone", false) } }
 
+    /** Günün aynası: yalnız sayısı olan söz çıkar, en çok üç ayna ve bir iyi haber; kaydırınca sıra sıra gelir */
+    @Test fun gunHikayesi() { prepare(); val saat = IntArray(24).also { for (i in 8..23) it[i] = 12; it[22] = 48; it[1] = 35 }
+        val l = GunHikaye.laflar(GunHikaye.Veri(130, "X", 98, 96, saat, 64, 5, -40), 4); assertEquals(4, l.size); assertEquals("İYİ HABER", l.last().ust); assertTrue(l.any { it.buyuk == "65 sayfa" })
+        assertTrue("boş günde söz yok", GunHikaye.laflar(GunHikaye.Veri(0, null, 0, 0, IntArray(24), 0, 0, null), 1).isEmpty())
+        for (g in 0..1) for (x in GunHikaye.laflar(GunHikaye.Veri(130, "X", 98, 96, saat, 64, 0, null), g) + GunHikaye.laflar(GunHikaye.Veri(4, null, 0, 10, saat, 0, 3, null), g)) assertFalse(x.soz, x.soz.contains("null"))
+        val c = Robolectric.buildActivity(StoryActivity::class.java, Intent().putExtra(StoryActivity.OFF, 0)).setup(); val a = c.get(); idle(300)
+        fun f(n: String) = StoryActivity::class.java.getDeclaredField(n).apply { isAccessible = true }
+        val sl = f("slides").get(a) as ArrayList<Any>; val k = sl[0].javaClass.declaredConstructors.first { it.parameterCount == 5 }.apply { isAccessible = true }
+        sl.clear(); sl += k.newInstance(Look.SWATCH[1].second, "BUGÜN TELEFONDA", "5 sa 26 dk", "Dün bu saate göre 1 sa 41 dk fazla.\nEn çok X: 1 sa 38 dk.", null); l.forEachIndexed { n, x -> sl += k.newInstance(Look.SWATCH[intArrayOf(3, 6, 4, 2)[n]].second, x.ust, x.buyuk, x.soz, null) }
+        f("ozetli").setBoolean(a, true); StoryActivity::class.java.getDeclaredMethod("show", Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(a, 0); idle(400)
+        fun kay(x0: Float, x1: Float) { val t = android.os.SystemClock.uptimeMillis(); for ((e, x) in listOf(0 to x0, 2 to (x0 + x1) / 2, 1 to x1)) { val m = android.view.MotionEvent.obtain(t, t + 50, e, x, 600f, 0); a.dispatchTouchEvent(m); m.recycle() }; idle(400) }
+        for (n in l.indices) { kay(300f, 60f); assertTrue(texts(a.window.decorView).contains(l[n].soz)); shot(a, "hikaye_$n") }; kay(60f, 300f); assertTrue(texts(a.window.decorView).contains(l[2].soz)); c.pause().stop().destroy() }
+
     /** Haftanın resmi, widget yazısı ve Ramazan saatleri */
     @Test fun buyume() { prepare(); val b = Paylas.ciz("3 sa 40 dk", "Geçen haftaya göre her gün bu kadar daha az telefona baktım."); File("build/ekran").mkdirs()
         val a = Robolectric.buildActivity(Bos::class.java).setup().get(); a.setContentView(android.widget.ImageView(a).apply { setImageBitmap(b) }); idle(300); shot(a, "paylas")
@@ -769,7 +782,8 @@ class EkranTest : DbTestBase() {
         assertTrue("adım sayısı $n", n in 6..9)                       // mağaza dışı kurulumda "Önce kilidi aç", telefon üreticisinin kendi pil ayarı
         shot(c.get(), "kurulum_1")
         // kullanım seçimi: yalnız içindekiler seçilince izin ve ana ekran adımları kalkar, dörtlü geri gelince döner
-        fun k() = c.get().window.decorView; fun adim() = Regex("ADIM (\\d+) / (\\d+)").find(texts(k()))!!.groupValues[2].toInt()
+        fun k() = c.get().window.decorView
+        fun adim() = Regex("ADIM (\\d+) / (\\d+)").find(texts(k()))!!.groupValues[2].toInt()
         findText(k(), "Bismillah, devam")!!.performClick(); idle(300); shot(c.get(), "kurulum_kapi"); tasma(k()); assertTrue(Koruma.acik && Koruma.ev)
         findText(k(), "Yalnız koruma")!!.let { (it.parent as View).performClick() }; assertTrue(Koruma.acik && !Koruma.ev)
         findText(k(), "Yalnız içindekiler")!!.let { (it.parent as View).performClick() }; assertTrue(Koruma.kapali && Vicdan.tam && !Koruma.ev); findText(k(), "Devam")!!.performClick(); idle(300)
