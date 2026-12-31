@@ -32,6 +32,7 @@ object Gosterge {
         Tip("gelisim", "Gelişim haritası", "Muhasebe", false, false),
         Tip("oneriler", "Öneriler", "Muhasebe", false, false),
         Tip("ozet", "Toplam süre", "Telefon", true),
+        Tip("carpici", "Böyle giderse", "Telefon", false, false),
         Tip("gunler", "Günler grafiği", "Telefon", false),
         Tip("kategori", "Nereye gitti", "Telefon", true),
         Tip("reels", "Reels, Shorts", "Telefon", true),
@@ -293,7 +294,21 @@ object Gosterge {
         }
     }
 
-    private fun needsData(t: String) = t != "kartlar" && t != "gelisim"
+    /** "Böyle giderse": (büyük sayı, açıklaması); en az üç dolu gün ister, küçük kalan sayı yazılmaz */
+    fun carpici(ds: List<Gunluk.Day>): List<Pair<String, String>> { if (ds.size < 3) return emptyList(); val n = ds.size; val l = ArrayList<Pair<String, String>>()
+        val top = ds.sumOf { it.total } / n; val yil = (top * 365 / 86_400_000L).toInt()
+        if (yil >= 5) l += "Yılda $yil tam gün" to "Günde ortalama ${Usage.fmt(top)} telefondasın. Böyle giderse bir yılın $yil günü, gece gündüz, ekranda geçer."
+        val kilit = ds.sumOf { it.unlocks } / n
+        if (kilit >= 20) l += "Her ${(16 * 60 / kilit).coerceAtLeast(1)} dakikada bir" to "Günde $kilit kez kilit açıyorsun. Uyanık olduğun 16 saate bölünce bu çıkıyor."
+        val asim = ds.sumOf { d -> d.perApp.count { (p, ms) -> val lim = Policy.limitOf(p); lim > 0 && ms > lim * 60_000L } }
+        if (asim > 0) l += "$asim kez sınır aşımı" to "Son $n günde kendi koyduğun günlük süreleri bu kadar kez geçtin."
+        val kisa = ds.sumOf { Reels.adet(it.log) } / n
+        if (kisa >= 10) l += "Ayda ${kisa * 30} kısa video" to "Günde ortalama $kisa. Dün izlediklerinden kaçını hatırlıyorsun?"
+        val oyala = ds.sumOf { d -> d.kindHours.filterKeys { it == Auto.SOCIAL || it == Auto.VIDEO || it == Auto.GAME }.values.sumOf { it.sum() } } / n / 60_000L; val kitap = (oyala * 365 / 2 / 250).toInt()
+        if (kitap >= 3) l += "Yılda $kitap kitap" to "Sosyal medya, video ve oyuna giden sürede yaklaşık bu kadar okunurdu. Sayfası 2 dakikadan, 250 sayfalık kitaplar."
+        return l }
+
+    private fun needsData(t: String) = t != "kartlar" && t != "gelisim" && t != "carpici"
 
     /**
      * Sayfa düzeni: kendi bölümleri (blocks) ve eklenen göstergeler, kişinin sırasıyla.
@@ -409,6 +424,10 @@ object Gosterge {
         fun arrow(x: Long, y: Long) = when { y <= 0 -> ""; x < y * 0.9 -> "  ↓"; x > y * 1.1 -> "  ↑"; else -> "" }
         when (id) {
             "gelisim" -> Gelisim.ciz(a, c, reload)
+            // son 7 günün ortalaması büyük sayılarla: hepsi kendi kaydından, tahmin olan "yaklaşık" der
+            "carpici" -> { val l = carpici((1..7).mapNotNull { Gunluk.stored(a, it) }.filter { !it.empty })
+                if (l.isEmpty()) hint("Üç günlük kayıt birikince burada görünür.")
+                l.forEachIndexed { i, (s, y) -> c.addView(a.label(s, 34f).apply { typeface = Look.thin; setPadding(0, a.dp(if (i == 0) 0 else 16), 0, 0) }); c.addView(a.label(y, 15f, Look.gray).apply { setLineSpacing(0f, 1.2f); setPadding(0, a.dp(2), 0, 0) }) } }
             "oneriler" -> Konusma.suggestions(a, c, d, reload)
             "kartlar" -> {
                 Kart.init(a)

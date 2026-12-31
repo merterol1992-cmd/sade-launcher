@@ -503,6 +503,10 @@ class EkranTest : DbTestBase() {
         val w = hv!!.width.toFloat(); val t0 = android.os.SystemClock.uptimeMillis(); for (e in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) hv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, e, w / 2, 40f, 0)); idle(1000)
         assertTrue(texts(v).contains("Sosyal medya, video ve oyun günde ortalama") && texts(v).contains("Bu köşeyi gösterme") && texts(v).contains("Önceki 4 haftaya göre büyüdü") && texts(v).contains("Nasıl okunur?")); shot(a, "gelisim2"); tasma(v)
         findText(v, "Bu köşeyi gösterme")!!.performClick(); idle(); assertTrue(Gelisim.gorunen(h).none { it.k == "odak" })
+        // varsayılan sıra: harita, öneriler, toplam süre, aşılanlar, kilit, çarpıcı sayılar
+        val hep = texts(v).uppercase(java.util.Locale("tr")); val yer = listOf("GELİŞİM HARİTASI", "ÖNERİLER", "TOPLAM SÜRE", "DİKKAT İSTEYENLER", "KİLİT AÇMA VE AÇILIŞLAR", "BÖYLE GİDERSE", "REELS, SHORTS").map { hep.indexOf(it) }; assertTrue("$yer", yer.none { it < 0 } && yer == yer.sorted())
+        run { val b = Robolectric.buildActivity(Bos::class.java).setup().get(); val k = android.widget.LinearLayout(b).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 60, 40, 40) }; b.setContentView(k); Gosterge.full(b, Gosterge.frame(b, k, "Böyle giderse", null), "carpici", Gosterge.Data(Gosterge.Agg(emptyList()), Gosterge.Agg(emptyList()), 0, 1, 0, emptyList()), null) {}; idle()
+            val ct = texts(k); assertTrue(ct, ct.contains("tam gün") && ct.contains("Her 16 dakikada bir") && ct.contains("kısa video") && ct.contains("kitap")); shot(b, "carpici"); tasma(k); assertTrue(Gosterge.carpici(emptyList()).isEmpty()) }
         for (k in listOf("bag", "spor", "odak")) Db.setFlagStr("gelKose_$k", ""); gs.edit().clear().commit(); Db.logJsonTest(eskiLog); Gelisim.unut(); a.finish() }
 
     @Test fun oneriler() {

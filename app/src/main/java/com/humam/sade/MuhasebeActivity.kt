@@ -20,11 +20,12 @@ class MuhasebeActivity : PageActivity() {
         private val LEN = intArrayOf(1, 7, 30)
         private const val ORD = "muhOrd2"
         /** Başta yalnız birkaçı açık; gerisi Düzenle'den */
-        val DEF_ON = setOf("gelisim", "ozet", "gunler", "kategori", "reels", "gece", "oneriler")
+        val DEF_ON = setOf("gelisim", "oneriler", "ozet", "dikkat", "kilit", "carpici", "reels", "gece", "kategori", "gunler")
         val NATIVES get() = Gosterge.TIPS.filter { it.id != "kartlar" }.map { it.id to it.name }
-        private val DEF_ORDER = listOf("gelisim", "ozet", "gunler", "kategori", "reels", "gece", "oneriler")
+        /** Önce harita ve öneriler, sonra toplam süre, aşılanlar, kilit açma ve çarpıcı sayılar; ayrıntılar altta */
+        private val DEF_ORDER = listOf("gelisim", "oneriler", "ozet", "dikkat", "kilit", "carpici", "reels", "gece", "encok", "kategori", "uygulama", "gunler", "saat")
         /** Yeni düzende bunlar da açık gelir */
-        private val YENI_ON = setOf("uygulama", "encok", "saat", "kilit", "dikkat")
+        private val YENI_ON = setOf("uygulama", "encok", "saat")
         fun defHidden() = NATIVES.map { it.first }.filter { it !in DEF_ON && !(it in YENI_ON && Gosterge.yeniDuzen(ORD)) }.toSet()
     }
 
