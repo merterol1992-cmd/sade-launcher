@@ -498,3 +498,5 @@ Diğer uygulamalar	Other apps
 Alışveriş, sosyal medya, video, oyun, haber ve e-posta bildirimleri: {0}.	Shopping, social media, video, game, news and email notifications: {0}.
 Bildirimlere bak  ›	View notifications  ›
 Biten işler gün sonunda Yapılanlar'a geçsin	Move finished tasks to Done at the end of the day
+Bugünün bütün işleri kilitlesin	All of today's tasks lock apps
+Açarsan Bugün'deki işlerin hepsi bitmeden sosyal medya, video ve oyun açılmaz. Kapalıyken yalnız senin kilitlediğin iş kapatır: işe basılı tut, “Bu bitmeden açılmasın” de.	When on, social media, video and games stay closed until everything in Today is done. When off, only a task you lock does this: long press it and choose “Keep closed until done”.

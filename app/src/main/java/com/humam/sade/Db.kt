@@ -350,8 +350,10 @@ object Db {
         get() = int("zikrCount", 10)
         set(v) = putInt("zikrCount", v.coerceIn(1, 100))
     var featTaskGate: Boolean
-        get() = bool("featTaskGate", true)
+        get() = bool("featTaskGate", false)
         set(v) = putBool("featTaskGate", v)
+    /** 1.3.112'ye kadar görev kilidi sorulmadan açık geliyordu; [Gecis] yalnız bir kez buna bakar */
+    internal fun eskiGorevKilidi() = bool("featTaskGate", true)
     /** Günlük hedef: sosyal medya + video + oyun toplamı (dk). Seri buna göre. */
     var dailyGoal: Int
         get() = int("dailyGoal", 60)

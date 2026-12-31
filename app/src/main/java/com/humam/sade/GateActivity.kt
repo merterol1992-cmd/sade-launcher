@@ -220,6 +220,7 @@ class GateActivity : BaseActivity() {
             veliOptions(col, reason)
             if (Oturum.unknownBrowser(this, pkg)) tarayicilar(col)
             if (intent.getBooleanExtra(TASKS, false)) {
+                kilitliIsler(col, reason)
                 col.addView(label("Görevlere git  ›", 22f).apply {
                     setPadding(0, dp(12), 0, dp(12))
                     setOnClickListener {
@@ -299,6 +300,7 @@ class GateActivity : BaseActivity() {
             val t = if (workOnly) (intent.getStringExtra(F_REASON) ?: "Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu.") + " Yalnızca iş ya da ders için."
                 else (intent.getStringExtra(F_REASON) ?: "") + " Gerekiyorsa bekleyip niyetini seç."
             main.addView(label(t.trim(), 14f, Look.accent).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(8), 0, 0); setLineSpacing(0f, 1.15f) })
+            if (workOnly) kilitliIsler(main, intent.getStringExtra(F_REASON))
         }
 
         // zikir: halkaya dokunarak (ayrı kart yok); adı ve ilerlemesi halkanın üstünde
@@ -681,6 +683,7 @@ class GateActivity : BaseActivity() {
                 toast("$m dk"); Apps.start(this@GateActivity, key, pkg); finish()
             }
         }, lp())
+        if (workOnly) kilitliIsler(box, frictionReason())
         if (workOnly) frictionReason()?.let { box.addView(label(it, 14f, Look.gray).apply { setPadding(0, 0, 0, dp(6)); setLineSpacing(0f, 1.2f) }, 1) }
         if (distract && !workOnly && asil !is Policy.Decision.Block) box.addView(card(true).apply {
             addView(label("Boş vakit", 19f))
@@ -788,6 +791,13 @@ class GateActivity : BaseActivity() {
      * gerçekten acil iş için bekleyerek 5 dk (günde en çok 2). Uyku ve namaz vaktinde yalnızca acil.
      * Kilit ve görev engellerinde yok: orada çözüm işin kendisi. Hepsi haftalık kontrolde görünür.
      */
+    /** Kapalı tutan işler, yanında "Bitti": kişi görevlere gidip aramadan buradan işaretler */
+    private fun kilitliIsler(kap: LinearLayout, sebep: String?) { if (sebep == null || !(sebep.startsWith(Goals.KILIT) || sebep.startsWith("Bugünün işleri bitmedi"))) return
+        for (t in Goals.tutan(this).take(3)) kap.addView(LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL; background = cardBg(16); setPadding(dp(16), dp(4), dp(6), dp(4)); minimumHeight = dp(52)
+            addView(label("", 16f).apply { text = t.text; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(label("Bitti", 16f, Look.accent).apply { gravity = android.view.Gravity.CENTER; minHeight = dp(48); setPadding(dp(16), 0, dp(12), 0); setOnClickListener { buzz(); t.done = true; t.doneDay = Db.today(); t.bekle = ""; Reminders.cancel(this@GateActivity, t.id); Goals.save()
+                if (Goals.tutan(this@GateActivity).isEmpty()) { toast("Kilit açıldı"); FocusService.poke(); leave() } else recreate() } }) }, LinearLayout.LayoutParams(-1, WRAP).apply { topMargin = dp(8); bottomMargin = dp(4) }) }
+
     private fun earnOptions(col: LinearLayout, reason: String, tasks: Boolean) {
         if (tasks || reason.startsWith("Önce:") || reason.contains("her zaman engelli")) return
         // veli kurallarında zikirle/acil hakkıyla açmak yok: karar velinin

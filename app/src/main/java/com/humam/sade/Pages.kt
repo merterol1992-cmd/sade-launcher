@@ -94,6 +94,13 @@ class DurumIsaret(c: android.content.Context, private val bekliyor: Boolean, pri
         else { c.drawLine(-6.5f, -3f, 6.5f, -3f, p); c.drawLine(-6.5f, 3f, 2.5f, 3f, p) } }
 }
 
+/** Kişinin kilitlediği iş: küçük asma kilit */
+class KilitIsaret(c: android.content.Context) : View(c) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = 1.5f }
+    override fun onDraw(c: android.graphics.Canvas) { val d = resources.displayMetrics.density; p.color = Look.accent; c.translate(width / 2f, height / 2f); c.scale(d, d)
+        c.drawRoundRect(-6f, -1f, 6f, 8f, 2f, 2f, p); c.drawArc(-3.8f, -8f, 3.8f, .5f, 180f, 180f, false, p); c.drawLine(-3.8f, -3.8f, -3.8f, -1f, p); c.drawLine(3.8f, -3.8f, 3.8f, -1f, p) }
+}
+
 class TasksPage(private val a: Activity) {
     private val list = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL
@@ -158,6 +165,10 @@ class TasksPage(private val a: Activity) {
         head.addView(a.yardim("gorev"))
         head.addView(Gosterge.editButton(a, "Görevler", "tgOrder", "gorev", taskNames().toList(), emptySet()) { refresh() })
         list.addView(head)
+        // güncelleyene bir kez: kilit artık kendiliğinden gelmiyor
+        if (Db.flag("kilitHaber")) list.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = a.cardBg(16); setPadding(a.dp(18), a.dp(14), a.dp(18), a.dp(6))
+            addView(a.label("Görev kilidi artık senin seçimin", 17f)); addView(a.label("Bugün'e iş eklemek uygulamaları kapatmaz. Bir iş bitmeden sosyal medya açılmasın istersen işe basılı tut, “Bu bitmeden açılmasın” de.", 14f, Look.gray).apply { setPadding(0, a.dp(4), 0, 0); setLineSpacing(0f, 1.2f) })
+            addView(a.label("Tamam", 16f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setOnClickListener { a.buzz(); Db.setFlag("kilitHaber", false); refresh() } }) }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(10) })
         if (sekmeli) { sekmeler()
             if (sekme != OZET) { if (!sekme.startsWith("g:")) list.addView(View(a), LinearLayout.LayoutParams(1, a.dp(14))); when (sekme) { "calls" -> Arama.callsBlock(a, cardBox()) { refresh() }; "hal" -> Arama.halBlock(a, cardBox()) { refresh() }; else -> Goals.groups.firstOrNull { "g:${it.id}" == sekme }?.let { grupSayfa(it) } }; return } }
 
@@ -194,8 +205,8 @@ class TasksPage(private val a: Activity) {
                     val locks = runCatching { YolBugun.openLocks(a) }.getOrDefault(emptyList())
                     if (locks.isNotEmpty())
                         list.addView(a.label("Önce " + locks.joinToString { YolBugun.name(it.k) } + ": bitmeden sosyal medya, video ve oyun kapalı.", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
-                    else if (Db.featTaskGate && openToday > 0) {
-                        list.addView(a.label("Bunlar bitmeden sosyal medya, video ve oyun kapalı.", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
+                    else if (todays.any { Goals.tutuyor(it) }) {
+                        list.addView(a.label(if (Db.featTaskGate) "Bunlar bitmeden sosyal medya, video ve oyun kapalı." else "Kilitli iş bitmeden sosyal medya, video ve oyun kapalı.", 12f, Look.gray).apply { setPadding(0, a.dp(6), 0, 0) })
                     } else if (Db.featTaskGate && todays.isNotEmpty()) {
                         list.addView(a.label("Bugünün işleri bitti. Sosyal medya serbest (modun izin verdiği kadar).", 12f, Look.accent).apply { setPadding(0, a.dp(6), 0, 0) })
                     }
@@ -392,6 +403,7 @@ class TasksPage(private val a: Activity) {
         } else if (t.remindAt > System.currentTimeMillis() && !t.done && !t.bekliyor) {
             row.addView(a.label(fmtTime.format(Date(t.remindAt)), 12f, Look.gray).apply { setPadding(a.dp(10), 0, 0, 0) })
         }
+        if (t.kilit && Goals.tutuyor(t)) row.addView(KilitIsaret(a).apply { contentDescription = Dil.c("Kilitli iş"); setOnClickListener { a.buzz(); kilitSor(t) } }, LinearLayout.LayoutParams(a.dp(44), a.dp(44)))
         if (t.durum.isEmpty() && !t.bekliyor) return row
         // durumu olan işin yanında küçük bir işaret; dokununca durum altında açılır
         val acik = t.id in durumAcik
@@ -436,7 +448,7 @@ class TasksPage(private val a: Activity) {
         fun anahtar(c: Calendar) = SimpleDateFormat("yyyyMMdd", Locale.US).format(c.time)
         fun koy(k: String) { val yap = { Goals.beklet(a, t, k); a.toast(if (k == "?") "Bekleyenler'e alındı" else "Geri gelir: ${gunAdi(k)}"); refresh() }
             if (Build.VERSION.SDK_INT >= 33 && k != "?" && !Reminders.canNotify(a)) a.requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 9)
-            if (Db.featTaskGate && t.isToday && !t.done) a.slowConfirm("Beklemeye alınsın mı?", "Bu iş görev kilidini tutuyor.", 15, quick = true) { yap() } else yap() }
+            if (Goals.tutuyor(t)) a.slowConfirm("Beklemeye alınsın mı?", "Bu iş görev kilidini tutuyor.", 15, quick = true) { yap() } else yap() }
         val pzt = (1..7).first { gun(it).get(Calendar.DAY_OF_WEEK) == Calendar.MONDAY }
         val s = mutableListOf<Pair<String, () -> Unit>>("Yarın" to { koy(anahtar(gun(1))) })
         if (pzt > 1) s += "Pazartesi" to { koy(anahtar(gun(pzt))) }
@@ -669,29 +681,38 @@ class TasksPage(private val a: Activity) {
         }
     }
 
+    /** Kilit yalnız burada konur ve kaldırılır; ne yaptığı söylenir */
+    private fun kilitSor(t: GoalTask) {
+        if (t.kilit) { a.slowConfirm("Kilit kalksın mı?", "Bu iş bitmeden sosyal medya, video ve oyun açılmasın demiştin.", 15) { t.kilit = false; Goals.save(); FocusService.poke(); refresh() }; return }
+        Pencere(a).setTitle("Bu bitmeden açılmasın").setMessage("Bu işi bitirene kadar sosyal medya, video ve oyun açılmaz. Yalnız bugün için geçerli; mesajlar ve aramalar etkilenmez.").setNegativeButton("Vazgeç", null)
+            .setPositiveButton("Kilitle") { _, _ -> if (t.bekliyor) Goals.beklemesin(a, t); t.kilit = true; t.day = Db.today(); Goals.save(); FocusService.poke(); refresh() }.show() }
+
     private fun taskMenu(t: GoalTask) {
         val hasRem = t.remindAt > System.currentTimeMillis() || t.at > 0
         val items = mutableListOf("Durum yaz", "Düzenle", if (t.isToday) "Bugünden çıkar" else "Bugüne ekle",
             if (hasRem) "Saati / hatırlatmayı değiştir" else "Saat ve hatırlatma")
         if (hasRem) items += "Saati kaldır"
+        if (!t.done) items += if (t.kilit && t.isToday) "Kilidi kaldır" else "Bu bitmeden açılmasın"
         items += "Başka gruba taşı"
         if (!t.done) items += "Arşive taşı"
         items += "Sil"
         a.choose(t.text, items) { w ->
             when (items[w]) {
                 "Durum yaz" -> durumYaz(t)
+                "Kilidi kaldır" -> kilitSor(t)
+                "Bu bitmeden açılmasın" -> { t.kilit = false; kilitSor(t) }
                 "Düzenle" -> a.ask("İş", t.text) { n ->
                     if (n.isNotEmpty()) { t.text = n; Goals.save(); Reminders.schedule(a, t); refresh() }
                 }
                 "Bugüne ekle" -> { if (t.bekliyor) Goals.beklemesin(a, t); t.day = Db.today(); t.done = false; Goals.save(); refresh() }
                 "Arşive taşı" -> {
                     val doIt = { t.archived = true; Reminders.cancel(a, t.id); Goals.save(); refresh() }
-                    if (Db.featTaskGate && t.isToday && !t.done) a.slowConfirm("Arşive taşınsın mı?", "Bu iş görev kilidini tutuyor.", 15, quick = true) { doIt() }
+                    if (Goals.tutuyor(t)) a.slowConfirm("Arşive taşınsın mı?", "Bu iş görev kilidini tutuyor.", 15, quick = true) { doIt() }
                     else doIt()
                 }
                 "Bugünden çıkar" -> {
-                    val doIt = { t.day = ""; Goals.save(); refresh() }
-                    if (Db.featTaskGate && !t.done) a.slowConfirm("Bugünden çıkarılsın mı?", "Bu iş görev kilidini tutuyor.", 15) { doIt() }
+                    val doIt = { t.day = ""; t.kilit = false; Goals.save(); refresh() }
+                    if (Goals.tutuyor(t)) a.slowConfirm("Bugünden çıkarılsın mı?", "Bu iş görev kilidini tutuyor.", 15) { doIt() }
                     else doIt()
                 }
                 "Saat ve hatırlatma", "Saati / hatırlatmayı değiştir" -> pickReminder(t)
@@ -712,7 +733,7 @@ class TasksPage(private val a: Activity) {
                         if (t.done) { Yapilan.tasi { it === t }; a.toast("Listeden kalktı, Yapılanlar'da duruyor") } else { Goals.groupOf(t)?.tasks?.remove(t); Goals.save() }
                         refresh()
                     }
-                    if (Db.featTaskGate && t.isToday && !t.done) a.slowConfirm("Silinsin mi?", "Bu iş görev kilidini tutuyor.", 15) { doIt() }
+                    if (Goals.tutuyor(t)) a.slowConfirm("Silinsin mi?", "Bu iş görev kilidini tutuyor.", 15) { doIt() }
                     else doIt()
                 }
             }

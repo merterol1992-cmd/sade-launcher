@@ -95,4 +95,18 @@ class PolicyTest : DbTestBase() {
     @Test fun nightPhoneIsNeverLimited() { tempo(2); sleep(); assertAllow(DIALER) }
 
     @Test fun dayMessagingFree() { tempo(2); frictionMode(IG); assertAllow(WA) }
+
+    /** Bugün'e iş eklemek kilitlemez; yalnız kişinin kilitlediği iş kapatır */
+    @Test fun gorevKilidi() {
+        Goals.load(ctx); Goals.groups.clear(); val g = Goal(1, "Dernek"); Goals.groups += g; val t = GoalTask(5L, "Koli listesi", day = Db.today()); g.tasks += t
+        Db.featTaskGate = false; assertTrue(Goals.tutan(ctx).isEmpty()); val once = decide(IG).toString().substringBefore('@')
+        t.kilit = true; val d = decide(IG); val sebep = (d as? Policy.Decision.Friction)?.reason ?: (d as? Policy.Decision.Block)?.reason
+        assertTrue("$d $sebep", sebep != null && sebep.startsWith(Goals.KILIT) && sebep.contains("Koli listesi")); assertAllow(DIALER)
+        t.done = true; assertTrue(Goals.tutan(ctx).isEmpty()); org.junit.Assert.assertEquals(once, decide(IG).toString().substringBefore('@'))
+        t.done = false; t.day = "20200101"; assertTrue("kilit yalnız o gün", Goals.tutan(ctx).isEmpty())
+        t.day = Db.today(); t.kilit = false; Db.featTaskGate = true; assertTrue("ayar açıksa hepsi", Goals.tutan(ctx).single() === t); Db.featTaskGate = false
+        // güncelleme: PIN'siz telefonda kapanır ve bir kez söylenir
+        Db.setFlag("gecis3", false); Db.featTaskGate = true; Db.setFlag("setupDone", true); Gecis.calis(); assertTrue(!Db.featTaskGate && Db.flag("kilitHaber")); Db.setFlag("kilitHaber", false)
+        Db.featTaskGate = true; Gecis.calis(); assertTrue("sonradan kendisi açtıysa dokunulmaz", Db.featTaskGate); Db.featTaskGate = false; Goals.groups.clear(); Goals.save()
+    }
 }

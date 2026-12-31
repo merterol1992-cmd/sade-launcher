@@ -34,6 +34,8 @@ class GoalTask(
 ) {
     /** Yazılan durumlar; sonuncusu en yeni */
     val durum = mutableListOf<Durum>()
+    /** "Bu bitmeden açılmasın": yalnız kişinin seçtiği iş, yalnız o gün */
+    var kilit = false
     val bekliyor: Boolean get() = bekle.isNotEmpty() && !done && !archived
     /** Bugünün işi olarak işaretli mi? */
     val isToday: Boolean get() = day == Db.today()
@@ -76,7 +78,7 @@ object Goals {
                     val t = ta.getJSONObject(j)
                     g.tasks += GoalTask(t.getLong("id"), t.getString("x"), t.optBoolean("d"), t.optLong("r"), t.optString("day", ""),
                         t.optBoolean("ar"), t.optString("dd", ""), t.optLong("at"), t.optInt("ld", -1), t.optBoolean("al"), t.optString("bk", ""))
-                        .apply { t.optJSONArray("dr")?.let { d -> for (n in 0 until d.length()) d.getJSONObject(n).let { durum += Durum(it.optLong("a"), it.optString("s")) } } }
+                        .apply { kilit = t.optBoolean("kl"); t.optJSONArray("dr")?.let { d -> for (n in 0 until d.length()) d.getJSONObject(n).let { durum += Durum(it.optLong("a"), it.optString("s")) } } }
                 }
                 groups += g
             }
@@ -94,7 +96,7 @@ object Goals {
             val ta = JSONArray()
             g.tasks.forEach { t ->
                 ta.put(JSONObject().put("id", t.id).put("x", t.text).put("d", t.done).put("r", t.remindAt).put("day", t.day).put("ar", t.archived).put("dd", t.doneDay).put("at", t.at).put("ld", t.lead).put("al", t.alarm)
-                    .apply { if (t.bekle.isNotEmpty()) put("bk", t.bekle); if (t.durum.isNotEmpty()) put("dr", JSONArray().apply { t.durum.forEach { put(JSONObject().put("a", it.at).put("s", it.soz)) } }) })
+                    .apply { if (t.kilit) put("kl", true); if (t.bekle.isNotEmpty()) put("bk", t.bekle); if (t.durum.isNotEmpty()) put("dr", JSONArray().apply { t.durum.forEach { put(JSONObject().put("a", it.at).put("s", it.soz)) } }) })
             }
             a.put(JSONObject().put("id", g.id).put("n", g.name).put("c", g.color).put("t", ta))
         }
@@ -114,7 +116,7 @@ object Goals {
     fun bekleyen(): List<GoalTask> = groups.flatMap { it.tasks }.filter { it.bekliyor }.sortedBy { if (it.bekle == "?") "9" else it.bekle }
     /** İşi beklemeye alır: Bugün'den çıkar, günü gelince sabah dokuzda son durumuyla hatırlatır */
     fun beklet(ctx: Context, t: GoalTask, gun: String) {
-        t.bekle = gun; t.day = ""; t.done = false; t.at = 0L; t.lead = -1; t.alarm = false
+        t.bekle = gun; t.day = ""; t.kilit = false; t.done = false; t.at = 0L; t.lead = -1; t.alarm = false
         t.remindAt = if (gun == "?") 0L else runCatching { java.text.SimpleDateFormat("yyyyMMddHH", java.util.Locale.US).parse(gun + "09")!!.time }.getOrDefault(0L)
         save(); Reminders.schedule(ctx, t)
     }
@@ -124,7 +126,15 @@ object Goals {
     /** Bugün işaretli işler. */
     fun today(): List<GoalTask> = uyandir().run { groups.flatMap { it.tasks }.filter { it.isToday && !it.archived } }
 
-    /** Bugün işaretli ve bitmemiş iş sayısı (görev kilidi için). */
+    /** Şu an uygulamaları kapalı tutan işler: kişinin kilitledikleri; "Bugünün bütün işleri kilitlesin" açıksa bugünün hepsi */
+    fun tutan(ctx: Context): List<GoalTask> { load(ctx); return today().filter { tutuyor(it) } }
+    fun tutuyor(t: GoalTask) = t.isToday && !t.done && !t.archived && (t.kilit || Db.featTaskGate)
+    const val KILIT = "Kilitli iş"
+    /** Engel ekranındaki sebep: hangi iş, kimin kararı */
+    fun tutanSebep(l: List<GoalTask>): String = if (l.all { it.kilit }) "Kilitli iş: ${l.joinToString { it.text }}. Bitince açılır; kilidi sen koydun."
+        else "Bugünün işleri bitmedi: ${l.size} iş kaldı."
+
+    /** Bugün işaretli ve bitmemiş iş sayısı. */
     fun todayOpen(ctx: Context): Int {
         load(ctx); uyandir()
         return groups.sumOf { g -> g.tasks.count { it.isToday && !it.done && !it.archived } }

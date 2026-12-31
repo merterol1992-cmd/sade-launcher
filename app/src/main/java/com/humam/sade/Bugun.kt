@@ -116,7 +116,7 @@ object YolBugun {
     /** Bugüne Ahiret Yolu'ndan iş seç. only: tek bir iş için (Ahiret Yolu'nda uzun basınca) */
     fun pickFlow(a: Activity, only: String? = null, done: () -> Unit) {
         Yol.init(a)
-        if (only != null) { askLock(a, listOf(only), 0, done); return }
+        if (only != null) { ekle(a, listOf(only), done); return }
         val ch = choices()
         val cur = picks().map { it.k }.toSet()
         val checked = BooleanArray(ch.size) { ch[it].first in cur }
@@ -124,7 +124,7 @@ object YolBugun {
             .setTitle("Ahiret Yolu'ndan bugüne")
             .setMultiChoiceItems(ch.map { it.second }.toTypedArray(), checked) { _, i, v -> checked[i] = v }
             .setNegativeButton("Vazgeç", null)
-            .setPositiveButton("Devam") { _, _ ->
+            .setPositiveButton("Tamam") { _, _ ->
                 val sel = ch.indices.filter { checked[it] }.map { ch[it].first }
                 // çıkarılanlar: kilitli ve bitmemişse beklemeli
                 val removed = cur - sel.toSet()
@@ -132,33 +132,21 @@ object YolBugun {
                 val go = {
                     removed.forEach { remove(it) }
                     val added = sel.filter { it !in cur }
-                    if (added.isEmpty()) done() else askLock(a, added, 0, done)
+                    if (added.isEmpty()) done() else ekle(a, added, done)
                 }
                 if (lockedRemoved.isNotEmpty()) a.looseConfirm("Kilitli iş çıkarılsın mı?", lockedRemoved.joinToString { name(it.k) } + " bitmeden kilidi kaldırıyorsun.") { go() }
                 else go()
             }.show()
     }
 
-    private fun askLock(a: Activity, keys: List<String>, i: Int, done: () -> Unit) {
-        if (i >= keys.size) { done(); return }
-        val k = keys[i]
-        val opts = listOf(
-            "Gün boyu kilit: bitmeden sosyal medya, video, oyun yok",
-            "Bir saate kadar kilit…",
-            "Kilitsiz: sadece listede dursun")
-        a.choose(name(k), opts) { w ->
-            val next = { lock: Int, until: Int ->
-                a.choose("${name(k)} · tekrar", listOf("Her gün tekrarla", "Sadece bugün")) { r ->
-                    add(Pick(k, lock, until, r == 0)); askLock(a, keys, i + 1, done)
-                }
-            }
-            when (w) {
-                0 -> next(ALL_DAY, 0)
-                1 -> a.saatSec("Saat kaça kadar kilitli?", 10 * 60) { next(UNTIL, it) }
-                else -> next(NONE, 0)
-            }
-        }
-    }
+    /** Seçilenler soru sormadan eklenir: kilitsiz ve yalnız bugün. Kilit ve tekrar işin menüsünde */
+    private fun ekle(a: Activity, keys: List<String>, done: () -> Unit) { val var_ = picks().map { it.k }.toSet(); keys.filter { it !in var_ }.forEach { add(Pick(it, NONE, 0, false)) }
+        if (keys.size > 1) a.toast("Bugüne eklendi. Kilit ve tekrar için basılı tut"); done() }
+
+    private fun kilitSec(a: Activity, p: Pick, done: () -> Unit) {
+        fun koy(lock: Int, until: Int) { add(Pick(p.k, lock, until, p.rep)); done() }
+        a.choose(name(p.k), listOf("Gün boyu kilit: bitmeden sosyal medya, video, oyun yok", "Bir saate kadar kilit…", "Kilitsiz: sadece listede dursun")) { w ->
+            when (w) { 0 -> koy(ALL_DAY, 0); 1 -> a.saatSec("Saat kaça kadar kilitli?", 10 * 60) { koy(UNTIL, it) }; else -> koy(NONE, 0) } } }
 
     /** Listedeki bir işin menüsü */
     fun menu(a: Activity, p: Pick, open: () -> Unit, done: () -> Unit) {
@@ -176,7 +164,7 @@ object YolBugun {
                     else { setManual(p.k); done() }
                 "Kilidi değiştir" -> {
                     val wasLocked = lockActive(p) && !done(p.k)
-                    val apply = { askLock(a, listOf(p.k), 0, done) }
+                    val apply = { kilitSec(a, p, done) }
                     if (wasLocked) a.looseConfirm("Kilit değişsin mi?", "Kilit gevşeyebilir.") { apply() } else apply()
                 }
                 "Bugünden çıkar" -> if (lockActive(p) && !done(p.k)) a.looseConfirm("Bugünden çıkarılsın mı?", "Bu iş kilidi tutuyor.") { remove(p.k); done() } else { remove(p.k); done() }

@@ -266,8 +266,8 @@ object Anlatim {
                 kaydir(0f, 40f * (1 - k)) { kutu(8f, 50f, 84f, 42f, 6f, a = k); listOf("Kart ekle", "Adını değiştir", "Arşivle").forEachIndexed { i, s -> yazi(s, 15f, 63f + i * 11f, 5.4f, a = k) } } })),
 
         Konu("gorev", "Görevler", "Bugünün işleri, gruplar, hatırlatma", listOf(
-            Kare("Bugüne ekle", "“+ Ekle”ye dokun, işi yaz. İstersen Ahiret Yolum'dan bir maddeyi de bugünün işi yaparsın; o bitmeden sosyal medya açılmaz.") {
-                yazi("BUGÜN", 10f, 16f, 4.6f, mavi); val k = ara(0.45f, 0.65f); satir(22f, "Kur'an 2 sayfa", "kilit", renk = mavi); kaydir(0f, -6f * (1 - k)) { if (k > 0f) { kutu(10f, 37f, 80f, 12f, a = k); yazi("Veli toplantısı", 15f, 44.7f, a = k) } }
+            Kare("Bugüne ekle", "“+ Ekle”ye dokun, işi yaz. İstersen Ahiret Yolum'dan bir maddeyi de bugünün işi yaparsın. Bir iş bitmeden sosyal medya açılmasın istersen işe basılı tut, “Bu bitmeden açılmasın” de.") {
+                yazi("BUGÜN", 10f, 16f, 4.6f, mavi); val k = ara(0.45f, 0.65f); satir(22f, "Kur'an 2 sayfa", renk = mavi); kaydir(0f, -6f * (1 - k)) { if (k > 0f) { kutu(10f, 37f, 80f, 12f, a = k); yazi("Veli toplantısı", 15f, 44.7f, a = k) } }
                 val y = mix(46f, 60f, k); yazi("+  Ekle", 12f, y, 5.2f, mavi); parmak(mix(60f, 20f, ara(0.05f, 0.3f)), mix(84f, 45f, ara(0.05f, 0.3f)), dokun(0.32f, 0.14f), 1f - ara(0.5f, 0.65f)) },
             Kare("Dokun: bitti", "Biten iş altına çizgi alıp aşağı iner. Yanlış dokunduysan yeniden dokun.") {
                 satir(24f, "Kermes afişi"); satir(40f, "Kitap iadesi"); val k = ara(0.45f, 0.65f); cizgi(floatArrayOf(14f, 30f, 40f, 30f), gri, 0.8f, k); tik(80f, 30f, yesil, k); parmak(mix(70f, 40f, ara(0.1f, 0.4f)), mix(80f, 31f, ara(0.1f, 0.4f)), dokun(0.4f, 0.16f), 1f - ara(0.7f, 0.85f)) },

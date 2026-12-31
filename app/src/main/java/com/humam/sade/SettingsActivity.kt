@@ -622,8 +622,8 @@ class SettingsActivity : PageActivity() {
         remindEt = field("Açıkken hatırlatma aralığı (dk, 0 = kapalı)", Db.reminderEvery.toString(), InputType.TYPE_CLASS_NUMBER)
 
         section("Görev kilidi")
-        guardedToggle("Bugünün işleri bitmeden açılmasın", Db.featTaskGate) { Db.featTaskGate = it; FocusService.poke() }
-        note("Görevlerde \"Bugün\" işaretli iş varsa, bitmeden sosyal medya, video ve oyun açılmaz.")
+        guardedToggle("Bugünün bütün işleri kilitlesin", Db.featTaskGate) { Db.featTaskGate = it; FocusService.poke() }
+        note("Açarsan Bugün'deki işlerin hepsi bitmeden sosyal medya, video ve oyun açılmaz. Kapalıyken yalnız senin kilitlediğin iş kapatır: işe basılı tut, “Bu bitmeden açılmasın” de.")
     }
 
     private fun veliSayfasi() = startActivity(Intent(this, VeliActivity::class.java))

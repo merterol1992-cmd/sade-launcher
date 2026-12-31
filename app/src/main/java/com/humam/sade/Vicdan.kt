@@ -133,6 +133,9 @@ object Gecis {
     fun calis(now: Long = System.currentTimeMillis()) {
         // 1.2.72-1.2.91 denemelerinde harcanan mola hakları sayılmaz
         if (!Db.flag("gecis2")) { Db.setFlag("gecis2", true); if (Db.flagStr("molaBitis").let { (it.toLongOrNull() ?: 0L) <= now }) { Db.setFlagStr("molaYedi", ""); Db.setFlagStr("molaBir", "") } }
+        // görev kilidi artık kişinin seçimi: herkeste kapanır, veli PIN'i olan telefonda olduğu gibi kalır
+        if (!Db.flag("gecis3")) { Db.setFlag("gecis3", true); val acikti = Db.eskiGorevKilidi()
+            if (Db.pinOn) Db.featTaskGate = acikti else { Db.featTaskGate = false; if (acikti && Db.flag("setupDone")) Db.setFlag("kilitHaber", true) } }
         if (Db.flag("gecis1")) return
         Db.setFlag("gecis1", true)
         // "rahat hafta" sürüyorsa kalan günleri tam kapatma olarak sürer
