@@ -97,10 +97,10 @@ object Gelisim {
             if (l.size < 3) yer.addView(a.label("Harita kullandıkça şekillenir. En az üç köşe ölçülünce burada görünür.", 15f, Look.gray).apply { setLineSpacing(0f, 1.2f); setPadding(0, a.dp(4), 0, a.dp(6)) })
             else { val x = l.firstOrNull { it.k == secili }
                 yer.addView(HaritaView(a, l.map { Dil.t(it.ad) }, l.map { it.olcu ?: 0f }, if (h.onceVar) l.map { it.once ?: 0f } else null, l.indexOf(x), buyudu != Db.today()) { i -> a.buzz(); secili = if (secili == l[i].k) "" else l[i].k; yaz(son) }
-                    .apply { contentDescription = Dil.t("Gelişim haritası") + ": " + l.joinToString { Dil.t(it.ad) + ", " + Dil.t(it.soz) } }, LinearLayout.LayoutParams(-1, a.dp(300))); buyudu = Db.today()
+                    .apply { contentDescription = Dil.t("Gelişim haritası") + ": " + l.joinToString { Dil.t(it.ad) + ", " + Dil.t(it.soz) } }, LinearLayout.LayoutParams(-1, a.dp(280))); buyudu = Db.today()
                 if (x != null) { yer.addView(a.label(x.ad, 17f).apply { setPadding(0, a.dp(6), 0, 0) }); yer.addView(a.label(x.soz, 15f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(3), 0, 0) })
                     yer.addView(a.label("Bu köşeyi gösterme", 14f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(46); setOnClickListener { a.buzz(); goster(x.k, false); secili = ""; a.toast("Gizlendi · Köşeleri seç'ten geri açılır"); yaz(son) } }) }
-                else yer.addView(a.label(if (h.onceVar) "Dolu alan son 4 hafta, kesikli çizgi ondan önceki 4 hafta. Köşeye dokun, neden öyle olduğunu gör." else "Son 4 haftana göre. Geçmiş biriktikçe önceki hâlin kesikli çizgiyle görünür. Köşeye dokun, neden öyle olduğunu gör.", 13f, Look.dim).apply { setLineSpacing(0f, 1.2f); setPadding(0, a.dp(4), 0, 0) }) }
+                else yer.addView(a.label(if (h.onceVar) "Dolu alan son 4 hafta, kesikli çizgi ondan önceki 4 hafta. Köşeye dokun, neden öyle olduğunu gör." else "Son 4 haftana göre. Geçmiş biriktikçe önceki hâlin kesikli çizgiyle görünür. Köşeye dokun, neden öyle olduğunu gör.", 13f, Look.gray).apply { setLineSpacing(0f, 1.2f); setPadding(0, a.dp(4), 0, 0) }) }
             yer.addView(a.label("Köşeleri seç  ›", 14f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(46); setOnClickListener { a.buzz(); sec(a, h) { yaz(son) } } }) }
         yaz(getir(a) { if (!a.isFinishing && yer.isAttachedToWindow) yaz(son) }) }
 
@@ -118,7 +118,10 @@ class HaritaView(ctx: Context, private val ad: List<String>, private val v: List
     private val yol = Path(); private var u = 1f
     init { if (buyu && ValueAnimator.areAnimatorsEnabled()) { u = 0f; ValueAnimator.ofFloat(0f, 1f).apply { duration = 900; interpolator = android.view.animation.DecelerateInterpolator(); addUpdateListener { u = it.animatedValue as Float; invalidate() }; start() } } }
 
-    private val r get() = min(width / 2f - 76 * d, height / 2f - 34 * d)
+    /** Harita, en uzun köşe adı sığdığı kadar büyür */
+    private var r = 0f
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { r = height / 2f - 32 * d
+        for (i in ad.indices) { val cs = Math.abs(cos(aci(i))).toFloat(); if (cs > .2f) r = min(r, (w / 2f - min(yazi.measureText(ad[i]), 74 * d) - 11 * d) / cs) } }
     private fun aci(i: Int) = -PI / 2 + 2 * PI * i / ad.size
     private fun x(i: Int, k: Float) = width / 2f + (r * k * cos(aci(i))).toFloat()
     private fun y(i: Int, k: Float) = height / 2f + (r * k * sin(aci(i))).toFloat()
