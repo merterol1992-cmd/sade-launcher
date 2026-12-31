@@ -57,3 +57,4 @@
 - [ ] Gerçek telefonda bak: yeniden başlatınca kurulum açılmıyor mu; ultra güç tasarrufundan çıkınca "Ayarların duruyor" penceresi ve bildirimi geliyor mu (Xiaomi, Samsung)
 - [ ] Bir iki kişiye sor: gelişim haritasını "Nasıl okunur?" anlatımından sonra anladılar mı
 - [ ] Gerçek telefonda bak: Muhasebe › "Böyle giderse" sayıları Dijital Denge ile aşağı yukarı tutuyor mu
+- [ ] Gerçek telefonda bak: Muhasebe sekmeleri rahat mı, Bugün kartındaki süre Muhasebe ile aynı mı, akşam raporundan "Muhasebeye bak" o günü açıyor mu

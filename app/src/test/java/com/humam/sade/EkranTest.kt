@@ -204,6 +204,7 @@ class EkranTest : DbTestBase() {
         (StoryActivity::class.java.getDeclaredField("slides").apply { isAccessible = true }.get(a) as ArrayList<*>).clear()
         StoryActivity::class.java.getDeclaredField("ozetli").apply { isAccessible = true }.setBoolean(a, true)
         StoryActivity::class.java.getDeclaredMethod("ozetSayfasi", GunSonu.Ozet::class.java).apply { isAccessible = true }.invoke(a, o); StoryActivity::class.java.getDeclaredMethod("show", Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(a, 0); idle(500); shot(a, "gunsonu_telefon")
+        assertFalse(texts(a.window.decorView).contains("Ayrıntılar")); findText(a.window.decorView, "Muhasebeye bak  ›")!!.performClick(); shadowOf(a).nextStartedActivity.let { assertEquals(MuhasebeActivity::class.java.name, it.component!!.className); assertEquals(0, it.getIntExtra(MuhasebeActivity.EXTRA_MODE, -1)) }
         findText(a.window.decorView, "Olsun")!!.performClick(); assertEquals(25, KisaHak.dkOf(KisaHak.hak)); assertEquals("susar", null, GunSonu.oneri(ctx, o, 0)?.takeIf { it.k == "reels" }); KisaHak.hak = 0
         // bahçe
         for (k in listOf("namaz", "kuran", "zikir", "hadis")) { Yol.setFlag(k, true); Db.setFlagStr("gs_yol_$k", "") }
@@ -503,8 +504,14 @@ class EkranTest : DbTestBase() {
         val w = hv!!.width.toFloat(); val t0 = android.os.SystemClock.uptimeMillis(); for (e in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) hv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, e, w / 2, 40f, 0)); idle(1000)
         assertTrue(texts(v).contains("Sosyal medya, video ve oyun günde ortalama") && texts(v).contains("Bu köşeyi gösterme") && texts(v).contains("Önceki 4 haftaya göre büyüdü") && texts(v).contains("Nasıl okunur?")); shot(a, "gelisim2"); tasma(v)
         findText(v, "Bu köşeyi gösterme")!!.performClick(); idle(); assertTrue(Gelisim.gorunen(h).none { it.k == "odak" })
-        // varsayılan sıra: harita, öneriler, toplam süre, aşılanlar, kilit, çarpıcı sayılar
-        val hep = texts(v).uppercase(java.util.Locale("tr")); val yer = listOf("GELİŞİM HARİTASI", "ÖNERİLER", "TOPLAM SÜRE", "DİKKAT İSTEYENLER", "KİLİT AÇMA VE AÇILIŞLAR", "BÖYLE GİDERSE", "REELS, SHORTS").map { hep.indexOf(it) }; assertTrue("$yer", yer.none { it < 0 } && yer == yer.sorted())
+        // sekmeler: Özet'te harita, öneriler, toplam süre, çarpıcı sayılar; gerisi öteki sekmelerde
+        fun sira(vararg ad: String) { val hep = texts(v).uppercase(java.util.Locale("tr")); val yer = ad.map { hep.indexOf(it) }; assertTrue("${ad.toList()} $yer", yer.none { it < 0 } && yer == yer.sorted()) }
+        fun sekme(ad: String) { findView(v) { it.contentDescription == ad && it.hasOnClickListeners() }!!.performClick(); idle(600); tasma(v) }
+        sira("GELİŞİM HARİTASI", "ÖNERİLER", "TOPLAM SÜRE", "BÖYLE GİDERSE"); assertFalse(texts(v).uppercase(java.util.Locale("tr")).contains("KİLİT AÇMA VE AÇILIŞLAR"))
+        sekme("Telefon"); sira("KİLİT AÇMA VE AÇILIŞLAR", "GÜNLER GRAFİĞİ", "GÜNÜN SAATLERİ", "UYKU SAATİNDE", "REELS, SHORTS"); shot(a, "muh_telefon")
+        sekme("Uygulamalar"); sira("DİKKAT İSTEYENLER", "EN ÇOK KULLANILANLAR", "NEREYE GİTTİ"); shot(a, "muh_uygulama")
+        sekme("Kendim"); sira("BEKLEME EKRANI", "ESNETMELER", "TAKAS", "ÖĞRENME"); assertFalse(texts(v).contains("Bir sorun mu var?")); shot(a, "muh_kendim"); sekme("Özet"); assertTrue(findView(v) { it is HaritaView } != null)
+        assertEquals("okuma ya da benzeri: en çok büyüyen", Gelisim.gorunen(h).filter { it.olcu != null && it.once != null }.maxByOrNull { it.olcu!! - it.once!! }!!.k, Gelisim.enCok(h)!!.k)
         run { val b = Robolectric.buildActivity(Bos::class.java).setup().get(); val k = android.widget.LinearLayout(b).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(40, 60, 40, 40) }; b.setContentView(k); Gosterge.full(b, Gosterge.frame(b, k, "Böyle giderse", null), "carpici", Gosterge.Data(Gosterge.Agg(emptyList()), Gosterge.Agg(emptyList()), 0, 1, 0, emptyList()), null) {}; idle()
             val ct = texts(k); assertTrue(ct, ct.contains("tam gün") && ct.contains("Her 16 dakikada bir") && ct.contains("kısa video") && ct.contains("kitap")); shot(b, "carpici"); tasma(k); assertTrue(Gosterge.carpici(emptyList()).isEmpty()) }
         for (k in listOf("bag", "spor", "odak")) Db.setFlagStr("gelKose_$k", ""); gs.edit().clear().commit(); Db.logJsonTest(eskiLog); Gelisim.unut(); a.finish() }

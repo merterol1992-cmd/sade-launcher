@@ -290,7 +290,7 @@ object Anlatim {
         Konu("bugun", "Bugün ve Muhasebe", "Bekleyen bildirimler, kullanımın", listOf(
             Kare("Bekletilen bildirimler", "Odak saatinde öncelikli olmayan bildirimler burada birikir. Dokununca açılır, × ile silinir.") {
                 yazi("BİLDİRİMLER", 10f, 16f, 4.6f, gri); listOf("Okul grubu · 12", "Alışveriş · 3", "Haberler · 7").forEachIndexed { i, s -> val k = ara(0.05f + i * 0.2f, 0.3f + i * 0.2f); kaydir(0f, -8f * (1 - k)) { kutu(10f, 22f + i * 17f, 80f, 14f, a = k); yazi(s, 16f, 31f + i * 17f, 5.2f, a = k); yazi("×", 83f, 31.3f + i * 17f, 6f, gri, orta = true, a = k) } } },
-            Kare("Vaktin nereye gitti", "Muhasebe'de gün, hafta ve ay var. Bir çubuğa dokununca o gün açılır; önceki döneme göre azaldı mı, arttı mı yazar.") {
+            Kare("Vaktin nereye gitti", "Muhasebe dört sekme: Özet, Telefon, Uygulamalar, Kendim. Gün, hafta ya da ay seçilir. Bir çubuğa dokununca o gün açılır; önceki döneme göre azaldı mı, arttı mı yazar.") {
                 val v = listOf(95, 210, 60, 130, 180, 240, 75); v.forEachIndexed { i, m -> val k = ara(0.03f + i * 0.05f, 0.25f + i * 0.05f); val h = 46f * m / 240 * k; val on = i == 5 && t > 0.7f
                     kutu(10f + i * 11.7f, 72f - h, 8f, h, 1.5f, if (on) mavi else gri, 0); yazi("${m / 60}:${"%02d".format(m % 60)}", 14f + i * 11.7f, 70f - h, 3.4f, if (on) mavi else gri, orta = true, a = k); yazi(listOf("P", "S", "Ç", "P", "C", "C", "P")[i], 14f + i * 11.7f, 78f, 3.8f, gri, orta = true) }
                 yazi("Cumartesi · 4 sa", 50f, 90f, 5.4f, orta = true, a = ara(0.72f, 0.85f)); parmak(72f, mix(92f, 52f, ara(0.4f, 0.64f)), dokun(0.65f, 0.14f), ara(0.38f, 0.45f) * (1f - ara(0.85f, 0.95f))) },

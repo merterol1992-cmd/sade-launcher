@@ -19,20 +19,27 @@ class MuhasebeActivity : PageActivity() {
         val MODES = listOf("Gün", "Hafta", "Ay")
         private val LEN = intArrayOf(1, 7, 30)
         private const val ORD = "muhOrd2"
-        /** Başta yalnız birkaçı açık; gerisi Düzenle'den */
-        val DEF_ON = setOf("gelisim", "oneriler", "ozet", "dikkat", "kilit", "carpici", "reels", "gece", "kategori", "gunler")
+        const val EXTRA_OFF = "off"
+        const val EXTRA_KUTU = "kutu"
+        /** Hepsi açık; kalabalık olmasın diye dört sekmeye bölünür. En çarpıcılar Özet'te */
+        val SEKMELER = listOf("Özet" to listOf("gelisim", "oneriler", "ozet", "carpici"),
+            "Telefon" to listOf("kilit", "gunler", "saat", "gece", "reels"),
+            "Uygulamalar" to listOf("dikkat", "encok", "kategori", "uygulama"),
+            "Kendim" to listOf("bekleme", "esnetme", "niyet", "takas", "ogrenme", "yol"))
+        fun sekmeOf(id: String) = SEKMELER.indexOfFirst { id in it.second }.coerceAtLeast(0)
+        /** Sekmelerden önce kendiliğinden kapalı duranlar: bir kez açılır, kişinin kendi kapattığı kapalı kalır */
+        private val ESKI_KAPALI = setOf("takas", "bekleme", "esnetme", "niyet", "yol", "ogrenme", "uygulama", "encok", "saat")
+        fun hepsiniAc() { if (Db.flag("muhSekme")) return; Db.setFlag("muhSekme", true); if (Db.flag("${ORD}Hs")) Gosterge.setHidden(ORD, Gosterge.hidden(ORD) - ESKI_KAPALI) }
         val NATIVES get() = Gosterge.TIPS.filter { it.id != "kartlar" }.map { it.id to it.name }
-        /** Önce harita ve öneriler, sonra toplam süre, aşılanlar, kilit açma ve çarpıcı sayılar; ayrıntılar altta */
-        private val DEF_ORDER = listOf("gelisim", "oneriler", "ozet", "dikkat", "kilit", "carpici", "reels", "gece", "encok", "kategori", "uygulama", "gunler", "saat")
-        /** Yeni düzende bunlar da açık gelir */
-        private val YENI_ON = setOf("uygulama", "encok", "saat")
-        fun defHidden() = NATIVES.map { it.first }.filter { it !in DEF_ON && !(it in YENI_ON && Gosterge.yeniDuzen(ORD)) }.toSet()
+        private val DEF_ORDER = SEKMELER.flatMap { it.second }
+        fun defHidden() = emptySet<String>()
     }
 
     private lateinit var head: LinearLayout
     private lateinit var body: LinearLayout
     private var mode = 0
     private var off = 0
+    private var sekme = 0
     private var job = 0
     private var data: Gosterge.Data? = null
     /** Konuşma açık mı: şartlar oluşunca kendiliğinden, ya da "Bir sorun mu var?" ile */
@@ -42,11 +49,12 @@ class MuhasebeActivity : PageActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mode = intent.getIntExtra(EXTRA_MODE, -1).takeIf { it in 0..2 } ?: Db.flagInt("muhMode").coerceIn(0, 2)
+        off = intent.getIntExtra(EXTRA_OFF, 0).coerceIn(0, 60); intent.getStringExtra(EXTRA_KUTU)?.let { sekme = sekmeOf(it) }; hepsiniAc()
         if (mode == 1) Db.weeklySeen = WeekActivity.weekKey()
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(label("Muhasebe", 28f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(yardim("bugun"))
-        top.addView(Gosterge.editButton(this, "Muhasebe kutucukları", ORD, null, natives(), defHidden()) { render() })
+        top.addView(Gosterge.editButton(this, "Muhasebe kutucukları", ORD, null, natives(), defHidden()) { header(); render() })
         col.addView(top)
         head = box(); body = box()
         Gunluk.ensure(this)
@@ -62,6 +70,13 @@ class MuhasebeActivity : PageActivity() {
 
     private fun header() {
         head.removeAllViews()
+        // sekmeler: altı çizgili yazı (dönem düğmelerinden ayrı dursun); içi boş kalan sekme görünmez
+        head.addView(Sar(this, dp(22)).apply { val ac = acik(); SEKMELER.forEachIndexed { i, (ad, l) -> if (i != 0 && l.none { it in ac }) return@forEachIndexed
+            val on = i == sekme
+            addView(LinearLayout(this@MuhasebeActivity).apply { orientation = LinearLayout.VERTICAL; isSelected = on; contentDescription = Dil.t(ad)
+                addView(label(ad, 15.5f, if (on) Look.fg else Look.gray).apply { gravity = Gravity.CENTER; minHeight = dp(42) })
+                addView(android.view.View(this@MuhasebeActivity).apply { setBackgroundColor(if (on) Look.accent else 0) }, LinearLayout.LayoutParams(-1, dp(2)))
+                setOnClickListener { buzz(); sec(i) } }) } }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         val seg = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(4), 0, dp(10)) }
         MODES.forEachIndexed { i, n ->
             val on = i == mode
@@ -78,6 +93,10 @@ class MuhasebeActivity : PageActivity() {
         nav.addView(label("›", 28f, if (off > 0) Look.fg else Look.dim).apply { setPadding(dp(16), 0, dp(4), 0); setOnClickListener { if (off > 0) { buzz(); off--; load() } } })
         head.addView(nav)
     }
+
+    private fun sec(i: Int) { if (sekme != i) { sekme = i; header(); render() } }
+    /** Görünen kutucuklar, kişinin sırasıyla */
+    private fun acik() = Gosterge.visible(ORD, "_muh", natives().map { it.first }, defHidden()).filter { it != "yol" || Db.featYol }
 
     private fun periodName(): String {
         val len = LEN[mode]; val from = off * len; val to = from + len - 1
@@ -114,24 +133,27 @@ class MuhasebeActivity : PageActivity() {
         val reason = Konusma.dueReason(this)
         if (intent.getBooleanExtra("silesim", false)) { intent.removeExtra("silesim"); talk = true; Konusma.step = 3 }
         if (reason != null && !talk) { talk = true; Konusma.step = 0 }
-        if (talk) {
+        if (talk && sekme == 0) {
             val c = Gosterge.frame(this, body, "Muhasebe konuşması", null, 8)
             Konusma.draw(this, c, d, reason, { render() }) { talk = false; render() }
         }
-        Konusma.hedefNote()?.let { body.addView(label(it, 15f, Look.accent).apply { setPadding(0, dp(14), 0, 0) }) }
+        if (sekme == 0) Konusma.hedefNote()?.let { body.addView(label(it, 15f, Look.accent).apply { setPadding(0, dp(14), 0, 0) }) }
         val nat = natives(); val names = nat.toMap()
-        for (id in Gosterge.visible(ORD, "_muh", nat.map { it.first }, defHidden())) {
+        val goster = acik().filter { sekmeOf(it) == sekme }
+        if (goster.isEmpty()) body.addView(label("Bu sekmenin kutucukları kapalı. Düzenle'den açılır.", 15f, Look.gray).apply { setPadding(0, dp(18), 0, 0) })
+        for (id in goster) {
             val c = Gosterge.frame(this, body, names[id] ?: id, {
                 Gosterge.pressMenu(this, names[id] ?: id, ORD, null, id, nat, defHidden(),
-                    { Gosterge.editor(this, "Muhasebe kutucukları", ORD, null, nat, defHidden(), id) { render() } }) { render() }
+                    { Gosterge.editor(this, "Muhasebe kutucukları", ORD, null, nat, defHidden(), id) { header(); render() } }) { header(); render() }
             })
             runCatching { Gosterge.full(this, c, id, d, { m, o -> mode = m; off = o; Db.setFlagInt("muhMode", m); load() }) { Gosterge.invalidate(); load() } }
         }
-        if (!talk) body.addView(label("Bir sorun mu var?  ›", 16f, Look.accent).apply {
+        if (!talk && sekme == 0) body.addView(label("Bir sorun mu var?  ›", 16f, Look.accent).apply {
             setPadding(0, dp(26), 0, dp(4))
             setOnClickListener { buzz(); talk = true; Konusma.step = 0; render(); scroller.post { scroller.smoothScrollTo(0, 0) } }
         })
-        body.addView(label("Düzenle: sağ üstte ya da bir kutucuğa basılı tut. ${Gosterge.hidden(ORD, defHidden()).size} kutucuk daha kapalı.", 12.5f, Look.dim).apply { setPadding(0, dp(22), 0, 0) })
+        val kap = Gosterge.hidden(ORD, defHidden()).size
+        body.addView(label(if (kap == 0) "Düzenle: sağ üstte ya da bir kutucuğa basılı tut." else "Düzenle: sağ üstte ya da bir kutucuğa basılı tut. $kap kutucuk daha kapalı.", 12.5f, Look.dim).apply { setPadding(0, dp(22), 0, 0) })
         body.addView(label("Hesaba çekilmeden önce kendinizi hesaba çekin. — Hz. Ömer", 13f, Look.dim).apply { setPadding(0, dp(14), 0, dp(10)) })
     }
 }

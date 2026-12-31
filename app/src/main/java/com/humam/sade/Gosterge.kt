@@ -343,7 +343,7 @@ object Gosterge {
 
     private fun openMuhasebe(a: Activity, i: Inst) {
         if (i.tip == "kartlar") { a.startActivity(Intent(a, KartActivity::class.java).putExtra(KartActivity.EXTRA_REVIEW, true)); return }
-        a.startActivity(Intent(a, MuhasebeActivity::class.java).putExtra(MuhasebeActivity.EXTRA_MODE, when (i.len) { 1 -> 0; 7 -> 1; else -> 2 }))
+        a.startActivity(Intent(a, MuhasebeActivity::class.java).putExtra(MuhasebeActivity.EXTRA_MODE, when (i.len) { 1 -> 0; 7 -> 1; else -> 2 }).putExtra(MuhasebeActivity.EXTRA_KUTU, i.tip))
     }
 
     /** Yarım gösterge: başlık, büyük değer, alt satır */

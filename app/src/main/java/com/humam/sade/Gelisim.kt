@@ -91,6 +91,11 @@ object Gelisim {
             Thread { val n = runCatching { hesapla(app, biten, gorusme) }.getOrNull(); android.os.Handler(android.os.Looper.getMainLooper()).post { yukleniyor = false; if (n != null) { son = n; hazir() } } }.start() }
         return h }
 
+    /** Önceki 4 haftaya göre en çok büyüyen köşenin adı; belirgin büyüyen yoksa hiç çağrılmaz */
+    fun enCok(h: Harita): Kose? = if (!h.onceVar) null else gorunen(h).filter { it.olcu != null && it.once != null && it.olcu > it.once + .04f }.maxByOrNull { it.olcu!! - it.once!! }
+    fun buyuyen(a: Activity, soyle: (String) -> Unit) { fun de(h: Harita?) { h?.let { enCok(it) }?.let { soyle(Dil.t(it.ad)) } }
+        de(getir(a) { de(son) }) }
+
     private var secili = ""; private var buyudu = ""
     fun ciz(a: Activity, c: LinearLayout, reload: () -> Unit) { val yer = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }; c.addView(yer, LinearLayout.LayoutParams(-1, -2))
         fun yaz(h: Harita?) { yer.removeAllViews()

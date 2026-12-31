@@ -8,17 +8,10 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import kotlin.math.exp
-import kotlin.math.ln
-import kotlin.math.sqrt
 
 /**
- * Günün hikâyesi: Instagram hikâyesi gibi, dokundukça yeni sayfa. Sayılar değil cümleler:
- * bugün ne yaptın, ortalamaya göre neredesin, nerede zorlandın, eksik kalan ne (ve hemen işaretle),
- * en sonda yarın için tek bir niyet. Hepsi telefondaki verilerden; hiçbir şey dışarı gitmez.
- *
- * Kıyas için Türkiye ortalamaları (Digital 2025 Türkiye, We Are Social / Meltwater):
- * mobilde internet günde ~4 sa 4 dk, sosyal medya günde ~2 sa 43 dk. Yüzdelik tahminîdir.
+ * Günün hikâyesi (gün sonu raporu). İlk ekran kısa: bir sayı, en çok üç cümle, tek öneri; telefonun ayrıntısı burada yazılmaz, Muhasebe'de açılır.
+ * Dokundukça gelen sayfalar yalnız işaretlenecek şeyler: namaz, günün amelleri ve yarının niyeti. Hepsi telefondaki verilerden.
  */
 class StoryActivity : BaseActivity() {
     private class Slide(val tone: Int, val kicker: String, val big: String, val text: String, val extra: ((LinearLayout) -> Unit)? = null)
@@ -97,93 +90,15 @@ class StoryActivity : BaseActivity() {
     // ---------------------------------------------------------------- sayfalar
 
     private fun c(k: Int) = Look.SWATCH[k].second
-    private fun fmt(min: Long) = if (min >= 60) "${min / 60} sa ${min % 60} dk" else "$min dk"
-
-    /** Ortalamaya göre "insanların yüzde kaçından az" (log-normal varsayımı, tahminî) */
-    private fun betterThan(mine: Double, avg: Double): Int {
-        if (mine <= 0) return 99
-        val z = (ln(mine) - ln(avg * 0.85)) / 0.65
-        val phi = 0.5 * (1 + erf(z / sqrt(2.0)))
-        return ((1 - phi) * 100).toInt().coerceIn(1, 99)
-    }
-
-    private fun erf(x: Double): Double {
-        val t = 1 / (1 + 0.3275911 * Math.abs(x))
-        val y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-x * x)
-        return if (x >= 0) y else -y
-    }
-
     private fun build() {
-        val granted = Usage.granted(this)
-        val dayStart = Gun.startMs() - off * 86_400_000L
-        val u = if (!granted) null else if (off == 0) Usage.today(this) else Usage.range(this, dayStart, Gun.startMs())
-        val per = u?.perApp?.filterKeys { it != packageName } ?: emptyMap()
-        val totalMin = per.values.sum() / 60_000
-        fun cat(k: Int) = per.filter { Auto.kindOf(it.key) == k }.values.sum() / 60_000
-        val social = cat(Auto.SOCIAL); val video = cat(Auto.VIDEO); val game = cat(Auto.GAME)
-        val log = Db.logDay(Gun.key(off))
-        val reels = Reels.adet(log)
-        val cancels = log.optInt("cancel")
-        val saved = cancels * (if (log.optInt("open") > 0) (log.optInt("min") / log.optInt("open")).coerceIn(2, 30) else 5)
-        val tries = log.optInt("blockTry"); val earn = log.optInt("earn"); val acil = log.optInt("acil")
         val yk = Gun.key(off)
         val o = Yol.day(yk)
-        val bugun = if (off == 0) "Bugün" else "Dün"
 
         // 1 · açılış
         val oz = GunSonu.ozet(this, off)
         if (oz != null) { ozetli = true; ozetSayfasi(oz) } else slides += Slide(c(1), if (off == 0) "BUGÜNÜN HİKÂYESİ" else "DÜNÜN HİKÂYESİ", "",
             if (off == 0) Hitap.fmt("Gün bitmeden bakalım{,h}: bugün nasıl geçti?") else Hitap.fmt("Günaydın{,h}. Dün nasıl geçti, birlikte bakalım; eksik kalan varsa burada tamamlarız."))
 
-        // 2 · ekran
-        if (granted) {
-            val p = betterThan(totalMin.toDouble(), 244.0)
-            val good = totalMin < 244
-            slides += Slide(c(7), "EKRAN", fmt(totalMin),
-                if (good) "$bugun telefonda geçen süre bu. Bağlam için: Türkiye'de günlük telefon ortalaması ~4 saat; tahminen insanların %$p'inden daha az baktın. Maşallah."
-                else "$bugun telefonda geçen süre bu. Ortalamanın (~4 saat) üstündesin. Yarın biraz daha az olsun; sana güveniyorum.")
-        }
-        // 3 · sosyal medya, video, oyun
-        if (granted && social + video + game > 0) {
-            val parts = listOfNotNull(if (social > 0) "sosyal medya ${fmt(social)}" else null, if (video > 0) "video ${fmt(video)}" else null, if (game > 0) "oyun ${fmt(game)}" else null)
-            // asıl ölçü kişinin kendi hedefi; Türkiye ortalaması yalnızca bağlam (Digital 2026: haftada 25 sa 4 dk ≈ günde 3 sa 35 dk)
-            val dist = social + video + game
-            val target = runCatching { if (Smart.current != null) Smart.profile.socialMin else 0 }.getOrDefault(0)
-            val own = if (target > 0) {
-                if (dist <= target) "Hedefin ${fmt(target.toLong())}; içinde kaldın, maşallah. "
-                else "Hedefin ${fmt(target.toLong())}; ${fmt(dist - target)} fazla. Yarın hedefe dönelim. "
-            } else ""
-            val ctx = if (social < 215) "Bağlam için: Türkiye'de sosyal medya ortalaması günde ~3 sa 35 dk." else "Sosyal medyada Türkiye ortalamasının (~3 sa 35 dk) da üstündesin; dikkat etmeliyiz."
-            slides += Slide(c(4), "DİKKAT DAĞITANLAR", fmt(dist),
-                parts.joinToString(", ").replaceFirstChar { it.uppercase() } + ". " + own + ctx +
-                    (per.filter { Auto.kindOf(it.key) != Auto.NONE }.maxByOrNull { it.value }?.let { " En çok ${Apps.labelOf(this, it.key)}." } ?: ""))
-        } else if (granted) slides += Slide(c(0), "DİKKAT DAĞITANLAR", "0 dk", "Bugün sosyal medya, video ve oyuna hiç girmedin. Bu nadir bir gün; tadını çıkar.")
-        // 4 · kısa video
-        if (reels > 0) slides += Slide(c(6), "KISA VİDEO", "$reels",
-            "$bugun $reels kısa video kaydırdın; yaklaşık ${fmt((Reels.sureMs(log) / 60_000).coerceAtLeast(1))}. " +
-                if (reels > 60) "Birbirine bağlanmayan parçalar dikkati yorar. Yarın yarısı olsun mu?" else "Çok değil; ama sıfır en güzeli.")
-        // 5 · direnç: vazgeçme, engel, kazanılan izin
-        if (cancels + tries + earn > 0) {
-            val t = buildString {
-                if (cancels > 0) append("Bekleme ekranında $cancels kez vazgeçtin" + (if (saved > 0) ", ~$saved dk kazandın" else "") + ". Allah bereket versin. ")
-                if (tries > 1) append("Engel ekranına $tries kez geldin; el alışkanlıkla uzanıyor. ")
-                if (earn > 0) append("$earn kez hakkını zikir ya da Kur'anla kazandın. ")
-                if (acil > 0) append("$acil kez \"acil\" dedin; gerçekten acil miydi, bir düşün.")
-            }
-            slides += Slide(c(0), "İRADE", if (cancels > 0) "$cancels" else "", t.trim())
-        }
-        // 6 · dün gece
-        if (granted) runCatching {
-            val end = Gun.startMs() - (if (off == 0) 0L else 0L); val start = end - 6 * 3_600_000L
-            val r = Usage.range(this, start, end)
-            var lastH = -1
-            for ((pkg, arr) in r.appHours) if (Auto.kindOf(pkg) != Auto.NONE) for (hh in arr.indices) if (arr[hh] > 60_000L && (hh <= 5 || hh >= 23)) {
-                val ord = if (hh >= 23) hh - 24 else hh
-                if (lastH == -1 || ord > (if (lastH >= 23) lastH - 24 else lastH)) lastH = hh
-            }
-            if (lastH >= 0 && (lastH <= 5 || lastH >= 23)) slides += Slide(c(7), "DÜN GECE", "%02d:00".format(lastH),
-                "Dün gece bu saatte hâlâ dikkat dağıtıcılardaydın. Geç yatmak sabah namazını ve günü zorlaştırıyor. Bu gece biraz daha erken?")
-        }
         // 7 · namaz: her vakit için açıkça "Kıldım" / "Kılamadım"
         if (Db.featYol && Yol.on("namaz") && Mazeret.count(o) < 5) {
             val farz = (0..4).count { o.optBoolean("f$it") }
@@ -271,13 +186,6 @@ class StoryActivity : BaseActivity() {
             }
         }
 
-        // 10 · seri
-        if (granted) {
-            // geçmiş günün hikâyesinde bugün sayılmaz
-            val st = if (off == 0) Stats.streak(this) else Stats.baseStreak(this)
-            if (st >= 2) slides += Slide(c(3), "TELEFON SÜRESİ", "$st gün", "$st gündür üst üste günlük süre sınırını aşmadın: sosyal medya, video ve oyunda kendi hakkının içinde kaldın. Böyle devam.")
-        }
-
         // 11 · niyet: seçili olan görünür, değiştirilebilir
         val niyet = listOf("Daha erken yatmak", "Güne telefonsuz başlamak", "Sosyal medyayı yarıya indirmek", "Bir kardeşimin halini sormak", "Kur'an'a sabah başlamak")
         val nKey = Gun.key(if (off == 0) -1 else 0)
@@ -322,11 +230,15 @@ class StoryActivity : BaseActivity() {
                 addView(LinearLayout(this@StoryActivity).apply { addView(chip(x.evet) { x.yap(this@StoryActivity); GunSonu.sustur(x.k, 5); buzz(); bitti("Tamam. Hayırlı olsun.") }); addView(chip("Şimdi değil") { GunSonu.sustur(x.k); buzz(); bitti("Peki, böyle kalsın.") }) })
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) }) }
             fun bag(t: String, f: () -> Unit) = col.addView(label(t, 16f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48); setOnClickListener { buzz(); f() } }, LinearLayout.LayoutParams(-1, -2))
+            // haritadan tek cümle: yalnız gerçekten büyüyen köşe varsa
+            val hr = label("", 17f, Look.gray).apply { visibility = View.GONE; setLineSpacing(0f, 1.25f); setPadding(0, dp(18), 0, 0) }; col.addView(hr)
+            Gelisim.buyuyen(this) { ad -> if (!isFinishing) { hr.text = "Son 4 haftada en çok $ad köşen büyüdü."; hr.visibility = View.VISIBLE } }
             col.addView(View(this), LinearLayout.LayoutParams(1, dp(14)))
             val g = Yol.day(Gun.key(off)); val eksik = if (Db.featYol && Yol.on("namaz")) (0..4).count { Ahiret.vakitOn(it) && !g.optBoolean("m$it") && !g.optBoolean("f$it") && !g.optBoolean("q$it") } else 0
             if (eksik > 0 && off == 1) slides.indexOfFirst { it.kicker == "NAMAZ" }.takeIf { it > 0 }?.let { n -> bag("$eksik vakit namaz işaretlenmedi  ›") { show(n) } }
             if (Db.featYol && off == 0) bag("Bahçem bugün  ›") { Avlu.ac(this, "gunsonu") }
-            if (slides.size > 1) bag("Ayrıntılar  ›") { show(1) }
+            bag("Muhasebeye bak  ›") { startActivity(Intent(this, MuhasebeActivity::class.java).putExtra(MuhasebeActivity.EXTRA_MODE, 0).putExtra(MuhasebeActivity.EXTRA_OFF, off)) }
+            if (slides.size > 1) bag(if (slides.size == 2) (if (off == 0) "Yarın için niyet et  ›" else "Bugün için niyet et  ›") else "Günü tamamla  ›") { show(1) }
             bag("Kapat") { finish() }
         }
     }

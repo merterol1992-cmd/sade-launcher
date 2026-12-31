@@ -981,7 +981,9 @@ class TodayPage(private val a: Activity) {
         val due = WeekActivity.due() || ask
         list.addView(card().apply {
             addView(a.label(if (ask) "Muhasebe · bir sorum var ?" else if (due) "Haftanın muhasebesi hazır  ›" else "Muhasebe  ›", 17f, if (due) Look.accent else Look.fg))
-            addView(a.label("Gün, hafta, ay · kıyas, halka, saatler, esnetmeler", 13f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0) })
+            val alt = a.label("Gün, hafta, ay", 14f, Look.gray).apply { setPadding(0, a.dp(3), 0, 0) }; addView(alt)
+            // kart konuşsun: bugünün iki sayısı
+            if (Usage.granted(a)) Thread { val t = runCatching { Usage.today(a) }.getOrNull(); a.runOnUiThread { if (t != null && (t.total >= 60_000 || t.unlocks > 0)) alt.text = "Bugün ${Usage.fmt(t.total)} · ${t.unlocks} kez kilit açtın" } }.start()
             sortable("week")
             setOnClickListener { a.buzz(); a.startActivity(Intent(a, MuhasebeActivity::class.java).apply { if (due) putExtra(MuhasebeActivity.EXTRA_MODE, 1) }) }
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(16) })
