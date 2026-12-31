@@ -54,3 +54,4 @@
 - [ ] Gerçek telefonda bak: kilitli iş varken Instagram açılınca sebep ve "Bitti" görünüyor mu, basınca kilit açılıyor mu
 - [x] Gelişim haritası: sekiz köşe, Muhasebe'nin en üstünde
 - [ ] Gerçek telefonda bak: gelişim haritası gerçek verilerle anlamlı mı, ölçekler (günde 15 kart, 1 iş, 4 haftada 8 görüşme) uygun mu
+- [ ] Gerçek telefonda bak: yeniden başlatınca kurulum açılmıyor mu; ultra güç tasarrufundan çıkınca "Ayarların duruyor" penceresi ve bildirimi geliyor mu (Xiaomi, Samsung)
