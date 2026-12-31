@@ -557,12 +557,12 @@ class EkranTest : DbTestBase() {
     @Test fun ilkDers() {
         prepare(); val sd = Db.flag("setupDone"); val ts = Db.flag("tourSeen"); Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlagInt("cekN", 0); IlkDers.bastan(); assertTrue(IlkDers.gerekli())
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(1200); val v = a.window.decorView
-        assertTrue(texts(v), texts(v).contains("Uygulamaların burada") && texts(v).contains("Uygulamalar için yukarı çek")); findView(v) { it.javaClass.simpleName == "Parmak" }!!.let { p -> p.javaClass.getDeclaredMethod("dur").apply { isAccessible = true }.invoke(p); p.javaClass.getDeclaredField("t").apply { isAccessible = true }.setFloat(p, .5f); p.invalidate() }; shot(a, "ders_1"); tasma(v)
+        assertTrue(texts(v), texts(v).contains("Uygulamaların burada") && !texts(v).contains("Uygulamalar için yukarı çek")); findView(v) { it.javaClass.simpleName == "Parmak" }!!.let { p -> p.javaClass.getDeclaredMethod("dur").apply { isAccessible = true }.invoke(p); p.javaClass.getDeclaredField("t").apply { isAccessible = true }.setFloat(p, .5f); p.invalidate() }; shot(a, "ders_1"); tasma(v)
         fun hareket(g: String) { MainActivity::class.java.getDeclaredMethod("runGesture", String::class.java).apply { isAccessible = true }.invoke(a, g); idle(1500) }
         hareket(Gestures.UP); assertEquals(1, Db.flagInt("cekN")); assertTrue(texts(v), texts(v).contains("Klasörler ve arama")); shot(a, "ders_2")
         a.dersListe(false); idle(300); assertTrue(texts(v).contains("Bildirimlerin burada")); shot(a, "ders_3")
         hareket(Gestures.DOWN); assertTrue(texts(v), texts(v).contains("Öteki sayfalar")); a.goLogical(MainActivity.P_TASKS); idle(900); assertTrue(texts(v), texts(v).contains("Boş yere basılı tut")); shot(a, "ders_5")
-        findText(v, "Anladım")!!.performClick(); idle(300); assertFalse(IlkDers.gerekli()); assertFalse(texts(v).contains("Boş yere basılı tut")); a.goLogical(MainActivity.P_HOME); idle(600); shot(a, "ders_son"); a.finish()
+        findText(v, "Anladım")!!.performClick(); idle(300); assertFalse(IlkDers.gerekli()); assertFalse(texts(v).contains("Boş yere basılı tut")); a.goLogical(MainActivity.P_HOME); idle(600); assertTrue(texts(v).contains("Uygulamalar için yukarı çek")); shot(a, "ders_son"); a.finish()
         // yarıda "Geç"
         IlkDers.bastan(); val b = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle(800); findText(b.window.decorView, "Geç")!!.performClick(); idle(200); assertFalse(IlkDers.gerekli()); b.finish()
         Db.setFlagInt("cekN", 5); assertFalse(IlkDers.ipucu()); Db.setFlagInt("cekN", 0); Db.setFlag("setupDone", sd); Db.setFlag("tourSeen", ts) }
