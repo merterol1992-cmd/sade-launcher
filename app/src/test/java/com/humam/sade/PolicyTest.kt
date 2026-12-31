@@ -102,7 +102,7 @@ class PolicyTest : DbTestBase() {
         Db.featTaskGate = false; assertTrue(Goals.tutan(ctx).isEmpty()); val once = decide(IG).toString().substringBefore('@')
         t.kilit = true; val d = decide(IG); val sebep = (d as? Policy.Decision.Friction)?.reason ?: (d as? Policy.Decision.Block)?.reason
         assertTrue("$d $sebep", sebep != null && sebep.startsWith(Goals.KILIT) && sebep.contains("Koli listesi")); assertAllow(DIALER)
-        t.done = true; assertTrue(Goals.tutan(ctx).isEmpty()); org.junit.Assert.assertEquals(once, decide(IG).toString().substringBefore('@'))
+        t.done = true; t.doneDay = Db.today(); assertTrue(Goals.tutan(ctx).isEmpty()); org.junit.Assert.assertEquals(once, decide(IG).toString().substringBefore('@'))
         t.done = false; t.day = "20200101"; assertTrue("kilit yalnız o gün", Goals.tutan(ctx).isEmpty())
         t.day = Db.today(); t.kilit = false; Db.featTaskGate = true; assertTrue("ayar açıksa hepsi", Goals.tutan(ctx).single() === t); Db.featTaskGate = false
         // güncelleme: PIN'siz telefonda kapanır ve bir kez söylenir
