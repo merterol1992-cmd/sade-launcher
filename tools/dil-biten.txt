@@ -126,7 +126,6 @@ SystemCtl
 Tarayici
 Tips
 ToolIcon
-TourActivity
 Ui
 Update
 Usage
@@ -154,3 +153,5 @@ Yapilan
 AraHatirla
 Gelisim
 IlkDers
+DeneActivity
+Koruma

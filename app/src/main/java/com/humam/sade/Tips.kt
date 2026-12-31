@@ -29,6 +29,8 @@ object Tips {
             { Db.flagStr("duzen") == "eski" }, { a -> a.startActivity(Intent(a, YeniActivity::class.java)) }),
         Tip("smart", "Akıllı planlama: birkaç soru ve kullanımına göre sana özel takvim kurar",
             { Smart.current == null && Usage.granted(it) }, { a -> a.startActivity(Intent(a, SmartActivity::class.java)) }),
+        Tip("mola", "Zorlanırsan silme, mola ver: planın durur, hakların 2 katına çıkar",
+            { Smart.planVar && !Vicdan.acik && !Db.pinOn && Db.flagStr("molaSon").isEmpty() }, { a -> Vicdan.sor(a) { } }),
         Tip("yol", "Ahiret Yolum: Hasan el-Bennâ'nın 10 tavsiyesi, muhasebe ve ezber takibi. Açmak için dokun",
             { pageOff(MainActivity.P_YOL) }, { a -> enablePage(MainActivity.P_YOL); a.recreate() }),
         Tip("tasks", "Görevler: saatli hatırlatma ve alarmlı iş listesi. Açmak için dokun",
@@ -49,8 +51,8 @@ object Tips {
             { Gestures.action(Gestures.DOUBLE) != Gestures.IDEA && Gestures.action(Gestures.UP) != Gestures.IDEA }, { a -> settings(a, "look") }),
         Tip("ev", "Ana ekranı düzenle: boş yere basılı tut, sürükleyerek yerleştir; kitap, pano ya da kartlarını ekle",
             { Db.favorites.none { it.startsWith("tool:") } }, { a -> (a as? MainActivity)?.duzenAc() }),
-        Tip("tour", "Uygulamanın kısa tanıtımı: 1 dakikada neler yapabildiğini gör",
-            { !Db.flag("tourSeen") }, { a -> a.startActivity(Intent(a, TourActivity::class.java)) }),
+        Tip("dene", "Bekleme ekranı ne işe yarar? Yarım dakikada dene",
+            { Koruma.acik && !Db.flag("denendi") }, { a -> DeneActivity.open(a) }),
     )
 
     private fun dismissed(id: String) = Db.flag("tipOff_$id")

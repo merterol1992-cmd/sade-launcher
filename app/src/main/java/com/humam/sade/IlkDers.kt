@@ -17,7 +17,7 @@ import android.widget.TextView
 class IlkDers(private val a: MainActivity, private val bitti: () -> Unit) : FrameLayout(a) {
     companion object {
         const val CEKMECE = "cekmece"; const val KAPANDI = "kapandi"; const val ASAGI = "asagi"; const val SAYFA = "sayfa"
-        fun gerekli() = Db.flag("setupDone") && Db.flag("tourSeen") && !Db.flag("evDers")
+        fun gerekli() = Db.flag("setupDone") && Koruma.ev && !Db.flag("evDers")
         fun bastan() { Db.setFlagInt("dersAdim", 0); Db.setFlag("evDers", false) }
         /** "Yukarı çek" satırı: listeyi beş kez kendisi açana kadar ana ekranın altında durur */
         const val CEK = 5

@@ -125,11 +125,20 @@ class TasksPage(private val a: Activity) {
         if (Arama.callsGroup) adlar["calls"] = Dil.t("Arayacaklarım") to Arama.calls().size
         if (Arama.halGroup) { Yol.init(a); adlar["hal"] = Dil.t("Hal hatır") to Yol.people().count { Yol.due(it) } }
         if (sekme !in adlar) sekme = OZET
-        fun cip(s: CharSequence, secili: Boolean, f: () -> Unit) = a.label("", 14.5f, if (secili) Look.bg else Look.fg).apply { text = s; gravity = Gravity.CENTER; minHeight = a.dp(42); setPadding(a.dp(15), a.dp(6), a.dp(15), a.dp(6)); isSelected = secili
-            background = KartPage.round(a, 21, if (secili) Look.accent else Look.card, if (secili) 0 else Look.cardStroke); setOnClickListener { a.buzz(); f() } }
-        list.addView(Sar(a, a.dp(8)).apply { for ((k, v) in adlar) { val sec = k == sekme; val s = android.text.SpannableStringBuilder(v.first); if (v.second > 0) { s.append("  ${v.second}"); s.setSpan(android.text.style.ForegroundColorSpan(if (sec) Look.bg else Look.gray), v.first.length, s.length, 0) }
-            addView(cip(s, sec) { sekme = k; refresh() }.apply { setOnLongClickListener { a.buzz(); sekmeMenu(k); true } }) }
-            addView(cip("+", false) { newGroup() }.apply { contentDescription = Dil.c("Yeni grup") }) }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(10) }) }
+        fun cip(s: CharSequence, secili: Boolean, f: () -> Unit) = a.label("", 14.5f, if (secili) Look.bg else Look.fg).apply { text = s; gravity = Gravity.CENTER; minHeight = a.dp(42); setPadding(a.dp(14), a.dp(6), a.dp(14), a.dp(6)); isSelected = secili
+            background = if (secili) KartPage.round(a, 21, Look.accent, 0) else null; setOnClickListener { a.buzz(); f() } }
+        // tek satır, yana kayar; seçili olan hep görünür
+        val eskiX = serit?.scrollX ?: 0
+        val sira = LinearLayout(a).apply { for ((k, v) in adlar) { val sec = k == sekme; val s = android.text.SpannableStringBuilder(v.first); if (v.second > 0) { s.append("  ${v.second}"); s.setSpan(android.text.style.ForegroundColorSpan(if (sec) Look.bg else Look.gray), v.first.length, s.length, 0) }
+            addView(cip(s, sec) { sekme = k; refresh() }.apply { tag = "sekme"; setOnLongClickListener { a.buzz(); sekmeMenu(k); true } }, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = a.dp(6) }) }
+            addView(cip("+", false) { newGroup() }.apply { contentDescription = Dil.c("Yeni grup") }) }
+        val sv = HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(a.dp(24)); addView(sira) }; serit = sv
+        list.addView(sv, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = a.dp(10) })
+        sv.post { val s = adlar.keys.indexOf(sekme).let { sira.getChildAt(it) } ?: return@post; sv.scrollTo(eskiX.coerceIn((s.right - sv.width + a.dp(24)).coerceAtLeast(0), maxOf(s.left - a.dp(24), (s.right - sv.width + a.dp(24)).coerceAtLeast(0))), 0) } }
+    private var serit: HorizontalScrollView? = null
+    /** Parmak sekme satırındaysa yana kaydırma satırı kaydırır, sayfayı değil */
+    fun holdsTouch(x: Float, y: Float): Boolean { val s = serit?.takeIf { it.isAttachedToWindow && (it.canScrollHorizontally(1) || it.canScrollHorizontally(-1)) } ?: return false
+        val l = IntArray(2); s.getLocationOnScreen(l); return x >= l[0] && x <= l[0] + s.width && y >= l[1] && y <= l[1] + s.height }
     private fun sekmeMenu(k: String) { when { k.startsWith("g:") -> Goals.groups.firstOrNull { "g:${it.id}" == k }?.let { groupMenu(it) }; k == "calls" -> callsMenu(); k == "hal" -> halMenu(); else -> sortSections() } }
 
     /** Tek grubun sayfası: açık işler, ekle, bugün bitenler, bekleyenler ve o grubun yapılanları */
@@ -147,8 +156,8 @@ class TasksPage(private val a: Activity) {
         list.addView(a.label("Grubu düzenle  ›", 14f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setOnClickListener { a.buzz(); groupMenu(g) } }) }
 
     /** Özetteki grup: adı ve bütün işleri. Bugün'de görünen iş ikinci kez yazılmaz; ada dokununca grubun sayfası açılır */
-    private fun ozetGrup(g: Goal, idx: Int) { val l = g.tasks.filter { !it.archived && !it.bekliyor && !it.isToday }.sortedBy { it.done }; if (l.isEmpty()) return
-        head("${g.name}  ›", groupTone(g, idx)?.let { Look.textFor(it) } ?: Look.gray, null, 0, false, { a.buzz(); sekme = "g:${g.id}"; refresh() }, { a.buzz(); addTask(g) }) { groupMenu(g) }
+    private fun ozetGrup(g: Goal) { val l = g.tasks.filter { !it.archived && !it.bekliyor && !it.isToday }.sortedBy { it.done }; if (l.isEmpty()) return
+        head("${g.name}  ›", Look.gray, null, 0, false, { a.buzz(); sekme = "g:${g.id}"; refresh() }, null) { groupMenu(g) }
         val c = cardBox(); for (t in l) c.addView(taskRow(t)) }
 
     private fun yapilanSatir(grup: String = "") { val biten = Yapilan.hepsi().filter { grup.isEmpty() || it.grup == grup }; if (biten.isEmpty()) return; val n = Yapilan.hafta(biten)
@@ -198,7 +207,7 @@ class TasksPage(private val a: Activity) {
                     } else {
                         for (t in todays.filter { !it.done } + todays.filter { it.done }) tcard.addView(taskRow(t, Goals.groupOf(t)))
                     }
-                    tcard.addView(a.label("+  Ekle" + if (Db.featYol) "  ·  Ahiret Yolum'dan seç" else "", 14f, Look.accent).apply {
+                    tcard.addView(a.label("+  Ekle" + if (Db.featYol && !sekmeli) "  ·  Ahiret Yolum'dan seç" else "", 14f, Look.accent).apply {
                         setPadding(0, a.dp(10), 0, a.dp(8))
                         setOnClickListener { addTodayMenu() }
                     })
@@ -228,11 +237,12 @@ class TasksPage(private val a: Activity) {
                 }
 
             })
-        Goals.groups.forEachIndexed { i, g -> sections["g:${g.id}"] = { if (sekmeli) ozetGrup(g, i) else groupBlock(g, i) } }
+        Goals.groups.forEachIndexed { i, g -> sections["g:${g.id}"] = { if (sekmeli) ozetGrup(g) else groupBlock(g, i) } }
         sections["wait"] = {
             val l = Goals.bekleyen()
             if (l.isNotEmpty()) {
-                val col = Db.flag("tgCol_wait"); val cevir = { Db.setFlag("tgCol_wait", !col); refresh() }
+                // özette kapalı durur: sayısı görünür, dokununca açılır
+                val col = if (sekmeli) !Db.flag("tgAcik_wait") else Db.flag("tgCol_wait"); val cevir = { if (sekmeli) Db.setFlag("tgAcik_wait", col) else Db.setFlag("tgCol_wait", !col); refresh() }
                 head("Bekleyenler", Look.gray, null, l.size, col, cevir, null) { a.choose("Bekleyenler", listOf(if (col) "Aç" else "Kapat", "Bölümleri sırala")) { w -> if (w == 0) cevir() else sortSections("wait") } }
                 if (!col) { val card = cardBox(); for (t in l) card.addView(taskRow(t, Goals.groupOf(t))) }
             }
@@ -275,7 +285,7 @@ class TasksPage(private val a: Activity) {
         }
         // bölümler ve eklenen göstergeler (Düzenle: sağ üstte)
         if (sekmeli) { sections.keys.removeAll { it == "remind" || it == "calls" || it == "hal" || it == "inbox" && Fikir.inbox().isEmpty() }
-            val bugun = sections.getValue("today"); sections["today"] = { bugun(); if ((Arama.callsGroup || Arama.halGroup) && Arama.bugunVar(a)) { head("Aranacaklar", Look.gray, null, 0, false, {}, null) {}; Arama.bugunBlock(a, cardBox()) { refresh() } } } }
+            val bugun = sections.getValue("today"); sections["today"] = { bugun(); if ((Arama.callsGroup || Arama.halGroup) && Arama.bugunVar(a)) { head("Aranacaklar", Look.gray, null, 0, false, {}, null) {}; val kap = cardBox(); Arama.bugunBlock(a, kap, { ad, alt, f -> sadeSatir(ad, alt, null, f) }) { refresh() } } } }
         val tnames = taskNames()
         Gosterge.layout(a, list, "tgOrder", "gorev", "Görevler", sections, tnames, emptySet()) { refresh() }
 
@@ -386,6 +396,7 @@ class TasksPage(private val a: Activity) {
             }
             setOnLongClickListener { taskMenu(t); true }
         }
+        if (sekmeli) return sadeIs(t, grup, row)
         val renk = grup?.let { isaret(it) }
         if (renk != null) { serit(row, renk, t.done); row.setPadding(0, a.dp(5), 0, a.dp(5)) }
         row.addView(a.label(if (t.done) "●" else "○", 14f, if (t.done) Look.dim else renk?.let { Look.textFor(it) } ?: Look.gray), LinearLayout.LayoutParams(a.dp(22), WRAP))
@@ -412,6 +423,29 @@ class TasksPage(private val a: Activity) {
             setOnClickListener { a.buzz(); if (!durumAcik.add(t.id)) durumAcik.remove(t.id); refresh() }
         }, LinearLayout.LayoutParams(a.dp(44), a.dp(44)))
         return if (!acik) row else LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(row); addView(durumPane(t)) }
+    }
+
+    /** Sekmeli görünümün tek satır biçimi: solda daire, yanında iş, altında küçük gri bilgi. Renk ve ikinci bir hiza yok */
+    private fun sadeSatir(ad: String, alt: String, biten: Boolean?, tikla: () -> Unit, row: LinearLayout = LinearLayout(a)): LinearLayout = row.apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dp(52); setPadding(0, a.dp(6), 0, a.dp(6))
+        if (!row.hasOnClickListeners()) setOnClickListener { a.buzz(); tikla() }
+        // görevde daire (dokun: bitti), aranacak kişide telefon
+        addView(if (biten == null) android.widget.ImageView(a).apply { setImageResource(R.drawable.ic_phone); setColorFilter(Look.gray) } else View(a).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; if (biten) setColor(Look.dim) else { setColor(0); setStroke(a.dp(2), Look.gray) } } },
+            LinearLayout.LayoutParams(a.dp(18), a.dp(18)).apply { rightMargin = a.dp(16) })
+        addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL
+            addView(a.label("", 16.5f, if (biten == true) Look.dim else Look.fg).apply { text = ad; maxLines = 3; if (biten == true) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG })
+            if (alt.isNotEmpty()) addView(a.label("", 13f, if (biten == true) Look.dim else Look.gray).apply { text = alt; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, a.dp(1), 0, 0) }) }, LinearLayout.LayoutParams(0, WRAP, 1f)) }
+
+    private fun sadeIs(t: GoalTask, grup: Goal?, row: LinearLayout): View {
+        val saat = if (t.done) "" else if (t.at > 0) (if (Db.today() == SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(t.at))) SimpleDateFormat("HH:mm", Dil.yerel) else fmtTime).format(Date(t.at)) + if (t.alarm && t.lead >= 0) " · " + Dil.t("alarm") else ""
+            else if (t.remindAt > System.currentTimeMillis() && !t.bekliyor) fmtTime.format(Date(t.remindAt)) else ""
+        sadeSatir(t.text, listOf(grup?.name ?: "", saat).filter { it.isNotEmpty() }.joinToString(" · "), t.done, {}, row)
+        if (t.kilit && Goals.tutuyor(t)) row.addView(KilitIsaret(a).apply { contentDescription = Dil.c("Kilitli iş"); setOnClickListener { a.buzz(); kilitSor(t) } }, LinearLayout.LayoutParams(a.dp(44), a.dp(44)))
+        if (t.durum.isEmpty() && !t.bekliyor) return row
+        val acik = t.id in durumAcik
+        row.addView(DurumIsaret(a, false, true).apply { rotation = if (acik) 0f else 180f; contentDescription = Dil.c(if (acik) "Durumu gizle" else "Durumu göster")
+            setOnClickListener { a.buzz(); if (!durumAcik.add(t.id)) durumAcik.remove(t.id); refresh() } }, LinearLayout.LayoutParams(a.dp(44), a.dp(44)))
+        return if (!acik) row else LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(row); addView(durumPane(t).apply { setPadding(a.dp(34), 0, 0, a.dp(8)) }) }
     }
 
     private val gunYaz = SimpleDateFormat("d MMMM EEEE", Dil.yerel)
@@ -628,6 +662,7 @@ class TasksPage(private val a: Activity) {
                 else -> m.goLogical(MainActivity.P_YOL)
             }
         }
+        if (sekmeli) return sadeSatir(Dil.t(YolBugun.name(p.k)), Dil.t("Ahiret Yolum · " + YolBugun.lockText(p)), done, { if (!done) open() }).apply { setOnLongClickListener { YolBugun.menu(a, p, open) { refresh() }; true } }
         return LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL

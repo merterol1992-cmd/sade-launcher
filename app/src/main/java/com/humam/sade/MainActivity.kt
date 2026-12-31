@@ -94,6 +94,7 @@ class MainActivity : BaseActivity() {
         setContentView(root)
         root.viewTreeObserver.addOnGlobalLayoutListener(designApply)
         build()
+        if (savedInstanceState == null && intent?.hasExtra(EXTRA_PAGE) != true && acilis() != P_HOME) goLogical(acilis())
 
         gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean = true
@@ -267,7 +268,7 @@ class MainActivity : BaseActivity() {
             touchOnBoard = false
             val slot = if (::pager.isInitialized) slots.getOrNull(pager.page) else null
             // okuyucu yakınlaştırılmışken sayfa kaymasın
-            if (slot != null && ((slot.kind == P_KURAN && quranPage.holdsTouch(ev.rawX)) || (slot.kind == P_OKU && bookPage.holdsTouch(ev.rawX)) || (slot.kind == P_YOL && yolPage.holdsTouch(ev.rawX, ev.rawY)))) touchOnBoard = true
+            if (slot != null && ((slot.kind == P_KURAN && quranPage.holdsTouch(ev.rawX)) || (slot.kind == P_OKU && bookPage.holdsTouch(ev.rawX)) || (slot.kind == P_TASKS && tasksPage.holdsTouch(ev.rawX, ev.rawY)) || (slot.kind == P_YOL && yolPage.holdsTouch(ev.rawX, ev.rawY)))) touchOnBoard = true
             if (slot != null && slot.kind == P_PANO) {
                 val edge = dp(48)
                 val inEdge = ev.rawX < edge || ev.rawX > root.width - edge
@@ -303,6 +304,7 @@ class MainActivity : BaseActivity() {
         homeIntent = false; devamPage = -1; onde = true
         loadKisiler()   // izin telefonun ayarından verilip dönülmüş olabilir
         Veli.migrate()
+        if (Db.flag("setupDone") && !Db.flag("tourSeen")) Db.setFlag("tourSeen", true)
         Gunluk.ensure(this)   // geçmiş günlerin özeti (günde bir kez, arka planda)
         // aynı anda tek pencere: çökme kaydı varsa önce o, uygulama türü sorusu sonraki dönüşte
         val cokme = if (crashAsked) null else Crash.pending(this)
@@ -340,13 +342,9 @@ class MainActivity : BaseActivity() {
             startActivity(Intent(this, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         else if (!setupOffered && Db.flagStr("setupAutoDay") != Db.today() && Perms.kapanan(this).isNotEmpty()) { setupOffered = true; Db.setFlagStr("setupAutoDay", Db.today()); Perms.kapananSor(this, Perms.kapanan(this)) }
-        else if (!setupOffered && Db.flag("setupDone") && !Db.flag("tourSeen")) {
-            setupOffered = true
-            startActivity(Intent(this, TourActivity::class.java))
-        }
         else if (dersVar && !SetupActivity.active && duzenV == null) { if (ders == null) dersKur() }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
-        else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else runCatching { val sorulacak = Plansiz.aktif && Db.flagStr("planSorGun") != Db.today(); Plansiz.sor(this); if (!sorulacak) KisaHak.sor(this) } }
+        else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else if (!runCatching { Koruma.sor(this) }.getOrDefault(false)) runCatching { val sorulacak = Plansiz.aktif && Db.flagStr("planSorGun") != Db.today(); Plansiz.sor(this); if (!sorulacak) KisaHak.sor(this) } }
         if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}${Dil.kod}/${Look.paintMode}/${Wall.stamp(this)}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
@@ -525,7 +523,7 @@ class MainActivity : BaseActivity() {
         val tus = intent?.hasExtra(EXTRA_PAGE) != true && intent?.getBooleanExtra(EXTRA_EV, false) != true
         val p = if (tus && ::pager.isInitialized) evTusu(Gestures.action(Gestures.HOME).let { if (it >= Gestures.PAGE && phys(it - Gestures.PAGE) >= 0) it - Gestures.PAGE else -1 }, onde, slots.getOrNull(pager.page)?.kind ?: P_HOME) else intent?.getIntExtra(EXTRA_PAGE, P_HOME) ?: P_HOME
         duzenKapat()
-        if (::pager.isInitialized) { goLogical(p); focusSec(p, intent) }
+        if (::pager.isInitialized) { goLogical(if (tus && p == P_HOME) acilis() else p); focusSec(p, intent) }
         if (tus && !onde) when (Gestures.action(Gestures.HOME)) { Gestures.APPS -> openDrawer(); Gestures.SEARCH -> openDrawer(web = true) }
         if (intent?.getBooleanExtra(EXTRA_EV, false) == true) { intent.removeExtra(EXTRA_EV); duzenAc() }
     }
@@ -764,6 +762,9 @@ class MainActivity : BaseActivity() {
         when (slots.getOrNull(p)?.kind) { P_TASKS -> "gorev"; P_TODAY -> "bugun"; P_YOL -> if (Avlu.acik) "bahce" else "yol"; P_KURAN, P_OKU -> "kuran"; P_KART -> "kart"; P_PANO -> "pano"; else -> null }?.let { Yardim.gun(it) }
     }
 
+    /** Simgeyle açılınca gelen sayfa: yalnız içindekileri kullanan doğrudan Ahiret Yolum'a (yoksa Bugün'e) düşer */
+    private fun acilis(): Int = if (Koruma.ev || Koruma.acik || Perms.isDefaultHome(this)) P_HOME else if (Db.featYol && !Tips.pageOff(P_YOL)) P_YOL else P_TODAY
+
     override fun onBack() {
         if (duzenV != null) { duzenKapat(); return }
         if (drawer.visibility != View.VISIBLE) when (slots.getOrNull(pager.page)?.kind) {
@@ -771,8 +772,10 @@ class MainActivity : BaseActivity() {
             P_OKU -> if (bookPage.exitFull()) return
             P_PANO -> if (boardEditors.getOrNull(slots[pager.page].board)?.satirBitir() == true) return
         }
-        if (drawer.visibility != View.VISIBLE && pager.page != homeIdx()) { pager.go(homeIdx()); return }
-        if (drawer.visibility != View.VISIBLE) return
+        // ana ekran başka bir uygulamaysa burası sıradan bir uygulamadır: geri tuşu çıkar
+        val konuk = !Perms.isDefaultHome(this)
+        if (drawer.visibility != View.VISIBLE && pager.page != homeIdx() && !(konuk && pager.page == phys(acilis()))) { pager.go(homeIdx()); return }
+        if (drawer.visibility != View.VISIBLE) { if (konuk) moveTaskToBack(true); return }
         if (folder != null) { folder = null; filter(search.text.toString(), false) } else if (raf.isNotEmpty()) rafSec("") else closeDrawer()
     }
 
@@ -861,9 +864,9 @@ class MainActivity : BaseActivity() {
             setPadding(dp(4), dp(6), 0, 0)
         }
         warnTv = small(status, 13f, android.graphics.Color.rgb(229, 72, 77)) {
-            if (FocusService.instance != null && KartTaslak.pending() != null) KartEkleActivity.resume(this)
-            else if (FocusService.instance != null && Perms.eksik(this).isNotEmpty()) Perms.eksikSor(this)
-            else if (FocusService.instance != null && Update.available) Update.start(this)
+            if ((FocusService.instance != null || Koruma.kapali) && KartTaslak.pending() != null) KartEkleActivity.resume(this)
+            else if ((FocusService.instance != null || Koruma.kapali) && Perms.eksik(this).isNotEmpty()) Perms.eksikSor(this)
+            else if ((FocusService.instance != null || Koruma.kapali) && Update.available) Update.start(this)
             else if (FocusService.instance == null && Perms.focusEnabledInSettings(this)) stuckHelp()
             else if (FocusService.instance == null) startActivity(Intent(this, SetupActivity::class.java).putExtra(SetupActivity.ONE, "a11y").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             else startActivity(Intent(this, SetupActivity::class.java))
@@ -877,13 +880,13 @@ class MainActivity : BaseActivity() {
         yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }.apply { visibility = View.GONE }
         // keşif ipucu: dokun → ilgili yere git · uzun bas → bir daha gösterme
         tipTv = small(status, 13f, Look.accent) {
-            if (Vicdan.acik) { Vicdan.geriAc(this) { refreshStatus() }; return@small }
+            if (araMi) { Vicdan.geriAc(this) { refreshStatus() }; return@small }
             IlkHafta.today(this)?.let { it.open(this); return@small }
             val t = Tips.ALL.firstOrNull { it.id == tipId } ?: return@small
             Tips.dismiss(t.id); t.act(this)
         }.apply {
             maxLines = 2
-            setOnLongClickListener { if (Vicdan.acik) return@setOnLongClickListener true; IlkHafta.today(this@MainActivity)?.let { IlkHafta.skip(it.id) } ?: tipId?.let { Tips.dismiss(it) }; buzz(); toast("Bu ipucu bir daha çıkmayacak"); refreshStatus(); true }
+            setOnLongClickListener { if (araMi) return@setOnLongClickListener true; IlkHafta.today(this@MainActivity)?.let { IlkHafta.skip(it.id) } ?: tipId?.let { Tips.dismiss(it) }; buzz(); toast("Bu ipucu bir daha çıkmayacak"); refreshStatus(); true }
         }
         tipPad = intArrayOf(tipTv.paddingLeft, tipTv.paddingTop, tipTv.paddingRight, tipTv.paddingBottom)
         // akşam anketi: kenarda duran tek satır; pencere açmaz
@@ -1103,6 +1106,8 @@ class MainActivity : BaseActivity() {
     }
 
     fun izinYenile() = refreshStatus()
+    /** Plan arada: mola ya da tam kapatma (korumayı hiç seçmemiş olan sayılmaz) */
+    private val araMi get() = Vicdan.acik && Koruma.acik
     private fun refreshStatus() {
         refreshDevam()
         refreshGorev()
@@ -1110,7 +1115,7 @@ class MainActivity : BaseActivity() {
         updateIdeaBadge()
         updateStoryRing()
         // Odak servisi kapalıysa hiçbir kural çalışmaz: göze batan tek satır
-        val a11yOff = FocusService.instance == null && !Perms.baglaniyor(this)
+        val a11yOff = Koruma.acik && FocusService.instance == null && !Perms.baglaniyor(this)
         // ayarda açık görünüp çalışmıyorsa: telefonun arka plan temizliği kapatmış ("hatalı çalışıyor")
         val stuck = a11yOff && Perms.focusEnabledInSettings(this)
         if (stuck && Db.flag("recentLock")) Db.setFlag("recentLock", false)
@@ -1153,7 +1158,7 @@ class MainActivity : BaseActivity() {
             Smart.isPlanMode(a.mode.id) -> "Akıllı plan"
             else -> null
         }
-        val modeText = if (a.mode.id == 0 && !a.manual) (if (Vicdan.acik) Vicdan.kisa() else if (Smart.current != null) "Akıllı plan · Serbest saat" else if (Plansiz.aktif) "Plan yok · hepsi bekletmeli" else "Serbest")
+        val modeText = if (a.mode.id == 0 && !a.manual) (if (Koruma.kapali) "Serbest" else if (Vicdan.acik) Vicdan.kisa() else if (Smart.current != null) "Akıllı plan · Serbest saat" else if (Plansiz.aktif) "Plan yok · hepsi bekletmeli" else "Serbest")
         else listOfNotNull(src, a.mode.name, Policy.untilText(a.until).takeIf { it.isNotEmpty() }).joinToString(" · ")
         // tek özet satırı: mod + (varsa) bildirim + (varsa) en önemli Ahiret Yolum bilgisi
         val extra = mutableListOf<String>()
@@ -1175,11 +1180,12 @@ class MainActivity : BaseActivity() {
         notifTv.visibility = View.GONE
         yolTv.visibility = View.GONE
         // ilk hafta: ipucu yerine günün kurulum adımı, belirgin
-        val ara = Vicdan.acik      // plan kapalıyken ipucunun yerinde: planı şimdi başlat
-        val adim = if (ara) null else runCatching { IlkHafta.today(this) }.getOrNull()
-        val anket = !ara && adim == null && !IlkHafta.active() && YeniActivity.aksam()
+        // aynı anda tek uyarı: üstte izin kutusu varken ipucu, adım ve anket beklemede
+        val ara = !kutu && araMi      // plan kapalıyken ipucunun yerinde: planı şimdi başlat
+        val adim = if (ara || kutu) null else runCatching { IlkHafta.today(this) }.getOrNull()
+        val anket = !kutu && !ara && adim == null && !IlkHafta.active() && YeniActivity.aksam()
         anketRow?.visibility = if (anket) View.VISIBLE else View.GONE
-        val tip = if (ara || anket || adim != null || IlkHafta.active()) null else runCatching { Tips.today(this) }.getOrNull()
+        val tip = if (kutu || ara || anket || adim != null || IlkHafta.active()) null else runCatching { Tips.today(this) }.getOrNull()
         tipId = tip?.id
         tipTv.visibility = if (tip == null && adim == null && !ara) View.GONE else View.VISIBLE
         tipTv.text = if (ara) "${Vicdan.kisa()}\n${Vicdan.BASLAT}  ›" else if (adim != null) "Bugünün adımı\n${adim.text}  ›" else if (tip == null) "" else "İpucu: ${tip.text}  ›"

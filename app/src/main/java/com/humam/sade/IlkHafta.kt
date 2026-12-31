@@ -20,15 +20,21 @@ object IlkHafta {
         // kurulumda sorulmayan iki şey: kendiliğinden yazılan mola doğru mu, bunu neden istiyor
         Adim("mola", "Öğle molan doğru mu, bir bak", { Smart.profile.let { p -> !p.hasWork || p.shift != 0 } || "mola" !in Db.flagStr("planOto").split(',') }, 1) { a -> molaSor(a) },
         Adim("neden", "Bunu neden istiyorsun? Zor anda hatırlatayım", { Smart.myWhy().isNotEmpty() }, 3) { a -> nedenSor(a) },
+        Adim("notif", "Bildirimler odak saatinde sessizce beklesin", { NotifService.granted(it) }, 0, one("notif")),
         Adim("loc", "Namaz vakitleri için konumunu bir kez al", { Db.hasLocation }, 0, one("loc")),
         Adim("bildirim", "Ne kadar hatırlatma gelsin, seç", { Db.flag("onbNotifDone") }) { a ->
             a.startActivity(Intent(a, OnbActivity::class.java).putExtra(OnbActivity.PHASE, "notif")) },
         Adim("recents", "\"Tümünü temizle\" kuralları kapatmasın: kartı kilitle", { Db.flag("recentLock") }, 0, one("recents")),
         Adim("amac", "Boş kalan vakit nereye gitsin: kitap, kart, hatim", { Db.flag("amacAsked") }, 0, one("amac")),
+        Adim("hitap", "Sana nasıl seslenelim?", { Hitap.chosen() }) { a -> hitapSor(a) },
         Adim("favs", "Ana ekrandaki uygulamaları düzenle", { Db.flag("favsAsked") }, 0, one("favs")))
 
     /** Plan başlayalı kaç gün oldu; plan yoksa -1 */
     private fun planGun(): Int = (Db.flagStr("planBas").toLongOrNull() ?: 0L).let { if (it <= 0L || Smart.current == null) -1 else ((System.currentTimeMillis() - it) / 86_400_000L).toInt() }
+    /** Korumayı ya da sade ana ekranı seçmeyene onların adımı gelmez */
+    private fun ilgili(id: String) = when (id) { "plan", "mola", "neden", "recents", "notif" -> Koruma.acik; "favs" -> Koruma.ev; else -> true }
+    private fun hitapSor(a: Activity) = a.choose("Sana nasıl seslenelim?", Hitap.OPTIONS.map { it.second }) { i -> val k = Hitap.OPTIONS[i].first
+        if (k == "ad") a.ask("Adın", Db.flagStr("userName")) { v -> if (v.isNotBlank()) Hitap.set("ad", v) } else Hitap.set(k) }
     private fun vakti(a: Adim) = a.gun == 0 || planGun() >= a.gun
 
     private fun molaSor(a: Activity) { val p = Smart.profile; val m = p.breaks.joinToString(", ") { "${Smart.hh(it[0])}–${Smart.hh(it[1])}" }
@@ -50,13 +56,13 @@ object IlkHafta {
     fun today(ctx: Context): Adim? {
         if (!active()) return null
         val day = Db.today()
-        fun ok(a: Adim) = runCatching { a.done(ctx) }.getOrDefault(false)
+        fun ok(a: Adim) = !ilgili(a.id) || runCatching { a.done(ctx) }.getOrDefault(false)
         if (Db.flagStr("haftaGun") == day) return ALL.firstOrNull { it.id == Db.flagStr("haftaId") }?.takeIf { !ok(it) && !Db.flag("haftaGec_${it.id}") }
         // vakti gelmemiş adım bugün önerilmez ama liste de bitmiş sayılmaz
         val sonra = ALL.filter { !vakti(it) && !ok(it) }.map { it.id }.toSet()
         val done = ALL.filter { it.id in sonra || ok(it) || Db.flag("haftaGec_${it.id}") }.map { it.id }.toSet()
         val id = pick(ALL.map { it.id }, done, ALL.associate { it.id to Db.flagInt("haftaN_${it.id}") })
-        if (id == null) { if (sonra.isEmpty() || Smart.current == null) Db.setFlag("haftaBitti", true); return null }
+        if (id == null) { if (sonra.isEmpty() || Smart.current == null || Koruma.kapali) Db.setFlag("haftaBitti", true); return null }
         Db.setFlagStr("haftaGun", day); Db.setFlagStr("haftaId", id); Db.setFlagInt("haftaN_$id", Db.flagInt("haftaN_$id") + 1)
         return ALL.first { it.id == id }
     }

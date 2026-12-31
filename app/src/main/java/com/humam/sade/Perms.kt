@@ -32,15 +32,15 @@ object Perms {
 
     fun items(ctx: Context): List<Item> {
         val list = mutableListOf(
-            Item("home", "Varsayılan ana ekran", "Sadece Telefon'u ana ekranın yapar.", true,
+            Item("home", "Varsayılan ana ekran", "Sadece Telefon'u ana ekranın yapar.", Koruma.ev,
                 { if (isDefaultHome(it)) State.OK else State.MISSING }, { openHome(it) }),
-            Item("a11y", "Odak servisi", "Engelleme, bekleme ekranı, sayaç, oturum süresi, kısa video sayımı, çift dokunla kilit.", true,
+            Item("a11y", "Odak servisi", "Engelleme, bekleme ekranı, sayaç, oturum süresi, kısa video sayımı, çift dokunla kilit.", Koruma.acik,
                 { if (FocusService.instance != null) State.OK else State.MISSING },
                 { a -> disclose(a, "a11y", ACCESSIBILITY_TEXT) { openAccessibilityDirect(a) } }),
-            Item("usage", "Kullanım erişimi", "Ekran süresi, günlük limitler, raporlar, son kullanılanlar.", true,
+            Item("usage", "Kullanım erişimi", "Ekran süresi, günlük limitler, raporlar, son kullanılanlar.", Koruma.acik,
                 { if (Usage.granted(it)) State.OK else State.MISSING },
                 { a -> disclose(a, "usage", USAGE_TEXT) { a.safeStart(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } }),
-            Item("notif", "Bildirim okuma", "Bildirim bekletme, öncelikli uygulamalar, Bugün sayfasındaki bildirimler.", true,
+            Item("notif", "Bildirim okuma", "Bildirim bekletme, öncelikli uygulamalar, Bugün sayfasındaki bildirimler.", Koruma.acik,
                 { c ->
                     when {
                         NotifService.connected -> State.OK
@@ -53,7 +53,7 @@ object Perms {
                         NotifService.ensureBound(a, force = true); a.toast("Yeniden bağlanıyor…")
                     } else disclose(a, "notif", NOTIF_TEXT) { openNotifAccess(a) }
                 }),
-            Item("battery", "Pil kısıtlaması yok", "Android ve üretici, servisleri arka planda durdurmasın.", true,
+            Item("battery", "Pil kısıtlaması yok", "Android ve üretici, servisleri arka planda durdurmasın.", Koruma.acik,
                 { if (ignoringBattery(it)) State.OK else State.MISSING }, { openBattery(it) })
         )
         if (Build.VERSION.SDK_INT >= 33) {
@@ -85,14 +85,14 @@ object Perms {
         list += Item("recents", "Son uygulamalarda kilitle", "\"Tümünü temizle\" ana ekranı kapatmasın: kilit kartını aç, son uygulamalarda kilitle.", false,
             { if (Db.flag("recentLock")) State.OK else State.UNKNOWN }, { a -> LockActivity.open(a) })
         if (isXiaomi()) {
-            list += Item("mi_auto", "Xiaomi: Otomatik başlatma", "Kapalıysa Xiaomi servisleri arka planda durdurur.", true,
+            list += Item("mi_auto", "Xiaomi: Otomatik başlatma", "Kapalıysa Xiaomi servisleri arka planda durdurur.", Koruma.acik,
                 { if (Sorun.miIzin(it, 10008) == true) State.OK else State.UNKNOWN }, { openAutostart(it) })
-            list += Item("mi_popup", "Xiaomi: Arka planda açılır pencereler", "Diğer izinler içinde. Bekleme ekranının açılabilmesi için gerekli.", true,
+            list += Item("mi_popup", "Xiaomi: Arka planda açılır pencereler", "Diğer izinler içinde. Bekleme ekranının açılabilmesi için gerekli.", Koruma.acik,
                 { if (Sorun.miIzin(it, 10021) == true) State.OK else State.UNKNOWN }, { openMiuiPerms(it) })
             list += Item("mi_gesture", "Xiaomi: hareketle gezinme", "Xiaomi, başka ana ekranlarla hareketleri kapatır. Bir kerelik izinle açılabilir.", false,
                 { c -> if (Settings.Global.getInt(c.contentResolver, "force_fsg_nav_bar", 0) == 1) State.OK else State.MISSING },
                 { a -> xiaomiGestures(a) })
-            list += Item("mi_battery", "Xiaomi: Pil tasarrufu \"Kısıtlama yok\"", "Xiaomi'nin kendi pil ayarı (Android'inkinden ayrı).", true,
+            list += Item("mi_battery", "Xiaomi: Pil tasarrufu \"Kısıtlama yok\"", "Xiaomi'nin kendi pil ayarı (Android'inkinden ayrı).", Koruma.acik,
                 { State.UNKNOWN }, { openMiuiBattery(it) })
         }
         return list
@@ -102,10 +102,12 @@ object Perms {
     private val EKSIK = linkedMapOf("usage" to "günlük haklar ve raporlar çalışmıyor", "notif" to "bildirimler bekletilmiyor",
         "battery" to "telefon kuralları arka planda durdurabilir", "home" to "ana ekran tuşu başka yere gidiyor")
     private val KISA = mapOf("usage" to "Kullanım erişimi", "notif" to "Bildirim okuma", "battery" to "Pil izni", "home" to "Ana ekran")
+    /** Kişinin seçtiği kullanıma göre: ana ekranı ya da korumayı istemeyene onların izni sorulmaz */
+    fun istenir(id: String) = if (id == "home") Koruma.ev else Koruma.acik
     fun eksik(ctx: Context): List<Item> {
         if (!Db.flag("setupDone")) return emptyList()
         val sus = Db.flagStr("izinSus").split(',')
-        return items(ctx).filter { it.id in EKSIK && it.id !in sus && runCatching { it.state(ctx) }.getOrDefault(State.UNKNOWN) == State.MISSING }.sortedBy { EKSIK.keys.indexOf(it.id) } }
+        return items(ctx).filter { it.id in EKSIK && istenir(it.id) && !(it.id == "notif" && IlkHafta.active() && "notif" !in vardi()) && it.id !in sus && runCatching { it.state(ctx) }.getOrDefault(State.UNKNOWN) == State.MISSING }.sortedBy { EKSIK.keys.indexOf(it.id) } }
     fun eksikYazi(l: List<Item>): String = if (l.size == 1) "Bir izin eksik\n${KISA[l[0].id]}: ${EKSIK[l[0].id]}  ›" else "${l.size} izin eksik  ›\n${l.joinToString(", ") { KISA[it.id] ?: it.title }}"
     /** Ne çalışmıyor, tamamla ya da bilerek kapalı bırak */
     fun eksikSor(a: Activity) { val l = eksik(a); if (l.isEmpty()) return
@@ -122,7 +124,7 @@ object Perms {
     private fun vardi() = Db.flagStr("izinVardi").split(',').filter { it.isNotEmpty() }.toSet()
     /** Açık olanlar hatırlanır: hiç verilmemiş izinle sonradan kapanan karışmasın */
     fun izle(ctx: Context) { val v = vardi(); val y = v + IZLENEN.keys.filter { acikMi(ctx, it) }; if (y != v) Db.setFlagStr("izinVardi", y.joinToString(",")) }
-    fun kapanan(ctx: Context): List<String> = if (!Db.flag("setupDone")) emptyList() else vardi().let { v -> IZLENEN.keys.filter { it in v && !acikMi(ctx, it) } }
+    fun kapanan(ctx: Context): List<String> = if (!Db.flag("setupDone")) emptyList() else vardi().let { v -> IZLENEN.keys.filter { it in v && istenir(it) && !acikMi(ctx, it) } }
     private fun kapananAd(id: String) = Dil.t(if (id == "a11y") "Odak servisi" else KISA[id] ?: id)
     fun ac(ctx: Context, ids: List<String>): Intent = Intent(ctx, SetupActivity::class.java).putExtra(SetupActivity.IDS, ids.toTypedArray()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     fun kapananSor(a: Activity, ids: List<String>) {

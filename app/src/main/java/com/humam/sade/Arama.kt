@@ -79,9 +79,10 @@ object Arama {
     private fun bugunku(a: Activity): Pair<List<Call>, List<Yol.Person>> { Yol.init(a); val b = Dil.t("bugün") + " "
         return (if (callsGroup) calls().sortedBy { it.day.ifEmpty { "9" } } else emptyList()) to (if (halGroup) Yol.people().filter { Yol.due(it) || AraHatirla.yazi(AraHatirla.anahtar(it)).startsWith(b) } else emptyList()) }
     fun bugunVar(a: Activity) = bugunku(a).let { it.first.isNotEmpty() || it.second.isNotEmpty() }
-    fun bugunBlock(a: Activity, card: LinearLayout, refresh: () -> Unit) { val (c, p) = bugunku(a)
-        for (x in c) card.addView(row(a, x.name, x.note, AraHatirla.yazi(AraHatirla.anahtar(x)).ifEmpty { dayLabel(x.day) }, false) { callMenu(a, x, refresh) })
-        for (x in p) card.addView(row(a, x.name, x.note, AraHatirla.yazi(AraHatirla.anahtar(x)), false) { personMenu(a, x, refresh) }) }
+    fun bugunBlock(a: Activity, card: LinearLayout, satir: (String, String, () -> Unit) -> View, refresh: () -> Unit) { val (c, p) = bugunku(a)
+        fun alt(vararg s: String) = s.filter { it.isNotEmpty() }.joinToString(" · ")
+        for (x in c) card.addView(satir(x.name, alt(AraHatirla.yazi(AraHatirla.anahtar(x)).ifEmpty { Dil.t(dayLabel(x.day)) }, x.note)) { callMenu(a, x, refresh) })
+        for (x in p) card.addView(satir(x.name, alt(AraHatirla.yazi(AraHatirla.anahtar(x)), x.note)) { personMenu(a, x, refresh) }) }
 
     /** Hal hatır kartı (Görevler ve Ahiret Yolum) */
     fun halBlock(a: Activity, card: LinearLayout, refresh: () -> Unit) {

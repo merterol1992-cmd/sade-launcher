@@ -40,7 +40,7 @@ class SetupActivity : BaseActivity() {
     private lateinit var mainBtn: TextView
     private lateinit var skipBtn: TextView
     private var steps = listOf<Step>()
-    private val LATER = setOf("recents", "loc", "favs", "plan", "yol", "amac", "bildirim", "yedek")
+    private val LATER = setOf("recents", "loc", "favs", "plan", "yol", "amac", "bildirim", "yedek", "notif")
     private var idx = 0
     private var advancing = false
     private val W = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -51,6 +51,8 @@ class SetupActivity : BaseActivity() {
         const val ONE = "one"
         /** Telefonun sonradan kapattığı izinler: yalnız bunlar açılır, kurulum baştan başlamaz */
         const val IDS = "ids"
+        /** Haftalık öneriden ya da Ayarlar'dan: bir izin kapanmadı, yeni bir şey açılıyor */
+        const val YENI = "yeni"
 
         /** Kurulum sürüyor: servis bağlanınca bu ekran öne getirilir */
         var active = false
@@ -73,7 +75,7 @@ class SetupActivity : BaseActivity() {
 
         /** Zorunlu izinlerden eksik var mı */
         fun needed(ctx: Context): Boolean =
-            !Perms.isDefaultHome(ctx) || FocusService.instance == null || !Usage.granted(ctx) || !NotifService.granted(ctx)
+            (Koruma.ev && !Perms.isDefaultHome(ctx)) || (Koruma.acik && (FocusService.instance == null || !Usage.granted(ctx) || !NotifService.granted(ctx)))
 
         /** Mağaza dışından kurulan uygulamada Erişilebilirlik kilitli mi (Android 13+) */
         fun restricted(ctx: Context): Boolean = restrictedState(ctx) == true
@@ -103,8 +105,14 @@ class SetupActivity : BaseActivity() {
     private fun startShort() {
         Db.setFlag("onb4", true)
         Koc.preset(1)
-        for (p in listOf(MainActivity.P_OKU, MainActivity.P_KART, MainActivity.P_PANO)) Pages.setHidden(p, true)
+        for (p in listOf(MainActivity.P_OKU, MainActivity.P_KART, MainActivity.P_PANO, MainActivity.P_KURAN)) Pages.setHidden(p, true)
     }
+
+    private val KORUMA_ADIM = setOf("dene", "restrict", "a11y", "usage", "notif", "battery", "xiaomi", "recents", "plan")
+    /** Seçilen kullanıma göre: korumayı istemeyene izinler, sade ekranı istemeyene ana ekran sorulmaz */
+    private fun adimlar(): List<Step> = buildSteps().let { l ->
+        if (one != null) return l.filter { it.id in (ids ?: listOf(one)) }
+        l.filter { (Koruma.acik || (it.id !in KORUMA_ADIM && !it.id.startsWith("elle_"))) && (Koruma.ev || it.id != "home") && !(Db.flag("onb4") && it.id in LATER) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,7 +123,7 @@ class SetupActivity : BaseActivity() {
             if (!Db.flag("setupRunning") && Db.flagStr("setupStep").isEmpty()) { if (!Db.flag("onb3")) startShort(); Db.setFlag("onb3", true) }
             Db.setFlag("setupRunning", true)
         }
-        steps = buildSteps().let { l -> if (one != null) l.filter { it.id in (ids ?: listOf(one)) } else if (Db.flag("onb4")) l.filterNot { it.id in LATER } else l }
+        steps = adimlar()
         if (one != null && steps.isEmpty()) { finish(); return }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(14), dp(24), dp(16)) }
         progress = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -197,12 +205,14 @@ class SetupActivity : BaseActivity() {
         val list = mutableListOf<Step>()
         // ilk kurulum: önce hoş geldin ve görünüm seçimi (sonra Ayarlar › Görünüm'den değişir)
         if (!Db.flag("setupDone")) list += Step("theme", "Hoş geldin",
-            "İnşallah birlikte başaracağız. Telefon amaç değil, araç: onu biz kullanacağız, o bizi değil.\n\n" +
-            "Türkiye'de kısa videoya (Reels, Shorts, TikTok) haftada ortalama 8 saat 13 dakika gidiyor; dünya ortalaması 6 saat 39 dakika. " +
-                "Medya kullanırken zamanın geçtiğini fark etmediğini söyleyenler dört kişiden birinden fazla (%28).\n\n" +
-                "Sadece Telefon bu saatleri geri almak için. Önce görünümünü seç; sonra birkaç izinle kurulumu bitirelim.",
-            listOf(), "Bu temayla devam", { null }, { },
+            "Telefonunu bırakmana yardım eder. Ücretsiz, reklamsız, internetsiz.",
+            listOf(), "Bismillah, devam", { null }, { },
             extra = { s -> s.themeChooser() })
+        if (!Db.flag("setupDone")) list += Step("kapi", "Nasıl kullanmak istersin?",
+            "Sonra Ayarlar'dan değiştirebilirsin.", listOf(), "Devam", { null }, { }, extra = { s -> s.kapiChooser() })
+        list += Step("dene", "Önce bir dene",
+            "Oyalayan bir uygulamayı açınca karşına bir bekleme ekranı gelir. Ne olduğunu şimdi gör; izin gerekmez.",
+            listOf(), "Dene", { Db.flag("denendi") }, { a -> DeneActivity.open(a) })
         list += Step("home", "Ana ekranın olsun",
             "Telefonu açınca ilk Sadece Telefon karşılasın. İstediğin zaman eski ana ekranına dönebilirsin.",
             listOf("Aşağıdaki düğmeye bas.", "Çıkan listede \"Sadece Telefon\"u seç.", if (samsung || xi) "\"Varsayılan olarak ayarla\" ya da \"Her zaman\"a bas." else "\"Varsayılan olarak ayarla\"ya bas."),
@@ -257,7 +267,8 @@ class SetupActivity : BaseActivity() {
             "Hepsini yaptım", { null }, { },
             extra = { s -> s.xiaomiButtons() })
         // öteki üreticiler de kendi pil ayarıyla kapatır: aynı liste Ayarlar › Düzgün çalışmıyor mu?'da durur
-        if (!xi) for (e in Sorun.elle().filter { it.id != "recents" }) list += Step("elle_" + e.id, e.ad,
+        // tanınmayan markada pil izni yeterli sayılır; ayrıntısı Düzgün çalışmıyor mu?'da
+        if (!xi) for (e in Sorun.elle().filter { it.id != "recents" && it.id != "pil_sinirsiz" }) list += Step("elle_" + e.id, e.ad,
             "Telefonunun kendi ayarı; açık olup olmadığını uygulama göremiyor. Yanlışsa kurallar arka planda durur.",
             listOf("Aşağıdaki düğmeye bas.", e.nasil, "Buraya dön, \"Yaptım\"a bas."), "Ayarı aç", { if (Sorun.yapti(e)) true else null }, { a -> e.ac(a) })
         list += Step("recents", "Son uygulamalarda kilitle",
@@ -329,13 +340,14 @@ class SetupActivity : BaseActivity() {
         val s = steps[idx]
         if (one == null) Db.setFlagStr("setupStep", s.id)
         val ok = s.done(this)
+        val yeni = intent.getBooleanExtra(YENI, false)
         stepTv.text = if (one != null && ids == null) "BUGÜNÜN ADIMI" else "ADIM ${idx + 1} / ${steps.size}"
         if (s.id == "theme") body.addView(MetinView(this).apply {
             text = "بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ"; textSize = 28f; setTextColor(Look.accent); gravity = Gravity.CENTER
             textDirection = View.TEXT_DIRECTION_RTL; setPadding(0, dp(6), 0, dp(14))
             runCatching { if (!Quran.ready) Thread { Quran.load(this@SetupActivity); runOnUiThread { Quran.font?.let { typeface = it } } }.start() else Quran.font?.let { typeface = it } }
         }, LinearLayout.LayoutParams(M, W))
-        if (ids != null) body.addView(label("Ayarların, planın ve kayıtların duruyor.", 14.5f, Look.accent).apply { setPadding(0, 0, 0, dp(10)) })
+        if (ids != null && !yeni) body.addView(label("Ayarların, planın ve kayıtların duruyor.", 14.5f, Look.accent).apply { setPadding(0, 0, 0, dp(10)) })
         h1(s.title)
         // açık rıza metinleri (erişilebilirlik, kullanım, bildirim okuma) tam görünür; diğerlerinde ilk cümle, gerisi "Devamı ›"
         if (s.id in setOf("a11y", "usage", "notif")) p(s.why)
@@ -370,14 +382,14 @@ class SetupActivity : BaseActivity() {
             buzz()
             if (s.id == "amac") Db.setFlag("amacAsked", true)
             if (s.id == "favs") Db.setFlag("favsAsked", true)
-            if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme" || s.id == "favs" || s.id == "amac")) next()
+            if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme" || s.id == "kapi" || s.id == "favs" || s.id == "amac")) next()
             else { Db.setFlag("disclosed_${s.id}", true); s.open(this) }
         }
         skipBtn.text = when {
             s.id == "yol" && ok != true -> "Şimdilik kapalı kalsın"
             ok == true -> ""
             ok == null && s.id == "restrict" -> "Yaptım, devam"
-            s.id == "theme" || s.id == "favs" || s.id == "amac" -> ""
+            s.id == "theme" || s.id == "kapi" || s.id == "favs" || s.id == "amac" -> ""
             s.id.startsWith("elle_") && Db.flag("disclosed_${s.id}") -> "Yaptım"
             one != null -> if (ok == null) "Yaptım" else "Sonra"
             else -> "Bu adımı şimdilik atla"
@@ -391,12 +403,18 @@ class SetupActivity : BaseActivity() {
     }
 
     private fun next() {
-        // yeni kurulum: hoş geldin ve temadan sonra, izinlerden önce kısa tanıtım (4 ekran); dönünce izinler sürer
-        val leaving = steps.getOrNull(idx)
+        // seçilen kullanım adımları belirler
+        if (steps.getOrNull(idx)?.id == "kapi") { steps = adimlar(); idx = steps.indexOfFirst { it.id == "kapi" } }
         idx++; render()
-        if (leaving?.id == "theme" && Db.flag("onb2") && !Db.flag("tourSeen"))
-            startActivity(Intent(this, TourActivity::class.java).putExtra(TourActivity.SHORT, true))
     }
+
+    private fun kapiChooser() { val kutu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; body.addView(kutu)
+        fun ciz() { kutu.removeAllViews(); val cur = Koruma.secili()
+            Koruma.KAPILAR.forEachIndexed { i, k -> val on = i == cur; kutu.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14))
+                background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(if (on) Look.card else 0); setStroke(dp(if (on) 2 else 1), if (on) Look.accent else Look.dim) }
+                addView(label((if (on) "✓  " else "") + k.ad, 18f)); addView(label(k.alt, 14f, Look.gray).apply { setPadding(0, dp(4), 0, 0); setLineSpacing(0f, 1.2f) })
+                isSelected = on; setOnClickListener { buzz(); Koruma.sec(k); ciz() } }, LinearLayout.LayoutParams(M, W).apply { topMargin = dp(10) }) } }
+        ciz() }
 
     fun checkAndAdvance() {
         if (one != null && idx >= steps.size) { finish(); return }
@@ -420,16 +438,18 @@ class SetupActivity : BaseActivity() {
                 if (Db.flag("onb4")) "\n\nGerisi acele değil: ilk hafta ana ekranda her gün bir küçük adım göreceksin." else "")
         } else if (Db.flag("onb4")) p("Telefonun artık seninle çalışıyor. Allah hayırlı ve kolay eylesin.\n\nGerisi acele değil: ilk hafta ana ekranda her gün bir küçük adım göreceksin.")
         else p(if (Db.flag("onb3")) "Telefonun artık seninle çalışıyor. Allah hayırlı ve kolay eylesin." else "Telefonun artık seninle çalışıyor. Şimdi birkaç soruyla sana özel planı kuralım: hangi saatte neyin kapalı olacağına birlikte karar verelim.")
-        Db.setFlag("setupDone", true)
+        if (Koruma.acik) body.addView(label("Zorlanırsan silme: Ayarlar'dan mola ver. Planın durur, hakların 2 katına çıkar.", 15f, Look.accent).apply { setLineSpacing(0f, 1.25f); setPadding(0, dp(14), 0, 0) })
+        Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true)
+        Db.setFlagStr("kapiSon", "${System.currentTimeMillis()}"); Koruma.kur(this)
         // ana ekranın sayfaları: kurulumda seçilir, sonra "+" ile değiştirilebilir
         space(16)
         val kisa = Db.flag("onb4")
         if (kisa) seedFavs()
-        body.addView(label(if (kisa) "Bir şey daha" else "Hangi sayfalar olsun?", 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
-        body.addView(label(if (kisa) "Ana ekranın yanındaki sayfa. İstemiyorsan dokun, kapansın." else "Ana ekranın yanında kaydırarak açılır. Sonra da değiştirebilirsin.", 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
+        body.addView(label(if (kisa) "Başka ne olsun?" else "Hangi sayfalar olsun?", 18f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
+        body.addView(label(if (kisa) "Yana kaydırınca açılan sayfalar. Dokun: aç ya da kapat." else "Ana ekranın yanında kaydırarak açılır. Sonra da değiştirebilirsin.", 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
         val newFlow = Db.flag("onb2") && !Db.flag("yolAsked") && !Db.flag("onb3")
         val flow3 = Db.flag("onb3")
-        for ((k, t) in if (kisa) listOf(MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel") else listOfNotNull((MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel").takeIf { !newFlow && !flow3 }, MainActivity.P_KURAN to "Kur'an: mushaf ve meal",
+        for ((k, t) in if (kisa) listOfNotNull(MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel", MainActivity.P_KURAN to "Kur'an: mushaf ve meal", (MainActivity.P_PANO to "Pano: not ve çizim").takeIf { Koruma.kapali && !Koruma.ev }) else listOfNotNull((MainActivity.P_YOL to "Ahiret Yolum: namaz, Kur'an, günlük amel").takeIf { !newFlow && !flow3 }, MainActivity.P_KURAN to "Kur'an: mushaf ve meal",
                 MainActivity.P_OKU to "Okuma: PDF ve EPUB kitapların", MainActivity.P_KART to "Kartlar: ezber ve kelime tekrarı", MainActivity.P_PANO to "Pano: not ve çizim")) {
             fun on() = !Tips.pageOff(k)
             val v = label("", 16f).apply { setPadding(dp(14), dp(13), dp(14), dp(13)) }
@@ -446,17 +466,15 @@ class SetupActivity : BaseActivity() {
             if (flow3) { Db.setFlag("setupRunning", false); finish(); return@setOnClickListener }
             if (newFlow) {
                 // sıra: tanıtım › akıllı planlama › Ahiret Yolum › bildirimler (ana ekran her dönüşte sıradakini açar)
-                if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java))
-                else OnbActivity.next(this)?.let { startActivity(it) }
+                OnbActivity.next(this)?.let { startActivity(it) }
                 finish(); return@setOnClickListener
             }
-            if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java))
             if (Smart.current == null) startActivity(Intent(this, SmartActivity::class.java))
             finish()
         }
-        skipBtn.text = if (kisa && Smart.current == null) "Vaktim var, planımı da kurayım" else if (flow3 || Smart.current != null) "" else "Sonra"
+        skipBtn.text = if (kisa && Koruma.kapali) "" else if (kisa && Smart.current == null) "Vaktim var, planımı da kurayım" else if (flow3 || Smart.current != null) "" else "Sonra"
         if (kisa) skipBtn.setOnClickListener { buzz(); Db.setFlag("yolAsked", true); Db.setFlag("setupRunning", false); startActivity(Intent(this, SmartActivity::class.java)); finish() }
-        else skipBtn.setOnClickListener { if (!Db.flag("tourSeen")) startActivity(Intent(this, TourActivity::class.java)); finish() }
+        else skipBtn.setOnClickListener { finish() }
         body.animate().alpha(1f).setDuration(200).start()
     }
 
@@ -561,32 +579,7 @@ class SetupActivity : BaseActivity() {
         })
     }
 
-    /** Uygulama sana nasıl seslensin: bekleme ekranı, hatırlatmalar ve hikâyede bu hitap kullanılır */
-    private fun hitapChooser() {
-        label2("Sana nasıl seslenelim?")
-        val row = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        val inner = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val cur = if (Hitap.chosen()) Db.flagStr("hitap") else null
-        for ((k, n) in Hitap.OPTIONS) {
-            val on = cur == k
-            inner.addView(label(if (k == "ad" && on) Hitap.word().ifEmpty { n } else n, 15f, if (on) Look.bg else Look.fg).apply {
-                setPadding(dp(16), dp(9), dp(16), dp(9))
-                background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); if (on) setColor(Look.accent) else { setColor(Look.card); setStroke(dp(1), Look.cardStroke) } }
-                setOnClickListener {
-                    buzz()
-                    if (k == "ad") ask("Adın", Db.flagStr("userName")) { v -> if (v.isNotBlank()) { Hitap.set("ad", v); intent.putExtra("start", idx); recreate() } }
-                    else { Hitap.set(k); intent.putExtra("start", idx); recreate() }
-                }
-            }, LinearLayout.LayoutParams(W, W).apply { marginEnd = dp(8) })
-        }
-        row.addView(inner)
-        body.addView(row, LinearLayout.LayoutParams(M, W))
-        body.addView(label(if (Hitap.chosen()) Hitap.fmt("{h}böyle konuşacağım.") else "Bekleme ekranında ve hatırlatmalarda böyle seslenirim.", 13f, Look.gray).apply { setPadding(0, dp(8), 0, 0) })
-        space(20)
-    }
-
     private fun themeChooser() {
-        hitapChooser()
         label2("Görünümünü seç")
         body.addView(themeGrid { i ->
             if (Db.theme != i) {
@@ -595,20 +588,9 @@ class SetupActivity : BaseActivity() {
                 recreate()
             }
         })
-        body.addView(label("Sonra Ayarlar › Görünüm'den istediğin zaman değiştirebilirsin.", 13f, Look.gray).apply { setPadding(0, dp(10), 0, 0) })
-        // daha önce kullandıysa: yedeğini yüklesin (telefonda bu kurulumun yedeği varsa doğrudan, yoksa dosya seçici İndirilenler/SadeceTelefon'da açılır)
-        space(18)
-        body.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Look.card); setStroke(dp(1), Look.cardStroke) }
-            addView(label("Daha önce kullandın mı?", 16f).apply { typeface = Typeface.create(Look.font, Typeface.BOLD) })
-            addView(label("Yedeğin varsa yükle: ayarların, temanın, Ahiret Yolum kayıtların ve ezberlerin geri gelir. Yedekler İndirilenler › SadeceTelefon klasöründe durur; adı \"-tam\" ile bitende kitapların ve seslerin de vardır.", 13f, Look.gray).apply { setPadding(0, dp(4), 0, dp(8)) })
-            addView(label("Yedeğimi yükle  ›", 16f, Look.accent).apply {
-                setPadding(0, dp(4), 0, dp(4))
-                setOnClickListener { buzz(); val u = Backup.latest(this@SetupActivity)?.takeIf { (Backup.kunye(this@SetupActivity, it)?.gun ?: 0) != 0 }; if (u != null) restoreBackup(u) else runCatching { startActivityForResult(Backup.pickIntent(), REQ_PICK) }.onFailure { toast("Dosya seçici açılamadı") } }
-            })
-        })
-        body.addView(label("Kaynak: Digital 2026 Global Overview Report (GWI, We Are Social, Meltwater); RTÜK Medyametre 2025.", 11f, Look.gray).apply { setPadding(0, dp(14), 0, 0) })
+        // daha önce kullandıysa: telefonda bu kurulumun yedeği varsa doğrudan, yoksa dosya seçici İndirilenler/SadeceTelefon'da açılır
+        body.addView(label("Daha önce kullandın mı? Yedeğimi yükle  ›", 15f, Look.accent).apply { setPadding(0, dp(20), 0, dp(12))
+            setOnClickListener { buzz(); val u = Backup.latest(this@SetupActivity)?.takeIf { (Backup.kunye(this@SetupActivity, it)?.gun ?: 0) != 0 }; if (u != null) restoreBackup(u) else runCatching { startActivityForResult(Backup.pickIntent(), REQ_PICK) }.onFailure { toast("Dosya seçici açılamadı") } } })
     }
 
     /** Android 13+: mağaza dışı kurulumda anahtar gri ve "Kısıtlanmış ayar" uyarısı çıkar */

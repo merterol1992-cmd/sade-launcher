@@ -641,13 +641,13 @@ class EkranTest : DbTestBase() {
         // sekmeli görünüm: önce özet, sekmeye dokununca yalnız o grubun işleri
         run { Db.setFlag("tgKart", false); Yol.init(a); val eskiCall = Arama.calls(); val g0 = Goals.groups[0]; val g1 = Goals.groups[1]; val bn = GoalTask(Goals.newId(), "Koli listesini bitir", day = Db.today()); val ds = GoalTask(Goals.newId(), "Afişi matbaaya ver"); val bt = GoalTask(Goals.newId(), "Veliyi ara", done = true, doneDay = Db.today()); val bk = GoalTask(Goals.newId(), "Belediyeden haber", bekle = "?"); bk.durum += Durum(System.currentTimeMillis(), "Aradım, dönecekler")
             val ek = GoalTask(Goals.newId(), "Depoyu düzenle"); g0.tasks.addAll(0, listOf(bn, ek, bt, bk)); g1.tasks.add(0, ds); Arama.callsGroup = true; Arama.halGroup = true; Arama.saveCalls(listOf(Arama.Call(78L, "Tesisatçı Ali", "0532", "kombi bakımı", Db.today())))
-            val t = TasksPage(a); a.setContentView(t.view); t.refresh(); idle(); val oz = texts(t.view); for (k in listOf("Özet", "Koli listesini bitir", "Tesisatçı Ali", "Belediyeden haber", "Görünüm: sekmeler", "Yapılanlar")) assertTrue(k + " / " + oz, oz.contains(k)); assertTrue("özette bütün grupların işi", oz.contains("Afişi matbaaya ver") && oz.contains("${g1.name}  ›")); assertEquals("bugünkü iş iki kez yazılmaz", 1, Regex("Koli listesini bitir").findAll(oz).count()); shot(a, "gorev_ozet"); tasma(t.view)
+            val t = TasksPage(a); a.setContentView(t.view); t.refresh(); idle(); val oz = texts(t.view); for (k in listOf("Özet", "Koli listesini bitir", "Tesisatçı Ali", "Bekleyenler", "Görünüm: sekmeler", "Yapılanlar")) assertTrue(k + " / " + oz, oz.contains(k)); assertTrue("özette bütün grupların işi", oz.contains("Afişi matbaaya ver") && oz.contains("${g1.name}  ›")); assertEquals("bugünkü iş iki kez yazılmaz", 1, Regex("Koli listesini bitir").findAll(oz).count()); shot(a, "gorev_ozet"); tasma(t.view)
             assertFalse("eklemek kilitlemez", oz.contains("sosyal medya, video ve oyun kapalı")); bn.kilit = true; Db.setFlag("kilitHaber", true); t.refresh(); idle(); assertTrue(texts(t.view).contains("Kilitli iş bitmeden")); assertTrue(findView(t.view) { it is KilitIsaret } != null); shot(a, "gorev_kilit"); tasma(t.view)
             for (iste in listOf(false, true)) { val gi = if (iste) GateActivity.friction(ctx, "com.instagram.android", null, false, workOnly = true, reason = Goals.tutanSebep(listOf(bn))) else GateActivity.block(ctx, "com.instagram.android", Goals.tutanSebep(listOf(bn)), true)
                 val gc = Robolectric.buildActivity(GateActivity::class.java, gi).setup(); idle(); val gt = texts(gc.get().window.decorView); assertTrue("$iste $gt", gt.contains("Koli listesini bitir") && gt.contains("Bitti")); shot(gc.get(), if (iste) "gate_kilit_is" else "gate_kilit")
                 if (iste) { findText(gc.get().window.decorView, "Bitti")!!.performClick(); idle(); assertTrue(bn.done && Goals.tutan(ctx).isEmpty()) }; gc.pause().stop().destroy() }
             bn.done = false; bn.doneDay = ""; bn.kilit = false; Db.setFlag("kilitHaber", false); a.setContentView(t.view); t.refresh(); idle()
-            fun cip(ad: String) = findView(t.view) { it is android.widget.TextView && it.parent is Sar && it.text.toString().startsWith(ad) }!!
+            fun cip(ad: String) = findView(t.view) { it is android.widget.TextView && it.tag == "sekme" && it.text.toString().startsWith(ad) }!!
             cip(g0.name).performClick(); idle(); val s0 = texts(t.view); assertTrue(s0, s0.contains("Koli listesini bitir") && s0.contains("Veliyi ara") && s0.contains("Belediyeden haber") && !s0.contains("Afişi matbaaya ver") && s0.contains("İş ekle")); shot(a, "gorev_sekme"); tasma(t.view)
             cip(g1.name).performClick(); idle(); assertTrue(texts(t.view).contains("Afişi matbaaya ver")); cip("Arayacaklarım").performClick(); idle(); assertTrue(texts(t.view).contains("kombi bakımı")); shot(a, "gorev_ara"); cip("Hal hatır").performClick(); idle(); cip("Özet").performClick(); idle()
             g0.tasks.removeAll(listOf(bn, ek, bt, bk)); g1.tasks.remove(ds); Goals.save(); Arama.callsGroup = false; Arama.halGroup = false; Arama.saveCalls(eskiCall); Db.setFlag("tgKart", true) }
@@ -735,13 +735,40 @@ class EkranTest : DbTestBase() {
 
     private fun texts(v: View): String = (if (v is android.widget.TextView && v.isShown) v.text.toString() + "\n" else "") + if (v is ViewGroup) (0 until v.childCount).joinToString("") { texts(v.getChildAt(it)) } else ""
 
+    /** Bekleme ekranını denemek: iki yol da gösterilir, hiçbir sayaca yazılmaz */
+    @Test fun dene() { prepare(); Db.setFlag("denendi", false); val once = Db.logDay(Db.today()).toString()
+        val c = Robolectric.buildActivity(DeneActivity::class.java).setup(); val a = c.get(); val d = a.window.decorView; idle(300); shot(a, "dene_1"); tasma(d)
+        idle(6000); assertTrue(findText(d, "Devam etmek\niçin dokun") != null); shot(a, "dene_2"); findText(d, "Vazgeç")!!.performClick(); idle(300); shot(a, "dene_3")
+        findText(d, "Devam etmeyi de göster")!!.performClick(); idle(6500); findText(d, "Devam etmek için daire")!!.performClick(); idle(300); shot(a, "dene_4"); findText(d, "5 dk")!!.performClick(); idle(300); shot(a, "dene_5"); tasma(d)
+        assertTrue(findText(d, "Vazgeçmeyi de göster") == null); findText(d, "Anladım")!!.performClick(); assertTrue(a.isFinishing && Db.flag("denendi")); assertEquals(once, Db.logDay(Db.today()).toString()) }
+
+    /** Koruma kapalıyken kural yok; açmak hemen, kapatmak yarın; haftada bir eksik olan sorulur */
+    @Test fun korumaKapisi() { prepare(); Db.setFlag("setupDone", true); Db.setFlag("onb4", false); Bekleyen.sil("koruma", "")
+        val m = System.currentTimeMillis(); val hafta = 8 * 86_400_000L
+        try { Koruma.sec(Koruma.KAPILAR[0]); Koruma.oner = true; Db.setFlagStr("kapiSon", "1"); assertEquals("ikisi de açıksa soru yok", null, Koruma.sirada())
+            Koruma.sec(Koruma.KAPILAR[3]); assertTrue(Vicdan.tam && Koruma.kapali); assertTrue(Policy.decide(ctx, "com.instagram.android") is Policy.Decision.Allow); assertTrue(Perms.eksik(ctx).isEmpty())
+            Db.setFlagStr("kapiSon", ""); assertEquals(null, Koruma.sirada(m)); assertEquals("ilk hafta sorulmaz", null, Koruma.sirada(m + 86_400_000L)); assertEquals("koruma", Koruma.sirada(m + hafta))
+            Db.setFlagStr("kapiNe", "koruma"); assertEquals("sırayla", "ev", Koruma.sirada(m + hafta)); Koruma.oner = false; assertEquals(null, Koruma.sirada(m + hafta)); Koruma.oner = true
+            Db.setFlagStr("kapiSon", "1"); val a = Robolectric.buildActivity(Bos::class.java).setup().get(); assertTrue(Koruma.sor(a)); idle(300); org.robolectric.shadows.ShadowDialog.getLatestDialog()!!.let { x -> assertTrue(texts(x.window!!.decorView).contains("sade bir ekran")); shot2(x, "kapi_soru"); x.dismiss() }; assertFalse("aynı hafta ikinci kez sorulmaz", Koruma.sor(a))
+            Koruma.yaz(true); assertFalse(Vicdan.tam)
+            Bekleyen.add(Bekleyen.Item("koruma", "", 0, Db.today(), "Koruma kapanır")); Bekleyen.apply(); assertTrue("bugün kapanmaz", Koruma.acik); Bekleyen.sil("koruma", ""); Bekleyen.add(Bekleyen.Item("koruma", "", 0, "20200101", "Koruma kapanır")); Bekleyen.apply(); assertTrue(Koruma.kapali)
+        } finally { Koruma.sec(Koruma.KAPILAR[0]); Db.setFlagStr("kapiSon", ""); Db.setFlagStr("kapiNe", ""); Db.setFlag("setupDone", false) } }
+
     /** Yeni kurulum kısa; bildirimler dengeli; kalan adımlar günde bir */
     @Test fun kisaKurulum() {
         val c = Robolectric.buildActivity(SetupActivity::class.java).setup(); idle(300)
         assertTrue(Db.flag("onb4")); assertEquals(1, Koc.level())
         val n = Regex("ADIM 1 / (\\d+)").find(texts(c.get().window.decorView))!!.groupValues[1].toInt()
-        assertTrue("adım sayısı $n", n in 6..8)                       // mağaza dışı kurulumda "Önce kilidi aç", telefon üreticisinin kendi pil ayarı
+        assertTrue("adım sayısı $n", n in 6..9)                       // mağaza dışı kurulumda "Önce kilidi aç", telefon üreticisinin kendi pil ayarı
         shot(c.get(), "kurulum_1")
+        // kullanım seçimi: yalnız içindekiler seçilince izin ve ana ekran adımları kalkar, dörtlü geri gelince döner
+        fun k() = c.get().window.decorView; fun adim() = Regex("ADIM (\\d+) / (\\d+)").find(texts(k()))!!.groupValues[2].toInt()
+        findText(k(), "Bismillah, devam")!!.performClick(); idle(300); shot(c.get(), "kurulum_kapi"); tasma(k()); assertTrue(Koruma.acik && Koruma.ev)
+        findText(k(), "Yalnız koruma")!!.let { (it.parent as View).performClick() }; assertTrue(Koruma.acik && !Koruma.ev)
+        findText(k(), "Yalnız içindekiler")!!.let { (it.parent as View).performClick() }; assertTrue(Koruma.kapali && Vicdan.tam && !Koruma.ev); findText(k(), "Devam")!!.performClick(); idle(300)
+        assertTrue(texts(k()), texts(k()).contains("HAZIR")); shot(c.get(), "kurulum_icindekiler")
+        c.get().onBack(); idle(300); findText(k(), "İkisi birden (önerilen)")?.let { (it.parent as View).performClick() } ?: Koruma.sec(Koruma.KAPILAR[0]); findText(k(), "Devam")!!.performClick(); idle(300)
+        assertTrue(texts(k()), texts(k()).contains("Önce bir dene") && adim() == n); shot(c.get(), "kurulum_dene"); Db.setFlag("setupDone", false)
         c.pause().stop().destroy()
         Db.setFlagStr("setupStep", "finish")
         val f = Robolectric.buildActivity(SetupActivity::class.java).setup(); idle(300); shot(f.get(), "kurulum_son")
@@ -1069,7 +1096,7 @@ class EkranTest : DbTestBase() {
             for (t in 0..5) { Db.setFlagInt("ic_dua2", t); ac(IcerikActivity::class.java, "dua_$t", t == 0, Intent().putExtra(IcerikActivity.TOPIC, "dua")) }; Db.setFlagInt("ic_dua2", 0)
             for ((c, ad) in listOf(KartActivity::class.java to "kart", KartEkleActivity::class.java to "kartekle", DuaYazActivity::class.java to "duayaz", PlanYazActivity::class.java to "planyaz", HedefActivity::class.java to "hedef", ListeActivity::class.java to "liste",
                 MuhasebeActivity::class.java to "muhasebe", ModesActivity::class.java to "modlar", ScheduleActivity::class.java to "program", SmartActivity::class.java to "akilli", SetupActivity::class.java to "kurulum", OnbActivity::class.java to "onb", EzberActivity::class.java to "ezber",
-                TourActivity::class.java to "tur", AnlatimActivity::class.java to "anlatim", FavActivity::class.java to "favori", RaporActivity::class.java to "rapor", StoryActivity::class.java to "hikaye", AhiretActivity::class.java to "ahiret", UsageActivity::class.java to "kullanim",
+                DeneActivity::class.java to "dene", AnlatimActivity::class.java to "anlatim", FavActivity::class.java to "favori", RaporActivity::class.java to "rapor", StoryActivity::class.java to "hikaye", AhiretActivity::class.java to "ahiret", UsageActivity::class.java to "kullanim",
                 NotificationsActivity::class.java to "bildirimler", WeekActivity::class.java to "hafta", YeniActivity::class.java to "yeni", VeliActivity::class.java to "veli", KayitActivity::class.java to "kayit", FikirActivity::class.java to "fikir", SohbetActivity::class.java to "sohbet",
                 NotifRulesActivity::class.java to "bildirimkural", LockActivity::class.java to "kilit")) ac(c, ad, true)
             for (k in Liste.ALL) ac(ListeActivity::class.java, "liste_$k", false, Intent().putExtra(ListeActivity.EXTRA_KIND, k))

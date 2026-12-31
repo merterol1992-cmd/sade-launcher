@@ -65,6 +65,10 @@ class AnlatimActivity : BaseActivity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(20), dp(24), dp(40)) }
         col.addView(pageTitle("Nasıl kullanılır?"))
         col.addView(label("Her biri yarım dakika. Aynı anlatım, sayfaların başlığındaki ? ile de açılır.", 14f, Look.gray).apply { setPadding(0, dp(4), 0, dp(12)); setLineSpacing(0f, 1.2f) })
+        fun dene(t: String, alt: String, f: () -> Unit) = col.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(14))
+            background = KartPage.round(this@AnlatimActivity, 18, KartPage.soft(Look.accent, 28), Look.accent); addView(label(t, 18f)); addView(label(alt, 13.5f, Look.gray).apply { setPadding(0, dp(2), 0, 0) }); setOnClickListener { buzz(); f() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        dene("Bekleme ekranını dene  ›", "Bas, bak ne oluyor. Yarım dakika.") { DeneActivity.open(this) }
+        dene("Ana ekranı dene  ›", "Uygulamalar, bildirimler, sayfalar: yaparak öğren.") { IlkDers.bastan(); startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)); finish() }
         for (k in Anlatim.KONULAR) col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = cardBg(18); setPadding(dp(12), dp(10), dp(18), dp(10))
             addView(SahneView(this@AnlatimActivity, k.kareler[when (k.id) { "bekleme" -> 4; "plan" -> 2; else -> 1 }]).apply { post { dur(); t = 1f } }, LinearLayout.LayoutParams(dp(72), dp(72)).apply { rightMargin = dp(14) })
@@ -92,6 +96,10 @@ class AnlatimActivity : BaseActivity() {
         root.addView(label(kare.baslik, 23f).apply { typeface = android.graphics.Typeface.create(Look.font, android.graphics.Typeface.BOLD) })
         // uzun metin küçük ekranda kayar, düğmeler hep görünür
         root.addView(label(kare.metin, 16f, Look.gray).apply { setLineSpacing(0f, 1.28f); setPadding(0, dp(8), 0, 0); minLines = 3 })
+        // listeden bakılıyorsa son adımda sayfanın kendisi açılır: gördüğünü hemen dener
+        val yer = when (k.id) { "bekleme" -> -2; "bahce", "yol" -> MainActivity.P_YOL; "pano" -> MainActivity.P_PANO; "kart" -> MainActivity.P_KART; "gorev" -> MainActivity.P_TASKS; "bugun" -> MainActivity.P_TODAY; "kuran" -> MainActivity.P_KURAN; else -> -1 }
+        if (son && yer != -1 && (!direct || yer == -2)) root.addView(label("Şimdi kendin dene  ›", 17f, Look.accent).apply { gravity = Gravity.CENTER; minHeight = dp(52); setOnClickListener { buzz(); Yardim.izlendi(k.id)
+            if (yer == -2) DeneActivity.open(this@AnlatimActivity) else { Tips.enablePage(yer); startActivity(Intent(this@AnlatimActivity, MainActivity::class.java).putExtra(MainActivity.EXTRA_PAGE, yer).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)); finish() } } }, LinearLayout.LayoutParams(-1, -2))
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         bar.addView(label(if (i > 0) "‹ Geri" else "", 16f, Look.gray).apply { setPadding(0, dp(12), dp(20), dp(12)); setOnClickListener { if (i > 0) { buzz(); i--; render() } } }, LinearLayout.LayoutParams(0, -2, 1f))
         bar.addView(label(if (son) "Anladım" else "İleri", 17f, Look.bg).apply {

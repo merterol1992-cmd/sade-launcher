@@ -16,7 +16,7 @@ object Vicdan {
     private fun bitis() = Db.flagStr(KEY).toLongOrNull() ?: 0L
     private fun tur() = Db.flagStr("molaTur")
     /** Tam kapatma o anda geçerli mi (ileri saatler için de sorulabilir) */
-    fun tamAt(now: Long): Boolean = !Db.pinOn && tur() == TAM && bitis() > now
+    fun tamAt(now: Long): Boolean = Koruma.kapali || (!Db.pinOn && tur() == TAM && bitis() > now)
     val tam: Boolean get() = tamAt(System.currentTimeMillis())
     val mola: Boolean get() = !Db.pinOn && tur() != TAM && bitis() > System.currentTimeMillis() && Smart.planVar
     val acik: Boolean get() = tam || mola
@@ -55,15 +55,16 @@ object Vicdan {
     }
 
     private fun kalanText(): String = ((bitis() - System.currentTimeMillis() + 3_600_000L - 1) / 3_600_000L).let { if (it > 24) "${(it + 23) / 24} gün" else "$it saat" }
-    fun ad(): String = if (tam) "Kurallar kapalı" else if (mola) "Moladasın" else "Mola ver"
+    fun ad(): String = if (Koruma.kapali) "Koruma kapalı" else if (tam) "Kurallar kapalı" else if (mola) "Moladasın" else "Mola ver"
     fun durum(): String = when {
+        Koruma.kapali -> "Uygulamalar bekletilmeden açılıyor · dokun: korumayı aç"
         tam -> "Plan ${kalanText()} sonra döner · dokun: şimdi aç"
         mola -> "Haklar 2 katı · ${kalanText()} kaldı · dokun: erken bitir"
         Smart.current == null -> "Önce plan gerekir"
         else -> "1 ya da 7 gün: haklar 2 katı"
     }
     /** Ana ekrandaki kısa durum */
-    fun kisa(): String = if (tam) "Kurallar kapalı · ${kalanText()}" else "Mola · ${kalanText()}"
+    fun kisa(): String = if (Koruma.kapali) "Koruma kapalı" else if (tam) "Kurallar kapalı · ${kalanText()}" else "Mola · ${kalanText()}"
 
     /** Tam kapatmada: yalnız kişinin o an elle başlattığı mod ya da Sessizlik uygulanır */
     fun decide(ctx: Context, pkg: String, now: Long): Policy.Decision {
@@ -87,9 +88,10 @@ object Vicdan {
         return "Ara bitti, planın geri geldi" to if (Usage.granted(ctx) && b - s > DAY) "Sosyal medya, video ve oyun: arada günde $m dk, önceki hafta $o dk." else "Plan kaldığı yerden sürüyor."
     }
 
-    val BASLAT: String get() = if (Smart.planVar) "Planı şimdi başlat" else "Kuralları şimdi başlat"
+    val BASLAT: String get() = if (Koruma.kapali) "Korumayı aç" else if (Smart.planVar) "Planı şimdi başlat" else "Kuralları şimdi başlat"
     /** Arayı erken bitirir. Hak ayda bir olduğu için yanlış dokunuşla yanmasın: bir kez sorulur. */
     fun geriAc(a: Activity, done: () -> Unit) {
+        if (Koruma.kapali) { Koruma.ac(a, "koruma"); return }
         if (!acik) { done(); return }
         Pencere(a).setTitle(if (Smart.current == null) "Kurallar yeniden başlasın mı?" else "Plan şimdi başlasın mı?").setMessage("${if (tam) "Kapalı kalma" else "Mola"} süren daha bitmedi: ${kalanText()} var. " + if (iadeOlur(System.currentTimeMillis())) "İlk 1 saat içindesin: şimdi başlatırsan hakkın yanmaz." else "Şimdi başlatırsan kalan süre geri gelmez.")
             .setNegativeButton("Vazgeç", null).setPositiveButton("Başlat") { _, _ -> erkenBitir(); a.toast(if (Smart.current == null) "Kurallar yeniden geçerli" else "Planın yeniden geçerli"); done() }.show()

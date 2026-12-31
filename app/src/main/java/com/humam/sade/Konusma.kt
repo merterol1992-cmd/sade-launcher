@@ -398,6 +398,7 @@ object Bekleyen {
                 "catLim" -> Db.setCatLimit(i.k.toInt(), i.v)
                 "appLim" -> Db.edit(i.k) { it.limit = i.v }
                 "workCap" -> Db.workCap = i.v
+                "koruma" -> Koruma.yaz(false)
                 "kvHak" -> KisaHak.hak = i.v
                 "appFr" -> Db.edit(i.k) { it.friction = false }
                 "appBl" -> Db.edit(i.k) { it.block = false }

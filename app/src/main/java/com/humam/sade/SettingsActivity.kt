@@ -322,6 +322,10 @@ class SettingsActivity : PageActivity() {
             setOnClickListener { go("plan") }
         }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { topMargin = dp(18) })
 
+        // mola herkesin gözünün önünde: çoğu kişi böyle bir şey olduğunu bilmeden siliyordu
+        if (Koruma.acik) navRowAction(Vicdan.ad(), if (Vicdan.acik) Vicdan.durum() else "Zorlanırsan silme: 1 ya da 7 gün haklar 2 katı") { Vicdan.sor(this) { recreate() } }
+        navRowAction("Koruma ve ana ekran", Koruma.durum()) { Koruma.ayar(this) { recreate() } }
+
         // dört grup; başlığa dokununca açılır. Açık bırakılanlar hatırlanır.
         hubGroup("gun", "Günlük", "Namaz, Ahiret Yolum, okuma, bildirimler") {
             navRow("Namaz", "Vakitler, hatırlatma, kaza", "prayer")
@@ -349,7 +353,6 @@ class SettingsActivity : PageActivity() {
             navRowAction("Tarayıcım", Tarayici.durum()) { Tarayici.sor(this) { recreate() } }
             navRow("PIN ve kilit", if (Db.pinOn) "PIN açık" else "Gevşetmeyi PIN'e bağla", "security")
             navRow("Gençler için kurulum", "Yaşa göre hazır ayar", "genc")
-            navRowAction(Vicdan.ad(), Vicdan.durum()) { Vicdan.sor(this) { recreate() } }
         }
         hubGroup("gorunum", "Görünüm", "Tema, yazı, ana ekran, söz kartı") {
             navRow("Tema ve ana ekran", "Renkler, arka plan, yazı, sayfalar", "look")
@@ -367,7 +370,7 @@ class SettingsActivity : PageActivity() {
             navRowAction("Sayfalardaki ? işareti", Yardim.KIP[Yardim.kip]) {
                 choose("Sayfalardaki ? işareti", listOf("Kendiliğinden kapansın (izleyince ya da o sayfayı 7 gün kullanınca)", "Hep görünsün", "Kapalı")) { k -> Yardim.sec(k); recreate() }
             }
-            navRowAction("Uygulama turu", "Özellikler sayfa sayfa") { startActivity(Intent(this, TourActivity::class.java)) }
+            navRowAction("Bekleme ekranını dene", "Nasıl çalıştığını yarım dakikada gör") { DeneActivity.open(this) }
             navRowAction("Yenilikler ve kısa anket", if (Db.flag("anketGitti")) "Cevabın gitti, teşekkürler" else "Son güncellemede ne değişti, beş kısa soru") { startActivity(Intent(this, YeniActivity::class.java)) }
             navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
             navRow("Yedekleme", Backup.lastText(), "backup")
