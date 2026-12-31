@@ -59,3 +59,5 @@
 - [ ] Gerçek telefonda bak: Muhasebe › "Böyle giderse" sayıları Dijital Denge ile aşağı yukarı tutuyor mu
 - [ ] Gerçek telefonda bak: Muhasebe sekmeleri rahat mı, Bugün kartındaki süre Muhasebe ile aynı mı, akşam raporundan "Muhasebeye bak" o günü açıyor mu
 - [x] Muhasebe dört sekme (Özet, Telefon, Uygulamalar, Kendim), hepsi açık; günlük rapordaki telefon sayfaları kalktı
+- [x] 1.4.0: ana ekran dersi (IlkDers), "Uygulamalar için yukarı çek" satırı, ana ekran, Görevler, Bugün, Muhasebe, bildirim, PIN ve yedekleme anlatımları, okunaklı silik yazılar
+- [ ] Gerçek telefonda bak: silip yeniden kurunca ders kendiliğinden geliyor mu, yukarı ve aşağı çekince sıradaki adıma geçiyor mu, klavye açıkken kart görünüyor mu
