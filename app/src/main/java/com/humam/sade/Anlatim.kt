@@ -26,6 +26,15 @@ class Sahne(private val ctx: android.content.Context, private val c: Canvas, val
     /** t'nin a..b arasındaki payı, yumuşatılmış 0..1 */
     fun ara(a: Float, b: Float): Float { val x = ((t - a) / (b - a)).coerceIn(0f, 1f); return x * x * (3 - 2 * x) }
     fun mix(a: Float, b: Float, k: Float) = a + (b - a) * k
+    /** Gelişim haritası: altı köşe; [v] dolu alan, [once] kesikli çizgi */
+    fun harita(v: List<Float>, once: List<Float>?, sec: Int = -1) { val ad = listOf("Odak", "Uyku", "Okuma", "Spor", "İş", "Bağ"); val cx = 50f; val cy = 42f; val r = 26f
+        fun n(i: Int, k: Float): Pair<Float, Float> { val a = -Math.PI / 2 + 2 * Math.PI * i / 6; return (cx + r * k * Math.cos(a).toFloat()) to (cy + r * k * Math.sin(a).toFloat()) }
+        fun sekil(k: (Int) -> Float) = FloatArray(12) { j -> n(j / 2, k(j / 2)).let { if (j % 2 == 0) it.first else it.second } }
+        cizgi(sekil { 1f }, Look.cardStroke, .6f, kapali = true); cizgi(sekil { .5f }, Look.cardStroke, .5f, kapali = true)
+        doldur(sekil { v[it] }, Look.accent, .28f)
+        if (once != null) { p.pathEffect = DashPathEffect(floatArrayOf(2f, 1.8f), 0f); cizgi(sekil { once[it] }, Look.gray, .8f, kapali = true); p.pathEffect = null }
+        cizgi(sekil { v[it] }, Look.accent, 1.3f, kapali = true); for (i in 0..5) { val p = n(i, v[i]); daire(p.first, p.second, if (i == sec) 2.2f else 1.2f, Look.accent)
+            val e = n(i, 1.17f); yazi(ad[i], e.first + (if (i in 1..2) 5f else if (i in 4..5) -4f else 0f), e.second + 1.6f, 4.4f, if (i == sec) Look.accent else Look.fg, orta = true) } }
     private fun al(col: Int, a: Float) = Color.argb((Color.alpha(col) * a.coerceIn(0f, 1f)).toInt(), Color.red(col), Color.green(col), Color.blue(col))
 
     fun kutu(x: Float, y: Float, w: Float, h: Float, r: Float = 3f, dolu: Int = Look.card, cizgi: Int = Look.cardStroke, a: Float = 1f) {
@@ -287,6 +296,14 @@ object Anlatim {
                 yazi("Cumartesi · 4 sa", 50f, 90f, 5.4f, orta = true, a = ara(0.72f, 0.85f)); parmak(72f, mix(92f, 52f, ara(0.4f, 0.64f)), dokun(0.65f, 0.14f), ara(0.38f, 0.45f) * (1f - ara(0.85f, 0.95f))) },
             Kare("Sayfayı kendine göre düzenle", "Sağ üstteki “Düzenle” ile bölümleri gizle, sırala ya da yeni gösterge ekle. Bölüme basılı tutmak da aynı menüyü açar.") {
                 yazi("Düzenle", 80f, 14f, 5f, mavi, orta = true); val k = ara(0.3f, 0.7f); satir(mix(22f, 38f, k), "☑  Muhasebe", "≡"); satir(54f, "☐  Seri", "≡"); satir(mix(38f, 22f, k), "☑  Bildirimler", "≡", cizgi = mavi); parmak(76f, mix(44f, 28f, k), 0f, 1f - ara(0.75f, 0.9f)) })),
+
+        Konu("gelisim", "Gelişim haritası", "Köşeler neden uzar, nasıl okunur", listOf(
+            Kare("Yaptıkça köşe uzar", "Uygulama son 4 haftana bakar. Hedefin günde 5 sayfaysa ve hiç okumadıysan Okuma köşesi ortadadır; okudukça dışarı uzar, hedefini tutturunca en dışa varır.") {
+                val k = ara(0.2f, 0.7f); harita(listOf(.6f, .5f, mix(.08f, 1f, k), .4f, .5f, .35f), null, 2); yazi("Günde ${mix(0f, 5f, k).toInt()} sayfa", 50f, 90f, 5.6f, mavi, orta = true) },
+            Kare("Geliştin mi, buradan anla", "Dolu alan son 4 haftan, kesikli çizgi ondan önceki 4 haftan. Dolu alan çizginin dışına taştıysa o konuda gelişmişsin. Yalnız kendi önceki hâlinle kıyaslanırsın.") {
+                val k = ara(0.25f, 0.75f); val o = listOf(.45f, .6f, .4f, .35f, .5f, .3f); val y = listOf(.8f, .65f, .85f, .5f, .7f, .55f); harita(o.indices.map { mix(o[it], y[it], k) }, o); yazi("Önceki hâlin", 27f, 90f, 4.8f, gri, orta = true); yazi("Şimdi", 74f, 90f, 4.8f, mavi, orta = true) },
+            Kare("Köşeye dokun, sebebini gör", "Büyüdü mü, küçüldü mü, neden: hepsi yazar. İstemediğin köşeyi “Bu köşeyi gösterme” ile kaldırırsın.") {
+                val k = ara(0.45f, 0.6f); harita(listOf(.8f, .65f, .85f, .5f, .7f, .55f), listOf(.45f, .6f, .4f, .35f, .5f, .3f), if (k > .5f) 2 else -1); yazi("84 sayfa okudun, önce 60", 50f, 90f, 5f, a = k, orta = true); parmak(mix(88f, 71f, ara(0.1f, 0.38f)), mix(82f, 55f, ara(0.1f, 0.38f)), dokun(0.4f, 0.16f), 1f - ara(0.65f, 0.8f)) })),
 
         Konu("kuran", "Kur'an ve Okuma", "Kaldığın yer, ayraç, karta çevirme", listOf(
             Kare("Kaldığın yerden devam", "Mushaf, meal ya da kendi PDF ve EPUB kitapların: açınca son sayfan gelir.") {

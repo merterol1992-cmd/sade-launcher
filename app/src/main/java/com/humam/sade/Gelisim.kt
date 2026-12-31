@@ -25,7 +25,9 @@ import kotlin.math.sin
 object Gelisim {
     const val PENCERE = 28
     /** [olcu] ve [once]: 0..1 köşenin uzaklığı, null ölçülemedi. [soz]: köşeye dokununca */
-    class Kose(val k: String, val ad: String, val olcu: Float?, val once: Float?, val soz: String)
+    class Kose(val k: String, val ad: String, val olcu: Float?, val once: Float?, val soz: String) {
+        /** Önceki 4 haftaya göre; geçmiş yetersizse boş */
+        val yon: String get() = if (olcu == null || once == null) "" else if (olcu > once + .04f) "Önceki 4 haftaya göre büyüdü" else if (olcu < once - .04f) "Önceki 4 haftaya göre küçüldü" else "Önceki 4 haftayla aynı yerde" }
     class Harita(val koseler: List<Kose>, val gun: Int, val onceVar: Boolean, val at: Long)
 
     val ADLAR = listOf("odak" to "Odak", "uyku" to "Uyku", "irade" to "İrade", "okuma" to "Okuma", "ogrenme" to "Öğrenme", "is" to "İş", "bag" to "Bağ", "spor" to "Spor")
@@ -98,10 +100,11 @@ object Gelisim {
             else { val x = l.firstOrNull { it.k == secili }
                 yer.addView(HaritaView(a, l.map { Dil.t(it.ad) }, l.map { it.olcu ?: 0f }, if (h.onceVar) l.map { it.once ?: 0f } else null, l.indexOf(x), buyudu != Db.today()) { i -> a.buzz(); secili = if (secili == l[i].k) "" else l[i].k; yaz(son) }
                     .apply { contentDescription = Dil.t("Gelişim haritası") + ": " + l.joinToString { Dil.t(it.ad) + ", " + Dil.t(it.soz) } }, LinearLayout.LayoutParams(-1, a.dp(280))); buyudu = Db.today()
-                if (x != null) { yer.addView(a.label(x.ad, 17f).apply { setPadding(0, a.dp(6), 0, 0) }); yer.addView(a.label(x.soz, 15f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(3), 0, 0) })
+                if (x != null) { yer.addView(a.label(x.ad, 17f).apply { setPadding(0, a.dp(6), 0, 0) }); if (x.yon.isNotEmpty()) yer.addView(a.label(x.yon, 15f, Look.accent).apply { setPadding(0, a.dp(3), 0, 0) }); yer.addView(a.label(x.soz, 15f, Look.gray).apply { setLineSpacing(0f, 1.25f); setPadding(0, a.dp(3), 0, 0) })
                     yer.addView(a.label("Bu köşeyi gösterme", 14f, Look.accent).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(46); setOnClickListener { a.buzz(); goster(x.k, false); secili = ""; a.toast("Gizlendi · Köşeleri seç'ten geri açılır"); yaz(son) } }) }
-                else yer.addView(a.label(if (h.onceVar) "Dolu alan son 4 hafta, kesikli çizgi ondan önceki 4 hafta. Köşeye dokun, neden öyle olduğunu gör." else "Son 4 haftana göre. Geçmiş biriktikçe önceki hâlin kesikli çizgiyle görünür. Köşeye dokun, neden öyle olduğunu gör.", 13f, Look.gray).apply { setLineSpacing(0f, 1.2f); setPadding(0, a.dp(4), 0, 0) }) }
-            yer.addView(a.label("Köşeleri seç  ›", 14f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(46); setOnClickListener { a.buzz(); sec(a, h) { yaz(son) } } }) }
+                else yer.addView(a.label(if (h.onceVar) "Dolu alan son 4 haftan, kesikli çizgi ondan önceki 4 haftan. Dolu alan çizginin dışına taştıysa gelişmişsin." else "Son 4 haftana göre. Yaptıkça köşeler uzar; geçmiş biriktikçe önceki hâlin kesikli çizgiyle görünür.", 13f, Look.gray).apply { setLineSpacing(0f, 1.2f); setPadding(0, a.dp(4), 0, 0) }) }
+            yer.addView(LinearLayout(a).apply { for ((ad, is_) in listOf<Pair<String, () -> Unit>>("Nasıl okunur?  ›" to { AnlatimActivity.open(a, "gelisim") }, "Köşeleri seç  ›" to { sec(a, h) { yaz(son) } }))
+                addView(a.label(ad, 14f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(46); setPadding(0, 0, a.dp(26), 0); setOnClickListener { a.buzz(); is_() } }) }) }
         yaz(getir(a) { if (!a.isFinishing && yer.isAttachedToWindow) yaz(son) }) }
 
     private fun sec(a: Activity, h: Harita, bitti: () -> Unit) { val acik = gorunen(h).map { it.k }.toSet(); val v = BooleanArray(h.koseler.size) { h.koseler[it].k in acik }
