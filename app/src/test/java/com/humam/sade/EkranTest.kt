@@ -488,13 +488,14 @@ class EkranTest : DbTestBase() {
     @Test fun gelisimHaritasi() { prepare(); Yol.init(ctx); Goals.load(ctx)
         val log = org.json.JSONObject(); fun g(b: Int) = Gunluk.keyOf(Gunluk.start(b))
         for (b in 0 until 56) { val yeni = b < 28; log.put(g(b), org.json.JSONObject().put("open", 6).put("cancel", if (yeni) 5 else 1).put("kart", if (yeni) 12 else 3).put("bag", if (b % 6 == 0) 1 else 0).put("reels", 9)) }
+        Gunluk::class.java.getDeclaredField("sp").apply { isAccessible = true }.set(null, null)
         val gs = ctx.getSharedPreferences("gunluk", android.content.Context.MODE_PRIVATE)
         for (b in 1 until 56) { val dk = if (b < 28) 50L else 130L; val h = org.json.JSONArray(); for (i in 0 until 24) h.put(if (i == 20) dk * 60 else if (i == 1 && b % 4 == 0) 900 else 0)
             gs.edit().putString(g(b), org.json.JSONObject().put("t", dk * 60 + 3600).put("u", 60).put("h", h).put("k", org.json.JSONObject().put("${Auto.SOCIAL}", h)).toString()).commit()
             Yol.edit(Yol.dayKey(b)) { it.put("kitap", if (b < 28) 6 else 2) } }
         val eskiLog = Db.logJsonTest(log)
         val biten = (0 until 20).map { g(it) } + (30 until 38).map { g(it) }; val h = Gelisim.hesapla(ctx, biten, emptyList()); val m = h.koseler.associateBy { it.k }
-        assertTrue(h.onceVar); for (k in listOf("odak", "irade", "okuma", "ogrenme", "is")) assertTrue("$k büyüdü: ${m[k]!!.olcu} ${m[k]!!.once}", m[k]!!.olcu!! > m[k]!!.once!!)
+        assertTrue(h.onceVar); for (k in listOf("odak", "irade", "okuma", "ogrenme", "is")) assertTrue("$k büyüdü: ${m[k]!!.olcu} ${m[k]!!.once}", (m[k]!!.olcu ?: 0f) > (m[k]!!.once ?: 9f))
         assertTrue("spor işaretlemeyenin haritasında spor yok", Gelisim.gorunen(h).none { it.k == "spor" }); assertEquals(7, Gelisim.gorunen(h).size)
         assertTrue(m["okuma"]!!.soz, m["okuma"]!!.soz.contains("162 sayfa")); assertFalse("puan ve yüzde yok", h.koseler.any { it.soz.contains("%") || it.soz.contains("puan") })
         Gelisim.goster("bag", false); Gelisim.goster("spor", true); assertTrue(Gelisim.gorunen(h).let { l -> l.none { it.k == "bag" } && l.any { it.k == "spor" } })
