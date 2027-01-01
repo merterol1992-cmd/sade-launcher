@@ -109,4 +109,4 @@ Gerçek telefonda bak: Xiaomi'de izin kapalıyken uyarı geliyor mu; pano simges
 
 ### 1 Ocak, yedinci paket
 Bitti: kurulumda temadan ve kullanım seçiminden sonra "Ekranın nasıl görünsün?" (EvGorunum.kt: örnekli; adlar, simgeler, kartlar; vakit, görev, söz) ve "Hangi uygulamalar ana ekranda dursun?". Yeni kurulumda söz kartı kapalı başlar.
-Gerçek telefonda bak: örnekte kendi uygulamaların ve simgeleri görünüyor mu, seçilen hâl ana ekranda aynı mı.
+Gerçek telefonda bak: örnekte kendi uygulamaların ve simgeleri görünüyor mu, seçilen hâl ana ekranda aynı mı; uygulama seçme listesi dolu geliyor mu.
