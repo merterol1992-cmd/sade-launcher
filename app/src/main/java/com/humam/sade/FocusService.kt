@@ -87,6 +87,9 @@ class FocusService : AccessibilityService() {
         }
     }
 
+    /** Şu an gerçekten önde olan uygulama */
+    private val onde: String? get() = if (disarida) null else current
+
     private val tick = object : Runnable {
         override fun run() {
             val t0 = System.nanoTime()
@@ -96,11 +99,11 @@ class FocusService : AccessibilityService() {
             step("pencere") { verifyFg(null) }
             step("kural") { check() }
             val inner = checkParts.filter { it.second > 5_000_000L }.sortedByDescending { it.second }.take(2).joinToString("+") { "${it.first} ${it.second / 1_000_000}" }
-            step("uyarı") { nudges() }
-            step("tarayıcı") { current?.let { p -> if (p in Oturum.URL_BAR && web != null) { webAccount(); webEval(p) } } }
-            step("reels") { current?.let { p -> if (medyaIs(p)) izBak(p, System.currentTimeMillis()) } }      // sayaç kapalıyken de
-            step("koç") { Koc.tick(this@FocusService, current, fgSince, (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) }
-            current?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
+            step("uyarı") { if (!disarida) nudges() }
+            step("tarayıcı") { onde?.let { p -> if (p in Oturum.URL_BAR && web != null) { webAccount(); webEval(p) } } }
+            step("reels") { onde?.let { p -> if (medyaIs(p)) izBak(p, System.currentTimeMillis()) } }      // sayaç kapalıyken de
+            step("koç") { Koc.tick(this@FocusService, onde, fgSince, (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive) }
+            onde?.let { p -> if (!counterRunning && p != packageName && runCatching { counted(p) }.getOrDefault(false)) { counterRunning = true; handler.post(counterTick) } }
             // ekran kapalıyken dakikada bir yeter (pil)
             val on = runCatching { (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
             Yuk.add(System.nanoTime() - t0, false) { "kontrol: " + (if (inner.isNotEmpty()) "[$inner] " else "") + parts.filter { it.second > 5_000_000L }.sortedByDescending { it.second }.take(2).joinToString(", ") { "${it.first} ${it.second / 1_000_000}" } }
@@ -124,7 +127,7 @@ class FocusService : AccessibilityService() {
                 handler.removeCallbacks(counterTick); counterRunning = false
                 removeNudge()
                 current?.let { markLeft(it, System.currentTimeMillis()) }
-                current = null
+                current = null; disarida = false
                 hideBar()
                 hideCounter()
             }
@@ -164,7 +167,7 @@ class FocusService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) { runCatching { onScroll(event) }; return }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             // başka bir uygulamanın içeriği değişiyor ama "geçiş" yakalanmadı (ör. WhatsApp'taki linkten açılan YouTube): öndeki pencereye bak
-            event.packageName?.toString()?.let { p -> if (p != current) runCatching { verifyFg(p) } }
+            event.packageName?.toString()?.let { p -> if (p != current || disarida) runCatching { verifyFg(p) } }
             if (event.packageName?.toString() in Oturum.URL_BAR) runCatching { onWebContent(event) } else runCatching { onYtContent(event) }
             return
         }
@@ -176,9 +179,9 @@ class FocusService : AccessibilityService() {
         // telefonun son uygulamalar ekranını kilitliyordu (Xiaomi: kartlar dokunmaya cevap vermiyor, sonra ana ekrana düşüyor)
         if (pkg in homePkgs) {
             if (!inRecents) logWin(pkg, event.className?.toString(), "son uygulamalar")
-            inRecents = true; recentsAt = System.currentTimeMillis(); hideCounter(); return
+            inRecents = true; recentsAt = System.currentTimeMillis(); cikti(recentsAt); return
         }
-        inRecents = false
+        inRecents = false; if (pkg == current) dondu(pkg)
         // Yalnızca gerçek uygulama ekranları: sayacın kendi penceresi, açılır menüler,
         // diyaloglar ve sistem katmanları "uygulama değişti" sayılmaz.
         val cls = event.className?.toString()
@@ -186,6 +189,19 @@ class FocusService : AccessibilityService() {
         if (pkg != current) logWin(pkg, cls, "geçiş")
         switchTo(pkg)
         check()
+    }
+
+    /** Telefonun kendi ana ekranında ya da son uygulamalarda: [current] son uygulamadır ama önde değildir */
+    private var disarida = false
+    /** Uygulamadan ana ekrana çıkıldı: sayaç ve çubuk kalkar, oturum o anda durur */
+    private fun cikti(now: Long) {
+        if (!disarida) { disarida = true; current?.let { markLeft(it, now) } }
+        handler.removeCallbacks(counterTick); counterRunning = false; removeCheckin(); hideBar(); hideCounter()
+    }
+    /** Aynı uygulamaya dönüldü: kısa çıkışta kaldığı yerden sayar, uzun çıkışta yeniden sorulur */
+    private fun dondu(pkg: String) {
+        if (!disarida) return
+        disarida = false; inRecents = false; fgSince = System.currentTimeMillis(); Db.sessionReturn(pkg, fgSince)
     }
 
     /** Pencere geçiş kaydı (Ayarlar › Kurulum › Pencere kaydı): algılanmayan geçişleri bulmak için, son 40 */
@@ -220,6 +236,7 @@ class FocusService : AccessibilityService() {
     @Volatile private var rootAsking = false
 
     private fun afterRoot(root: String, hint: String?) {
+        if (disarida && root == current) { mismatchPkg = null; dondu(root); check(); return }
         if (root == current || root == packageName || root == "com.android.systemui" || root == "android" || root == imePackage() || root in homePkgs) { mismatchPkg = null; return }
         if (hint != null && root != hint) return
         if (hint == null && mismatchPkg != root) { mismatchPkg = root; return }
@@ -231,6 +248,7 @@ class FocusService : AccessibilityService() {
     }
 
     private fun switchTo(pkg: String) {
+        if (disarida) { if (pkg == current) dondu(pkg) else disarida = false }
         if (pkg != current) {
             val now = System.currentTimeMillis()
             current?.let { markLeft(it, now) }
@@ -786,9 +804,14 @@ class FocusService : AccessibilityService() {
         // son uygulamalar ekranı öndeyken dokunma; gerçekten çıkıldıysa (öndeki pencere başkasınınsa) devam
         if (inRecents) {
             val root = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
-            if (root == null || root in homePkgs || root == "com.android.systemui") return
-            inRecents = false
+            if (root == null || root in homePkgs || root == "com.android.systemui") {
+                // ana ekranda oturulurken de mod (Rahatsız Etmeyin) zamanında değişsin; pencere açılmaz
+                if (System.currentTimeMillis() - recentsAt > 5000) applyMode(Policy.current().mode)
+                return
+            }
+            inRecents = false; if (root == current) dondu(root)
         }
+        if (disarida) { applyMode(Policy.current().mode); return }
         var t = System.nanoTime()
         fun lap(n: String) { val x = System.nanoTime(); checkParts += n to (x - t); t = x }
         val active = Policy.current()
@@ -982,7 +1005,7 @@ class FocusService : AccessibilityService() {
     }
 
     private fun updateCounter(): Boolean {
-        val pkg = current
+        val pkg = onde
         val warning = pkg != null && warnPkg == pkg && warnUntil > System.currentTimeMillis()
         if (pkg == null || (!warning && !counted(pkg))) { hideCounter(); return false }
         val now = System.currentTimeMillis()

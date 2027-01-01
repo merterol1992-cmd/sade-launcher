@@ -729,6 +729,19 @@ class EkranTest : DbTestBase() {
         assertEquals(listOf(10, 5, 0, 55), listOf(Saat.minStep(7, true), Saat.minStep(7, false), Saat.minStep(55, true), Saat.minStep(0, false)))
     }
 
+    /** Telefonun kendi ana ekranına çıkınca sayaç durur, dönünce kaldığı yerden sürer; uzun çıkışta oturum biter */
+    @Test fun anaEkrandaSayacDurur() { prepare(); val p = "com.instagram.android"; val s = Robolectric.buildService(FocusService::class.java).get(); val c = FocusService::class.java
+        fun m(n: String, vararg t: Class<*>) = c.getDeclaredMethod(n, *t).apply { isAccessible = true }; fun al(n: String) = c.getDeclaredField(n).apply { isAccessible = true }.get(s)
+        val now = System.currentTimeMillis(); val eski = Db.endOnLeave; try { Db.endOnLeave = true; Db.setSession(p, now, now + 20 * 60_000L); m("switchTo", String::class.java).invoke(s, p); assertEquals(0L, Db.sessionLeft(p))
+            val e = android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply { packageName = "com.miui.home"; className = "com.miui.home.launcher.Launcher" }
+            s.onAccessibilityEvent(e); assertTrue("çıkış yazıldı", Db.sessionLeft(p) > 0); assertEquals(true, al("disarida")); assertEquals(false, al("counterRunning"))
+            s.check(); idle(6000); assertEquals("ana ekranda sayaç yeniden başlamaz", false, al("counterRunning")); assertTrue(al("counter") == null)
+            // 10 saniye dışarıda: bitiş 10 saniye ileri
+            val son = Db.sessionEnd(p); Db.setSessionLeft(p, System.currentTimeMillis() - 10_000); m("afterRoot", String::class.java, String::class.java).invoke(s, p, null)
+            assertEquals(false, al("disarida")); assertEquals(0L, Db.sessionLeft(p)); assertTrue(Db.sessionEnd(p) - son in 9_000..12_000)
+            s.onAccessibilityEvent(e); Db.setSessionLeft(p, System.currentTimeMillis() - 10 * 60_000L); m("afterRoot", String::class.java, String::class.java).invoke(s, p, null); assertTrue("uzun çıkış", Db.sessionGone(p))
+        } finally { Db.endOnLeave = eski; Db.setSession(p, now - 2, now - 1); Db.setSessionLeft(p, 0L); idle(1000) } }
+
     /** Oyunda iş, ders, kaydırma sorulmaz: doğrudan "ne kadar oynayacaksın"; her türün sözü kendine */
     @Test fun oyunKapisi() { val p = "com.ornek.oyun"; val eski = Db.cfg(p).cat; val tb = Db.flagInt("trig"); try { Db.edit(p) { it.cat = Auto.GAME }; Db.setFlagInt("trig", 63)
         val kotu = listOf("kaydır", " akış", "algoritma", "iş için", "işin mi var", "gerçekten işin", "izled", "hikâye", "video", "bir kardeşini ara")
