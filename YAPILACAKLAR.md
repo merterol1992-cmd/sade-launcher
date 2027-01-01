@@ -75,3 +75,12 @@ Gerçek telefonda bak (1.5):
 - Haftamı paylaş: WhatsApp'a resim gidiyor mu
 - TalkBack ile ana ekran ve bekleme ekranı
 - Ramazan: 7-8 Şubat akşamı soru geliyor mu (Diyanet takvimiyle karşılaştır)
+
+### 1 Ocak, ikinci paket
+Bitti: durum satırı hep tek satır, sade ekrandan çıkarken 10 sn, başka ana ekran kullanana alt menü (ana ekran en sağda), kısayollar, dört yeni widget, açılış ekranı (yazı logosu), süre seçerken ana ekran önerisi, ana ekran dersi herkese açılır, gizli pano ilk açılışta boşlukta kalmıyor.
+
+Gerçek telefonda bak:
+- Açılışta bulanık simge yerine yazı logosu geliyor mu (tema değişince zemin ikinci açılışta uyar)
+- Başka ana ekranla: alt menü, son uygulamalarda görünme, klavye açılınca menünün gizlenmesi, Kur'an tam ekran
+- Simgeye basılı tut: dört kısayol; Kısayol ekle ve Widget ekle
+- Widget'lar: vakit değişince resim, görev ekle, pano resmi
