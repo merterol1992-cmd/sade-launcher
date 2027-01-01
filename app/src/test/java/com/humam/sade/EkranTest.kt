@@ -731,7 +731,8 @@ class EkranTest : DbTestBase() {
 
     /** Telefonun kendi ana ekranına çıkınca sayaç durur, dönünce kaldığı yerden sürer; uzun çıkışta oturum biter */
     @Test fun anaEkrandaSayacDurur() { prepare(); val p = "com.instagram.android"; val s = Robolectric.buildService(FocusService::class.java).get(); val c = FocusService::class.java
-        fun m(n: String, vararg t: Class<*>) = c.getDeclaredMethod(n, *t).apply { isAccessible = true }; fun al(n: String) = c.getDeclaredField(n).apply { isAccessible = true }.get(s)
+        fun m(n: String, vararg t: Class<*>) = c.getDeclaredMethod(n, *t).apply { isAccessible = true }
+        fun al(n: String) = c.getDeclaredField(n).apply { isAccessible = true }.get(s)
         val now = System.currentTimeMillis(); val eski = Db.endOnLeave; try { Db.endOnLeave = true; Db.setSession(p, now, now + 20 * 60_000L); m("switchTo", String::class.java).invoke(s, p); assertEquals(0L, Db.sessionLeft(p))
             val e = android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED).apply { packageName = "com.miui.home"; className = "com.miui.home.launcher.Launcher" }
             s.onAccessibilityEvent(e); assertTrue("çıkış yazıldı", Db.sessionLeft(p) > 0); assertEquals(true, al("disarida")); assertEquals(false, al("counterRunning"))
