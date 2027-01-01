@@ -84,3 +84,4 @@ Gerçek telefonda bak:
 - Başka ana ekranla: alt menü, son uygulamalarda görünme, klavye açılınca menünün gizlenmesi, Kur'an tam ekran
 - Simgeye basılı tut: dört kısayol; Kısayol ekle ve Widget ekle
 - Widget'lar: vakit değişince resim, görev ekle, pano resmi
+- Ana ekranlıktan çıkınca eski "ana ekran görevi" bırakılır (simge açılışta büyüyüp takılı kalıyordu, 1 Ocak videosu). Gerçek telefonda bak: bir kez açıp çıktıktan sonra simge takılıyor mu

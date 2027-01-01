@@ -191,12 +191,14 @@ class MainActivity : BaseActivity() {
             addView(ImageView(context).apply { setImageResource(ikon); setColorFilter(Look.gray) }, LinearLayout.LayoutParams(dp(23), dp(23)))
             addView(label(ad, 11.5f, Look.gray).apply { maxLines = 1; gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) }); setOnClickListener { buzz(); f() }; if (kind >= 0) altDugme[kind] = this }
         altBar = LinearLayout(this).apply { setBackgroundColor(Look.bg); isClickable = true
-            val l = listOf(if (yol) dugme(R.drawable.ic_yol, "Ahiret", P_YOL) { sayfaAc(P_YOL) } else dugme(R.drawable.ic_bugun, "Bugün", P_TODAY) { sayfaAc(P_TODAY) }, dugme(R.drawable.ic_kuran, "Kur'an", P_KURAN) { openKuran() },
-                dugme(R.drawable.ic_gorev, "Görevler", P_TASKS) { sayfaAc(P_TASKS) }, dugme(R.drawable.ic_pano, "Pano", P_PANO) { sayfaAc(P_PANO) }, dugme(R.drawable.ic_tune, "Ayarlar", -1) { openSettings() })
+            val l = listOf(if (yol) dugme(R.drawable.ic_yol, "Ahiret", P_YOL) { altGit(P_YOL) } else dugme(R.drawable.ic_bugun, "Bugün", P_TODAY) { altGit(P_TODAY) }, dugme(R.drawable.ic_kuran, "Kur'an", P_KURAN) { altGit(P_KURAN); quranPage.refresh() },
+                dugme(R.drawable.ic_gorev, "Görevler", P_TASKS) { altGit(P_TASKS) }, dugme(R.drawable.ic_pano, "Pano", P_PANO) { altGit(P_PANO) }, dugme(R.drawable.ic_tune, "Ayarlar", -1) { openSettings() })
             l.forEach { addView(it, LinearLayout.LayoutParams(0, MATCH, 1f)) } }
         root.addView(altBar, FrameLayout.LayoutParams(MATCH, dp(60), Gravity.BOTTOM))
         altUyari = label("Koruma durdu. Aç  ›", 15f, android.graphics.Color.WHITE).apply { gravity = Gravity.CENTER; setBackgroundColor(android.graphics.Color.rgb(196, 48, 54)); visibility = View.GONE; setOnClickListener { warnTv.performClick() } }
         root.addView(altUyari, FrameLayout.LayoutParams(MATCH, dp(46), Gravity.TOP)); altGor() }
+    /** Menüden geçiş: aradaki sayfalar önünden akmaz */
+    private fun altGit(p: Int) { if (Tips.pageOff(p)) { sayfaAc(p); return }; val i = phys(p); if (i >= 0) pager.go(i, false) }
     private fun altBoya() { if (altBar == null) return; val k = slots.getOrNull(pager.page)?.kind
         for ((kind, v) in altDugme) { val c = if (kind == k) Look.accent else Look.gray; v.isSelected = kind == k; (v as LinearLayout).let { (it.getChildAt(0) as ImageView).setColorFilter(c); (it.getChildAt(1) as TextView).setTextColor(c) } } }
 
@@ -536,6 +538,15 @@ class MainActivity : BaseActivity() {
         devamRow?.visibility = if (d == null) View.GONE else View.VISIBLE
         devamTv?.text = d?.let { "Devam et: ${it.optString("n")}" } ?: ""
     }
+
+    /**
+     * Daha önce ana ekranken açılmış görev, ana ekran başka uygulamaya geçse de sistemde "ana ekran görevi" olarak yaşar:
+     * simgeye dokununca telefonun ana ekranının altında açılır, simge üstte büyüyüp takılı kalırdı.
+     * Uygulamadan çıkılınca o görev bırakılır; sonraki açılış sıradan bir uygulama gibidir.
+     */
+    override fun onStop() { super.onStop(); if (isChangingConfigurations || isFinishing || !::pager.isInitialized) return
+        runCatching { val t = getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.id == taskId }?.taskInfo ?: return
+            if (evGorevi(t.baseIntent, t.numActivities, konukHesap())) finishAndRemoveTask() } }
 
     override fun onPause() {
         devamYaz()
@@ -2000,6 +2011,8 @@ class MainActivity : BaseActivity() {
     companion object {
         /** Ana ekran tuşu nereye: önce seçilen sayfa (hedef; -1 yok), oradayken basılınca uygulamaların ekranı */
         fun evTusu(hedef: Int, onde: Boolean, sayfa: Int): Int = if (hedef >= 0 && !(onde && sayfa == hedef)) hedef else P_HOME
+        /** Üstünde başka sayfamız açıkken (Ayarlar, dosya seçici) bırakılmaz */
+        internal fun evGorevi(i: Intent?, sayi: Int, konuk: Boolean) = konuk && sayi == 1 && i?.hasCategory(Intent.CATEGORY_HOME) == true
         const val EXTRA_PAGE = "page"
         const val EXTRA_EV = "evDuzen"
         const val EXTRA_SEC = "sec"
