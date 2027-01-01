@@ -139,7 +139,7 @@ class MainActivity : BaseActivity() {
         konukMu = konukHesap(); konukEv = konukMu && !IlkDers.gerekli()
         root.removeAllViews(); duzenV = null; val dersti = ders != null; ders = null
         root.rootBg()
-        val keepKind = if (::pager.isInitialized) kindAt(pager.page) else Gestures.action(Gestures.HOME).let { if (it >= Gestures.PAGE && Db.flag("setupDone")) it - Gestures.PAGE else P_HOME }
+        val keepKind = if (::pager.isInitialized) kindAt(pager.page) else Gestures.action(Gestures.HOME).let { if (!konukMu && it >= Gestures.PAGE && Db.flag("setupDone")) it - Gestures.PAGE else P_HOME }
         home = buildHome()
         tasksPage = TasksPage(this)
         todayPage = TodayPage(this)
