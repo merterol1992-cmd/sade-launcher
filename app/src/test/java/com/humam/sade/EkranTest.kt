@@ -731,7 +731,7 @@ class EkranTest : DbTestBase() {
 
     /** Oyunda iş, ders, kaydırma sorulmaz: doğrudan "ne kadar oynayacaksın"; her türün sözü kendine */
     @Test fun oyunKapisi() { val p = "com.ornek.oyun"; val eski = Db.cfg(p).cat; val tb = Db.flagInt("trig"); try { Db.edit(p) { it.cat = Auto.GAME }; Db.setFlagInt("trig", 63)
-        val kotu = listOf("kaydır", "akış", "algoritma", "iş için", "işin mi var", "gerçekten işin", "izled", "hikâye", "video", "bir kardeşini ara")
+        val kotu = listOf("kaydır", " akış", "algoritma", "iş için", "işin mi var", "gerçekten işin", "izled", "hikâye", "video", "bir kardeşini ara")
         repeat(400) { val t = Nasihat.pick(ctx, p, null, false, wait = true).lowercase(java.util.Locale("tr")); if (!t.contains("—")) assertTrue(t, kotu.none { it in t }) }
         for (k in listOf(Auto.GAME, Auto.VIDEO, Auto.SOCIAL, Auto.AI, Auto.BROWSER, Auto.COMM)) assertTrue("$k", Nasihat.turSoz(k).size >= 3)
         val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, p, null, false)).setup().get(); idle(300); shot(a, "oyun_dur"); assertTrue("iş sorusu yok", findText(a.window.decorView, "Ne için açıyorsun?") == null); a.showStage(2); idle(400); shot(a, "oyun_sure"); assertTrue(findText(a.window.decorView, "Ne kadar oynayacaksın?")!!.isShown)

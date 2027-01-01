@@ -89,6 +89,7 @@ open class PanoWidget @JvmOverloads constructor(w: Int = 150, h: Int = 150) : Ku
     override fun ciz(ctx: Context, w: Int, h: Int) = RemoteViews(ctx.packageName, R.layout.pano_widget).apply { Boards.load(ctx)
         val b = Boards.list.firstOrNull { "${it.id}" == Db.flagStr("panoSon") } ?: Boards.list.firstOrNull()
         setTextViewText(R.id.w_ad, b?.name?.ifBlank { null } ?: Dil.t("Pano"))
+        setViewVisibility(R.id.w_ad, if (h < BUYUK || b == null) View.VISIBLE else View.GONE)   // büyükte ad panonun köşesini örtmesin
         if (b != null) runCatching { setImageViewBitmap(R.id.w_resim, resim(ctx, b, w, h)) }
         setOnClickPendingIntent(R.id.w_kok, git(ctx, 7844, MainActivity.P_PANO, b?.let { "pano:${it.id}" })) }
     companion object {
