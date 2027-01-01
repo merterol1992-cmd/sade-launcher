@@ -192,7 +192,7 @@ class MainActivity : BaseActivity() {
             addView(label(ad, 11.5f, Look.gray).apply { maxLines = 1; gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) }); setOnClickListener { buzz(); f() }; if (kind >= 0) altDugme[kind] = this }
         altBar = LinearLayout(this).apply { setBackgroundColor(Look.bg); isClickable = true
             val l = listOf(if (yol) dugme(R.drawable.ic_yol, "Ahiret", P_YOL) { altGit(P_YOL) } else dugme(R.drawable.ic_bugun, "Bugün", P_TODAY) { altGit(P_TODAY) }, dugme(R.drawable.ic_kuran, "Kur'an", P_KURAN) { altGit(P_KURAN); quranPage.refresh() },
-                dugme(R.drawable.ic_gorev, "Görevler", P_TASKS) { altGit(P_TASKS) }, dugme(R.drawable.ic_pano, "Pano", P_PANO) { altGit(P_PANO) }, dugme(R.drawable.ic_bugun, "Planım", -1) { ModMenu.planim(this) { refreshStatus() } }, dugme(R.drawable.ic_tune, "Ayarlar", -1) { openSettings() })
+                dugme(R.drawable.ic_gorev, "Görevler", P_TASKS) { altGit(P_TASKS) }, dugme(R.drawable.ic_pano, "Pano", P_PANO) { altGit(P_PANO) }, dugme(R.drawable.ic_bugun, "Planım", -1) { ModMenu.planim(this@MainActivity) { refreshStatus() } }, dugme(R.drawable.ic_tune, "Ayarlar", -1) { openSettings() })
             l.forEach { addView(it, LinearLayout.LayoutParams(0, MATCH, 1f)) } }
         root.addView(altBar, FrameLayout.LayoutParams(MATCH, dp(60), Gravity.BOTTOM))
         altUyari = label("Koruma durdu. Aç  ›", 15f, android.graphics.Color.WHITE).apply { gravity = Gravity.CENTER; setBackgroundColor(android.graphics.Color.rgb(196, 48, 54)); visibility = View.GONE; setOnClickListener { warnTv.performClick() } }
