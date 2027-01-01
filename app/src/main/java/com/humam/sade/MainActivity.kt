@@ -181,6 +181,9 @@ class MainActivity : BaseActivity() {
     private var altBar: LinearLayout? = null; private var altUyari: TextView? = null; private val altDugme = HashMap<Int, View>(); private var tam = false
     private val altBak = android.view.ViewTreeObserver.OnGlobalLayoutListener { altGor() }
     fun tamEkran(on: Boolean) { tam = on; altGor() }
+    private var uyariVar = false
+    /** Kırmızı şerit ana sayfada çıkmaz: orada aynı uyarının kutusu var */
+    private fun altUyariYer() { if (!::pager.isInitialized) return; altUyari?.let { it.visibility = if (uyariVar && slots.getOrNull(pager.page)?.kind != P_HOME) View.VISIBLE else View.GONE; altGor() } }
     private fun altGor() { val b = altBar ?: return; if (!::pager.isInitialized) return
         val klavye = if (android.os.Build.VERSION.SDK_INT >= 30) root.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true else root.height < resources.displayMetrics.heightPixels * 3 / 4
         val g = !tam && !klavye; val v = if (g) View.VISIBLE else View.GONE; if (b.visibility != v) b.visibility = v
@@ -811,7 +814,7 @@ class MainActivity : BaseActivity() {
     private fun onPageShown(p: Int) {
         if (slots.getOrNull(p)?.kind != P_KURAN && slots.any { it.kind == P_KURAN }) quranPage.onLeave()
         if (slots.getOrNull(p)?.kind != P_OKU && slots.any { it.kind == P_OKU }) bookPage.exitFull()
-        updateDots(); altBoya()
+        updateDots(); altBoya(); altUyariYer()
         slots.getOrNull(p)?.let { s -> if (s.kind == P_PANO) Boards.list.getOrNull(s.board)?.let { Db.setFlagStr("panoSon", "${it.id}") } }
         if (p != homeIdx()) ders?.olay(IlkDers.SAYFA)
         sahneAyar(p)
@@ -1033,11 +1036,12 @@ class MainActivity : BaseActivity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(20), 0, dp(16))
                 addView(favBox, LinearLayout.LayoutParams(MATCH, WRAP))
+                if (konukEv) { gravity = Gravity.TOP; if (Ev.acik("soz")) addView(contentCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) }) }      // söz kutuların altında, birlikte kayar
             }, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         aracBox = null
         // parçalar kişinin sırasıyla; kapalı olan hiç eklenmez
-        for (id in Ev.sira()) if (if (konukEv) id == "uygulama" || id != "arac" && Ev.acik(id) else Ev.acik(id)) when (id) {
+        for (id in Ev.sira()) if (if (konukEv) id == "uygulama" || id != "arac" && id != "soz" && Ev.acik(id) else Ev.acik(id)) when (id) {
             "vakit" -> col.addView(vakitBox, LinearLayout.LayoutParams(MATCH, WRAP))
             "durum" -> col.addView(durumBox, LinearLayout.LayoutParams(MATCH, WRAP))
             "gorev" -> col.addView(gorevRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
@@ -1245,7 +1249,7 @@ class MainActivity : BaseActivity() {
             }
         }
         durumTam = (listOf(modeText) + extra).joinToString(" · "); durumBas = modeText.split(" · "); durumEk = extra; durumAd = if (a.mode.id == 0 && !a.manual) durumBas.last() else a.mode.name; durumSigdir()
-        altUyari?.let { it.visibility = if ((a11yOff || kapiYok) && slots.getOrNull(pager.page)?.kind != P_HOME) View.VISIBLE else View.GONE; it.text = if (a11yOff) "Koruma durdu. Aç  ›" else "Bekleme ekranı açılamıyor. İzni ver  ›"; altGor() }
+        uyariVar = a11yOff || kapiYok; altUyariYer(); altUyari?.let { it.text = if (a11yOff) "Koruma durdu. Aç  ›" else "Bekleme ekranı açılamıyor. İzni ver  ›" }
         notifTv.visibility = View.GONE
         yolTv.visibility = View.GONE
         // ilk hafta: ipucu yerine günün kurulum adımı, belirgin
