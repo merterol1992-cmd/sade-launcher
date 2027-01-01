@@ -80,7 +80,8 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
         val changed = target != page
         page = target
         if (width == 0 || strip.width < (target + 1) * width) otur = true
-        if (animate) smoothScrollTo(page * width, 0) else scrollTo(page * width, 0)
+        // düzen oturmadan başlayan yumuşak kaydırma 0'a gidip sayfayı boşlukta bırakıyordu
+        if (animate && width > 0 && !otur) smoothScrollTo(page * width, 0) else scrollTo(page * width, 0)
         if (changed) onPage?.invoke(page)
     }
 
