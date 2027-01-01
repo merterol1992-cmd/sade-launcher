@@ -973,7 +973,7 @@ class MainActivity : BaseActivity() {
                 choose(s.ifEmpty { "Söz" }, listOf("Paylaş", "Favorilere ekle", "Kopyala", "Kartta ne çıksın? · " + Content.SRC_NAMES[Db.flagInt("quoteSrc").coerceIn(0, 2)].substringBefore(" ("))) { w ->
                     val full = if (s.isEmpty()) t else "$t\n— $s"
                     when (w) {
-                        0 -> Paylas.sor(this, full)
+                        0 -> Paylas.sor(this@MainActivity, full)
                         1 -> { Favs.addText(Favs.guessKind(s), t, s); toast("Favorilere eklendi"); offerFavOnHome() }
                         3 -> choose("Ana ekrandaki kartta", Content.SRC_NAMES) { k -> Db.setFlagInt("quoteSrc", k); showContent() }
                         else -> {
@@ -1312,7 +1312,8 @@ class MainActivity : BaseActivity() {
             addView(ImageView(context).apply { setImageDrawable(simge) }, LinearLayout.LayoutParams(dp(24), dp(24)))
             addView(label(ad, 16f).apply { maxLines = 1; setPadding(0, dp(8), 0, 0) }); addView(label(alt, 12.5f, Look.gray).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); setOnClickListener { buzz(); f() } })
         val renk = if (Look.colored) Look.accent else Look.fg
-        fun cizgi(k: String) = ToolIcon(this@MainActivity, k).apply { color = renk }; fun dolu(r: Int) = getDrawable(r)!!.mutate().apply { setTint(renk) }
+        fun cizgi(k: String) = ToolIcon(this@MainActivity, k).apply { color = renk }
+        fun dolu(r: Int) = getDrawable(r)!!.mutate().apply { setTint(renk) }
         fun bilgi(k: String, yok: String) = Ev.bilgi(this@MainActivity, k)?.alt?.ifEmpty { yok } ?: yok
         kutu("Muhasebe", if (Usage.granted(this@MainActivity)) "bugün ${Usage.fmt(Usage.today(this@MainActivity).total)}" else "kullanım izni kapalı", cizgi("muhasebe")) { startActivity(Intent(this@MainActivity, MuhasebeActivity::class.java)) }
         val n = NotifService.count() + NotifService.active().size
