@@ -625,7 +625,6 @@ class GateActivity : BaseActivity() {
             setPadding(dp(32), dp(48), dp(32), dp(40)); rootBg(opaque = true)
         }
         box.addView(label(name, 34f).apply { typeface = Look.thin })
-        planLine()?.let { box.addView(it) }
         box.addView(label("Ne için açıyorsun?", 17f, Look.gray).apply { setPadding(0, dp(10), 0, dp(22)) })
         fun card(on: Boolean) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(14))

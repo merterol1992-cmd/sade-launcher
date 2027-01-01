@@ -97,5 +97,7 @@ Gerçek telefonda bak:
 
 ### 1 Ocak, dördüncü paket
 Bitti: alt menüde Planım ve orada mod değiştirme, müzik uygulamaları serbest (elle kısıtlarken sorulur), yeni kural 24 saat içinde hemen kalkar, "Bugünlük aç" (60 sn, haftada 2), ana ekran satırı günde bir kez.
-Konuşulacak: plana dönüşte bekleme, plansızken bekletme, kurulumda önerilmeyen seçimde 10 sn uyarı, ilk günlerde "yarın" denmemesi.
 Gerçek telefonda bak: Planım düğmesi; engelli uygulamada "Bugünlük aç"; YouTube Music serbest mi
+
+### 1 Ocak, beşinci paket
+Bitti: plana dönmek anında (veli PIN'i hariç), plansızken sosyal medya, video ve oyun 10 sn (artmaz), tarayıcı serbest, kurulumda korumasız seçimde 10 sn'lik "Emin misin?", kapı açıklamaları, koruma ilk 3 gün hemen kapanabilir.

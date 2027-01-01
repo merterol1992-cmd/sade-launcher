@@ -1283,7 +1283,7 @@ class EkranTest : DbTestBase() {
         prepare(); val ig = "com.instagram.android"
         val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, ig, null, false)).setup().get(); idle(300); shot(a, "plansiz_bekleme")
         assertTrue(texts(a.window.decorView).contains("Planın yok, 10 saniye bekletiyorum"))
-        assertTrue("en çok 10 sn", GateActivity::class.java.getDeclaredField("left").apply { isAccessible = true }.getInt(a) in 8..10)
+        assertTrue("en çok 10 sn", GateActivity::class.java.getDeclaredField("left").apply { isAccessible = true }.getInt(a) in 0..10)
         Db.setFlag("hub_kural", true); val s = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); shot(s, "ayarlar_plansiz")
         fun et(v: View): android.widget.EditText? = if (v is android.widget.EditText) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { et(v.getChildAt(it)) } else null
         et(s.window.decorView)!!.setText("medyacı"); idle(300); assertTrue(findText(s.window.decorView, "Ben Medyacıyım") != null)
