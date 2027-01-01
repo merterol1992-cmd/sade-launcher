@@ -101,3 +101,4 @@ Gerçek telefonda bak: Planım düğmesi; engelli uygulamada "Bugünlük aç"; Y
 
 ### 1 Ocak, beşinci paket
 Bitti: plana dönmek anında (veli PIN'i hariç), plansızken sosyal medya, video ve oyun 10 sn (artmaz), tarayıcı serbest, kurulumda korumasız seçimde 10 sn'lik "Emin misin?", kapı açıklamaları, koruma ilk 3 gün hemen kapanabilir.
+Gerçek telefonda bak: test listesi kullanıcıya verildi (1 Ocak).
