@@ -544,7 +544,7 @@ class MainActivity : BaseActivity() {
      * simgeye dokununca telefonun ana ekranının altında açılır, simge üstte büyüyüp takılı kalırdı.
      * Uygulamadan çıkılınca o görev bırakılır; sonraki açılış sıradan bir uygulama gibidir.
      */
-    override fun onStop() { super.onStop(); if (isChangingConfigurations || isFinishing || !::pager.isInitialized) return
+    private fun evGoreviBirak() { if (isChangingConfigurations || isFinishing || !::pager.isInitialized) return
         runCatching { val t = getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.id == taskId }?.taskInfo ?: return
             if (evGorevi(t.baseIntent, t.numActivities, konukHesap())) finishAndRemoveTask() } }
 
@@ -562,7 +562,7 @@ class MainActivity : BaseActivity() {
     override fun onStop() {
         onde = false
         closeDrawer()
-        super.onStop()
+        super.onStop(); evGoreviBirak()
     }
 
     override fun onNewIntent(intent: Intent?) {
