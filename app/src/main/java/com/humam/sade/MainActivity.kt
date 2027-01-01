@@ -94,7 +94,7 @@ class MainActivity : BaseActivity() {
         setContentView(root)
         root.viewTreeObserver.addOnGlobalLayoutListener(designApply)
         build()
-        if (savedInstanceState == null && intent?.hasExtra(EXTRA_PAGE) != true && acilis() != P_HOME) goLogical(acilis())
+        if (savedInstanceState == null && intent?.hasExtra(EXTRA_PAGE) != true && konukMu) goLogical(acilis())
 
         gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean = true
