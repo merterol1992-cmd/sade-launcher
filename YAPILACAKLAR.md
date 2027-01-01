@@ -102,3 +102,7 @@ Gerçek telefonda bak: Planım düğmesi; engelli uygulamada "Bugünlük aç"; Y
 ### 1 Ocak, beşinci paket
 Bitti: plana dönmek anında (veli PIN'i hariç), plansızken sosyal medya, video ve oyun 10 sn (artmaz), tarayıcı serbest, kurulumda korumasız seçimde 10 sn'lik "Emin misin?", kapı açıklamaları, koruma ilk 3 gün hemen kapanabilir.
 Gerçek telefonda bak: test listesi kullanıcıya verildi (1 Ocak).
+
+### 1 Ocak, altıncı paket
+Bitti: Ayarlar'da "Ana ekranına ekle" (simge ya da widget), sayfalarda "Ana ekrana ekle", her pano ayrı simge, eklenen bir daha önerilmez, izin kapalıysa ayarı açılır. Yalnız ana ekranı başka olanda görünür.
+Gerçek telefonda bak: Xiaomi'de izin kapalıyken uyarı geliyor mu; pano simgesi kendi panosunu açıyor mu.
