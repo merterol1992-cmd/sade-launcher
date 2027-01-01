@@ -209,7 +209,6 @@ Normal plana dönüldü	Back to the normal plan
 Dönem başlat	Start a special period
 Ramazan, tatil ya da sınav: geçici saatler, sonra eski plana dönüş	Ramadan, holiday or exams: temporary hours, then back to the old plan
 Planı durdur	Stop the plan
-Plan kalkınca sosyal medya, video, oyun ve tarayıcı hep bekletmeli olur; serbest saat kalmaz. Ara vermek istiyorsan "Mola ver" yeter.	Without the plan, social media, video, games and the browser always have a pause; there are no free hours. If you want a rest, "Take a break" is enough.
 Bu ay {0}. dönem	Period no. {0} this month
 Son 30 günde "{0}" dönemi açtın. Sık açılan dönem planı boşa çıkarır; gerçekten gerekiyorsa devam et.	You've opened the "{0}" period in the last 30 days. Opened often, it empties the plan; continue if you really need it.
 Hangi dönem?	Which period?
@@ -372,3 +371,4 @@ Sen seçtin	Your choice
 Plana göre	By the plan
 Şu an: {0}	Now: {0}
 {0}{1}. Dokun, mod değiştir ya da plana dön	{0}{1}. Tap to change mode or return to the plan
+Plan kalkınca sosyal medya, video ve oyun her açılışta 10 saniye bekletir; serbest saat ve günlük plan kalmaz. Ara vermek istiyorsan "Mola ver" yeter.	Without the plan, social media, video and games pause for 10 seconds every time; there are no free hours or daily plan. If you want a rest, "Take a break" is enough.

@@ -24,8 +24,7 @@ class VicdanTest : DbTestBase() {
         Db.schedule.clear(); Db.schedule += Slot(127, 0, 1439, 1); Db.mode(1)!!.block.add(IG)
         assertTrue(Plansiz.aktif); assertEquals("eski takvim sayılmaz", 0, Policy.current().mode.id)
         assertTrue(d() is Policy.Decision.Friction); Db.setCatRule(Auto.SOCIAL, 0); assertTrue("elle serbest bırakılamaz", d() is Policy.Decision.Friction)
-        assertTrue("tarayıcı niyet sorar", d("com.android.chrome") is Policy.Decision.Friction && Oturum.niyetNow("com.android.chrome"))
-        Oturum.start("com.android.chrome", 15, work = false, link = true); assertTrue(d("com.android.chrome") is Policy.Decision.Allow)
+        assertTrue("tarayıcı serbest", d("com.android.chrome") is Policy.Decision.Allow)
         assertTrue("sıradan uygulama açık", d("com.android.settings") is Policy.Decision.Allow)
         plan(); assertFalse(Plansiz.aktif); assertTrue(d("com.android.chrome").let { it is Policy.Decision.Friction } == false || Db.sessionActive("com.android.chrome", now()))
     }

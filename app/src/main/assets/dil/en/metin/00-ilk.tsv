@@ -353,7 +353,6 @@ Kurallar çalışmıyor\nOdak servisi kapalı. Aç  ›	The rules aren't working
 vakit için konum gir	set a location for prayer times
 Elle	Manual
 Akıllı plan · Serbest saat	Smart plan · Free time
-Plan yok · hepsi bekletmeli	No plan · everything waits
 Serbest	Free
 haftalık muhasebe	weekly review
 {0} hal hatır	{0} check-in|{0} check-ins
@@ -525,7 +524,6 @@ Bulunamadı.	Not found.
 Merhaba, {0}  ›	Hello, {0}  ›
 Merhaba · sana nasıl seslenelim?  ›	Hello · what should we call you?  ›
 Planım	My plan
-Planın yok, hepsi bekletmeli · kur  ›	You have no plan, everything waits · set it up  ›
 Birkaç soruyla sana özel takvim  ›	A schedule made for you in a few questions  ›
 {0}. hafta · kademe {1}/3 · şu an: {2}	Week {0} · stage {1}/3 · now: {2}
 Günlük	Daily
@@ -626,3 +624,5 @@ Kaldığın yerden devam et	Pick up where you left off
 {0} Şevval	{0} Shawwal
 {0} Zilkade	{0} Dhu al-Qa'dah
 {0} Zilhicce	{0} Dhu al-Hijjah
+Plan yok · 10 sn bekletir	No plan · 10 s pause
+Planın yok, 10 saniye bekletiyorum · plan kur  ›	You have no plan, so I pause 10 seconds · make a plan  ›

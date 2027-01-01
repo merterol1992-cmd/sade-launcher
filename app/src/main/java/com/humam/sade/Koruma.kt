@@ -21,17 +21,31 @@ object Koruma {
     val kapali: Boolean get() = !acik
     /** Kişi sade ana ekranı istiyor mu (telefonun ayarı değil, kendi seçimi) */
     var ev: Boolean get() = !Db.flag(EV); set(v) = Db.setFlag(EV, !v)
-    fun yaz(v: Boolean) { Db.setFlag(YOK, !v); if (v) Bekleyen.sil("koruma", ""); runCatching { FocusService.poke() } }
+    private const val BAS = "korBas"; const val DENEME = 3
+    /** İlk üç gün (kurulumdan ya da koruma yeniden açıldıktan sonra) denemedir: koruma yarını beklemeden kapanır */
+    fun deneme(ctx: Context, now: Long = System.currentTimeMillis()): Boolean { val k = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime }.getOrDefault(0L)
+        return !Db.pinOn && now - maxOf(k, Db.flagStr(BAS).toLongOrNull() ?: 0L) in 0 until DENEME * GUN }
+    fun yaz(v: Boolean) { if (v && Db.flag(YOK)) Db.setFlagStr(BAS, "${System.currentTimeMillis()}"); Db.setFlag(YOK, !v); if (v) Bekleyen.sil("koruma", ""); runCatching { FocusService.poke() } }
 
     class Kapi(val ad: String, val alt: String, val koruma: Boolean, val ev: Boolean)
     val KAPILAR = listOf(
-        Kapi("İkisi birden (önerilen)", "Sade ana ekran ve koruma. En çok işe yarayan bu.", true, true),
-        Kapi("Yalnız koruma", "Kendi ana ekranın kalır. Oyalayan uygulamalar açılmadan önce bekletir.", true, false),
-        Kapi("Yalnız sade ana ekran", "İkonsuz, sakin bir ekran. Uygulamalara karışmaz.", false, true),
-        Kapi("İkisi de olmasın", "Telefonuna hiç karışmaz. Ahiret Yolum, Kur'an, pano ve görevleri kullanırsın.", false, false))
+        Kapi("İkisi birden (önerilen)", "Telefon simgesiz, sakin bir ekranla açılır. Instagram, YouTube ve oyunlar açılmadan önce bekletir. Uygulama asıl böyle çalışır.", true, true),
+        Kapi("Yalnız koruma", "Kendi ana ekranın ve simgelerin aynen kalır. Instagram, YouTube ve oyunlar açılmadan önce bekletir.", true, false),
+        Kapi("Yalnız sade ana ekran", "Telefon simgesiz, sakin bir ekranla açılır. Instagram, YouTube ve oyunlar bekletmeden açılır.", false, true),
+        Kapi("İkisi de olmasın", "Ana ekranın aynen kalır, hiçbir uygulama bekletmez. Yalnız Ahiret Yolum, Kur'an, pano ve görevleri kullanırsın.", false, false))
     fun secili(): Int = KAPILAR.indexOfFirst { it.koruma == acik && it.ev == ev }
     fun sec(k: Kapi) { yaz(k.koruma); ev = k.ev }
     fun durum(): String = KAPILAR[secili()].ad.removeSuffix(" (önerilen)") + if (Bekleyen.deger("koruma", "") != null) " · koruma yarın kapanacak" else ""
+
+    /** Korumasız seçimde: ne olacağını açıkça söyler; devam düğmesi 10 saniye sonra açılır */
+    fun uyar(a: Activity, k: Kapi, oneri: () -> Unit, devam: () -> Unit) = bekle(a, "Emin misin?",
+        (if (k.ev) "Instagram, YouTube ve oyunlar eskisi gibi hemen açılır. Uygulama seni durdurmaz, yalnız ekranın sadeleşir." else "Telefon kullanımın değişmez, hiçbir şey seni durdurmaz. Yalnız Ahiret Yolum, Kur'an, pano ve görevler çalışır.") +
+            "\n\nBu uygulama sade ekran ve korumayla birlikte çalışsın diye yapıldı. Asıl fayda ikisi birlikteyken olur. Sonra Ayarlar'dan değiştirebilirsin.", "Önerileni kullan", "Yine de devam", oneri, devam)
+    private fun bekle(a: Activity, bas: String, soz: String, hayir: String, evet: String, vaz: () -> Unit, tamam: () -> Unit) { val h = android.os.Handler(android.os.Looper.getMainLooper()); var n = 10
+        val d = Pencere(a).setTitle(bas).setMessage(soz).setNegativeButton(hayir) { _, _ -> vaz() }.setPositiveButton(evet, null).setOnDismissListener { h.removeCallbacksAndMessages(null) }.create()
+        d.show(); val b = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE) ?: return
+        val tik = object : Runnable { override fun run() { b.isEnabled = n <= 0; b.alpha = if (n <= 0) 1f else .45f; b.text = Dil.t(evet) + if (n <= 0) "" else " ($n)"; if (n-- > 0) h.postDelayed(this, 1000) } }; tik.run()
+        b.setOnClickListener { if (n < 0) { d.dismiss(); tamam() } } }
 
     // ---------------------------------------------------------------- haftalık öneri
 
@@ -80,7 +94,9 @@ object Koruma {
         a.choose("Ne kullanıyorsun?\n${durum()}", KAPILAR.map { it.ad } + (if (bekler) listOf("Koruma kapanmasın, vazgeçtim") else emptyList()) + (if (oner) "Haftalık öneri: açık" else "Haftalık öneri: kapalı")) { i ->
             if (i == KAPILAR.size && bekler) { Bekleyen.sil("koruma", ""); done(); return@choose }
             if (i >= KAPILAR.size) { oner = !oner; kur(a); done(); return@choose }
-            val y = KAPILAR[i]; if (ev && !y.ev) evSor(a, done) { uygula(a, y, done) } else uygula(a, y, done)
+            val y = KAPILAR[i]
+            if (!y.koruma && acik && deneme(a)) { uyar(a, y, { if (secili() != 0) uygula(a, KAPILAR[0], done) else done() }) { yaz(false); uygula(a, y, done) }; return@choose }
+            if (ev && !y.ev) evSor(a, done) { uygula(a, y, done) } else uygula(a, y, done)
         }
     }
     private fun uygula(a: Activity, y: Kapi, done: () -> Unit) {
@@ -96,12 +112,7 @@ object Koruma {
             done()
     }
     /** Sade ekrandan çıkmadan: 10 saniye düşün, sonra düğme açılır */
-    private fun evSor(a: Activity, vaz: () -> Unit, tamam: () -> Unit) { val h = android.os.Handler(android.os.Looper.getMainLooper()); var n = 10
-        val d = Pencere(a).setTitle("Sade ekrandan çıkılsın mı?").setMessage("Emin misin? Sade ekran telefona daha az baktırır. Zorlanıyorsan önce mola verebilirsin; ekranın aynı kalır.")
-            .setNegativeButton("Kalsın") { _, _ -> vaz() }.setPositiveButton("Değiştir", null).setOnDismissListener { h.removeCallbacksAndMessages(null) }.create()
-        d.show(); val b = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE) ?: return
-        val tik = object : Runnable { override fun run() { b.isEnabled = n <= 0; b.alpha = if (n <= 0) 1f else .45f; b.text = Dil.t(if (n <= 0) "Değiştir" else "Değiştir ($n)"); if (n-- > 0) h.postDelayed(this, 1000) } }; tik.run()
-        b.setOnClickListener { if (n < 0) { d.dismiss(); tamam() } } }
+    private fun evSor(a: Activity, vaz: () -> Unit, tamam: () -> Unit) = bekle(a, "Sade ekrandan çıkılsın mı?", "Emin misin? Sade ekran telefona daha az baktırır. Zorlanıyorsan önce mola verebilirsin; ekranın aynı kalır.", "Kalsın", "Değiştir", vaz, tamam)
     private fun kapat(a: Activity, done: () -> Unit) {
         if (Db.pinOn) { a.toast("Veli PIN'i açıkken koruma kapatılamaz"); done(); return }
         Pencere(a).setTitle("Koruma kapansın mı?").setMessage("Bekleme ekranı, süreler ve plan durur; hiçbiri silinmez. Yarın kapanır. O zamana kadar vazgeçebilirsin.\n\nZorlanıyorsan önce mola ver: hakların 2 katına çıkar, koruma sürer.")

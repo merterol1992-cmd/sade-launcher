@@ -1225,7 +1225,7 @@ class MainActivity : BaseActivity() {
             Smart.isPlanMode(a.mode.id) -> "Akıllı plan"
             else -> null
         }
-        val modeText = if (a.mode.id == 0 && !a.manual) (if (Koruma.kapali) "Serbest" else if (Vicdan.acik) Vicdan.kisa() else if (Smart.current != null) "Akıllı plan · Serbest saat" else if (Plansiz.aktif) "Plan yok · hepsi bekletmeli" else "Serbest")
+        val modeText = if (a.mode.id == 0 && !a.manual) (if (Koruma.kapali) "Serbest" else if (Vicdan.acik) Vicdan.kisa() else if (Smart.current != null) "Akıllı plan · Serbest saat" else if (Plansiz.aktif) "Plan yok · 10 sn bekletir" else "Serbest")
         else listOfNotNull(src, a.mode.name, Policy.untilText(a.until).takeIf { it.isNotEmpty() }).joinToString(" · ")
         // tek özet satırı: mod + (varsa) bildirim + (varsa) en önemli Ahiret Yolum bilgisi
         val extra = mutableListOf<String>()

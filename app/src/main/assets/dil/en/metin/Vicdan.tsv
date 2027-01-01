@@ -40,10 +40,8 @@ Mola için önce plan gerekir	A break needs a plan first
 {0} mola	{0} break
 {0} boyunca günlük haklar 2 katı, planın kapalı saatleri bekletmeli olur. Uyku ve namaz aynı kalır. Sonra plan kendiliğinden döner.	For {0}, daily limits are doubled and the plan's closed hours get a pause screen instead. Sleep and prayer stay the same. Then the plan returns by itself.
 Mola başladı	The break has started
-Planın yok, hepsi bekletmeli	You have no plan, so everything has a pause
 Planını kuralım mı?	Shall we make your plan?
 Elle kurulan takvim kalktı; saatleri artık akıllı plan belirliyor.\n\n	The hand-made schedule is gone; smart planning now sets the hours.\n\n
-Plan olmadan sosyal medya, video, oyun ve tarayıcı hep bekletmeli açılır. Birkaç soruyla serbest saatlerini ve günlük haklarını belirleyelim.	Without a plan, social media, video, games and the browser always open behind a pause. Let's set your free hours and daily limits with a few questions.
 Bu geceki Reels süren doldu ({0} dk).	Your Reels time for tonight is used up ({0} min).
 Bugünkü iş için Reels süren doldu ({0} dk).	Your Reels time for work today is used up ({0} min).
 Bir daha kaydırırsan kapanır.	If you scroll again, it closes.
@@ -77,3 +75,5 @@ Sosyal medya, video ve oyun: molada günde {0} dk, önceki hafta {1} dk.	Social 
 Hiçbir kaydın silinmedi.	None of your records were deleted.
 Mola bitti, planın geri geldi. Hiçbir kaydın silinmedi.\n\nİlk gün ağır gelirse bir kuralı hafiflet; hepsini kapatmaktan iyidir.	Your break is over and your plan is back. None of your records were deleted.\n\nIf the first day feels heavy, ease one rule; it is better than turning everything off.
 Planı hafiflet	Ease the plan
+Planın yok, {0} saniye bekletiyorum	You have no plan, so I pause {0} seconds
+Plan olmadan sosyal medya, video ve oyun her açılışta 10 saniye bekletir. Birkaç soruyla serbest saatlerini ve günlük haklarını belirleyelim.	Without a plan, social media, video and games pause for 10 seconds every time. Let's set your free hours and daily limits with a few questions.

@@ -162,8 +162,9 @@ object Gecis {
  */
 object Plansiz {
     val aktif: Boolean get() = !Smart.planVar && !Policy.elTakvim
-    fun bekler(pkg: String): Boolean = pkg in Oturum.BROWSERS && aktif
-    const val NEDEN = "Planın yok, hepsi bekletmeli"
+    /** Plan yokken sosyal medya, video ve oyun her açılışta bu kadar bekletir, artmaz; tarayıcı serbesttir */
+    const val SN = 10
+    const val NEDEN = "Planın yok, $SN saniye bekletiyorum"
 
     /** Ana ekranda günde bir kez */
     fun sor(a: Activity) {
@@ -172,7 +173,7 @@ object Plansiz {
         val eski = Db.schedule.isNotEmpty() && !Db.flag("eskiTakvimSoz"); Db.setFlag("eskiTakvimSoz", true)
         Pencere(a).setTitle("Planını kuralım mı?")
             .setMessage((if (eski) "Elle kurulan takvim kalktı; saatleri artık akıllı plan belirliyor.\n\n" else "") +
-                "Plan olmadan sosyal medya, video, oyun ve tarayıcı hep bekletmeli açılır. Birkaç soruyla serbest saatlerini ve günlük haklarını belirleyelim.")
+                "Plan olmadan sosyal medya, video ve oyun her açılışta 10 saniye bekletir. Birkaç soruyla serbest saatlerini ve günlük haklarını belirleyelim.")
             .setNegativeButton("Sonra", null)
             .setPositiveButton("Planımı kur") { _, _ -> a.startActivity(android.content.Intent(a, SmartActivity::class.java)) }.show()
     }

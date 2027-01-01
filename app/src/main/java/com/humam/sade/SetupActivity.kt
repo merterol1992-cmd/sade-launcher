@@ -383,7 +383,8 @@ class SetupActivity : BaseActivity() {
             buzz()
             if (s.id == "amac") Db.setFlag("amacAsked", true)
             if (s.id == "favs") Db.setFlag("favsAsked", true)
-            if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme" || s.id == "kapi" || s.id == "favs" || s.id == "amac")) next()
+            if (s.id == "kapi" && Koruma.kapali) Koruma.uyar(this, Koruma.KAPILAR[Koruma.secili()], { Koruma.sec(Koruma.KAPILAR[0]); next() }) { next() }
+            else if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme" || s.id == "kapi" || s.id == "favs" || s.id == "amac")) next()
             else { Db.setFlag("disclosed_${s.id}", true); s.open(this) }
         }
         skipBtn.text = when {

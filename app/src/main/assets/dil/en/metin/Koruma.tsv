@@ -1,9 +1,6 @@
 İkisi birden (önerilen)	Both together (recommended)
-Sade ana ekran ve koruma. En çok işe yarayan bu.	Simple home screen and protection. This helps the most.
 Yalnız koruma	Protection only
-Kendi ana ekranın kalır. Oyalayan uygulamalar açılmadan önce bekletir.	Your own home screen stays. Distracting apps make you pause before they open.
 Yalnız sade ana ekran	Simple home screen only
-İkonsuz, sakin bir ekran. Uygulamalara karışmaz.	A calm screen without icons. It leaves your apps alone.
  (önerilen)	 (recommended)
  · koruma yarın kapanacak	 · protection turns off tomorrow
 Korumayı deneyelim mi?	Shall we try protection?
@@ -27,8 +24,15 @@ Koruma kapanır	Protection turns off
 Koruma yarın kapanacak	Protection will turn off tomorrow
 Sade ekrandan çıkılsın mı?	Leave the simple screen?
 Emin misin? Sade ekran telefona daha az baktırır. Zorlanıyorsan önce mola verebilirsin; ekranın aynı kalır.	Are you sure? A simple screen makes you look at the phone less. If it is hard, you can take a break first; your screen stays the same.
-Değiştir ({0})	Change ({0})
 İkisi de olmasın	Neither
-Telefonuna hiç karışmaz. Ahiret Yolum, Kur'an, pano ve görevleri kullanırsın.	It leaves your phone alone. You use My Akhirah Path, Quran, board and tasks.
 Ana ekranın Sadece Telefon olsun  ›	Make Sadece Telefon your home screen  ›
 gösterme	don't show
+Telefon simgesiz, sakin bir ekranla açılır. Instagram, YouTube ve oyunlar açılmadan önce bekletir. Uygulama asıl böyle çalışır.	Your phone opens to a calm screen without icons. Instagram, YouTube and games pause before opening. This is how the app is meant to work.
+Kendi ana ekranın ve simgelerin aynen kalır. Instagram, YouTube ve oyunlar açılmadan önce bekletir.	Your own home screen and icons stay as they are. Instagram, YouTube and games pause before opening.
+Telefon simgesiz, sakin bir ekranla açılır. Instagram, YouTube ve oyunlar bekletmeden açılır.	Your phone opens to a calm screen without icons. Instagram, YouTube and games open without a pause.
+Ana ekranın aynen kalır, hiçbir uygulama bekletmez. Yalnız Ahiret Yolum, Kur'an, pano ve görevleri kullanırsın.	Your home screen stays as it is and no app pauses. You only use My Akhirah Path, the Qur'an, the board and tasks.
+Instagram, YouTube ve oyunlar eskisi gibi hemen açılır. Uygulama seni durdurmaz, yalnız ekranın sadeleşir.	Instagram, YouTube and games open right away, as before. The app won't stop you; only your screen gets simpler.
+Telefon kullanımın değişmez, hiçbir şey seni durdurmaz. Yalnız Ahiret Yolum, Kur'an, pano ve görevler çalışır.	Your phone use doesn't change and nothing stops you. Only My Akhirah Path, the Qur'an, the board and tasks work.
+\n\nBu uygulama sade ekran ve korumayla birlikte çalışsın diye yapıldı. Asıl fayda ikisi birlikteyken olur. Sonra Ayarlar'dan değiştirebilirsin.	\n\nThis app was made to work with the simple screen and protection together. That's where the real benefit is. You can change this later in Settings.
+Önerileni kullan	Use the recommended one
+Yine de devam	Continue anyway

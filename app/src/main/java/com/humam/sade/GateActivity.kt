@@ -253,6 +253,7 @@ class GateActivity : BaseActivity() {
         val kind = Auto.kindOf(pkg)
         val base = if (kind != Auto.NONE) Db.catWait(kind) else Db.waitSeconds
         left = (base + count * Etki.step(pkg)).coerceAtMost(120)
+        if (Plansiz.aktif) left = Plansiz.SN
         // ek süre: her seferinde daha uzun bekleme (30, 60, 90 … sn)
         over?.let { left = (30 + Smart.extCount(it) * 30).coerceAtMost(180) }
         if (Kapi.nightMsg(pkg)) left = Kapi.nightMsgWait(pkg)
@@ -603,7 +604,7 @@ class GateActivity : BaseActivity() {
     private fun frictionReason(): String? = intent.getStringExtra(F_REASON)
 
     /** Plan yoksa neden beklediğini söyler, dokununca kurar */
-    private fun planLine(): TextView? = if (!Plansiz.aktif) null else label(Plansiz.NEDEN + " · kur ›", 14f, Look.accent).apply {
+    private fun planLine(): TextView? = if (!Plansiz.aktif) null else label(Plansiz.NEDEN + " · plan kur  ›", 14f, Look.accent).apply {
         setPadding(0, dp(8), 0, dp(2))
         setOnClickListener { buzz(); startActivity(Intent(this@GateActivity, SmartActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish() }
     }

@@ -315,7 +315,7 @@ class SettingsActivity : PageActivity() {
                 orientation = LinearLayout.VERTICAL
                 addView(label(if (planned) "Planım" else "Akıllı planlama", 19f))
                 val pend = Plan.pending() != null
-                addView(label(if (Vicdan.acik) Vicdan.kisa() else if (!planned) (if (Plansiz.aktif) "Planın yok, hepsi bekletmeli · kur  ›" else "Birkaç soruyla sana özel takvim  ›") else "${Plan.week}. hafta · kademe ${Smart.stage}/3 · şu an: ${Policy.current().mode.name}" +
+                addView(label(if (Vicdan.acik) Vicdan.kisa() else if (!planned) (if (Plansiz.aktif) "Planın yok, 10 saniye bekletiyorum · plan kur  ›" else "Birkaç soruyla sana özel takvim  ›") else "${Plan.week}. hafta · kademe ${Smart.stage}/3 · şu an: ${Policy.current().mode.name}" +
                     if (pend) "\nHaftalık kontrol hazır  ›" else "  ›", 14f, if (pend && planned) Look.accent else Look.gray))
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(yardim("plan"))

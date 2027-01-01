@@ -317,7 +317,7 @@ object Policy {
         }
         // akıllı plan sürerken sonradan yüklenen dikkat dağıtıcı: haftalık kontrole kadar bekletmeli
         val unknownToPlan = Smart.isPlanMode(a.mode.id) && kind in Plan.KINDS && pkg !in Smart.profile.needed && !Smart.known(pkg)
-        if (c.friction || (pkg in a.mode.friction && !izlenen) || catFriction || unknownToPlan || (molada && pkg in a.mode.block) || alisma || Plansiz.bekler(pkg) || (kind == Auto.NONE && Auto.belirsiz(pkg) && !serbestSaat(now))) {
+        if (c.friction || (pkg in a.mode.friction && !izlenen) || catFriction || unknownToPlan || (molada && pkg in a.mode.block) || alisma || (kind == Auto.NONE && Auto.belirsiz(pkg) && !serbestSaat(now))) {
             val end = Db.sessionEnd(pkg)
             val neden = if (alisma) "Uyku saatindesin. Şimdilik kapatmıyorum, yalnız hatırlatıyorum." else null
             if (Db.sessionGone(pkg, now)) return Decision.Friction(expired = false, reason = neden)

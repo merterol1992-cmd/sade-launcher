@@ -771,7 +771,7 @@ object Smart {
         FocusService.poke()
     }
 
-    /** Planı durdurur: hepsi bekletmeli olur. Yalnız velinin takvimi geri gelir. */
+    /** Planı durdurur: sosyal medya, video ve oyun 10 sn bekletir. Yalnız velinin takvimi geri gelir. */
     fun stop() {
         Db.modes.removeAll { isPlanMode(it.id) }
         val b = runCatching { JSONObject(Db.flagStr("smartBackup")) }.getOrNull()

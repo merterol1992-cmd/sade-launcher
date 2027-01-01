@@ -957,7 +957,7 @@ class SmartActivity : BaseActivity() {
         space(20)
         if (!Vicdan.acik) textLink("Mola ver") { Vicdan.sor(this) { render() } }
         textLink("Planı durdur") {
-            Kapi.permanent(this, "Planı durdur", "Plan kalkınca sosyal medya, video, oyun ve tarayıcı hep bekletmeli olur; serbest saat kalmaz. Ara vermek istiyorsan \"Mola ver\" yeter.", "stop") { Smart.stop(); finish() }
+            Kapi.permanent(this, "Planı durdur", "Plan kalkınca sosyal medya, video ve oyun her açılışta 10 saniye bekletir; serbest saat ve günlük plan kalmaz. Ara vermek istiyorsan \"Mola ver\" yeter.", "stop") { Smart.stop(); finish() }
         }
     }
 

@@ -259,8 +259,6 @@ class FocusService : AccessibilityService() {
             Db.sessionReturn(pkg, now)
             // tarayıcı yoklaması: kısa çıkışta kaldığı yerden; uzun çıkışta yeni ziyaret
             current?.let { prev -> if (prev in Oturum.BROWSERS && browserNextAsk > 0) browserLeft[prev] = longArrayOf(browserNextAsk - now, now) }
-            // plan yokken tarayıcı niyet sorar; başka uygulamadaki bağlantıdan açıldıysa sormaz
-            if (Plansiz.bekler(pkg) && current != null && current != packageName && current !in homePkgs && !Db.sessionActive(pkg, now)) Oturum.start(pkg, 15, work = false, link = true, resume = false)
             current = pkg
             // kaynak uygulamaya girildi: bekletilen bildirimleri görülmüş sayılır (Bugün listesinde kalmasın)
             runCatching { NotifService.seenPkg(pkg) }

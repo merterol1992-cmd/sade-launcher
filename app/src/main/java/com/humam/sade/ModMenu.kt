@@ -6,8 +6,8 @@ import android.content.Intent
 object ModMenu {
     /**
      * Mod değiştirme (ana ekranın durum satırı ve Planım sayfası). Daha sıkı moda geçmek anında olur;
-     * daha serbest moda geçmek (ya da takvime dönerek gevşemek) her zaman 30 sn bekletir
-     * veya PIN ister — ayarlardaki "geri sayım" seçeneğinden bağımsız.
+     * daha serbest moda geçmek her zaman 30 sn bekletir
+     * veya PIN ister; plana dönmek beklemez — ayarlardaki "geri sayım" seçeneğinden bağımsız.
      */
     fun ac(a: Activity, done: () -> Unit) {
         val modes = Db.modes.filter { !Smart.isPlanMode(it.id) }
@@ -18,9 +18,8 @@ object ModMenu {
             if (Db.silenceSohbet) opts.add(0, "Kürsü ekranı")
             a.choose("$name · ${Policy.untilText(Db.silenceUntil)}", opts) { w ->
                 if (opts[w] == "Kürsü ekranı") a.startActivity(Intent(a, SohbetActivity::class.java))
-                else a.looseConfirm("$name bitsin mi?", "Takvimdeki moda dönülecek.", 10) {
-                    Policy.endSilence(); done()
-                }
+                else if (Db.pinOn) a.looseConfirm("$name bitsin mi?", "Takvimdeki moda dönülecek.", 10) { Policy.endSilence(); done() }
+                else { Policy.endSilence(); done() }
             }
             return
         }
@@ -47,7 +46,8 @@ object ModMenu {
             if (w == modes.size) {
                 val target = Policy.scheduled()
                 val doIt = { Kapi.freeStop(); Db.overrideMode = -1; Plan.closeLoosen(); FocusService.poke(); done() }
-                if (Policy.strictness(target.mode) < Policy.strictness(now.mode))
+                // plana dönmek kişinin en doğal hakkı: beklemez, sebep sorulmaz (yalnız veli PIN'i sorar)
+                if (Db.pinOn && Policy.strictness(target.mode) < Policy.strictness(now.mode))
                     askReason(a, now.mode.name, target.mode.name, target.until ?: (System.currentTimeMillis() + 3_600_000L)) { doIt() }
                 else doIt()
                 return@choose

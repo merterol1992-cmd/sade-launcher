@@ -58,7 +58,7 @@ object Oturum {
     fun declineNeeded(pkg: String) { Db.setFlag("naNo_$pkg", true); Db.logInc("naNo") }
 
     /** Niyet ekranı: gerekli işaretlenen her uygulama ve yapay zekâ uygulamaları (bekleme yerine "işim var / bakıp çıkacağım") */
-    fun niyet(pkg: String): Boolean = Smart.neededNow(pkg) || Plansiz.bekler(pkg) ||
+    fun niyet(pkg: String): Boolean = Smart.neededNow(pkg) ||
         (Auto.kindOf(pkg) == Auto.AI && !Db.pinOn)     // veli PIN'i açıkken yapay zekâ da velinin kuralına bağlı (gerekli seçilmedikçe)
 
     /** Niyet ekranı şu an geçerli mi: namaz ve sessizlikte yok; uykuda dikkat dağıtıcı gerekliler (YouTube gibi) olağan kurala bağlı */

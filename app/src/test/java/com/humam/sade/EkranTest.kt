@@ -751,7 +751,7 @@ class EkranTest : DbTestBase() {
         Db.setFlag("setupDone", true); Db.setFlag("evSatirYok", false); Db.setFlagStr("evSatir", ""); val sz = "Ana ekranın Sadece Telefon olsun  ›"
         val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.instagram.android", null, false)).setup().get(); idle(300); shot(a, "satir_bekleme"); assertTrue(findText(a.window.decorView, sz) != null)
         val b = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.instagram.android", null, false)).setup().get(); idle(300); assertTrue("günde bir", findText(b.window.decorView, sz) == null)
-        Db.setFlagStr("evSatir", ""); val c = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false)).setup().get(); idle(300); shot(c, "satir_niyet"); assertTrue(findText(c.window.decorView, sz) != null)
+        Db.setFlagStr("evSatir", ""); val c = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.openai.chatgpt", null, false)).setup().get(); idle(300); shot(c, "satir_niyet"); assertTrue(findText(c.window.decorView, sz) != null)
         findText(c.window.decorView, "gösterme")!!.performClick(); assertFalse(Koruma.satirSirasi(c))
     } finally { Db.edit(p) { it.block = false }; Db.setFlagStr("bgAcN", ""); Db.setFlagStr("bgAc_$p", ""); Db.setFlag("evSatirYok", false); Db.setFlagStr("evSatir", ""); Db.setFlag("setupDone", sd); Db.setFlagStr("smartPlan", plan) } }
 
@@ -793,7 +793,7 @@ class EkranTest : DbTestBase() {
             Db.setFlagStr("kapiSon", ""); assertEquals(null, Koruma.sirada(m)); assertEquals("ilk hafta sorulmaz", null, Koruma.sirada(m + 86_400_000L)); assertEquals("koruma", Koruma.sirada(m + hafta))
             Db.setFlagStr("kapiNe", "koruma"); assertEquals("sırayla", "ev", Koruma.sirada(m + hafta)); Koruma.oner = false; assertEquals(null, Koruma.sirada(m + hafta)); Koruma.oner = true
             Db.setFlagStr("kapiSon", "1"); val a = Robolectric.buildActivity(Bos::class.java).setup().get(); assertTrue(Koruma.sor(a)); idle(300); org.robolectric.shadows.ShadowDialog.getLatestDialog()!!.let { x -> assertTrue(texts(x.window!!.decorView).contains("sade bir ekran")); shot2(x, "kapi_soru"); x.dismiss() }; assertFalse("aynı hafta ikinci kez sorulmaz", Koruma.sor(a))
-            Koruma.yaz(true); assertFalse(Vicdan.tam)
+            Koruma.yaz(true); assertFalse(Vicdan.tam); assertTrue("ilk 3 gün deneme", Koruma.deneme(ctx, m + 2 * 86_400_000L)); assertFalse(Koruma.deneme(ctx, m + 4 * 86_400_000L))
             Bekleyen.add(Bekleyen.Item("koruma", "", 0, Db.today(), "Koruma kapanır")); Bekleyen.apply(); assertTrue("bugün kapanmaz", Koruma.acik); Bekleyen.sil("koruma", ""); Bekleyen.add(Bekleyen.Item("koruma", "", 0, "20200101", "Koruma kapanır")); Bekleyen.apply(); assertTrue(Koruma.kapali)
         } finally { Koruma.sec(Koruma.KAPILAR[0]); Db.setFlagStr("kapiSon", ""); Db.setFlagStr("kapiNe", ""); Db.setFlag("setupDone", false) } }
 
@@ -886,6 +886,7 @@ class EkranTest : DbTestBase() {
         findText(k(), "Bismillah, devam")!!.performClick(); idle(300); shot(c.get(), "kurulum_kapi"); tasma(k()); assertTrue(Koruma.acik && Koruma.ev)
         findText(k(), "Yalnız koruma")!!.let { (it.parent as View).performClick() }; assertTrue(Koruma.acik && !Koruma.ev)
         findText(k(), "İkisi de olmasın")!!.let { (it.parent as View).performClick() }; assertTrue(Koruma.kapali && Vicdan.tam && !Koruma.ev); findText(k(), "Devam")!!.performClick(); idle(300)
+        (org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.AlertDialog).let { x -> shot2(x, "kapi_emin"); val y = x.getButton(-1); assertFalse(y.isEnabled); idle(11000); assertTrue(y.isEnabled); y.performClick(); idle(300) }
         assertTrue(texts(k()), texts(k()).contains("HAZIR")); shot(c.get(), "kurulum_icindekiler")
         c.get().onBack(); idle(300); findText(k(), "İkisi birden (önerilen)")?.let { (it.parent as View).performClick() } ?: Koruma.sec(Koruma.KAPILAR[0]); findText(k(), "Devam")!!.performClick(); idle(300)
         assertTrue(texts(k()), texts(k()).contains("Önce bir dene") && adim() == n); shot(c.get(), "kurulum_dene"); Db.setFlag("setupDone", false)
@@ -1281,9 +1282,8 @@ class EkranTest : DbTestBase() {
     @Test fun plansizEkran() {
         prepare(); val ig = "com.instagram.android"
         val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, ig, null, false)).setup().get(); idle(300); shot(a, "plansiz_bekleme")
-        assertTrue(texts(a.window.decorView).contains("Planın yok, hepsi bekletmeli"))
-        val b = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false)).setup().get(); idle(300); shot(b, "plansiz_tarayici")
-        assertTrue(texts(b.window.decorView).contains("Bir bakıp çıkacağım"))
+        assertTrue(texts(a.window.decorView).contains("Planın yok, 10 saniye bekletiyorum"))
+        assertTrue("en çok 10 sn", GateActivity::class.java.getDeclaredField("left").apply { isAccessible = true }.getInt(a) in 8..10)
         Db.setFlag("hub_kural", true); val s = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); shot(s, "ayarlar_plansiz")
         fun et(v: View): android.widget.EditText? = if (v is android.widget.EditText) v else if (v is ViewGroup) (0 until v.childCount).firstNotNullOfOrNull { et(v.getChildAt(it)) } else null
         et(s.window.decorView)!!.setText("medyacı"); idle(300); assertTrue(findText(s.window.decorView, "Ben Medyacıyım") != null)
