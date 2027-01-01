@@ -63,3 +63,17 @@ health,saglik,fitness,strava,adim,diyet,yazio,kalori,eczane,hastane,sleep,uyku,s
 word,excel,powerpoint,office,docs,sheets,slides,drive,dropbox,notion,keep,takvim,calendar,trello,slack,acrobat,pdf,wps,canva,notlar,notes,outlook,gmail,mail,email,evernote,camscanner,scanner,linkedin,teams,zoom,meet,chatwork,authenticator,arduino,github
 dogrulama|onay kod|guvenlik kod|sifre|tek kullanim|giris kod|yeni giris|oturum ac|verification|security|passcode|one-time|sign-in|log ?in code
 (kargo|kurye|teslim|yola cikti|dagitim|adresin|kapida|siparisin|delivery|courier|shipped|arriving)
+Algoritma senin
+Akış bitmez
+Bir hikâye daha
+“Son bir tane
+Burada beş dakika
+Bildirimler seni
+Sen buradan çıkınca
+Kabirde
+Mümin erkeklere söyle
+Bir sayfa Kur'an yaklaşık
+Gerçekten işin var
+Canın mı sıkıldı, işin
+Açtıktan sonra
+Parmakların yoruldu
