@@ -29,9 +29,9 @@ object Koruma {
 
     class Kapi(val ad: String, val alt: String, val koruma: Boolean, val ev: Boolean)
     val KAPILAR = listOf(
-        Kapi("İkisi birden (önerilen)", "Telefon simgesiz, sakin bir ekranla açılır. Instagram, YouTube ve oyunlar açılmadan önce bekletir. Uygulama asıl böyle çalışır.", true, true),
+        Kapi("İkisi birden (önerilen)", "Telefon sade, sakin bir ekranla açılır. Instagram, YouTube ve oyunlar açılmadan önce bekletir. Uygulama asıl böyle çalışır.", true, true),
         Kapi("Yalnız koruma", "Kendi ana ekranın ve simgelerin aynen kalır. Instagram, YouTube ve oyunlar açılmadan önce bekletir.", true, false),
-        Kapi("Yalnız sade ana ekran", "Telefon simgesiz, sakin bir ekranla açılır. Instagram, YouTube ve oyunlar bekletmeden açılır.", false, true),
+        Kapi("Yalnız sade ana ekran", "Telefon sade, sakin bir ekranla açılır. Instagram, YouTube ve oyunlar bekletmeden açılır.", false, true),
         Kapi("İkisi de olmasın", "Ana ekranın aynen kalır, hiçbir uygulama bekletmez. Yalnız Ahiret Yolum, Kur'an, pano ve görevleri kullanırsın.", false, false))
     fun secili(): Int = KAPILAR.indexOfFirst { it.koruma == acik && it.ev == ev }
     fun sec(k: Kapi) { yaz(k.koruma); ev = k.ev }

@@ -891,7 +891,7 @@ class EkranTest : DbTestBase() {
         val c = Robolectric.buildActivity(SetupActivity::class.java).setup(); idle(300)
         assertTrue(Db.flag("onb4")); assertEquals(1, Koc.level())
         val n = Regex("ADIM 1 / (\\d+)").find(texts(c.get().window.decorView))!!.groupValues[1].toInt()
-        assertTrue("adım sayısı $n", n in 6..9)                       // mağaza dışı kurulumda "Önce kilidi aç", telefon üreticisinin kendi pil ayarı
+        assertTrue("adım sayısı $n", n in 8..11)                       // mağaza dışı kurulumda "Önce kilidi aç", telefon üreticisinin kendi pil ayarı
         shot(c.get(), "kurulum_1")
         // kullanım seçimi: yalnız içindekiler seçilince izin ve ana ekran adımları kalkar, dörtlü geri gelince döner
         fun k() = c.get().window.decorView
@@ -902,6 +902,13 @@ class EkranTest : DbTestBase() {
         (org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.AlertDialog).let { x -> shot2(x, "kapi_emin"); val y = x.getButton(-1); assertFalse(y.isEnabled); idle(11000); assertTrue(y.isEnabled); y.performClick(); idle(300) }
         assertTrue(texts(k()), texts(k()).contains("HAZIR")); shot(c.get(), "kurulum_icindekiler")
         c.get().onBack(); idle(300); findText(k(), "İkisi birden (önerilen)")?.let { (it.parent as View).performClick() } ?: Koruma.sec(Koruma.KAPILAR[0]); findText(k(), "Devam")!!.performClick(); idle(300)
+        // temadan sonra görünüş ve uygulamalar: en sade hâlle başlar, seçim örnekte ve ana ekranda geçerli olur, tema değişince bozulmaz
+        val stil0 = Db.favStyleRaw; val im = Db.flagInt("iconMode"); val kart = Db.flag("quoteCard", true); val tm = Db.theme
+        assertTrue(texts(k()), texts(k()).contains("Ana ekranın nasıl görünsün?")); assertEquals(2, Look.favStyle); assertFalse(Look.icons); assertFalse(Ev.acik("soz")); shot(c.get(), "kurulum_ev0"); tasma(k())
+        findText(k(), "Simgeler")!!.let { (it.parent as View).performClick() }; idle(200); assertEquals(1, Look.favStyle); assertTrue(Look.icons); shot(c.get(), "kurulum_ev1"); temaSec(1, ilk = !EvGorunum.secildi); assertEquals(1, Look.favStyle); Db.theme = tm
+        findText(k(), "Kartlar")!!.let { (it.parent as View).performClick() }; idle(200); assertEquals(0, Look.favStyle); findText(k(), "    Ayet, hadis ve söz kartı")!!.performClick(); idle(200); assertTrue(Ev.acik("soz")); shot(c.get(), "kurulum_ev2"); tasma(k())
+        findText(k(), "Devam")!!.performClick(); idle(300); assertTrue(texts(k()), texts(k()).contains("Hangi uygulamalar")); shot(c.get(), "kurulum_favs"); findText(k(), "Devam")!!.performClick(); idle(300)
+        Db.favStyleRaw = stil0; Db.setFlagInt("iconMode", im); Db.setFlag("quoteCard", kart); Db.setFlag("evSecildi", false)
         assertTrue(texts(k()), texts(k()).contains("Önce bir dene") && adim() == n); shot(c.get(), "kurulum_dene"); Db.setFlag("setupDone", false)
         c.pause().stop().destroy()
         Db.setFlagStr("setupStep", "finish")

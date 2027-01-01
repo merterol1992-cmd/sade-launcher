@@ -40,7 +40,7 @@ class SetupActivity : BaseActivity() {
     private lateinit var mainBtn: TextView
     private lateinit var skipBtn: TextView
     private var steps = listOf<Step>()
-    private val LATER = setOf("recents", "loc", "favs", "plan", "yol", "amac", "bildirim", "yedek", "notif")
+    private val LATER = setOf("recents", "loc", "plan", "yol", "amac", "bildirim", "yedek", "notif")
     private var idx = 0
     private var advancing = false
     private val W = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -112,7 +112,7 @@ class SetupActivity : BaseActivity() {
     /** Seçilen kullanıma göre: korumayı istemeyene izinler, sade ekranı istemeyene ana ekran sorulmaz */
     private fun adimlar(): List<Step> = buildSteps().let { l ->
         if (one != null) return l.filter { it.id in (ids ?: listOf(one)) }
-        l.filter { (Koruma.acik || (it.id !in KORUMA_ADIM && !it.id.startsWith("elle_"))) && (Koruma.ev || it.id != "home") && !(Db.flag("onb4") && it.id in LATER) } }
+        l.filter { (Koruma.acik || (it.id !in KORUMA_ADIM && !it.id.startsWith("elle_"))) && (Koruma.ev || it.id !in setOf("home", "evgor", "favs") || one != null) && !(Db.flag("onb4") && it.id in LATER) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -211,6 +211,11 @@ class SetupActivity : BaseActivity() {
             extra = { s -> s.themeChooser() })
         if (ilk) list += Step("kapi", "Nasıl kullanmak istersin?",
             "Sonra Ayarlar'dan değiştirebilirsin.", listOf(), "Devam", { null }, { }, extra = { s -> s.kapiChooser() })
+        // ana ekranı seçen, temadan sonra görünüşünü ve uygulamalarını da seçer: ilk gün karışık bir ekranla karşılaşmasın
+        if (ilk) list += Step("evgor", "Ana ekranın nasıl görünsün?",
+            "Birine dokun, yukarıdaki örnek değişsin.", listOf(), "Devam", { null }, { }, extra = { s -> s.evgorChooser() })
+        if (ilk) list += Step("favs", "Hangi uygulamalar ana ekranda dursun?",
+            "Her gün lazım olan 4-6 tanesini seç. Gerisi silinmez; yukarı çekince hepsi gelir.", listOf(), "Devam", { null }, { }, extra = { s -> s.favsChooser() })
         list += Step("dene", "Önce bir dene",
             "Oyalayan bir uygulamayı açınca karşına bir bekleme ekranı gelir. Ne olduğunu şimdi gör; izin gerekmez.",
             listOf(), "Dene", { Db.flag("denendi") }, { a -> DeneActivity.open(a) })
@@ -284,7 +289,7 @@ class SetupActivity : BaseActivity() {
                 "Vakitler bulunduğun yere göre hesaplanır. Yaklaşık konumun bir kez alınır; başka hiçbir şey için kullanılmaz.",
                 listOf("Aşağıdaki düğmeye bas.", "Konum izninde \"Uygulamayı kullanırken\" ya da \"Yalnız bu sefer\"i seç."),
                 "Konumumu al", { Db.hasLocation }, { a -> (a as SetupActivity).getLocation() })
-            list += Step("favs", "Ana ekranda neler olsun?",
+            if (!ilk) list += Step("favs", "Ana ekranda neler olsun?",
                 "En çok lazım olanlar ana ekranda dursun; gerisi yukarı kaydırınca. Sonra da değiştirebilirsin (uygulamaya basılı tut).",
                 listOf(), "Devam", { null }, { }, extra = { s -> s.favsChooser() })
             list += Step("plan", "Akıllı planlama",
@@ -384,7 +389,7 @@ class SetupActivity : BaseActivity() {
             if (s.id == "amac") Db.setFlag("amacAsked", true)
             if (s.id == "favs") Db.setFlag("favsAsked", true)
             if (s.id == "kapi" && Koruma.kapali) Koruma.uyar(this, Koruma.KAPILAR[Koruma.secili()], { Koruma.sec(Koruma.KAPILAR[0]); next() }) { next() }
-            else if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme" || s.id == "kapi" || s.id == "favs" || s.id == "amac")) next()
+            else if (s.done(this) == true || s.done(this) == null && (s.id == "xiaomi" || s.id == "theme" || s.id == "kapi" || s.id == "favs" || s.id == "evgor" || s.id == "amac")) next()
             else { Db.setFlag("disclosed_${s.id}", true); s.open(this) }
         }
         skipBtn.text = when {
@@ -558,8 +563,14 @@ class SetupActivity : BaseActivity() {
         return apps to suggest
     }
 
+    private fun evgorChooser() { EvGorunum.basla(); val (apps, _) = seedFavs(); val f = Db.favorites
+        body.addView(EvGorunum.sayfa(this, f.mapNotNull { k -> apps.firstOrNull { it.key == k } }), LinearLayout.LayoutParams(M, W).apply { topMargin = dp(8) }) }
+
     private fun favsChooser() {
         val (apps, suggest) = seedFavs()
+        val sayi = label("", 14f, Look.accent).apply { setPadding(0, dp(8), 0, dp(4)) }; body.addView(sayi)
+        fun say() { val n = Ev.uygulamalar().size; sayi.text = if (n == 0) "Hiçbiri seçili değil" else if (n <= 8) "$n uygulama seçili" else "$n uygulama seçili. Azı daha sakin durur" }
+        say()
         val sorted = apps.sortedWith(compareBy({ it.key !in Db.favorites }, { it.pkg !in suggest }, { it.label.lowercase(java.util.Locale("tr")) }))
         val holder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun row(e: AppEntry): View {
@@ -568,7 +579,7 @@ class SetupActivity : BaseActivity() {
                 v.text = (if (on) "✓  " else "    ") + e.label
                 v.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(if (on) Look.card else 0); setStroke(dp(1), if (on) Look.accent else Look.dim) } }
             paint()
-            v.setOnClickListener { buzz(); val f = Db.favorites; Db.favorites = if (e.key in f) f - e.key else f + e.key; paint() }
+            v.setOnClickListener { buzz(); val f = Db.favorites; Db.favorites = if (e.key in f) f - e.key else f + e.key; paint(); say() }
             return v
         }
         var shown = 0
@@ -585,7 +596,7 @@ class SetupActivity : BaseActivity() {
         label2("Görünümünü seç")
         body.addView(themeGrid { i ->
             if (Db.theme != i) {
-                temaSec(i, ilk = !Db.flag("setupDone"))
+                temaSec(i, ilk = !Db.flag("setupDone") && !EvGorunum.secildi)
                 intent.putExtra("start", idx)
                 recreate()
             }
