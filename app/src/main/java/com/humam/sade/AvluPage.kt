@@ -352,6 +352,7 @@ class AvluPage(private val a: Activity) : YolSayfa {
 
     private fun ayar() = listOfNotNull<Pair<String, () -> Unit>>(
         if (Kisayol.gorunur(a, "yol")) "Ana ekrana ekle" to { Kisayol.bolum(a, "yol"); Unit } else null,
+        "Bahçemi paylaş" to { Paylas.bahcem(a) },
         "Bahçe ayarları" to { Avlu.ac(a, "bahceAyar") },
         "Sayfayı düzenle" to { Avlu.ac(a, "duzen") },
         "Bildirimler (günde en çok üç)" to { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "bildirim")) },

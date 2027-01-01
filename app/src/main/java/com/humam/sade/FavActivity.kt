@@ -138,6 +138,7 @@ class FavActivity : BaseActivity() {
 
     /** Yazı: düz metin. Resim: dosya olarak (Google Lens'e gönderilirse yazıya çevirip tercüme eder). */
     private fun share(f: Favs.Fav) {
+        if (f.img.isEmpty()) { Paylas.sor(this, listOfNotNull(f.text.takeIf { it.isNotEmpty() }, f.note.takeIf { it.isNotEmpty() }, f.src.takeIf { it.isNotEmpty() }?.let { "— $it" }).joinToString("\n")); return }
         val i = Intent(Intent.ACTION_SEND)
         if (f.img.isNotEmpty()) {
             val uri = androidx_uri(File(Favs.dir(this), f.img))

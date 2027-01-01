@@ -274,7 +274,7 @@ class IcerikActivity : BaseActivity() {
             choose(i.title, opts) { w ->
                 when (opts[w]) {
                     "Dua defterime ekle" -> addToDefter(i)
-                    "Paylaş" -> safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(full)), Dil.t("Paylaş")))
+                    "Paylaş" -> Paylas.sor(this, full)
                     "Kopyala" -> clip(full)
                     "Yalnız Arapçasını kopyala" -> clip(ar)
                     else -> { Favs.addText(if (i.kaynak.contains(":") && !i.kaynak.contains(",")) "ayet" else "hadis", listOf(i.okunus, anlam).filter { it.isNotEmpty() }.joinToString("\n\n"), i.kaynak.ifEmpty { i.title }); toast("Favorilere eklendi") }
@@ -419,7 +419,7 @@ class IcerikActivity : BaseActivity() {
                 if (i != focus) chip("Bu hafta bunu yaşa", false) { Yol.setFocus(i); android.widget.Toast.makeText(this, Dil.t("Bu haftanın tavsiyesi: ${i + 1}"), android.widget.Toast.LENGTH_SHORT).show(); draw() }
                 chip("Paylaş", false) {
                     val txt = "${i + 1}. $t\n\n— ${Yol.BENNA_SRC}"
-                    runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(txt)), Dil.t("Paylaş"))) }
+                    Paylas.sor(this, txt)
                 }
                 col.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
             }

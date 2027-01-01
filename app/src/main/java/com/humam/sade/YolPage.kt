@@ -174,6 +174,7 @@ class YolPage(private val a: Activity) : YolSayfa {
         val acts = listOfNotNull<Pair<String, () -> Unit>>(
             if (!Avlu.acik && a is MainActivity) "Yol ve bahçe görünümüne geç" to { Db.setFlag("yolKlasik", false); a.recreate() } else null,
             if (Kisayol.gorunur(a, "yol")) "Ana ekrana ekle" to { Kisayol.bolum(a, "yol"); Unit } else null,
+            "Bahçemi paylaş" to { Paylas.bahcem(a) },
             "Rapor" to { openRapor() },
             "Hikâyem" to { StoryActivity.open(a) },
             "Muhasebe" to { a.startActivity(Intent(a, MuhasebeActivity::class.java)) },
@@ -840,7 +841,7 @@ class YolPage(private val a: Activity) : YolSayfa {
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
             row.addView(chip(if (o.optBoolean("hadis")) "Okudum ✓" else "Okudum", o.optBoolean("hadis")) { Yol.toggle("hadis"); refresh() }, chipLp())
             row.addView(chip("Paylaş", false) {
-                a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t("${h.first}\n— ${h.second}")), Dil.t("Paylaş")))
+                Paylas.sor(a, "${h.first}\n— ${h.second}")
             }, chipLp())
             row.addView(chip("Favori", false) {
                 Favs.addText(Favs.guessKind(h.second), h.first, h.second); a.toast("Favorilere eklendi"); a.offerFavOnHome()
@@ -854,7 +855,7 @@ class YolPage(private val a: Activity) : YolSayfa {
                     val full = "${h.first}\n— ${h.second}"
                     if (w == 3) { addHadisEzber(h.first, h.second); return@choose }
                     when (w) {
-                        0 -> a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t(full)), Dil.t("Paylaş")))
+                        0 -> Paylas.sor(a, full)
                         1 -> { (a.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("hadis", Dil.t(full))); a.toast("Kopyalandı") }
                         else -> { Favs.addText(Favs.guessKind(h.second), h.first, h.second); a.toast("Favorilere eklendi") }
                     }

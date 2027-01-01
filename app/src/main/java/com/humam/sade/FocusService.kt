@@ -53,6 +53,9 @@ class FocusService : AccessibilityService() {
         }
 
         /** Ayar değişince hemen yeniden değerlendir. */
+        const val KAPI_YOK = "kapiAcilmadi"
+        /** Bekleme ekranı açıldı: izin yerinde */
+        fun kapiGeldi() { if (Db.flag(KAPI_YOK)) { Db.setFlag(KAPI_YOK, false); instance?.let { s -> s.handler.post { s.removeCheckin() } } } }
         fun poke() { instance?.let { s -> s.handler.post { s.check() } } }
         /** Ekran içeriğini okuma yetkisi (kısa video algılaması için). null = servis kapalı */
         fun canRead(): Boolean? = instance?.serviceInfo?.let {
@@ -906,8 +909,20 @@ class FocusService : AccessibilityService() {
         hideCounter()
         performGlobalAction(GLOBAL_ACTION_HOME)
         gate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val at = android.os.SystemClock.elapsedRealtime()
         handler.postDelayed({ try { startActivity(gate) } catch (_: Exception) { } }, 350)
+        handler.postDelayed({ kapiBak(at) }, 3400)
     }
+
+    /** Uygulama kapatıldı ama bekleme ekranı gelmediyse: telefon arka planda pencere açtırmıyor. Kişi "tak diye kapandı" sanmasın, nedeni söylenir */
+    internal fun kapiBak(at: Long) {
+        if (GateActivity.sonAcilis >= at || !runCatching { (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)) return
+        Db.setFlag(KAPI_YOK, true); val t = Perms.kapiNeden(); runCatching { Perms.kapiBildir(this, t) }
+        showCard(packageName, "Bekleme ekranını açamadım. $t", listOf("İzni aç" to { kapiIzni() }, "Kapat" to { })) { }
+    }
+    /** İzin kapalıyken ayar sayfası da açılmayabilir: o zaman bildirim paneli iner, oradaki bildirim açar */
+    private fun kapiIzni() { runCatching { startActivity(Perms.kapiAc(this)) }
+        handler.postDelayed({ if (runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull() != packageName) performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) }, 1500) }
 
     // ---------------------------------------------------------------- mod / gri / DND
 

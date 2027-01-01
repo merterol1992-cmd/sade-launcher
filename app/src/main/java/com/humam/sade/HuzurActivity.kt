@@ -209,7 +209,7 @@ class HuzurActivity : BaseActivity() {
 
     private fun hadisIs(don: () -> Unit): Unit = ekran(.74f, true) { c -> val h = Yol.hadisToday() ?: return@ekran
         c.addView(hz("Günün hadisi", 15f, Hz.ALTIN)); c.bos(); c.addView(hz(h.first, if (h.first.length > 260) 20f else 24f, Hz.INK, true).apply { setPadding(0, dp(14), 0, dp(10)) }); c.addView(hz(h.second, 14f, Hz.SOFT)); c.bos()
-        c.baglar("Başka hadis" to { Yol.degistir("hadis"); isAc("hadis", don) }, "Panoya koy" to { Avlu.panoyaKoy(this, "${h.first}\n(${h.second})") }, "Paylaş" to { safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Dil.t("${h.first}\n— ${h.second}")), Dil.t("Paylaş"))) })
+        c.baglar("Başka hadis" to { Yol.degistir("hadis"); isAc("hadis", don) }, "Panoya koy" to { Avlu.panoyaKoy(this, "${h.first}\n(${h.second})") }, "Paylaş" to { Paylas.sor(this, "${h.first}\n— ${h.second}") })
         isaret(c, "hadis", "Okudum", don) }
     private fun arapcaIs(don: () -> Unit): Unit = ekran(.74f, true) { c -> val (x, w) = Yol.arabicTodayFull()
         c.addView(hz("Günün Arapçası", 15f, Hz.ALTIN)); c.bos()

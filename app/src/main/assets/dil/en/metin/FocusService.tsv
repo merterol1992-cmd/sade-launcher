@@ -48,3 +48,5 @@ Uyarı gösterilemedi: {0}	The alert couldn't be shown: {0}
 {0}  {1} olay + {2} döngü · {3} ms (%{4}) · en uzun {5} ms{6}	{0}  {1} events + {2} loops · {3} ms ({4}%) · longest {5} ms{6}
 Kayıt yok (Odak servisi kapalı ya da yeni açıldı).	No log (the Focus service is off or has just started).
 ← şu an	← now
+Bekleme ekranını açamadım. {0}	I couldn't open the pause screen. {0}
+İzni aç	Turn it on

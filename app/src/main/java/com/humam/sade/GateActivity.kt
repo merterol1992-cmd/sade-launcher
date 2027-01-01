@@ -18,6 +18,8 @@ class GateActivity : BaseActivity() {
         private const val KEY = "key"
         private const val EXPIRED = "expired"
         private const val REASON = "reason"
+        /** Ekran en son ne zaman gerçekten açıldı: telefon açılmasına izin vermediyse servis buradan anlar */
+        @Volatile var sonAcilis = 0L
         private const val KICK = "kick"
 
         /** Kısa video yüzünden kapatma bilgisi (bekleme ekranı değil) */
@@ -189,6 +191,7 @@ class GateActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        sonAcilis = android.os.SystemClock.elapsedRealtime(); FocusService.kapiGeldi()
         Veli.kapat()
         val p = intent.getStringExtra(PKG)
         if (p == null) { finish(); return }

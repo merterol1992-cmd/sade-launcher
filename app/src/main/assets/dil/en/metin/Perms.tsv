@@ -81,3 +81,8 @@ HyperOS'un bazı sürümlerinde çalışmayabilir; çalışmazsa tuşlarla devam
 Ayarların duruyor	Your settings are safe
 Yeniden kurulum gerekmiyor. Telefon şunları kapatmış; ultra güç tasarrufu ya da temizlik bunu yapabilir:	No need to set up again. Your phone turned these off; ultra power saving or a cleaner can do that:
 Yeniden aç	Turn back on
+bekleme ekranı açılamıyor, uygulama uyarısız kapanıyor	the pause screen can't open, so apps close without a word
+Telefonunda "Arka planda çalışırken yeni pencereler açın" izni kapalı.	On your phone the "Display pop-up windows while running in the background" permission is off.
+Telefonun arka planda pencere açmama izin vermiyor olabilir.	Your phone may not be letting me open a window from the background.
+Bekleme ekranı açılamadı	The pause screen couldn't open
+{0} Dokun, aç.	{0} Tap to turn it on.

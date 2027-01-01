@@ -822,10 +822,11 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     }
 
     private fun shareMenu(g0: Int, g1: Int) {
-        val f = formats() + ("Resim kartı olarak" to 3)
+        val f = listOf("Bahçemle birlikte" to 4) + formats() + ("Resim kartı olarak" to 3)
         a.choose("Paylaş · ${rangeRef(g0, g1)}", f.map { it.first }) { w ->
             when (val k = f[w].second) {
                 3 -> shareImage(g0, g1)
+                4 -> Paylas.bahceyle(a, textOf(g0, g1, true, true))
                 else -> a.safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, textOf(g0, g1, k != 0, k != 2)), "Paylaş"))
             }

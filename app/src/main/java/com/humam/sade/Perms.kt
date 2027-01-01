@@ -86,9 +86,9 @@ object Perms {
             { if (Db.flag("recentLock")) State.OK else State.UNKNOWN }, { a -> LockActivity.open(a) })
         if (isXiaomi()) {
             list += Item("mi_auto", "Xiaomi: Otomatik başlatma", "Kapalıysa Xiaomi servisleri arka planda durdurur.", Koruma.acik,
-                { if (Sorun.miIzin(it, 10008) == true) State.OK else State.UNKNOWN }, { openAutostart(it) })
+                { miDurum(it, 10008, "mi_auto") }, { openAutostart(it) })
             list += Item("mi_popup", "Xiaomi: Arka planda açılır pencereler", "Diğer izinler içinde. Bekleme ekranının açılabilmesi için gerekli.", Koruma.acik,
-                { if (Sorun.miIzin(it, 10021) == true) State.OK else State.UNKNOWN }, { openMiuiPerms(it) })
+                { if (Db.flag(FocusService.KAPI_YOK)) State.MISSING else miDurum(it, 10021, "mi_popup") }, { openMiuiPerms(it) })
             list += Item("mi_gesture", "Xiaomi: hareketle gezinme", "Xiaomi, başka ana ekranlarla hareketleri kapatır. Bir kerelik izinle açılabilir.", false,
                 { c -> if (Settings.Global.getInt(c.contentResolver, "force_fsg_nav_bar", 0) == 1) State.OK else State.MISSING },
                 { a -> xiaomiGestures(a) })
@@ -99,21 +99,29 @@ object Perms {
     }
 
     /** Ana ekran uyarısı: kurulumda verilmeyen (ya da sonradan kapanan) izinler; değer, eksikken ne çalışmadığı. Odak servisinin kendi kırmızı uyarısı var */
-    private val EKSIK = linkedMapOf("usage" to "günlük haklar ve raporlar çalışmıyor", "notif" to "bildirimler bekletilmiyor",
-        "battery" to "telefon kuralları arka planda durdurabilir", "home" to "ana ekran tuşu başka yere gidiyor")
-    private val KISA = mapOf("usage" to "Kullanım erişimi", "notif" to "Bildirim okuma", "battery" to "Pil izni", "home" to "Ana ekran")
+    private val EKSIK = linkedMapOf("mi_popup" to "bekleme ekranı açılamıyor, uygulama uyarısız kapanıyor", "usage" to "günlük haklar ve raporlar çalışmıyor", "notif" to "bildirimler bekletilmiyor",
+        "battery" to "telefon kuralları arka planda durdurabilir", "mi_auto" to "telefon kuralları arka planda durdurabilir", "home" to "ana ekran tuşu başka yere gidiyor")
+    private val KISA = mapOf("mi_popup" to "Arka planda pencere açma", "mi_auto" to "Otomatik başlatma", "usage" to "Kullanım erişimi", "notif" to "Bildirim okuma", "battery" to "Pil izni", "home" to "Ana ekran")
     /** Kişinin seçtiği kullanıma göre: ana ekranı ya da korumayı istemeyene onların izni sorulmaz */
     fun istenir(id: String) = if (id == "home") Koruma.ev else Koruma.acik
     fun eksik(ctx: Context): List<Item> {
         if (!Db.flag("setupDone")) return emptyList()
         val sus = Db.flagStr("izinSus").split(',')
         return items(ctx).filter { it.id in EKSIK && istenir(it.id) && !(it.id == "notif" && IlkHafta.active() && "notif" !in vardi()) && it.id !in sus && runCatching { it.state(ctx) }.getOrDefault(State.UNKNOWN) == State.MISSING }.sortedBy { EKSIK.keys.indexOf(it.id) } }
+    /** Xiaomi izni: okunabiliyorsa gerçek durumu; kişi "Yaptım" dediyse kapalı sayılmaz */
+    private fun miDurum(c: Context, op: Int, id: String): State = when (Sorun.miIzin(c, op)) { true -> State.OK; false -> if (Db.flag("elle_$id")) State.UNKNOWN else State.MISSING; else -> State.UNKNOWN }
+    fun kapiNeden() = if (isXiaomi()) "Telefonunda \"Arka planda çalışırken yeni pencereler açın\" izni kapalı." else "Telefonun arka planda pencere açmama izin vermiyor olabilir."
+    fun kapiAc(ctx: Context): Intent = (if (isXiaomi()) Intent(ctx, SetupActivity::class.java).putExtra(SetupActivity.ONE, "xiaomi") else Intent(ctx, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "sorun")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    fun kapiBildir(ctx: Context, t: String) { if (!Reminders.canNotify(ctx)) return
+        val n = android.app.Notification.Builder(ctx, Reminders.kanal(ctx)).setSmallIcon(R.drawable.ic_bell).setContentTitle(Dil.t("Bekleme ekranı açılamadı")).setContentText(Dil.t("$t Dokun, aç.")).setStyle(android.app.Notification.BigTextStyle().bigText(Dil.t("$t Dokun, aç.")))
+            .setContentIntent(android.app.PendingIntent.getActivity(ctx, 7850, kapiAc(ctx), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)).setAutoCancel(true).build()
+        (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).notify(7850, n) }
     fun eksikYazi(l: List<Item>): String = if (l.size == 1) "Bir izin eksik\n${KISA[l[0].id]}: ${EKSIK[l[0].id]}  ›" else "${l.size} izin eksik  ›\n${l.joinToString(", ") { KISA[it.id] ?: it.title }}"
     /** Ne çalışmıyor, tamamla ya da bilerek kapalı bırak */
     fun eksikSor(a: Activity) { val l = eksik(a); if (l.isEmpty()) return
         Pencere(a).setTitle(if (l.size == 1) "Bir izin eksik" else "${l.size} izin eksik")
             .setMessage(l.joinToString("\n") { "• ${KISA[it.id]}: ${EKSIK[it.id]}" } + "\n\nBilerek vermediysen “Böyle kalsın” de; bunlar bir daha hatırlatılmaz.")
-            .setPositiveButton("Tamamla") { _, _ -> a.startActivity(Intent(a, SetupActivity::class.java).putExtra(SetupActivity.ONE, l[0].id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }
+            .setPositiveButton("Tamamla") { _, _ -> a.startActivity(Intent(a, SetupActivity::class.java).putExtra(SetupActivity.ONE, if (l[0].id.startsWith("mi_")) "xiaomi" else l[0].id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }
             .setNeutralButton("Böyle kalsın") { _, _ -> Db.setFlagStr("izinSus", (Db.flagStr("izinSus").split(',').filter { it.isNotEmpty() } + l.map { it.id }).distinct().joinToString(",")); (a as? MainActivity)?.izinYenile() }
             .setNegativeButton("Sonra", null).show() }
 
