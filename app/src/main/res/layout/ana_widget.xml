@@ -5,4 +5,5 @@
     <TextView android:id="@+id/w_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:textColor="#FFA7AFB7" android:textSize="12sp" />
     <TextView android:id="@+id/w_sure" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="sans-serif-light" android:maxLines="1" android:textColor="#FFFFFFFF" android:textSize="26sp" />
     <TextView android:id="@+id/w_vakit" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="#FFD6DBE0" android:textSize="14sp" />
+<LinearLayout android:id="@+id/w_liste" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="6dp" android:visibility="gone" />
 </LinearLayout>

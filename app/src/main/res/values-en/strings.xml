@@ -13,4 +13,9 @@
     <string name="pano_widget_a">Your last board</string>
     <string name="kuran_widget_ad">Quran</string>
     <string name="kuran_widget_a">Where you left off</string>
+    <string name="yol_sayfa_ad">My Akhirah Path · full page</string>
+    <string name="gorev_sayfa_ad">Tasks · full page</string>
+    <string name="pano_sayfa_ad">Board · full page</string>
+    <string name="kuran_sayfa_ad">Quran · full page</string>
+    <string name="ana_sayfa_ad">Screen time · full page</string>
 </resources>

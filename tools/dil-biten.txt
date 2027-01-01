@@ -157,7 +157,6 @@ Koruma
 Paylas
 Puan
 Ramazan
-AnaWidget
 GunHikaye
 Widgetler
 Kisayol

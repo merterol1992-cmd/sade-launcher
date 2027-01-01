@@ -581,7 +581,7 @@ class MainActivity : BaseActivity() {
     /** Bildirimden gelen bölüm isteği (ör. Ahiret Yolum › Zikir): o bölüm açılır ve görünür */
     private fun focusSec(p: Int, i: Intent?) {
         if (i?.getBooleanExtra(EXTRA_AC, false) == true && p != P_KURAN && Tips.pageOff(p)) sayfaAc(p)
-        if (p == P_KURAN) { openKuran(); return }
+        if (p == P_KURAN) { if (i?.getStringExtra(EXTRA_SEC) == "meal") { i.removeExtra(EXTRA_SEC); QuranText.openMode = 2 }; openKuran(); return }
         if (p == P_OKU && Tips.pageOff(p)) { sayfaAc(p); return }
         val sec = i?.getStringExtra(EXTRA_SEC) ?: return
         i.removeExtra(EXTRA_SEC)

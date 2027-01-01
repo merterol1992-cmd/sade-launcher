@@ -13,4 +13,9 @@
     <string name="pano_widget_a">Son panon</string>
     <string name="kuran_widget_ad">Kur\'an</string>
     <string name="kuran_widget_a">Kaldığın sayfa</string>
+    <string name="yol_sayfa_ad">Ahiret Yolum · tam sayfa</string>
+    <string name="gorev_sayfa_ad">Görevler · tam sayfa</string>
+    <string name="pano_sayfa_ad">Pano · tam sayfa</string>
+    <string name="kuran_sayfa_ad">Kur\'an · tam sayfa</string>
+    <string name="ana_sayfa_ad">Süre · tam sayfa</string>
 </resources>
