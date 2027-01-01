@@ -59,7 +59,7 @@ object Koruma {
         return (if (n >= 20) "Son 7 günde telefonu günde ortalama $n kez açtın. " else "") + "İkonsuz, sade bir ekran telefona daha az baktırır. Eski ekranına istediğin an dönebilirsin."
     }
     fun ac(a: Activity, k: String) {
-        val l = if (k == "koruma") { yaz(true); listOf("a11y", "usage", "notif", "battery") } else { ev = true; IlkDers.bastan(); listOf("home") }
+        val l = if (k == "koruma") { yaz(true); listOf("a11y", "usage", "notif", "battery") } else { IlkDers.bastan(); listOf("home") }      // ana ekran gerçekten verilince [ev] kendiliğinden açılır
         a.startActivity(Intent(a, SetupActivity::class.java).putExtra(SetupActivity.IDS, l.toTypedArray()).putExtra(SetupActivity.YENI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
     /** Uygulama açılınca: sırası geldiyse sorar */
@@ -73,18 +73,28 @@ object Koruma {
         a.choose("Ne kullanıyorsun?\n${durum()}", KAPILAR.map { it.ad } + (if (bekler) listOf("Koruma kapanmasın, vazgeçtim") else emptyList()) + (if (oner) "Haftalık öneri: açık" else "Haftalık öneri: kapalı")) { i ->
             if (i == KAPILAR.size && bekler) { Bekleyen.sil("koruma", ""); done(); return@choose }
             if (i >= KAPILAR.size) { oner = !oner; kur(a); done(); return@choose }
-            val y = KAPILAR[i]; val evde = ev; ev = y.ev
+            val y = KAPILAR[i]; if (ev && !y.ev) evSor(a, done) { uygula(a, y, done) } else uygula(a, y, done)
+        }
+    }
+    private fun uygula(a: Activity, y: Kapi, done: () -> Unit) {
+            val evde = ev; if (!y.ev || Perms.isDefaultHome(a)) ev = y.ev
             if (evde && !y.ev && Perms.isDefaultHome(a)) { a.toast("Açılan sayfada eski ana ekranını seç"); a.safeStart(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }
             Db.setFlagStr("kapiSon", "${System.currentTimeMillis()}"); kur(a)
             when {
-                y.koruma && kapali -> { ac(a, "koruma"); return@choose }
+                y.koruma && kapali -> { ac(a, "koruma"); return }
                 y.koruma -> Bekleyen.sil("koruma", "")
-                !y.koruma && acik -> { kapat(a, done); return@choose }
+                !y.koruma && acik -> { kapat(a, done); return }
             }
-            if (!evde && y.ev) { ac(a, "ev"); return@choose }
+            if (!evde && y.ev) { ac(a, "ev"); return }
             done()
-        }
     }
+    /** Sade ekrandan çıkmadan: 10 saniye düşün, sonra düğme açılır */
+    private fun evSor(a: Activity, vaz: () -> Unit, tamam: () -> Unit) { val h = android.os.Handler(android.os.Looper.getMainLooper()); var n = 10
+        val d = Pencere(a).setTitle("Sade ekrandan çıkılsın mı?").setMessage("Emin misin? Sade ekran telefona daha az baktırır. Zorlanıyorsan önce mola verebilirsin; ekranın aynı kalır.")
+            .setNegativeButton("Kalsın") { _, _ -> vaz() }.setPositiveButton("Değiştir", null).setOnDismissListener { h.removeCallbacksAndMessages(null) }.create()
+        d.show(); val b = d.getButton(android.app.AlertDialog.BUTTON_POSITIVE) ?: return
+        val tik = object : Runnable { override fun run() { b.isEnabled = n <= 0; b.alpha = if (n <= 0) 1f else .45f; b.text = Dil.t(if (n <= 0) "Değiştir" else "Değiştir ($n)"); if (n-- > 0) h.postDelayed(this, 1000) } }; tik.run()
+        b.setOnClickListener { if (n < 0) { d.dismiss(); tamam() } } }
     private fun kapat(a: Activity, done: () -> Unit) {
         if (Db.pinOn) { a.toast("Veli PIN'i açıkken koruma kapatılamaz"); done(); return }
         Pencere(a).setTitle("Koruma kapansın mı?").setMessage("Bekleme ekranı, süreler ve plan durur; hiçbiri silinmez. Yarın kapanır. O zamana kadar vazgeçebilirsin.\n\nZorlanıyorsan önce mola ver: hakların 2 katına çıkar, koruma sürer.")

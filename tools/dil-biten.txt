@@ -159,3 +159,5 @@ Puan
 Ramazan
 AnaWidget
 GunHikaye
+Widgetler
+Kisayol

@@ -451,6 +451,9 @@ class GateActivity : BaseActivity() {
         sure.addView(row, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP))
         workInfo = label("", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(2), 0, 0); visibility = android.view.View.GONE }
         sure.addView(workInfo)
+        // ana ekranı başka olana, süre seçerken: sakin bir hatırlatma (haftalık öneri kapatılınca bu da çıkmaz)
+        if (Koruma.oner && !Db.pinOn && Db.flag("setupDone") && !Perms.isDefaultHome(this)) sure.addView(label(arrayOf("Renkli simgeler çağırır, sade ekran çağırmaz. Ana ekran yap  ›", "Telefona daha az bakmanın kolay yolu: sade ana ekran. Dene  ›", "Sade ana ekranı dene. Eski ekranına istediğin an dönersin  ›")[Math.floorMod(count, 3)], 14f, Look.accent).apply {
+            gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(dp(10), dp(20), dp(10), dp(8)); setOnClickListener { buzz(); Koruma.ac(this@GateActivity, "ev"); finish() } })
         for (b in stages) main.addView(b, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         // gece, mesajlaşma süresi dolduysa: beklemeden günlük acil hakkıyla 5 dk
         if (Kapi.nightMsg(pkg) && Kapi.isPureMsg(pkg) && !Kapi.pureOpen(pkg)) {

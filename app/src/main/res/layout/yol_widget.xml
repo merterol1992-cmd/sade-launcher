@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_kok" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/ana_widget_bg">
+<ImageView android:id="@+id/w_resim" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:importantForAccessibility="no" />
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="bottom" android:orientation="vertical" android:padding="16dp">
+<TextView android:id="@+id/w_ad" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#FFF3EBDD" android:textSize="13sp" />
+<TextView android:id="@+id/w_vakit" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFFFF" android:textSize="24sp" android:fontFamily="sans-serif-light" />
+</LinearLayout>
+</FrameLayout>

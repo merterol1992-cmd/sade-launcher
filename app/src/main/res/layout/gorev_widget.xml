@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_kok" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/ana_widget_bg" android:orientation="vertical" android:padding="16dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+<TextView android:id="@+id/w_ad" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#FFA7AFB7" android:textSize="13sp" />
+<TextView android:id="@+id/w_ekle" android:layout_width="wrap_content" android:layout_height="40dp" android:gravity="center" android:paddingLeft="14dp" android:paddingRight="4dp" android:textColor="#FF8AB4F8" android:textSize="15sp" />
+</LinearLayout>
+<TextView android:id="@+id/w_is1" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFFFF" android:textSize="16sp" android:paddingTop="5dp" android:paddingBottom="5dp" />
+<TextView android:id="@+id/w_is2" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFFFF" android:textSize="16sp" android:paddingTop="5dp" android:paddingBottom="5dp" />
+<TextView android:id="@+id/w_is3" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFFFF" android:textSize="16sp" android:paddingTop="5dp" android:paddingBottom="5dp" />
+<TextView android:id="@+id/w_is4" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFFFF" android:textSize="16sp" android:paddingTop="5dp" android:paddingBottom="5dp" />
+<TextView android:id="@+id/w_is5" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFFFF" android:textSize="16sp" android:paddingTop="5dp" android:paddingBottom="5dp" />
+</LinearLayout>

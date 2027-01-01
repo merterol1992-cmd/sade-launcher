@@ -653,6 +653,8 @@ class TasksPage(private val a: Activity) {
         }
     }
 
+    /** Görev kutusundaki "+ Ekle" */
+    fun yeniIs() = addTodayTask()
     private fun addTodayMenu() {
         if (!Db.featYol) { addTodayTask(); return }
         a.choose("Bugüne ekle", listOf("Yeni iş yaz", "Ahiret Yolum'dan seç")) { w ->

@@ -793,6 +793,29 @@ class EkranTest : DbTestBase() {
             Db.theme = 6; val g = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.a.sosyal", null, false).putExtra("full", true)).setup(); idle(2500); shot(g.get(), "mag_bekleme"); g.pause().stop().destroy()
         } finally { f.set(null, eski); Db.favorites = fav; Db.setFlagStr("izinSus", sus); Db.favStyleRaw = stil; Db.lat = lat; Db.lon = lon; cacheYaz(on); Db.theme = tema; Db.setFlag("tips", true); Db.setFlag("anketKapat", false); Db.setFlag("setupDone", false) } }
 
+    /** Ana ekranı başka olan: alt menü, kaldığı bölüm, sade ekran en sağda; durum satırı hep tek satır */
+    @Test fun konuk() { prepare(); val ev = Koruma.ev; try { Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlagInt("konukSon", 0); Koruma.ev = false; Koruma.oner = false
+            val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val m = c.get(); val d = m.window.decorView; idle(900)
+            fun sayfa(): Int { val sl = MainActivity::class.java.getDeclaredField("slots").apply { isAccessible = true }.get(m) as List<*>; val p = (MainActivity::class.java.getDeclaredField("pager").apply { isAccessible = true }.get(m) as Pager).page; return sl[p]!!.javaClass.getDeclaredField("kind").apply { isAccessible = true }.getInt(sl[p]) }
+            assertEquals("ilk açılış", MainActivity.P_YOL, sayfa()); shot(m, "konuk_yol"); tasma(d)
+            fun bas(ad: String) { findView(d) { it is LinearLayout && it.isClickable && it.contentDescription?.toString() == ad }!!.performClick(); idle(700) }
+            bas("Görevler"); assertEquals(MainActivity.P_TASKS, sayfa()); shot(m, "konuk_gorev"); tasma(d); bas("Kur'an"); assertEquals(MainActivity.P_KURAN, sayfa()); shot(m, "konuk_kuran"); bas("Pano"); assertEquals(MainActivity.P_PANO, sayfa()); shot(m, "konuk_pano")
+            m.goLogical(MainActivity.P_HOME); idle(700); val sl = MainActivity::class.java.getDeclaredField("slots").apply { isAccessible = true }.get(m) as List<*>; assertEquals("en sağda", MainActivity.P_HOME, sl.last()!!.javaClass.getDeclaredField("kind").apply { isAccessible = true }.getInt(sl.last())); assertTrue(texts(d).contains("hep böyle açılsın mı")); shot(m, "konuk_ev")
+            fun alan(n: String) = MainActivity::class.java.getDeclaredField(n).apply { isAccessible = true }; val tv = alan("modeTv").get(m) as android.widget.TextView
+            alan("durumBas").set(m, listOf("Akıllı plan", "Odaklanma ve çalışma", "17:30'a kadar")); alan("durumAd").set(m, "Odaklanma ve çalışma"); alan("durumEk").set(m, listOf("12 bildirim", "haftalık muhasebe", "Ahiret Yolum 3/8")); MainActivity::class.java.getDeclaredMethod("durumSigdir").apply { isAccessible = true }.invoke(m); idle(200)
+            assertEquals(1, tv.lineCount); assertEquals(1, tv.maxLines); assertTrue(tv.text.toString(), tv.text.contains("Odaklanma ve çalışma") && !tv.text.contains("Ahiret Yolum")); c.pause().stop().destroy()
+            val k = Robolectric.buildActivity(MainActivity::class.java, Kisayol.niyet(ctx, MainActivity.P_TASKS)).setup(); idle(900); val p2 = MainActivity::class.java.getDeclaredField("pager").apply { isAccessible = true }.get(k.get()) as Pager; val s2 = MainActivity::class.java.getDeclaredField("slots").apply { isAccessible = true }.get(k.get()) as List<*>
+            assertEquals("kısayol soğuk açılışta da o bölümü açar", MainActivity.P_TASKS, s2[p2.page]!!.javaClass.getDeclaredField("kind").apply { isAccessible = true }.getInt(s2[p2.page])); k.pause().stop().destroy()
+        } finally { Koruma.ev = ev; Koruma.oner = true; Db.setFlag("setupDone", false); Db.setFlagInt("konukSon", 0) } }
+
+    /** Kutular çizilir; sade ekrandan çıkış on saniye bekletir */
+    @Test fun kutular() { prepare(); val lat = Db.lat; val lon = Db.lon; try { Db.lat = 41.02; Db.lon = 28.95; val a = Robolectric.buildActivity(Bos::class.java).setup().get(); val f = android.widget.FrameLayout(a).apply { setBackgroundColor(0xFF5A6E82.toInt()) }; a.setContentView(f)
+            var y = 30; for ((k, h) in listOf(YolWidget() to 150, GorevWidget() to 220, KuranWidget() to 90, PanoWidget() to 170)) { val v = k.ciz(ctx).apply(a, f); f.addView(v, android.widget.FrameLayout.LayoutParams(a.dp(if (k is PanoWidget) 170 else 260), a.dp(h)).apply { leftMargin = a.dp(20); topMargin = a.dp(y) }); y += h + 14; assertTrue(k.javaClass.simpleName, texts(v).isNotBlank()) }
+            idle(400); shot(a, "kutular"); a.setContentView(android.widget.ImageView(a).apply { setBackgroundColor(-16777216); setImageResource(R.drawable.acilis_beyaz) }); idle(200); shot(a, "acilis")
+            Koruma.sec(Koruma.KAPILAR[0]); Koruma.ayar(a) {}; idle(300); val m = org.robolectric.shadows.ShadowDialog.getLatestDialog()!!; findText(m.window!!.decorView, "Yalnız koruma")!!.let { v -> var x: View? = v; while (x != null && !x.isClickable && x.parent !is android.widget.ListView) x = x.parent as? View; val lv = generateSequence(v.parent) { it.parent }.filterIsInstance<android.widget.ListView>().firstOrNull(); if (lv != null) lv.performItemClick(x, lv.getPositionForView(v), 0) else x!!.performClick() }; idle(300)
+            val e = org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.AlertDialog; val b = e.getButton(-1); assertFalse("önce bekler", b.isEnabled); shot2(e, "ev_cik"); idle(11000); assertTrue(b.isEnabled); assertTrue(Koruma.ev); b.performClick(); idle(200); assertFalse(Koruma.ev)
+        } finally { Db.lat = lat; Db.lon = lon; Koruma.sec(Koruma.KAPILAR[0]) } }
+
     /** Haftanın resmi, widget yazısı ve Ramazan saatleri */
     @Test fun buyume() { prepare(); val b = Paylas.ciz("3 sa 40 dk", "Geçen haftaya göre her gün bu kadar daha az telefona baktım."); File("build/ekran").mkdirs()
         val a = Robolectric.buildActivity(Bos::class.java).setup().get(); a.setContentView(android.widget.ImageView(a).apply { setImageBitmap(b) }); idle(300); shot(a, "paylas")

@@ -16,6 +16,8 @@ class YeniActivity : PageActivity() {
 
         /** Bu sürümde gelenler; öncekiler kapalı durur */
         val SON = listOf(
+            "Kendi ana ekranını kullanana" to "Altta menü var: Ahiret, Kur'an, Görevler, Pano. Uygulama kaldığın bölümle açılır, sade ekran en sağda durur.",
+            "Kutular ve kısayollar" to "Ayarlar › Yardım › Widget ekle ve Kısayol ekle. Uygulama simgesine basılı tutunca da bölümler çıkar.",
             "Yanlışlıkla görev bitmez" to "İş yalnız soldaki daireye dokununca biter; daire üç saniyede dolar, o arada yeniden dokunursan vazgeçilir. Yazıya dokunmak menüyü açar.",
             "Görevler sadeleşti" to "Bütün satırlar aynı biçimde. Sekmeler tek satırda yana kayar, Bekleyenler kapalı durur.",
             "Gün, hikâye gibi" to "Akşam raporunun ilk sayfası aynı. Sola kaydır: o günün sayılarından birkaç söz, sonra Ahiret Yolum ve günü tamamlama.",

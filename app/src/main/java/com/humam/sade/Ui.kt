@@ -203,6 +203,8 @@ object Look {
     @Suppress("DEPRECATION")
     fun applyWindow(a: Activity) {
         val w = a.window
+        // Android 12+ açılış ekranı temanın zemininde (bir sonraki açılışta geçerli)
+        if (android.os.Build.VERSION.SDK_INT >= 31) runCatching { a.splashScreen.setSplashScreenTheme(intArrayOf(R.style.Acilis0, R.style.Acilis1, R.style.Acilis2, R.style.Acilis3, R.style.Acilis4, R.style.Acilis5, R.style.Acilis6, R.style.Acilis7, R.style.Acilis8)[Db.theme.coerceIn(0, 8)]) }
         if (wall) w.decorView.background = Wall.zemin(a) else w.decorView.setBackgroundColor(bg)
         if (android.os.Build.VERSION.SDK_INT < 35) {
             w.statusBarColor = if (wall) Color.TRANSPARENT else bg

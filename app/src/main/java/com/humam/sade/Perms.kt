@@ -121,6 +121,8 @@ object Perms {
     private val IZLENEN = linkedMapOf<String, (Context) -> Boolean>("home" to { c -> isDefaultHome(c) }, "a11y" to { c -> focusEnabledInSettings(c) }, "usage" to { c -> Usage.granted(c) },
         "notif" to { c -> NotifService.granted(c) }, "battery" to { c -> ignoringBattery(c) })
     private fun acikMi(ctx: Context, id: String) = runCatching { IZLENEN.getValue(id)(ctx) }.getOrDefault(true)
+    /** Sade ekran bir zaman ana ekrandı (sonra telefonun ayarından değiştirilmiş) */
+    fun evVardi() = "home" in vardi()
     private fun vardi() = Db.flagStr("izinVardi").split(',').filter { it.isNotEmpty() }.toSet()
     /** Açık olanlar hatırlanır: hiç verilmemiş izinle sonradan kapanan karışmasın */
     fun izle(ctx: Context) { val v = vardi(); val y = v + IZLENEN.keys.filter { acikMi(ctx, it) }; if (y != v) Db.setFlagStr("izinVardi", y.joinToString(",")) }

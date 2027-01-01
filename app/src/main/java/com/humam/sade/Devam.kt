@@ -43,7 +43,7 @@ object TamEkran {
         else old?.let { (v, d) -> if (v === c) v.background = d; old = null }
     }
 
-    fun set(a: Activity, on: Boolean) { if (!on) paper(a, null); runCatching {
+    fun set(a: Activity, on: Boolean) { (a as? MainActivity)?.tamEkran(on); if (!on) paper(a, null); runCatching {
         val w = a.window
         // varsayılan kipte çubuklar gizlenince kamera hizası siyah şerit kalıyordu
         if (android.os.Build.VERSION.SDK_INT >= 28) w.attributes = w.attributes.apply { layoutInDisplayCutoutMode =

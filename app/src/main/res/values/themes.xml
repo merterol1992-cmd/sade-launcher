@@ -9,6 +9,15 @@
         <!-- Telefonun koyu modu (MIUI/HyperOS "zorla koyu") renkleri ters çevirmesin; temayı uygulama yönetir -->
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
+    <style name="Acilis0" parent="Sade" />
+    <style name="Acilis1" parent="Sade" />
+    <style name="Acilis2" parent="Sade" />
+    <style name="Acilis3" parent="Sade" />
+    <style name="Acilis4" parent="Sade" />
+    <style name="Acilis5" parent="Sade" />
+    <style name="Acilis6" parent="Sade" />
+    <style name="Acilis7" parent="Sade" />
+    <style name="Acilis8" parent="Sade" />
     <!-- Pencereler: üreticinin ve Material You'nun renklerinden bağımsız; ayrıntı Pencere.kt'de -->
     <style name="PencereKoyu" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#FF8AB4F8</item>

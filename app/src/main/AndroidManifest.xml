@@ -131,6 +131,22 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/ana_widget" />
         </receiver>
+        <receiver android:name=".YolWidget" android:exported="false" android:label="@string/yol_widget_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/yol_widget" />
+        </receiver>
+        <receiver android:name=".GorevWidget" android:exported="false" android:label="@string/gorev_widget_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/gorev_widget" />
+        </receiver>
+        <receiver android:name=".PanoWidget" android:exported="false" android:label="@string/pano_widget_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/pano_widget" />
+        </receiver>
+        <receiver android:name=".KuranWidget" android:exported="false" android:label="@string/kuran_widget_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/kuran_widget" />
+        </receiver>
         <receiver android:name=".KocReceiver" android:exported="false" />
         <service
             android:name=".FikirTile"

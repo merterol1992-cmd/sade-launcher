@@ -135,7 +135,8 @@ class MainActivity : BaseActivity() {
     private fun build() {
         Look.load()
         Look.applyWindow(this)
-        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}${Dil.kod}/${Look.paintMode}/${Wall.stamp(this)}"
+        themeStamp = "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}${Dil.kod}/${Look.paintMode}/${Wall.stamp(this)}/${konukHesap()}"
+        konukMu = konukHesap()
         root.removeAllViews(); duzenV = null; val dersti = ders != null; ders = null
         root.rootBg()
         val keepKind = if (::pager.isInitialized) kindAt(pager.page) else Gestures.action(Gestures.HOME).let { if (it >= Gestures.PAGE && Db.flag("setupDone")) it - Gestures.PAGE else P_HOME }
@@ -146,6 +147,7 @@ class MainActivity : BaseActivity() {
         pager = Pager(this).apply { onPage = { p -> boardEditors.forEach { it.setEditing(false) }; onPageShown(p) } }
         drawer = buildDrawer().apply { visibility = View.GONE }
         root.addView(pager, FrameLayout.LayoutParams(MATCH, MATCH))
+        altKur()
         root.addView(drawer, FrameLayout.LayoutParams(MATCH, MATCH))
         if (dersti && IlkDers.gerekli()) root.post { if (ders == null) dersKur() }
         // özel tasarım açıkken her sayfanın üstünde: bitir
@@ -164,8 +166,39 @@ class MainActivity : BaseActivity() {
             }
         }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         buildPages()
-        pager.post { pager.go(phys(keepKind).takeIf { it >= 0 } ?: homeIdx(), false) }
+        // açılışta istenen sayfa (kısayol, bildirim) düzen oturmadan gelmişse o açılır
+        pager.post { val k = istenen.takeIf { it >= 0 } ?: keepKind; istenen = -1; pager.go(phys(k).takeIf { it >= 0 } ?: homeIdx(), false); altBoya() }
     }
+    private var istenen = -1
+
+    // ---------------------------------------------------------------- başka ana ekran kullanan ("konuk"): alt menü, kaldığı yer
+
+    /** Ana ekranı başka bir uygulama olan: burası sıradan bir uygulama gibi açılır. Sade ekranı seçip henüz vermemiş olan sayılmaz */
+    private fun konukHesap() = Db.flag("setupDone") && !Perms.isDefaultHome(this) && (!Koruma.ev || Perms.evVardi())
+    private var konukMu = false
+    private var altBar: LinearLayout? = null; private var altUyari: TextView? = null; private val altDugme = HashMap<Int, View>(); private var tam = false
+    private val altBak = android.view.ViewTreeObserver.OnGlobalLayoutListener { altGor() }
+    fun tamEkran(on: Boolean) { tam = on; altGor() }
+    private fun altGor() { val b = altBar ?: return; if (!::pager.isInitialized) return
+        val klavye = if (android.os.Build.VERSION.SDK_INT >= 30) root.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true else root.height < resources.displayMetrics.heightPixels * 3 / 4
+        val g = !tam && !klavye; val v = if (g) View.VISIBLE else View.GONE; if (b.visibility != v) b.visibility = v
+        val ust = altUyari?.takeIf { it.visibility == View.VISIBLE && g }?.let { dp(46) } ?: 0; val lp = pager.layoutParams as FrameLayout.LayoutParams; val alt = if (g) dp(60) else 0
+        if (lp.bottomMargin != alt || lp.topMargin != ust) { lp.bottomMargin = alt; lp.topMargin = ust; pager.layoutParams = lp } }
+    private fun altKur() { altBar = null; altUyari = null; altDugme.clear(); if (!konukMu) return
+        root.viewTreeObserver.removeOnGlobalLayoutListener(altBak); root.viewTreeObserver.addOnGlobalLayoutListener(altBak)
+        val yol = Db.featYol && !Tips.pageOff(P_YOL)
+        fun dugme(ikon: Int, ad: String, kind: Int, f: () -> Unit) = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; contentDescription = Dil.t(ad)
+            addView(ImageView(context).apply { setImageResource(ikon); setColorFilter(Look.gray) }, LinearLayout.LayoutParams(dp(23), dp(23)))
+            addView(label(ad, 11.5f, Look.gray).apply { maxLines = 1; gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) }); setOnClickListener { buzz(); f() }; if (kind >= 0) altDugme[kind] = this }
+        altBar = LinearLayout(this).apply { setBackgroundColor(Look.bg); isClickable = true
+            val l = listOf(if (yol) dugme(R.drawable.ic_yol, "Ahiret", P_YOL) { sayfaAc(P_YOL) } else dugme(R.drawable.ic_bugun, "Bugün", P_TODAY) { sayfaAc(P_TODAY) }, dugme(R.drawable.ic_kuran, "Kur'an", P_KURAN) { openKuran() },
+                dugme(R.drawable.ic_gorev, "Görevler", P_TASKS) { sayfaAc(P_TASKS) }, dugme(R.drawable.ic_pano, "Pano", P_PANO) { sayfaAc(P_PANO) }, dugme(R.drawable.ic_tune, "Ayarlar", -1) { openSettings() })
+            l.forEach { addView(it, LinearLayout.LayoutParams(0, MATCH, 1f)) } }
+        root.addView(altBar, FrameLayout.LayoutParams(MATCH, dp(60), Gravity.BOTTOM))
+        altUyari = label("Koruma durdu. Aç  ›", 15f, android.graphics.Color.WHITE).apply { gravity = Gravity.CENTER; setBackgroundColor(android.graphics.Color.rgb(196, 48, 54)); visibility = View.GONE; setOnClickListener { warnTv.performClick() } }
+        root.addView(altUyari, FrameLayout.LayoutParams(MATCH, dp(46), Gravity.TOP)); altGor() }
+    private fun altBoya() { if (altBar == null) return; val k = slots.getOrNull(pager.page)?.kind
+        for ((kind, v) in altDugme) { val c = if (kind == k) Look.accent else Look.gray; v.isSelected = kind == k; (v as LinearLayout).let { (it.getChildAt(0) as ImageView).setColorFilter(c); (it.getChildAt(1) as TextView).setTextColor(c) } } }
 
     // parmağı takip eden sayfa kaydırma
     private var dragX = 0f; private var dragY = 0f; private var dragging = false; private var dragDone = false
@@ -298,6 +331,11 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        // sade ekran gerçekten ana ekran olduysa seçim de odur
+        if (!Koruma.ev && Perms.isDefaultHome(this)) Koruma.ev = true
+        // ana ekran son uygulamalarda görünmez; sıradan uygulama gibi kullananda görünür
+        runCatching { getSystemService(android.app.ActivityManager::class.java).appTasks.firstOrNull { it.taskInfo?.id == taskId }?.setExcludeFromRecents(!konukHesap()) }
+        Kisayol.kur(this)
         Veli.kapat()        // ayarlardan çıkıldı: velinin yetkisi biter
         // aynı sayfaya geri dönüldü (ekran kapanıp açıldı, başka uygulamadan gelindi): yarıda kalan bir şey yok
         if (!homeIntent && ::pager.isInitialized && pager.page == devamPage) Devam.clear()
@@ -345,7 +383,7 @@ class MainActivity : BaseActivity() {
         else if (dersVar && !SetupActivity.active && duzenV == null) { if (ders == null) dersKur() }
         // yeni kurulumun kalan adımları: akıllı planlama › Ahiret Yolum › bildirimler (her biri bir kez)
         else if (!SetupActivity.active) OnbActivity.next(this).let { if (it != null) startActivity(it) else if (!runCatching { Vicdan.donus(this) || Ramazan.sor(this) || Koruma.sor(this) }.getOrDefault(false)) runCatching { val sorulacak = Plansiz.aktif && Db.flagStr("planSorGun") != Db.today(); Plansiz.sor(this); if (!sorulacak && !KisaHak.sor(this)) Puan.dene(this) } }
-        if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}${Dil.kod}/${Look.paintMode}/${Wall.stamp(this)}") build()
+        if (duzenV == null && themeStamp != "${Db.theme}/${Db.font}/${Db.textSize}/${Db.favStyleRaw}/${Fikir.enabled}/${Look.icons}${Look.harf}/${Pages.orderKey()}/${Avlu.acik}/${Ev.iz()}${Dil.kod}/${Look.paintMode}/${Wall.stamp(this)}/${konukHesap()}") build()
         NotifService.onChange = { runOnUiThread { handler.removeCallbacks(statusDebounce); handler.postDelayed(statusDebounce, 400) } }
         NotifService.ensureBound(this)
         reloadApps()
@@ -504,7 +542,7 @@ class MainActivity : BaseActivity() {
         boardEditors.forEach { it.dismissPopups() }
         handler.removeCallbacks(ticker)
         NotifService.onChange = null
-        AnaWidget.yenile(this)
+        Widgetler.yenile(this)
         super.onPause()
     }
 
@@ -531,10 +569,13 @@ class MainActivity : BaseActivity() {
 
     /** Bildirimden gelen bölüm isteği (ör. Ahiret Yolum › Zikir): o bölüm açılır ve görünür */
     private fun focusSec(p: Int, i: Intent?) {
+        if (i?.getBooleanExtra(EXTRA_AC, false) == true && p != P_KURAN && Tips.pageOff(p)) sayfaAc(p)
         if (p == P_KURAN) { openKuran(); return }
         if (p == P_OKU && Tips.pageOff(p)) { sayfaAc(p); return }
         val sec = i?.getStringExtra(EXTRA_SEC) ?: return
         i.removeExtra(EXTRA_SEC)
+        if (p == P_TASKS && sec == "ekle") { handler.postDelayed({ if (!isFinishing) tasksPage.yeniIs() }, 300); return }
+        if (sec.startsWith("pano:")) { val n = Boards.list.indexOfFirst { "pano:${it.id}" == sec }; slots.indexOfFirst { it.kind == P_PANO && it.board == n }.takeIf { n >= 0 && it >= 0 }?.let { x -> handler.postDelayed({ pager.go(x, false) }, 120) }; return }
         if (p == P_YOL && ::yolPage.isInitialized) handler.postDelayed({ yolPage.focus(sec) }, 250)
     }
 
@@ -577,7 +618,8 @@ class MainActivity : BaseActivity() {
         pager.strip.removeAllViews()
         slots.clear()
         boardEditors.clear()
-        for (k in Pages.visibleOrder()) {
+        // başka ana ekran kullananda bu uygulamanın ana ekranı en sağda durur
+        for (k in Pages.visibleOrder().let { if (konukMu) it - P_HOME + P_HOME else it }) {
             when (k) {
                 P_YOL -> { pager.addPage(yolPage.view); slots += Slot(P_YOL) }
                 P_TASKS -> { pager.addPage(tasksPage.view); slots += Slot(P_TASKS) }
@@ -676,7 +718,7 @@ class MainActivity : BaseActivity() {
         if (!Tips.pageOff(P_YOL)) opts += "Ahiret Yolum"
         if (Update.available) opts.add(0, "Yeni sürümü yükle")
         opts += "Hata bildir · öneri"
-        choose(modeTv.text.toString().removeSuffix("  ›"), opts) { w ->
+        choose(durumTam.ifEmpty { modeTv.text.toString().removeSuffix("  ›") }, opts) { w ->
             when (opts[w]) { "Mod değiştir" -> modeMenu(); "Bildirimler ve Bugün" -> goLogical(P_TODAY); "Ahiret Yolum" -> goLogical(P_YOL)
                 "Hata bildir · öneri" -> Feedback.send(this); "Yeni sürümü yükle" -> Update.start(this) }
         }
@@ -714,6 +756,7 @@ class MainActivity : BaseActivity() {
 
     fun goLogical(kind: Int) {
         val i = phys(kind)
+        if (pager.width == 0) istenen = kind
         pager.go(if (i >= 0) i else homeIdx())
     }
 
@@ -756,15 +799,16 @@ class MainActivity : BaseActivity() {
     private fun onPageShown(p: Int) {
         if (slots.getOrNull(p)?.kind != P_KURAN && slots.any { it.kind == P_KURAN }) quranPage.onLeave()
         if (slots.getOrNull(p)?.kind != P_OKU && slots.any { it.kind == P_OKU }) bookPage.exitFull()
-        updateDots()
+        updateDots(); altBoya()
+        slots.getOrNull(p)?.let { s -> if (konukMu && s.kind != P_HOME) Db.setFlagInt("konukSon", s.kind + 1); if (s.kind == P_PANO) Boards.list.getOrNull(s.board)?.let { Db.setFlagStr("panoSon", "${it.id}") } }
         if (p != homeIdx()) ders?.olay(IlkDers.SAYFA)
         sahneAyar(p)
         refreshPage(p)
         when (slots.getOrNull(p)?.kind) { P_TASKS -> "gorev"; P_TODAY -> "bugun"; P_YOL -> if (Avlu.acik) "bahce" else "yol"; P_KURAN, P_OKU -> "kuran"; P_KART -> "kart"; P_PANO -> "pano"; else -> null }?.let { Yardim.gun(it) }
     }
 
-    /** Simgeyle açılınca gelen sayfa: yalnız içindekileri kullanan doğrudan Ahiret Yolum'a (yoksa Bugün'e) düşer */
-    private fun acilis(): Int = if (Koruma.ev || Koruma.acik || Perms.isDefaultHome(this)) P_HOME else if (Db.featYol && !Tips.pageOff(P_YOL)) P_YOL else P_TODAY
+    /** Simgeyle açılınca gelen sayfa: başka ana ekran kullanan kaldığı bölüme, ilk seferde Ahiret Yolum'a (yoksa Bugün'e) düşer */
+    private fun acilis(): Int = if (!konukMu) P_HOME else (Db.flagInt("konukSon") - 1).takeIf { it >= 0 && phys(it) >= 0 } ?: if (Db.featYol && !Tips.pageOff(P_YOL)) P_YOL else P_TODAY
 
     override fun onBack() {
         if (duzenV != null) { duzenKapat(); return }
@@ -876,7 +920,7 @@ class MainActivity : BaseActivity() {
         val vakitBox = altSatir(); val durumBox = altSatir()
         prayerTv = small(vakitBox, 14f, Look.fg) { openSettings() }
         // tek özet satırı: mod · bildirim · Ahiret Yolum (dokununca seçenekler)
-        modeTv = small(durumBox, 13f, Look.gray) { summaryMenu() }.apply { maxLines = 2; setLineSpacing(0f, 1.15f) }
+        modeTv = small(durumBox, 13f, Look.gray) { summaryMenu() }.apply { addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) post { durumSigdir() } } }
         notifTv = small(status, 13f, Look.gray) { goLogical(P_TODAY) }.apply { visibility = View.GONE }
         yolTv = small(status, 13f, Look.gray) { goLogical(P_YOL) }.apply { visibility = View.GONE }
         // keşif ipucu: dokun → ilgili yere git · uzun bas → bir daha gösterme
@@ -890,6 +934,7 @@ class MainActivity : BaseActivity() {
             setOnLongClickListener { if (araMi) return@setOnLongClickListener true; IlkHafta.today(this@MainActivity)?.let { IlkHafta.skip(it.id) } ?: tipId?.let { Tips.dismiss(it) }; buzz(); toast("Bu ipucu bir daha çıkmayacak"); refreshStatus(); true }
         }
         tipPad = intArrayOf(tipTv.paddingLeft, tipTv.paddingTop, tipTv.paddingRight, tipTv.paddingBottom)
+        if (konukMu) small(status, 14f, Look.accent) { Koruma.ac(this, "ev") }.apply { text = "Telefonun hep böyle açılsın mı? Dene  ›"; setPadding(0, dp(9), 0, dp(9)) }
         // akşam anketi: kenarda duran tek satır; pencere açmaz
         anketRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
@@ -1108,6 +1153,13 @@ class MainActivity : BaseActivity() {
     }
 
     fun izinYenile() = refreshStatus()
+    private var durumTam = ""; private var durumBas = emptyList<String>(); private var durumEk = emptyList<String>(); private var durumAd = ""
+    /** Durum hep tek satır: sığmazsa önce sondaki ekler, sonra modun yanındakiler düşer; modun adı kalır. Tamamı dokununca görünür */
+    private fun durumSigdir() { if (durumBas.isEmpty()) return
+        val w = (modeTv.width.takeIf { it > 0 } ?: (resources.displayMetrics.widthPixels - dp(70))) - modeTv.paddingLeft - modeTv.paddingRight
+        val b = durumBas.toMutableList(); val e = durumEk.toMutableList(); fun yazi() = (b + e).joinToString(" · ") + "  ›"
+        while (modeTv.paint.measureText(Dil.t(yazi())) > w) { if (e.isNotEmpty()) e.removeAt(e.size - 1) else { val i = b.indexOfLast { it != durumAd }; if (i < 0 || b.size == 1) break; b.removeAt(i) } }
+        if (modeTv.text.toString() != Dil.t(yazi())) modeTv.text = yazi() }
     /** Plan arada: mola ya da tam kapatma (korumayı hiç seçmemiş olan sayılmaz) */
     private val araMi get() = Vicdan.acik && Koruma.acik
     private fun refreshStatus() {
@@ -1180,7 +1232,8 @@ class MainActivity : BaseActivity() {
                 total > 0 && java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) >= 5 -> extra += "Ahiret Yolum $done/$total"
             }
         }
-        modeTv.text = (listOf(modeText) + extra).joinToString(" · ") + "  ›"
+        durumTam = (listOf(modeText) + extra).joinToString(" · "); durumBas = modeText.split(" · "); durumEk = extra; durumAd = if (a.mode.id == 0 && !a.manual) durumBas.last() else a.mode.name; durumSigdir()
+        altUyari?.let { it.visibility = if (a11yOff && slots.getOrNull(pager.page)?.kind != P_HOME) View.VISIBLE else View.GONE; altGor() }
         notifTv.visibility = View.GONE
         yolTv.visibility = View.GONE
         // ilk hafta: ipucu yerine günün kurulum adımı, belirgin
@@ -1950,6 +2003,8 @@ class MainActivity : BaseActivity() {
         const val EXTRA_PAGE = "page"
         const val EXTRA_EV = "evDuzen"
         const val EXTRA_SEC = "sec"
+        /** Kısayol ve widget: kapalı sayfa da açılır */
+        const val EXTRA_AC = "ac"
         const val P_YOL = 0
         const val P_TASKS = 1
         const val P_HOME = 2
