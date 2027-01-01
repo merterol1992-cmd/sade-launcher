@@ -110,3 +110,7 @@ Gerçek telefonda bak: Xiaomi'de izin kapalıyken uyarı geliyor mu; pano simges
 ### 1 Ocak, yedinci paket
 Bitti: kurulumda temadan ve kullanım seçiminden sonra "Ekranın nasıl görünsün?" (EvGorunum.kt: örnekli; adlar, simgeler, kartlar; vakit, görev, söz) ve "Hangi uygulamalar ana ekranda dursun?". Yeni kurulumda söz kartı kapalı başlar.
 Gerçek telefonda bak: örnekte kendi uygulamaların ve simgeleri görünüyor mu, seçilen hâl ana ekranda aynı mı; uygulama seçme listesi dolu geliyor mu.
+
+### 1 Ocak, sekizinci paket (Play'e giden)
+Bitti: bekleme ekranı açılamazsa kart, bildirim ve ana ekran uyarısı (Xiaomi "arka planda pencere" izni); ayet, hadis, dua ve söz bahçeyle paylaşılır, "Bahçemi paylaş"; ana ekranı başka olana kendi ana sayfası (Muhasebe, Bildirimler, Planım, Kartlar, Kitap, Ayarlar).
+Gerçek telefonda bak: izin kapalıyken Instagram açınca kart geliyor mu, "İzni aç" doğru sayfaya götürüyor mu; WhatsApp durumuna bahçeli resim.

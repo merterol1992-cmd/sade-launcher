@@ -17,6 +17,8 @@ class YeniActivity : PageActivity() {
         /** Bu sürümde gelenler; öncekiler kapalı durur */
         val SON = listOf(
             "Kendi ana ekranını kullanana" to "Altta menü var: Ahiret, Kur'an, Görevler, Pano. Uygulama kaldığın bölümle açılır, sade ekran en sağda durur.",
+            "Bahçenle paylaş" to "Ayet, hadis ya da sözü kendi bahçenin üstünde resim olarak gönder. Bahçeni tek başına da paylaşabilirsin.",
+            "Ana ekranın başkaysa" to "Uygulama artık saat, namaz vakti, Muhasebe ve bekleyen bildirimlerin olduğu kendi ana sayfasıyla açılır.",
             "Kutular ve kısayollar" to "Ayarlar › Ana ekranına ekle: simge ya da widget. Uygulama simgesine basılı tutunca da bölümler çıkar.",
             "Yanlışlıkla görev bitmez" to "İş yalnız soldaki daireye dokununca biter; daire üç saniyede dolar, o arada yeniden dokunursan vazgeçilir. Yazıya dokunmak menüyü açar.",
             "Görevler sadeleşti" to "Bütün satırlar aynı biçimde. Sekmeler tek satırda yana kayar, Bekleyenler kapalı durur.",
