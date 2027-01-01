@@ -17,8 +17,9 @@ import android.widget.TextView
 class IlkDers(private val a: MainActivity, private val bitti: () -> Unit) : FrameLayout(a) {
     companion object {
         const val CEKMECE = "cekmece"; const val KAPANDI = "kapandi"; const val ASAGI = "asagi"; const val SAYFA = "sayfa"
-        fun gerekli() = Db.flag("setupDone") && Koruma.ev && !Db.flag("evDers")
-        fun bastan() { Db.setFlagInt("dersAdim", 0); Db.setFlag("evDers", false) }
+        fun gerekli() = Db.flag("setupDone") && (Koruma.ev || Db.flag("dersIste")) && !Db.flag("evDers")
+        /** iste: kişi kendisi açtı; ana ekranı başka uygulama olsa da ders gelir */
+        fun bastan(iste: Boolean = true) { Db.setFlag("dersIste", iste); Db.setFlagInt("dersAdim", 0); Db.setFlag("evDers", false) }
         /** "Yukarı çek" satırı: listeyi beş kez kendisi açana kadar ana ekranın altında durur */
         const val CEK = 5
         fun ipucu() = Gestures.action(Gestures.UP) == Gestures.APPS && Db.flagInt("cekN") < CEK
@@ -56,7 +57,7 @@ class IlkDers(private val a: MainActivity, private val bitti: () -> Unit) : Fram
         kart.announceForAccessibility(kart.contentDescription ?: "${baslik.text}. ${metin.text}") }
     private fun git(n: Int) { if (n >= adimlar.size) kapat() else { i = n; yaz(); visibility = View.VISIBLE } }
     private fun sonraki() { if (i == 0) { a.dersListe(true); return }; if (i == 1) { a.dersListe(false); return }; git(i + 1) }
-    private fun kapat() { Db.setFlag("evDers", true); parmak.dur(); if (i == 1) { i = 0; a.dersListe(false) }; bitti() }
+    private fun kapat() { Db.setFlag("evDers", true); Db.setFlag("dersIste", false); parmak.dur(); if (i == 1) { i = 0; a.dersListe(false) }; bitti() }
 
     /** Ana ekranda bir hareket oldu */
     fun olay(o: String) { if (Db.flag("evDers")) return

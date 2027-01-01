@@ -28,7 +28,7 @@ object Koruma {
         Kapi("İkisi birden (önerilen)", "Sade ana ekran ve koruma. En çok işe yarayan bu.", true, true),
         Kapi("Yalnız koruma", "Kendi ana ekranın kalır. Oyalayan uygulamalar açılmadan önce bekletir.", true, false),
         Kapi("Yalnız sade ana ekran", "İkonsuz, sakin bir ekran. Uygulamalara karışmaz.", false, true),
-        Kapi("Yalnız içindekiler", "Ahiret Yolum, Kur'an, pano, görevler. Telefonun aynı kalır.", false, false))
+        Kapi("İkisi de olmasın", "Telefonuna hiç karışmaz. Ahiret Yolum, Kur'an, pano ve görevleri kullanırsın.", false, false))
     fun secili(): Int = KAPILAR.indexOfFirst { it.koruma == acik && it.ev == ev }
     fun sec(k: Kapi) { yaz(k.koruma); ev = k.ev }
     fun durum(): String = KAPILAR[secili()].ad.removeSuffix(" (önerilen)") + if (Bekleyen.deger("koruma", "") != null) " · koruma yarın kapanacak" else ""
@@ -59,7 +59,7 @@ object Koruma {
         return (if (n >= 20) "Son 7 günde telefonu günde ortalama $n kez açtın. " else "") + "İkonsuz, sade bir ekran telefona daha az baktırır. Eski ekranına istediğin an dönebilirsin."
     }
     fun ac(a: Activity, k: String) {
-        val l = if (k == "koruma") { yaz(true); listOf("a11y", "usage", "notif", "battery") } else { IlkDers.bastan(); listOf("home") }      // ana ekran gerçekten verilince [ev] kendiliğinden açılır
+        val l = if (k == "koruma") { yaz(true); listOf("a11y", "usage", "notif", "battery") } else { IlkDers.bastan(false); listOf("home") }      // ana ekran gerçekten verilince [ev] kendiliğinden açılır
         a.startActivity(Intent(a, SetupActivity::class.java).putExtra(SetupActivity.IDS, l.toTypedArray()).putExtra(SetupActivity.YENI, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
     }
     /** Uygulama açılınca: sırası geldiyse sorar */

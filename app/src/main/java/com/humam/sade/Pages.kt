@@ -30,6 +30,10 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
     var page = 2
         private set
     var onPage: ((Int) -> Unit)? = null
+    /** Sayfalar yeniden kuruldu: genişlikler oturunca seçili sayfaya hizalanır (yoksa iki sayfanın arasında ya da boşlukta kalabiliyordu) */
+    private var otur = false
+    override fun onLayout(ch: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(ch, l, t, r, b)
+        if (otur && width > 0 && strip.width >= (page + 1) * width) { otur = false; scrollTo(page * width, 0) } }
 
     init {
         isHorizontalScrollBarEnabled = false
@@ -47,6 +51,7 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
     /** Sayfa sayısı değişince genişlikleri yeniden ayarlar. */
     fun relayoutPages() {
         val w = width
+        otur = true
         if (w <= 0) return
         for (i in 0 until strip.childCount) {
             val lp = strip.getChildAt(i).layoutParams
@@ -58,6 +63,7 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
+        if (w != ow) otur = true
         post {
             for (i in 0 until strip.childCount) {
                 val lp = strip.getChildAt(i).layoutParams
@@ -73,6 +79,7 @@ class Pager(ctx: Context) : HorizontalScrollView(ctx) {
         val target = p.coerceIn(0, strip.childCount - 1)
         val changed = target != page
         page = target
+        if (width == 0 || strip.width < (target + 1) * width) otur = true
         if (animate) smoothScrollTo(page * width, 0) else scrollTo(page * width, 0)
         if (changed) onPage?.invoke(page)
     }

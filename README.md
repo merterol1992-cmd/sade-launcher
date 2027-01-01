@@ -15,7 +15,7 @@ Android 8.0 ve üstü. Türkçe ve İngilizce. Uygulamanın internet izni yoktur
 | **Ahiret Yolum** | Namaz, Kur'an, zikir, dua, ezber ve günlük muhasebe. |
 | **İçindekiler** | Kur'an ve meal, kitap okuma (PDF, EPUB), tekrar kartları, pano, görevler. |
 
-Kurulumda seçilir: koruma ve ana ekran birlikte (önerilen), yalnız biri ya da yalnız içindekiler.
+Kurulumda seçilir: koruma ve ana ekran birlikte (önerilen), yalnız biri ya da ikisi de olmadan (yalnız Ahiret Yolum, Kur'an, pano, görevler).
 
 ## Kurulum
 

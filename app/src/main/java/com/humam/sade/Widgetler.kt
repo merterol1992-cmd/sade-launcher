@@ -26,10 +26,10 @@ class YolWidget : Kutu() {
     override fun ciz(ctx: Context) = RemoteViews(ctx.packageName, R.layout.yol_widget).apply { Yol.init(ctx)
         setTextViewText(R.id.w_ad, Dil.t("Ahiret Yolum")); setTextViewText(R.id.w_vakit, vakit() ?: Dil.t("Dokun, aç"))
         runCatching { setImageViewBitmap(R.id.w_resim, resim(ctx)) }; setOnClickPendingIntent(R.id.w_kok, git(ctx, 7841, MainActivity.P_YOL)) }
-    companion object { private var iz = -1; private var son: Bitmap? = null
+    companion object { private var iz = -1; private var son: Bitmap? = null; private var k: Bitmap? = null
         /** Vaktin manzarası; vakit değişince yeniden çizilir */
         fun resim(c: Context): Bitmap { val v = Vakit.simdi(); son?.let { if (iz == v) return it }
-            val b = BahceView(c).resim(600, 420, v, 1f, true); return yuvarla(b, 48f).also { son = it; iz = v } }
+            val t = BahceView(c).resim(600, 1290, v, 1f); val b = Bitmap.createBitmap(t, 0, 440, 600, 400); android.graphics.Canvas(b.copy(Bitmap.Config.ARGB_8888, true).also { k = it }).drawRect(0f, 180f, 600f, 400f, android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 180f, 0f, 400f, 0, 0xB0000000.toInt(), android.graphics.Shader.TileMode.CLAMP) }); return yuvarla(k!!, 48f).also { son = it; iz = v } }
         fun yuvarla(b: Bitmap, r: Float): Bitmap { val o = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
             android.graphics.Canvas(o).drawRoundRect(0f, 0f, b.width.toFloat(), b.height.toFloat(), r, r, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP) }); return o } }
 }

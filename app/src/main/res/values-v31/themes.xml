@@ -44,7 +44,7 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/acilis_beyaz</item>
     </style>
     <style name="Acilis8" parent="Sade">
-        <item name="android:windowSplashScreenBackground">#07110F</item>
+        <item name="android:windowSplashScreenBackground">#0B1916</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/acilis_beyaz</item>
     </style>
 </resources>

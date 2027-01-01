@@ -21,7 +21,7 @@ class YeniActivity : PageActivity() {
             "Yanlışlıkla görev bitmez" to "İş yalnız soldaki daireye dokununca biter; daire üç saniyede dolar, o arada yeniden dokunursan vazgeçilir. Yazıya dokunmak menüyü açar.",
             "Görevler sadeleşti" to "Bütün satırlar aynı biçimde. Sekmeler tek satırda yana kayar, Bekleyenler kapalı durur.",
             "Gün, hikâye gibi" to "Akşam raporunun ilk sayfası aynı. Sola kaydır: o günün sayılarından birkaç söz, sonra Ahiret Yolum ve günü tamamlama.",
-            "Koruma ve ana ekran ayrı" to "İkisini birden, yalnız birini ya da yalnız içindekileri kullanabilirsin. Ayarlar › Koruma ve ana ekran. Eksik olan haftada bir önerilir; kapatabilirsin.",
+            "Koruma ve ana ekran ayrı" to "İkisini birden, yalnız birini kullanabilir ya da ikisini de kapatıp yalnız Ahiret Yolum, Kur'an, pano ve görevleri kullanabilirsin. Ayarlar › Koruma ve ana ekran. Eksik olan haftada bir önerilir; kapatabilirsin.",
             "Mola ver" to "Zorlanırsan silme: Ayarlar'ın üst kısmından 1 ya da 7 gün mola ver. Planın durur, sonra kendiliğinden döner.",
             "Bekleme ekranı tek sayfa" to "Sözler artık aynı sayfada; söze dokun, başka bir tane gelsin. Nasıl çalıştığını deneyerek görmek için: Ayarlar › Yardım › Bekleme ekranını dene.",
             "Ramazan planı" to "Ramazan başlarken yatış ve sahur saatlerin sorulur, bayramda eski planına dönersin.",
