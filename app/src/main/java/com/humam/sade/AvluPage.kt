@@ -350,7 +350,8 @@ class AvluPage(private val a: Activity) : YolSayfa {
         if (!okuyucu()) kok.postDelayed(ilerle, if (ilk) 7_500L else 5_000L)
     }
 
-    private fun ayar() = listOf<Pair<String, () -> Unit>>(
+    private fun ayar() = listOfNotNull<Pair<String, () -> Unit>>(
+        if (Kisayol.gorunur(a, "yol")) "Ana ekrana ekle" to { Kisayol.bolum(a, "yol"); Unit } else null,
         "Bahçe ayarları" to { Avlu.ac(a, "bahceAyar") },
         "Sayfayı düzenle" to { Avlu.ac(a, "duzen") },
         "Bildirimler (günde en çok üç)" to { a.startActivity(Intent(a, SettingsActivity::class.java).putExtra(SettingsActivity.PAGE, "bildirim")) },

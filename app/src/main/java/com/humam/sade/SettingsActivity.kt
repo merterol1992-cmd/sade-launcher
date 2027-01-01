@@ -326,6 +326,8 @@ class SettingsActivity : PageActivity() {
         if (Koruma.acik) navRowAction(Vicdan.ad(), if (Vicdan.acik) Vicdan.durum() else "Zorlanırsan silme: 1 ya da 7 gün haklar 2 katı") { Vicdan.sor(this) { recreate() } }
         navRowAction("Koruma ve ana ekran", Koruma.durum()) { Koruma.ayar(this) { recreate() } }
 
+        if (!Perms.isDefaultHome(this)) navRowAction("Ana ekranına ekle", "Ahiret Yolum, Kur'an, Görevler, Pano: simge ya da widget") { Kisayol.ekle(this) }
+
         // dört grup; başlığa dokununca açılır. Açık bırakılanlar hatırlanır.
         hubGroup("gun", "Günlük", "Namaz, Ahiret Yolum, okuma, bildirimler") {
             navRow("Namaz", "Vakitler, hatırlatma, kaza", "prayer")
@@ -373,8 +375,6 @@ class SettingsActivity : PageActivity() {
             navRowAction("Bekleme ekranını dene", "Nasıl çalıştığını yarım dakikada gör") { DeneActivity.open(this) }
             navRowAction("Yenilikler ve kısa anket", if (Db.flag("anketGitti")) "Cevabın gitti, teşekkürler" else "Son güncellemede ne değişti, beş kısa soru") { startActivity(Intent(this, YeniActivity::class.java)) }
             navRowAction("Puan ver", "Play Store sayfası; bir dakikan yeter") { Puan.sayfa(this) }
-            navRowAction("Widget ekle", "Kendi ana ekranına kutu: Ahiret Yolum, Görevler, Pano, Kur'an, süre") { Widgetler.ekle(this) }
-            navRowAction("Kısayol ekle", "Ahiret Yolum, Kur'an, Görevler, Pano ya da kartlar ayrı simge olsun") { Kisayol.ekle(this) }
             navRowAction("Hata bildir · öneri", "E-posta ya da WhatsApp") { Feedback.send(this) }
             navRow("Yedekleme", Backup.lastText(), "backup")
             setupSub = navRow("Kurulum ve izinler", "", "setup")

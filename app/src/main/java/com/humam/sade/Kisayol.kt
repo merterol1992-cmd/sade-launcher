@@ -21,6 +21,29 @@ object Kisayol {
     /** Dil ya da sürüm değişince yeniden yazılır */
     fun kur(ctx: Context) { val iz = "2${Dil.kod}"; if (Db.flagStr("kisayolIz") == iz) return
         runCatching { ctx.getSystemService(ShortcutManager::class.java).dynamicShortcuts = LISTE.take(4).map { bilgi(ctx, it) }; Db.setFlagStr("kisayolIz", iz) } }
-    fun ekle(a: Activity) = a.choose("Hangisi ana ekranında dursun?", LISTE.map { it.ad }) { i -> val m = a.getSystemService(ShortcutManager::class.java)
-        if (m == null || !m.isRequestPinShortcutSupported || !runCatching { m.requestPinShortcut(bilgi(a, LISTE[i]), null) }.getOrDefault(false)) a.toast("Uygulama simgesine basılı tut, bölümü ana ekrana sürükle") }
+    // ---- ana ekrana ekleme: yalnız ana ekranı başka olana; eklenen bir daha önerilmez
+    private fun sm(ctx: Context) = ctx.getSystemService(ShortcutManager::class.java)
+    fun eklenen(ctx: Context): Set<String> = runCatching { sm(ctx).pinnedShortcuts.filter { it.isEnabled }.map { it.id }.toSet() }.getOrDefault(emptySet())
+    fun gorunur(ctx: Context, id: String): Boolean = !Perms.isDefaultHome(ctx) && id !in eklenen(ctx)
+    private fun panoBilgi(ctx: Context, b: Board) = ShortcutInfo.Builder(ctx, "pano_${b.id}").setShortLabel(b.name.ifBlank { Dil.t("Pano") }).setIcon(ikon(ctx, R.drawable.ic_pano))
+        .setIntent(niyet(ctx, MainActivity.P_PANO).putExtra(MainActivity.EXTRA_SEC, "pano:${b.id}")).build()
+    private fun iste(a: Activity, s: ShortcutInfo) {
+        if (sm(a)?.isRequestPinShortcutSupported != true || !runCatching { sm(a).requestPinShortcut(s, null) }.getOrDefault(false)) { a.toast("Uygulama simgesine basılı tut, bölümü ana ekrana sürükle"); return }
+        oldu(a) { s.id in eklenen(a) } }
+    fun bolum(a: Activity, id: String) = LISTE.firstOrNull { it.id == id }?.let { iste(a, bilgi(a, it)) }
+    fun pano(a: Activity, b: Board) = iste(a, panoBilgi(a, b))
+    /** Telefon ekleme penceresini açmadıysa ve simge de gelmediyse izin kapalıdır: söyler, ayarını açar */
+    fun oldu(a: Activity, eklendi: () -> Boolean) { android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        if (a.isFinishing || !a.hasWindowFocus() || eklendi()) return@postDelayed
+        Pencere(a).setTitle("Telefon eklemeye izin vermedi").setMessage(if (Perms.isXiaomi()) "Açılan sayfada \"Ana ekran kısayolları\" iznini aç, sonra yeniden ekle." else "Açılan sayfada ana ekrana ekleme izni varsa aç. Yoksa uygulama simgesine basılı tutup bölümü ana ekrana sürükle.")
+            .setNegativeButton("Sonra", null).setPositiveButton("Ayarı aç") { _, _ -> Perms.kisayolIzni(a) }.show() }, 1800) }
+    /** Ayarlar'daki tek kapı: eklenmemiş bölümler ve widget */
+    fun ekle(a: Activity) { val e = eklenen(a); val l = LISTE.filter { it.id !in e }
+        a.choose("Ana ekranına ne ekleyelim?\nDokununca doğrudan açılır.", l.map { it.ad } + "Widget…") { i -> if (i == l.size) Widgetler.ekle(a) else iste(a, bilgi(a, l[i])) } }
+    /** Sayfalardaki tek satır; ekliyse ya da ana ekran bizsek null */
+    fun satir(a: Activity, id: String): android.view.View? = if (!gorunur(a, id)) null else a.label("Ana ekrana ekle  ›", 14f, Look.gray).apply { gravity = android.view.Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setOnClickListener { a.buzz(); bolum(a, id) } }
+    /** Adı değişen panonun simgesi de değişir, silinen panonunki "silinmiş" der */
+    fun tazele(ctx: Context) { runCatching { val l = sm(ctx).pinnedShortcuts.filter { it.id.startsWith("pano_") && it.isEnabled }; if (l.isEmpty()) return; Boards.load(ctx)
+        for (s in l) { val b = Boards.list.firstOrNull { "pano_${it.id}" == s.id }
+            if (b == null) sm(ctx).disableShortcuts(listOf(s.id), Dil.t("Bu pano silinmiş")) else panoBilgi(ctx, b).let { y -> if (y.shortLabel.toString() != s.shortLabel.toString()) sm(ctx).updateShortcuts(listOf(y)) } } } }
 }

@@ -173,6 +173,7 @@ class YolPage(private val a: Activity) : YolSayfa {
         val simple = Db.simpleUi
         val acts = listOfNotNull<Pair<String, () -> Unit>>(
             if (!Avlu.acik && a is MainActivity) "Yol ve bahçe görünümüne geç" to { Db.setFlag("yolKlasik", false); a.recreate() } else null,
+            if (Kisayol.gorunur(a, "yol")) "Ana ekrana ekle" to { Kisayol.bolum(a, "yol"); Unit } else null,
             "Rapor" to { openRapor() },
             "Hikâyem" to { StoryActivity.open(a) },
             "Muhasebe" to { a.startActivity(Intent(a, MuhasebeActivity::class.java)) },

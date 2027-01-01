@@ -290,6 +290,8 @@ object Perms {
         else openAppInfo(a)
     }
 
+    fun kisayolIzni(a: Activity) = if (isXiaomi()) openMiuiPerms(a) else openAppInfo(a)
+
     private fun openMiuiPerms(a: Activity) {
         val ok = tryStart(a,
             Intent("miui.intent.action.APP_PERM_EDITOR")

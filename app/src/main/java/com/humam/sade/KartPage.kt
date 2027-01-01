@@ -113,6 +113,7 @@ class KartPage(private val a: Activity) {
             }
         }
             }), KART_NAMES, emptySet()) { refresh() }
+        Kisayol.satir(a, "kart")?.let { col.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(10) }) }
     }
 
     private fun hero(): View {

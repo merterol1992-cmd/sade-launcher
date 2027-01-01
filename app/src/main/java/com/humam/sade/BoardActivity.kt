@@ -724,6 +724,7 @@ class BoardEditor(
             if (embedded && Boards.list.size > 1) satir("sirala", "Panoların sırası", "${Boards.list.size} pano") { siraSayfasi() }
             satir("text", "Adını değiştir", board.name) { rename() }
             satir("plus", "Yeni pano") { newBoard() }
+            if (Kisayol.gorunur(a, "pano_${board.id}")) satir("plus", "Ana ekrana ekle", "bu pano ayrı simge olur") { Boards.save(); Kisayol.pano(a, board) }
             baslik("Silme")
             satir("erase", "Temizle", "çizim, not, resim") { a.choose("Ne temizlensin?", listOf("Çizimler", "Notlar", "Resimler", "Hepsi")) { w2 ->
                 canvasView.snapshot()

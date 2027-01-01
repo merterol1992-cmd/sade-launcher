@@ -157,5 +157,6 @@ object Widgetler {
         android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { val m = AppWidgetManager.getInstance(c) ?: return@runCatching
             for (k in LISTE.flatMap { listOf(it.kucuk, it.sayfa) }) { val ids = m.getAppWidgetIds(ComponentName(c, k)); if (ids.isNotEmpty()) k.getDeclaredConstructor().newInstance().guncelle(c, m, ids) } } } }
     fun ekle(a: android.app.Activity) = a.choose("Hangi kutu?", LISTE.map { it.ad }) { i -> a.choose("Ne boyda?\nEkledikten sonra basılı tutup kenarından çekerek de büyütebilirsin.", listOf("Küçük", "Tam sayfa")) { b -> val m = AppWidgetManager.getInstance(a)
-        if (m == null || !m.isRequestPinAppWidgetSupported || !m.requestPinAppWidget(ComponentName(a, if (b == 0) LISTE[i].kucuk else LISTE[i].sayfa), null, null)) a.toast("Ana ekranında boş yere basılı tut › Widget › Sadece Telefon") } }
+        val k = ComponentName(a, if (b == 0) LISTE[i].kucuk else LISTE[i].sayfa); val once = runCatching { m.getAppWidgetIds(k).size }.getOrDefault(0)
+        if (m == null || !m.isRequestPinAppWidgetSupported || !m.requestPinAppWidget(k, null, null)) a.toast("Ana ekranında boş yere basılı tut › Widget › Sadece Telefon") else Kisayol.oldu(a) { m.getAppWidgetIds(k).size > once } } }
 }

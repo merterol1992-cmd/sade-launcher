@@ -553,7 +553,7 @@ class MainActivity : BaseActivity() {
         boardEditors.forEach { it.dismissPopups() }
         handler.removeCallbacks(ticker)
         NotifService.onChange = null
-        Widgetler.yenile(this)
+        Widgetler.yenile(this); Kisayol.tazele(applicationContext)
         super.onPause()
     }
 

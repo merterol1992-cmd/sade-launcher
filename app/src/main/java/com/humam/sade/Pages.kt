@@ -172,7 +172,7 @@ class TasksPage(private val a: Activity) {
         list.addView(a.label(if (n > 0) "Yapılanlar · bu hafta $n  ›" else "Yapılanlar  ›", 15f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setPadding(0, a.dp(12), 0, a.dp(4)); setOnClickListener { a.buzz(); a.startActivity(Intent(a, YapilanActivity::class.java).putExtra("grup", grup)) } }) }
 
     private fun gorunumSatir() = list.addView(a.label(if (sekmeli) "Görünüm: sekmeler  ›" else "Görünüm: kartlar  ›", 14f, Look.gray).apply { gravity = Gravity.CENTER_VERTICAL; minHeight = a.dp(48); setOnClickListener { a.buzz()
-        a.choose("Görevler nasıl görünsün?", listOf("Sekmeler: özette hepsi, gruba dokununca yalnız o", "Kartlar: bütün gruplar tek sayfada")) { w -> Db.setFlag("tgKart", w == 1); refresh() } } })
+        a.choose("Görevler nasıl görünsün?", listOf("Sekmeler: özette hepsi, gruba dokununca yalnız o", "Kartlar: bütün gruplar tek sayfada")) { w -> Db.setFlag("tgKart", w == 1); refresh() } } }).also { Kisayol.satir(a, "gorev")?.let { list.addView(it) } }
 
     fun refresh() {
         Goals.load(a); Goals.uyandir()

@@ -743,6 +743,16 @@ class EkranTest : DbTestBase() {
             s.onAccessibilityEvent(e); Db.setSessionLeft(p, System.currentTimeMillis() - 10 * 60_000L); m("afterRoot", String::class.java, String::class.java).invoke(s, p, null); assertTrue("uzun çıkış", Db.sessionGone(p))
         } finally { Db.endOnLeave = eski; Db.setSession(p, now - 2, now - 1); Db.setSessionLeft(p, 0L); idle(1000) } }
 
+    /** Ana ekrana ekleme: yalnız ana ekranı başka olana; eklenen bir daha önerilmez; pano simgesi kendi panosunu açar */
+    @Test fun anaEkranaEkle() { prepare(); Boards.load(ctx); val el = Boards.list.toList(); val sd = Db.flag("setupDone"); val sm = ctx.getSystemService(android.content.pm.ShortcutManager::class.java); org.robolectric.Shadows.shadowOf(sm).setIsRequestPinShortcutSupported(true)
+        try { Db.setFlag("setupDone", true); Db.setFlag("tourSeen", true); Db.setFlag("hub_yardim", true); val a = Robolectric.buildActivity(SettingsActivity::class.java).setup().get(); idle(300); shot(a, "ekle_ayar"); assertTrue(findText(a.window.decorView, "Ana ekranına ekle") != null); assertTrue(findText(a.window.decorView, "Kısayol ekle") == null)
+            assertTrue(Kisayol.gorunur(a, "yol")); assertTrue(Kisayol.satir(a, "gorev") != null); Kisayol.bolum(a, "gorev"); idle(300); assertTrue("${Kisayol.eklenen(a)}", "gorev" in Kisayol.eklenen(a)); assertFalse("eklenince yazmaz", Kisayol.gorunur(a, "gorev")); assertTrue(Kisayol.satir(a, "gorev") == null)
+            val b = Board(88L, "Dernek"); Boards.list.add(b); Boards.save(); Kisayol.pano(a, b); idle(300); assertTrue("pano_88" in Kisayol.eklenen(a)); val s = sm.pinnedShortcuts.first { it.id == "pano_88" }; assertEquals("Dernek", s.shortLabel.toString()); assertEquals("pano:88", s.intent!!.getStringExtra(MainActivity.EXTRA_SEC))
+            b.name = "Okul"; Kisayol.tazele(a); assertEquals("Okul", sm.pinnedShortcuts.first { it.id == "pano_88" }.shortLabel.toString())
+            val c = Robolectric.buildActivity(MainActivity::class.java, s.intent).setup(); idle(1500); fun al(n: String) = MainActivity::class.java.getDeclaredField(n).apply { isAccessible = true }.get(c.get())
+            val sl = (al("slots") as List<*>)[(al("pager") as Pager).page]!!; fun g(n: String) = sl.javaClass.getDeclaredField(n).apply { isAccessible = true }.getInt(sl); assertEquals(MainActivity.P_PANO, g("kind")); assertEquals("kendi panosu", Boards.list.indexOfFirst { it.id == 88L }, g("board")); shot(c.get(), "ekle_pano"); c.pause().stop().destroy()
+        } finally { Boards.list.clear(); Boards.list.addAll(el); Boards.save(); Db.setFlag("setupDone", sd); SetupActivity.active = false } }
+
     /** Müzik serbest; kendi koyduğu kural haftada iki kez bugünlük durur; ana ekran satırı günde bir kez; Planım'da mod */
     @Test fun rahatlik() { prepare(); val yt = "com.google.android.apps.youtube.music"; val p = "com.ornek.app"; val sd = Db.flag("setupDone"); val plan = Db.flagStr("smartPlan"); try {
         assertTrue(Auto.muzik(yt) && !Auto.muzik("com.google.android.youtube")); assertFalse(Reels.watched(yt)); assertTrue(Reels.watched("com.google.android.youtube")); assertEquals(Auto.NONE, Auto.kindOf(yt)); assertTrue(Policy.decide(ctx, yt) is Policy.Decision.Allow)

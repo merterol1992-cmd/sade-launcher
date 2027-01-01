@@ -943,8 +943,9 @@ class QuranText(private val a: Activity, private val toPdf: () -> Unit) {
     }
 
     private fun menu() {
-        val opts = listOf("Ayraç (Kur'an / meal hatmi)", "Sureler", "Cüze git", "Sayfaya git", "Ara", "Görünüm ve zemin", "Yazı büyüklüğü", "Favoriler", "PDF mushaf görünümü", "Bilgi")
+        val opts = listOf("Ayraç (Kur'an / meal hatmi)", "Sureler", "Cüze git", "Sayfaya git", "Ara", "Görünüm ve zemin", "Yazı büyüklüğü", "Favoriler", "PDF mushaf görünümü", "Bilgi") + listOfNotNull("Ana ekrana ekle".takeIf { Kisayol.gorunur(a, "kuran") })
         a.choose("Kur'an-ı Kerim", opts) { w ->
+            if (w == 10) { Kisayol.bolum(a, "kuran"); return@choose }
             when (w) {
                 0 -> ayracMenu()
                 1 -> sureList()
