@@ -230,7 +230,7 @@ object Policy {
         // İş/ders istisnası: dernek hesabı, ders videosu gibi işler için mod engeli ve görev kilidi
         // "yalnızca iş/ders niyetiyle" açılmaya döner. Namaz, Uyku ve Sessizlik'te geçerli değildir
         // (Sohbet'te yalnızca video için geçerli: kürsüde video/slayt gösterebilmek için).
-        val workable = kind != Auto.NONE && a.mode.id != Db.PRAYER_MODE && !isSleep(a.mode) &&
+        val workable = kind != Auto.NONE && kind != Auto.GAME && a.mode.id != Db.PRAYER_MODE && !isSleep(a.mode) &&
             (a.mode.id != Db.SILENCE_MODE || (Db.silenceSohbet && kind == Auto.VIDEO))
         val workLeft = Db.workCap > 0 && Db.workCap - Stats.workUsedTotal(ctx) / 60_000 > 0
         // iş/ders oturumu: çıkıp 3 dk'dan uzun kalınca biter (eskiden süre bitene kadar sorulmadan açılıyordu)

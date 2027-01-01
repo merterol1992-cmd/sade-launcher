@@ -141,16 +141,16 @@ open class AnaWidget @JvmOverloads constructor(w: Int = 150, h: Int = 100) : Kut
 }
 
 // telefonun widget listesinde hazır "tam sayfa" girişleri
-class YolSayfa : YolWidget(330, 560)
-class GorevSayfa : GorevWidget(330, 560)
-class PanoSayfa : PanoWidget(330, 560)
-class KuranSayfa : KuranWidget(330, 560)
-class AnaSayfa : AnaWidget(330, 560)
+class YolTam : YolWidget(330, 560)
+class GorevTam : GorevWidget(330, 560)
+class PanoTam : PanoWidget(330, 560)
+class KuranTam : KuranWidget(330, 560)
+class AnaTam : AnaWidget(330, 560)
 
 object Widgetler {
     class W(val ad: String, val kucuk: Class<out Kutu>, val sayfa: Class<out Kutu>)
-    val LISTE = listOf(W("Ahiret Yolum · bahçe ve namaz vakti", YolWidget::class.java, YolSayfa::class.java), W("Görevler · bugünün işleri", GorevWidget::class.java, GorevSayfa::class.java), W("Pano · son panon", PanoWidget::class.java, PanoSayfa::class.java),
-        W("Kur'an · kaldığın yer", KuranWidget::class.java, KuranSayfa::class.java), W("Süre · bugün telefonda", AnaWidget::class.java, AnaSayfa::class.java))
+    val LISTE = listOf(W("Ahiret Yolum · bahçe ve namaz vakti", YolWidget::class.java, YolTam::class.java), W("Görevler · bugünün işleri", GorevWidget::class.java, GorevTam::class.java), W("Pano · son panon", PanoWidget::class.java, PanoTam::class.java),
+        W("Kur'an · kaldığın yer", KuranWidget::class.java, KuranTam::class.java), W("Süre · bugün telefonda", AnaWidget::class.java, AnaTam::class.java))
     /** Ana ekranda duranlar tazelenir (uygulamadan çıkarken) */
     fun yenile(ctx: Context) { val c = ctx.applicationContext
         android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { val m = AppWidgetManager.getInstance(c) ?: return@runCatching

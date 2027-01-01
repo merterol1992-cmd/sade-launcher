@@ -147,23 +147,23 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/kuran_widget" />
         </receiver>
-        <receiver android:name=".YolSayfa" android:exported="false" android:label="@string/yol_sayfa_ad">
+        <receiver android:name=".YolTam" android:exported="false" android:label="@string/yol_sayfa_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/yol_sayfa" />
         </receiver>
-        <receiver android:name=".GorevSayfa" android:exported="false" android:label="@string/gorev_sayfa_ad">
+        <receiver android:name=".GorevTam" android:exported="false" android:label="@string/gorev_sayfa_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/gorev_sayfa" />
         </receiver>
-        <receiver android:name=".PanoSayfa" android:exported="false" android:label="@string/pano_sayfa_ad">
+        <receiver android:name=".PanoTam" android:exported="false" android:label="@string/pano_sayfa_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/pano_sayfa" />
         </receiver>
-        <receiver android:name=".KuranSayfa" android:exported="false" android:label="@string/kuran_sayfa_ad">
+        <receiver android:name=".KuranTam" android:exported="false" android:label="@string/kuran_sayfa_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/kuran_sayfa" />
         </receiver>
-        <receiver android:name=".AnaSayfa" android:exported="false" android:label="@string/ana_sayfa_ad">
+        <receiver android:name=".AnaTam" android:exported="false" android:label="@string/ana_sayfa_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/ana_sayfa" />
         </receiver>

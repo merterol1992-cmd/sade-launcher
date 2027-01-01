@@ -296,7 +296,7 @@ class GateActivity : BaseActivity() {
             main.addView(label(Kapi.nightGateText(pkg), 15f, Look.accent).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(10), 0, 0); setLineSpacing(0f, 1.15f) })
         (over ?: if (workOnly) "" else null)?.let {
             val t = if (workOnly) (intent.getStringExtra(F_REASON) ?: "Bugünkü ${Auto.kindName(Auto.kindOf(pkg)).lowercase(java.util.Locale("tr"))} hakkın doldu.") + " Yalnızca iş ya da ders için."
-                else (intent.getStringExtra(F_REASON) ?: "") + " Gerekiyorsa bekleyip niyetini seç."
+                else (intent.getStringExtra(F_REASON) ?: "") + (if (kind == Auto.GAME) "" else " Gerekiyorsa bekleyip niyetini seç.")
             main.addView(label(t.trim(), 14f, Look.accent).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(8), 0, 0); setLineSpacing(0f, 1.15f) })
             if (workOnly) kilitliIsler(main, intent.getStringExtra(F_REASON))
         }
@@ -383,16 +383,19 @@ class GateActivity : BaseActivity() {
             dur.addView(v, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP).apply { bottomMargin = dp(if (tight) 8 else 14) })
         }
 
-        if (Db.featIntent || workOnly || over != null) {
+        // oyun oyun için açılır: "mesaj mı, iş mi, ders mi" diye sorulmaz, doğrudan süre. Hak dolduysa tek yol 33 zikir.
+        val oyun = kind == Auto.GAME && !workOnly
+        if (Db.featIntent && oyun && over == null) choice = 3
+        if (if (oyun) over != null else Db.featIntent || workOnly || over != null) {
             val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             for (r in 0 until 2) {
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 for (c in 0 until 2) {
-                    val idx = r * 2 + c
+                    val idx = r * 2 + c; if (oyun && idx != 3) continue
                     // odak saatinde ya da hak doluyken boş vakit bedelsiz değil: önce 33 zikir (günde en çok 3)
                     val paid = idx == 3 && over != null
                     val earnLeft = 3 - Db.logDay(Db.today()).optInt("earn")
-                    val b = label(if (paid) (if (earnLeft > 0) "Boş vakit · önce 33 zikir" else "Boş vakit · bugünlük bitti") else if (idx == 1 && Medya.on) "İş · içerik" else INTENTS[idx], if (paid) 13f else 16f).apply {
+                    val b = label(if (paid) (if (earnLeft > 0) (if (oyun) "Önce 33 zikir, sonra oyun" else "Boş vakit · önce 33 zikir") else if (oyun) "Oyun bugünlük bitti" else "Boş vakit · bugünlük bitti") else if (idx == 1 && Medya.on) "İş · içerik" else INTENTS[idx], if (paid) 13f else 16f).apply {
                         gravity = android.view.Gravity.CENTER
                         setPadding(dp(6), 0, dp(6), 0)
                         if (workOnly && !isWorkIntent(idx)) alpha = 0.4f
@@ -414,7 +417,7 @@ class GateActivity : BaseActivity() {
                 }
                 grid.addView(row)
             }
-            niyet.addView(label("Ne için açıyorsun?", 24f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER; setPadding(0, 0, 0, dp(18)) })
+            niyet.addView(label(if (oyun) "Biraz daha mı?" else "Ne için açıyorsun?", 24f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER; setPadding(0, 0, 0, dp(18)) })
             niyet.addView(grid, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP))
             if (Db.featYol && Yol.flag("gateBenna", true)) {
                 bosHint = label("Önce bir sayfa Kur'an ya da biraz zikir?  ›", 14f, Look.accent).apply {
@@ -431,7 +434,7 @@ class GateActivity : BaseActivity() {
             }
         }
 
-        sure.addView(label("Ne kadar?", 24f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER; setPadding(0, 0, 0, dp(18)) }, 0)
+        sure.addView(label(if (oyun) "Ne kadar oynayacaksın?" else "Ne kadar?", 24f).apply { typeface = Look.thin; gravity = android.view.Gravity.CENTER; setPadding(0, 0, 0, dp(18)) }, 0)
         val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         for (min in intArrayOf(2, 5, 15)) {
             val b = label("$min dk", 20f, Look.dim).apply {
@@ -1035,7 +1038,9 @@ class GateActivity : BaseActivity() {
                 "Bir bildirim mi çekti seni? Önce ona bak, sonra çık.",
                 "El alışkanlıkla mı uzandı? Fark ettin; bu bile bir kazanç.",
                 "İş için mi açıyorsun? O zaman iş bitince çık; söz mü?")
-            val mine = own.indices.filter { tr and (1 shl it) != 0 }
+            // oyuna "iş için mi", tarayıcıya "biriyle konuşmak mı" diye sorulmaz
+            val olur = when (Auto.reportKind(pkg)) { Auto.GAME -> setOf(0, 1, 4); Auto.SOCIAL, Auto.COMM -> setOf(0, 1, 2, 3, 4, 5); Auto.AI -> setOf(2, 4, 5); else -> setOf(0, 1, 4, 5) }
+            val mine = own.indices.filter { it in olur && tr and (1 shl it) != 0 }
             return if (mine.isNotEmpty() && Math.random() < 0.3) own[mine.random()] else Nasihat.pick(ctx, pkg, null, false, wait = true)
         }
 

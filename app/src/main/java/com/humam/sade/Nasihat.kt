@@ -38,7 +38,7 @@ object Hitap {
  * Kısa video/kaydırma dili yalnız kısa videosu olan uygulamalarda kullanılır.
  */
 object Nasihat {
-    enum class T { DURUM, AKILLI, ZAMAN, AYET, HADIS, AHIRET, SEVGI, SORU, TEBESSUM, BENNA }
+    enum class T { TUR, DURUM, AKILLI, ZAMAN, AYET, HADIS, AHIRET, SEVGI, SORU, TEBESSUM, BENNA }
 
     // ---------------------------------------------------------------- sabit havuzlar
 
@@ -135,6 +135,57 @@ object Nasihat {
         "Bir hikâye daha izlersen ne olacak? Spoiler: hiçbir şey."
     )
 
+    /** Türe göre sözler: oyuna "kaydırma", tarayıcıya "akış" denmez */
+    val OYUN = listOf(
+        "Oyun dinlendirir, uzayınca yorar. Kaç dakika oynayacağını şimdi söyle.",
+        "\u201cBu bölümü geçeyim, bırakırım.\u201d Sonraki bölüm de aynı cümleyi bekliyor.",
+        "Oyunda kaybedince tekrar denersin. Vaktin tekrar hakkı yok.",
+        "Oyundaki karakterin seviye atladı. Sen bugün nerede seviye atladın?",
+        "Oyun biter, puan silinir; yapılan iyilik silinmez.",
+        "Oynamak ayıp değil. Oyunun seni oynatması ayrı mesele.",
+        "Günlük ödül seni değil, açılış sayını seviyor.",
+        "Namaz vakti yakınsa oyun beklesin; kayıt yerinde durur.",
+        "Yanında biri varsa onunla oyna. En iyi oyun yüz yüze olanı.",
+        "Hava güzelse top dışarıda da yuvarlanıyor.",
+        "Yenilince \u201cbir el daha\u201d, yenince \u201cbir el daha\u201d. Çıkış kapısını baştan seç.",
+        "Bugünkü işlerin bittiyse iyi eğlenceler. Bitmediyse önce onlar."
+    )
+
+    val VIDEO = listOf(
+        "Ne izleyeceğini biliyorsan izle, çık. Bilmiyorsan o seçer.",
+        "Sıradaki video kendiliğinden başlar. Durmak ise sana kalmış.",
+        "Açmadan önce aradığın şeyin adını içinden söyle.",
+        "İzlediğin akılda kalsın istiyorsan bir tane izle, üstüne düşün.",
+        "Bir ders videosu mu, bir \u201cönerilen\u201d mi? İkisi aynı kapıdan giriyor."
+    )
+
+    val SOSYAL = listOf(
+        "Kime bakacaktın? Ona bak, çık.",
+        "Başkasının en güzel anını, kendi sıradan anınla kıyaslama.",
+        "Merak ettiğin biri varsa ara. Sesi, gönderisinden güzeldir.",
+        "Paylaşacağın şey hayırsa paylaş; sonra bekleyip beğeni sayma.",
+        "Kimse bir şey kaçırmadı. Sen de kaçırmazsın."
+    )
+
+    val YZ = listOf(
+        "Sorunu önce bir cümleyle yaz. Yarısı o anda çözülür.",
+        "Cevabı alınca kontrol et; kendinden emin konuşur, yanılabilir.",
+        "Önce kendin beş dakika düşün. Sonra sor; cevap daha çok işine yarar.",
+        "Dert ortağı insandır. Bunu bir soru için aç, sonra bir dosta uğra."
+    )
+
+    val TARAYICI = listOf(
+        "Ne arıyorsan onu ara, bulunca çık.",
+        "Bir şey aramaya girip başka bir şey okurken bulma kendini.",
+        "Aradığın şey neydi? Açılınca unutma."
+    )
+
+    val MESAJ = listOf(
+        "Kime yazacaktın? Yaz, çık.",
+        "Uzun yazışma yerine kısa bir telefon bazen daha iyidir.",
+        "Cevap hemen gelmeyebilir. Beklerken telefonu elinde tutma."
+    )
+
     val TEBESSUM_KISA = listOf(
         "Kısa videonun kısası olmaz. 3 dakikalık diye girip 40 dakika çıkanlar derneği kuruldu.",
         "Bir video daha… Bunu en son kim söyleyip sözünde durdu? Kimse.",
@@ -180,9 +231,20 @@ object Nasihat {
         "Ben de olsam böyle yapardım."
     )
 
+    private val AKIS = setOf(Auto.SOCIAL, Auto.VIDEO)
+    /** Yalnız bazı türlerde anlamı olan genel sözler: başı → söylenebileceği türler. Burada olmayan her yerde söylenir. */
+    private val YALNIZ = mapOf(
+        "Algoritma senin" to AKIS, "Akış bitmez" to AKIS, "Bir hikâye daha" to setOf(Auto.SOCIAL), "\u201cSon bir tane" to AKIS,
+        "Burada beş dakika" to AKIS + Auto.GAME, "Bildirimler seni" to setOf(Auto.SOCIAL, Auto.COMM), "Sen buradan çıkınca" to setOf(Auto.SOCIAL),
+        "Kabirde" to AKIS, "Mümin erkeklere söyle" to AKIS + Auto.BROWSER, "Bir sayfa Kur'an yaklaşık" to AKIS,
+        "Gerçekten işin var" to AKIS + Auto.BROWSER + Auto.COMM + Auto.NONE, "Canın mı sıkıldı, işin" to AKIS + Auto.BROWSER + Auto.NONE,
+        "Açtıktan sonra" to AKIS + Auto.BROWSER + Auto.AI + Auto.NONE, "Parmakların yoruldu" to AKIS + Auto.GAME + Auto.COMM)
+    internal fun uyar(s: String, tur: Int): Boolean = YALNIZ.entries.firstOrNull { s.startsWith(it.key) }?.let { tur in it.value } ?: true
+    internal fun turSoz(tur: Int): List<String> = when (tur) { Auto.GAME -> OYUN; Auto.VIDEO -> VIDEO; Auto.SOCIAL -> SOSYAL; Auto.AI -> YZ; Auto.BROWSER -> TARAYICI; Auto.COMM -> MESAJ; else -> emptyList() }
+
     // ---------------------------------------------------------------- durum (engelin sebebine göre)
 
-    private fun durum(reason: String?, tasks: Boolean, short: Boolean, name: String): List<String> {
+    private fun durum(reason: String?, tasks: Boolean, short: Boolean, name: String, oyun: Boolean = false): List<String> {
         val m = runCatching { Policy.current().mode }.getOrNull()
         val r = reason ?: ""
         return when {
@@ -206,6 +268,8 @@ object Nasihat {
             m != null && m.id == Db.SILENCE_MODE -> listOf(
                 "Sessizlik zamanı. Bu birkaç saat sana ait; kimse seni çekmesin.",
                 "Şu an kalbin dinlensin. Ekran sonra da orada.")
+            oyun && r.contains("hakkın doldu") -> listOf("Oyun bugünlük bitti. Son el hep yarına kalsın.", "Hakkını kullandın; geri kalan vakit artık senin.", "Az olsun, öz olsun. Yarın görüşürüz{,h}.")
+            oyun -> listOf("{h}önce iş, sonra oyun. Sırası gelince daha keyifli olur.", "Oyun kaçmıyor; kaldığın yer kayıtlı.", "Şu an odak zamanı. Serbest vaktin var, onu bekleyelim.", "Az sonra gelecek serbest saat, şimdi çalınan dakikadan tatlıdır.")
             r.contains("hakkın doldu") -> listOf(
                 "Bugünlük bu kadar. Yarın yine buradayız.",
                 "Hakkını kullandın; geri kalan vakit artık senin.",
@@ -245,7 +309,7 @@ object Nasihat {
             val tries = if (pkg != null) Db.logDay(Db.today()).optInt("blk:$pkg") else 0
             val dist = (Stats.distractToday(ctx) / 60_000).toInt()
             val avg = wkAvg(ctx)
-            if (pkg != null && opens >= 5) out += "$name: bugün $opens. açılış. Her açış, yarım kalan bir iş demek."
+            if (pkg != null && opens >= 5) out += if (Auto.reportKind(pkg) == Auto.GAME) "$name: bugün $opens. açılış. Bölüm bitiyor, oyun bitmiyor." else "$name: bugün $opens. açılış. Her açış, yarım kalan bir iş demek."
             if (wait && tries >= 2) out += "Bugün bu kapıya $tries. gelişin{,h}. Kapı hep aynı kapı."
             if (pkg != null && appMin >= 10) out += "$name: bugün ${Usage.fmt(appMin * 60_000L)}. Bir o kadar daha mı?"
             if (dist >= 20 && avg > 0) out += if (dist > avg) "Bugün dikkat dağıtan uygulamalarda $dist dk. Haftalık ortalaman $avg dk; bugün üstündesin."
@@ -277,7 +341,7 @@ object Nasihat {
      */
     fun pick(ctx: Context, pkg: String?, reason: String?, tasks: Boolean, wait: Boolean, soru: Boolean = true): String {
         val name = pkg?.let { runCatching { Apps.labelOf(ctx, it) }.getOrNull() } ?: "Bu uygulama"
-        val short = pkg != null && Reels.watched(pkg)
+        val tur = pkg?.let { Auto.reportKind(it) } ?: Auto.NONE; val short = pkg != null && tur != Auto.GAME && Reels.watched(pkg)
         val m = runCatching { Policy.current().mode }.getOrNull()
         val prayer = m != null && m.id == Db.PRAYER_MODE
         val sleep = m != null && Policy.isSleep(m)
@@ -286,7 +350,8 @@ object Nasihat {
         if (Math.random() < 0.15) Smart.myWhy().takeIf { it.isNotEmpty() }?.let { return "Kendi sözün: \u201c$it\u201d" }
 
         val pools = linkedMapOf<T, List<String>>(
-            T.DURUM to (if (wait) emptyList() else durum(reason, tasks, short, name)),
+            T.TUR to (if (prayer || sleep) emptyList() else turSoz(tur)),
+            T.DURUM to (if (wait) emptyList() else durum(reason, tasks, short, name, tur == Auto.GAME)),
             T.AKILLI to akilli(ctx, pkg, name, wait),
             T.ZAMAN to zaman(ctx),
             T.AYET to AYET, T.HADIS to HADIS, T.AHIRET to AHIRET, T.SEVGI to SEVGI,
@@ -294,9 +359,10 @@ object Nasihat {
             // Hasan el-Bennâ'nın On Tavsiyesi (Ahiret Yolum açıksa ve ayarda kapatılmadıysa)
             T.BENNA to (if (Db.featYol && Yol.flag("gateBenna", true)) Yol.BENNA.mapIndexed { i, b -> "$b\n— ${Yol.BENNA_SRC}, ${i + 1}" } else emptyList()),
             T.TEBESSUM to (if (prayer) emptyList() else TEBESSUM + (if (short) TEBESSUM_KISA else emptyList()))
-        )
+        ).mapValues { (_, l) -> l.filter { uyar(it, tur) } }
         val type: T = if (!prayer && Math.random() < 0.2) T.TEBESSUM else {
             val w = mapOf(
+                T.TUR to (if (wait) 6 else 2),
                 T.DURUM to 4, T.AKILLI to 3, T.ZAMAN to (if (sleep) 3 else 2),
                 T.AYET to (if (prayer) 4 else 2), T.HADIS to (if (prayer) 4 else 2),
                 T.AHIRET to 1, T.SEVGI to 2, T.SORU to 3, T.BENNA to 1

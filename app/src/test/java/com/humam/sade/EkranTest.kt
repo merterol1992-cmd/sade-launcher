@@ -729,6 +729,15 @@ class EkranTest : DbTestBase() {
         assertEquals(listOf(10, 5, 0, 55), listOf(Saat.minStep(7, true), Saat.minStep(7, false), Saat.minStep(55, true), Saat.minStep(0, false)))
     }
 
+    /** Oyunda iş, ders, kaydırma sorulmaz: doğrudan "ne kadar oynayacaksın"; her türün sözü kendine */
+    @Test fun oyunKapisi() { val p = "com.ornek.oyun"; val eski = Db.cfg(p).cat; val tb = Db.flagInt("trig"); try { Db.edit(p) { it.cat = Auto.GAME }; Db.setFlagInt("trig", 63)
+        val kotu = listOf("kaydır", "akış", "algoritma", "iş için", "işin mi var", "gerçekten işin", "izled", "hikâye", "video", "bir kardeşini ara")
+        repeat(400) { val t = Nasihat.pick(ctx, p, null, false, wait = true).lowercase(java.util.Locale("tr")); if (!t.contains("—")) assertTrue(t, kotu.none { it in t }) }
+        for (k in listOf(Auto.GAME, Auto.VIDEO, Auto.SOCIAL, Auto.AI, Auto.BROWSER, Auto.COMM)) assertTrue("$k", Nasihat.turSoz(k).size >= 3)
+        val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, p, null, false)).setup().get(); idle(300); shot(a, "oyun_dur"); assertTrue("iş sorusu yok", findText(a.window.decorView, "Ne için açıyorsun?") == null); a.showStage(2); idle(400); shot(a, "oyun_sure"); assertTrue(findText(a.window.decorView, "Ne kadar oynayacaksın?")!!.isShown)
+        val b = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, p, null, false, reason = "Bugünkü hakkın doldu (20 dk).", over = p)).setup().get(); idle(300); b.showStage(1); idle(400); shot(b, "oyun_doldu"); assertTrue(findText(b.window.decorView, "Önce 33 zikir, sonra oyun") != null && findText(b.window.decorView, "Dernek / okul işi") == null)
+    } finally { Db.edit(p) { it.cat = eski }; Db.setFlagInt("trig", tb) } }
+
     /** Yalnız iş/ders kipinde boş vakit süre sayfasına geçirmez; geri tuşu süreden niyete döner */
     @Test fun beklemeYalnizIs() {
         val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false, workOnly = true).putExtra("full", true)).setup().get(); idle()
@@ -820,11 +829,11 @@ class EkranTest : DbTestBase() {
             var y = 30; for ((k, h) in listOf(YolWidget() to 150, GorevWidget() to 220, KuranWidget() to 90, PanoWidget() to 170)) { val v = k.ciz(ctx).apply(a, f); f.addView(v, android.widget.FrameLayout.LayoutParams(a.dp(if (k is PanoWidget) 170 else 260), a.dp(h)).apply { leftMargin = a.dp(20); topMargin = a.dp(y) }); y += h + 14; assertTrue(k.javaClass.simpleName, texts(v).isNotBlank()) }
             idle(400); shot(a, "kutular"); 
             // tam sayfa: pano kesilmez, Kur'an sayfasının bütün ayetleri görünür, görevlerde gruplar da gelir
-            val yazili = Board(77L, "Ders").apply { bg = 3; strokes += Stroke(1, .01f, floatArrayOf(.1f, .1f, .9f, .3f, .2f, 1.7f)) }; val al = PanoWidget.alan(yazili, 150, 150); val ic = Boards.exportArea(yazili)
+            val yazili = Board(77L, "Ders").apply { bg = 3; strokes += Stroke(1, .01f, 255, floatArrayOf(.1f, .1f, .9f, .3f, .2f, 1.7f)) }; val al = PanoWidget.alan(yazili, 150, 150); val ic = Boards.exportArea(yazili)
             assertTrue("pano sığar $al $ic", al.left <= ic.left && al.right >= ic.right - .001f && al.top <= ic.top && al.bottom >= ic.bottom - .001f); assertEquals(1f, al.height() / al.width(), .01f)
             Quran.load(ctx); val mt = KuranWidget.metin(3, false).toString(); for (g in Quran.pageFirst(3)..Quran.pageLast(3)) assertTrue("ayet $g", mt.contains(Quran.ar[g]))
             val el = Boards.list.toList(); val ps = Db.flagStr("panoSon"); try { Boards.load(ctx); Boards.list.add(yazili); Db.setFlagStr("panoSon", "77")
-                for ((n, k) in listOf("yol" to YolSayfa(), "gorev" to GorevSayfa(), "pano" to PanoSayfa(), "kuran" to KuranSayfa(), "sure" to AnaSayfa())) { val f2 = android.widget.FrameLayout(a).apply { setBackgroundColor(0xFF5A6E82.toInt()) }; a.setContentView(f2); f2.addView(k.ciz(ctx).apply(a, f2), android.widget.FrameLayout.LayoutParams(a.dp(330), a.dp(560)).apply { leftMargin = a.dp(20); topMargin = a.dp(60) }); idle(300); shot(a, "sayfa_$n") }
+                for ((n, k) in listOf("yol" to YolTam(), "gorev" to GorevTam(), "pano" to PanoTam(), "kuran" to KuranTam(), "sure" to AnaTam())) { val f2 = android.widget.FrameLayout(a).apply { setBackgroundColor(0xFF5A6E82.toInt()) }; a.setContentView(f2); f2.addView(k.ciz(ctx).apply(a, f2), android.widget.FrameLayout.LayoutParams(a.dp(330), a.dp(560)).apply { leftMargin = a.dp(20); topMargin = a.dp(60) }); idle(300); shot(a, "sayfa_$n") }
             } finally { Boards.list.clear(); Boards.list.addAll(el); Db.setFlagStr("panoSon", ps) }
             a.setContentView(android.widget.ImageView(a).apply { setBackgroundColor(-16777216); setImageResource(R.drawable.acilis_beyaz) }); idle(200); shot(a, "acilis")
             Koruma.sec(Koruma.KAPILAR[0]); Koruma.ayar(a) {}; idle(300); val m = org.robolectric.shadows.ShadowDialog.getLatestDialog()!!; findText(m.window!!.decorView, "Yalnız koruma")!!.let { v -> var x: View? = v; while (x != null && !x.isClickable && x.parent !is android.widget.ListView) x = x.parent as? View; val lv = generateSequence(v.parent) { it.parent }.filterIsInstance<android.widget.ListView>().firstOrNull(); if (lv != null) lv.performItemClick(x, lv.getPositionForView(v), 0) else x!!.performClick() }; idle(300)
