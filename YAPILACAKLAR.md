@@ -94,4 +94,8 @@ Gerçek telefonda bak:
 - Tam sayfa widget'lar: pano, görevler, Kur'an sayfası, bahçe ve vakitler, süre; kenarından çekince yeniden çizilme
 - Instagram'dan kendi ana ekranına çıkınca sayaç ve çubuk hemen kalkıyor mu, dönünce kaldığı yerden sürüyor mu; son uygulamalar ekranı takılmıyor mu
 - Oyun açınca yalnız "Ne kadar oynayacaksın?" geliyor mu
-- Konuşulacak: YouTube Music (müzik serbest mi), kısıtı kaldırırken ertesi günü beklemek, gerekli ekranında sade ana ekran önerisi
+
+### 1 Ocak, dördüncü paket
+Bitti: alt menüde Planım ve orada mod değiştirme, müzik uygulamaları serbest (elle kısıtlarken sorulur), yeni kural 24 saat içinde hemen kalkar, "Bugünlük aç" (60 sn, haftada 2), ana ekran satırı günde bir kez.
+Konuşulacak: plana dönüşte bekleme, plansızken bekletme, kurulumda önerilmeyen seçimde 10 sn uyarı, ilk günlerde "yarın" denmemesi.
+Gerçek telefonda bak: Planım düğmesi; engelli uygulamada "Bugünlük aç"; YouTube Music serbest mi
