@@ -743,6 +743,18 @@ class EkranTest : DbTestBase() {
             s.onAccessibilityEvent(e); Db.setSessionLeft(p, System.currentTimeMillis() - 10 * 60_000L); m("afterRoot", String::class.java, String::class.java).invoke(s, p, null); assertTrue("uzun çıkış", Db.sessionGone(p))
         } finally { Db.endOnLeave = eski; Db.setSession(p, now - 2, now - 1); Db.setSessionLeft(p, 0L); idle(1000) } }
 
+    /** Müzik serbest; kendi koyduğu kural haftada iki kez bugünlük durur; ana ekran satırı günde bir kez; Planım'da mod */
+    @Test fun rahatlik() { prepare(); val yt = "com.google.android.apps.youtube.music"; val p = "com.ornek.app"; val sd = Db.flag("setupDone"); val plan = Db.flagStr("smartPlan"); try {
+        assertTrue(Auto.muzik(yt) && !Auto.muzik("com.google.android.youtube")); assertFalse(Reels.watched(yt)); assertTrue(Reels.watched("com.google.android.youtube")); assertEquals(Auto.NONE, Auto.kindOf(yt)); assertTrue(Policy.decide(ctx, yt) is Policy.Decision.Allow)
+        Db.setFlagStr("bgAcN", ""); Db.edit(p) { it.block = true }; assertTrue(Policy.decide(ctx, p) is Policy.Decision.Block); assertTrue(Bekleyen.bugunlukAc(p)); assertTrue(Policy.decide(ctx, p) is Policy.Decision.Allow); assertEquals(1, Bekleyen.bugunlukKalan())
+        Db.setFlagStr("bgAc_$p", "2020-01-01"); assertTrue("ertesi gün geri gelir", Policy.decide(ctx, p) is Policy.Decision.Block); assertTrue(Bekleyen.bugunlukAc(p)); assertFalse("haftada iki", Bekleyen.bugunlukAc(p))
+        Db.setFlag("setupDone", true); Db.setFlag("evSatirYok", false); Db.setFlagStr("evSatir", ""); val sz = "Ana ekranın Sadece Telefon olsun  ›"
+        val a = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.instagram.android", null, false)).setup().get(); idle(300); shot(a, "satir_bekleme"); assertTrue(findText(a.window.decorView, sz) != null)
+        val b = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.instagram.android", null, false)).setup().get(); idle(300); assertTrue("günde bir", findText(b.window.decorView, sz) == null)
+        Db.setFlagStr("evSatir", ""); val c = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false)).setup().get(); idle(300); shot(c, "satir_niyet"); assertTrue(findText(c.window.decorView, sz) != null)
+        findText(c.window.decorView, "gösterme")!!.performClick(); assertFalse(Koruma.satirSirasi(c))
+    } finally { Db.edit(p) { it.block = false }; Db.setFlagStr("bgAcN", ""); Db.setFlagStr("bgAc_$p", ""); Db.setFlag("evSatirYok", false); Db.setFlagStr("evSatir", ""); Db.setFlag("setupDone", sd); Db.setFlagStr("smartPlan", plan) } }
+
     /** Oyunda iş, ders, kaydırma sorulmaz: doğrudan "ne kadar oynayacaksın"; her türün sözü kendine */
     @Test fun oyunKapisi() { val p = "com.ornek.oyun"; val eski = Db.cfg(p).cat; val tb = Db.flagInt("trig"); try { Db.edit(p) { it.cat = Auto.GAME }; Db.setFlagInt("trig", 63)
         val kotu = listOf("kaydır", " akış", "algoritma", "iş için", "işin mi var", "gerçekten işin", "izled", "hikâye", "video", "bir kardeşini ara")

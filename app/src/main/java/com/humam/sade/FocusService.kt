@@ -273,7 +273,7 @@ class FocusService : AccessibilityService() {
                 if (b != null && now - b[1] <= 3 * 60_000L) now + maxOf(b[0], 30_000L) else now + Oturum.tFor(pkg) * 60_000L
             } else 0L
             reelN = 0; reelLast = 0L; reelHiz.clear(); reelYavas = false; reelWarnAt = 0L; reelIdx = -1; ytIn = false; ytSeen.clear(); ytSig = emptySet()
-            watchScroll(Db.featReels && Reels.watched(pkg), (Db.featReels && pkg.contains("youtube")) || pkg in Oturum.URL_BAR)
+            watchScroll(Db.featReels && Reels.watched(pkg), (Db.featReels && pkg.contains("youtube") && Reels.watched(pkg)) || pkg in Oturum.URL_BAR)
             runCatching { Koc.onSwitch(pkg) }
             Koc.onForeground(pkg)
             warnPkg = null
@@ -624,7 +624,7 @@ class FocusService : AccessibilityService() {
     /** YouTube Shorts: kaydırma bildirmediği için ekran değişimlerinde Shorts listesinin sırasına bakılır */
     private fun onYtContent(e: AccessibilityEvent) {
         val pkg = e.packageName?.toString() ?: return
-        if (pkg != current || !Db.featReels || !pkg.contains("youtube")) return
+        if (pkg != current || !Db.featReels || !pkg.contains("youtube") || !Reels.watched(pkg)) return
         val now = System.currentTimeMillis()
         if (now - ytCheckAt < 250) {
             // sık olayları birleştir: kısa süre sonra bir kez daha bak (hızlı geçişler kaçmasın)
@@ -635,7 +635,7 @@ class FocusService : AccessibilityService() {
 
     private fun ytPoll() {
         val pkg = current ?: return
-        if (!pkg.contains("youtube")) return
+        if (!pkg.contains("youtube") || !Reels.watched(pkg)) return
         val now = System.currentTimeMillis()
         ytCheckAt = now
         val root = rootInActiveWindow ?: return

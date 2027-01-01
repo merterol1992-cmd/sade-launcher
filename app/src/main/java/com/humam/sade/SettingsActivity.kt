@@ -422,12 +422,12 @@ class SettingsActivity : PageActivity() {
                 val v = opts[w].first
                 val doIt = { Db.edit(e.pkg) { it.cat = v }; Auto.placeManual(e.pkg, v); FocusService.poke(); recreate() }
                 if (Db.pinOn) withParent("${e.label} türü değişsin mi?") { doIt() }
-                else if (Auto.kindOf(e.pkg) in 1..3 && v in listOf(Auto.AI, Auto.COMM, Auto.NONE)) looseConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() } else doIt()
+                else if (Auto.kindOf(e.pkg) in 1..3 && v in listOf(Auto.AI, Auto.COMM, Auto.NONE)) looseConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() } else if (v in 1..3) Auto.muzikSor(this, e.pkg, e.label) { doIt() } else doIt()
             }
         }
         acts += "Günlük süre: ${if (c.limit > 0) "${c.limit} dk" else "yok"}" to {
             val opts = intArrayOf(0, 10, 15, 30, 45, 60, 90, 120)
-            choose("Günlük süre" + (if (c.limit > 0) "\nAzaltmak hemen, artırmak yarın başlar." else ""), opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
+            choose("Günlük süre" + (if (c.limit > 0) "\nAzaltmak hemen olur; artırmak yarın ya da bugünlük." else ""), opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
                 Bekleyen.appSureSor(this, e.pkg, e.label, opts[w]) { recreate() }
             }
         }

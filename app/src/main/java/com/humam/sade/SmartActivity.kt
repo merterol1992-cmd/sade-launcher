@@ -889,7 +889,11 @@ class SmartActivity : BaseActivity() {
         nextBtn.visibility = View.GONE; geriBosluk(0)
         body.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
             addView(pageTitle("Planım"), LinearLayout.LayoutParams(0, -2, 1f)); addView(yardim("plan")) })
-        p("${Plan.week}. hafta · kademe ${cur.optInt("stage")} / 3 · şu an: ${Policy.current().mode.name}")
+        p("${Plan.week}. hafta · kademe ${cur.optInt("stage")} / 3")
+        space(10)
+        // mod buradan değişir: ana ekranı başka olan da bulsun
+        Policy.current().let { m -> val kim = if (m.manual || Db.silenceActive) "Sen seçtin" else "Plana göre"; val son = Policy.untilText(m.until)
+            bigAction("Şu an: ${m.mode.name}", "$kim${if (son.isEmpty()) "" else " · $son"}. Dokun, mod değiştir ya da plana dön") { ModMenu.ac(this) { render() } } }
         space(10)
         // sade gösterge: bugün hangi saatte ne oluyor
         label2("Bugün plan ne yapıyor?")

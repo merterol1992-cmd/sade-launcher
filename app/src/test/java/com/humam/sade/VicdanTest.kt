@@ -297,7 +297,7 @@ assertEquals("dengeli", 15, Gece.medyaKalan()); val t = now()
     }
 
     @Test fun sureArtirmakYarin() {
-        assertFalse("ilk sınır hemen", Bekleyen.appSure(IG, "IG", 45)); assertFalse("yeni konan ilk 10 dk değişir", Bekleyen.appSure(IG, "IG", 0)); Bekleyen.appSure(IG, "IG", 30); Db.setFlagStr("yk_appLim$IG", ""); assertEquals(30, Db.cfg(IG).limit)
+        assertFalse("ilk sınır hemen", Bekleyen.appSure(IG, "IG", 45)); assertFalse("yeni konan ilk gün değişir", Bekleyen.appSure(IG, "IG", 0)); Bekleyen.appSure(IG, "IG", 30); Db.setFlagStr("yk_appLim$IG", ""); assertEquals(30, Db.cfg(IG).limit)
         assertTrue(Bekleyen.appSure(IG, "IG", 60)); assertTrue(Bekleyen.appSure(IG, "IG", 0)); assertEquals("bugün değişmez", 30, Db.cfg(IG).limit); assertEquals(0, Bekleyen.deger("appLim", IG))
         assertFalse(Bekleyen.appSure(IG, "IG", 15)); assertEquals(15, Db.cfg(IG).limit); assertEquals("sıkılaştırmak bekleyeni siler", null, Bekleyen.deger("appLim", IG))
         assertTrue(Bekleyen.isSure(240)); assertEquals(180, Db.workCap); assertFalse(Bekleyen.isSure(180)); assertEquals("sayfayı açıp kapatmak silmez", 240, Bekleyen.deger("workCap", ""))

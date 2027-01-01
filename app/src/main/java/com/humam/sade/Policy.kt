@@ -191,7 +191,7 @@ object Policy {
 
     private fun decideRaw(ctx: Context, pkg: String, now: Long): Decision {
         if (pkg == ctx.packageName) return Decision.Allow
-        val c = Db.cfg(pkg)
+        val c = if (Bekleyen.bugunluk(pkg)) AppCfg() else Db.cfg(pkg)      // "bugünlük aç": kendi koyduğu kurallar bugün durur
         val a = current(now)
         if (c.block && !(Db.pinOn && Db.grantUntil(pkg) > now)) return Decision.Block("Bu uygulama her zaman engelli.", null)
         // engel ekranından kazanılan izin: bir sayfa Kur'an okunduysa 15 dk
@@ -359,7 +359,7 @@ object Policy {
     /** Etkin günlük hak: kullanıcının kendi limiti ile planın limitinden küçüğü (0 = yok). */
     fun limitOf(pkg: String): Int = limitRaw(pkg) * Vicdan.kat
     /** Mola katı olmadan */
-    fun limitRaw(pkg: String): Int = effectiveLimit(Db.cfg(pkg).limit, Smart.planLimit(pkg))
+    fun limitRaw(pkg: String): Int = effectiveLimit(if (Bekleyen.bugunluk(pkg)) 0 else Db.cfg(pkg).limit, Smart.planLimit(pkg))
     /** Kategorinin bugün geçerli hakkı (molada iki katı) */
     fun catLimit(k: Int): Int = Db.catLimit(k) * Vicdan.kat
 

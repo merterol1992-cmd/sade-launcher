@@ -101,3 +101,12 @@ Kısa video sınırı kalkar	The short-video limit is removed
 Kısa video günde {0}	Short videos: {0} a day
 İş ve ders günde {0} dk	Work and study: {0} min a day
 {0} süresi gevşesin mi?	Loosen the time for {0}?
+{0}\nYarını beklemek zorunda değilsin.	{0}\nYou don't have to wait for tomorrow.
+Bugünlük aç · 60 sn bekle (bu hafta {0} hak)	Open for today · wait 60 s ({0} left this week)
+Bugünlük aç · bu haftaki hakkın bitti	Open for today · none left this week
+{0} bugünlük açılsın mı?	Open {0} for today?
+Kendi koyduğun kural bugün durur, yarın kendiliğinden geri gelir. Plan ve uyku saatleri değişmez.	Your own rule pauses today and returns by itself tomorrow. The plan and sleep hours don't change.
+{0} bugün açık	{0} is open today
+Yarın kalksın	Remove it tomorrow
+Yarın süresiz olsun	No limit from tomorrow
+Yarın {0} dk olsun	{0} min from tomorrow

@@ -192,7 +192,7 @@ class MainActivity : BaseActivity() {
             addView(label(ad, 11.5f, Look.gray).apply { maxLines = 1; gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) }); setOnClickListener { buzz(); f() }; if (kind >= 0) altDugme[kind] = this }
         altBar = LinearLayout(this).apply { setBackgroundColor(Look.bg); isClickable = true
             val l = listOf(if (yol) dugme(R.drawable.ic_yol, "Ahiret", P_YOL) { altGit(P_YOL) } else dugme(R.drawable.ic_bugun, "Bugün", P_TODAY) { altGit(P_TODAY) }, dugme(R.drawable.ic_kuran, "Kur'an", P_KURAN) { altGit(P_KURAN); quranPage.refresh() },
-                dugme(R.drawable.ic_gorev, "Görevler", P_TASKS) { altGit(P_TASKS) }, dugme(R.drawable.ic_pano, "Pano", P_PANO) { altGit(P_PANO) }, dugme(R.drawable.ic_tune, "Ayarlar", -1) { openSettings() })
+                dugme(R.drawable.ic_gorev, "Görevler", P_TASKS) { altGit(P_TASKS) }, dugme(R.drawable.ic_pano, "Pano", P_PANO) { altGit(P_PANO) }, dugme(R.drawable.ic_bugun, "Planım", -1) { ModMenu.planim(this) { refreshStatus() } }, dugme(R.drawable.ic_tune, "Ayarlar", -1) { openSettings() })
             l.forEach { addView(it, LinearLayout.LayoutParams(0, MATCH, 1f)) } }
         root.addView(altBar, FrameLayout.LayoutParams(MATCH, dp(60), Gravity.BOTTOM))
         altUyari = label("Koruma durdu. Aç  ›", 15f, android.graphics.Color.WHITE).apply { gravity = Gravity.CENTER; setBackgroundColor(android.graphics.Color.rgb(196, 48, 54)); visibility = View.GONE; setOnClickListener { warnTv.performClick() } }
@@ -1795,6 +1795,7 @@ class MainActivity : BaseActivity() {
             val after = when (v) { -1 -> Auto.kind(e); Auto.COMM -> Auto.NONE; else -> v }
             if (Db.pinOn) withParent("${e.label} kategorisi değişsin mi?") { doIt() }
             else if (before != Auto.NONE && after == Auto.NONE) looseConfirm(e.label, "Kategori kurallarının dışına çıkarıyorsun.") { doIt() }
+            else if (v in 1..3) Auto.muzikSor(this, e.pkg, e.label) { doIt() }
             else doIt()
         }
     }
@@ -1803,7 +1804,7 @@ class MainActivity : BaseActivity() {
         if (!Usage.granted(this)) toast("Limit için Ayarlar › Kullanım erişimi gerekli")
         val opts = intArrayOf(0, 10, 15, 30, 45, 60, 90, 120)
         val cur = Db.cfg(e.pkg).limit
-        choose("Günlük limit" + (if (cur > 0) "\nŞu an $cur dk. Azaltmak hemen, artırmak yarın başlar." else ""), opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
+        choose("Günlük limit" + (if (cur > 0) "\nŞu an $cur dk. Azaltmak hemen olur; artırmak yarın ya da bugünlük." else ""), opts.map { if (it == 0) "Yok" else "$it dk" }) { w ->
             Bekleyen.appSureSor(this, e.pkg, e.label, opts[w]) { refreshAll() }
         }
     }
@@ -1867,101 +1868,7 @@ class MainActivity : BaseActivity() {
     }
 
     /** Elle mod seçimi. Serbest'e geçmek ve takvimi bozmak bekletmeli. */
-    /**
-     * Ana ekrandan mod değiştirme. Daha sıkı moda geçmek anında olur;
-     * daha serbest moda geçmek (ya da takvime dönerek gevşemek) her zaman 30 sn bekletir
-     * veya PIN ister — ayarlardaki "geri sayım" seçeneğinden bağımsız.
-     */
-    private fun modeMenu() {
-        val modes = Db.modes.filter { !Smart.isPlanMode(it.id) }
-        val now = Policy.current()
-        if (Db.silenceActive) {
-            val name = now.mode.name
-            val opts = mutableListOf("$name bitsin")
-            if (Db.silenceSohbet) opts.add(0, "Kürsü ekranı")
-            choose("$name · ${Policy.untilText(Db.silenceUntil)}", opts) { w ->
-                if (opts[w] == "Kürsü ekranı") startActivity(Intent(this, SohbetActivity::class.java))
-                else looseConfirm("$name bitsin mi?", "Takvimdeki moda dönülecek.", 10) {
-                    Policy.endSilence(); refreshStatus()
-                }
-            }
-            return
-        }
-        val kacan = Kacan.durum(this)
-        val items = modes.map { if (it.id == now.mode.id) "● ${it.name}" else it.name } +
-            (if (now.manual) listOf("Plana dön") else emptyList()) + listOf("Sessizlik…", "Sohbet…", "Ben Medyacıyım" + (if (Medya.on) " · açık" else "…")) +
-            (if (kacan.dk > 0) listOf(Kacan.ad(kacan)) else emptyList())
-        choose((if (Smart.current != null) "Mod · plan şu an: ${Policy.scheduled().mode.name}" else "Mod") +
-            "\nSerbest: modlar kalkar, günlük haklar sürer", items) { w ->
-            val extra = w - modes.size - (if (now.manual) 1 else 0)
-            if (extra == 3) { Kacan.sor(this) { refreshStatus() }; return@choose }
-            if (extra == 2) { Medya.sor(this) { FocusService.poke(); refreshStatus() }; return@choose }
-            if (extra >= 0) {
-                val sohbet = extra == 1
-                val durs = intArrayOf(30, 60, 90, 120, 180)
-                choose(if (sohbet) "Sohbet ne kadar?" else "Sessizlik ne kadar?", durs.map { if (it < 60) "$it dk" else if (it % 60 == 0) "${it / 60} saat" else "${it / 60} sa ${it % 60} dk" }) { d ->
-                    Kapi.freeStop()
-                    Policy.startSilence(durs[d], sohbet)
-                    refreshStatus()
-                    if (sohbet) startActivity(Intent(this, SohbetActivity::class.java))
-                }
-                return@choose
-            }
-            if (w == modes.size) {
-                val target = Policy.scheduled()
-                val doIt = { Kapi.freeStop(); Db.overrideMode = -1; Plan.closeLoosen(); FocusService.poke(); refreshStatus() }
-                if (Policy.strictness(target.mode) < Policy.strictness(now.mode))
-                    askReason(now.mode.name, target.mode.name, target.until ?: (System.currentTimeMillis() + 3_600_000L)) { doIt() }
-                else doIt()
-                return@choose
-            }
-            val m = modes[w]
-            if (m.id == now.mode.id) return@choose
-            val loosening = Policy.strictness(m) < Policy.strictness(now.mode)
-            fun set(minutes: Int, counted: Boolean) {
-                val t0 = System.currentTimeMillis()
-                var until = t0 + minutes * 60_000L
-                // gevşek mod uyku dilimine taşmaz: uyku başlayınca biter
-                if (loosening && counted) Kapi.nextSleep(t0 + 60_000L, until)?.let { until = it; toast("Uyku ${PrayerTimes.hhmm(java.util.Calendar.getInstance().apply { timeInMillis = it }.let { c -> c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE) })}'te başlıyor; o zamana kadar") }
-                if (loosening) Kapi.freeStart(until) else Kapi.freeStop()
-                Db.overrideMode = m.id
-                Db.overrideUntil = until
-                FocusService.poke(); refreshStatus()
-            }
-            // uyku diliminde: Dengeli/Kararlı'da yok, Yumuşak'ta gecede bir kez 15 dk
-            if (loosening && Kapi.sleepNow()) {
-                Kapi.nightFree(this) { mins -> Plan.logLoosen(now.mode.name, m.name, 4, System.currentTimeMillis() + mins * 60_000L); set(mins, false) }
-                return@choose
-            }
-            // günlük Serbest bütçesi
-            val left = if (loosening) Kapi.freeLeft() else Int.MAX_VALUE
-            if (loosening && left <= 0) {
-                Pencere(this).setTitle("Bugünkü Serbest süren bitti")
-                    .setMessage("${Kapi.NAMES[Kapi.tempo]} tempoda günde ${Kapi.budget()} dk Serbest moda geçebilirsin; bugünkü süre doldu. Planın kendi serbest saatleri ayrı. Gerçekten gerekiyorsa uygulamanın bekleme ekranında \"Acil işim var · 5 dk\" var.")
-                    .setPositiveButton("Tamam", null).show()
-                return@choose
-            }
-            val durs = if (loosening) listOf(15, 30, 60, 90, 120).filter { it <= left }.ifEmpty { listOf(left) }.takeLast(4) else listOf(30, 60, 120, 240)
-            val title = "${m.name} ne kadar?" + if (loosening) "\nBugün Serbest için $left dk kaldı" else ""
-            choose(title, durs.map { if (it < 60) "$it dk" else if (it % 60 == 0) "${it / 60} saat" else "${it / 60} sa ${it % 60} dk" }) { d ->
-                if (loosening) askReason(now.mode.name, m.name, System.currentTimeMillis() + durs[d] * 60_000L) { set(durs[d], true) }
-                else set(durs[d], false)
-            }
-        }
-    }
-
-    /**
-     * Daha serbest bir moda geçerken: önce sebep (iş, ders, iletişim cezasız; dinlenme ve
-     * "dayanamadım" plana gevşetme sayılır), sonra 30 sn bekleme / PIN.
-     */
-    private fun askReason(from: String, to: String, until: Long, go: () -> Unit) {
-        choose("$to moduna neden geçiyorsun?", Plan.REASONS.toList()) { r ->
-            // tempoya göre: Yumuşak 30 sn, Dengeli 45/90, Kararlı 60→120→240 + sebep, günde 3 (iş/ders/iletişim sayılmaz)
-            Kapi.instant(this, "$to moduna geç", "Şu anki $from modundan daha serbest bir moda geçiyorsun. Haftalık raporda bu süre ve açtığın uygulamalar görünecek.", counted = Plan.counts(r)) {
-                Plan.logLoosen(from, to, r, until); go()
-            }
-        }
-    }
+    private fun modeMenu() = ModMenu.ac(this) { refreshStatus() }
 
     private fun refreshAll() {
         filter(search.text.toString(), false)

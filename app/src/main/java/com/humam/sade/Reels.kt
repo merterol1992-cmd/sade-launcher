@@ -28,7 +28,7 @@ object Reels {
      * Instagram Reels'in iç adı "clips".
      */
     /** Kaydırması dinlenen uygulamalar (YouTube'un farklı paketleri dahil) */
-    fun watched(pkg: String) = pkg in PKGS || pkg.contains("youtube")
+    fun watched(pkg: String) = pkg in PKGS || (pkg.contains("youtube") && !Auto.muzik(pkg))
 
     private fun keys(pkg: String): List<String> = when {
         pkg.startsWith("com.twitter") -> listOf("videotab", "immersive", "video_player")

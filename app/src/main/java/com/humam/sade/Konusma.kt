@@ -339,9 +339,23 @@ object Bekleyen {
         if (!veli && cur > 0 && (v == 0 || v > cur) && !yeni("appLim", pkg)) { Db.logInc("loosen"); add(Item("appLim", pkg, v, Db.today(), if (v == 0) "$ad süresiz" else "$ad günde $v dk")); return true }
         sil("appLim", pkg); if (v != cur) Db.edit(pkg) { it.limit = v }; return false
     }
-    /** Az önce konan kural yanlışlıkla konmuş olabilir: ilk 10 dk hemen geri alınır */
+    /** Yeni konan kural denemedir: ilk 24 saat hemen geri alınır */
     private fun yeniKondu(t: String, k: String) = Db.setFlagStr("yk_$t$k", "${System.currentTimeMillis()}")
-    private fun yeni(t: String, k: String): Boolean = System.currentTimeMillis() - (Db.flagStr("yk_$t$k").toLongOrNull() ?: 0L) in 0..10 * 60_000L
+    private fun yeni(t: String, k: String): Boolean = System.currentTimeMillis() - (Db.flagStr("yk_$t$k").toLongOrNull() ?: 0L) in 0..DENEME
+
+    private const val DENEME = 24 * 60 * 60_000L
+    // ---- "bugünlük aç": kişinin o uygulamaya kendi koyduğu engel, bekleme ve süre gün bitene kadar durur. Haftada 2; veli PIN'i varken yok
+    const val BUGUNLUK = 2
+    fun bugunluk(pkg: String): Boolean = !Db.pinOn && Db.flagStr("bgAc_$pkg") == Db.today()
+    private fun acilan(now: Long = System.currentTimeMillis()): List<Long> = Db.flagStr("bgAcN").split(',').mapNotNull { it.toLongOrNull() }.filter { now - it in 0 until 7 * 86_400_000L }
+    fun bugunlukKalan(): Int = (BUGUNLUK - acilan().size).coerceAtLeast(0)
+    fun bugunlukAc(pkg: String): Boolean { if (Db.pinOn || bugunlukKalan() == 0) return false
+        Db.setFlagStr("bgAcN", (acilan() + System.currentTimeMillis()).joinToString(",")); Db.setFlagStr("bgAc_$pkg", Db.today()); Db.logInc("loosen"); FocusService.poke(); return true }
+    /** Eski bir kural gevşerken: yarın kalıcı olarak ya da 60 saniye bekleyip yalnız bugün */
+    private fun nasil(a: Activity, pkg: String, ad: String, kalici: String, yarin: () -> Unit, done: () -> Unit) { val k = bugunlukKalan()
+        if (bugunluk(pkg)) { yarin(); return }
+        a.choose("$ad\nYarını beklemek zorunda değilsin.", listOf(kalici, if (k > 0) "Bugünlük aç · 60 sn bekle (bu hafta $k hak)" else "Bugünlük aç · bu haftaki hakkın bitti")) { i ->
+            if (i == 0) yarin() else if (k > 0) a.slowConfirm("$ad bugünlük açılsın mı?", "Kendi koyduğun kural bugün durur, yarın kendiliğinden geri gelir. Plan ve uyku saatleri değişmez.", 60, force = true) { bugunlukAc(pkg); a.toast("$ad bugün açık"); done() } } }
 
     /** Her açılışta bekleme ("appFr") ya da tam engel ("appBl"): koymak hemen, kaldırmak yarın. Yarına kaldıysa true */
     fun kural(t: String, pkg: String, ad: String, ac: Boolean, veli: Boolean = false): Boolean {
@@ -363,9 +377,10 @@ object Bekleyen {
         fun bitti() { FocusService.poke(); done() }
         when {
             deger(t, pkg) != null -> { sil(t, pkg); a.toast("Vazgeçildi, kural sürüyor"); bitti() }
-            !var_ -> { kural(t, pkg, ad, true); bitti() }
+            !var_ -> Auto.muzikSor(a, pkg, ad) { kural(t, pkg, ad, true); bitti() }
             Db.pinOn -> a.withParent(if (t == "appBl") "$ad engeli kalksın mı?" else "$ad beklemesi kalksın mı?") { kural(t, pkg, ad, false, true); bitti() }
-            else -> { if (kural(t, pkg, ad, false)) a.toast("Yarın kalkacak. Vazgeçmek için yine dokun"); bitti() }
+            yeni(t, pkg) -> { kural(t, pkg, ad, false); bitti() }
+            else -> nasil(a, pkg, ad, "Yarın kalksın", { if (kural(t, pkg, ad, false)) a.toast("Yarın kalkacak. Vazgeçmek için yine dokun"); bitti() }) { bitti() }
         }
     }
 
@@ -384,7 +399,9 @@ object Bekleyen {
     fun appSureSor(a: Activity, pkg: String, ad: String, v: Int, done: () -> Unit) {
         fun yaz(veli: Boolean) { if (appSure(pkg, ad, v, veli)) a.toast("Yarın başlayacak. Vazgeçmek için: Muhasebe"); FocusService.poke(); done() }
         val cur = Db.cfg(pkg).limit
-        if (Db.pinOn && cur > 0 && (v == 0 || v > cur)) a.withParent("$ad süresi gevşesin mi?") { yaz(true) } else yaz(false)
+        if (Db.pinOn && cur > 0 && (v == 0 || v > cur)) a.withParent("$ad süresi gevşesin mi?") { yaz(true) }
+        else if (cur > 0 && (v == 0 || v > cur) && !yeni("appLim", pkg)) nasil(a, pkg, ad, if (v == 0) "Yarın süresiz olsun" else "Yarın $v dk olsun", { yaz(false) }) { FocusService.poke(); done() }
+        else if (cur == 0 && v > 0) Auto.muzikSor(a, pkg, ad) { yaz(false) } else yaz(false)
     }
 
     /** Günü gelenler uygulanır (gün değişince) */

@@ -48,6 +48,15 @@ object Auto {
         "com.dailymotion.dailymotion", "com.google.android.apps.youtube.kids"
     )
 
+    private val MUZIK = setOf("com.google.android.apps.youtube.music", "app.revanced.android.apps.youtube.music", "com.spotify.music", "com.apple.android.music", "com.amazon.mp3", "deezer.android.app",
+        "com.soundcloud.android", "com.turkcell.gncplay", "com.shazam.android", "com.google.android.apps.podcasts")
+    /** Müzik dinlenir, bakılmaz: kendiliğinden hiç kısıtlanmaz; kişi elle kısıtlarken bir kez sorulur */
+    fun muzik(pkg: String): Boolean = pkg in MUZIK || (pkg !in VIDEO_PKGS && pkg !in SOCIAL_PKGS && Apps.cache.firstOrNull { it.pkg == pkg }?.category == ApplicationInfo.CATEGORY_AUDIO)
+    fun muzikSor(a: android.app.Activity, pkg: String, ad: String, tamam: () -> Unit) {
+        if (!muzik(pkg) || Db.pinOn) { tamam(); return }
+        Pencere(a).setTitle("$ad bir müzik uygulaması").setMessage("Müzik ekrana baktırmaz, bu yüzden serbest bırakıyorum. Yine de kısıtlansın mı?").setNegativeButton("Serbest kalsın", null).setPositiveButton("Kısıtla") { _, _ -> tamam() }.show()
+    }
+
     /** İletişim uygulamaları asla otomatik kısıtlanmaz (dernek, okul, aile). */
     private val NEVER = setOf(
         "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger",

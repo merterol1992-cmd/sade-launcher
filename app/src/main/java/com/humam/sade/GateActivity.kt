@@ -455,7 +455,8 @@ class GateActivity : BaseActivity() {
         workInfo = label("", 12f, Look.gray).apply { gravity = android.view.Gravity.CENTER; setPadding(0, dp(2), 0, 0); visibility = android.view.View.GONE }
         sure.addView(workInfo)
         // ana ekranı başka olana, süre seçerken: sakin bir hatırlatma (haftalık öneri kapatılınca bu da çıkmaz)
-        if (Koruma.oner && !Db.pinOn && Db.flag("setupDone") && !Perms.isDefaultHome(this)) sure.addView(label(arrayOf("Renkli simgeler çağırır, sade ekran çağırmaz. Ana ekran yap  ›", "Telefona daha az bakmanın kolay yolu: sade ana ekran. Dene  ›", "Sade ana ekranı dene. Eski ekranına istediğin an dönersin  ›")[Math.floorMod(count, 3)], 14f, Look.accent).apply {
+        val satir = Koruma.satirSirasi(this)
+        if (!satir && !Db.flag("evSatirYok") && Koruma.oner && !Db.pinOn && Db.flag("setupDone") && !Perms.isDefaultHome(this)) sure.addView(label(arrayOf("Renkli simgeler çağırır, sade ekran çağırmaz. Ana ekran yap  ›", "Telefona daha az bakmanın kolay yolu: sade ana ekran. Dene  ›", "Sade ana ekranı dene. Eski ekranına istediğin an dönersin  ›")[Math.floorMod(count, 3)], 14f, Look.accent).apply {
             gravity = android.view.Gravity.CENTER; setLineSpacing(0f, 1.2f); setPadding(dp(10), dp(20), dp(10), dp(8)); setOnClickListener { buzz(); Koruma.ac(this@GateActivity, "ev"); finish() } })
         for (b in stages) main.addView(b, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         // gece, mesajlaşma süresi dolduysa: beklemeden günlük acil hakkıyla 5 dk
@@ -471,6 +472,7 @@ class GateActivity : BaseActivity() {
             gravity = android.view.Gravity.CENTER; background = KartPage.round(this@GateActivity, 18, Look.accent)
             setOnClickListener { leave() }
         }, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(if (tight) 48 else 58)).apply { topMargin = dp(if (tight) 8 else 12) })
+        if (satir) main.addView(Koruma.evSatiri(this), LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, WRAP))
         setContentView(android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(main) })
         updateButtons()
         handler.post(tick)
@@ -689,6 +691,7 @@ class GateActivity : BaseActivity() {
                 thanks(Nasihat.leave(), if (n > 1) "Bugün $n. vazgeçişin" else "Bugünün ilk vazgeçişi")
             }
         })
+        if (Koruma.satirSirasi(this)) box.addView(Koruma.evSatiri(this))
         setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(box) })
     }
 

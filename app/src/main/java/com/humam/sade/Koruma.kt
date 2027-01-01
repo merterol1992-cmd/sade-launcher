@@ -47,6 +47,13 @@ object Koruma {
     }
     private fun soruldu(k: String) { Db.setFlagStr("kapiSon", "${System.currentTimeMillis()}"); Db.setFlagStr("kapiNe", k) }
 
+    /** Bekleme ve "Ne için açıyorsun?" ekranının altındaki satır: günde bir kez, "gösterme" denince hiç */
+    fun satirSirasi(a: Activity): Boolean = !Db.pinOn && Db.flag("setupDone") && !Db.flag("evSatirYok") && !Perms.isDefaultHome(a) && Db.flagStr("evSatir") != Db.today()
+    fun evSatiri(a: Activity): android.view.View { Db.setFlagStr("evSatir", Db.today())
+        return android.widget.LinearLayout(a).apply { gravity = android.view.Gravity.CENTER
+            addView(a.label("Ana ekranın Sadece Telefon olsun  ›", 14f, Look.accent).apply { gravity = android.view.Gravity.CENTER_VERTICAL; minHeight = a.dp(44); setPadding(a.dp(6), 0, a.dp(10), 0); setOnClickListener { a.buzz(); ac(a, "ev"); a.finish() } })
+            addView(a.label("gösterme", 13f, Look.gray).apply { gravity = android.view.Gravity.CENTER_VERTICAL; minHeight = a.dp(44); setPadding(a.dp(10), 0, a.dp(6), 0); setOnClickListener { a.buzz(); Db.setFlag("evSatirYok", true); (parent as android.view.View).visibility = android.view.View.GONE } }) } }
+
     fun baslik(k: String) = if (k == "koruma") "Korumayı deneyelim mi?" else "Sade bir ekran ister misin?"
     /** O haftanın kendi sayısı; izin yoksa sayısız */
     fun soz(ctx: Context, k: String): String {
