@@ -94,3 +94,4 @@ Gerçek telefonda bak:
 - Tam sayfa widget'lar: pano, görevler, Kur'an sayfası, bahçe ve vakitler, süre; kenarından çekince yeniden çizilme
 - Instagram'dan kendi ana ekranına çıkınca sayaç ve çubuk hemen kalkıyor mu, dönünce kaldığı yerden sürüyor mu; son uygulamalar ekranı takılmıyor mu
 - Oyun açınca yalnız "Ne kadar oynayacaksın?" geliyor mu
+- Konuşulacak: YouTube Music (müzik serbest mi), kısıtı kaldırırken ertesi günü beklemek, gerekli ekranında sade ana ekran önerisi
