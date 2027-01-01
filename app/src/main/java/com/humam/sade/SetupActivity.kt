@@ -213,7 +213,7 @@ class SetupActivity : BaseActivity() {
             "Sonra Ayarlar'dan değiştirebilirsin.", listOf(), "Devam", { null }, { }, extra = { s -> s.kapiChooser() })
         // ana ekranı seçen, temadan sonra görünüşünü ve uygulamalarını da seçer: ilk gün karışık bir ekranla karşılaşmasın
         if (ilk) list += Step("evgor", "Ekranın nasıl görünsün?",
-            "Dokun, örnek değişsin. Sonra Ayarlar'dan da değişir.", listOf(), "Devam", { null }, { }, extra = { s -> s.evgorChooser() })
+            "Sonra Ayarlar'dan değiştirebilirsin.", listOf(), "Devam", { null }, { }, extra = { s -> s.evgorChooser() })
         if (ilk) list += Step("favs", "Hangi uygulamalar ana ekranda dursun?",
             "Her gün lazım olan 4-6 tanesini seç. Gerisi silinmez; yukarı çekince hepsi gelir.", listOf(), "Devam", { null }, { }, extra = { s -> s.favsChooser() })
         list += Step("dene", "Önce bir dene",

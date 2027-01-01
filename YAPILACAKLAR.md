@@ -106,3 +106,7 @@ Gerçek telefonda bak: test listesi kullanıcıya verildi (1 Ocak).
 ### 1 Ocak, altıncı paket
 Bitti: Ayarlar'da "Ana ekranına ekle" (simge ya da widget), sayfalarda "Ana ekrana ekle", her pano ayrı simge, eklenen bir daha önerilmez, izin kapalıysa ayarı açılır. Yalnız ana ekranı başka olanda görünür.
 Gerçek telefonda bak: Xiaomi'de izin kapalıyken uyarı geliyor mu; pano simgesi kendi panosunu açıyor mu.
+
+### 1 Ocak, yedinci paket
+Bitti: kurulumda temadan ve kullanım seçiminden sonra "Ekranın nasıl görünsün?" (EvGorunum.kt: örnekli; adlar, simgeler, kartlar; vakit, görev, söz) ve "Hangi uygulamalar ana ekranda dursun?". Yeni kurulumda söz kartı kapalı başlar.
+Gerçek telefonda bak: örnekte kendi uygulamaların ve simgeleri görünüyor mu, seçilen hâl ana ekranda aynı mı.

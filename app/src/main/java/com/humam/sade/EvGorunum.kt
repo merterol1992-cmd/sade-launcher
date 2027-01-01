@@ -15,7 +15,7 @@ import android.widget.LinearLayout
  */
 object EvGorunum {
     class Stil(val ad: String, val alt: String, val dizilis: Int, val simge: Int)
-    val STILLER = listOf(Stil("Yalnız adlar", "Önerilen. En sade hâli: renkli simge yok.", 2, 2), Stil("Simgeler", "Alıştığın gibi: küçük simgeler, altında adları.", 1, 1), Stil("Kartlar", "Büyük kutular; altında o uygulamanın bugünkü durumu yazar.", 0, 1))
+    val STILLER = listOf(Stil("Yalnız adlar", "Önerilen. En sade hâli: renkli simge yok.", 2, 2), Stil("Simgeler", "Alıştığın gibi: küçük simgeler, altında adları.", 1, 1), Stil("Kartlar", "Büyük kutular; altında bugünkü durumu yazar.", 0, 1))
     private const val SECILDI = "evSecildi"
     val secildi: Boolean get() = Db.flag(SECILDI)
     /** İlk kez gelindi: en sade hâl; önceki seçime dokunulmaz */
@@ -27,14 +27,14 @@ object EvGorunum {
 
     /** Seçenekler üstte, örnek altında: dokununca değişen hep gözün önünde, tek ekran */
     fun sayfa(a: Activity, l: List<AppEntry>): View = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL
-        fun sira(n: Int, hap: (Int) -> View) = addView(LinearLayout(a).apply { for (i in 0 until n) addView(hap(i), LinearLayout.LayoutParams(0, a.dp(50), 1f).apply { if (i > 0) leftMargin = a.dp(8) }) }, LinearLayout.LayoutParams(-1, -2))
+        fun sira(n: Int, hap: (Int) -> View) = addView(LinearLayout(a).apply { isBaselineAligned = false; for (i in 0 until n) addView(hap(i), LinearLayout.LayoutParams(0, a.dp(50), 1f).apply { if (i > 0) leftMargin = a.dp(8) }) }, LinearLayout.LayoutParams(-1, -2))
         fun hap(t: String, on: Boolean, b: Float, f: () -> Unit) = a.label(t, b, if (on) Look.fg else Look.gray).apply { gravity = Gravity.CENTER; maxLines = 2; setPadding(a.dp(6), 0, a.dp(6), 0); background = kutu(on, 14, a); isSelected = on; setOnClickListener { a.buzz(); f() } }
         fun ciz() { removeAllViews(); val c = secili()
             sira(STILLER.size) { i -> hap(STILLER[i].ad, i == c, 15f) { sec(STILLER[i]); ciz() } }
-            addView(a.label(STILLER[c].alt, 14f, Look.gray).apply { minLines = 2; gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, a.dp(10)) }, LinearLayout.LayoutParams(-1, -2))
-            addView(onizleme(a, l), LinearLayout.LayoutParams(a.dp(216), a.dp(296)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            addView(a.label(STILLER[c].alt, 14f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, a.dp(10)) }, LinearLayout.LayoutParams(-1, -2))
+            addView(onizleme(a, l), LinearLayout.LayoutParams(a.dp(216), a.dp(290)).apply { gravity = Gravity.CENTER_HORIZONTAL })
             addView(a.label("Başka ne dursun?", 14f, Look.accent).apply { setPadding(0, a.dp(14), 0, a.dp(8)) })
-            val ek = listOf("vakit" to "Namaz vakti", "gorev" to "Sıradaki görev", "soz" to "Ayet ve söz")
+            val ek = listOf("vakit" to "Namaz vakti", "gorev" to "Görev", "soz" to "Ayet ve söz")
             sira(ek.size) { i -> val on = Ev.acik(ek[i].first); hap((if (on) "✓ " else "") + ek[i].second, on, 13.5f) { Ev.setAcik(ek[i].first, !on); ciz() } } }
         ciz() }
 
@@ -57,7 +57,7 @@ object EvGorunum {
                 if (x != null) { setPadding(a.dp(8), a.dp(7), a.dp(8), a.dp(7)); background = a.cardBg(10); addView(simge(x.second, x.first, 20), LinearLayout.LayoutParams(a.dp(20), a.dp(20))); addView(yazi(x.first, 11f).apply { setPadding(0, a.dp(4), 0, 0) }); addView(yazi("açık", 8f, Look.gray)) } },
                 LinearLayout.LayoutParams(0, -2, 1f).apply { if (i == 1) leftMargin = a.dp(6) }) } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(6) }) }
         }
-        addView(View(a), LinearLayout.LayoutParams(-1, 0, 1f))
-        if (Ev.acik("soz")) addView(a.label("Günün ayeti, hadisi ya da sözü", 10.5f).apply { setPadding(a.dp(9), a.dp(9), a.dp(9), a.dp(9)); background = a.cardBg(10) }, LinearLayout.LayoutParams(-1, -2))
+        addView(View(a), LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = a.dp(5) })
+        if (Ev.acik("soz")) addView(a.label("Günün ayeti, hadisi ya da sözü", 10.5f).apply { setPadding(a.dp(9), a.dp(6), a.dp(9), a.dp(6)); background = a.cardBg(10) }, LinearLayout.LayoutParams(-1, -2))
         addView(yazi("Uygulamalar için yukarı çek", 8.5f, Look.gray).apply { gravity = Gravity.CENTER; setPadding(0, a.dp(8), 0, 0) }) }
 }
