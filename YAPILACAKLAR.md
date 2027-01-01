@@ -86,3 +86,11 @@ Gerçek telefonda bak:
 - Widget'lar: vakit değişince resim, görev ekle, pano resmi
 - Ana ekranlıktan çıkınca eski "ana ekran görevi" bırakılır (simge açılışta büyüyüp takılı kalıyordu, 1 Ocak videosu). Gerçek telefonda bak: bir kez açıp çıktıktan sonra simge takılıyor mu
 - Alt menüden geçişte aradaki sayfalar akmaz, doğrudan açılır
+
+### 1 Ocak, üçüncü paket
+Bitti: widget'lar bulunduğu boya göre çizilir, her birinin "tam sayfa" girişi var, pano hiç kesilmez; oyuna iş/ders/kaydırma sorulmaz, her türün bekleme sözleri ayrı; başka ana ekranda uygulamadan çıkınca sayaç durur.
+
+Gerçek telefonda bak:
+- Tam sayfa widget'lar: pano, görevler, Kur'an sayfası, bahçe ve vakitler, süre; kenarından çekince yeniden çizilme
+- Instagram'dan kendi ana ekranına çıkınca sayaç ve çubuk hemen kalkıyor mu, dönünce kaldığı yerden sürüyor mu; son uygulamalar ekranı takılmıyor mu
+- Oyun açınca yalnız "Ne kadar oynayacaksın?" geliyor mu
