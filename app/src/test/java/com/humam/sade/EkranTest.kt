@@ -339,7 +339,10 @@ class EkranTest : DbTestBase() {
     }
 
     private fun gate(name: String) {
-        prepare()
+        prepare(); val sd = Db.flag("setupDone"); Db.setFlag("setupDone", true)      // ana ekranı başka olana öneri satırı da sığmalı
+        try { gateBak(name) } finally { Db.setFlag("setupDone", sd) }
+    }
+    private fun gateBak(name: String) {
         val c = Robolectric.buildActivity(GateActivity::class.java, GateActivity.friction(ctx, "com.android.chrome", null, false).putExtra("full", true)).setup()
         idle(); idle(1500)
         val a = c.get()
@@ -363,7 +366,7 @@ class EkranTest : DbTestBase() {
         assertTrue(findText(a.window.decorView, "Ne için açıyorsun?")!!.isShown); shot(a, name + "_niyet"); walk(m)
         assertTrue("niyet sığar", m.height <= room)
         findText(a.window.decorView, "Boş vakit")!!.performClick(); idle(400)
-        assertTrue(findText(a.window.decorView, "Ne kadar?")!!.isShown && findText(a.window.decorView, "2 dk")!!.isEnabled); shot(a, name + "_sure"); assertTrue("süre sığar", m.height <= room)
+        assertTrue(findText(a.window.decorView, "Ne kadar?")!!.isShown && findText(a.window.decorView, "2 dk")!!.isEnabled); shot(a, name + "_sure"); assertTrue("süre sığar", m.height <= room); assertTrue("ana ekran önerisi", texts(a.window.decorView).contains("ana ekran", true))
     }
 
     @Test fun beklemeEkraniSigar() = gate("bekleme")
@@ -805,7 +808,7 @@ class EkranTest : DbTestBase() {
             alan("durumBas").set(m, listOf("Akıllı plan", "Odaklanma ve çalışma", "17:30'a kadar")); alan("durumAd").set(m, "Odaklanma ve çalışma"); alan("durumEk").set(m, listOf("12 bildirim", "haftalık muhasebe", "Ahiret Yolum 3/8")); MainActivity::class.java.getDeclaredMethod("durumSigdir").apply { isAccessible = true }.invoke(m); idle(200)
             assertEquals(1, tv.lineCount); assertEquals(1, tv.maxLines); assertTrue(tv.text.toString(), tv.text.contains("Odaklanma ve çalışma") && !tv.text.contains("Ahiret Yolum")); c.pause().stop().destroy()
             // dersi kendisi isterse ana ekranı başka olsa da gelir
-            IlkDers.bastan(); val c2 = Robolectric.buildActivity(MainActivity::class.java).setup(); idle(1200); texts(c2.get().window.decorView).let { x -> assertTrue("gerekli ${IlkDers.gerekli()} adim ${Db.flagInt("dersAdim")} kosuyor ${Db.flag("setupRunning")} aktif ${SetupActivity.active} gun ${Db.flagStr("setupAutoDay")} $x", x.contains("Uygulamaların burada")) }; shot(c2.get(), "konuk_ders"); findText(c2.get().window.decorView, "Geç")!!.performClick(); idle(200); assertFalse(IlkDers.gerekli()); c2.pause().stop().destroy()
+            SetupActivity.active = false; IlkDers.bastan(); val c2 = Robolectric.buildActivity(MainActivity::class.java).setup(); idle(1200); texts(c2.get().window.decorView).let { x -> assertTrue("gerekli ${IlkDers.gerekli()} adim ${Db.flagInt("dersAdim")} kosuyor ${Db.flag("setupRunning")} aktif ${SetupActivity.active} gun ${Db.flagStr("setupAutoDay")} $x", x.contains("Uygulamaların burada")) }; shot(c2.get(), "konuk_ders"); findText(c2.get().window.decorView, "Geç")!!.performClick(); idle(200); assertFalse(IlkDers.gerekli()); c2.pause().stop().destroy()
             val k = Robolectric.buildActivity(MainActivity::class.java, Kisayol.niyet(ctx, MainActivity.P_TASKS)).setup(); idle(900); val p2 = MainActivity::class.java.getDeclaredField("pager").apply { isAccessible = true }.get(k.get()) as Pager; val s2 = MainActivity::class.java.getDeclaredField("slots").apply { isAccessible = true }.get(k.get()) as List<*>
             assertEquals("kısayol soğuk açılışta da o bölümü açar", MainActivity.P_TASKS, s2[p2.page]!!.javaClass.getDeclaredField("kind").apply { isAccessible = true }.getInt(s2[p2.page])); k.pause().stop().destroy()
         } finally { Koruma.ev = ev; Koruma.oner = true; Db.setFlag("setupDone", false); Db.setFlagInt("konukSon", 0) } }
