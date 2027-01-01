@@ -904,9 +904,9 @@ class EkranTest : DbTestBase() {
         c.get().onBack(); idle(300); findText(k(), "İkisi birden (önerilen)")?.let { (it.parent as View).performClick() } ?: Koruma.sec(Koruma.KAPILAR[0]); findText(k(), "Devam")!!.performClick(); idle(300)
         // temadan sonra görünüş ve uygulamalar: en sade hâlle başlar, seçim örnekte ve ana ekranda geçerli olur, tema değişince bozulmaz
         val stil0 = Db.favStyleRaw; val im = Db.flagInt("iconMode"); val kart = Db.flag("quoteCard", true); val tm = Db.theme
-        assertTrue(texts(k()), texts(k()).contains("Ana ekranın nasıl görünsün?")); assertEquals(2, Look.favStyle); assertFalse(Look.icons); assertFalse(Ev.acik("soz")); shot(c.get(), "kurulum_ev0"); tasma(k())
-        findText(k(), "Simgeler")!!.let { (it.parent as View).performClick() }; idle(200); assertEquals(1, Look.favStyle); assertTrue(Look.icons); shot(c.get(), "kurulum_ev1"); temaSec(1, ilk = !EvGorunum.secildi); assertEquals(1, Look.favStyle); Db.theme = tm
-        findText(k(), "Kartlar")!!.let { (it.parent as View).performClick() }; idle(200); assertEquals(0, Look.favStyle); findText(k(), "    Ayet, hadis ve söz kartı")!!.performClick(); idle(200); assertTrue(Ev.acik("soz")); shot(c.get(), "kurulum_ev2"); tasma(k())
+        assertTrue(texts(k()), texts(k()).contains("Ekranın nasıl görünsün?")); assertEquals(2, Look.favStyle); assertFalse(Look.icons); assertFalse(Ev.acik("soz")); shot(c.get(), "kurulum_ev0"); tasma(k())
+        findText(k(), "Simgeler")!!.performClick(); idle(200); assertEquals(1, Look.favStyle); assertTrue(Look.icons); shot(c.get(), "kurulum_ev1"); temaSec(1, ilk = !EvGorunum.secildi); assertEquals(1, Look.favStyle); Db.theme = tm
+        findText(k(), "Kartlar")!!.performClick(); idle(200); assertEquals(0, Look.favStyle); findText(k(), "Ayet ve söz")!!.performClick(); idle(200); assertTrue(Ev.acik("soz")); shot(c.get(), "kurulum_ev2"); tasma(k())
         findText(k(), "Devam")!!.performClick(); idle(300); assertTrue(texts(k()), texts(k()).contains("Hangi uygulamalar")); shot(c.get(), "kurulum_favs"); findText(k(), "Devam")!!.performClick(); idle(300)
         Db.favStyleRaw = stil0; Db.setFlagInt("iconMode", im); Db.setFlag("quoteCard", kart); Db.setFlag("evSecildi", false)
         assertTrue(texts(k()), texts(k()).contains("Önce bir dene") && adim() == n); shot(c.get(), "kurulum_dene"); Db.setFlag("setupDone", false)

@@ -15,7 +15,7 @@ import android.widget.LinearLayout
  */
 object EvGorunum {
     class Stil(val ad: String, val alt: String, val dizilis: Int, val simge: Int)
-    val STILLER = listOf(Stil("Yalnız adlar (önerilen)", "En sade hâli. Renkli simge yok, göze çarpan bir şey yok.", 2, 2), Stil("Simgeler", "Alıştığın gibi: küçük simgeler, altında adları.", 1, 1), Stil("Kartlar", "Büyük kutular; altında o uygulamanın bugünkü durumu yazar.", 0, 1))
+    val STILLER = listOf(Stil("Yalnız adlar", "Önerilen. En sade hâli: renkli simge yok.", 2, 2), Stil("Simgeler", "Alıştığın gibi: küçük simgeler, altında adları.", 1, 1), Stil("Kartlar", "Büyük kutular; altında o uygulamanın bugünkü durumu yazar.", 0, 1))
     private const val SECILDI = "evSecildi"
     val secildi: Boolean get() = Db.flag(SECILDI)
     /** İlk kez gelindi: en sade hâl; önceki seçime dokunulmaz */
@@ -25,13 +25,17 @@ object EvGorunum {
 
     private fun kutu(on: Boolean, r: Int, a: Activity) = GradientDrawable().apply { cornerRadius = a.dp(r).toFloat(); setColor(if (on) Look.card else 0); setStroke(a.dp(if (on) 2 else 1), if (on) Look.accent else Look.dim) }
 
+    /** Seçenekler üstte, örnek altında: dokununca değişen hep gözün önünde, tek ekran */
     fun sayfa(a: Activity, l: List<AppEntry>): View = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL
-        fun ciz() { removeAllViews(); addView(onizleme(a, l), LinearLayout.LayoutParams(a.dp(232), a.dp(330)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = a.dp(14) })
-            STILLER.forEachIndexed { i, s -> val on = i == secili(); addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(a.dp(16), a.dp(11), a.dp(16), a.dp(11)); background = kutu(on, 16, a); isSelected = on
-                addView(a.label((if (on) "✓  " else "") + s.ad, 17f)); addView(a.label(s.alt, 13.5f, Look.gray).apply { setPadding(0, a.dp(2), 0, 0) }); setOnClickListener { a.buzz(); sec(s); ciz() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(8) }) }
-            addView(a.label("Başka ne dursun?", 14f, Look.accent).apply { setPadding(0, a.dp(20), 0, a.dp(2)) })
-            for ((k, ad) in listOf("vakit" to "Sıradaki namaz vakti", "gorev" to "Sıradaki görevin (varsa)", "soz" to "Ayet, hadis ve söz kartı")) { val on = Ev.acik(k)
-                addView(a.label((if (on) "✓  " else "    ") + ad, 16f).apply { setPadding(a.dp(14), a.dp(12), a.dp(14), a.dp(12)); background = kutu(on, 14, a); isSelected = on; setOnClickListener { a.buzz(); Ev.setAcik(k, !on); ciz() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = a.dp(8) }) } }
+        fun sira(n: Int, hap: (Int) -> View) = addView(LinearLayout(a).apply { for (i in 0 until n) addView(hap(i), LinearLayout.LayoutParams(0, a.dp(50), 1f).apply { if (i > 0) leftMargin = a.dp(8) }) }, LinearLayout.LayoutParams(-1, -2))
+        fun hap(t: String, on: Boolean, b: Float, f: () -> Unit) = a.label(t, b, if (on) Look.fg else Look.gray).apply { gravity = Gravity.CENTER; maxLines = 2; setPadding(a.dp(6), 0, a.dp(6), 0); background = kutu(on, 14, a); isSelected = on; setOnClickListener { a.buzz(); f() } }
+        fun ciz() { removeAllViews(); val c = secili()
+            sira(STILLER.size) { i -> hap(STILLER[i].ad, i == c, 15f) { sec(STILLER[i]); ciz() } }
+            addView(a.label(STILLER[c].alt, 14f, Look.gray).apply { minLines = 2; gravity = Gravity.CENTER; setPadding(0, a.dp(10), 0, a.dp(10)) }, LinearLayout.LayoutParams(-1, -2))
+            addView(onizleme(a, l), LinearLayout.LayoutParams(a.dp(216), a.dp(296)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            addView(a.label("Başka ne dursun?", 14f, Look.accent).apply { setPadding(0, a.dp(14), 0, a.dp(8)) })
+            val ek = listOf("vakit" to "Namaz vakti", "gorev" to "Sıradaki görev", "soz" to "Ayet ve söz")
+            sira(ek.size) { i -> val on = Ev.acik(ek[i].first); hap((if (on) "✓ " else "") + ek[i].second, on, 13.5f) { Ev.setAcik(ek[i].first, !on); ciz() } } }
         ciz() }
 
     /** Ana ekranın küçültülmüş hâli; dokunulmaz, yalnız gösterir */
