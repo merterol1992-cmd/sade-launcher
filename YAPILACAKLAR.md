@@ -85,3 +85,4 @@ Gerçek telefonda bak:
 - Simgeye basılı tut: dört kısayol; Kısayol ekle ve Widget ekle
 - Widget'lar: vakit değişince resim, görev ekle, pano resmi
 - Ana ekranlıktan çıkınca eski "ana ekran görevi" bırakılır (simge açılışta büyüyüp takılı kalıyordu, 1 Ocak videosu). Gerçek telefonda bak: bir kez açıp çıktıktan sonra simge takılıyor mu
+- Alt menüden geçişte aradaki sayfalar akmaz, doğrudan açılır
